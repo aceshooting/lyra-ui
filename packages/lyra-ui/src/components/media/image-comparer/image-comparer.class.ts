@@ -1,8 +1,10 @@
 import { emitValueEvents } from '../../../internal/value-events.js';
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-controls.js';
-import { capturePointer } from '../../../internal/pointer-capture.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { listenUntilPointerEnd } from '../../../internal/document-pointer.js';
+import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
@@ -14,7 +16,7 @@ import { finiteRange, isSliderKey } from '../../../internal/numbers.js';
 import { preserveRangeKeyboardShortcut } from '../../../internal/range-keyboard-shortcut.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './image-comparer.styles.js';
-import { blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_imageComparerLabel } from '../../../internal/default-strings/media.generated.js';
@@ -32,16 +34,7 @@ export interface LyraImageComparerEventMap {
   focus: FocusEvent;
 }
 
-const IMAGE_COMPARER_ORIENTATIONS = new Set<LyraImageComparerOrientation>([
-  'horizontal',
-  'vertical',
-]);
-
-function normalizeOrientation(value: unknown): LyraImageComparerOrientation {
-  return IMAGE_COMPARER_ORIENTATIONS.has(value as LyraImageComparerOrientation)
-    ? (value as LyraImageComparerOrientation)
-    : 'horizontal';
-}
+const IMAGE_COMPARER_ORIENTATION = literalSetConverter<LyraImageComparerOrientation>(['horizontal', 'vertical'], 'horizontal');
 
 /**
  * `<lr-image-comparer>` — compares two slotted surfaces with a keyboard-
@@ -113,18 +106,24 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   set position(value: number) {
     const old = this._position;
     this._position = finiteRange(value, 50, 0, 100);
+    // A write that normalizes to the current value schedules no update, so Lit would never reflect
+    // over an invalid or out-of-range attribute; repair it here instead.
+    const reflected = String(this._position);
+    if (old === this._position && this.hasAttribute('position') && this.getAttribute('position') !== reflected) {
+      this.setAttribute('position', reflected);
+    }
     this.requestUpdate('position', old);
   }
 
   private _orientation: LyraImageComparerOrientation = 'horizontal';
   /** Divider axis: `horizontal` (default) or `vertical`; other values read as `horizontal`. Reflects to the `orientation` attribute. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: IMAGE_COMPARER_ORIENTATION })
   get orientation(): LyraImageComparerOrientation {
     return this._orientation;
   }
   set orientation(value: LyraImageComparerOrientation) {
     const old = this._orientation;
-    this._orientation = normalizeOrientation(value);
+    this._orientation = IMAGE_COMPARER_ORIENTATION.normalizeReflected(this, 'orientation', value);
     this.requestUpdate('orientation', old);
   }
   /** Text shown for the before side when the `before` slot is empty. */
@@ -135,8 +134,13 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   @query('[part="input"]') private handleEl?: HTMLInputElement;
-  private hasSyncedDescribedByElements = false;
+  /** Projects a host `aria-describedby` onto the native range, the sole semantic owner, since
+   *  idrefs never cross the shadow boundary on their own. */
+  private readonly hostDescription = new HostDescriptionController(this, () => this.handleEl ?? null);
   private activePointerId?: number;
+  /** Ends the gesture on a release anywhere in the owner window, which still sees a pointer the
+   *  range could not capture or whose capture the browser dropped. */
+  private stopPointerEndListener?: () => void;
   private keyboardDirty = false;
 
   private get normalizedPosition(): number {
@@ -153,6 +157,8 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
 
   private onChange = (event: Event): void => {
     this.position = Number((event.currentTarget as HTMLInputElement).value);
+    // A native commit covers any keyboard move still waiting for its keyup or blur.
+    this.keyboardDirty = false;
     const value = this.position;
     relayNativeEvent(this, event);
     this.emit('lr-change', { value });
@@ -163,23 +169,28 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     this.activePointerId = event.pointerId;
     setCustomState(this.internals, 'dragging', true);
     capturePointer(event.currentTarget as HTMLElement, event.pointerId);
+    const view = this.ownerDocument.defaultView;
+    if (view) this.stopPointerEndListener = listenUntilPointerEnd(view, this.onPointerEnd, { capture: true, passive: true });
   };
 
   private onPointerEnd = (event?: PointerEvent): void => {
-    if (
-      event
-      && this.activePointerId !== undefined
-      && event.pointerId !== this.activePointerId
-    ) return;
+    const id = this.activePointerId;
+    if (event && id !== undefined && event.pointerId !== id) return;
     this.activePointerId = undefined;
+    this.stopPointerEndListener?.();
+    this.stopPointerEndListener = undefined;
+    // A gesture ended by blur or disconnect still holds the capture a pointer release would free.
+    if (id !== undefined && this.handleEl) releasePointer(this.handleEl, id);
     setCustomState(this.internals, 'dragging', false);
   };
 
   private keyboardPosition(key: string): number | undefined {
     if (key === 'Home') return 0;
     if (key === 'End') return 100;
-    if (key === 'PageUp') return this.normalizedPosition + 10;
-    if (key === 'PageDown') return this.normalizedPosition - 10;
+    // The vertical divider runs top to bottom, so PageUp moves it up like ArrowUp does.
+    const page = this.orientation === 'vertical' ? -10 : 10;
+    if (key === 'PageUp') return this.normalizedPosition + page;
+    if (key === 'PageDown') return this.normalizedPosition - page;
     const rtl = this.effectiveDirection === 'rtl';
     if (this.orientation === 'vertical') {
       if (key === 'ArrowUp' || key === 'ArrowLeft') return this.normalizedPosition - 1;
@@ -236,18 +247,9 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     super.disconnectedCallback();
   }
 
-  // Merges a consumer-set host `aria-describedby` onto the internal `type="range"` handle -- the
-  // sole semantic owner -- since idrefs never cross the shadow boundary on their own.
-  protected override updated(changed: PropertyValues<this>): void {
-    super.updated(changed);
-    const hostDescribedBy = this.getAttribute('aria-describedby');
-    if (hostDescribedBy || this.hasSyncedDescribedByElements) {
-      this.hasSyncedDescribedByElements = syncAriaDescribedByElements(
-        this,
-        this.handleEl,
-        hostDescribedBy,
-      );
-    }
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hostDescription.adopted();
   }
 
   /** Focus the internal native range handle; a call before the first render is applied once it renders. */
@@ -268,7 +270,7 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
 
   override render(): TemplateResult {
     const position = `${this.normalizedPosition}%`;
-    const label = this.accessibleLabel?.trim() ? this.accessibleLabel : this.localize('imageComparerLabel');
+    const label = normalizeLabel(this.accessibleLabel) === undefined ? this.localize('imageComparerLabel') : this.accessibleLabel;
     return html`<div
       part="base comparison"
       data-orientation=${this.orientation}

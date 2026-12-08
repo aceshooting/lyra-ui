@@ -2,6 +2,14 @@ import type { ReactiveElement } from 'lit';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 
+function isFiniteAnimation(animation: Animation): boolean {
+  try {
+    return animation.effect?.getComputedTiming().iterations !== Infinity;
+  } catch {
+    return true;
+  }
+}
+
 /** Private rendered-motion coordinator shared by Details and Accordion Item. */
 export class DisclosureMotionController {
   private generation = 0;
@@ -34,7 +42,11 @@ export class DisclosureMotionController {
         if (this.host.ownerDocument.defaultView) await afterFrameOrHidden(this.host.ownerDocument);
         if (this.generation !== generation) return false;
         const base = this.root().querySelector(this.animatedPartSelector);
-        animations = base?.getAnimations({ subtree: true }) ?? [];
+        // An infinite animation never finishes (a consumer can attach one through a public part),
+        // and a DOM without the Web Animations API has nothing to wait for.
+        animations = typeof base?.getAnimations === 'function'
+          ? base.getAnimations({ subtree: true }).filter(isFiniteAnimation)
+          : [];
       }
       // A toggle listener can queue a detach cancellation even when there are no animations.
       await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));

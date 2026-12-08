@@ -136,6 +136,30 @@ export const styles = css`
     border-start-start-radius: var(--lr-radius);
     border-end-start-radius: var(--lr-radius);
   }
+  /* Safe-area padding only on the viewport edges each partial shape actually touches: a bottom
+     sheet stops short of the top, and a side sheet leaves its free inline edge to the scrim. */
+  :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+    padding-block-start: 0;
+  }
+  :host([shape='start']) [part='base'].overlay [part='panel'] {
+    padding-inline-end: 0;
+  }
+  :host([shape='end']) [part='base'].overlay [part='panel'] {
+    padding-inline-start: 0;
+  }
+  /* Forced colors flatten the fill and drop the shadow, so a partial sheet's free edge would merge
+     with the page behind the scrim; a system-colour edge keeps it visible. */
+  @media (forced-colors: active) {
+    :host([shape='bottom-sheet']) [part='base'].overlay [part='panel'] {
+      border-block-start: var(--lr-border-width-thin) solid CanvasText;
+    }
+    :host([shape='start']) [part='base'].overlay [part='panel'] {
+      border-inline-end: var(--lr-border-width-thin) solid CanvasText;
+    }
+    :host([shape='end']) [part='base'].overlay [part='panel'] {
+      border-inline-start: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
 
   [part='header'] {
     min-inline-size: 0;

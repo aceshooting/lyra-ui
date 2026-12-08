@@ -80,4 +80,39 @@ describe('segmented select request', () => {
     segment(el, 1).click();
     expect(log, 're-picking the current value never asks').to.deep.equal(['lr-activate']);
   });
+  for (const change of ['removes', 'disables'] as const) {
+    it(`commits nothing when a request listener ${change} the requested segment`, async () => {
+      const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+      const log: string[] = [];
+      for (const name of ['lr-change', 'lr-activate']) el.addEventListener(name, () => log.push(name));
+      el.addEventListener('lr-change-request', () => {
+        el.items = change === 'removes'
+          ? items.filter(item => item.value !== 'b')
+          : items.map(item => item.value === 'b' ? { ...item, disabled: true } : item);
+      }, { once: true });
+      segment(el, 1).click();
+      await el.updateComplete;
+      expect([el.value, log.join()]).to.deep.equal(['a', '']);
+    });
+  }
+
+  it('commits an equivalent segment when a request listener re-assigns identical items', async () => {
+    const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
+    const log: string[] = [];
+    el.addEventListener('lr-change', () => log.push('lr-change'));
+    el.addEventListener('lr-change-request', () => { el.items = items.map(item => ({ ...item })); }, { once: true });
+    segment(el, 1).click();
+    await el.updateComplete;
+    expect([el.value, log.join(), segment(el, 1).getAttribute('aria-checked')]).to.deep.equal(['b', 'lr-change', 'true']);
+  });
+
+  it('commits nothing when a request listener disconnects the control', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-segmented label="Plan" value="a" .items=${items}></lr-segmented></div>`);
+    const el = wrapper.querySelector<LyraSegmented>('lr-segmented')!;
+    const log: string[] = [];
+    el.addEventListener('lr-change', () => log.push('lr-change'));
+    el.addEventListener('lr-change-request', () => el.remove(), { once: true });
+    segment(el, 1).click();
+    expect([el.value, log.join()]).to.deep.equal(['a', '']);
+  });
 });

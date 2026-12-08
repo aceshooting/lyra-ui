@@ -104,12 +104,6 @@ export const styles = css`
   [part='icon'][hidden] {
     display: none;
   }
-  /* Both glyph slots stay mounted at every tier so slotchange keeps firing; the inactive one is
-     collapsed, not removed. Stated explicitly rather than leaning on the UA [hidden] rule, which
-     a slot's own 'display: contents' default makes easy to break. */
-  [part='icon'] slot[hidden] {
-    display: none;
-  }
   [part='image'] {
     inline-size: 100%;
     block-size: 100%;

@@ -32,3 +32,24 @@ describe('lr-card label-end slot', () => {
     expect(part(el, 'header').hidden).to.equal(false);
   });
 });
+
+describe('lr-card label-end alignment', () => {
+  const contentStart = (el: LyraCard): number => {
+    const header = part(el, 'header');
+    return header.getBoundingClientRect().left + parseFloat(getComputedStyle(header).paddingLeft);
+  };
+
+  it('starts a solo label-end at the header padding edge', async () => {
+    const el = await fixture<LyraCard>(html`<lr-card style="inline-size: 20rem"><button slot="label-end" type="button">?</button>B</lr-card>`);
+    expect(Math.abs(part(el, 'label-end').getBoundingClientRect().left - contentStart(el))).to.be.below(1);
+  });
+
+  it('starts a wrapped label-end at the header padding edge', async () => {
+    const el = await fixture<LyraCard>(html`<lr-card style="inline-size: 12rem">
+      <span slot="header">AnIntentionallyLongUnbrokenHeaderTitle</span><button slot="label-end" type="button">?</button>B</lr-card>`);
+    const title = el.querySelector('[slot="header"]')!.getBoundingClientRect();
+    const end = part(el, 'label-end').getBoundingClientRect();
+    expect(end.top).to.be.at.least(title.bottom - 1);
+    expect(Math.abs(end.left - contentStart(el))).to.be.below(1);
+  });
+});

@@ -256,9 +256,155 @@ describe('<lr-navigation-menu> stacked list', () => {
     await settle(menu);
     expect(menu.expanded).to.equal(false);
   });
+
+  function vetoCollapse(menu: LyraNavigationMenu): void {
+    menu.addEventListener('lr-toggle-request', (event) => {
+      if (event.target === menu && !(event as CustomEvent<{ expanded: boolean }>).detail.expanded) event.preventDefault();
+    });
+  }
+
+  const toggleFocused = (menu: LyraNavigationMenu): boolean =>
+    menu.shadowRoot!.activeElement?.getAttribute('part') === 'toggle';
+
+  it('keeps focus in the list when a listener vetoes the Escape collapse', async () => {
+    const menu = await collapsedMenu();
+    part(menu, 'toggle')!.click();
+    await settle(menu);
+    vetoCollapse(menu);
+    const plain = item(menu, 'plain');
+    await focusByKeyboard(base(plain));
+    await sendKeys({ press: 'Escape' });
+    await settle(menu);
+    expect(menu.expanded).to.equal(true);
+    expect(toggleFocused(menu), 'a vetoed collapse moved focus to the toggle').to.equal(false);
+    expect(plain.shadowRoot!.activeElement !== null, 'focus stays on the focused item').to.equal(true);
+  });
+
+  it('returns focus to the trigger when a panel link closes its panel but the collapse is vetoed', async () => {
+    const menu = await collapsedMenu();
+    part(menu, 'toggle')!.click();
+    await settle(menu);
+    const products = item(menu, 'products');
+    base(products).click();
+    await settle(menu);
+    const link = menu.querySelector<HTMLAnchorElement>('#products-a')!;
+    link.addEventListener('click', (event) => event.preventDefault());
+    await focusByKeyboard(link);
+    vetoCollapse(menu);
+    link.click();
+    await settle(menu);
+    expect(products.open).to.equal(false);
+    expect(menu.expanded).to.equal(true);
+    expect(toggleFocused(menu), 'a vetoed collapse moved focus to the toggle').to.equal(false);
+    expect(products.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.contain('base');
+  });
+
+  it('moves focus from an activated panel link to the toggle when the list collapses', async () => {
+    const menu = await collapsedMenu();
+    part(menu, 'toggle')!.click();
+    await settle(menu);
+    const products = item(menu, 'products');
+    base(products).click();
+    await settle(menu);
+    const link = menu.querySelector<HTMLAnchorElement>('#products-a')!;
+    link.addEventListener('click', (event) => event.preventDefault());
+    await focusByKeyboard(link);
+    link.click();
+    await settle(menu);
+    expect(products.open).to.equal(false);
+    expect(menu.expanded).to.equal(false);
+    expect(toggleFocused(menu)).to.equal(true);
+  });
+});
+
+describe('<lr-navigation-menu> lifecycle edges', () => {
+  it('drops an expanded notification still pending when the menu is detached', async () => {
+    const menu = await menuFixture(html`<lr-navigation-menu>${items()}</lr-navigation-menu>`);
+    const toggles: boolean[] = [];
+    menu.addEventListener('lr-toggle', (event) => {
+      if (event.target === menu) toggles.push((event as CustomEvent<{ expanded: boolean }>).detail.expanded);
+    });
+    const parent = menu.parentNode!;
+    menu.expanded = true;
+    menu.remove();
+    parent.appendChild(menu);
+    await settle(menu);
+    expect(menu.expanded).to.equal(true);
+    expect(toggles, 'a notification queued before the detach fired after it').to.deep.equal([]);
+    menu.expanded = false;
+    await settle(menu);
+    expect(toggles).to.deep.equal([false]);
+  });
+
+  it('keeps measuring the indicator after an open item update rejects', async () => {
+    const menu = await menuFixture(html`<lr-navigation-menu indicator>${items()}</lr-navigation-menu>`);
+    const products = item(menu, 'products');
+    const resources = item(menu, 'resources');
+    products.open = true;
+    // The menu reads the open item's update promise in a microtask queued by this open.
+    Object.defineProperty(products, 'updateComplete', {
+      configurable: true,
+      get: () => Promise.reject(new Error('rejected item update')),
+    });
+    try {
+      await nextFrame();
+    } finally {
+      delete (products as { updateComplete?: unknown }).updateComplete;
+    }
+    resources.open = true;
+    await settle(menu);
+    const indicator = part(menu, 'indicator')!;
+    await waitUntil(() => {
+      const rect = indicator.getBoundingClientRect();
+      const trigger = base(resources).getBoundingClientRect();
+      return Math.abs(rect.width - trigger.width) <= 1 && indicator.hasAttribute('data-visible');
+    }, 'the indicator stopped following the open trigger');
+  });
+
+  it('ignores an empty forwarded actions slot and shows it once it carries content', async () => {
+    const host = (await fixture<HTMLDivElement>(html`<div></div>`));
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<lr-navigation-menu><slot name="actions" slot="actions"></slot>' +
+      '<lr-navigation-menu-item href="#a">Home</lr-navigation-menu-item></lr-navigation-menu>';
+    const menu = root.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    await settle(menu);
+    const actions = part(menu, 'actions')!;
+    expect(actions.hidden, 'an empty forwarded slot reserved the actions column').to.equal(true);
+    const button = document.createElement('button');
+    button.slot = 'actions';
+    button.textContent = 'Sign in';
+    host.append(button);
+    await waitUntil(() => !actions.hidden, 'forwarded action content never showed');
+  });
+
+  it('treats a negative inter-group gap as zero when measuring the automatic row', async () => {
+    const frame = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
+      <lr-navigation-menu mobile-breakpoint="auto"
+        style="--lr-navigation-menu-gap: -20px; --lr-navigation-menu-auto-collapse-margin: 0px">
+        <lr-navigation-menu-item href="#a" style="inline-size: 150px">Home</lr-navigation-menu-item>
+        <button slot="actions" style="inline-size: 100px">Settings</button>
+      </lr-navigation-menu>
+    </div>`);
+    const menu = frame.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    await settle(menu);
+    expect(menu.collapsed).to.equal(false);
+    // The used gap is 0 (a negative gap is invalid), so the 250px row overflows 240px.
+    frame.style.inlineSize = '240px';
+    await waitUntil(() => menu.collapsed, 'an overflowing row with a negative gap stayed expanded');
+  });
 });
 
 describe('<lr-navigation-menu> item-anchored indicator', () => {
+  it('rounds the arrow corner that turns into the visible tip in both directions', async () => {
+    for (const dir of ['ltr', 'rtl']) {
+      const menu = await menuFixture(html`<div dir=${dir}><lr-navigation-menu indicator>${items()}</lr-navigation-menu></div>`);
+      const style = getComputedStyle(part(menu, 'indicator-arrow')!);
+      // A clockwise eighth turn lifts the physical top-left corner to the tip; a counter-clockwise one, the top-right.
+      const tip = style.rotate === '45deg' ? style.borderTopLeftRadius : style.borderTopRightRadius;
+      expect(Number.parseFloat(tip), `${dir} tip radius (rotate ${style.rotate})`).to.be.greaterThan(0);
+    }
+  });
+
   it('aligns the indicator with the trigger when panels anchor to items', async () => {
     const menu = await menuFixture(
       html`<lr-navigation-menu indicator panel-anchor="item">${items()}</lr-navigation-menu>`,

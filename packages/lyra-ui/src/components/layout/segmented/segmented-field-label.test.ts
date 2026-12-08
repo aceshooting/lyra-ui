@@ -49,6 +49,16 @@ function captionIsHidden(el: FieldSegmented): boolean {
 }
 
 describe('lr-segmented field caption and hint', () => {
+  it('treats an unsupported label-display as hidden, without indenting the hint beside a start caption', async () => {
+    const el = await fixture<FieldSegmented>(html`<lr-segmented style="inline-size: 32rem" label="Period"
+      label-placement="start" label-display="shown" hint="Choose a period" .items=${choices}></lr-segmented>`);
+    expect([el.labelDisplay, el.getAttribute('label-display')]).to.deep.equal(['hidden', 'hidden']);
+    expect(getComputedStyle(part(el, 'hint')).paddingInlineStart).to.equal('0px');
+    el.labelDisplay = 'visible';
+    await el.updateComplete;
+    expect([captionIsHidden(el), getComputedStyle(part(el, 'hint')).paddingInlineStart === '0px']).to.deep.equal([false, false]);
+  });
+
   for (const dir of ['ltr', 'rtl']) {
     it(`places the caption at logical start and stacks it at narrow widths in ${dir}`, async () => {
       const el = await fixture<LyraSegmented>(html`

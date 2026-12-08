@@ -201,7 +201,8 @@ class LyraTextareaBase extends LyraElement<LyraTextareaEventMap> {}
  * library, so a halo is configured once rather than per component. Additive: the brand border cue
  * is the accessibility answer to focus and is never replaced by it.
  * @cssprop [--lr-form-control-transition=border-color var(--lr-transition-fast)] - Opt-in `transition` for this field's border and halo (for
- * example `border-color 150ms, box-shadow 150ms`). Unset, nothing animates; reduced motion always disables it.
+ * example `border-color 150ms, box-shadow 150ms`). Unset, the border color eases over
+ * `--lr-transition-fast`; reduced motion always disables it.
  * @cssprop [--lr-form-control-required-content=' *'] - The required-field marker rendered after the
  * label. Set it to `''` to suppress the marker, or to any other quoted string (`' (required)'`, a
  * localized word) to replace it. Caller-supplied content, so it is never localized here.
@@ -210,7 +211,6 @@ class LyraTextareaBase extends LyraElement<LyraTextareaEventMap> {}
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * marker.
  * @cssstate blank - The live value is empty.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @cssstate required - Matches while `required` is set. Style with `lr-textarea:state(required)`.
  * @cssstate optional - Matches while `required` is not set — the complement of `required`.
  * @cssstate valid - Matches while the control satisfies its constraints, including any
@@ -418,9 +418,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   // cancels a pending debounce for.
   private settlingValueFromInput = false;
   private inputGeneration = 0;
+  // Scheduled on the owner document's realm, like the other owned timers below.
   private readonly settledDebounce = new DebounceController<string>(0, (value) => {
     this.emit('lr-input-settled', { value });
-  });
+  }, () => this.ownerDocument.defaultView);
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
   private resizeObserver?: OwnedResizeObserver;
@@ -661,7 +662,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
     if (this.resize === 'auto') {
       this.armResizeObserver();
-      if (changed.has('value') || changed.has('rows') || changed.has('resize'))
+      // `size` and `wrap` change the content height without changing the observed width.
+      if (['value', 'rows', 'resize', 'size', 'wrap'].some((key) => changed.has(key)))
         this.fitToContent();
     }
   }
@@ -709,8 +711,8 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     const computed = ta.ownerDocument.defaultView?.getComputedStyle(ta);
     if (!computed) return;
     const borderBlock =
-      parseFloat(computed.borderBlockStartWidth) +
-      parseFloat(computed.borderBlockEndWidth);
+      finiteNumber(parseFloat(computed.borderBlockStartWidth), 0) +
+      finiteNumber(parseFloat(computed.borderBlockEndWidth), 0);
     // CSS resolves max-block-size against the current allocation, including percentage caps.
     ta.style.blockSize = `${ta.scrollHeight + borderBlock}px`;
   }
@@ -733,8 +735,11 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     if (!this.textareaEl) return;
     const generation = ++this.inputGeneration;
     this.settlingValueFromInput = true;
-    this.value = this.textareaEl.value;
-    this.settlingValueFromInput = false;
+    try {
+      this.value = this.textareaEl.value;
+    } finally {
+      this.settlingValueFromInput = false;
+    }
     const value = this.value;
     if (this.resize === 'auto') this.fitToContent();
     this.scheduleCountAnnouncement();
@@ -837,7 +842,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
             aria-describedby=${describedBy || nothing}
             aria-required=${this.required ? 'true' : 'false'}
             aria-invalid=${hasError ||
-            (this.touched && !this.internals.validity.valid)
+            (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid)
               ? 'true'
               : 'false'}
             spellcheck=${this.spellcheck}
@@ -862,7 +867,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
           ></textarea>
         </div>
         ${renderFormControlHintError({ ...supporting, hasHint, hasError, hint: this.hint || this.helpText, helpTextSlot: true })}
-        <div part="footer" ?hidden=${!this.withCount}>
+        <div part="footer" data-form-control-row ?hidden=${!this.withCount}>
           ${this.withCount
             ? html`<div part="count" aria-hidden="true">
                   ${this.countText()}

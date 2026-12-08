@@ -1,10 +1,11 @@
-import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disclosureChevron, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     inline-size: 100%;
   }
   [part="base"] {
@@ -56,7 +57,7 @@ export const styles = css`
     font: inherit;
     text-align: start;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part="toggle"]:hover {
     background: var(--lr-app-rail-group-hover-bg, var(--lr-color-brand-quiet));
@@ -75,20 +76,13 @@ export const styles = css`
   [part="toggle"]:focus-visible {
     ${focusRing}
   }
-  /* icons.ts ships one right-pointing chevron and asks callers to rotate the WRAPPING element.
+  /* icons.ts ships one right-pointing chevron and asks callers to transform the WRAPPING element.
      Open points down (the content below it), closed points along the reading direction. */
-  [part="toggle-icon"] {
-    display: inline-flex;
-    flex: 0 0 auto;
-    transform: rotate(90deg);
-    transition: transform var(--lr-transition-fast);
-  }
-  [part="toggle"]:where([aria-expanded="false"]) [part="toggle-icon"] {
-    transform: none;
-  }
-  :host(:dir(rtl)) [part="toggle"]:where([aria-expanded="false"]) [part="toggle-icon"] {
-    transform: rotate(180deg);
-  }
+  ${disclosureChevron({
+    glyph: '[part="toggle-icon"]',
+    expanded: '[part="toggle"][aria-expanded="true"] [part="toggle-icon"]',
+    collapsedRtl: ':host(:dir(rtl)) [part="toggle"][aria-expanded="false"] [part="toggle-icon"]',
+  })}
   [part="header-actions"] {
     display: inline-flex;
     flex: 0 0 auto;
@@ -115,12 +109,16 @@ export const styles = css`
     justify-content: center;
     padding-inline: 0;
     /* Matches <lr-app-rail-item>'s own icon-only square hit target instead of stretching across
-       the header row: flex-basis auto plus flex-grow 0 stops it filling [part="header"] (whose own
-       icon-only rule below re-centers it there), and inline-size: auto lets aspect-ratio resolve
-       the now-auto inline axis from the WCAG 2.5.8 min-block-size floor above. */
+       the header row: inline-size: auto lets aspect-ratio resolve the now-auto inline axis from
+       the WCAG 2.5.8 min-block-size floor above. */
     flex: 0 0 auto;
     inline-size: auto;
     aspect-ratio: 1;
+  }
+  /* The toggle sits inside [part="heading"], the actual flex item of [part="header"]: shrinking
+     the heading to the square lets the header's own centering place it in the icon column. */
+  :host([icon-only]) [part="heading"] {
+    flex: 0 0 auto;
   }
   :host([icon-only]) [part="header"] {
     justify-content: center;
@@ -130,7 +128,7 @@ export const styles = css`
      header actions together, and the control itself stays clear. */
   :host([collapsible][highlight="header"]) [part="header"] {
     border-radius: var(--lr-radius);
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   :host([collapsible][highlight="header"]) [part="header"]:is(:hover, :focus-within) {
     background: var(
@@ -138,7 +136,8 @@ export const styles = css`
       var(--lr-app-rail-group-hover-bg, var(--lr-color-brand-quiet))
     );
   }
-  :host([collapsible][highlight="header"]) [part="header"]:is(:hover, :focus-within) [part="toggle"] {
+  /* Not while pressed, so the toggle's own pressed foreground wins over the header hover one. */
+  :host([collapsible][highlight="header"]) [part="header"]:is(:hover, :focus-within) [part="toggle"]:not(:active) {
     color: var(--lr-app-rail-group-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   :host([collapsible][highlight="header"]) [part="header"]:has([part="toggle"]:active) {

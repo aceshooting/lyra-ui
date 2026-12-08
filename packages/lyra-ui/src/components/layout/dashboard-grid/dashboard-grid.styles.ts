@@ -3,6 +3,7 @@ import { css } from 'lit';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 
 export const styles = css`
   :host {
@@ -31,7 +32,7 @@ export const styles = css`
     );
     gap: var(
       --lr-dashboard-grid-gap,
-      var(--_lr-dashboard-grid-computed-gap, var(--lr-space-m))
+      var(--_lr-dashboard-grid-computed-gap, var(--lr-space-s))
     );
     align-items: stretch;
     min-inline-size: 0;
@@ -167,6 +168,19 @@ export const styles = css`
   :host(:dir(rtl)) [part="resize-handle"] {
     cursor: nesw-resize;
   }
+
+  /* Forced colors drop box shadows, so the box-shadow focus ring of a colliding cell vanishes:
+     the collision keeps the outline but turns dashed, and a focused colliding cell paints that
+     dashed line in the focus colour. */
+  @media (forced-colors: active) {
+    [part="cell"][data-collision] {
+      outline-style: dashed;
+    }
+    [part="cell"][data-collision]:focus-visible {
+      outline-color: var(--lr-focus-ring-color);
+    }
+  }
+  ${forcedColorsDivider('', '[part="resize-handle"]:hover, [part="resize-handle"]:active')}
   @media (hover: none), (pointer: coarse) {
     [part="cell"][data-resizable] {
       --_lr-dashboard-grid-resize-hit-area: max(

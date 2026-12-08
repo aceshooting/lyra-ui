@@ -143,10 +143,4 @@ export const styles = css`
   [part='expand-icon'] svg {
     transform: rotate(90deg);
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    .trigger-button::part(button) {
-      transition: none !important;
-    }
-  }
 `;

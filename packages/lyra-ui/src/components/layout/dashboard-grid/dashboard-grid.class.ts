@@ -16,7 +16,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { lengthOrNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, lengthOrNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
@@ -49,8 +49,8 @@ import {
 import {
   createWidgetDocument,
   type LyraWidgetDocument,
-} from '../../conversation/widget-renderer/resolve.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+} from '../../../internal/widget-document.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { armClickSuppression, capturePointer, consumeSuppressedClick, releasePointer } from '../../../internal/pointer-capture.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -322,12 +322,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     this.requestUpdate('layout', previous);
   }
   /** Column count of the underlying CSS Grid. */
-  @property({
-    converter: {
-      fromAttribute: (value: string | null): number =>
-        Number(value?.trim() || 12),
-    },
-  })
+  @property({ converter: blankNumberConverter(12) })
   columns = 12;
   /** Row track height (also the pointer-resize/drag row snap pitch, together with `gap`): a number
    *  of pixels, or a CSS length (`px`, `rem`, `em`, `vw`, `vh`) resolved to pixels when the grid
@@ -739,10 +734,20 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         total: number.format(cells.length),
       })
     );
-    void this.updateComplete.then(() => {
+    // Waits for this grid's own render only (not the default widgets' lazy bodies), and moves
+    // focus only while this request is the latest one and the cell is still the roving target, and
+    // focus has neither left for somewhere else nor gone to another cell meanwhile.
+    const generation = ++this.cellFocusGeneration;
+    const origin = deepActiveElementIn(this.ownerDocument);
+    void super.getUpdateComplete().then(() => {
+      if (generation !== this.cellFocusGeneration || !this.isConnected || this.activeCellId !== cell.cellId) return;
+      if (deepActiveElementIn(this.ownerDocument) !== origin &&
+        shadowFocusTarget(this)?.getAttribute('part') !== 'cell') return;
       this.cellElement(cell.cellId)?.focus();
     });
   }
+
+  private cellFocusGeneration = 0;
 
   private onCellKeyDown(e: KeyboardEvent, cell: LyraDashboardCell): void {
     const owner = e.currentTarget as HTMLElement;
@@ -1053,6 +1058,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       this.readonly ||
       cell.locked ||
       this.cellDrag ||
+      this.cellResize ||
       handledPointerDowns.has(e) ||
       !e.isPrimary ||
       e.button !== 0
@@ -1197,6 +1203,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       this.readonly ||
       cell.locked ||
       this.cellResize ||
+      this.cellDrag ||
       !e.isPrimary ||
       e.button !== 0
     )
@@ -1390,7 +1397,10 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   override render(): TemplateResult {
     const cells = this.sortedLayout;
-    const label = this.accessibleLabel ?? this.localize('dashboardGridLabel');
+    // An explicitly empty aria-label stays the documented opt-out; whitespace alone is blank.
+    const label = this.accessibleLabel === ''
+      ? ''
+      : normalizeLabel(this.accessibleLabel) ?? this.localize('dashboardGridLabel');
     if (cells.length === 0) {
       return html`<div part="base" role="region" aria-label=${label}>
         <lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>

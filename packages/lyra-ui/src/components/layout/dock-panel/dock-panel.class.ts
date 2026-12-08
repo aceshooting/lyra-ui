@@ -15,7 +15,10 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate } from '../../../internal/separator-drag.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailItemToggle, LYRA_DEFAULT_dockPanelResize, LYRA_DEFAULT_panelToggle } from '../../../internal/default-strings/layout.generated.js';
@@ -141,7 +144,9 @@ interface DragState {
  * @event lr-toggle - Accepted disclosure change from the built-in toggle or one of those methods, with
  *   `detail: { expanded }`. Not fired when a consumer sets `collapsed` directly.
  * @csspart base - The panel root.
- * @csspart content - The wrapper around the default slot; hidden while `collapsed`.
+ * @csspart content - The wrapper around the default slot; hidden while `collapsed`. While expanded
+ *   content overflows it, it takes a tab stop with `role="region"`, named by the host's accessible
+ *   name.
  * @csspart handle - The draggable resize handle on the panel's inner edge. Its numeric ARIA range
  *   remains in CSS pixels while `aria-valuetext` reports the current extent through the effective
  *   locale. Only rendered when not `without-resize` and not `collapsed`.
@@ -243,11 +248,15 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     (event) => event.type === 'pointerup' ? this.onPointerUp(event) : this.onPointerCancel(event),
   );
   private readonly contentId = nextId('dock-panel-content');
-  /** Whether the `rail` slot holds any element, so the collapsed rail lays out as a stack. */
-  private hasRail = false;
+  /** Rail presence, seeded before the first render so a declaratively collapsed rail lays out as a
+   *  stack from its first frame. */
+  private readonly slots = new SlotPresenceController(this);
+  /** The rail presence the host size was last applied with. */
+  private appliedRail = false;
   /** Set when a collapse moved focus out of the content and the rail may receive it once rendered. */
   private pendingRailFocus = false;
-  private temporaryHostTabIndex = false;
+  /** The temporary `tabindex="-1"` that lets the host itself hold relocated focus. */
+  private readonly hostTabIndex = leaseTabIndex();
   // Keeps aria-valuemax/aria-valuenow (and the %/max-extent fallback they're
   // derived from) live against a *passive* container resize -- window
   // resize, a sibling collapsing, a media query -- none of which touch any
@@ -263,6 +272,16 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     this.renderSizePx = undefined;
     this.applyHostSize();
     this.armContainerResizeObserver();
+  }
+
+  constructor() {
+    super();
+    // Prose in the content scrollport has no tab stop of its own; it takes one while it overflows.
+    trackScrollRegions(this, () => {
+      if (this.collapsed) return [];
+      const el = this.renderRoot.querySelector<HTMLElement>('[part="content"]');
+      return [el && { el, name: resolveAccessibleName(this) }];
+    });
   }
 
   override disconnectedCallback(): void {
@@ -311,13 +330,10 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     return this.renderRoot.querySelector<HTMLSlotElement>('slot[name="rail"]')?.assignedElements({ flatten: true }) ?? [];
   }
 
-  private onRailSlotChange = (): void => {
-    const hasRail = this.railElements().length > 0;
-    if (hasRail === this.hasRail) return;
-    this.hasRail = hasRail;
-    this.applyHostSize();
-    this.requestUpdate();
-  };
+  /** Whether the `rail` slot holds content, so the collapsed rail lays out as a stack. */
+  private get hasRail(): boolean {
+    return this.slots.has('rail');
+  }
 
   /** Focuses the first rail item that accepts focus; returns whether one did. */
   private focusRail(): boolean {
@@ -347,8 +363,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   private releaseHostTabIndex(): void {
     this.removeEventListener('blur', this.onHostBlur);
-    if (this.temporaryHostTabIndex && this.getAttribute('tabindex') === '-1') this.removeAttribute('tabindex');
-    this.temporaryHostTabIndex = false;
+    this.hostTabIndex.release();
   }
 
   private onHostBlur = (event: FocusEvent): void => {
@@ -356,12 +371,13 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   };
 
   private focusHost(): void {
-    if (!this.hasAttribute('tabindex')) {
-      this.temporaryHostTabIndex = true;
-      this.tabIndex = -1;
-      this.addEventListener('blur', this.onHostBlur);
-    }
+    const leased = !this.hasAttribute('tabindex');
+    if (leased) this.hostTabIndex.set(this, -1);
     this.focus();
+    if (!leased) return;
+    // An ignored focus (an inert or hidden host) never blurs, so the lease ends right away.
+    if (deepActiveElementIn(this.ownerDocument) === this) this.addEventListener('blur', this.onHostBlur);
+    else this.hostTabIndex.release();
   }
 
   // Applied in willUpdate (before render), not updated (after render): the
@@ -371,6 +387,8 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   // read back the size from one update cycle ago.
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    const railChanged = this.hasRail !== this.appliedRail;
+    this.appliedRail = this.hasRail;
     if (
       this.hasUpdated &&
       ((changed.has('collapsed') && this.collapsed && this.matches(':focus-within')) ||
@@ -389,8 +407,9 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     ) {
       if (this.drag && !this.dragSnapshotIsCurrent(this.drag)) this.endDrag();
       this.reconcileLiveExtent();
-    } else if (this.drag && this.resizeDisabled) {
-      this.endDrag();
+    } else {
+      if (this.drag && this.resizeDisabled) this.endDrag();
+      if (railChanged) this.applyHostSize();
     }
   }
 
@@ -492,6 +511,10 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   }
 
   private reconcileLiveExtent(): void {
+    // An unrendered panel (a hidden ancestor, an inactive tab, a closed disclosure) measures a
+    // zero-size container. Clamping against it would overwrite the authored extent for good, so
+    // reconciliation waits for the resize observer to report the panel rendered again.
+    if (this.getClientRects().length === 0) return;
     const containerPx = this.containerPx();
     const bounds = this.resolveBoundsPx(containerPx);
     this.applyHostSize(bounds);
@@ -847,7 +870,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
           <slot></slot>
         </div>
         ${this.handleTemplate()} ${this.collapseToggleTemplate()}
-        <div part="rail" ?hidden=${!this.collapsed}><slot name="rail" @slotchange=${this.onRailSlotChange}></slot></div>
+        <div part="rail" ?hidden=${!this.collapsed}><slot name="rail"></slot></div>
       </div>
     `;
   }

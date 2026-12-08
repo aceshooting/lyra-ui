@@ -177,6 +177,22 @@ describe('host click()', () => {
 
     expect(activations).to.equal(0);
   });
+
+  it('is a safe no-op before the item is connected', () => {
+    const el = document.createElement('lr-breadcrumb-item') as LyraBreadcrumbItem;
+    el.href = '/reports';
+    expect(() => el.click()).not.to.throw();
+  });
+});
+
+it('aligns wrapped link and button labels to the inline start inside a centered ancestor', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="text-align: center; inline-size: 6rem">
+    <lr-breadcrumb-item href="/reports">Quarterly financial reports</lr-breadcrumb-item>
+    <lr-breadcrumb-item>Quarterly financial reports</lr-breadcrumb-item>
+  </div>`);
+  const alignments = Array.from(wrapper.querySelectorAll<LyraBreadcrumbItem>('lr-breadcrumb-item'), (item) =>
+    getComputedStyle(item.shadowRoot!.querySelector('[part="base"]')!).textAlign);
+  expect(alignments).to.deep.equal(['start', 'start']);
 });
 
 it('supports both upstream adornment vocabularies and part aliases', async () => {

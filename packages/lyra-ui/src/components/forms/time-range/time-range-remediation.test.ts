@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraTimeRange } from '../../lr-time-range.js';
 import '../../lr-time-range.js';
 
@@ -125,4 +125,89 @@ it('time-range keeps a fractional min as the step grid anchor for keyboard and p
   }));
   window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 61, pointerType: 'mouse', button: 0 }));
   expect(el.start).to.equal(1.5);
+});
+
+it('time-range keeps a non-finite end at the domain end instead of left of its start', async () => {
+  const el = await fixture<LyraTimeRange>(html`<lr-time-range min="0" max="100" start="80" end="not-a-number"></lr-time-range>`);
+  const part = (name: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+  expect(part('handle-end').style.insetInlineStart).to.equal('100%');
+  expect(part('handle-end').hasAttribute('data-at-domain-end')).to.equal(true);
+  expect(part('range').style.inlineSize).to.equal('20%');
+});
+
+it('time-range resets a blank declared end to the domain end, as it initialised', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-time-range min="10" max="90" end=""></lr-time-range></form>`);
+  const el = form.querySelector('lr-time-range') as LyraTimeRange;
+  await el.updateComplete;
+  expect(el.end).to.equal(90);
+  el.end = 50;
+  await el.updateComplete;
+  form.reset();
+  await el.updateComplete;
+  expect([el.start, el.end]).to.deep.equal([10, 90]);
+});
+
+it('time-range steps from the in-domain value when the domain narrowed in the same task', async () => {
+  const el = await fixture<LyraTimeRange>(html`<lr-time-range min="0" max="100" start="20" end="60" step="1"></lr-time-range>`);
+  el.max = 50;
+  el.shadowRoot!.querySelector<HTMLElement>('[part="handle-end"]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  await el.updateComplete;
+  expect(el.end).to.equal(49);
+});
+
+it('time-range does not focus a handle when an input listener disables the control mid-seek', async () => {
+  const el = await fixture<LyraTimeRange>(html`<lr-time-range min="0" max="100" start="20" end="80"></lr-time-range>`);
+  for (const handle of el.shadowRoot!.querySelectorAll<HTMLElement>('[role="slider"]')) handle.setPointerCapture = () => {};
+  el.addEventListener('lr-input', () => { el.disabled = true; }, { once: true });
+  const rect = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
+  el.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!.dispatchEvent(new PointerEvent('pointerdown', {
+    bubbles: true, pointerId: 71, pointerType: 'mouse', button: 0, clientX: rect.left + rect.width * 0.1,
+  }));
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 71, pointerType: 'mouse', button: 0 }));
+  expect(el.start).to.equal(10);
+  expect(el.shadowRoot!.activeElement === null, 'no handle took focus').to.equal(true);
+});
+
+it('time-range keeps a host label that changes after mount across value updates', async () => {
+  const root = await fixture<HTMLElement>(html`<div><span id="tr-a">Hours</span><span id="tr-b">Shift</span>
+    <lr-time-range aria-labelledby="tr-a" min="0" max="100" start="20" end="80"></lr-time-range></div>`);
+  const el = root.querySelector('lr-time-range') as LyraTimeRange;
+  await el.updateComplete;
+  el.setAttribute('aria-labelledby', 'tr-b');
+  el.start = 30;
+  await el.updateComplete;
+  const group = el.shadowRoot!.querySelector('[part="base"]') as HTMLElement & { ariaLabelledByElements?: Element[] | null };
+  await waitUntil(() => {
+    const current = Reflect.has(group, 'ariaLabelledByElements')
+      ? (group.ariaLabelledByElements ?? []).map((node) => node.id).join(' ')
+      : group.getAttribute('aria-labelledby') ?? '';
+    return current.includes('tr-b') && !current.includes('tr-a');
+  }, 'the group follows the new host label');
+});
+
+it('time-range paints track, range and handles with system colours under forced colors', async function () {
+  const { setForcedColors } = await import('../../../../test/wtr-media.js');
+  try {
+    await setForcedColors('active');
+    if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <div id="CanvasText" style="background-color: CanvasText"></div>
+      <div id="Highlight" style="background-color: Highlight"></div>
+      <div id="GrayText" style="background-color: GrayText"></div>
+      <lr-time-range style="--lr-transition-interactive: none" min="0" max="100" start="20" end="80"></lr-time-range></div>`);
+    const el = wrapper.querySelector('lr-time-range') as LyraTimeRange;
+    await el.updateComplete;
+    const bg = (node: Element) => getComputedStyle(node).backgroundColor;
+    const system = (name: string) => bg(wrapper.querySelector(`#${name}`)!);
+    const part = (name: string) => bg(el.shadowRoot!.querySelector(`[part="${name}"]`)!);
+    expect(system('CanvasText'), 'distinct system colours').not.to.equal(system('Highlight'));
+    expect([part('track'), part('range'), part('handle-start')])
+      .to.deep.equal([system('CanvasText'), system('Highlight'), system('Highlight')]);
+    el.disabled = true;
+    await el.updateComplete;
+    expect([part('range'), part('handle-end')]).to.deep.equal([system('GrayText'), system('GrayText')]);
+  } finally {
+    await setForcedColors('none');
+  }
 });

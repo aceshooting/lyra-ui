@@ -1,5 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { activeFill, disabledControl, focusRing, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingOffsetFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -148,6 +148,8 @@ export const styles = css`
     min-inline-size: 0;
     scroll-snap-align: start;
     aspect-ratio: var(--aspect-ratio, 16 / 9);
+    /* Read only by lr-carousel-item; initial keeps a nested horizontal slide on --aspect-ratio. */
+    --_lr-carousel-item-aspect-ratio: initial;
     /* box-sizing does not inherit across the slot boundary. The basis above is definite and the
        slide cannot shrink (flex: 0 0), so a padded or bordered slide would otherwise resolve it as
        its CONTENT box, overrun the track and land its scroll-snap edge past the next slide. The
@@ -160,6 +162,7 @@ export const styles = css`
   [data-orientation="vertical"] .loop-clones > * {
     min-block-size: 0;
     aspect-ratio: auto;
+    --_lr-carousel-item-aspect-ratio: auto;
   }
 
   [part="controls"] {
@@ -192,7 +195,12 @@ export const styles = css`
     ${iconCentring}
   }
 
-  [part~="autoplay-button"] { justify-self: start; }
+  /* The text-labelled pill pads its label from the rounded ends instead of relying on UA padding. */
+  [part~="autoplay-button"] {
+    justify-self: start;
+    padding-block: 0;
+    padding-inline: var(--lr-space-s);
+  }
 
   [part~="autoplay-button"],
   [part~="navigation-button"] {
@@ -200,7 +208,7 @@ export const styles = css`
     background: var(--lr-color-surface);
     color: var(--lr-color-text);
     font: inherit;
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
 
   [part~="autoplay-button"]:not(:disabled):hover,
@@ -258,7 +266,7 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-pill);
     background: var(--lr-color-surface);
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
 
   [part~="pagination-item"]:hover [part="indicator-dot"] {

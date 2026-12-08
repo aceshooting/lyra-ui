@@ -1841,3 +1841,14 @@ it('releases a captured middle press dragged outside the linked card without fol
     expect(navigations).to.equal(0);
   } finally { await resetMouse(); }
 });
+
+it('renders no empty actions box for vertical-only header actions in a horizontal card', async () => {
+  const el = await fixture<LyraCard>(html`<lr-card orientation="horizontal" style="inline-size: 40rem">
+    <button slot="header-actions" type="button">Edit</button>Body</lr-card>`);
+  const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+  expect(getComputedStyle(actions).display).to.equal('none');
+  el.orientation = 'vertical';
+  await el.updateComplete;
+  expect(getComputedStyle(actions).display).to.not.equal('none');
+  expect(actions.getBoundingClientRect().width).to.be.greaterThan(0);
+});

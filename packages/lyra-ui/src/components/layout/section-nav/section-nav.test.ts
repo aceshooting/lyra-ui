@@ -202,3 +202,94 @@ it('reserves generated fragments around author IDs and leaves changed focus attr
   expect(first.tabIndex).to.equal(0);
   expect(document.activeElement === next).to.equal(true);
 });
+
+it('observes the attributes a runtime selector change starts matching on', async () => {
+  const page = await fixture<HTMLElement>(html`<article id="selector-swap"><lr-section-nav for="selector-swap"></lr-section-nav>
+    <section aria-label="Plain"></section><div aria-label="Marked"></div></article>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const links = () => [...nav.shadowRoot!.querySelectorAll('a')].map(a => a.textContent);
+  await waitUntil(() => links().join() === 'Plain');
+  nav.selector = '[data-Section]';
+  await nav.updateComplete;
+  expect(links()).to.deep.equal([]);
+  page.querySelector('div')!.setAttribute('data-section', '');
+  await waitUntil(() => links().join() === 'Marked', 'the new selector attribute is observed');
+});
+
+it('names the landmark from a trimmed label and honors an explicit empty accessibleLabel', async () => {
+  const page = await fixture<HTMLElement>(html`<article id="named-nav"><lr-section-nav for="named-nav" label="   "></lr-section-nav>
+    <section aria-label="One"></section></article>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const name = () => nav.shadowRoot!.querySelector('nav')!.getAttribute('aria-label');
+  expect(name()).to.equal('Navigation');
+  nav.label = '  Contents ';
+  await nav.updateComplete;
+  expect(name()).to.equal('Contents');
+  nav.accessibleLabel = '';
+  await nav.updateComplete;
+  expect(name()).to.equal('');
+});
+
+it('releases its links when disconnected and rebuilds them on reconnect', async () => {
+  const page = await fixture<HTMLElement>(html`<div><lr-section-nav for="released"></lr-section-nav>
+    <article id="released"><section aria-label="Kept"></section></article></div>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const count = () => nav.shadowRoot!.querySelectorAll('a').length;
+  await waitUntil(() => count() === 1);
+  nav.remove();
+  await nav.updateComplete;
+  expect(count()).to.equal(0);
+  page.prepend(nav);
+  await waitUntil(() => count() === 1, 'reconnect rebuilds the links');
+});
+
+it('measures for scrolling that moves its sections, not for unrelated scroll containers', async () => {
+  const page = await fixture<HTMLElement>(html`<div>
+    <div id="outer-scroller" style="overflow:auto;height:150px">
+      <lr-section-nav for="nested-sections"></lr-section-nav>
+      <article id="nested-sections">
+        <section id="nested-one" style="height:300px"><h2>One</h2></section>
+        <section id="nested-two" style="height:300px"><h2>Two</h2></section>
+      </article>
+    </div>
+    <div id="unrelated" style="overflow:auto;height:50px"><div style="height:500px"></div></div>
+  </div>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const active = () => nav.shadowRoot!.querySelector('a[aria-current="location"]')?.getAttribute('href');
+  await waitUntil(() => active() === '#nested-one');
+  const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  await frame();
+  const probe = nav as unknown as { measure(): void };
+  const original = probe.measure;
+  let measures = 0;
+  probe.measure = function (this: unknown) { measures += 1; original.call(this); };
+  try {
+    const unrelated = page.querySelector<HTMLElement>('#unrelated')!;
+    unrelated.scrollTop = 200;
+    await oneEventOrFrame(unrelated);
+    await frame();
+    expect(measures, 'an unrelated scroller does not re-measure').to.equal(0);
+    page.querySelector<HTMLElement>('#outer-scroller')!.scrollTop = 320;
+    await waitUntil(() => active() === '#nested-two', 'an ancestor scroller still updates the current section');
+  } finally {
+    probe.measure = original;
+  }
+});
+
+it('transitions the link repaint with the shared interactive token', async () => {
+  const page = await fixture<HTMLElement>(html`<article id="motion-nav"><lr-section-nav for="motion-nav"></lr-section-nav>
+    <section aria-label="One"></section></article>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  await waitUntil(() => nav.shadowRoot!.querySelector('a') !== null);
+  const link = nav.shadowRoot!.querySelector('a')!;
+  expect(getComputedStyle(link).transitionProperty).to.contain('background-color');
+  expect(getComputedStyle(nav).maxWidth).to.equal('100%');
+});
+
+function oneEventOrFrame(target: EventTarget): Promise<void> {
+  return new Promise(resolve => {
+    const done = (): void => resolve();
+    target.addEventListener('scroll', done, { once: true });
+    requestAnimationFrame(() => requestAnimationFrame(done));
+  });
+}

@@ -184,3 +184,30 @@ describe('lr-split-panel stacked mode while unmeasurable', () => {
     });
   }
 });
+
+describe('lr-split-panel stacking focus and reconnect', () => {
+  it('moves keyboard focus off the divider into the panes when they stack', async () => {
+    const { wrapper, el } = await mount('800px', 'stack-breakpoint="600px"', '<button id="stack-start-action" type="button">Start action</button>');
+    await focusByKeyboard(part(el, 'divider'));
+    wrapper.style.inlineSize = '400px';
+    await waitUntil(() => el.stacked, 'stacks');
+    await el.updateComplete;
+    await waitUntil(() => document.activeElement?.id === 'stack-start-action', 'focus stays inside the split');
+  });
+
+  it('re-evaluates stacking on reconnect without ResizeObserver', async () => {
+    const OriginalResizeObserver = window.ResizeObserver;
+    // @ts-expect-error -- simulating a platform without ResizeObserver support
+    delete window.ResizeObserver;
+    try {
+      const { wrapper, el } = await mount('800px', 'stack-breakpoint="600px"');
+      expect(el.stacked).to.equal(false);
+      el.remove();
+      wrapper.style.inlineSize = '400px';
+      wrapper.append(el);
+      await waitUntil(() => el.stacked, 'reconnecting into a narrow container stacks the panes');
+    } finally {
+      window.ResizeObserver = OriginalResizeObserver;
+    }
+  });
+});

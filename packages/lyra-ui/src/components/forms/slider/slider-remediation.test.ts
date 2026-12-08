@@ -1,8 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-slider.js';
 import type { LyraSlider } from '../../lr-slider.js';
+import type { LyraSliderMark } from './slider.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 function thumb(slider: LyraSlider): HTMLElement {
   return slider.shadowRoot!.querySelector<HTMLElement>('[role="slider"]')!;
@@ -380,20 +382,109 @@ describe('slider unstepped mode', () => {
 });
 
 describe('slider tooltip placement', () => {
-  for (const direction of ['ltr', 'rtl']) {
-    for (const placement of ['left', 'right']) {
-      it(`keeps a ${placement} bubble clear of the thumb in ${direction}`, async () => {
-        const wrapper = await fixture<HTMLElement>(`<div dir="${direction}" style="inline-size: 300px; padding: 40px"><lr-slider with-tooltip tooltip-placement="${placement}" value="40" aria-label="Level"></lr-slider></div>`);
+  for (const orientation of ['horizontal', 'vertical'] as const) {
+    for (const direction of ['ltr', 'rtl']) {
+      it(`keeps every ${orientation} bubble clear of the thumb and centred on it in ${direction}`, async () => {
+        const wrapper = await fixture<HTMLElement>(`<div dir="${direction}" style="inline-size: 300px; padding: 80px"><lr-slider orientation="${orientation}" with-tooltip value="40" aria-label="Level"></lr-slider></div>`);
         const slider = wrapper.querySelector<LyraSlider>('lr-slider')!;
         await focusByKeyboard(thumb(slider));
-        await slider.updateComplete;
-        const handle = thumb(slider).getBoundingClientRect();
-        const bubble = slider.shadowRoot!.querySelector<HTMLElement>('[part~="tooltip"]')!.getBoundingClientRect();
-        const gap = placement === 'right' ? bubble.left - handle.right : handle.left - bubble.right;
-        expect(gap).to.be.within(-0.5, 20);
+        for (const placement of ['top', 'bottom', 'left', 'right'] as const) {
+          slider.tooltipPlacement = placement;
+          await slider.updateComplete;
+          const handle = thumb(slider).getBoundingClientRect();
+          const bubble = slider.shadowRoot!.querySelector<HTMLElement>('[part~="tooltip"]')!.getBoundingClientRect();
+          const gap = {
+            top: handle.top - bubble.bottom,
+            bottom: bubble.top - handle.bottom,
+            left: handle.left - bubble.right,
+            right: bubble.left - handle.right,
+          }[placement];
+          const offCentre = placement === 'top' || placement === 'bottom'
+            ? (bubble.left + bubble.right - handle.left - handle.right) / 2
+            : (bubble.top + bubble.bottom - handle.top - handle.bottom) / 2;
+          expect(gap, `${placement} gap`).to.be.within(-0.5, 20);
+          expect(Math.abs(offCentre), `${placement} centring`).to.be.below(1);
+        }
       });
     }
   }
+});
+
+describe('slider edge cases', () => {
+  it('keeps the range defaults for blank min-value and max-value attributes, through a reset', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-slider range min-value="" max-value=" " aria-label="Window"></lr-slider></form>`);
+    const slider = form.querySelector('lr-slider')!;
+    expect([slider.minValue, slider.maxValue]).to.deep.equal([0, 50]);
+    form.reset();
+    expect([slider.minValue, slider.maxValue]).to.deep.equal([0, 50]);
+  });
+
+  it('drops aria-invalid while disabled or readonly keeps a retained custom error', async () => {
+    const slider = await fixture<LyraSlider>(html`<lr-slider aria-label="Level"></lr-slider>`);
+    slider.setCustomValidity('Rejected');
+    slider.reportValidity();
+    await slider.updateComplete;
+    expect(thumb(slider).getAttribute('aria-invalid')).to.equal('true');
+    slider.disabled = true;
+    await slider.updateComplete;
+    expect(thumb(slider).getAttribute('aria-invalid')).to.equal('false');
+    slider.disabled = false;
+    slider.readonly = true;
+    await slider.updateComplete;
+    expect(thumb(slider).getAttribute('aria-invalid')).to.equal('false');
+  });
+
+  it('retreats for a non-finite stepDown() count, mirroring stepUp()', async () => {
+    const slider = await fixture<LyraSlider>(html`<lr-slider min="0" max="100" step="5" value="50" aria-label="Level"></lr-slider>`);
+    slider.stepDown(Number.NaN);
+    expect(slider.value).to.equal(45);
+    slider.stepDown(Number.POSITIVE_INFINITY);
+    expect(slider.value).to.equal(40);
+  });
+
+  it('renders without marks from a revoked array and skips accessor-backed marks', async () => {
+    const slider = await fixture<LyraSlider>(html`<lr-slider aria-label="Level"></lr-slider>`);
+    const { proxy, revoke } = Proxy.revocable<LyraSliderMark[]>([{ value: 10 }], {});
+    revoke();
+    slider.marks = proxy;
+    const failure = await slider.updateComplete.then(() => '', (reason: Error) => reason.message);
+    expect(failure).to.equal('');
+    expect(slider.shadowRoot!.querySelector('[part="marks"]') === null).to.equal(true);
+    const hostile = { get value(): number { throw new Error('hostile mark'); } } as LyraSliderMark;
+    slider.marks = [{ value: 20 }, hostile];
+    await slider.updateComplete;
+    expect(slider.shadowRoot!.querySelectorAll('[part="mark"]').length).to.equal(1);
+  });
+
+  it('leaves focus alone when an input listener disables the slider during a track press', async () => {
+    const slider = await fixture<LyraSlider>(html`<lr-slider aria-label="Level"></lr-slider>`);
+    stubCapture(slider);
+    slider.addEventListener('input', () => { slider.disabled = true; }, { once: true });
+    pointer(slider, 'pointerdown', 0.8);
+    expect(slider.shadowRoot!.activeElement === null).to.equal(true);
+    pointer(slider, 'pointerup', 0.8);
+  });
+
+  it('replaces the dropped hover ring with a system-color handle border under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const wrapper = await fixture<HTMLElement>(html`<div style="padding: 40px"><div id="highlight" style="background-color: Highlight"></div><lr-slider value="40" aria-label="Level"></lr-slider></div>`);
+      const handle = thumb(wrapper.querySelector('lr-slider')!);
+      const highlight = getComputedStyle(wrapper.querySelector('#highlight')!).backgroundColor;
+      await hoverUntilMatched(handle, 'slider thumb should receive hover');
+      await waitUntil(() => getComputedStyle(handle).borderTopColor === highlight, 'hovered handle border');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });
 
 describe('slider visible error chrome', () => {

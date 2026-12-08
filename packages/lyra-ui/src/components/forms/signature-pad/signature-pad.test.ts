@@ -581,3 +581,48 @@ it('keeps the live and committed SVG stroke geometry through supporting text upd
   await el.updateComplete;
   expect(saved.getAttribute('d')).to.equal(geometry);
 });
+
+describe('signature pad cascade, export and focus edges', () => {
+  it('follows a fieldset that was disabled while its own disabled was set', async () => {
+    const form = await fixture<HTMLFormElement>(
+      html`<form><fieldset><lr-signature-pad disabled required></lr-signature-pad></fieldset></form>`,
+    );
+    const fieldset = form.querySelector('fieldset')!;
+    const el = form.querySelector('lr-signature-pad')!;
+    fieldset.disabled = true;
+    el.disabled = false;
+    await el.updateComplete;
+    expect(part(el, 'surface').hasAttribute('tabindex')).to.equal(false);
+    expect(el.validity.valueMissing).to.equal(false);
+    fieldset.disabled = false;
+    await el.updateComplete;
+    expect(part(el, 'surface').getAttribute('tabindex')).to.equal('0');
+    expect(el.validity.valueMissing).to.equal(true);
+    el.setAttribute('disabled', '');
+    el.disabled = false;
+    await el.updateComplete;
+    expect(part(el, 'surface').getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('exports at least one pixel on each side at an extreme aspect ratio', async () => {
+    const el = await fixture<LyraSignaturePad>(
+      html`<lr-signature-pad style="inline-size: 16px; --lr-signature-pad-aspect-ratio: 1 / 4096"></lr-signature-pad>`,
+    );
+    el.strokes = LINE;
+    expect(el.value.startsWith('data:image/png')).to.equal(true);
+    expect(await pngSize(el.value)).to.deep.equal([1, 1024]);
+  });
+
+  it('does not focus the surface when a clear listener disables the pad', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad .strokes=${LINE}></lr-signature-pad>`);
+    const clear = part(el, 'clear-button');
+    await focusByKeyboard(clear);
+    let focusedWhileDisabled = false;
+    part(el, 'surface').addEventListener('focus', () => { focusedWhileDisabled ||= el.disabled; });
+    el.addEventListener('lr-clear', () => { el.disabled = true; });
+    clear.click();
+    await el.updateComplete;
+    expect(el.strokes.length).to.equal(0);
+    expect(focusedWhileDisabled).to.equal(false);
+  });
+});

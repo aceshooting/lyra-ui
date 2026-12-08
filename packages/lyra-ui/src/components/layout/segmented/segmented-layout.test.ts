@@ -90,4 +90,15 @@ describe('lr-segmented layout', () => {
       expect(el.value).to.equal('active');
     });
   }
+  it('resumes the overflow fade when a multi-row layout returns to scroll', async () => {
+    const el = await mount('grid');
+    el.layout = 'scroll';
+    await el.updateComplete;
+    // Grow one segment without resizing the track, which only the per-segment observation sees.
+    segments(el).at(-1)!.style.flex = '0 0 600px';
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    const track = base(el);
+    expect(track.scrollWidth).to.be.greaterThan(track.clientWidth);
+    expect(track.hasAttribute('data-scroll-overflow')).to.equal(true);
+  });
 });

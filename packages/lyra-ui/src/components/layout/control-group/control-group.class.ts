@@ -17,11 +17,14 @@ import { styles } from './control-group.styles.js';
  * the ordinary toolbar-in-a-flex-row case and only takes effect once an ancestor sizes the host --
  * the same unconditional-chain pattern `<lr-file-input>` uses.
  *
- * `container-type: inline-size` stays opt-in via `responsive`, because unconditionally applying it
- * made the group collapse to 0 inline size whenever it sat as an ordinary `flex-basis: auto` child
- * of a shrink-to-fit flex row -- exactly this component's own toolbar-row use case. Setting it makes
- * the host a size-query container that the consumer's own `@container` rules can target from their
- * slotted content; the component itself declares no breakpoint of its own.
+ * `container-type: inline-size` stays opt-in via `responsive`, because size containment computes the
+ * host's content-based width as if it were empty: in an ordinary `flex-basis: auto` toolbar row it
+ * stops hugging its children. Setting it makes the host a size-query container that the
+ * consumer's own `@container` rules can target from their slotted content, with a `12rem`
+ * intrinsic-width fallback in place of the children's width; the component itself declares no
+ * breakpoint of its own.
+ *
+ * A host `aria-describedby` describes the inner `role="group"` element.
  *
  * @customElement lr-control-group
  * @slot - Form controls, buttons, or any other action content.
@@ -45,13 +48,12 @@ export class LyraControlGroup extends LyraElement {
    *  this group's allocated width from their slotted content. The component declares no breakpoint
    *  of its own, and its fill behaviour does not depend on this.
    *
-   *  Left unset (the default), the host uses `container-type: normal`, because
-   *  `container-type: inline-size` forces this element's own auto/content-based inline size to be
-   *  computed as if it had no content, which silently collapses it to 0 width whenever it sits as
-   *  an ordinary (`flex-basis: auto`) child of a shrink-to-fit flex row — exactly this component's
-   *  own stated primary use case (a toolbar row of mixed controls). Set `responsive` only when the
-   *  group's own size instead comes from somewhere else (a percentage width, a grid track, a
-   *  block-level parent), where that failure mode does not apply. */
+   *  Left unset (the default), the host uses `container-type: normal` and hugs its children.
+   *  `container-type: inline-size` computes the host's auto/content-based inline size as if it had
+   *  no content, so a responsive group that sits as an ordinary (`flex-basis: auto`) child of a
+   *  shrink-to-fit flex row takes a `12rem` intrinsic width instead of its children's width. Set
+   *  `responsive` when the group's own size comes from somewhere else (a percentage width, a grid
+   *  track, a block-level parent). */
   @property({ type: Boolean, reflect: true }) responsive = false;
 
   override adoptedCallback(): void {

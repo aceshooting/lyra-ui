@@ -105,7 +105,11 @@ export function captureCueSearch(value: unknown, sourceSize: number): LyraAvCueS
 }
 
 export function sourceCueMatches(cue: LyraAvCue, query: string, locale: string): boolean {
-  const needle = prepareNeedle(query, locale);
+  return sourceCueMatchesNeedle(cue, prepareNeedle(query, locale), locale);
+}
+
+/** `sourceCueMatches()` for a needle already prepared with `prepareNeedle()`. */
+export function sourceCueMatchesNeedle(cue: LyraAvCue, needle: string, locale: string): boolean {
   return needle.length > 0 && (foldSearchText(cue.text, locale).includes(needle) ||
     foldSearchText(cue.speaker ?? '', locale).includes(needle));
 }

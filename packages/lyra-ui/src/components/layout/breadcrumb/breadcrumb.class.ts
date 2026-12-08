@@ -1,6 +1,6 @@
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { html, type TemplateResult } from 'lit';
+import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -32,9 +32,9 @@ function decorativeSeparatorClone(source: Element): Element {
   return clone;
 }
 
-/** Patch a generated decorative tree without replacing identity-compatible custom elements. */
-function patchDecorativeSeparator(source: Element, clone: Element): void {
-  const desired = decorativeSeparatorClone(source);
+/** Patch a generated decorative tree toward `desired` (a sanitized copy that is only read, never
+ *  moved, so one copy serves every item) without replacing identity-compatible custom elements. */
+function patchDecorativeSeparator(desired: Element, clone: Element): void {
   const patch = (next: Node, current: Node): void => {
     if (next.nodeType === 3 && current.nodeType === 3) {
       if (current.textContent !== next.textContent) current.textContent = next.textContent;
@@ -75,10 +75,11 @@ function patchDecorativeSeparator(source: Element, clone: Element): void {
 }
 
 /**
- * `<lr-breadcrumb>` — a responsive navigation trail.
+ * `<lr-breadcrumb>` — a responsive navigation trail. A host `aria-describedby` is projected onto
+ * the inner `<nav>` landmark.
  *
  * @customElement lr-breadcrumb
- * @slot - `<lr-breadcrumb-item>` children.
+ * @slot - `<lr-breadcrumb-item>` children, including items forwarded through a composite's own slot.
  * @slot separator - Decorative visual separator copied into each assigned item that has no
  *   item-level separator. Adding or removing an override updates the projection. Generated
  *   copies are inert and aria-hidden, with identifiers, ID references, form
@@ -87,7 +88,7 @@ function patchDecorativeSeparator(source: Element, clone: Element): void {
  * @csspart base - Compatibility name for the navigation wrapper; use `breadcrumb`.
  * @csspart breadcrumb - The navigation wrapper. It is the same node as `base`.
  * @csspart list - The `role="list"` flex row wrapping the slotted items.
- * @cssprop [--lr-breadcrumb-gap] - Gap override.
+ * @cssprop [--lr-breadcrumb-gap=var(--lr-space-xs)] - Gap between items.
  * @status stable
  * @since 4.0.0
  */
@@ -112,7 +113,8 @@ export class LyraBreadcrumb extends LyraElement {
    *  attribute mapping also surfaces here) and a plain property assignment
    *  (`el.accessibleLabel = 'Docs trail'`). Wins over `label` and over the localized default
    *  ("Breadcrumb"); an explicitly empty `aria-label` attribute or `accessibleLabel` assignment stays empty
-   *  rather than falling through, while a blank or whitespace-only `label` is treated as unset. */
+   *  rather than falling through, while a blank or whitespace-only `label` is treated as unset. A
+   *  non-empty host attribute still wins over an empty property assignment. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   /** Accessible name matching both pinned upstream breadcrumb contracts. A host `aria-label`
@@ -126,7 +128,15 @@ export class LyraBreadcrumb extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.scheduleAfterUpdate(this.syncSeparators);
+    // A reconnect keeps its rendered slots but may have missed light-DOM changes while detached.
+    // The first connection syncs from firstUpdated() instead, once the slots exist.
+    if (this.hasUpdated) this.scheduleAfterUpdate(this.syncSeparators);
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    // Environments that never fire slotchange for an initial assignment still get one pass.
+    this.syncSeparators();
   }
 
   override disconnectedCallback(): void {
@@ -168,7 +178,9 @@ export class LyraBreadcrumb extends LyraElement {
     const sources = separatorSlot?.assignedElements({ flatten: true }) ?? [];
     this.observeSeparatorSources(sources);
     const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])');
-    const items = slot?.assignedElements().filter((item) => item.localName === tag('breadcrumb-item')) ?? [];
+    // Flattened, so items forwarded through a composite's own slot still form this trail.
+    const items = slot?.assignedElements({ flatten: true })
+      .filter((item) => item.localName === tag('breadcrumb-item')) ?? [];
     this.setFirstItem(items.find((item) => !item.hasAttribute('hidden')));
     const owned = new Set(items);
 
@@ -178,6 +190,10 @@ export class LyraBreadcrumb extends LyraElement {
       this.generatedSeparators.delete(item);
     }
 
+    // One sanitized template per source, shared read-only by every item this pass patches.
+    let templates: Element[] | undefined;
+    const templateFor = (index: number): Element =>
+      (templates ??= sources.map(decorativeSeparatorClone))[index]!;
     for (const item of items) {
       const existing = this.generatedSeparators.get(item) ?? [];
       const generated = new Set(existing.map(({ clone }) => clone));
@@ -192,11 +208,13 @@ export class LyraBreadcrumb extends LyraElement {
       const next = sources.map((source, index) => {
         const record = existing[index];
         if (record?.source === source) {
-          patchDecorativeSeparator(source, record.clone);
+          patchDecorativeSeparator(templateFor(index), record.clone);
+          // A copy something else detached from its item is put back rather than patched in limbo.
+          if (record.clone.parentNode !== item) item.append(record.clone);
           return record;
         }
         record?.clone.remove();
-        const clone = decorativeSeparatorClone(source);
+        const clone = templateFor(index).cloneNode(true) as Element;
         item.append(clone);
         return { source, clone };
       });
@@ -221,8 +239,10 @@ export class LyraBreadcrumb extends LyraElement {
     // attribute is absent the property is still consulted: a JS-only assignment never writes an
     // attribute back (this property does not reflect), so reading the attribute alone would make
     // `el.accessibleLabel = 'Docs trail'` silently inert.
+    // A non-empty host attribute outranks an empty property, matching the other labelled groups.
+    const authored = hostAriaLabel(this);
     const label =
-      (hostAriaLabel(this) === '' || this.accessibleLabel === '')
+      authored === '' || (authored === null && this.accessibleLabel === '')
         ? ''
         : resolveAccessibleName(this, this.label, this.localize('breadcrumb'));
     return html`<nav part="base breadcrumb" aria-label=${label}>

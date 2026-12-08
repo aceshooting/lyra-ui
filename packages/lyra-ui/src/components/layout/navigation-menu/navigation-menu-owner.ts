@@ -16,7 +16,8 @@ export type NavigationMenuToggleSource = 'user' | 'programmatic' | 'peer';
 
 /** Size origin and travel direction for the shared-region resize when one panel replaces another. */
 export interface NavigationMenuMorph {
-  readonly from: DOMRect;
+  /** The outgoing panel's border-box size in its own CSS pixels (ancestor zoom and transforms excluded). */
+  readonly from: { readonly width: number; readonly height: number };
   readonly direction: 'start' | 'end';
 }
 

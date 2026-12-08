@@ -4,8 +4,9 @@ import type { LyraRangeSource } from '../../../data-sources.js';
 import { SourceRequestController } from '../../../internal/source-request-controller.js';
 import { SourceWindowController } from '../../../internal/source-window-controller.js';
 import type { LyraAvCue } from './av-metadata.js';
+import { prepareNeedle } from '../../../internal/search-haystack.js';
 import { captureActiveCue, captureCueLocation, captureCueSource, captureSourceCue, sameSourceCue, captureCueSearch, sourceCueMatches,
-  type LyraAvActiveCue, type LyraAvCueSource, type LyraAvCueSearch } from './av-cue-source.js';
+  sourceCueMatchesNeedle, type LyraAvActiveCue, type LyraAvCueSource, type LyraAvCueSearch } from './av-cue-source.js';
 
 interface CueBinding { readonly source: LyraAvCueSource; readonly owner: Document; }
 interface ActiveRequest { readonly binding: CueBinding; readonly time: number; }
@@ -50,6 +51,8 @@ export class AvCueSourceController {
   private matchScheduled = false;
   private completedQuery = '';
   private completedLocale = '';
+  /** The committed query's prepared needle, reused by every rendered row until it changes. */
+  private matchNeedle?: { readonly query: string; readonly locale: string; readonly needle: string };
   private completedCount = 0;
   private completedOrdinal = -1;
   selected?: { readonly index: number; readonly cue: LyraAvCue };
@@ -431,7 +434,13 @@ export class AvCueSourceController {
   }
 
   matches(cue: LyraAvCue): boolean {
-    return sourceCueMatches(cue, this.completedQuery, this.completedLocale || this.options.locale());
+    const query = this.completedQuery;
+    const locale = this.completedLocale || this.options.locale();
+    let prepared = this.matchNeedle;
+    if (!prepared || prepared.query !== query || prepared.locale !== locale) {
+      prepared = this.matchNeedle = { query, locale, needle: prepareNeedle(query, locale) };
+    }
+    return sourceCueMatchesNeedle(cue, prepared.needle, locale);
   }
 
   private emitSearchChange(): void {

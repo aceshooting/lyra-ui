@@ -1,6 +1,8 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type {
   LyraNavigationMenuItem,
   LyraNavigationMenuToggleDetail,
@@ -369,4 +371,60 @@ it('mirrors an item-anchored panel to the trigger end edge under RTL', async () 
   const trigger = base(item).getBoundingClientRect();
   await waitUntil(() => Math.abs(surface.getBoundingClientRect().right - trigger.right) <= 1, 'the RTL panel is not aligned with the trigger end edge');
   expect(surface.getBoundingClientRect().left).to.be.lessThan(trigger.left - 1);
+});
+
+describe('<lr-navigation-menu-item> open-state paint', () => {
+  it('mixes hover and press from the open fill', async () => {
+    const el = await fixture<LyraNavigationMenuItem>(html`
+      <lr-navigation-menu-item style="--lr-navigation-menu-item-open-bg: rgb(200, 0, 0)"
+        >Products<ul slot="panel"><li><a href="/a">Analytics</a></li></ul></lr-navigation-menu-item
+      >
+    `);
+    el.open = true;
+    await settle(el);
+    const trigger = base(el);
+    const settlesOn = (expression: string, message: string): Promise<void> => {
+      const expected = resolvedInShadow(el, `background: ${expression}`, 'background-color');
+      return waitUntil(() => getComputedStyle(trigger).backgroundColor === expected, `${message} (expected ${expected})`);
+    };
+    await settlesOn('rgb(200, 0, 0)', 'the open trigger paints its open fill');
+    try {
+      await hoverUntilMatched(trigger, 'the pointer never reached the open trigger');
+      await settlesOn(
+        'color-mix(in oklab, rgb(200, 0, 0), var(--lr-color-mix-partner) var(--lr-color-mix-hover))',
+        'hover mixes from the open fill',
+      );
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => trigger.matches(':active'), 'the pointer never pressed the open trigger');
+      await settlesOn(
+        'color-mix(in oklab, rgb(200, 0, 0), var(--lr-color-mix-partner) var(--lr-color-mix-active))',
+        'press mixes from the open fill',
+      );
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('outlines the open trigger in forced colors', async function () {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) this.skip();
+      const el = await fixture<LyraNavigationMenuItem>(html`
+        <lr-navigation-menu-item>Products<ul slot="panel"><li><a href="/a">Analytics</a></li></ul></lr-navigation-menu-item>
+      `);
+      await settle(el);
+      expect(getComputedStyle(base(el)).outlineStyle, 'closed').to.equal('none');
+      el.open = true;
+      await settle(el);
+      expect(getComputedStyle(base(el)).outlineStyle, 'open').to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

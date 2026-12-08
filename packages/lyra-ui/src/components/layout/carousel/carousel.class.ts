@@ -1,7 +1,7 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -24,6 +24,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteDuration, finiteInteger } from '../../../internal/numbers.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
+import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -57,6 +58,15 @@ interface RestingSlide {
 }
 
 type CarouselChangeOrigin = 'manual' | 'autoplay';
+
+/** Viewport measurements shared by every slide offset taken in one pass. */
+interface AxisGeometry {
+  viewportRect: DOMRect;
+  padding: number;
+  scale: { x: number; y: number };
+  vertical: boolean;
+  rtl: boolean;
+}
 
 export type LyraCarouselOrientation = LyraOrientation;
 
@@ -112,7 +122,9 @@ export interface LyraCarouselEventMap {
  * @slot previous-icon - Optional decorative previous-navigation icon, with the same inert visual
  *   content contract as `next-icon`.
  * @event lr-slide-change - Active slide changed. `detail: { index, slide }`. Also fires when a
- *   page-size, removal, or native visibility change moves the active slide or changes its index.
+ *   page-size change, an insertion, a removal, or a native visibility change moves the active slide
+ *   or changes its index; the slide that was active keeps the selection while a page can still
+ *   start there. It fires once every slide's state is applied.
  *   Not fired when a consumer sets `currentSlide` directly to an out-of-range value; the
  *   assignment is clamped silently.
  * @attr {number} currentSlide - Web Awesome compatibility alias for `current-slide`; HTML
@@ -232,14 +244,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   @property({ type: Boolean, reflect: true }) autoplay = false;
   /** Milliseconds between automatic advances, at least 1000; an empty attribute restores the default.
    * @default 3000 */
-  @property({
-    attribute: 'autoplay-interval',
-    useDefault: true,
-    converter: {
-      fromAttribute: (value: string | null): number =>
-        Number(value?.trim() || 3000),
-    },
-  })
+  @property({ attribute: 'autoplay-interval', useDefault: true, converter: blankNumberConverter(3000) })
   autoplayInterval = 3000;
   /** Whether previous and next buttons are rendered.
    * @default false */
@@ -300,13 +305,16 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
    *  leaves a task behind on the old realm nor loses the ability to cancel the new one. */
   private readonly scrollSettle = new DebounceController<void>(
     SCROLL_SETTLE_MS,
-    () => this.settleScrolledSlide(),
+    () => this.settleScrolledSlide(false),
     () => this.ownerDocument.defaultView,
   );
-  private adoptingScrolledSlide = false;
+  /** The index a settled user scroll is being adopted as; its own update must not realign. */
+  private adoptingScrolledIndex?: number;
   private hasAlignedOnce = false;
   private alignIndex?: number;
   private alignTarget?: HTMLElement;
+  /** Scroll position of the last `scrollend` that stopped short of `alignTarget`. */
+  private alignMissedAt?: number;
   private requestedBehavior?: ScrollBehavior;
   private loopSide?: 'before' | 'after';
   private loopClonesDirty = true;
@@ -321,6 +329,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   private dragPointerId?: number;
   private dragStartCoordinate = 0;
   private dragStartScroll = 0;
+  private dragScale = 1;
   private dragMoved = false;
   private readonly gestureKey = nextId('carousel-gesture');
   private releaseClickSuppression?: () => void;
@@ -404,6 +413,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.pointerInteracting = false;
     this.focusInteracting = false;
     this.hasAlignedOnce = false;
+    this.adoptingScrolledIndex = undefined;
     this.clearAlignment();
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
@@ -442,7 +452,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     });
     if (!snapshotChanged) return;
     if (this.loop) this.loopClonesDirty = true;
-    this.syncSlides();
+    // Mutation observers run before slotchange, so a host child-list change is reconciled by the
+    // slotchange that follows (against the slide that was active), never clamped here first.
+    this.syncSlides(false);
     this.requestUpdate();
   }
 
@@ -533,8 +545,15 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     ) {
       this.restartAutoplay();
     }
+    // Adopting a settled scroll keeps the viewport where the user left it, unless a listener has
+    // since moved to another slide or changed the geometry.
+    const adoptingScroll =
+      this.adoptingScrolledIndex !== undefined &&
+      this.currentSlide === this.adoptingScrolledIndex &&
+      !changed.has('slidesPerPage') &&
+      !changed.has('orientation');
     if (
-      !this.adoptingScrolledSlide &&
+      !adoptingScroll &&
       (changed.has('currentSlide') ||
         changed.has('slidesPerPage') ||
         changed.has('orientation') ||
@@ -680,13 +699,22 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     );
   }
 
+  /** Writes only a real change: an identical write still queues a mutation record, and this
+   *  carousel observes these attributes, so every render would otherwise re-enter it. */
   private restoreAttribute(
     slide: HTMLElement,
     name: string,
     value: string | null
   ): void {
-    if (value === null) slide.removeAttribute(name);
-    else slide.setAttribute(name, value);
+    if (value === null) {
+      if (slide.hasAttribute(name)) slide.removeAttribute(name);
+    } else if (slide.getAttribute(name) !== value) {
+      slide.setAttribute(name, value);
+    }
+  }
+
+  private setSlideInert(slide: HTMLElement, inert: boolean): void {
+    if (slide.inert !== inert) slide.inert = inert;
   }
 
   private snapshotSlide(slide: HTMLElement): SlideSnapshot {
@@ -717,7 +745,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
   }
 
   private restoreSlide(slide: HTMLElement, snapshot: SlideSnapshot): void {
-    slide.inert = snapshot.inert;
+    this.setSlideInert(slide, snapshot.inert);
     this.restoreAttribute(slide, 'role', snapshot.role);
     this.restoreAttribute(slide, 'aria-label', snapshot.label);
     this.restoreAttribute(
@@ -764,15 +792,12 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       }
     }
     const current = this.normalizedIndex(slides.length);
-    if (clampActive && this.currentSlide !== current) {
-      // Reached when a light-DOM mutation (a slide removed or hidden) shrinks the
-      // slide set out from under the active index -- never from a direct `currentSlide` write,
-      // which `willUpdate()` already normalizes earlier in the same update cycle. Emit so a
-      // consumer tracking the active slide only via this event stays in sync.
-      this.currentSlide = current;
-      const slide = slides[current];
-      if (slide) this.emit('lr-slide-change', { index: current, slide });
-    }
+    // Reached when a light-DOM change shrinks the slide set out from under an active index that
+    // had no remembered slide -- never from a direct `currentSlide` write, which `willUpdate()`
+    // already normalizes earlier in the same update cycle. The event waits until every slide's
+    // state is applied, so a listener can focus or read the new active slide.
+    const clamped = clampActive && this.currentSlide !== current ? slides[current] : undefined;
+    if (clampActive) this.currentSlide = current;
     const visible = this.visibleIndices(slides.length, current);
     this.repairFocusBeforeSlideExclusion(slides, visible);
     const format = getNumberFormat(this.effectiveLocale);
@@ -806,14 +831,15 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       }
 
       if (visible.has(slideIndex)) {
-        slide.inert = snapshot.inert;
+        this.setSlideInert(slide, snapshot.inert);
         this.restoreAttribute(slide, 'aria-hidden', snapshot.ariaHidden);
       } else {
-        slide.inert = true;
-        slide.setAttribute('aria-hidden', 'true');
+        this.setSlideInert(slide, true);
+        this.restoreAttribute(slide, 'aria-hidden', 'true');
       }
       this.appliedSnapshots.set(slide, this.snapshotSlide(slide));
     });
+    if (clamped && this.currentSlide === current) this.emit('lr-slide-change', { index: current, slide: clamped });
   }
 
   /** Moves focus while the outgoing slide is still operable. Setting `inert` first lets the
@@ -846,13 +872,19 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.cancelScrollSettle();
       this.clearAlignment();
       this.hasAlignedOnce = false;
-      if (previousSlide) {
-        const retained = slides.indexOf(previousSlide);
-        const index = retained < 0 ? this.normalizedIndex(count) : Math.min(retained, this.loop ? count - 1 : this.maxStartIndex(count));
-        if (index !== this.currentSlide || slides[index] !== previousSlide) {
-          this.currentSlide = index;
-          if (slides[index]) this.emit('lr-slide-change', { index, slide: slides[index] });
-        }
+    }
+    // Whether slides were added, removed, hidden or shown, the slide the reader was on stays
+    // active at its new index while a page can still start there; a removed one hands over to the
+    // slide now at the clamped index. Either way a different index or element is announced, once
+    // the slide states below are applied.
+    let changedTo: { index: number; slide: HTMLElement } | undefined;
+    if (previousSlide) {
+      const retained = slides.indexOf(previousSlide);
+      const index = retained < 0 ? this.normalizedIndex(count) : Math.min(retained, this.loop ? count - 1 : this.maxStartIndex(count));
+      if (index !== this.currentSlide || slides[index] !== previousSlide) {
+        this.currentSlide = index;
+        const slide = slides[index];
+        if (slide) changedTo = { index, slide };
       }
     }
     const active = shadowFocusTarget(this);
@@ -884,6 +916,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.loopClonesDirty = false;
     this.restartAutoplay();
     this.requestUpdate();
+    if (changedTo && this.currentSlide === changedTo.index) this.emit('lr-slide-change', changedTo);
   }
 
   private onSlotChange = (): void => {
@@ -894,18 +927,29 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const before = this.beforeClones;
     const after = this.afterClones;
     if (!before || !after) return;
+    const alignedSide = this.alignTarget?.dataset['carouselClone'];
     before.replaceChildren();
     after.replaceChildren();
     const slides = this.slideElements();
-    if (!this.loop || slides.length < 2) return;
-    const cloneCount = Math.min(
-      slides.length,
-      Math.max(
-        this.pageSize(slides.length),
-        this.moveSize(slides.length)
-      )
-    );
-    appendLoopClones(before, after, slides, cloneCount);
+    if (this.loop && slides.length >= 2) {
+      const cloneCount = Math.min(
+        slides.length,
+        Math.max(
+          this.pageSize(slides.length),
+          this.moveSize(slides.length)
+        )
+      );
+      appendLoopClones(before, after, slides, cloneCount);
+    }
+    // A scroll still travelling to a replaced endcap follows its rebuilt twin (or the original
+    // slide), so settling neither waits on a detached element nor stops adopting user scrolls.
+    if ((alignedSide === 'before' || alignedSide === 'after') && this.alignIndex !== undefined) {
+      const target =
+        loopCloneFor(alignedSide === 'before' ? before : after, this.alignIndex) ??
+        slides[this.alignIndex];
+      if (target) this.alignTarget = target;
+      else this.clearAlignment();
+    }
   }
 
   private changeTo(
@@ -1027,17 +1071,27 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     return Number.isFinite(pixels) ? pixels : 0;
   }
 
-  private axisOffsetOf(slide: HTMLElement, viewport: HTMLElement): number {
-    const viewportRect = viewport.getBoundingClientRect();
+  private axisGeometry(viewport: HTMLElement): AxisGeometry {
+    return {
+      viewportRect: viewport.getBoundingClientRect(),
+      padding: this.scrollPaddingStart(),
+      scale: layoutScale(viewport),
+      vertical: this.effectiveOrientation() === 'vertical',
+      rtl: this.effectiveDirection === 'rtl',
+    };
+  }
+
+  private axisOffsetIn(slide: HTMLElement, geometry: AxisGeometry): number {
+    const { viewportRect, padding, scale } = geometry;
     const slideRect = slide.getBoundingClientRect();
-    const padding = this.scrollPaddingStart();
-    const scale = layoutScale(viewport);
-    if (this.effectiveOrientation() === 'vertical') {
-      return (slideRect.top - viewportRect.top - padding) / scale.y;
-    }
-    return this.effectiveDirection === 'rtl'
+    if (geometry.vertical) return (slideRect.top - viewportRect.top - padding) / scale.y;
+    return geometry.rtl
       ? (slideRect.right - viewportRect.right + padding) / scale.x
       : (slideRect.left - viewportRect.left - padding) / scale.x;
+  }
+
+  private axisOffsetOf(slide: HTMLElement, viewport: HTMLElement): number {
+    return this.axisOffsetIn(slide, this.axisGeometry(viewport));
   }
 
   private scrollByAxis(
@@ -1061,7 +1115,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       index,
     }));
     for (const clone of this.shadowRoot?.querySelectorAll<HTMLElement>(
-      '[data-carousel-clone]'
+      '.loop-clones > [data-carousel-clone]'
     ) ?? []) {
       const index = Number(clone.dataset['carouselIndex']);
       const cloneSide = clone.dataset['carouselClone'];
@@ -1076,8 +1130,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     }
     let nearest: RestingSlide | undefined;
     let nearestDistance = Number.POSITIVE_INFINITY;
+    const geometry = this.axisGeometry(viewport);
     for (const candidate of candidates) {
-      const distance = Math.abs(this.axisOffsetOf(candidate.element, viewport));
+      const distance = Math.abs(this.axisOffsetIn(candidate.element, geometry));
       if (distance < nearestDistance) {
         nearestDistance = distance;
         nearest = candidate;
@@ -1105,6 +1160,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     }
     this.alignIndex = targetIndex;
     this.alignTarget = target;
+    this.alignMissedAt = undefined;
     const behavior = this.motionAwareScrollBehavior(
       requestedBehavior ?? 'smooth',
       true
@@ -1136,11 +1192,16 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
   private onViewportScrollEnd = (): void => {
     this.cancelScrollSettle();
-    this.settleScrolledSlide();
+    this.settleScrolledSlide(true);
   };
+
+  private scrollPosition(viewport: HTMLElement): number {
+    return this.effectiveOrientation() === 'vertical' ? viewport.scrollTop : viewport.scrollLeft;
+  }
 
   private clearAlignment(): void {
     this.alignTarget = undefined;
+    this.alignMissedAt = undefined;
     this.alignIndex = undefined;
     this.loopSide = undefined;
     this.requestedBehavior = undefined;
@@ -1150,14 +1211,30 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     this.clearAlignment();
   }
 
-  private settleScrolledSlide = (): void => {
+  /** Publishes where scrolling came to rest. `final` marks the platform's own `scrollend`. */
+  private settleScrolledSlide = (final: boolean): void => {
     if (!this.isConnected) return;
     const viewport = this.viewport;
     if (!viewport) return;
 
-    if (this.alignTarget) {
-      if (Math.abs(this.axisOffsetOf(this.alignTarget, viewport)) > 2)
+    if (this.alignTarget && !this.alignTarget.isConnected) this.clearAlignment();
+    if (this.alignTarget && Math.abs(this.axisOffsetOf(this.alignTarget, viewport)) > 2) {
+      // A scroll ended short of its target. A smooth alignment still in flight moves on from
+      // there, but one that ends again, or stays quiet for a settle interval, at that same spot
+      // was clamped or interrupted: release the target and adopt where the viewport rests rather
+      // than refusing every later scroll adoption.
+      const position = this.scrollPosition(viewport);
+      const stopped = this.alignMissedAt !== undefined && Math.abs(position - this.alignMissedAt) < 1;
+      if (!stopped) {
+        if (final) {
+          this.alignMissedAt = position;
+          if (this.ownerDocument.defaultView) this.scrollSettle.push(undefined);
+        }
         return;
+      }
+      this.clearAlignment();
+    }
+    if (this.alignTarget) {
       const cloneSide = this.alignTarget.dataset['carouselClone'];
       if (cloneSide === 'before' || cloneSide === 'after') {
         const realSlide = this.slideElements()[this.alignIndex ?? -1];
@@ -1177,29 +1254,33 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
 
     const resting = this.restingSlide();
     if (!resting) return;
-    const changed = resting.index !== this.currentSlide;
+    const slides = this.slideElements();
+    // Outside loop mode a page can only start at a reachable start, even when layout rounding
+    // leaves a later slide nearest the viewport edge.
+    const index = this.loop ? resting.index : Math.min(resting.index, this.maxStartIndex(slides.length));
+    const changed = index !== this.currentSlide;
     if (!changed && !resting.cloneSide) return;
-    this.adoptingScrolledSlide = true;
+    this.adoptingScrolledIndex = index;
     if (changed) {
-      this.currentSlide = resting.index;
-      this.emit('lr-slide-change', {
-        index: resting.index,
-        slide: this.slideElements()[resting.index]!,
-      });
+      this.currentSlide = index;
+      this.emit('lr-slide-change', { index, slide: slides[index]! });
     }
+    const release = (): void => {
+      if (this.adoptingScrolledIndex === index) this.adoptingScrolledIndex = undefined;
+    };
     void this.updateComplete.then(() => {
-      if (resting.cloneSide && this.isConnected && this.viewport) {
-        const realSlide = this.slideElements()[resting.index];
-        if (realSlide) {
-          this.scrollByAxis(
-            this.viewport,
-            this.axisOffsetOf(realSlide, this.viewport),
-            'instant'
-          );
-        }
+      const adopted = this.adoptingScrolledIndex === index && this.currentSlide === index;
+      release();
+      if (!adopted || !resting.cloneSide || !this.isConnected || !this.viewport) return;
+      const realSlide = this.slideElements()[index];
+      if (realSlide) {
+        this.scrollByAxis(
+          this.viewport,
+          this.axisOffsetOf(realSlide, this.viewport),
+          'instant'
+        );
       }
-      this.adoptingScrolledSlide = false;
-    });
+    }, release);
   };
 
   private onViewportPointerEnter = (): void => {
@@ -1248,7 +1329,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       !event.isPrimary ||
       event.button !== 0 ||
       this.dragPointerId !== undefined ||
-      this.targetsInteractiveContent(event)
+      this.targetsInteractiveContent(event) ||
+      // Disclosure summaries, media controls and image-map links own their presses too.
+      containsNestedInteractive(event, this.slideRootOf(event) ?? event.currentTarget)
     ) {
       return;
     }
@@ -1265,18 +1348,26 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         ? viewport.scrollTop
         : viewport.scrollLeft;
     this.dragMoved = false;
+    // Pointer coordinates are visual pixels; scroll offsets are layout pixels under a scaled ancestor.
+    const scale = layoutScale(viewport);
+    this.dragScale = this.effectiveOrientation() === 'vertical' ? scale.y : scale.x;
     viewport.setAttribute('data-dragging', '');
     capturePointer(viewport, event.pointerId);
     this.restartAutoplay();
   };
 
-  private targetsInteractiveContent(event: Event, includeSlideEditors = false): boolean {
+  private slideRootOf(event: Event): HTMLElement | undefined {
     const slides = new Set(this.slideElements());
-    const slideRoot = event.composedPath().find(
+    return event.composedPath().find(
       (target): target is HTMLElement =>
         typeof target === 'object' && target !== null &&
         (target as Node).nodeType === 1 && slides.has(target as HTMLElement),
     );
+  }
+
+  private targetsInteractiveContent(event: Event, includeSlideEditors = false): boolean {
+    const slides = new Set(this.slideElements());
+    const slideRoot = this.slideRootOf(event);
     return keyEventOwnedByInnerControl(event, {
       container: !includeSlideEditors && slideRoot ? slideRoot : this,
       ownsButtons: true,
@@ -1293,9 +1384,11 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.effectiveOrientation() === 'vertical'
         ? event.clientY
         : event.clientX;
-    const delta = coordinate - this.dragStartCoordinate;
-    if (Math.abs(delta) > 2) this.dragMoved = true;
+    // The movement threshold is in screen pixels; the scroll distance is in layout pixels.
+    const visualDelta = coordinate - this.dragStartCoordinate;
+    if (Math.abs(visualDelta) > 2) this.dragMoved = true;
     if (!this.dragMoved) return;
+    const delta = visualDelta / this.dragScale;
     event.preventDefault();
     if (this.effectiveOrientation() === 'vertical') {
       viewport.scrollTo({ top: this.dragStartScroll - delta, behavior: 'instant' });
@@ -1325,7 +1418,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
           this.axisOffsetOf(active, viewport),
           this.motionAwareScrollBehavior('smooth')
         );
-    } else if (!canceled) {
+    } else if (!canceled && moved) {
       this.onViewportScroll();
     }
     if (!this.matches(':hover')) this.pointerInteracting = false;
@@ -1400,7 +1493,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       this.navigation && count > this.pageSize(count);
     const hasRotationControl = this.autoplay && count > this.pageSize(count);
     const hasPagination = this.pagination && pageTargets.length > 1;
-    const label = this.hostAccessibleLabel ?? this.localize('carouselLabel');
+    // A whitespace-only host label counts as absent; an explicitly empty one stays empty.
+    const authoredLabel = this.hostAccessibleLabel === null ? null : hostAriaLabel(this);
+    const label = authoredLabel ?? this.localize('carouselLabel');
     const numberFormat = getNumberFormat(this.effectiveLocale);
     const orientation = this.effectiveOrientation();
     const perPage = this.pageSize(count);

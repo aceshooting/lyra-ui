@@ -1,7 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, disclosureChevron, focusRing, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
@@ -19,6 +19,7 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-app-rail-item-children-gap, var(--lr-app-rail-item-gap, var(--lr-space-s)));
     inline-size: 100%;
+    min-inline-size: 0;
   }
   /* Everything this item rendered before it could own children: the link/button and its
      meta/end/toggle adornments. Carries the exact flex/gap/alignment :host itself used to declare
@@ -28,6 +29,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
     inline-size: 100%;
+    min-inline-size: 0;
   }
   [part="base"] {
     /* Anchors the absolutely-positioned [part="current-indicator"] below. */
@@ -59,7 +61,7 @@ export const styles = css`
     text-align: start;
     text-decoration: none;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   /* Keep larger row targets on devices with touch input or without a hovering fine pointer. */
   @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
@@ -292,7 +294,7 @@ export const styles = css`
     /* Reuses [part="base"]'s own hover/active/focus tokens rather than introducing a second,
        disclosure-only set -- both controls belong to the same item and one retheme should recolor
        both consistently. */
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
     ${iconCentring}
   }
   [part="toggle"]:hover {
@@ -309,21 +311,14 @@ export const styles = css`
   [part="toggle"]:focus-visible {
     ${focusRing}
   }
-  /* icons.ts ships one right-pointing chevron and asks callers to rotate the WRAPPING element.
+  /* icons.ts ships one right-pointing chevron and asks callers to transform the WRAPPING element.
      Open points down (the content below it), closed points along the reading direction --
      mirrors <lr-app-rail-group>'s own [part="toggle-icon"] exactly. */
-  [part="toggle-icon"] {
-    display: inline-flex;
-    flex: 0 0 auto;
-    transform: rotate(90deg);
-    transition: transform var(--lr-transition-fast);
-  }
-  [part="toggle"]:where([aria-expanded="false"]) [part="toggle-icon"] {
-    transform: none;
-  }
-  :host(:dir(rtl)) [part="toggle"]:where([aria-expanded="false"]) [part="toggle-icon"] {
-    transform: rotate(180deg);
-  }
+  ${disclosureChevron({
+    glyph: '[part="toggle-icon"]',
+    expanded: '[part="toggle"][aria-expanded="true"] [part="toggle-icon"]',
+    collapsedRtl: ':host(:dir(rtl)) [part="toggle"][aria-expanded="false"] [part="toggle-icon"]',
+  })}
   /* A column stack of the slotted nested items, indented one step from this item's own row.
      Rendered only alongside [part="toggle"] (see the class doc); [hidden] while collapsed. */
   [part="children"] {
@@ -332,13 +327,13 @@ export const styles = css`
     gap: var(--lr-app-rail-item-gap, var(--lr-space-s));
     padding-inline-start: var(--lr-app-rail-item-indent, var(--lr-space-l));
     inline-size: 100%;
+    min-inline-size: 0;
   }
   [part="children"][hidden] {
     display: none;
   }
   @media (prefers-reduced-motion: reduce) {
-    [part="toggle"],
-    [part="toggle-icon"] {
+    [part="toggle"] {
       transition: none !important;
     }
   }
@@ -367,7 +362,7 @@ export const styles = css`
      control keeps its own focus ring. */
   :host([highlight="row"]) [part="row"] {
     border-radius: var(--lr-app-rail-item-radius, var(--lr-radius));
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   :host([highlight="row"]) [part="row"] > [part="base"]:is(:hover, :active, [aria-current="page"]),
   :host([highlight="row"]) [part="row"] > [part="toggle"]:is(:hover, :active) {
@@ -377,7 +372,8 @@ export const styles = css`
     background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
     ${tintedQuietText}
   }
-  :host([highlight="row"]:not([disabled])) [part="row"]:hover > [part="base"] {
+  /* Not while pressed, so the base's own pressed foreground wins over the row hover one. */
+  :host([highlight="row"]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
     color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   :host([highlight="row"][current]) [part="row"] {

@@ -69,3 +69,62 @@ describe('split-panel divider keyboard focus', () => {
     expect(resting).to.not.equal('rgb(10, 20, 30)');
   });
 });
+
+describe('split-panel measured reflection and pre-layout writes', () => {
+  it('reflects a measured position without re-entering the position setter', async () => {
+    const element = await fixture<LyraSplitPanel>(html`<lr-split-panel primary="start" position-in-pixels="100"
+      style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    await waitUntil(() => element.getAttribute('position') === '25');
+    const baseElement = element.shadowRoot!.querySelector('[part~="base"]')!;
+    const originalRect = Element.prototype.getBoundingClientRect;
+    let baseReads = 0;
+    Element.prototype.getBoundingClientRect = function (this: Element): DOMRect {
+      if (this === baseElement) baseReads += 1;
+      return originalRect.call(this);
+    };
+    try {
+      element.style.inlineSize = '500px';
+      (element as unknown as { measureAndSynchronize(initial: boolean): void }).measureAndSynchronize(false);
+    } finally {
+      Element.prototype.getBoundingClientRect = originalRect;
+    }
+    expect(element.getAttribute('position')).to.equal('20');
+    expect(baseReads, 'one measurement, no setter round trip').to.equal(1);
+  });
+
+  it('ignores a non-finite position-in-pixels written before the first layout', async () => {
+    const element = await fixture<LyraSplitPanel>(html`<lr-split-panel position-in-pixels="abc"
+      style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    await waitUntil(() => element.positionInPixels > 0, 'the split is not collapsed to 0px');
+    expect(element.position).to.equal(50);
+    const unmounted = document.createElement('lr-split-panel');
+    unmounted.positionInPixels = Number.NaN;
+    unmounted.setAttribute('default-position', '30');
+    unmounted.style.cssText = 'inline-size:400px;block-size:100px';
+    document.body.append(unmounted);
+    try {
+      await unmounted.updateComplete;
+      expect(unmounted.position, 'an ignored write leaves default-position in charge').to.equal(30);
+    } finally {
+      unmounted.remove();
+    }
+  });
+
+  it('resets once per Enter press, not per auto-repeat', async () => {
+    const element = await fixture<LyraSplitPanel>(html`<lr-split-panel default-position="30" position="60"
+      style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+    await waitUntil(() => element.positionInPixels > 0);
+    let requests = 0;
+    element.addEventListener('lr-resize-request', (event) => {
+      requests += 1;
+      event.preventDefault();
+    });
+    const divider = element.shadowRoot!.querySelector<HTMLElement>('[part~="divider"]')!;
+    divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const repeated = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    divider.dispatchEvent(repeated);
+    expect(requests).to.equal(1);
+    expect(repeated.defaultPrevented).to.equal(true);
+    expect(element.position).to.equal(60);
+  });
+});

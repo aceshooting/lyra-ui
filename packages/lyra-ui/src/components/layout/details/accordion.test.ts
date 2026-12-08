@@ -6,6 +6,8 @@ import type { LyraAccordion } from '../../lr-accordion.js';
 import type { LyraAccordionItem } from '../../lr-accordion-item.js';
 import type { LyraDetails } from '../../lr-details.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 const quickMotion = '--show-duration: 1ms; --hide-duration: 1ms;';
 
@@ -1848,4 +1850,152 @@ it('coalesces re-entry from expand and group collapse requests and rechecks item
   accordion.addEventListener('lr-expand', () => { panel.disabled = true; }, { once: true });
   await panel.expand();
   expect(panel.expanded).to.equal(false);
+});
+
+describe('accordion item lifecycle, motion and description hardening', () => {
+  const closedState = (item: LyraAccordionItem): [string | null, boolean] => [
+    item.shadowRoot!.querySelector('.panel-clip')!.getAttribute('hidden'),
+    item.shadowRoot!.querySelector('[part~="panel"]')!.hasAttribute('inert'),
+  ];
+
+  it('drops expanded-panel and icon motion under reduced motion, custom show duration included', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item label="Motion" expanded
+      style="--lr-accordion-item-show-duration: 400ms">Body</lr-accordion-item>`);
+    const panel = item.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+    const icon = item.shadowRoot!.querySelector<HTMLElement>('[part~="icon"]')!;
+    const durations = (element: HTMLElement): string[] => getComputedStyle(element).transitionDuration.split(', ');
+    expect(durations(panel)).to.include('0.4s');
+    await setReducedMotion('reduce');
+    try {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect([...durations(panel), ...durations(icon)].every((duration) => duration === '0s')).to.equal(true);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('settles closed content as findable after a pre-render toggle or a detached collapse', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+    const early = document.createElement('lr-accordion-item') as LyraAccordionItem;
+    early.label = 'Early';
+    early.expanded = true;
+    early.expanded = false;
+    parent.append(early);
+    await early.updateComplete;
+    expect(closedState(early), 'toggled before the first render').to.deep.equal(['until-found', false]);
+
+    const item = document.createElement('lr-accordion-item') as LyraAccordionItem;
+    item.label = 'Detached';
+    item.setAttribute('style', quickMotion);
+    item.expanded = true;
+    parent.append(item);
+    await item.updateComplete;
+    item.remove();
+    await item.collapse();
+    parent.append(item);
+    await item.updateComplete;
+    expect(closedState(item), 'collapsed while detached').to.deep.equal(['until-found', false]);
+  });
+
+  it('describes the trigger by an id that appears after render', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-accordion-item label="L" aria-describedby="late-accordion-note">B</lr-accordion-item></div>`);
+    const item = wrapper.querySelector<LyraAccordionItem>('lr-accordion-item')!;
+    await item.updateComplete;
+    const note = document.createElement('p');
+    note.id = 'late-accordion-note';
+    note.textContent = 'Help';
+    wrapper.append(note);
+    await waitUntil(() => (buttonFor(item).ariaDescribedByElements ?? []).includes(note), 'the late id describes the trigger');
+  });
+
+  it('settles a transition while a consumer runs an infinite animation on a part', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <style>
+        @keyframes accordion-test-pulse { to { opacity: 0.5; } }
+        .pulsing::part(icon) { animation: accordion-test-pulse 1s linear infinite; }
+      </style>
+      <lr-accordion-item class="pulsing" label="Pulse" style=${quickMotion}>Body</lr-accordion-item>
+    </div>`);
+    const item = wrapper.querySelector<LyraAccordionItem>('lr-accordion-item')!;
+    await item.updateComplete;
+    const outcome = await Promise.race([
+      item.expand().then(() => 'settled'),
+      new Promise<string>((resolve) => setTimeout(() => resolve('hung'), 1500)),
+    ]);
+    expect(outcome).to.equal('settled');
+    expect(item.expanded).to.equal(true);
+  });
+
+  it('falls back to the outlined surface for an unknown appearance', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item label="Surface" appearance="bogus"
+      style="--lr-accordion-item-outlined-bg: rgb(1, 2, 3)">Body</lr-accordion-item>`);
+    const base = item.shadowRoot!.querySelector<HTMLElement>('[part~="accordion-item"]')!;
+    expect(getComputedStyle(base).backgroundColor).to.equal('rgb(1, 2, 3)');
+    item.appearance = 'plain';
+    await item.updateComplete;
+    expect(getComputedStyle(base).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  });
+});
+
+describe('accordion roving and ownership hardening', () => {
+  const settle = async (items: readonly LyraAccordionItem[]): Promise<void> => {
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    await Promise.all(items.map((item) => item.updateComplete));
+  };
+
+  it('makes an item released from its accordion tabbable on its own', async () => {
+    const { accordion, items } = await renderAccordion();
+    expect(items.map((item) => buttonFor(item).tabIndex)).to.deep.equal([0, -1, -1]);
+    accordion.parentElement!.append(items[1]!);
+    await waitUntil(() => buttonFor(items[1]!).tabIndex === 0, 'a standalone item is a tab stop');
+    accordion.append(items[1]!);
+    await settle(items);
+    expect(items.map((item) => buttonFor(item).tabIndex), 're-adopted items share one stop').to.deep.equal([0, -1, -1]);
+  });
+
+  it('does not pull focus back after the user moved it out of the accordion', async () => {
+    const { items } = await renderAccordion();
+    await focusByKeyboard(buttonFor(items[0]!));
+    buttonFor(items[0]!).blur();
+    expect(document.activeElement === document.body).to.equal(true);
+    items[0]!.disabled = true;
+    await settle(items);
+    expect(document.activeElement === document.body, 'focus stays where the user left it').to.equal(true);
+    expect(items.map((item) => buttonFor(item).tabIndex)).to.deep.equal([-1, 0, -1]);
+  });
+
+  it('recovers roving focus when a forwarded item becomes hidden', async () => {
+    const name = 'accordion-forwarding-test-host';
+    if (!customElements.get(name)) {
+      customElements.define(name, class extends HTMLElement {
+        constructor() {
+          super();
+          const accordion = document.createElement('lr-accordion');
+          accordion.append(document.createElement('slot'));
+          this.attachShadow({ mode: 'open' }).append(accordion);
+        }
+      });
+    }
+    const host = await fixture<HTMLElement>(html`<accordion-forwarding-test-host>
+      <lr-accordion-item label="One">First</lr-accordion-item>
+      <lr-accordion-item label="Two">Second</lr-accordion-item>
+    </accordion-forwarding-test-host>`);
+    const items = [...host.querySelectorAll<LyraAccordionItem>('lr-accordion-item')];
+    await settle(items);
+    await waitUntil(() => items.map((item) => buttonFor(item).tabIndex).join() === '0,-1', 'the forwarded items are owned');
+    await focusByKeyboard(buttonFor(items[0]!));
+    items[0]!.hidden = true;
+    await waitUntil(() => items[1]!.shadowRoot!.activeElement === buttonFor(items[1]!), 'focus moves to the next item');
+  });
+
+  it('repairs an invalid mode attribute and stops expandAll once a listener leaves multiple mode', async () => {
+    const { accordion, items } = await renderAccordion();
+    accordion.setAttribute('mode', 'bogus');
+    await accordion.updateComplete;
+    expect([accordion.mode, accordion.getAttribute('mode')]).to.deep.equal(['multiple', 'multiple']);
+    accordion.addEventListener('lr-expand', () => { accordion.mode = 'single'; }, { once: true });
+    accordion.expandAll();
+    await settle(items);
+    expect(items.map((item) => item.expanded)).to.deep.equal([true, false, false]);
+  });
 });

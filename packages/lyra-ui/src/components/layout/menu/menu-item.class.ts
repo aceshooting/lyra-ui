@@ -15,6 +15,9 @@ import {
 } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
+import { defaultLabelForwardingSlots, isDefaultLabelNode } from '../../../internal/default-label-forwarding.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { hasSlotContent, isSlotElement } from '../../../internal/slot-content.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -108,8 +111,11 @@ export interface LyraMenuItemEventMap {
  * omitted; a real forwarding-slot assignment remains authoritative even when
  * hidden, while fallback contributes once no assignment remains. A host-level
  * `aria-label` or `aria-labelledby` remains authoritative; a `label`/
- * `aria-label` on the submenu itself does too. An explicitly empty
- * `aria-label` and a value supplied after the initial computed name both win.
+ * `aria-label`/`aria-labelledby` on the submenu itself does too. An explicitly empty
+ * `aria-label` and a value supplied after the initial computed name both win. Unless the submenu
+ * names itself, it repeats the row's name: referenced `aria-labelledby` text, else a non-empty
+ * host `aria-label`, else the visible label. Disabling or loading a submenu parent closes its
+ * submenu.
  *
  * `type="checkbox"` (mirroring `wa-dropdown-item`'s identical `type` option)
  * renders `role="menuitemcheckbox"` in place of `role="menuitem"`, with
@@ -170,7 +176,7 @@ export interface LyraMenuItemEventMap {
  *   reactive properties, so they are watched with the item's own `MutationObserver`; `aria-hidden`
  *   fires the event without appearing in the detail, which carries only the item's own state flags.
  * @csspart base - The row (`role` lives on the host — see the class doc).
- * @csspart icon - Wrapper around the `icon` slot. Not rendered at all when the slot is empty.
+ * @csspart icon - Wrapper around the `icon` slot. Hidden while neither `icon` nor `prefix` has content.
  * @csspart prefix - Wrapper around the `prefix` slot.
  * @csspart label - Wrapper around the default slot.
  * @csspart checkmark - The checkmark glyph shown when a `type="checkbox"`/`type="radio"` item is
@@ -198,7 +204,9 @@ export interface LyraMenuItemEventMap {
  * `variant="danger"` row.
  * @cssprop [--lr-menu-item-danger-hover-bg=var(--lr-color-danger-quiet)] - Background of an enabled
  * danger row while hovered.
- * @cssprop [--lr-menu-item-danger-active-bg=color-mix(in oklab, var(--lr-color-danger-quiet), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of an enabled danger row while pressed.
+ * @cssprop [--lr-menu-item-danger-active-bg=color-mix(in oklab, var(--lr-menu-item-danger-hover-bg, var(--lr-color-danger-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Background of an enabled danger row while pressed.
+ * Left unset, it mixes from `--lr-menu-item-danger-hover-bg`, so a retuned danger hover fill keeps
+ * its pressed step.
  * Checked-state hooks are also inline fallbacks, matching `<lr-option>`/`<lr-select>`/
  * `<lr-combobox>`/`<lr-tree-item>`'s equivalent row-chrome hooks; all three default to no visual
  * change, so a `type="checkbox"`/`type="radio"` item's checked row paints with no extra chrome
@@ -303,8 +311,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  or the parent's Enter/Space handling, which forwards through `click()` for a link item so the
    *  anchor's own native default action runs) navigates there in addition to firing the usual
    *  `select()`/`lr-select` contract. The anchor carries the row's accessible name as its own
-   *  `aria-label` (a non-empty host `aria-label` wins, otherwise the visible label) and keeps it
-   *  live when either changes, because its visible label sits behind the decorative label wrapper.
+   *  `aria-label` (the text a host `aria-labelledby` references, else a non-empty host
+   *  `aria-label`, otherwise the visible label) and keeps it live when either changes, because its
+   *  visible label sits behind the decorative label wrapper. A disabled or loading row, and a
+   *  submenu parent, keep the anchor without its `href`, so no click navigates from them.
    *  An unsafe/unparseable `href` falls back to the plain `<span>`, matching `lr-button`'s
    *  identical fallback. Mirrors `wa-dropdown-item`'s link-item support. */
   @property({ reflect: true }) href?: string;
@@ -377,7 +387,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  `item.inert = true` schedules no Lit update, so `willUpdate()` can never announce them. This
    *  observer is what makes the item — rather than every parent that has to care — the authority on
    *  its own navigability. */
-  private nativeStateObserver?: MutationObserver;
+  private readonly nativeStateObserver = new OwnedMutationObserver(this, () => this.onNativeStateMutation());
   private readonly labelTextObserver = new AccessibleTextController(
     this, [], () => this.syncSlottedLabel(), ['data-hidden', 'label', 'slot'],
   );
@@ -447,17 +457,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // this property -- see the class doc.
     if (this.tabIndex !== 0) this.tabIndex = -1;
     this.announcedNativeState = this.nativeStateSignature();
-    const MutationObserverCtor =
-      this.ownerDocument.defaultView?.MutationObserver;
-    if (MutationObserverCtor) {
-      this.nativeStateObserver = new MutationObserverCtor(
-        this.onNativeStateMutation
-      );
-      this.nativeStateObserver.observe(this, {
-        attributes: true,
-        attributeFilter: ['hidden', 'inert', 'aria-hidden'],
-      });
-    }
+    this.nativeStateObserver.observe(this, {
+      attributes: true,
+      attributeFilter: ['hidden', 'inert', 'aria-hidden'],
+    });
     this.addEventListener('slotchange', this.onForwardedLabelSlotChange);
     const labelGeneration = ++this.labelObservationGeneration;
     void this.updateComplete.then(() => {
@@ -495,8 +498,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // Transient open state never survives a detach: the panel is a child, so it tears its own
     // `open` down at the same moment, and a reconnect must not resume with a stale aria-expanded.
     this.submenuExpanded = false;
-    this.nativeStateObserver?.disconnect();
-    this.nativeStateObserver = undefined;
+    this.nativeStateObserver.disconnect();
     this.labelObservationGeneration += 1;
     this.removeEventListener('slotchange', this.onForwardedLabelSlotChange);
     if (this.submenuPanel && this.submenuPanelAttached) {
@@ -535,6 +537,16 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // A row that stops being interactive cannot keep a branch open beneath it: the open submenu
+    // would stay operable under a parent announced as disabled. Closing first lets this same
+    // update write the settled aria-expanded and submenu-open state.
+    if (
+      (changed.has('disabled') || changed.has('loading')) &&
+      this.interactionDisabled &&
+      this.submenuExpanded
+    ) {
+      void this.closeSubmenu();
+    }
     // role/aria-disabled/aria-checked live on the host (see the class doc),
     // so they're plain imperative attribute writes here rather than part of
     // render()'s shadow-DOM template -- mirrors lr-tree-item's identical
@@ -567,6 +579,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       this.removeAttribute('aria-expanded');
     }
     this.applyComputedName();
+    // A host aria-label can change without any label edit; the submenu follows the row's name.
+    this.applyPanelName();
     this.toggleAttribute('submenu-open', this.submenuExpanded);
     this.setAttribute('aria-disabled', String(this.interactionDisabled));
     if (this.interactionDisabled) {
@@ -611,7 +625,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  calls `openSubmenu('first')` directly instead) and fires neither event. */
   select(): void {
     if (this.interactionDisabled) return;
-    if (this.submenuPanel) {
+    // Assigned submenu content makes this row a disclosure even before its panel has attached.
+    if (this.submenuAssigned) {
       void this.openSubmenu('none');
       return;
     }
@@ -647,6 +662,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     const generation = this.submenuPanelGeneration;
     if (
       !panel ||
+      !this.submenuPanelAttached ||
       this.interactionDisabled ||
       !this.isCurrentSubmenuPanel(panel, generation)
     )
@@ -670,7 +686,12 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   async closeSubmenu(): Promise<void> {
     const panel = this.submenuPanel;
     const generation = this.submenuPanelGeneration;
-    if (!panel || !this.isCurrentSubmenuPanel(panel, generation)) return;
+    if (
+      !panel ||
+      !this.submenuPanelAttached ||
+      !this.isCurrentSubmenuPanel(panel, generation)
+    )
+      return;
     const controller = panel[submenuPanelController];
     const hidden = controller.hide();
     if (!this.isCurrentSubmenuPanel(panel, generation)) return;
@@ -687,11 +708,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   // `assignedElements()` snapshot: WebKit has been observed reporting the latter transiently
   // empty for an unrelated forwarding-slot chain nested inside the assigned element (see
   // `<lr-switch>`'s equivalent fix), even though the assigned child's own `slot` attribute never
-  // changed.
+  // changed. A forwarding slot counts only for what is really assigned to it, so an empty one
+  // leaves the part hidden instead of reserving a gap.
   private onIconSlotChange = (): void => {
-    this.hasIconSlot = Array.from(this.children).some(
-      (el) => el.getAttribute('slot') === 'icon' || el.getAttribute('slot') === 'prefix',
-    );
+    this.hasIconSlot = hasSlotContent(this, 'icon') || hasSlotContent(this, 'prefix');
   };
 
   // `hasDetailsSlot` counts assigned elements or non-whitespace text, not a plain
@@ -718,9 +738,20 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   private detailDescription?: AriaDescriptionLease;
 
+  /** The details/suffix content describing this row. A forwarding slot contributes the elements
+   *  really assigned through it, never the slot element itself. */
+  private detailElements(): Element[] {
+    // Each forwarding step moves into a more deeply nested shadow tree, so this always ends.
+    const resolve = (element: Element): Element[] =>
+      isSlotElement(element) ? element.assignedElements().flatMap(resolve) : [element];
+    return Array.from(this.children)
+      .filter((child) => child.slot === 'details' || child.slot === 'suffix')
+      .flatMap(resolve);
+  }
+
   private syncDetailDescription(): void {
     if (!this.isConnected) return;
-    const details = Array.from(this.children).filter(child => child.slot === 'details' || child.slot === 'suffix');
+    const details = this.detailElements();
     if (details.length) {
       if (this.detailDescription) this.detailDescription.update(details);
       else this.detailDescription = acquireAriaDescription(this, details);
@@ -732,28 +763,13 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   private onSuffixSlotChange = (): void => {
     this.syncDetailDescription();
-    this.hasSuffixSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'suffix');
+    this.hasSuffixSlot = hasSlotContent(this, 'suffix');
   };
 
   private defaultLabelSlot(): HTMLSlotElement | null {
     const renderRoot = this.renderRoot as ParentNode | undefined;
     return (
       renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])') ?? null
-    );
-  }
-
-  private isDefaultLabelBranch(node: Node): boolean {
-    let top = node;
-    while (top.parentNode && top.parentNode !== this) top = top.parentNode;
-    if (top.parentNode !== this) return false;
-    return (
-      top.nodeType !== 1 || ((top as Element).getAttribute('slot') ?? '') === ''
-    );
-  }
-
-  private labelForwardingSlots(): HTMLSlotElement[] {
-    return Array.from(this.querySelectorAll<HTMLSlotElement>('slot')).filter(
-      (slot) => this.isDefaultLabelBranch(slot)
     );
   }
 
@@ -772,9 +788,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   ): string {
     const nodes = slot
       ? slot.assignedNodes({ flatten: true })
-      : Array.from(this.childNodes).filter((node) =>
-          this.isDefaultLabelBranch(node)
-        );
+      : Array.from(this.childNodes).filter(isDefaultLabelNode);
     return composedAccessibilityText(nodes, {
       ancestorBoundary: this,
       isSubtreeExcluded: (element) => this.isLabelSubtreeExcluded(element),
@@ -796,16 +810,33 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     this.applyComputedName();
     this.applyPanelName();
     // The label text is not reactive state, so a link item's rendered anchor name is refreshed here.
-    if (this.isLinkItem && this.linkName !== this.renderedLinkName) this.requestUpdate();
+    if (this.linkActive && this.linkName !== this.renderedLinkName) this.requestUpdate();
+  }
+
+  /** The row's accessible name as its submenu and link anchor repeat it: the text an author
+   *  `aria-labelledby` references, then a non-empty host `aria-label` (authored or computed), then
+   *  the visible label. An explicitly empty `aria-label` falls through to the visible label. */
+  private get rowName(): string {
+    if (this.hasAttribute('aria-labelledby')) {
+      const referenced = composedAccessibilityText(this).replace(/\s+/g, ' ').trim();
+      if (referenced) return referenced;
+    }
+    return this.getAttribute('aria-label')?.trim() || this.slottedLabel;
   }
 
   /** The rendered link anchor's own accessible name. The visible label sits behind the inert,
    *  aria-hidden `[part="label"]` fence, so the anchor cannot derive a name from its subtree. It
-   *  mirrors the host's name: a non-empty host `aria-label` (authored or computed) wins, otherwise
-   *  the visible row label. `undefined` omits the attribute rather than rendering it empty. */
+   *  mirrors the row's name (see `rowName`). `undefined` omits the attribute rather than rendering
+   *  it empty. */
   private get linkName(): string | undefined {
-    const hostLabel = this.getAttribute('aria-label')?.trim();
-    return hostLabel || this.slottedLabel || undefined;
+    return this.rowName || undefined;
+  }
+
+  /** Whether `[part="base"]` currently navigates. A disabled or loading row, and a submenu parent
+   *  (a disclosure whose activation opens its branch), keep the anchor element without its `href`,
+   *  so neither a plain, modified nor middle click can follow the link. */
+  private get linkActive(): boolean {
+    return this.isLinkItem && !this.interactionDisabled && !this.submenuAssigned;
   }
 
   private onLabelSlotChange = (event: Event): void => {
@@ -815,7 +846,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   private onForwardedLabelSlotChange = (event: Event): void => {
     const slot = event.target as HTMLSlotElement;
-    if (!this.labelForwardingSlots().includes(slot)) return;
+    if (!defaultLabelForwardingSlots(this).includes(slot)) return;
     this.labelTextObserver.bind();
     this.syncSlottedLabel();
   };
@@ -878,6 +909,18 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       return;
     }
     const panel = this.submenuPanel;
+    if (!(submenuPanelController in panel)) {
+      // The assigned or generated menu has not upgraded yet, so it has no controller to attach.
+      // Connect it once the menu is defined, unless the panel was replaced in the meantime.
+      this.submenuExpanded = false;
+      const generation = this.submenuPanelGeneration;
+      void this.ownerDocument.defaultView?.customElements.whenDefined(tag('menu')).then(() => {
+        if (this.isCurrentSubmenuPanel(panel, generation) && submenuPanelController in panel) {
+          this.connectSubmenuPanel(panel);
+        }
+      });
+      return;
+    }
     const controller = panel[submenuPanelController];
     controller.attach(this, this.onPanelStateChange);
     this.submenuPanelAttached = true;
@@ -956,7 +999,13 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   /** Names the submenu after its row without replacing an author's explicit panel name. */
   private applyPanelName(): void {
     const panel = this.submenuPanel;
-    if (panel) syncOwnedAriaLabel(panel, this.slottedLabel, this.panelName, panel.hasAttribute('label'));
+    if (!panel) return;
+    syncOwnedAriaLabel(
+      panel,
+      this.rowName,
+      this.panelName,
+      panel.hasAttribute('label') || panel.hasAttribute('aria-labelledby'),
+    );
   }
 
   /** Text label used by type-ahead and Shoelace-compatible integrations. Kept live by the label
@@ -1003,7 +1052,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
             >${spinnerIcon()}</span
           >`
         : nothing}
-      ${(this.type === 'checkbox' || this.type === 'radio') && this.checked
+      ${(this.type === 'checkbox' || this.type === 'radio') && this.checked && !this.submenuAssigned
         ? html`<span part="checked-icon"><span part="checkmark">${checkIcon()}</span></span>`
         : nothing}
       ${this.submenuAssigned
@@ -1019,19 +1068,22 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
     // tabindex target, exactly as for the plain [part='base'] span.
     // The anchor is named explicitly (see `linkName`): its label subtree is a presentation fence.
     const href = this.resolvedHref;
-    const linkName = href !== undefined ? this.linkName : undefined;
+    const linkActive = this.linkActive;
+    const linkName = linkActive ? this.linkName : undefined;
     this.renderedLinkName = linkName;
     const base =
       href !== undefined
         ? html`<a
             part="base"
-            href=${href}
+            href=${linkActive ? href : nothing}
             target=${this.target || nothing}
             rel=${this.resolvedRel ?? nothing}
             download=${this.download !== undefined ? this.download ?? '' : nothing}
             aria-label=${linkName ?? nothing}
             tabindex="-1"
-            @click=${(event: MouseEvent) => { if (!isModifiedLinkClick(event)) this.select(); }}
+            @click=${(event: MouseEvent) => {
+              if (!linkActive || !isModifiedLinkClick(event)) this.select();
+            }}
           >
             ${baseContent}
           </a>`

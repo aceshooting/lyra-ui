@@ -180,3 +180,12 @@ describe('button-group part alias', () => {
     expect(el.shadowRoot!.querySelector('[part~="button-group"]') === base).to.equal(true);
   });
 });
+
+it('normalizes an unsupported orientation attribute to the horizontal default', async () => {
+  const el = await fixture<LyraButtonGroup>(html`<lr-button-group orientation="diagonal"><lr-button>Go</lr-button></lr-button-group>`);
+  expect(el.orientation).to.equal('horizontal');
+  el.setAttribute('orientation', 'vertical');
+  await el.updateComplete;
+  expect(el.orientation).to.equal('vertical');
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part~="base"]')!).flexDirection).to.equal('column');
+});

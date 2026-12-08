@@ -252,6 +252,20 @@ export const styles = css`
     border-block-end: var(--border-width, var(--lr-border-width-thin)) solid
       var(--border-color, var(--lr-color-border-subtle));
   }
+  /* The header content and label-end share their own wrapping row, so the label-end gap applies
+     only between the two and a label-end that opens the header, or wraps onto its own line, starts
+     at the header's padding edge like the content above and below it. */
+  .heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lr-card-label-end-gap, var(--lr-space-xs));
+    min-inline-size: 0;
+  }
+  .heading[hidden] {
+    display: none;
+  }
   ::slotted([slot="header"]) {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -261,16 +275,12 @@ export const styles = css`
     display: inline-flex;
     flex: 0 0 auto;
     align-items: center;
-    margin-inline-start: calc(var(--lr-card-label-end-gap, var(--lr-space-xs)) - var(--spacing, var(--padding, var(--lr-space-m))));
   }
   [part="label-end"][hidden] {
     display: none;
   }
   [part="header"][data-label-end] ::slotted([slot="header"]) {
     flex: 0 1 auto;
-  }
-  :host([orientation="horizontal"]) [part="label-end"] {
-    display: none;
   }
   [part="actions"] {
     display: flex;
@@ -327,7 +337,7 @@ export const styles = css`
   :host([orientation="horizontal"]) [part="header"]:not([hidden]) {
     display: contents;
   }
-  :host([orientation="horizontal"]) [part="header"] > slot[name="header"],
+  :host([orientation="horizontal"]) .heading,
   :host([orientation="horizontal"]) [part="header"] > [part="actions"] > slot[name="header-actions"],
   :host([orientation="horizontal"]) [part="footer"] {
     display: none;

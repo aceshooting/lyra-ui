@@ -3,7 +3,7 @@ import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { inlineSizeContainer, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -113,7 +113,7 @@ export const styles = css`
     border-radius: var(--lr-radius);
     background: var(--lr-color-surface-raised);
     cursor: pointer;
-    transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part='timeline']:hover:where(:not([aria-disabled='true'])) {
     border-color: var(--lr-av-player-timeline-hover-border-color, var(--lr-color-brand));
@@ -291,6 +291,10 @@ export const styles = css`
     color: var(--lr-color-danger);
     padding: var(--lr-space-l);
     text-align: center;
+  }
+  /* Transient source-search progress: quiet supporting text, not an error. */
+  .search-status {
+    ${noticeText}
   }
 
   @media (forced-colors: active) {

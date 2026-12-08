@@ -23,3 +23,42 @@ it('consumes a removed label as absent while retaining null readback and later f
   await el.updateComplete;
   expect(base.getAttribute('aria-label')).to.equal('Host owner');
 });
+
+type Avatar = HTMLElementTagNameMap['lr-avatar'];
+
+it('treats a whitespace-only image as no image and emits no error for it', async () => {
+  const el = await fixture<Avatar>(html`<lr-avatar initials="AL"></lr-avatar>`);
+  let errors = 0;
+  el.addEventListener('lr-error', () => { errors += 1; });
+  el.image = '   ';
+  await el.updateComplete;
+  expect(errors).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[part="initials"]')?.textContent).to.equal('AL');
+  el.image = 'javascript:alert(1)';
+  await el.updateComplete;
+  expect(errors, 'an unsafe image still reports its failure').to.equal(1);
+});
+
+it('restores the initials and image defaults when their attributes are removed', async () => {
+  const el = await fixture<Avatar>(html`<lr-avatar initials="AL" image="https://example.test/a.png"></lr-avatar>`);
+  el.removeAttribute('initials');
+  el.removeAttribute('image');
+  await el.updateComplete;
+  expect([el.initials, el.image]).to.deep.equal(['', '']);
+});
+
+it('still blurs a decorative glyph when the previous focus target refuses focus', async () => {
+  const root = await fixture<HTMLElement>(html`<div>
+    <button id="refusing" disabled>Gone</button>
+    <lr-avatar label="Glyph"><button id="glyph" slot="icon">G</button></lr-avatar>
+  </div>`);
+  const glyph = root.querySelector<HTMLButtonElement>('#glyph')!;
+  let blurs = 0;
+  glyph.blur = () => { blurs += 1; };
+  glyph.dispatchEvent(new FocusEvent('focusin', {
+    bubbles: true,
+    composed: true,
+    relatedTarget: root.querySelector('#refusing'),
+  }));
+  expect(blurs).to.equal(1);
+});

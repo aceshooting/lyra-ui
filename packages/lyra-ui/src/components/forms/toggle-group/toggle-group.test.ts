@@ -13,7 +13,7 @@ import '../../lr-toggle.js';
 import '../../lr-tooltip.js';
 import type { LyraToggleGroup, LyraToggleGroupToggleRequestDetail } from './toggle-group.class.js';
 import type { LyraToggle } from '../toggle/toggle.class.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 
 const control = (toggle: LyraToggle): HTMLButtonElement =>
@@ -919,5 +919,39 @@ describe('<lr-toggle-group>', () => {
     host.append(single);
     await settle();
     expect(pressed([x!, y!])).to.deep.equal(['x']);
+  });
+
+  it('ignores a pointer press on an aria-disabled toggle and keeps the tab stop', async () => {
+    const group = await mount(html`<lr-toggle-group label="Formatting">
+      <lr-toggle value="a">A</lr-toggle>
+      <span aria-disabled="true"><lr-toggle value="wrapped">Wrapped</lr-toggle></span>
+      <lr-toggle value="own" aria-disabled="true">Own</lr-toggle>
+      <lr-toggle value="c">C</lr-toggle>
+    </lr-toggle-group>`);
+    const toggles = owned(group);
+    let changes = 0;
+    group.addEventListener('lr-change', () => changes++);
+    for (const toggle of toggles.slice(1, 3)) {
+      const rect = control(toggle).getBoundingClientRect();
+      await sendMouse({ type: 'click', position: [Math.round(rect.x + rect.width / 2), Math.round(rect.y + rect.height / 2)] });
+      await settle();
+    }
+    expect([pressed(toggles), changes]).to.deep.equal([[], 0]);
+    expect(stops(toggles)).to.deep.equal(['0', '-1', '-1', '-1']);
+  });
+
+  it('unjoins its toggles in the same update that switches it to vertical', async () => {
+    const group = await mount(html`<lr-toggle-group label="Formatting">
+      <lr-toggle value="a">A</lr-toggle>
+      <lr-toggle value="b">B</lr-toggle>
+      <lr-toggle value="c">C</lr-toggle>
+    </lr-toggle-group>`);
+    const toggles = owned(group);
+    const runs = () => toggles.map((toggle) => control(toggle).getAttribute('data-run') ?? 'standalone');
+    await waitUntil(() => runs()[0] === 'start', 'the horizontal run never joined');
+    group.orientation = 'vertical';
+    await group.updateComplete;
+    await Promise.all(toggles.map((toggle) => toggle.updateComplete));
+    expect(runs()).to.deep.equal(['standalone', 'standalone', 'standalone']);
   });
 });

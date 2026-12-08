@@ -12,6 +12,7 @@ import {
   waitForDeferredPlacement,
   type DeferredOperationHandle,
 } from '../../../internal/anchored-overlay-runtime.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { maxCssTime } from '../../../internal/css-motion-time.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
@@ -118,7 +119,8 @@ const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
  * @cssprop [--lr-navigation-menu-item-active-bg=color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
  *   Pressed background.
  * @cssprop [--lr-navigation-menu-item-open-bg=var(--lr-color-brand-quiet)] - Background of a
- *   trigger whose panel is open.
+ *   trigger whose panel is open. Unless the hover or active background is set, hovering or pressing
+ *   an open trigger mixes from this fill.
  * @cssprop [--lr-navigation-menu-item-current-color=var(--lr-color-brand)] - Text colour of the
  *   `current` item.
  * @cssprop [--lr-navigation-menu-item-current-font-weight=var(--lr-font-weight-semibold)] - Font
@@ -213,6 +215,8 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
   private focusInPanel = false;
   private semanticFocusOrigin?: Element;
   private hrefChangedThisUpdate = false;
+  /** Label text an icon-only item names its base with, kept across updates that cannot change it. */
+  private iconOnlyLabel?: string;
 
   constructor() {
     super();
@@ -331,6 +335,27 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
       this.interactionMode = 'programmatic';
     }
     super.disconnectedCallback();
+  }
+
+  override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
+    // An explicit refresh (the owning menu reports content and presentation changes this way) or a
+    // slot or host-label context change can change the label text; property updates cannot.
+    if (args[0] === undefined || args[0] === LYRA_CONTEXT_UPDATE) this.iconOnlyLabel = undefined;
+    super.requestUpdate(...args);
+  }
+
+  /** The default slot's text for an icon-only base. Before the first render that slot does not
+   *  exist yet, so the light-DOM nodes it will receive are read instead, without caching. */
+  private resolveIconOnlyLabel(): string {
+    if (this.iconOnlyLabel !== undefined) return this.iconOnlyLabel;
+    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot:not([name])');
+    if (!slot) {
+      const assignable = Array.from(this.childNodes).filter(
+        (node) => node.nodeType === 3 || (node.nodeType === 1 && (node as Element).slot === ''),
+      );
+      return composedAccessibilityText(assignable, { requireRendered: false }).trim();
+    }
+    return (this.iconOnlyLabel = composedAccessibilityText(slot.assignedNodes()).trim());
   }
 
   /** Moves focus to the link or button. */
@@ -682,20 +707,28 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     );
     const view = this.ownerDocument.defaultView;
     if (!view || prefersReducedMotion(this)) return;
-    const to = panel.getBoundingClientRect();
+    // Computed sizes are in the panel's own CSS pixels, the unit written back below; client
+    // rectangles would multiply an ancestor zoom into the written sizes a second time.
+    const panelStyle = view.getComputedStyle(panel);
+    const to = { width: Number.parseFloat(panelStyle.inlineSize), height: Number.parseFloat(panelStyle.blockSize) };
+    if (!(to.width > 0 && to.height > 0)) return;
     if (Math.abs(to.width - morph.from.width) < 1 && Math.abs(to.height - morph.from.height) < 1) {
       return;
     }
     this.cancelMorph();
-    const natural = content.getBoundingClientRect().width;
+    const natural = Number.parseFloat(view.getComputedStyle(content).inlineSize);
     panel.setAttribute('data-morphing', '');
-    panel.style.inlineSize = `${morph.from.width}px`;
-    panel.style.blockSize = `${morph.from.height}px`;
-    content.style.inlineSize = `${natural}px`;
     // The switch duration is never declared on the host, so read the resolved transition itself:
     // it already carries the whole fallback chain and the reduced-motion flattening.
-    const style = view.getComputedStyle(panel);
-    const total = maxCssTime(style.transitionDuration) + maxCssTime(style.transitionDelay);
+    const total = maxCssTime(panelStyle.transitionDuration) + maxCssTime(panelStyle.transitionDelay);
+    if (total <= 0) {
+      // A zero-length transition fires no transitionend, so there is no resize to hold the panel for.
+      panel.removeAttribute('data-morphing');
+      return;
+    }
+    panel.style.inlineSize = `${morph.from.width}px`;
+    panel.style.blockSize = `${morph.from.height}px`;
+    if (Number.isFinite(natural)) content.style.inlineSize = `${natural}px`;
     let frame: number | undefined;
     let timer: number | undefined;
     const onEnd = (event: TransitionEvent): void => {
@@ -739,8 +772,7 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     const ariaLabel = hostAriaLabel(this);
     const compact = this.ownerContext?.compact();
     const iconOnly = compact === 'icons' && (this.slotPresence.has('start') || this.slotPresence.has('end'));
-    const labelSlot = iconOnly ? this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])') : null;
-    const title = iconOnly ? ariaLabel ?? composedAccessibilityText(labelSlot?.assignedNodes() ?? []).trim() : undefined;
+    const title = iconOnly ? ariaLabel ?? this.resolveIconOnlyLabel() : undefined;
     const parts = ['base'];
     if (this.current) parts.push('base-current');
     if (isTrigger && expanded) parts.push('base-open');

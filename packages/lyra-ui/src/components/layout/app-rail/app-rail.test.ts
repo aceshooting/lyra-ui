@@ -1591,9 +1591,7 @@ it("hides the header/footer wrappers when nothing is slotted, shows them once sl
   el.shadowRoot!.querySelector('slot[name="header"]')!.dispatchEvent(
     new Event("slotchange")
   );
-  await el.updateComplete;
-
-  expect(header.hasAttribute("hidden")).to.be.false;
+  await waitUntil(() => !header.hasAttribute("hidden"), "the header wrapper shows once slotted");
 });
 
 it("renders the header wrapper visible on first paint when header content is present before upgrade", async () => {
@@ -3873,7 +3871,8 @@ it('keeps a custom collapse glyph upright and the toggle named in RTL', async ()
   const reassigned = oneEvent(slot!, 'slotchange');
   rail.querySelector('[slot="collapse-icon"]')!.remove();
   await reassigned;
-  expect(getComputedStyle(wrapper).transform).to.equal('matrix(-1, 0, 0, -1, 0, 0)');
+  await waitUntil(() => getComputedStyle(wrapper).transform === 'matrix(-1, 0, 0, -1, 0, 0)',
+    'the default chevron turns again once the custom glyph is gone');
 });
 
 it('applies separator shorthands to the logical edges in RTL', async () => {

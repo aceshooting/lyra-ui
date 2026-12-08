@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -12,6 +13,11 @@ export const styles = css`
     gap: var(--lr-drilldown-panel-gap, var(--lr-space-m));
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  /* no-hover-state: the surface takes focus only by script, when a focused breadcrumb path is
+     cleared, and is not a pointer target. The ring stays inside it so an ancestor cannot clip it. */
+  [part="base"]:focus-visible {
+    ${focusRingInset}
   }
   [part="breadcrumb"] {
     min-inline-size: 0;

@@ -14,7 +14,8 @@ import { LYRA_DEFAULT_catalogPickerInputLimit, LYRA_DEFAULT_fieldRequired, LYRA_
 export type { LyraUnitCatalog, LyraUnitEntry } from '../../../units.js';
 export type LyraUnitChangeDetail = LyraCatalogPickerChangeDetail;
 export interface LyraUnitPickerEventMap extends LyraCatalogPickerEventMap {}
-const defaultEntries = Object.freeze(UNIT_CODES.map((code) => Object.freeze({ code })));
+// Admitted once, so resolving names for each locale reuses this snapshot instead of re-copying it.
+const defaultEntries = snapshotSelectionCatalog(UNIT_CODES, normalizeSelectionValue)!;
 
 /**
  * `<lr-unit-picker>` — a form-associated measurement-unit identifier selector.
@@ -42,6 +43,9 @@ const defaultEntries = Object.freeze(UNIT_CODES.map((code) => Object.freeze({ co
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for an unset
+ *   `positioningStrategy`, read from computed style when the list opens; an explicit
+ *   `positioning-strategy` on the instance always wins.
  * @csspart form-control-label - The field label.
  * @csspart select-trigger - The visible trigger or filter frame.
  * @csspart select-display-input - The committed name or optional filter input.

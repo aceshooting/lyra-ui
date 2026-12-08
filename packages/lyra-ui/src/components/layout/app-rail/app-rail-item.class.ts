@@ -227,6 +227,8 @@ export interface LyraAppRailItemEventMap {
  * @cssprop --lr-overlay-border - Shared floating-surface edge colour of the panel.
  * @cssprop --lr-overlay-radius - Shared floating-surface corner radius of the panel.
  * @cssprop --lr-overlay-surface - Shared floating-surface fill of the panel.
+ * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Shared anchored-surface elevation of
+ *   the icon-only label flyout.
  * @status stable
  * @since 4.0.0
  */
@@ -366,13 +368,27 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
 
   constructor() {
     super();
-    new HostChildrenObserver(this, { subtree: true, attributeFilter: ['slot'], onChange: () => {
+    new HostChildrenObserver(this, { subtree: true, attributeFilter: ['slot'], onChange: (records) => {
+      if (!records.some(this.affectsOwnedChildren)) return;
       this.syncOwnedChildren();
       this.requestUpdate();
     } });
   }
 
-  private recoverFocusAfterIconOnly = false;
+  /** Whether a light-DOM mutation can change which items this one owns or what its `children` slot
+   *  holds: a `slot` change, a change to this item's own child list, or an added or removed subtree
+   *  carrying an item. A deep text or badge update inside a nested item is none of these, so it no
+   *  longer re-renders every ancestor item. */
+  private readonly affectsOwnedChildren = (record: MutationRecord): boolean => {
+    if (record.type !== 'childList' || record.target === this) return true;
+    const itemTag = tag('app-rail-item');
+    const carriesItem = (node: Node): boolean =>
+      node.nodeType === 1 && ((node as Element).localName === itemTag || (node as Element).querySelector(itemTag) !== null);
+    return Array.from(record.addedNodes).some(carriesItem) || Array.from(record.removedNodes).some(carriesItem);
+  };
+
+  /** Focus to repair once icon-only hides the disclosure or the nested list that held it. */
+  private iconOnlyFocusRepair?: ComposedFocusRepairSnapshot;
   private semanticFocusRepair?: ComposedFocusRepairSnapshot;
   private focusReturnTarget?: HTMLElement;
   private readonly childrenId = nextId('app-rail-item-children');
@@ -481,8 +497,11 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     else {
       const active = deepActiveElement(this.ownerDocument);
       const toggle = this.renderRoot?.querySelector('[part="toggle"]');
-      this.recoverFocusAfterIconOnly = active === toggle ||
+      const hidden = active === toggle ||
         Array.from(this.children).some(child => child.getAttribute('slot') === 'children' && composedContains(child, active));
+      this.iconOnlyFocusRepair = hidden
+        ? captureComposedFocusRepair(this, () => this.renderRoot?.querySelector<HTMLElement>('[part="base"]') ?? null) ?? undefined
+        : undefined;
     }
     this.syncOwnedChildren();
     this.requestUpdate();
@@ -491,7 +510,6 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('tooltip') && !this.tooltip) this.dismissTooltip();
-    this.labelTextObserver.setEnabled(this.showTooltip);
     const children = this.renderRoot?.querySelector('[part="children"]');
     if (changed.has('expanded') && !this._expanded && children) {
       repairComposedFocus(children, () => this.renderRoot.querySelector('[part="toggle"]'));
@@ -503,16 +521,25 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       this.semanticFocusRepair = ownerReplaced && shadowFocusTarget(this) === previous
         ? captureComposedFocusRepair(this, this.focusFallback() ?? previous) ?? undefined
         : undefined;
+      // The flyout's hover and focus tracking belonged to the control being replaced, whose
+      // pointer leave and blur never arrive once it is gone, and a disabled button receives no
+      // pointer leave either. The replacement's own hover or keyboard focus shows it again.
+      if (ownerReplaced || (changed.has('disabled') && this.disabled)) this.dismissTooltip();
     }
+    // The tooltip and the disclosure's accessible name both interpolate the label text.
+    this.labelTextObserver.setEnabled(this.showTooltip || this.hasChildrenSlotted);
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.recoverFocusAfterIconOnly) {
-      this.recoverFocusAfterIconOnly = false;
+    const iconOnlyRepair = this.iconOnlyFocusRepair;
+    this.iconOnlyFocusRepair = undefined;
+    if (iconOnlyRepair) {
       this.scheduleAfterUpdate(() => {
         const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-        if (base && isComposedFocusAvailable(base) && !composedContains(base, deepActiveElement(this.ownerDocument))) base.focus();
+        if (!base || composedContains(base, deepActiveElement(this.ownerDocument))) return;
+        // A focus move made elsewhere after icon-only applied wins over this repair.
+        applyComposedFocusRepair(iconOnlyRepair, base);
       }, 'app-rail-item-icon-only-focus');
     }
     const focusRepair = this.semanticFocusRepair;
@@ -532,8 +559,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       '[part="tooltip"]'
     ) as HTMLElement | null;
     if (!popup) {
-      this.stopPositioning?.();
-      this.stopPositioning = undefined;
+      this.stopTooltipPlacement();
       this.tooltipOverlay?.deactivate({ restoreFocus: false });
       this.tooltipOverlay = undefined;
       return;
@@ -548,16 +574,23 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
         restoreFocusTo: null,
       });
     }
+    const anchor = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    // Reading the direction subscribes this item to inherited direction changes, so an ancestor
+    // `dir` flip while the flyout is open re-renders and re-places it on the new trailing side.
+    const direction = this.effectiveDirection;
     if (
       changed.has('showTooltip') ||
       changed.has('topLayer') ||
       changed.has('railTopLayer') ||
-      !this.stopPositioning
+      !this.stopPositioning ||
+      anchor !== this.tooltipAnchor ||
+      direction !== this.tooltipDirection
     ) {
       this.stopPositioning?.();
-      const anchor = this.renderRoot.querySelector(
-        '[part="base"]'
-      ) as HTMLElement;
+      this.stopPositioning = undefined;
+      this.tooltipAnchor = anchor;
+      this.tooltipDirection = direction;
+      if (!anchor) return;
       // 'right' is a physical Floating UI placement -- resolve it through the
       // shared RTL helper (mirrors lr-menu's identical resolution) so the
       // flyout still anchors to the rail item's trailing edge (away from the
@@ -574,12 +607,24 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     }
   }
 
+  private tooltipAnchor?: HTMLElement | null;
+  private tooltipDirection?: 'ltr' | 'rtl';
+
+  /** Stops placing a flyout that is gone; the next one starts unpromoted and re-reads its anchor. */
+  private stopTooltipPlacement(): void {
+    this.stopPositioning?.();
+    this.stopPositioning = undefined;
+    this.placedTopLayer = undefined;
+    this.tooltipAnchor = undefined;
+    this.tooltipDirection = undefined;
+  }
+
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.semanticFocusRepair = undefined;
+    this.iconOnlyFocusRepair = undefined;
     this.focusReturnTarget = undefined;
-    this.stopPositioning?.();
-    this.stopPositioning = undefined;
+    this.stopTooltipPlacement();
     this.tooltipOverlay?.deactivate({ restoreFocus: false });
     this.tooltipOverlay = undefined;
     this.dismissTooltip();
@@ -614,7 +659,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   override click(): void {
     if (this.disabled) return;
     this.renderRoot
-      .querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
+      ?.querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
       ?.click();
   }
 

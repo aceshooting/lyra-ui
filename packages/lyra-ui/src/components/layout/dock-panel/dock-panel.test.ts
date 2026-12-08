@@ -995,16 +995,20 @@ it("constructs its container observer in the adopted owner realm and disconnects
   if (!frameDocument || !frameWindow)
     throw new Error("The iframe realm was unavailable.");
   const OriginalResizeObserver = frameWindow.ResizeObserver;
-  let constructions = 0;
-  let disconnects = 0;
+  // Attributed by what each observer watches: the content scroll region keeps its own observer, so
+  // the container observer is the one that observes the host itself.
+  const observers: { observesHost: boolean; disconnected: boolean }[] = [];
   class OwnerResizeObserver implements ResizeObserver {
+    private readonly record = { observesHost: false, disconnected: false };
     constructor(_callback: ResizeObserverCallback) {
-      constructions++;
+      observers.push(this.record);
     }
-    observe(): void {}
+    observe(target: Element): void {
+      if (target === el) this.record.observesHost = true;
+    }
     unobserve(): void {}
     disconnect(): void {
-      disconnects++;
+      this.record.disconnected = true;
     }
   }
   frameWindow.ResizeObserver = OwnerResizeObserver;
@@ -1012,9 +1016,10 @@ it("constructs its container observer in the adopted owner realm and disconnects
   try {
     frameDocument.adoptNode(el);
     frameDocument.body.append(el);
-    expect(constructions).to.equal(1);
+    const containerObservers = observers.filter((observer) => observer.observesHost);
+    expect(containerObservers.length).to.equal(1);
     document.adoptNode(el);
-    expect(disconnects).to.equal(1);
+    expect(containerObservers[0]!.disconnected).to.equal(true);
   } finally {
     frameWindow.ResizeObserver = OriginalResizeObserver;
     if (el.ownerDocument !== document) document.adoptNode(el);

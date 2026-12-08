@@ -364,3 +364,58 @@ it("contains a long localized RTL trail at an exact 320px allocation", async () 
   expect(list.scrollWidth).to.be.at.most(list.clientWidth);
   expect(getComputedStyle(list).direction).to.equal("rtl");
 });
+
+class BreadcrumbForwardingHost extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" }).innerHTML =
+      '<lr-breadcrumb><slot name="separator" slot="separator"></slot><slot></slot></lr-breadcrumb>';
+  }
+}
+
+if (!customElements.get("breadcrumb-forwarding-host")) {
+  customElements.define("breadcrumb-forwarding-host", BreadcrumbForwardingHost);
+}
+
+describe("lr-breadcrumb composition and naming", () => {
+  it("treats items forwarded through a composite slot as its own trail", async () => {
+    const host = await fixture<HTMLElement>(html`<breadcrumb-forwarding-host>
+      <span slot="separator">›</span>
+      <lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>
+      <lr-breadcrumb-item current>Reports</lr-breadcrumb-item>
+    </breadcrumb-forwarding-host>`);
+    const [first, second] = [...host.querySelectorAll("lr-breadcrumb-item")];
+    await waitUntil(() => first!.hasAttribute("data-lr-breadcrumb-first"), "the forwarded first item was never marked");
+    await waitUntil(
+      () => second!.querySelector('[slot="separator"]')?.textContent === "›",
+      "forwarded items never received the shared separator",
+    );
+    expect(second!.hasAttribute("data-lr-breadcrumb-first")).to.equal(false);
+    expect(getComputedStyle(first!.shadowRoot!.querySelector('[part="separator"]')!).display).to.equal("none");
+  });
+
+  it("keeps a non-empty host aria-label over an empty accessibleLabel property", async () => {
+    const el = await fixture<LyraBreadcrumb>(html`<lr-breadcrumb aria-label="Host trail">
+      <lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>
+    </lr-breadcrumb>`);
+    el.accessibleLabel = "";
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("nav")!.getAttribute("aria-label")).to.equal("Host trail");
+  });
+
+  it("restores a generated separator that was removed from its item", async () => {
+    const el = await fixture(html`<lr-breadcrumb>
+      <span slot="separator">›</span>
+      <lr-breadcrumb-item href="/">Home</lr-breadcrumb-item>
+      <lr-breadcrumb-item current>Reports</lr-breadcrumb-item>
+    </lr-breadcrumb>`);
+    const second = el.querySelectorAll("lr-breadcrumb-item")[1]!;
+    await waitUntil(() => second.querySelector('[slot="separator"]') !== null, "initial generated separator missing");
+    second.querySelector('[slot="separator"]')!.remove();
+    await waitUntil(
+      () => second.querySelector('[slot="separator"]')?.textContent === "›",
+      "a removed generated separator was not restored",
+    );
+    expect(second.querySelectorAll('[slot="separator"]').length).to.equal(1);
+  });
+});

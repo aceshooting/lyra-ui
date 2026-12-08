@@ -77,6 +77,8 @@ export const styles = css`
     flex-wrap: wrap;
     gap: var(--lr-time-range-preset-gap, var(--_lr-time-range-preset-gap));
     margin-block-end: var(--lr-space-s);
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   ${formControlPresetButton}
   [part="preset-button"] {
@@ -100,6 +102,8 @@ export const styles = css`
       --lr-time-range-preset-font-size,
       var(--_lr-time-range-preset-font-size)
     );
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   [part="base"] {
     position: relative;
@@ -249,17 +253,29 @@ export const styles = css`
   }
   @media (prefers-reduced-motion: reduce) {
     [part="preset-button"],
-    [part^="handle"],
-    [part="range"] {
+    [part^="handle"] {
       transition: none !important;
     }
   }
-  [part="presets"] {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-  }
-  [part="preset-button"] {
-    max-inline-size: 100%;
-    overflow-wrap: anywhere;
+  /* Forced colors replace the background-only track, range and knob fills with the page
+     background. System colours survive that adjustment: the track draws as a CanvasText line, the
+     selected range and knobs as Highlight, and a disabled control falls back to GrayText. */
+  @media (forced-colors: active) {
+    [part="track"] {
+      background-color: CanvasText;
+    }
+    [part="range"],
+    [part^="handle"],
+    :host(:not(:disabled)) [part^="handle"]:hover,
+    :host(:not(:disabled)) [part^="handle"]:active {
+      background-color: Highlight;
+    }
+    [part^="handle"] {
+      border-color: Canvas;
+    }
+    :host(:disabled) [part="range"],
+    :host(:disabled) [part^="handle"] {
+      background-color: GrayText;
+    }
   }
 `;

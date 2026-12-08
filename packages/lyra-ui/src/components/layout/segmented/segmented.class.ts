@@ -55,6 +55,7 @@ const SEGMENTED_LAYOUT = literalSetConverter<LyraSegmentedLayout>(['scroll', 'wr
 /** Which side of each segment's label its optional `icon` renders on. */
 export type LyraSegmentedIconPlacement = 'start' | 'end';
 const SEGMENTED_ICON_PLACEMENT = literalSetConverter<LyraSegmentedIconPlacement>(['start', 'end'], 'start');
+const SEGMENTED_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['hidden', 'visible'], 'hidden');
 
 /** Detail of `lr-change-request`. */
 export interface LyraSegmentedChangeRequestDetail {
@@ -256,7 +257,6 @@ function snapshotSegmentedItems(
  *   default, matching its own current absence of a background.
  * @cssprop [--lr-segmented-track-border-color=var(--lr-color-border)] - Border color of the `base`
  *   track, which previously read that token as a literal with no override hook.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -309,8 +309,21 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   @property() label = '';
 
   /** Shared field-caption display vocabulary. Only `'visible'` opts into visible label chrome;
-   *  the default `'hidden'` preserves the existing track-only footprint. */
-  @property({ attribute: 'label-display', reflect: true }) labelDisplay: LyraLabelDisplay = 'hidden';
+   *  the default `'hidden'` preserves the existing track-only footprint. Unsupported values
+   *  normalize to `'hidden'`.
+   * @default 'hidden' */
+  @property({ attribute: 'label-display', reflect: true, converter: SEGMENTED_LABEL_DISPLAY })
+  get labelDisplay(): LyraLabelDisplay {
+    return this._labelDisplay;
+  }
+  set labelDisplay(next: LyraLabelDisplay) {
+    const normalized = SEGMENTED_LABEL_DISPLAY.normalizeReflected(this, 'label-display', next);
+    const old = this._labelDisplay;
+    if (old === normalized) return;
+    this._labelDisplay = normalized;
+    this.requestUpdate('labelDisplay', old);
+  }
+  private _labelDisplay: LyraLabelDisplay = 'hidden';
 
   /** Positions a visible caption above the track or at its inline start when space permits. */
   @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
@@ -395,8 +408,9 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   constructor() {
     super();
-    // The accessor-backed default still reflects, as it did as a plain reflected field.
+    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
     this.requestUpdate('layout', undefined);
+    this.requestUpdate('labelDisplay', undefined);
   }
 
   @state() private selectedItem?: Readonly<LyraSegmentedItem>;
@@ -410,7 +424,8 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
    *  localized label, an icon loading in) can grow scrollWidth without [part="base"]'s own border
    *  box changing at all, which the plain per-track observation alone cannot see. */
   private scrollOverflow = observeScrollOverflow(this, () =>
-    this.renderRoot.querySelector('[part="base"]')
+    // The multi-row layouts never scroll, so they need no overflow measurement.
+    this.layout === 'scroll' ? this.renderRoot.querySelector('[part="base"]') : null
   );
 
   /** Returns false when a `lr-change-request` listener refused or redirected it. */
@@ -420,16 +435,20 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
       if (item.value === this.value) {
         this.selectedItem = item;
       } else {
+        const connected = this.isConnected;
         const request = requestThenCommit({
           requestDetail: { value: item.value, previousValue: this.value },
           emitRequest: (detail, init: { cancelable: true }) =>
             this.emit('lr-change-request', detail, init),
           guard: this.selectGuard,
           commit: () => {
-            if (item.disabled || this.disabled) return;
-            this.selectedItem = item;
-            this.value = item.value;
-            this.emit('lr-change', { value: item.value });
+            // A listener may have replaced `items` (removing or disabling this segment) or moved
+            // the control out of the document; commit only a segment that is still selectable.
+            const current = this.items.find((candidate) => candidate.value === item.value);
+            if (!current || current.disabled || this.disabled || this.isConnected !== connected) return;
+            this.selectedItem = current;
+            this.value = current.value;
+            this.emit('lr-change', { value: current.value });
           },
         });
         if (request.defaultPrevented || this.value !== item.value) return false;
@@ -449,7 +468,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
 
   private tabbableSegment(): HTMLButtonElement | null {
     if (this.disabled) return null;
-    return this.shadowRoot?.querySelector<HTMLButtonElement>('[part="segment"][tabindex="0"]:not(:disabled)') ?? null;
+    return this.shadowRoot?.querySelector<HTMLButtonElement>('[part="segment"][tabindex="0"]:not([aria-disabled="true"])') ?? null;
   }
 
   /** Focuses the enabled segment that owns the group’s roving tab stop. */
@@ -493,10 +512,12 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     super.updated(changed);
     // A segment's label, image or padding can change scroll reachability without resizing the track.
     // Observe the segments' border boxes with the same observer as the track.
-    this.scrollOverflow.observeExtra(
-      this.renderRoot.querySelectorAll('[part="segment"]'),
-      'border-box',
-    );
+    if (this.layout === 'scroll') {
+      this.scrollOverflow.observeExtra(
+        this.renderRoot.querySelectorAll('[part="segment"]'),
+        'border-box',
+      );
+    }
     if (this.rehomeSegmentFocus) {
       this.rehomeSegmentFocus = false;
       this.renderRoot

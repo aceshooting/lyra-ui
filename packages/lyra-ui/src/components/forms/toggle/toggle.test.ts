@@ -538,6 +538,25 @@ describe('<lr-toggle>', () => {
     }
   });
 
+  it('keeps the keyboard focus ring under the pointer in forced colours', async function () {
+    const { focusByKeyboard } = await import('../../../../test/wtr-focus.js');
+    const el = await fixture<LyraToggle>(html`<lr-toggle data-lr-theme-scope style="--lr-transition-fast: 0s">F</lr-toggle>`);
+    if (!(await enterForcedColors())) this.skip();
+    try {
+      await focusByKeyboard(control(el));
+      expect(control(el).matches(':focus-visible'), 'keyboard focus is visible').to.equal(true);
+      const outline = () => [getComputedStyle(control(el)).outlineStyle, getComputedStyle(control(el)).outlineWidth];
+      const ring = outline();
+      expect(ring[0], 'a focus ring paints').to.not.equal('none');
+      await hoverUntilMatched(control(el), 'the pointer never hovered the focused toggle');
+      await settlePointer();
+      expect(outline()).to.deep.equal(ring);
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
   it('places the start adornment at the inline start under RTL without setting its own dir', async () => {
     const wrapper = await fixture<HTMLDivElement>(
       html`<div dir="rtl"><lr-toggle><span slot="start">S</span>Label</lr-toggle></div>`,

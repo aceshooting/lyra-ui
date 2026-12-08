@@ -29,6 +29,7 @@ export const styles = css`
     color: var(--lr-drop-zone-overlay-color, var(--lr-color-text));
     font-size: var(--lr-drop-zone-overlay-font-size, var(--_lr-dropzone-font-size));
     text-align: center;
+    overflow: hidden;
     pointer-events: none;
     transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
   }
@@ -37,17 +38,28 @@ export const styles = css`
   }
   /* Attached to a for/target element: the zone adds no box of its own, and the overlay is a fixed
      box laid over the visible part of the target's border box from script (drop-zone.class.ts
-     positionTargetOverlay), so it can sit anywhere in the tree relative to the region it covers. */
+     positionTargetOverlay), so it can sit anywhere in the tree relative to the region it covers.
+     Anchored at the containing block's top-left corner, so the script can read that origin back
+     from the overlay's own box. Physical offsets, because the measured rects are physical. */
   :host(:state(targeted)) {
     display: contents;
   }
   :host(:state(targeted)) [part="overlay"] {
     position: fixed;
-    inset: auto;
+    inset: 0 auto auto 0;
     z-index: var(--lr-drop-zone-overlay-z-index, var(--lr-layer-dropdown));
   }
   [part="overlay-icon"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     font-size: var(--lr-drop-zone-overlay-icon-size, var(--_lr-dropzone-icon-size));
+  }
+  [part="overlay-text"],
+  [part="rejection"] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
   }
   [part="overlay"][data-drag-state="accept"] {
     border-color: var(--lr-drop-zone-accept-border-color, var(--lr-color-success));

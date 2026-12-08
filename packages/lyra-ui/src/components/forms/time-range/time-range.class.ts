@@ -524,7 +524,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  them into `[min, max]`. */
   private declaredHandleValue(handle: TimeRangeHandle, fallback: number): number {
     const declared = this.getAttribute(handle);
-    if (declared === null) return fallback;
+    // A blank attribute converts to the property default (blankNumberConverter), never to 0.
+    if (declared === null || declared.trim() === '') return fallback;
     return finiteNumber(Number(declared), fallback);
   }
 
@@ -609,7 +610,10 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncHostRelationships();
+    // The leases observe the host relationship themselves and the three targets are static
+    // nodes, so only the first update (or one after a release) acquires them; reconnect and
+    // adoption resync explicitly. Re-leasing on every update would repeat that work each drag frame.
+    if (this.hostRelationships.length === 0) this.syncHostRelationships();
   }
 
   override disconnectedCallback(): void {
@@ -679,13 +683,15 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     return { lo: Math.min(min, max), hi: Math.max(min, max) };
   }
 
-  private percentOf(value: number): number {
+  private percentOf(value: number, fallback: number): number {
     // A NaN `start`/`end` (e.g. an invalid `start` attribute) must not reach
     // the rendered `inset-inline-start:NaN%` — that's an invalid CSS value
     // the browser silently drops, leaving the handle stuck with no visible
-    // recovery. 0% is at least a stable, well-defined position.
+    // recovery. Each handle falls back to the domain bound it starts at (the
+    // same fallback reachableBounds() uses), so a non-finite end never
+    // renders left of its start.
     const { lo, hi } = this.domain();
-    const safeValue = finiteRange(value, lo, lo, hi);
+    const safeValue = finiteRange(value, fallback, lo, hi);
     return finiteRatio(safeValue, lo, hi) * 100;
   }
 
@@ -795,10 +801,10 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     if (action === 'min' || action === 'max') {
       next = this.reachableBounds(handle)[action];
     } else {
-      const current =
-        handle === 'start'
-          ? finiteRange(this.start, this.domain().lo)
-          : finiteRange(this.end, this.domain().hi);
+      // Step from the in-domain value: a domain narrowed in the same task has not been applied
+      // by willUpdate() yet, and stepping from the stale value would swallow the key press.
+      const { lo, hi } = this.domain();
+      const current = handle === 'start' ? finiteRange(this.start, lo, lo, hi) : finiteRange(this.end, hi, lo, hi);
       const delta = finiteRange(finiteRange(this.step, 0, 0) * Math.abs(action), Number.MAX_VALUE, 0, Number.MAX_VALUE);
       if (delta === 0) return;
       next = finiteAdd(current, Math.sign(action) * delta, current);
@@ -835,12 +841,13 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     handle: TimeRangeHandle,
     e: PointerEvent,
     captureTarget: HTMLElement,
+    measured?: DOMRect,
   ): DragState | undefined {
     if (e.button !== 0 || this.liveDisabled) return undefined;
     const base = this.renderRoot.querySelector('[part="base"]') as HTMLElement | null;
     if (!base || base.ownerDocument.defaultView !== captureTarget.ownerDocument.defaultView) return undefined;
     return this.dragController.begin(e, {
-      handle, changed: false, captureTarget, rect: base.getBoundingClientRect(), rtl: this.effectiveDirection === 'rtl',
+      handle, changed: false, captureTarget, rect: measured ?? base.getBoundingClientRect(), rtl: this.effectiveDirection === 'rtl',
     });
   }
 
@@ -857,8 +864,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  toward the click — mirrors `lr-slider`'s `nearestHandle()` exactly. */
   private nearestHandle(target: number): TimeRangeHandle {
     const { lo, hi } = this.domain();
-    const start = finiteRange(this.start, lo);
-    const end = finiteRange(this.end, hi);
+    const start = finiteRange(this.start, lo, lo, hi);
+    const end = finiteRange(this.end, hi, lo, hi);
     return nearestRangeEnd(target, start, end) === 0 ? 'start' : 'end';
   }
 
@@ -868,7 +875,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
    *  started on a handle bubbles into this listener too; it is already fully handled by
    *  `onPointerDown` above, so it is ignored here. */
   private onBasePointerDown = (e: PointerEvent): void => {
-    if (this.liveDisabled) return;
+    // A secondary button never seeks, so it must not cost a layout read either.
+    if (e.button !== 0 || this.liveDisabled) return;
     const handles = Array.from(
       this.renderRoot.querySelectorAll('[part="handle-start"],[part="handle-end"]'),
     ) as HTMLElement[];
@@ -883,12 +891,13 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       `[part="handle-${handle}"]`,
     ) as HTMLElement | null;
     if (!handleEl) return;
-    const drag = this.beginDrag(handle, e, handleEl);
+    const drag = this.beginDrag(handle, e, handleEl, rect);
     if (!drag) return;
     if (this.setValue(handle, target, false)) drag.changed = true;
     // Keyboard interaction (arrow keys, Home/End, ...) continues seamlessly right after the click,
-    // exactly as if the user had tabbed to that handle and grabbed it directly.
-    handleEl.focus();
+    // exactly as if the user had tabbed to that handle and grabbed it directly. An input listener
+    // can disable or detach the control synchronously, before the render that drops tabindex.
+    if (!this.liveDisabled && this.isConnected) handleEl.focus();
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -988,8 +997,9 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
   }
 
   override render(): TemplateResult {
-    const startPct = this.percentOf(this.start);
-    const endPct = this.percentOf(this.end);
+    const { lo, hi } = this.domain();
+    const startPct = this.percentOf(this.start, lo);
+    const endPct = this.percentOf(this.end, hi);
     const startBounds = this.reachableBounds('start');
     const endBounds = this.reachableBounds('end');
     const startValue = Number.isFinite(this.start)
@@ -1029,7 +1039,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
         <div part="track"></div>
         <div
           part="range"
-          style=${styleMap({ 'inset-inline-start': `${startPct}%`, 'inline-size': `${endPct - startPct}%` })}
+          style=${styleMap({ 'inset-inline-start': `${startPct}%`, 'inline-size': `${Math.max(0, endPct - startPct)}%` })}
         ></div>
         <div
           part="handle-start"

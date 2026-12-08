@@ -28,7 +28,8 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { styles } from './command-palette.styles.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick, isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { closeIcon, searchIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -267,7 +268,7 @@ export interface LyraCommandPaletteEventMap {
  * @csspart list-spacer - Virtual result extent inside the scrolling list.
  * @csspart command-group - A labeled ARIA group containing visible command options.
  * @csspart group - A group heading, rendered before the first command of each `group`.
- * @csspart command - A command button.
+ * @csspart command - A command option: a button, or a native link when the command has a safe `href`.
  * @csspart icon - A command's leading icon glyph. Only rendered when the command has an `icon`.
  * @csspart label - A command's visible label.
  * @csspart description - A command's secondary description text. Rendered for every command; empty
@@ -441,6 +442,16 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private announcedResultText?: string;
   private completedInitialUpdate = false;
 
+  constructor() {
+    super();
+    // The clear and retry buttons unmount when the query empties or a retry starts loading; a
+    // keyboard user who activated one keeps focus in the search field instead of losing it.
+    repairControlFocusOnUpdate(this, () => this.open ? [
+      this.renderRoot.querySelector<HTMLElement>('[part="input"]'),
+      this.renderRoot.querySelector<HTMLElement>('[part="dialog"]'),
+    ] : []);
+  }
+
   /** Canonical command collection consumed by search, focus, rendering, and activation. Keeping
    *  the first valid occurrence makes duplicate handling deterministic while retaining caller
    *  object identity in `lr-select` and `onSelect`. */
@@ -477,9 +488,11 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     }
     if (!this.open) return;
     const rows = this.filtered;
-    if (this.activeLookup?.rows !== rows) this.activeLookup = {
-      rows, indexes: new Map(rows.map((command, index) => [command.commandId, index])),
-    };
+    if (this.activeLookup?.rows !== rows) {
+      const indexes = new Map<string, number>();
+      for (let index = 0; index < rows.length; index++) indexes.set(rows[index]!.commandId, index);
+      this.activeLookup = { rows, indexes };
+    }
     let nextIndex = this.activeCommandId ? this.activeLookup.indexes.get(this.activeCommandId) ?? -1 : -1;
     if (nextIndex < 0 || rows[nextIndex]?.disabled) {
       const start = Math.min(
@@ -607,14 +620,13 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         this.renderRoot.querySelector<HTMLElement>('[part="list"]') ?? undefined
       );
     }
-    if (this.hasUpdated && this.open) {
-      this.activateOverlay();
-      queueMicrotask(() => {
-        if (!this.isConnected || !this.open) return;
-        this.enterTopLayer();
-        this.overlay?.focusInitial();
-      });
-    }
+    // Re-resolves native-modal mode for the new position (a reconnect runs no update between the
+    // two callbacks), then presents and focuses the surface again once that update has rendered.
+    this.modalSurface.reconnect({
+      isOpen: () => this.open,
+      overlay: () => this.overlay,
+      activate: () => this.activateOverlay(),
+    });
   }
 
   override disconnectedCallback(): void {
@@ -693,17 +705,20 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     } else {
       prevented = this.emit('lr-close-request', { reason }, { cancelable: true }).defaultPrevented;
     }
-    this.openRequestTarget = undefined;
     if (prevented) {
+      this.openRequestTarget = undefined;
       this.toggleAttribute('open', this._open);
       return false;
     }
+    // The request stays pending through lr-hide and the commit, so a listener that closes (or
+    // reopens) the palette from lr-hide cannot start a second, duplicate lifecycle.
     if (next) this.resetResultPosition();
     else {
       this.emit('lr-hide', { reason });
       this.query = '';
     }
     this.commitOpen(next);
+    this.openRequestTarget = undefined;
     if (!next) this.emit('lr-close', { reason });
     return true;
   }
@@ -739,13 +754,15 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         this.registrationQueued = false;
         const pending = this.pendingRegistrations;
         this.pendingRegistrations = [];
-        if (this.commands === this.registrationBase && pending.length) this.commands = [...this.commands, ...pending];
+        if (this.commands === this.registrationBase && pending.length) {
+          this.commands = [...(Array.isArray(this.commands) ? this.commands : []), ...pending];
+        }
         this.registrationBase = undefined;
       });
     }
     return () => {
       this.pendingRegistrations = this.pendingRegistrations.filter(item => item !== command);
-      if (this.commands.includes(command)) {
+      if (Array.isArray(this.commands) && this.commands.includes(command)) {
         const pendingTargetsCurrent = this.registrationBase === this.commands;
         this.commands = this.commands.filter(item => item !== command);
         if (pendingTargetsCurrent) this.registrationBase = this.commands;
@@ -836,6 +853,13 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
     // focused control, such as the clear button, keeps its native meaning.
     const input = this.renderRoot.querySelector<HTMLInputElement>('[part="input"]');
     if (event.target !== input && event.target !== event.currentTarget) return;
+    // A query or command write earlier in this task has not rendered yet: the active index and the
+    // positional option ids would still describe the previous rows. Settle that update first, so
+    // the key acts on the rows the user is about to see.
+    if (this.isUpdatePending) {
+      this.performUpdate();
+      if (!this.open) return;
+    }
     const rows = this.filtered;
     if (event.key === 'Home' || event.key === 'End') {
       if (input && event.target === input) {
@@ -864,7 +888,12 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       const step = event.key === 'PageDown' ? 1 : -1;
       const page = Math.max(1, Math.floor(this.listViewportHeight / this.rowPitch));
       const from = Math.min(rows.length - 1, Math.max(0, this.activeIndex + step * page));
-      const next = this.seekEnabled(rows, from, step);
+      let next = this.seekEnabled(rows, from, step);
+      if (next === -1) {
+        // Nothing enabled at or past the page target: stop on the farthest enabled row short of it.
+        const fallback = this.seekEnabled(rows, from - step, step === 1 ? -1 : 1);
+        if (fallback !== -1 && (fallback - this.activeIndex) * step > 0) next = fallback;
+      }
       if (next !== -1) this.setActiveIndex(rows, next);
     }
   };
@@ -1031,7 +1060,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       ?disabled=${command.disabled}
       @click=${(event: MouseEvent) => {
         if (!this.selectionStillCurrent(command)) { event.preventDefault(); return; }
-        if (event.defaultPrevented || (command.href && (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey))) return;
+        if (event.defaultPrevented || (command.href && isModifiedLinkClick(event))) return;
         if (!this.select(command)) event.preventDefault();
       }}
     >

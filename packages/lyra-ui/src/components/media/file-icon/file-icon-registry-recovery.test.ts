@@ -120,3 +120,30 @@ describe('file icon custom registry result recovery', () => {
     });
   }
 });
+
+describe('file type registry record replacement', () => {
+  it('keeps an extension alias owned by a surviving sibling MIME of the replaced record', () => {
+    const registry = createFileTypeMetadataRegistry([
+      { mimeTypes: 'application/x-zip-compressed', metadata: { label: 'Legacy archive', icon: 'archive', category: 'archive' } },
+    ]);
+    expect(registry.resolve('application/x-zip-compressed').label).to.equal('Legacy archive');
+    expect(registry.resolve('application/zip').label).to.equal('ZIP archive');
+    expect(registry.resolve('', 'bundle.zip').label).to.equal('ZIP archive');
+  });
+
+  it('rejects a whitespace-only label instead of replacing the built-in record', () => {
+    const registry = createFileTypeMetadataRegistry([
+      { mimeTypes: 'application/pdf', metadata: { label: '   ', icon: 'pdf', category: 'document' } },
+    ]);
+    expect(registry.resolve('application/pdf').provenance).to.equal('builtin');
+  });
+
+  it('ignores an over-long abbreviation from a directly implemented registry', async () => {
+    const element = await fixture<LyraFileIcon>(html`<lr-file-icon mime-type="application/x-custom"></lr-file-icon>`);
+    element.registry = {
+      resolve: () => ({ ...metadata(), abbreviation: 'ABBREVIATION', extensions: ['.cst'] }),
+    };
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('.token')?.textContent).to.equal('CST');
+  });
+});

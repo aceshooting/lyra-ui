@@ -3,6 +3,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { twoFrames } from '../../../../test/frames.js';
 import type { LyraTabGroup, LyraTabGroupSelectRequestDetail } from '../../lr-tab-group.js';
 import '../../lr-tab-group.js';
@@ -731,4 +732,39 @@ it('opens More once for a second activation key that arrives while the first ope
   await twoFrames();
   expect(parts(el, '[role="menu"]').length).to.equal(1);
   expect(items(el).includes(focused(el)!), 'the second key closed or re-targeted the menu').to.equal(true);
+});
+
+it('keeps the More indicator inside a bottom strip', async () => {
+  const el = await mount();
+  el.placement = 'bottom';
+  el.show('Exports');
+  await el.updateComplete;
+  await twoFrames();
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+  const indicator = trigger(el)!.querySelector('[part="active-tab-indicator"]')!;
+  const box = list.getBoundingClientRect();
+  const rect = indicator.getBoundingClientRect();
+  const visible = Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top + parseFloat(getComputedStyle(list).borderTopWidth));
+  expect(visible).to.be.greaterThan(0);
+});
+
+it('marks the selected More trigger and checked choice under forced colors', async () => {
+  const el = await mount();
+  el.show('Exports');
+  await el.updateComplete;
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    expect(getComputedStyle(trigger(el)!).outlineStyle, 'selected More').to.equal('solid');
+    await open(el);
+    const fill = (checked: string) =>
+      getComputedStyle(items(el).find(item => item.getAttribute('aria-checked') === checked)!).backgroundColor;
+    expect(fill('true'), 'checked choice fill').not.to.equal(fill('false'));
+  } finally {
+    await setForcedColors('none');
+  }
 });

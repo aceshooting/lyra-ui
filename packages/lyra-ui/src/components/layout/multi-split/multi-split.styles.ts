@@ -284,10 +284,20 @@ export const styles = css`
     position: absolute;
     inset-block: var(--lr-multi-split-floating-panel-inset, 0);
     z-index: var(--lr-layer-content);
-    background: var(--lr-color-surface);
+    /* The shared modal surface family (internal/overlay-surface.styles.ts), like the lr-page and
+       lr-app-rail drawers: one --lr-overlay-surface retints every modal panel, and the raised
+       container role keeps the drawer distinct from the page behind it in dark mode. */
+    background: var(--lr-overlay-surface, var(--lr-color-surface-container-highest));
     border-radius: var(--lr-radius);
     /* Modal tier: a drawer above its own scrim ([part='backdrop'] below), not an anchored popup. */
-    box-shadow: var(--lr-shadow-l);
+    box-shadow: var(--lr-overlay-shadow-modal, var(--lr-shadow-l));
+  }
+  /* Forced colors drop the drawer's fill and shadow; an outline keeps its edge against the panes
+     behind it without changing the slotted panel's own box. */
+  @media (forced-colors: active) {
+    ::slotted([data-collapse-state="floating"]) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
   /* The drawer's anchor edge mirrors collapse (LOGICAL 'start'/'end', per its property doc),
      already reflected on the host, so no per-panel marker is needed; collapse is never both, so

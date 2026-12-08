@@ -71,13 +71,11 @@ export const styles = css`
      row's own background/color/weight identical to an unchecked one. Inline var() fallbacks
      (never :host declarations), matching every other row-chrome hook above, so unset this is a
      byte-identical no-op and a menu/ancestor can retune it without a ::part(base) rule. :where()
-     keeps the [checked] qualifier out of the specificity count -- same mechanism lr-tree-item's
-     selected-row rule uses -- so this lands at the SAME (0,2,0) specificity as the hover/active
-     rules below rather than the (0,3,0) a bare :host([checked]) would reach; landing higher would
-     let a checked row's resting background permanently defeat its own :hover/:active paint. Being
-     declared BEFORE those rules means the later hover/active rule still wins the resulting tie, so
-     a checked row keeps normal pointer feedback. */
-  :host(:where([checked])) [part='base'] {
+     keeps the checked qualifier out of the specificity count -- same mechanism lr-tree-item's
+     selected-row rule uses -- so this (0,2,0) rule stays below the (0,3,0) enabled hover/active
+     rules below and a checked row keeps normal pointer feedback. Keyed off the host's aria-checked
+     rather than the checked property, which a type="normal" row or a submenu parent ignores. */
+  :host(:where([aria-checked='true'])) [part='base'] {
     background: var(--lr-menu-item-checked-bg, transparent);
     color: var(--lr-menu-item-checked-color, inherit);
     font-weight: var(--lr-menu-item-checked-font-weight, inherit);
@@ -86,8 +84,9 @@ export const styles = css`
      unset it is the quiet brand fill this row has always painted. Menus are the one surface an
      application most often wants a different resting-to-hover step on, and the alternative was a
      ::part(base):hover rule in the consumer's stylesheet -- which the pressed mix below could not
-     then follow. */
-  [part='base']:hover {
+     then follow. A disabled or loading row takes no pointer feedback at all, so its resting paint
+     (a checked fill included) stays put under the pointer. */
+  :host(:where(:not([disabled]):not([loading]))) [part='base']:hover {
     background: var(--lr-menu-item-hover-bg, var(--lr-color-brand-quiet));
     ${tintedQuietText}
   }
@@ -97,7 +96,7 @@ export const styles = css`
      hover-derived mix below, which stays the unset fallback. It mixes from the SAME hover hook the
      hover rule reads, so a retuned hover fill keeps its pressed step instead of snapping back to
      the brand default under the pointer when --lr-menu-item-active-bg itself is left unset. */
-  [part='base']:active {
+  :host(:where(:not([disabled]):not([loading]))) [part='base']:active {
     background: var(
       --lr-menu-item-active-bg,
       ${activeFill('var(--lr-menu-item-hover-bg, var(--lr-color-brand-quiet))')}
@@ -109,16 +108,6 @@ export const styles = css`
     /* Shared library-wide disabled-state token -- see lr-checkbox/lr-select. */
     ${disabledControl}
   }
-  :host([disabled]) [part='base']:hover,
-  :host([loading]) [part='base']:hover {
-    background: none;
-  }
-  /* Suppression, not a treatment: the host stays a pressable role="menuitem" box while disabled, so
-     without this the pressed mix above would still paint under the pointer. */
-  :host([disabled]) [part='base']:active,
-  :host([loading]) [part='base']:active {
-    background: none;
-  }
   :host([variant='danger']) [part='base'] {
     color: var(--lr-menu-item-danger-color, var(--_lr-glass-danger-text, var(--lr-color-danger)));
   }
@@ -128,13 +117,14 @@ export const styles = css`
       var(--lr-color-danger-quiet)
     );
   }
-  /* Same step past hover as the ordinary row above, taken on the danger fill this variant hovers
-     with. Disabled/loading rows never regain enabled paint through this later danger rule. */
+  /* Same step past hover as the ordinary row above, mixed from the same danger hover hook, so a
+     retuned danger hover fill keeps its pressed step. Disabled/loading rows never regain enabled
+     paint through this later danger rule. */
   :host([variant='danger']:not([disabled]):not([loading]))
     [part='base']:active {
     background: var(
       --lr-menu-item-danger-active-bg,
-      ${activeFill('var(--lr-color-danger-quiet)')}
+      ${activeFill('var(--lr-menu-item-danger-hover-bg, var(--lr-color-danger-quiet))')}
     );
   }
   [part~='icon'] {

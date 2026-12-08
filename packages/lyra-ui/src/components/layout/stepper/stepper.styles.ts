@@ -1,6 +1,6 @@
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRing, focusRingOffset, focusRingOffsetInset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingOffset, focusRingOffsetInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { scrollOverflowFade } from '../../../internal/scroll-overflow.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -78,7 +78,7 @@ export const styles = css`
     min-block-size: var(--lr-stepper-step-min-block-size, auto);
     padding: var(--lr-stepper-step-padding, var(--lr-space-2xs));
     border-radius: var(--lr-stepper-step-radius, var(--lr-radius));
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="step"][aria-disabled="true"] {
     ${disabledControl}
@@ -198,18 +198,6 @@ export const styles = css`
     min-inline-size: auto;
     white-space: nowrap;
     overflow-wrap: normal;
-  }
-  @media (forced-colors: active) {
-    [part~="base"],
-    [part~="base"][data-scroll-overflow],
-    :host(:dir(rtl)) [part~="base"][data-scroll-overflow],
-    :host([data-effective-orientation="horizontal"])
-      [part~="base"][data-scroll-overflow],
-    :host(:dir(rtl)[data-effective-orientation="horizontal"])
-      [part~="base"][data-scroll-overflow] {
-      -webkit-mask-image: none;
-      mask-image: none;
-    }
   }
   /* Child mode (<lr-step> elements in the default slot): the steps share the row evenly, draw their
      own connectors across the former gap, and are never clipped, so a focus ring, a pulse or a bounce

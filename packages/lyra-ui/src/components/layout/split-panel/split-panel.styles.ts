@@ -1,13 +1,12 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     inline-size: 100%;
-    min-inline-size: 0;
-    max-inline-size: 100%;
     block-size: 100%;
     min-block-size: 0;
     --_lr-split-panel-effective-divider-width: var(
@@ -101,9 +100,7 @@ export const styles = css`
   }
 
   ::slotted(*) {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow-wrap: break-word;
+    ${wrapGuard}
   }
 
   [part~='divider'] {

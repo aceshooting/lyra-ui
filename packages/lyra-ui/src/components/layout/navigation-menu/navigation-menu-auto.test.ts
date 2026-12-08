@@ -327,6 +327,24 @@ for (const mode of ['icons', 'labels'] as const) {
   });
 }
 
+it('names an icon-only item added while the compact icons row is showing', async () => {
+  const { header, menu } = await headerFixture(1800);
+  menu.setAttribute('auto-compact', 'icons');
+  await settle();
+  header.style.inlineSize = `${CHROME + layoutRow(menu) - 4}px`;
+  await waitUntil(() => menu.matches(':state(compact)'), 'compact row should fit');
+  const added = document.createElement('lr-navigation-menu-item') as LyraNavigationMenuItem;
+  added.href = '#inbox';
+  added.innerHTML = '<span slot="start" aria-hidden="true">*</span>Inbox';
+  menu.append(added);
+  await added.updateComplete;
+  await settle();
+  expect(menu.matches(':state(compact)')).to.equal(true);
+  const addedBase = added.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  expect(addedBase.title).to.equal('Inbox');
+  expect(addedBase.getAttribute('aria-label')).to.equal('Inbox');
+});
+
 it('retains the label for an item without an icon and ignores compact mode outside auto', async () => {
   const { header, menu } = await headerFixture(1800);
   const item = menu.querySelector('lr-navigation-menu-item')!;

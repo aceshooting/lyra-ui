@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { activeFill, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -29,7 +29,7 @@ export const styles = css`
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part='label'] {
     min-inline-size: 0;
@@ -37,7 +37,7 @@ export const styles = css`
     text-overflow: ellipsis;
   }
   :host(:where(:hover:not([disabled]))) [part='base'],
-  :host(:where(:focus-visible)) [part='base'],
+  :host(:where(:focus-visible:not([disabled]))) [part='base'],
   :host(:where([aria-expanded='true'])) [part='base'] {
     background: var(--lr-menubar-item-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-menubar-item-hover-color, var(--lr-color-text));
@@ -50,8 +50,7 @@ export const styles = css`
     ${focusRingInset}
   }
   :host([disabled]) [part='base'] {
-    opacity: var(--lr-opacity-disabled);
-    cursor: default;
+    ${disabledControl}
   }
   .menu { display: contents; }
   .menu[hidden] { display: none; }

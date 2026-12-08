@@ -4,7 +4,9 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { foldSearchText } from '../../../internal/search-haystack.js';
 import { TypeAheadBuffer, type TypeAheadMemo } from '../../../internal/type-ahead-buffer.js';
+import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { isRovingTargetAvailable, isRepeatedActivationKey, shouldIgnoreNavigationKey, resolveListMove } from '../../../internal/list-navigation.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import {
@@ -38,12 +40,12 @@ export interface LyraMenubarEventMap {
  * @slot - lr-menubar-item elements only; other content is invalid inside the menubar role.
  * @csspart base - The horizontal, wrapping menubar container.
  * @event {CustomEvent<MenuItemSelectDetail>} lr-select - Cancelable selection bubbling from the owning menu. Prevent default to keep it open.
- * @cssprop [--lr-menubar-gap] - Gap override.
- * @cssprop [--lr-menubar-padding] - Padding override.
- * @cssprop [--lr-menubar-bg] - Bg override.
- * @cssprop [--lr-menubar-border] - Border override.
- * @cssprop [--lr-menubar-radius] - Radius override.
- * @cssprop [--lr-menubar-shadow] - Shadow override.
+ * @cssprop [--lr-menubar-gap=var(--lr-space-xs)] - Gap between titles, and between wrapped rows.
+ * @cssprop [--lr-menubar-padding=var(--lr-form-control-padding-block)] - Padding of the bar.
+ * @cssprop [--lr-menubar-bg=var(--lr-color-surface)] - Background of the card frame.
+ * @cssprop [--lr-menubar-border=var(--lr-border-width-thin) solid var(--lr-color-border-subtle)] - Border of the card frame.
+ * @cssprop [--lr-menubar-radius=var(--lr-radius)] - Corner radius of the bar.
+ * @cssprop [--lr-menubar-shadow=var(--lr-shadow-xs)] - Shadow of the card frame.
  * @cssprop --lr-menu-min-inline-size - Inherited minimum width of every slotted menu.
  * @cssprop --lr-menu-max-inline-size - Inherited maximum width of every slotted menu.
  * @status experimental
@@ -67,7 +69,8 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
    *  blank or whitespace-only string is treated as unset and uses the localized "Menu". */
   @property() label?: string;
 
-  /** Accessible name taking precedence over the label fallback. */
+  /** Accessible name taking precedence over the label fallback. A host `aria-label` attribute
+   *  outranks this property, so an empty value empties the name only while no attribute is set. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /**
    * Shows every menu this bar opens, nested submenus included, in the browser top layer wherever
@@ -88,8 +91,9 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   private activeIndex = -1;
   private expandedItem: LyraMenubarItem | null = null;
   private overlayHandle?: OverlayHandle;
-  private itemObserver?: MutationObserver;
-  private readonly typeBuffer = new TypeAheadBuffer(this);
+  private readonly itemObserver = new OwnedMutationObserver(this, () => this.syncItemState());
+  // Accent-insensitive, matching the menus the titles open.
+  private readonly typeBuffer = new TypeAheadBuffer(this, foldSearchText);
   private readonly typeAheadLabels: TypeAheadMemo = new WeakMap();
   private focusedItem: LyraMenubarItem | null = null;
   private readonly owner: MenubarItemOwner = {
@@ -106,7 +110,25 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
       const item = this.items.find(candidate => candidate === event.target);
       if (item && this.isNavigable(item)) { this.focusedItem = item; this.setActive(item); }
     });
+    this.addEventListener('focusout', this.onFocusOut);
   }
+
+  /** Forgets `focusedItem` once focus leaves the menubar from a title that is still available, so
+   *  a later background removal cannot pull focus back from wherever the user went. Focus dropping
+   *  to nothing is decided a microtask later, by which time a title being detached, hidden,
+   *  inerted or disabled has become unavailable and keeps its record for the repair. */
+  private onFocusOut = (event: FocusEvent): void => {
+    const item = this.focusedItem;
+    if (!item) return;
+    const next = event.relatedTarget;
+    if (isHtmlElement(next) && composedContains(this, next)) return;
+    if (next) { this.focusedItem = null; return; }
+    queueMicrotask(() => {
+      if (this.focusedItem !== item || !item.isConnected || !this.isNavigable(item)) return;
+      const active = deepActiveElement(this.ownerDocument);
+      if (!active || !composedContains(this, active)) this.focusedItem = null;
+    });
+  };
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -120,7 +142,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   override disconnectedCallback(): void {
     this.collapse();
     this.typeBuffer.clear();
-    this.itemObserver?.disconnect(); this.itemObserver = undefined;
+    this.itemObserver.clear();
     for (const item of this.items) item[menubarItemOwner](null, this.owner);
     this.focusedItem = null;
     super.disconnectedCallback();
@@ -138,10 +160,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private observeItems(): void {
-    this.itemObserver?.disconnect();
-    const Observer = this.ownerDocument.defaultView?.MutationObserver;
-    if (!Observer) return;
-    this.itemObserver = new Observer(() => this.syncItemState());
+    this.itemObserver.clear();
     for (const item of this.items) this.itemObserver.observe(item, {
       attributes: true, attributeFilter: ['disabled', 'hidden', 'aria-hidden', 'inert'],
     });
@@ -155,9 +174,7 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (assigned.length === this.items.length && assigned.every((item, index) => item === this.items[index])) return;
     const previous = this.items[this.activeIndex];
     const oldIndex = this.activeIndex;
-    const active = deepActiveElement(this.ownerDocument);
-    const heldFocus = !!previous && (active === previous || (!!active && composedContains(previous, active)) ||
-      (this.focusedItem === previous && (!active || active === this.ownerDocument.body)));
+    const heldFocus = !!previous && this.heldFocus(previous);
     const assignedItems = new Set(assigned);
     for (const item of this.items) if (!assignedItems.has(item)) item[menubarItemOwner](null, this.owner);
     this.items = assigned;
@@ -171,15 +188,28 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   private rehome(index: number, focus: boolean): void {
     const successor = this.items.find((item, current) => current >= Math.max(0, index) && this.isNavigable(item)) ??
       this.items.slice(0, Math.max(0, index)).reverse().find(item => this.isNavigable(item));
-    if (successor) this.setActive(successor, focus);
-    else { this.activeIndex = -1; for (const item of this.items) item.tabIndex = -1; }
+    if (successor) { this.setActive(successor, focus); return; }
+    this.activeIndex = -1;
+    for (const item of this.items) item.tabIndex = -1;
+    if (!focus) return;
+    // Nothing navigable remains: focus must not stay on a title that no longer takes part.
+    this.focusedItem = null;
+    const active = deepActiveElement(this.ownerDocument);
+    if (isHtmlElement(active) && composedContains(this, active)) active.blur();
+  }
+
+  /** Whether `item` held focus a moment ago: it still contains focus, or focus has dropped to the
+   *  document after this item last took it (see `focusedItem`). */
+  private heldFocus(item: LyraMenubarItem): boolean {
+    const focused = deepActiveElement(this.ownerDocument);
+    if (focused === item || (!!focused && composedContains(item, focused))) return true;
+    return this.focusedItem === item && (!focused || focused === this.ownerDocument.body);
   }
 
   private syncItemState(): void {
     const active = this.items[this.activeIndex];
     if (!active || !this.isNavigable(active)) {
-      const focused = deepActiveElement(this.ownerDocument);
-      this.rehome(this.activeIndex, !!active && (focused === active || (!!focused && composedContains(active, focused))));
+      this.rehome(this.activeIndex, !!active && this.heldFocus(active));
     }
     if (this.expandedItem && (!this.isNavigable(this.expandedItem) || !this.expandedItem.hasMenu)) this.collapse();
   }
@@ -187,7 +217,10 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   private setActive(item: LyraMenubarItem, focus = false): void {
     if (!this.isNavigable(item)) return;
     this.activeIndex = this.items.indexOf(item);
-    for (const candidate of this.items) candidate.tabIndex = candidate === item ? 0 : -1;
+    for (const candidate of this.items) {
+      const next = candidate === item ? 0 : -1;
+      if (candidate.tabIndex !== next || !candidate.hasAttribute('tabindex')) candidate.tabIndex = next;
+    }
     if (focus) { this.focusedItem = item; item.focus({ preventScroll: true }); }
   }
 
@@ -197,7 +230,16 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     if (this.overlayHandle) return;
     this.overlayHandle = activateNonmodalOverlay({
       host: this, panel: () => this, preferredInitialFocus: () => this.expandedItem,
-      onEscape: () => this.collapse(), onTab: () => this.collapse(),
+      onEscape: () => this.collapse(),
+      // Tab inside the open menu is that menu's to judge: it closes itself (collapsing the bar)
+      // when Tab leaves its surface, and stays open while Tab moves between its header, list and
+      // footer.
+      onTab: () => {
+        const menu = this.expandedItem?.menuElement;
+        const active = deepActiveElement(this.ownerDocument);
+        if (menu && active && composedContains(menu, active)) return;
+        this.collapse();
+      },
       restoreFocusTo: () => {
         const active = deepActiveElement(this.ownerDocument);
         return isHtmlElement(active) && active !== this.ownerDocument.body && active !== this.ownerDocument.documentElement ? active : null;
@@ -327,7 +369,10 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   override render(): TemplateResult {
-    return html`<div part="base" role="menubar" aria-label=${(hostAriaLabel(this) === '' || this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
+    // An explicitly empty name stays empty; the property's empty value applies only while no host
+    // attribute, which outranks it, is present.
+    const empty = hostAriaLabel(this) === '' || (!this.hasAttribute('aria-label') && this.accessibleLabel === '');
+    return html`<div part="base" role="menubar" aria-label=${empty ? '' : resolveAccessibleName(this, this.label, this.localize('menuLabel'))}><slot @slotchange=${this.syncItems}></slot></div>`;
   }
 }
 

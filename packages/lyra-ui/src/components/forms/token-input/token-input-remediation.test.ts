@@ -1,4 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import '../../lr-token-input.js';
 import type { LyraTokenInput } from '../../lr-token-input.js';
 
@@ -244,4 +248,129 @@ it('token input reports the previous token list in its change details', async ()
     { value: ['alpha', 'beta'], previousValue: ['alpha'] },
     { value: ['alpha', 'beta'], previousValue: ['alpha'] },
   ]);
+});
+
+describe('token input limits, windowing and inert surfaces', () => {
+  it('selects the plural form of the token-count messages from the numeric limit', async () => {
+    const over = await fixture<LyraTokenInput>(html`<lr-token-input max-tags="1" .value=${['a', 'b']}></lr-token-input>`);
+    expect(over.validationMessage).to.equal('Enter no more than 1 value.');
+    const under = await fixture<LyraTokenInput>(html`<lr-token-input min-tags="3" .value=${['a']}></lr-token-input>`);
+    expect(under.validationMessage).to.equal('Enter at least 3 values.');
+  });
+
+  it('keeps the last token window while a token inside its overlap takes focus', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input editable max-tokens-visible="3"
+      .value=${['t0', 't1', 't2', 't3', 't4']}></lr-token-input>`);
+    const labels = () => Array.from(field.shadowRoot!.querySelectorAll<HTMLElement>('[part~="token-label"]'));
+    const visible = () => labels().map(node => node.textContent).join();
+    const page = (name: string) => field.shadowRoot!.querySelector<HTMLButtonElement>(`[part="${name}-page"]`)!;
+    page('next').click();
+    await field.updateComplete;
+    expect(visible()).to.equal('t2,t3,t4');
+    await focusByKeyboard(labels()[0]!);
+    await field.updateComplete;
+    expect(visible()).to.equal('t2,t3,t4');
+    expect(field.shadowRoot!.activeElement?.textContent).to.equal('t2');
+    page('previous').click();
+    await field.updateComplete;
+    expect(visible()).to.equal('t0,t1,t2');
+  });
+
+  it('normalizes a negative or fractional visible-token limit', async () => {
+    const tokens = Array.from({ length: 250 }, (_, index) => `t${index}`);
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input .value=${tokens}></lr-token-input>`);
+    const mounted = () => field.shadowRoot!.querySelectorAll('[part~="token"]').length;
+    field.maxTokensVisible = -5;
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([200, 200]);
+    field.maxTokensVisible = 2.7;
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([2, 2]);
+    field.setAttribute('max-tokens-visible', '-1');
+    await field.updateComplete;
+    expect([field.maxTokensVisible, mounted()]).to.deep.equal([200, 200]);
+  });
+
+  it('keeps focus out of a field disabled in the same task as a clear click', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input with-clear .value=${['a']}></lr-token-input>`);
+    const clear = field.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!;
+    field.disabled = true;
+    clear.click();
+    expect(field.shadowRoot!.activeElement === null).to.equal(true);
+    expect(field.value).to.deep.equal(['a']);
+  });
+
+  it('leaves an open token editor in place when every clear removal is vetoed', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input editable with-clear
+      .value=${['alpha', 'beta']}></lr-token-input>`);
+    field.shadowRoot!.querySelector<HTMLElement>('[part~="token-label"]')!.click();
+    await field.updateComplete;
+    const editor = editInput(field)!;
+    expect(field.shadowRoot!.activeElement === editor).to.equal(true);
+    editor.value = 'changed';
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    field.addEventListener('lr-token-remove-request', event => event.preventDefault());
+    field.shadowRoot!.querySelector<HTMLButtonElement>('[part="clear-button"]')!.click();
+    await field.updateComplete;
+    await new Promise(resolve => setTimeout(resolve));
+    expect(field.shadowRoot!.activeElement === editor).to.equal(true);
+    expect(field.value).to.deep.equal(['alpha', 'beta']);
+  });
+
+  it('presents readonly token labels and disabled remove actions as inert', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input readonly editable
+      style="--lr-transition-interactive: none" .value=${['alpha']}></lr-token-input>`);
+    const label = field.shadowRoot!.querySelector<HTMLElement>('[part~="token-label"]')!;
+    expect(label.getAttribute('aria-disabled')).to.equal('true');
+    expect(getComputedStyle(label).cursor).to.equal('default');
+    try {
+      await hoverUntilMatched(label, 'pointer reached the readonly token label');
+      await settlePointer();
+      expect(getComputedStyle(label).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await resetMouse();
+    }
+    field.readonly = false;
+    await field.updateComplete;
+    expect(label.getAttribute('aria-disabled')).to.equal('false');
+    field.disabled = true;
+    await field.updateComplete;
+    const remove = field.shadowRoot!.querySelector<HTMLButtonElement>('[part~="remove"]')!;
+    expect(remove.disabled).to.equal(true);
+    expect(getComputedStyle(remove).cursor).to.equal('default');
+  });
+
+  it('floors the inline token editor at the touch font size under a coarse pointer', async () => {
+    const field = await fixture<LyraTokenInput>(html`<lr-token-input editable size="s"
+      style="font-size: 12px" .value=${['alpha']}></lr-token-input>`);
+    field.shadowRoot!.querySelector<HTMLElement>('[part~="token-label"]')!.click();
+    await field.updateComplete;
+    const editor = editInput(field)!;
+    expect(parseFloat(getComputedStyle(editor).fontSize)).to.be.below(16);
+    const restore = forceCoarsePointer(field);
+    try {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      expect(parseFloat(getComputedStyle(editor).fontSize)).to.equal(16);
+    } finally {
+      restore();
+    }
+  });
+
+  it('draws token chip edges under forced colors', async () => {
+    let active = false;
+    try {
+      await setForcedColors('active');
+      active = matchMedia('(forced-colors: active)').matches;
+    } catch {
+      active = false;
+    }
+    try {
+      if (!active) return;
+      const field = await fixture<LyraTokenInput>(html`<lr-token-input .value=${['alpha']}></lr-token-input>`);
+      const token = field.shadowRoot!.querySelector<HTMLElement>('[part~="token"]')!;
+      expect(getComputedStyle(token).outlineStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

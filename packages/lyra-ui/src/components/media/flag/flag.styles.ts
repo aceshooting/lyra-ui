@@ -79,12 +79,14 @@ export const styles = css`
     border-radius: 50%;
   }
 
+  /* Forced colors drop every box-shadow, so the ring draws a real border there instead. */
   @media (forced-colors: active) {
     .ring {
-      box-shadow: 0 0 0 var(--lr-border-width-thin) CanvasText inset;
+      border: var(--lr-border-width-thin) solid CanvasText;
+      box-shadow: none;
     }
     [part='error'] {
-      color: Mark;
+      color: CanvasText;
       text-decoration: underline;
       text-decoration-style: wavy;
     }

@@ -118,10 +118,17 @@ interface TrackedFocus {
  * `lr-toggle-group-toggle-request` and `lr-change`. Programmatic `value`, `pressed` and
  * `selection-mode` changes are silent.
  *
+ * Unavailable toggles (disabled, `hidden`, `inert`, `aria-hidden`, `aria-disabled`, or CSS-hidden,
+ * on the toggle or a wrapper) are skipped by the arrow keys, never become the tab stop, and ignore
+ * activation, including a pointer click.
+ *
  * `focus()` focuses the current tab stop, `blur()` releases whichever owned toggle holds focus, and
  * `click()` toggles the current tab stop through its full user-activation path, so the request and
- * `lr-change` fire and a veto still applies. All three are no-ops while the group is disabled or no
- * toggle is available.
+ * `lr-change` fire and a veto still applies. `focus()` and `click()` are no-ops while the group is
+ * disabled or no toggle is available; `blur()` always releases focus.
+ *
+ * A host `aria-label` or `label` names the internal `role="group"` element; a host
+ * `aria-labelledby` and `aria-describedby` are forwarded onto it as element references.
  *
  * The group does not implement `getToolbarActions()`: inside `<lr-message-actions>` it stays one
  * nested composite with its own tab stop, and its toggles contribute no actions of their own.
@@ -236,6 +243,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     const old = this._orientation;
     if (old === normalized) return;
     this._orientation = normalized;
+    // Project the new axis now: waiting for the next measured frame would paint a vertical stack
+    // with horizontally joined corners for a frame when the change lands inside a frame callback.
+    if (this.isConnected && this.hasUpdated) this.project(this.toggles());
     this.requestUpdate('orientation', old);
   }
 
@@ -671,7 +681,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     // republished under the group's name. Stopping propagation keeps the canceled flag, so a veto
     // applied below still reaches the toggle's pending commit.
     event.stopImmediatePropagation();
-    if (this.disabled) {
+    // A toggle the group skips for keyboard users (aria-disabled, hidden, inert, ...) is not
+    // operable by pointer either.
+    if (this.disabled || !this.isAvailable(option)) {
       event.preventDefault();
       return;
     }
@@ -743,7 +755,9 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     if (!toggle || !this.isOwnedToggle(toggle)) return;
     const snapshot = captureComposedFocusRepair(toggle, toggle);
     this.trackedFocus = snapshot ? { toggle, snapshot } : undefined;
-    if (this.lastFocused === toggle) return;
+    // Focusing an unavailable toggle (a pointer press on an aria-disabled one) must not anchor the
+    // tab stop there; the stop would only clamp onto a neighbour the user never chose.
+    if (this.lastFocused === toggle || !this.isAvailable(toggle)) return;
     this.lastFocused = toggle;
     this.project(this.toggles());
   };
@@ -767,7 +781,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private onClick = (event: MouseEvent): void => {
     // WebKit does not focus a button on click, so a click also moves the roving anchor.
     const toggle = this.firstToggleInPath(event);
-    if (!toggle || !this.isOwnedToggle(toggle) || this.lastFocused === toggle) return;
+    if (!toggle || !this.isOwnedToggle(toggle) || this.lastFocused === toggle || !this.isAvailable(toggle)) return;
     this.lastFocused = toggle;
     this.project(this.toggles());
   };

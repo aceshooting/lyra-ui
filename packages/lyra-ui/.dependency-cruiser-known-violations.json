@@ -230,49 +230,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/layout/dashboard-grid/dashboard-grid.class.ts",
-    "to": "src/components/conversation/widget-renderer/resolve.ts",
-    "unresolvedTo": "../../conversation/widget-renderer/resolve.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/layout/dashboard-grid/layout-internal.ts",
-    "to": "src/components/conversation/widget-renderer/resolve.ts",
-    "unresolvedTo": "../../conversation/widget-renderer/resolve.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/layout/dashboard-grid/layout-types.ts",
-    "to": "src/components/conversation/widget-renderer/resolve.ts",
-    "unresolvedTo": "../../conversation/widget-renderer/resolve.js",
-    "dependencyTypes": [
-      "local",
-      "type-only",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/layout/menubar/menubar-item.class.ts",
     "to": "src/components/layout/menu/menu-shared.ts",
     "unresolvedTo": "../menu/menu-shared.js",

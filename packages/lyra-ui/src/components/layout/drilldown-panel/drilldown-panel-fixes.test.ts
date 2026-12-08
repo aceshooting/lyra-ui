@@ -1,4 +1,5 @@
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-drilldown-panel.js';
 import type { LyraDrilldownNode, LyraDrilldownPanel } from '../../lr-drilldown-panel.js';
@@ -80,4 +81,72 @@ it('leaves focus outside when navigation removes the panel during breadcrumb ren
   await nextFrame();
   expect(el.isConnected).to.equal(false);
   expect(document.activeElement === document.body).to.equal(true);
+});
+
+describe('drilldown panel paging, records and render identity', () => {
+  const twoPages: LyraDrilldownNode[] = [{
+    nodeId: 'two-pages',
+    label: 'Two pages',
+    evidence: Array.from({ length: 12 }, (_, index) => ({ evidenceId: `e${index}`, title: `Report ${index}` })),
+  }];
+
+  it('hands pager focus to the partner button on a two-page category', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${twoPages}></lr-drilldown-panel>`);
+    const button = (side: string) => el.shadowRoot!.querySelector<HTMLElement>(`[part="${side}-button"]`)!;
+    await focusByKeyboard(button('next'));
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'previous-button', 'focus reached the previous button');
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'next-button', 'focus returned to the next button');
+  });
+
+  it('reads each optional record field once', async () => {
+    let hrefReads = 0;
+    const record = new Proxy({ evidenceId: 'e1', title: 'Report', href: 'https://example.com/a' }, {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === 'href') {
+          hrefReads += 1;
+          if (hrefReads > 1) return { value: 42, writable: true, enumerable: true, configurable: true };
+        }
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel
+      .path=${[{ nodeId: 'n', label: 'N', evidence: [record] }]}></lr-drilldown-panel>`);
+    const item = el.path[0]!.evidence![0]!;
+    expect([hrefReads, item.href]).to.deep.equal([1, 'https://example.com/a']);
+  });
+
+  it('keeps an own __proto__ entity property as data', async () => {
+    const properties = JSON.parse('{"__proto__": "kept", "role": "lead"}') as Record<string, string>;
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel
+      .path=${[{ nodeId: 'n', label: 'N', entities: [{ entityId: 'p', label: 'P', properties }] }]}></lr-drilldown-panel>`);
+    const stored = el.path[0]!.entities![0]!.properties!;
+    expect(Object.getOwnPropertyNames(stored)).to.deep.equal(['__proto__', 'role']);
+    expect(Object.getOwnPropertyDescriptor(stored, '__proto__')?.value).to.equal('kept');
+    expect(Object.getPrototypeOf(stored) === Object.prototype).to.equal(true);
+  });
+
+  it('keeps each entity card value across unrelated renders', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel
+      .path=${[{ nodeId: 'n', label: 'N', entities: [{ entityId: 'p', label: 'P' }] }]}></lr-drilldown-panel>`);
+    const card = el.shadowRoot!.querySelector('[part="entity-item"]') as HTMLElement & { entity: unknown };
+    const before = card.entity;
+    el.communityLabel = 'Community';
+    await el.updateComplete;
+    expect(card.entity === before).to.equal(true);
+  });
+
+  it('returns the same updateComplete promise while idle', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${[root]}></lr-drilldown-panel>`);
+    expect(el.updateComplete === el.updateComplete).to.equal(true);
+  });
+
+  it('draws the themed focus ring on its programmatically focused surface', async () => {
+    const el = await fixture<LyraDrilldownPanel>(html`<lr-drilldown-panel .path=${[{ nodeId: 'only', label: 'Only' }]}></lr-drilldown-panel>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    await focusByKeyboard(base);
+    expect(base.matches(':focus-visible')).to.equal(true);
+    expect(getComputedStyle(base).outlineStyle).to.equal('solid');
+  });
 });

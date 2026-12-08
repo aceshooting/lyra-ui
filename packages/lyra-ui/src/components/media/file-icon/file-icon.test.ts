@@ -292,6 +292,13 @@ describe('lr-file-icon', () => {
     expect(base.getAttribute('aria-label')).to.equal('PDF');
   });
 
+  it('names the role="img" owner from metadata when label is whitespace only', async () => {
+    const el = await fixture<LyraFileIcon>(html`
+      <lr-file-icon mime-type="application/pdf" label="   "></lr-file-icon>
+    `);
+    expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('PDF');
+  });
+
   it('still suppresses only the visible mode="label" text when label is explicitly empty', async () => {
     const el = await fixture<LyraFileIcon>(html`
       <lr-file-icon mime-type="application/pdf" mode="label" label=""></lr-file-icon>

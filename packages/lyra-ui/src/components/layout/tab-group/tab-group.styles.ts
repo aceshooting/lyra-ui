@@ -1,7 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -131,6 +131,7 @@ export const styles = css`
   }
   [part="overflow-trigger"][hidden] { display: none; }
   [part="overflow-trigger"] [part="active-tab-indicator"] { inset-block-end: 0; }
+  :host([placement="bottom"]) [part="overflow-trigger"] [part="active-tab-indicator"] { inset-block-start: 0; }
   [part="overflow-menu"] {
     position: fixed;
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
@@ -187,7 +188,8 @@ export const styles = css`
     border: none;
     font: inherit;
     /* Continues the tablist's own rule so the line under the strip runs unbroken edge to edge. */
-    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-block-end: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
+      var(--track-color, var(--lr-color-border-subtle));
     color: var(--lr-color-text-quiet);
     cursor: pointer;
     transition: color var(--lr-transition-fast),
@@ -255,6 +257,28 @@ export const styles = css`
   [data-close-tab] {
     display: inline-flex;
     ${iconCentring}
+    ${iconHitTarget}
+    align-self: start;
+    padding: 0;
+    appearance: none;
+    border: none;
+    border-radius: var(--lr-radius);
+    background: transparent;
+    color: var(--lr-color-text-quiet);
+    font: inherit;
+    cursor: pointer;
+    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+  }
+  [data-close-tab]:hover {
+    background: var(--lr-color-surface-raised);
+    color: var(--lr-color-text);
+  }
+  [data-close-tab]:active {
+    background: ${activeFill('transparent')};
+    color: var(--lr-color-text);
+  }
+  [data-close-tab]:focus-visible {
+    ${focusRing}
   }
   [data-close-tab]:not(:focus) {
     ${visuallyHidden}
@@ -390,11 +414,14 @@ export const styles = css`
     ${focusRingInsetOffset}
     border-radius: var(--lr-radius);
   }
+  /* Also guards a --lr-transition-fast override set on the group or an ancestor, which the
+     token layer's own reduced-motion flattening cannot reach. */
   @media (prefers-reduced-motion: reduce) {
     [part="tab"],
     [part="overflow-trigger"],
     [part="overflow-item"],
-    [part~="scroll-button"] {
+    [part~="scroll-button"],
+    [data-close-tab] {
       transition: none !important;
     }
   }
@@ -411,8 +438,19 @@ export const styles = css`
     border-block-start: var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))) solid
       var(--track-color, var(--lr-color-border-subtle));
   }
+  /* Mirrors the top strip: the tab overhangs the rule on the panel side by the track width, and the
+     selected border plus its indicator paint the part of that edge the tablist does not clip. */
+  :host([placement="bottom"]) [part="tab"] {
+    border-block-end: none;
+    border-block-start: var(--lr-border-width-medium) solid transparent;
+    margin-block-end: 0;
+    margin-block-start: calc(-1 * var(--track-width, var(--lr-tab-group-track-width, var(--lr-border-width-thin))));
+  }
   :host([placement="bottom"]) [part="tab"]:is([aria-selected="true"], [aria-current="page"]) {
-    border-block-end-color: transparent;
+    border-block-start-color: var(
+      --indicator-color,
+      var(--lr-tab-group-indicator-color, var(--lr-color-brand))
+    );
   }
   :host([placement="bottom"]) [part="active-tab-indicator"] {
     inset-block-start: calc(-1 * var(--lr-border-width-medium));
@@ -535,5 +573,5 @@ export const styles = css`
     flex: 1 1 auto;
     min-inline-size: 0;
   }
-  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"])')}
+  ${forcedColorsPart('[part="tab"]:is([aria-selected="true"], [aria-current="page"]), [part="overflow-trigger"]:is([aria-selected="true"], [data-current-overflow]), [part="overflow-item"]:is([aria-checked="true"], [aria-current="page"])')}
 `;

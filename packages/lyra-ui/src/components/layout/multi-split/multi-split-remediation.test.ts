@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-multi-split.js';
 import type { LyraMultiSplit } from './multi-split.class.js';
 
@@ -312,4 +313,125 @@ it('restores declared enum defaults when an attribute is removed or invalid', as
   element.setAttribute('orientation', 'diagonal');
   await element.updateComplete;
   expect(element.orientation).to.equal('horizontal');
+});
+
+describe('multi-split collapse and constraint contracts', () => {
+  const stateEvents = (split: LyraMultiSplit): string[] => {
+    const states: string[] = [];
+    split.addEventListener('lr-multi-split-collapse-change', (event) =>
+      states.push((event as CustomEvent<{ state: string }>).detail.state));
+    return states;
+  };
+
+  it('treats a removed or unknown collapse-state like auto instead of an invalid pin', async () => {
+    const split = await fixture<LyraMultiSplit>(html`<lr-multi-split collapse="start"
+      style="inline-size:800px;block-size:120px"><div></div><div></div></lr-multi-split>`);
+    await waitUntil(() => split.collapseState === 'wide');
+    const states = stateEvents(split);
+    const divider = split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+    for (const write of [
+      () => split.removeAttribute('collapse-state'),
+      () => split.setAttribute('collapse-state', 'sideways'),
+      () => { (split as unknown as { collapseState: unknown }).collapseState = null; },
+    ]) {
+      split.collapseState = 'rail';
+      await split.updateComplete;
+      write();
+      await split.updateComplete;
+      expect([split.collapseState, split.getAttribute('data-collapse-state'), divider.getAttribute('aria-disabled')])
+        .to.deep.equal(['wide', null, 'false']);
+    }
+    expect(states).to.deep.equal(['rail', 'wide', 'rail', 'wide', 'rail', 'wide']);
+  });
+
+  it('reads a pre-render band from the seeded allocation rather than an unrendered zero width', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size:900px"></div>`);
+    const split = document.createElement('lr-multi-split') as LyraMultiSplit;
+    split.collapse = 'start';
+    split.append(document.createElement('div'), document.createElement('div'));
+    const states = stateEvents(split);
+    wrapper.append(split);
+    const connected = split.collapseState;
+    split.expandPane();
+    split.collapseState = 'auto';
+    await split.updateComplete;
+    expect([connected, split.collapseState, states.length]).to.deep.equal(['wide', 'wide', 0]);
+  });
+
+  it('moves drawer semantics and modal inerting to the new floating pane when collapse switches edges', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><lr-multi-split collapse="start"
+      style="inline-size:300px;block-size:200px"><div role="region" aria-label="First"><button>First</button></div
+      ><div><button>Last</button></div></lr-multi-split></div>`);
+    const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    await waitUntil(() => split.collapseState === 'floating');
+    split.open = true;
+    await split.updateComplete;
+    const [first, last] = [...split.children] as HTMLElement[];
+    const semantics = (): (string | null)[] => [first!.getAttribute('role'), first!.getAttribute('aria-modal'),
+      last!.getAttribute('role'), last!.getAttribute('aria-modal')];
+    split.collapse = 'end';
+    await split.updateComplete;
+    await waitUntil(() => !last!.inert && first!.inert, 'the new drawer is interactive and the old pane is behind it');
+    expect(semantics()).to.deep.equal(['region', null, 'dialog', 'true']);
+    split.remove();
+    expect(semantics(), 'a detached split releases the drawer semantics').to.deep.equal(['region', null, null, null]);
+    wrapper.append(split);
+    await split.updateComplete;
+    await waitUntil(() => last!.getAttribute('role') === 'dialog', 'reconnecting restores the open drawer');
+    split.open = false;
+    await split.updateComplete;
+    expect(semantics()).to.deep.equal(['region', null, null, null]);
+  });
+
+  it('accepts, renders and restores sizes at a panel minimum below the shared min', async () => {
+    const storageKey = `multi-split-floor-${Math.random()}`;
+    const mount = (): Promise<LyraMultiSplit> => fixture<LyraMultiSplit>(html`<lr-multi-split storage-key=${storageKey}
+      style="inline-size:400px;block-size:100px;--lr-multi-split-divider-target-size:0px"
+      .panelConstraints=${[{ minPx: 20, minPercent: 4 }, null]}><div panel-id="a"></div><div panel-id="b"></div></lr-multi-split>`);
+    try {
+      const split = await mount();
+      await split.updateComplete;
+      split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+      await split.updateComplete;
+      expect(split.sizes[0]).to.be.closeTo(5, 0.01);
+      await waitUntil(() => Math.abs((split.children[0] as HTMLElement).getBoundingClientRect().width - 20) < 1,
+        'the rendered basis honors the same 5% minimum as the drag bounds');
+      split.remove();
+      const restored = await mount();
+      await restored.updateComplete;
+      expect(restored.sizes[0]).to.be.closeTo(5, 0.01);
+    } finally {
+      localStorage.removeItem(`lr-multi-split:${storageKey}:panels`);
+    }
+  });
+
+  it('resolves mixed default sizes against the block axis of a vertical split', async () => {
+    const split = await fixture<LyraMultiSplit>(html`<lr-multi-split orientation="vertical"
+      style="inline-size:1000px;block-size:400px" .defaultSizes=${['100px', 75]}><div></div><div></div></lr-multi-split>`);
+    await split.updateComplete;
+    expect(split.sizes[0]).to.be.closeTo(25, 0.01);
+  });
+
+  it('paints the open drawer with the shared modal surface and a forced-colors edge', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div
+      style="--lr-overlay-surface: rgb(1, 2, 3); --lr-overlay-shadow-modal: rgb(4, 5, 6) 0px 0px 0px 7px"><lr-multi-split
+      collapse="start" open style="inline-size:300px;block-size:200px"><div>Drawer</div><div>Main</div></lr-multi-split></div>`);
+    const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+    await waitUntil(() => split.collapseState === 'floating');
+    await split.updateComplete;
+    const drawer = getComputedStyle(split.children[0]!);
+    expect([drawer.backgroundColor, drawer.boxShadow]).to.deep.equal(['rgb(1, 2, 3)', 'rgb(4, 5, 6) 0px 0px 0px 7px']);
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      expect(getComputedStyle(split.children[0]!).outlineStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });

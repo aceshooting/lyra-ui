@@ -21,12 +21,21 @@ export const styles = css`
     );
   }
 
+  /* One track for the viewport alone; the control tracks and their gutters exist only while the
+     controls render, so an absent control reserves no space. */
   [part="base"] {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: var(--lr-scroller-controls-gap, var(--lr-space-xs));
     min-inline-size: 0;
+  }
+
+  :host([controls]) [part="base"] {
+    gap: var(--lr-scroller-controls-gap, var(--lr-space-xs));
+  }
+
+  :host([controls]:not([orientation="vertical"])) [part="base"] {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   [part="viewport"] {
@@ -115,14 +124,17 @@ export const styles = css`
   }
 
   :host([orientation="vertical"]) [part="base"] {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
     block-size: 100%;
     min-block-size: min(
       var(--lr-scroller-min-block-size, var(--lr-size-10rem)),
       100%
     );
     max-block-size: 100%;
+  }
+
+  :host([controls][orientation="vertical"]) [part="base"] {
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
   :host([orientation="vertical"]) [part="viewport"],

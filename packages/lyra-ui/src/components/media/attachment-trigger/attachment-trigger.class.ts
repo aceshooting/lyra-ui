@@ -1,11 +1,11 @@
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, svg, type PropertyValues, type TemplateResult, type SVGTemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { chevronIcon, iconFrame } from '../../../internal/icons.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -52,10 +52,8 @@ export interface LyraAttachmentFilesDetail {
 
 // Mirrors the shared icon set's viewBox/stroke conventions
 // (internal/icons.ts's chevronIcon()/closeIcon()/etc.) without adding these
-// one-off glyphs to that module -- it's off limits here -- so they still
-// read as part of the same visual language as the rest of the library's
-// inline icons. Same approach as lr-attachment-chip's local fileGlyph()/
-// retryIcon() and lr-checkbox's local checkmarkGlyph().
+// one-off glyphs to that module, so they still read as part of the same
+// visual language as the rest of the library's inline icons.
 /** A paperclip glyph -- the generic "attach" affordance, used for the
  *  `files` capability and as the multi-capability menu's own trigger icon
  *  (the one glyph a user recognizes regardless of which capabilities the
@@ -329,10 +327,36 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
   /** Externally held bytes to count against `maxTotalSize`. */
   // numeric-guard-exempt: normalized by classifyFiles() in file-input/accept.ts via finiteCount()
   @property({ converter: blankNumberConverter(0), attribute: 'held-total-size', useDefault: true }) heldTotalSize = 0;
-  /** Exact MIME types allowed in addition to satisfying `accept`. An empty allowlist admits any type. */
-  @property({ attribute: false }) allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
-  /** Exact MIME types rejected even when present in the allowlist. */
-  @property({ attribute: false }) forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
+  private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  /** Exact MIME types allowed in addition to satisfying `accept`. An empty allowlist admits any
+   *  type. Assignment takes a bounded immutable snapshot; assign a new array to change it. */
+  @property({ attribute: false })
+  get allowedMimeTypes(): readonly string[] {
+    return this._allowedMimeTypes;
+  }
+  set allowedMimeTypes(next: readonly string[]) {
+    if (next === this.mimeInputs.allowed) return;
+    this.mimeInputs.allowed = next;
+    const old = this._allowedMimeTypes;
+    this._allowedMimeTypes = snapshotMimeTypes(next);
+    this.requestUpdate('allowedMimeTypes', old);
+  }
+
+  private _forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  /** Exact MIME types rejected even when present in the allowlist. Assignment takes a bounded
+   *  immutable snapshot; assign a new array to change it. */
+  @property({ attribute: false })
+  get forbiddenMimeTypes(): readonly string[] {
+    return this._forbiddenMimeTypes;
+  }
+  set forbiddenMimeTypes(next: readonly string[]) {
+    if (next === this.mimeInputs.forbidden) return;
+    this.mimeInputs.forbidden = next;
+    const old = this._forbiddenMimeTypes;
+    this._forbiddenMimeTypes = snapshotMimeTypes(next);
+    this.requestUpdate('forbiddenMimeTypes', old);
+  }
 
   /** Forwarded to the hidden file input's own `multiple` attribute. */
   @property({ type: Boolean, reflect: true, converter: falseDefaultBooleanConverter }) multiple = false;
@@ -345,33 +369,35 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
    *  no fill, no border, quiet glyph. `'filled'`/`'filled-outlined'` tint it, `'outlined'` bounds
    *  it, `'accent'` makes it the loud primary affordance in a composer's start slot. Painted
    *  through the composed `<lr-icon-button>`'s own `--lr-icon-button-*` contract, so an ancestor
-   *  theme wrapper still wins over every tier. */
-  @property({ reflect: true }) appearance: LyraAppearance = 'plain';
+   *  theme wrapper still wins over every tier. Removing the attribute restores `'plain'`. */
+  @property({ reflect: true, useDefault: true }) appearance: LyraAppearance = 'plain';
 
   /** Size on the library's shared six-step ladder, accepting the Web Awesome/Shoelace spellings
    *  (`small`/`medium`/`large`) too so a migration stays a tag rename. The tier scales the GLYPH,
    *  never the tappable box: `--lr-icon-button-size` is an accessibility floor, and the ladder's
    *  tightest tiers resolve below WCAG 2.5.8's minimum, so wiring the target to it would let
-   *  `size="2xs"` ship an untappable control. Override `--lr-icon-button-size` to make that
-   *  trade-off explicitly, exactly as on a standalone `<lr-icon-button>`. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  `size="2xs"` ship an untappable control. To make that trade-off explicitly, set
+   *  `--lr-icon-button-size-scope` on this element or an ancestor (or `--lr-theme-icon-button-size`
+   *  application-wide): the composed button re-declares `--lr-icon-button-size` itself, so that
+   *  name set on this host never reaches it. Removing the attribute restores `'m'`. */
+  @property({ reflect: true, useDefault: true }) size: LyraSize = 'm';
 
   @query('input[type="file"]') private inputEl?: HTMLInputElement;
   @query(tag('dropdown')) private dropdownEl?: LyraDropdown;
   @query('[part="trigger"], [part="menu-trigger"]')
   private composedTriggerEl?: LyraIconButton;
 
-  /** The element that owns the button role in either shape. Both triggers are composed
-   *  `<lr-icon-button>`s, whose real control lives one shadow boundary deeper -- a host IDREF
-   *  relationship assigned to the icon-button host would never reach it, so project onto the
-   *  composed control itself (the same reason `<lr-activity-feed>` targets `<lr-virtual-list>`'s
-   *  `scrollContainer` rather than its host). Falls back to the host before its first render. */
-  private descriptionSyncGeneration = 0;
-
-  private get triggerEl(): HTMLElement | undefined {
-    return this.composedTriggerEl?.control ?? this.composedTriggerEl;
-  }
-  private hasSyncedDescribedByElements = false;
+  /** Projects a consumer-set host `aria-describedby` onto whichever trigger is rendered (single
+   *  capability or menu), since idrefs never cross the shadow boundary on their own. The target is
+   *  the composed `<lr-icon-button>` host from its first render: it receives element references,
+   *  which its own description forwarding carries onto the native control one shadow boundary
+   *  deeper, so the description is present as soon as that control renders. One lease owns the
+   *  relationship, so a trigger swap or a removed host description releases it instead of leaving
+   *  a stale copy behind. */
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () => this.composedTriggerEl ?? null,
+  );
 
   // Which file-backed capability the hidden input's next 'change' event
   // belongs to -- set synchronously right before the synthetic .click(), so
@@ -416,42 +442,13 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     ) this.pendingPickerGeneration = -1;
   }
 
-  // Merges a consumer-set host `aria-describedby` onto whichever internal trigger button is
-  // currently rendered (single-capability or menu) -- the sole semantic owner -- since idrefs
-  // never cross the shadow boundary on their own.
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('attachment-trigger', this.renderRoot) ?? this.childRegistration;
-    this.syncTriggerDescription();
-    // The composed `<lr-icon-button>` exists in the DOM by the time this update finishes, but it
-    // has not run its OWN first update, so `control` is still null and the projection above lands
-    // on nothing. Re-run once the child has rendered. Generation-guarded because a capability
-    // change can swap single-capability trigger for menu trigger while the await is in flight.
-    const composed = this.composedTriggerEl;
-    if (!composed || composed.control) return;
-    const generation = ++this.descriptionSyncGeneration;
-    void composed.updateComplete.then(() => {
-      if (generation !== this.descriptionSyncGeneration || !this.isConnected) return;
-      this.syncTriggerDescription();
-    });
-  }
-
-  private syncTriggerDescription(): void {
-    const hostDescribedBy = this.getAttribute('aria-describedby');
-    if (!hostDescribedBy && !this.hasSyncedDescribedByElements) return;
-    this.hasSyncedDescribedByElements = syncAriaDescribedByElements(
-      this,
-      this.triggerEl,
-      hostDescribedBy,
-    );
+    ensureLazyChildren(this, 'attachment-trigger');
   }
 
   private effectiveAccept(capability: LyraAttachmentFilesCapability): string {
@@ -516,8 +513,8 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
       && selected.length > 0
     ) {
       const accept = this.effectiveAccept(this.pendingCapability);
-      const allowed = snapshotMimeTypes(this.allowedMimeTypes);
-      const forbidden = snapshotMimeTypes(this.forbiddenMimeTypes);
+      const allowed = this.allowedMimeTypes;
+      const forbidden = this.forbiddenMimeTypes;
       const typeAllowed = allowed.length || forbidden.length ? mimeTypeFilter(allowed, forbidden) : undefined;
       const result = classifyFiles({
         accept, maxFiles: this.maxFiles, maxFileSize: this.maxFileSize, maxTotalSize: this.maxTotalSize,
@@ -541,6 +538,11 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     void this.dropdownEl?.hide?.();
     super.disconnectedCallback();
   }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hostDescription.adopted();
+  }
   private onControlFocus = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };
@@ -551,21 +553,17 @@ export class LyraAttachmentTrigger extends LyraElement<LyraAttachmentTriggerEven
     event.stopPropagation();
   };
 
-  private primaryControl(): HTMLButtonElement | undefined {
-    return this.renderRoot?.querySelector<HTMLButtonElement>('[part="trigger"], [part="menu-trigger"]') ?? undefined;
-  }
-
   override focus(options?: FocusOptions): void {
     if (this.deferFocusUntilRendered(options)) return;
-    this.primaryControl()?.focus(options);
+    this.composedTriggerEl?.focus(options);
   }
 
   override blur(): void {
-    this.primaryControl()?.blur();
+    this.composedTriggerEl?.blur();
   }
 
   override click(): void {
-    this.primaryControl()?.click();
+    this.composedTriggerEl?.click();
   }
 
   private renderHiddenInput(): TemplateResult {

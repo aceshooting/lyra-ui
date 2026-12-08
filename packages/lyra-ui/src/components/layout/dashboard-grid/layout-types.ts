@@ -1,4 +1,4 @@
-import type { LyraWidgetNode } from '../../conversation/widget-renderer/resolve.js';
+import type { LyraWidgetNode } from '../../../internal/widget-document.js';
 
 /** One widget's immutable position, size, and content within `<lr-dashboard-grid>`'s `layout`.
  * Coordinates are integer grid units (`x`/`y` 0-based, `w`/`h` a span count), never pixels. */

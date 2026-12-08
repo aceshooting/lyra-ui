@@ -1,4 +1,4 @@
-import { expect, fixture } from '@open-wc/testing';
+import { expect, fixture, html } from '@open-wc/testing';
 import type { LyraTextarea } from '../../lr-textarea.js';
 import '../../lr-textarea.js';
 
@@ -39,4 +39,70 @@ it('lr-textarea keeps updating when the engine rejects a custom state name', asy
     delete (states as unknown as Record<string, unknown>)['delete'];
   }
   expect(el.value).to.equal('');
+});
+
+const field = (el: LyraTextarea): HTMLTextAreaElement => el.shadowRoot!.querySelector('textarea')!;
+
+it('drops aria-invalid while disabled or readonly keeps a retained custom error', async () => {
+  const el = await fixture<LyraTextarea>('<lr-textarea label="Bio"></lr-textarea>');
+  el.setCustomValidity('Rejected');
+  el.reportValidity();
+  await el.updateComplete;
+  expect(field(el).getAttribute('aria-invalid')).to.equal('true');
+  el.disabled = true;
+  await el.updateComplete;
+  expect(field(el).getAttribute('aria-invalid')).to.equal('false');
+  el.disabled = false;
+  el.readonly = true;
+  await el.updateComplete;
+  expect(field(el).getAttribute('aria-invalid')).to.equal('false');
+});
+
+it('wraps the character count under the field beside a start-placed label', async () => {
+  const el = await fixture<LyraTextarea>('<lr-textarea label="Bio" label-placement="start" with-count style="inline-size: 600px"></lr-textarea>');
+  const wrapper = el.shadowRoot!.querySelector<HTMLElement>('[part~="textarea-wrapper"]')!.getBoundingClientRect();
+  const footer = el.shadowRoot!.querySelector<HTMLElement>('[part="footer"]')!.getBoundingClientRect();
+  expect(footer.top).to.be.at.least(wrapper.bottom - 0.5);
+  expect(wrapper.width).to.be.greaterThan(360);
+});
+
+it('refits an auto-resizing field in the same update when wrap or size changes its content height', async () => {
+  const el = await fixture<LyraTextarea>(html`<lr-textarea resize="auto" rows="1" size="s" wrap="off" style="inline-size: 200px" .value=${'word '.repeat(40)}></lr-textarea>`);
+  const overflows = (): boolean => field(el).scrollHeight > field(el).clientHeight + 1;
+  el.wrap = 'soft';
+  await el.updateComplete;
+  expect(overflows(), 'after wrap').to.equal(false);
+  el.size = 'xl';
+  await el.updateComplete;
+  expect(overflows(), 'after size').to.equal(false);
+});
+
+it('schedules the settle debounce on the owner document realm', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  const el = document.createElement('lr-textarea');
+  el.debounce = 37;
+  const target = iframe.contentDocument!;
+  target.body.append(target.adoptNode(el));
+  await el.updateComplete;
+  const view = iframe.contentWindow!;
+  const original = view.setTimeout;
+  let scheduled = 0;
+  view.setTimeout = ((handler: TimerHandler, timeout?: number) => {
+    if (timeout === 37) scheduled += 1;
+    return original.call(view, handler, timeout);
+  }) as typeof view.setTimeout;
+  try {
+    field(el).value = 'typed';
+    field(el).dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    expect(scheduled).to.equal(1);
+  } finally {
+    view.setTimeout = original;
+    el.remove();
+    iframe.remove();
+  }
 });

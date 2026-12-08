@@ -8,7 +8,7 @@ import {
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { nextId } from '../../../internal/a11y.js';
+import { nextId, srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { closeIcon, expandIcon, fileIcon, retryIcon } from '../../../internal/icons.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -54,18 +54,9 @@ function isCompactSize(size: LyraSize | undefined): boolean {
   const step = normalizeSize(size);
   return step === '2xs' || step === 'xs' || step === 's';
 }
-/** Visible (not just color-coded) text for every non-resting status --
- *  `'pending'`/`'success'` render nothing here, they're resting states.
- *  The caller supplies already-localized complete messages so translated
- *  word order and punctuation are preserved here. */
-function statusText(
-  status: LyraAttachmentUploadStatus,
-  uploadingText: string,
-  uploadFailedLabel: string
-): string {
-  if (status === 'error') return uploadFailedLabel;
-  if (status === 'uploading') return uploadingText;
-  return '';
+/** MIME types are case-insensitive, and an authored `mime-type` may carry padding. */
+function isImageMimeType(type: unknown): boolean {
+  return typeof type === 'string' && type.trim().toLowerCase().startsWith('image/');
 }
 
 /** Fills the `{label}`/`{percent}` placeholders of a caller-supplied message. */
@@ -98,7 +89,7 @@ export interface LyraAttachmentChipEventMap {
  * automatically once `file` changes away from the object it was created for,
  * once host-supplied sources make it unnecessary, and on disconnect — this
  * component never leaks a blob URL. A non-empty, safe `thumbnail-src` (and a
- * non-empty `preview-src`) takes precedence over that blob URL even while
+ * non-empty, safe `preview-src`) takes precedence over that blob URL even while
  * `file` is set, so a page whose Content-Security-Policy has no `blob:` in
  * `img-src` can keep passing the `File` for name/size/type and supply its own
  * `data:` or same-origin thumbnail: with both set (or `thumbnail-src` plus
@@ -197,7 +188,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles];
+  static override styles = [LyraElement.styles, styles, srOnly];
 
   /** A real `File`, e.g. fresh from `<lr-file-input>`'s `lr-files` event.
    *  When set, `name`/`bytes`/`mime-type`/the image thumbnail are all derived
@@ -205,7 +196,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   @property({ attribute: false }) file?: File;
 
   /** Filename, used only while `file` is unset. */
-  @property() name = '';
+  @property({ useDefault: true }) name = '';
 
   private _bytes?: number;
   /** File size as a raw byte count, used only while `file` is unset. Named for what it holds
@@ -236,11 +227,13 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
    *  for example a small `data:` thumbnail under a Content-Security-Policy without `blob:`. Like
    *  the no-`file` case it renders regardless of the MIME type, since a generated thumbnail is
    *  always an image. Unsafe schemes are ignored. */
-  @property({ attribute: 'thumbnail-src' }) thumbnailSrc = '';
+  @property({ attribute: 'thumbnail-src', useDefault: true }) thumbnailSrc = '';
 
   /** URL used to preview or download the attachment. While `file` is set and this is empty, the
-   *  `File` is previewed through a temporary blob URL instead; a non-empty value wins over it. */
-  @property({ attribute: 'preview-src' }) previewSrc = '';
+   *  `File` is previewed through a temporary blob URL instead; a non-empty, safe value wins over
+   *  it. Validated with the same media-source allowlist as `thumbnail-src`: an unsafe or blank
+   *  value is ignored, so it neither renders the preview action nor reaches `lr-preview-request`. */
+  @property({ attribute: 'preview-src', useDefault: true }) previewSrc = '';
 
   /** Hides the preview action, which otherwise renders whenever a `file` or `preview-src` is
    *  available. */
@@ -288,7 +281,8 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
 
   /** At the compact density (`size="s"` and below), hides `[part=meta]` (the filename/size text)
    *  entirely for an image-mime attachment, leaving only the thumbnail -- for a consumer wanting a
-   *  thumbnail-only density purely through props, with no consumer-side CSS. Has no effect for a
+   *  thumbnail-only density purely through props, with no consumer-side CSS. The upload status
+   *  text stays available to assistive technology while it is hidden. Has no effect for a
    *  non-image chip (there is no thumbnail to fall back to showing on its own) or at the default
    *  density. `false` (the default) leaves it off. */
   @property({ type: Boolean, reflect: true, attribute: 'thumbnail-only' })
@@ -348,20 +342,31 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
   }
 
   private get effectivePreviewSrc(): string {
-    if (this.previewSrc) return this.previewSrc;
+    const hostPreviewSrc = this.hostPreviewSrc;
+    if (hostPreviewSrc) return hostPreviewSrc;
     return this.file ? this.objectUrl ?? '' : '';
+  }
+
+  /** Validates a host-supplied URL through the owner document's realm. */
+  private safeHostSrc(value: unknown): string | null {
+    return safeMediaSrc(value, this.ownerDocument?.defaultView?.URL ?? URL);
   }
 
   /** The host-supplied thumbnail, when it is present and safe. */
   private get hostThumbnailSrc(): string | null {
-    return safeMediaSrc(this.thumbnailSrc);
+    return this.safeHostSrc(this.thumbnailSrc);
+  }
+
+  /** The host-supplied preview source, when it is present and safe. */
+  private get hostPreviewSrc(): string | null {
+    return this.safeHostSrc(this.previewSrc);
   }
 
   /** Whether `file` still needs its own blob URL: for the image thumbnail when no host thumbnail
    *  replaces it, or for the preview action when no `preview-src` replaces it. */
   private fileNeedsObjectUrl(file: File): boolean {
-    const forThumbnail = file.type.startsWith('image/') && !this.hostThumbnailSrc;
-    const forPreview = !this.withoutPreview && !this.previewSrc;
+    const forThumbnail = isImageMimeType(file.type) && !this.hostThumbnailSrc;
+    const forPreview = !this.withoutPreview && !this.hostPreviewSrc;
     return forThumbnail || forPreview;
   }
 
@@ -493,7 +498,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
     const hostThumbnailSrc = this.hostThumbnailSrc;
     if (this.file && !hostThumbnailSrc) {
       const fileImageSrc = this.objectUrl ? safeMediaSrc(this.objectUrl) : null;
-      return this.effectiveMimeType.startsWith('image/')
+      return isImageMimeType(this.effectiveMimeType)
         ? // `nothing`, never `''`: an empty `src` is a valid URL that resolves against the
           // document, so the browser would re-request the page itself as an image. The
           // object URL is always populated before this renders, so this is a guard rather
@@ -512,6 +517,32 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
       : html`${fileIcon()}`;
   }
 
+  /** The visible uploading status. The caller-supplied override and the localized messages are
+   *  complete sentences, so translated word order and punctuation are preserved. */
+  private uploadingStatusText(displayName: string): string {
+    const percent = (): string =>
+      getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 0 }).format(
+        Math.round(this.clampedProgress)
+      );
+    if (this.uploadingLabel != null)
+      return fillMessage(this.uploadingLabel, { label: displayName, percent: percent() });
+    return this.hasNumericProgress
+      ? this.localize('attachmentUploadingProgress', undefined, { percent: percent() })
+      : this.localize('attachmentUploadingIndeterminate');
+  }
+
+  /** An action's accessible name: the caller's `{label}` override, else the localized message. */
+  private actionLabel(
+    override: string | undefined,
+    key: 'attachmentRetryWithContext' | 'removeWithContext',
+    displayName: string
+  ): string {
+    const authored = normalizeLabel(override);
+    return authored
+      ? fillMessage(authored, { label: displayName })
+      : this.localize(key, undefined, { label: displayName });
+  }
+
   override render(): TemplateResult {
     const name = normalizeLabel(this.effectiveName) ?? '';
     const untitledLabel =
@@ -521,48 +552,31 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
       this.effectiveSize !== undefined
         ? formatFileSize(this.effectiveSize, this.effectiveLocale)
         : '';
-    const uploadFailedLabel = this.localizedUploadFailedLabel;
-    const progressPercent = getNumberFormat(this.effectiveLocale, {
-      maximumFractionDigits: 0,
-    }).format(Math.round(this.clampedProgress));
-    const uploadingText =
-      this.uploadingLabel != null
-        ? fillMessage(this.uploadingLabel, { label: displayName, percent: progressPercent })
-        : this.hasNumericProgress
-        ? this.localize('attachmentUploadingProgress', undefined, {
-            percent: progressPercent,
-          })
-        : this.localize('attachmentUploadingIndeterminate');
-    const uploadingWithContext = normalizeLabel(this.uploadingLabel)
-      ? uploadingText
-      : this.localize('attachmentUploadingWithContext', undefined, { label: displayName });
-    const retryOverride = normalizeLabel(this.retryLabel);
-    const retryWithContext = retryOverride
-      ? fillMessage(retryOverride, { label: displayName })
-      : this.localize('attachmentRetryWithContext', undefined, { label: displayName });
-    const removeOverride = normalizeLabel(this.removeLabel);
-    const removeWithContext = removeOverride
-      ? fillMessage(removeOverride, { label: displayName })
-      : this.localize('removeWithContext', undefined, { label: displayName });
     const status = this.effectiveStatus;
-    const text = statusText(status, uploadingText, uploadFailedLabel);
     const uploading = status === 'uploading';
+    // Status messages are only resolved for the state that renders them.
+    const uploadingText = uploading ? this.uploadingStatusText(displayName) : '';
+    // Visible (not just color-coded) text for every non-resting status; 'pending' and 'success'
+    // are resting states and render none.
+    const text = status === 'error' ? this.localizedUploadFailedLabel : uploadingText;
+    const metaHidden =
+      this.compactDensity && this.thumbnailOnly && isImageMimeType(this.effectiveMimeType);
 
     return html`
       <div part="base">
         <span part="thumbnail" aria-hidden="true"
           >${this.renderThumbnail()}</span
         >
-        <span
-          part="meta"
-          ?hidden=${this.compactDensity &&
-          this.thumbnailOnly &&
-          this.effectiveMimeType.startsWith('image/')}
-        >
+        <span part="meta" ?hidden=${metaHidden}>
           <span part="name" title=${name || untitledLabel}>${displayName}</span>
           <span part="size" ?hidden=${!sizeText}>${sizeText || nothing}</span>
           <span part="status-text" ?hidden=${!text}>${text || nothing}</span>
         </span>
+        ${metaHidden && text
+          ? // The thumbnail-only density hides the status text with the rest of the meta row; the
+            // spinner is decorative, so the status stays in the accessibility tree here instead.
+            html`<span class="sr-only">${text}</span>`
+          : nothing}
         ${uploading
           ? this.hasNumericProgress
             ? html`
@@ -572,7 +586,11 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
                   aria-valuenow=${Math.round(this.clampedProgress)}
                   aria-valuemin="0"
                   aria-valuemax="100"
-                  aria-label=${uploadingWithContext}
+                  aria-label=${normalizeLabel(this.uploadingLabel)
+                    ? uploadingText
+                    : this.localize('attachmentUploadingWithContext', undefined, {
+                        label: displayName,
+                      })}
                 >
                   <div
                     part="progress-fill"
@@ -586,7 +604,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
           ? html`<button
               part="retry-button"
               type="button"
-              aria-label=${retryWithContext}
+              aria-label=${this.actionLabel(this.retryLabel, 'attachmentRetryWithContext', displayName)}
               @click=${this.onRetryClick}
             >
               ${retryIcon()}
@@ -610,7 +628,7 @@ export class LyraAttachmentChip extends LyraElement<LyraAttachmentChipEventMap> 
           ? html`<button
               part="remove-button"
               type="button"
-              aria-label=${removeWithContext}
+              aria-label=${this.actionLabel(this.removeLabel, 'removeWithContext', displayName)}
               @click=${this.onRemoveClick}
             >
               ${closeIcon()}

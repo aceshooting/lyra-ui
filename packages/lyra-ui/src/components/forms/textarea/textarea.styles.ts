@@ -94,18 +94,15 @@ export const styles = css`
     font-family: var(--lr-textarea-font-family, inherit);
     font-size: var(--lr-textarea-font-size, var(--_lr-textarea-font-size));
     line-height: var(--lr-line-height-normal);
-    /* Hover below only repaints border-color, so that is all this needs; without it this field's
-       edge snaps while lr-button/lr-icon-button ease. */
-    transition: border-color var(--lr-transition-fast);
+    /* Unset, the private transition eases the border color the hover below repaints, so this
+       field's edge does not snap while lr-button/lr-icon-button ease. */
+    ${formControlFieldTransition}
   }
   [part="textarea"][data-auto-resize] {
     max-block-size: var(
       --lr-textarea-max-block-size,
       var(--_lr-textarea-max-block-size)
     );
-  }
-  [part="textarea"] {
-    ${formControlFieldTransition}
   }
   @media (prefers-reduced-motion: reduce) {
     :host {

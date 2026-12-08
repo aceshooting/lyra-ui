@@ -128,6 +128,8 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * @csspart switch - The interactive `role="switch"` owner around the track, with the rich default
  *   label as a sibling so nested actions remain valid focus stops.
  * @csspart track - The pill-shaped background.
+ * @csspart checked - Token added to the track while the switch is on, so `::part(checked)` styles the
+ *   checked track.
  * @csspart control - WA/Shoelace name for the same pill-shaped background.
  * @csspart thumb - The circular knob that slides across the track.
  * @csspart label - The wrapper around the default slot.
@@ -136,7 +138,9 @@ class LyraSwitchBase extends LyraElement<LyraSwitchEventMap> {}
  * @csspart error - The error message.
  * @cssprop [--lr-switch-gap=var(--lr-space-s)] - Gap between the track and label.
  * @cssprop [--lr-switch-invalid-border-color=var(--lr-color-danger)] - Outline color of `[part='track']`
- *   while the switch matches `:state(user-invalid)`.
+ *   while the switch matches `:state(user-invalid)`, overriding the shared invalid border.
+ * @cssprop [--lr-form-control-invalid-border-color] - Shared invalid border color, overridden by a
+ *   component-specific invalid border.
  * @cssprop [--lr-switch-track-inline-size=calc(var(--lr-switch-track-block-size) * 1.8)] - Inline
  *   size of the track, and (with the block size) the distance the thumb travels when checked.
  *   Derived from the block size, so re-sizing the track keeps its aspect ratio.
@@ -364,7 +368,10 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
     });
     const describedBy = supporting.describedBy;
     const hostName = hostAriaLabel(this);
-    const invalid = supporting.hasError || (this.hasInteracted && !this.internals.validity.valid);
+    // Barred like the validity states: a disabled switch keeps a retained custom error in its
+    // validity, but neither the states nor aria-invalid report it.
+    const invalid = supporting.hasError ||
+      (!this.isBarredFromValidation() && this.hasInteracted && !this.internals.validity.valid);
     return html`
       <div part="form-control">
         <span class="switch-layout" part="row" @click=${this.onClick}>
@@ -394,7 +401,7 @@ export class LyraSwitch extends CheckedFormAssociated(LyraSwitchBase) {
         </span>
         ${renderFormControlHintError({
           ...supporting, idPrefix: 'switch', hint: this.hint || this.helpText,
-          errorText: this.errorText, helpTextSlot: true,
+          errorText: this.slotPresence.has('error') ? '' : this.errorText, helpTextSlot: true,
         })}
       </div>
     `;

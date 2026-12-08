@@ -2,8 +2,10 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { observeOverlayAnchorIdentity, resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
@@ -58,7 +60,11 @@ export class LyraSectionNav extends LyraElement {
   private container?: HTMLElement;
   private stopIdentity?: () => void;
   private listeners?: AbortController;
-  private readonly contentObserver = new OwnedMutationObserver(this, () => this.collect());
+  /** Sections this element gave a generated id, so its own id writes do not re-collect. */
+  private readonly generatedIds = new WeakMap<Element, string>();
+  private readonly contentObserver = new OwnedMutationObserver(this, (records) => {
+    if (records.some(record => !this.isOwnIdWrite(record))) this.collect();
+  });
   private readonly resize = new OwnedResizeObserver(this, () => this.scheduleMeasure());
   private readonly frame = new OwnedFrame(this);
   private readonly focusLease = leaseTabIndex();
@@ -80,18 +86,25 @@ export class LyraSectionNav extends LyraElement {
     this.stopIdentity?.();
     this.stopIdentity = undefined;
     this.unbindContainer();
+    // A detached navigation keeps no references to the sections of the container it left; a
+    // reconnect collects them again.
+    this.links = [];
+    this.current = undefined;
     super.disconnectedCallback();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (this.stopIdentity && (changed.has('for') || changed.has('selector'))) {
-      if (!this.bindContainer()) this.collect();
+    if (this.stopIdentity && (changed.has('for') || changed.has('selector')) && !this.bindContainer()) {
+      // The same container: a new selector can match on attributes the observer is not watching.
+      if (changed.has('selector')) this.observeContainerContent();
+      this.collect();
     }
   }
 
   private unbindContainer(): void {
     this.listeners?.abort();
+    this.listeners = undefined;
     this.contentObserver.clear();
     this.resize.clear();
     this.frame.cancel();
@@ -108,25 +121,48 @@ export class LyraSectionNav extends LyraElement {
     if (next && view) {
       this.listeners = new view.AbortController();
       const options = { capture: true, passive: true, signal: this.listeners.signal };
-      view.addEventListener('scroll', this.scheduleMeasure, options);
+      view.addEventListener('scroll', this.onScroll, options);
       view.addEventListener('resize', this.scheduleMeasure, options);
-      next.getRootNode().addEventListener('scroll', this.scheduleMeasure, options);
+      next.getRootNode().addEventListener('scroll', this.onScroll, options);
       this.resize.observe(next);
-      const attrs = new Set(['id', 'hidden', 'inert', 'aria-label', 'open', 'class', 'role']);
-      for (const match of this.selector.matchAll(/\[([a-zA-Z0-9_-]+)/g)) {
-        if (match[1]) attrs.add(match[1]);
-      }
-      this.contentObserver.observe(next, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: [...attrs],
-        characterData: true,
-      });
+      this.observeContainerContent();
     }
     this.collect(true);
     return true;
   }
+
+  /** Watches the container for the structure, labels and attributes the current selector reads. */
+  private observeContainerContent(): void {
+    const container = this.container;
+    this.contentObserver.clear();
+    if (!container) return;
+    const attrs = new Set(['id', 'hidden', 'inert', 'aria-label', 'open', 'class', 'role']);
+    // HTML attribute names are lowercase, and so is every name a mutation record reports.
+    for (const match of this.selector.matchAll(/\[([a-zA-Z0-9_-]+)/g)) {
+      if (match[1]) attrs.add(match[1].toLowerCase());
+    }
+    this.contentObserver.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: [...attrs],
+      characterData: true,
+    });
+  }
+
+  private isOwnIdWrite(record: MutationRecord): boolean {
+    return record.type === 'attributes' && record.attributeName === 'id' &&
+      isElementNode(record.target) && this.generatedIds.get(record.target) === record.target.id;
+  }
+
+  /** Only a scroll that can move the sections -- the document, the container or one of its
+   *  scrolling ancestors or descendants -- needs a measurement. */
+  private readonly onScroll = (event: Event): void => {
+    const scope = this.container;
+    const target = event.target;
+    if (scope && isElementNode(target) && !composedContains(target, scope) && !composedContains(scope, target)) return;
+    this.scheduleMeasure();
+  };
 
   private collect(rebind = false): void {
     const links: SectionLink[] = [];
@@ -144,6 +180,7 @@ export class LyraSectionNav extends LyraElement {
         if (!target.id) {
           let id = nextId('section');
           while (root.getElementById(id)) id = nextId('section');
+          this.generatedIds.set(target, id);
           target.id = id;
         }
         if (root.getElementById(target.id) === target) links.push({ target, label, id: target.id });
@@ -201,8 +238,10 @@ export class LyraSectionNav extends LyraElement {
   }
 
   override render(): TemplateResult {
-    return html`<nav part="base" ?hidden=${!this.links.length}
-      aria-label=${hostAriaLabel(this) ?? (this.label || this.localize('navigation'))}>
+    const name = hostAriaLabel(this) === '' || this.accessibleLabel === ''
+      ? ''
+      : resolveAccessibleName(this, this.label, this.localize('navigation')) ?? '';
+    return html`<nav part="base" ?hidden=${!this.links.length} aria-label=${name}>
       ${repeat(this.links, link => link.target, link => html`<a part="link"
         href=${'#' + encodeURIComponent(link.id)} aria-current=${this.current === link.target ? 'location' : nothing}
         @click=${(event: MouseEvent) => this.jump(event, link.target)}>${link.label}</a>`)}

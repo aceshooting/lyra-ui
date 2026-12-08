@@ -1,6 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
-import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { css } from 'lit';
+import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { css, unsafeCSS } from 'lit';
+import { tag } from '../../../internal/prefix.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -34,7 +35,7 @@ export const styles = css`
     background: var(--lr-app-rail-toggle-bg, var(--lr-color-surface));
     color: var(--lr-app-rail-toggle-color, var(--lr-color-text));
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     ${iconCentring}
   }
   /* Collapsed placement. Static by default, so the insets below are inert until a consumer sets
@@ -391,13 +392,16 @@ export const styles = css`
     display: none;
   }
   /* Row layout only while the opt-in collapse control is actually rendered, so a rail without it
-     keeps [part="header"]'s original block formatting byte-for-byte. */
-  :host([collapsible]:not([mode="mobile"])) [part="header"] {
+     keeps [part="header"]'s original block formatting byte-for-byte. A hidden header stays hidden:
+     an auto-hide strip renders no collapse control and may have nothing else to show. */
+  :host([collapsible]:not([mode="mobile"])) [part="header"]:not([hidden]) {
     display: flex;
     align-items: center;
     gap: var(--lr-space-s);
   }
-  :host([collapsible][mode="icon-only"]) [part="header"] {
+  /* Stacks the brand above the collapse control, which auto-hide replaces with the pin; the
+     peeking header keeps the pinned rail's row. */
+  :host([collapsible]:not([auto-hide])[mode="icon-only"]) [part="header"] {
     flex-direction: column;
   }
   [part="collapse-toggle"] {
@@ -417,7 +421,7 @@ export const styles = css`
     background: transparent;
     color: var(--lr-app-rail-collapse-toggle-color, var(--lr-color-text));
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     ${iconCentring}
   }
   @media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
@@ -499,19 +503,26 @@ export const styles = css`
     background: transparent;
     color: var(--lr-app-rail-pin-color, var(--lr-color-text));
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     ${iconCentring}
   }
+  /* Pinned hover and press mix from an authored pressed fill. With none set, both privates stay
+     invalid at computed-value time, so the plain hover and press fills below apply unchanged. */
   [part="pin-button"]:where([aria-pressed="true"]) {
     color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
     background: var(--lr-app-rail-pin-pressed-bg, transparent);
+    --_lr-app-rail-pin-hover-bg: ${hoverFill('var(--lr-app-rail-pin-pressed-bg)')};
+    --_lr-app-rail-pin-active-bg: ${activeFill('var(--lr-app-rail-pin-pressed-bg)')};
   }
   [part="pin-button"]:hover {
-    background: var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-app-rail-pin-hover-bg, var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet)));
     color: var(--lr-app-rail-pin-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
+  [part="pin-button"]:where([aria-pressed="true"]):hover {
+    color: var(--lr-app-rail-pin-pressed-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+  }
   [part="pin-button"]:active {
-    background: ${activeFill('var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet))')};
+    background: var(--_lr-app-rail-pin-active-bg, ${activeFill('var(--lr-app-rail-pin-hover-bg, var(--lr-color-brand-quiet))')});
   }
   [part="pin-button"]:focus-visible {
     ${focusRing}
@@ -545,7 +556,7 @@ export const styles = css`
   :host([mode="icon-only"]:not([peeking])) [part="nav"] {
     align-items: center;
   }
-  :host([mode="icon-only"]:not([peeking])) ::slotted(lr-app-rail-item) {
+  :host([mode="icon-only"]:not([peeking])) ::slotted(${unsafeCSS(tag('app-rail-item'))}) {
     max-inline-size: var(
       --lr-app-rail-icon-width,
       var(--_lr-app-rail-icon-width)
@@ -556,6 +567,7 @@ export const styles = css`
     [part="backdrop"] { transition: none; }
     [part="base"],
     [part="panel"],
+    [part="toggle"],
     [part="collapse-toggle"],
     [part="pin-button"],
     [part="resizer-track"] {

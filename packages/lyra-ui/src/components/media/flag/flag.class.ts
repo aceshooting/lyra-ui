@@ -14,6 +14,7 @@ import { ALPHA2_RE, alpha3ToAlpha2, languageToCountry } from './language-map.js'
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { getFlagResolverGeneration, subscribeFlagResolver, loadFlagUrlResolver, warnMissingFlagResolver } from './flag-url-resolver.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 
 export type { LyraFlagFidelity, LyraFlagShape, LyraFlagUrlResolver } from './flag-url-resolver.js';
 import type { LyraFlagFidelity, LyraFlagShape, LyraFlagUrlResolver } from './flag-url-resolver.js';
@@ -31,17 +32,16 @@ type LyraFlagSourceState =
   | { readonly status: 'loaded'; readonly identity: string; readonly url: string }
   | { readonly status: 'error'; readonly identity: string };
 
-const FLAG_FIDELITIES = new Set<LyraFlagFidelity>(['compact', 'standard', 'detailed']);
-const FLAG_SHAPES = new Set<LyraFlagShape>(['rect', 'circle']);
+const FLAG_FIDELITY = literalSetConverter<LyraFlagFidelity>(['compact', 'standard', 'detailed'], 'standard');
+const FLAG_SHAPE = literalSetConverter<LyraFlagShape>(['rect', 'circle'], 'rect');
 
-function normalizeFlagFidelity(value: unknown): LyraFlagFidelity {
-  return FLAG_FIDELITIES.has(value as LyraFlagFidelity)
-    ? (value as LyraFlagFidelity)
-    : 'standard';
-}
-
-function normalizeFlagShape(value: unknown): LyraFlagShape {
-  return FLAG_SHAPES.has(value as LyraFlagShape) ? (value as LyraFlagShape) : 'rect';
+/** A rejection reason as text for a development warning; some values cannot be stringified. */
+function describeRejection(reason: unknown): string {
+  try {
+    return String(reason);
+  } catch {
+    return 'an unprintable rejection';
+  }
 }
 
 const pendingFlagUrls = new Map<string, Promise<string | undefined>>();
@@ -90,7 +90,7 @@ function displayNameFor(code: string, locale: string): string {
  *
  * Flag images are shipped by the optional peer package `@aceshooting/lyra-flags`,
  * not bundled into lyra-ui itself, so importing the core library pulls zero flag
- * weight. Give it a `country` (ISO 3166-1 alpha-2) or a `language` tag (mapped to
+ * weight. Give it a `country` (ISO 3166-1 alpha-2 or alpha-3) or a `language` tag (mapped to
  * a representative country). While that peer package's `flagUrl()` resolves,
  * the host carries `aria-busy="true"`; a decorative skeleton and ordinary, non-live localized
  * loading text render in its place. A missing or failed peer resolver fails closed with a localized visible error and a
@@ -122,7 +122,9 @@ function displayNameFor(code: string, locale: string): string {
  * fetches themselves are unaffected either way (each flag is a distinct asset; there is no sprite).
  * Or import `flag-peer-bulk.js` instead of `flag-peer.js` (never both) to get this automatically,
  * registering a resolver backed by one shared `flagUrls()` call — worthwhile only when the page
- * renders most/all flags; a page with a handful pays an unneeded 249-entry fetch.
+ * renders most/all flags; a page with a handful pays an unneeded 249-entry fetch. For such a page
+ * showing compact flags, `flag-peer-bulk-compact.js` registers the same shared table for the
+ * `"compact"` tier.
  * When that page ALSO leaves every `<lr-flag>` on the default `fidelity="standard"`, import
  * `flag-peer-bulk-standard.js` instead: it registers the same bulk resolver through the peer
  * package's tier-committed `@aceshooting/lyra-flags/standard` entry, so the detailed and compact
@@ -163,7 +165,7 @@ function displayNameFor(code: string, locale: string): string {
  *   shared light-DOM assertive announcement sink.
  * @cssprop [--lr-flag-aspect-ratio=4 / 3] - Rectangular flag aspect ratio.
  * @cssprop [--lr-flag-object-fit=cover] - How the image fits its flag frame.
- * @cssprop --lr-flag-radius - Rectangular flag corner radius.
+ * @cssprop [--lr-flag-radius=calc(var(--lr-radius) * 0.33)] - Rectangular flag corner radius.
  * @status stable
  * @since 4.0.0
  */
@@ -179,7 +181,8 @@ export class LyraFlag extends LyraElement {
 
   static override styles = [LyraElement.styles, styles, srOnly];
 
-  /** ISO 3166-1 alpha-2 country code (e.g. `fr`, `us`). Takes precedence over `language`. */
+  /** ISO 3166-1 alpha-2 or alpha-3 country code (e.g. `fr`, `us`, `FRA`). Takes precedence over
+   *  `language`. */
   @property() country?: string;
 
   /**
@@ -217,13 +220,13 @@ export class LyraFlag extends LyraElement {
   private _shape: LyraFlagShape = 'rect';
 
   /** Flag crop geometry. Invalid runtime values normalize to `rect`. */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: FLAG_SHAPE })
   get shape(): LyraFlagShape {
     return this._shape;
   }
   set shape(value: LyraFlagShape) {
     const old = this._shape;
-    this._shape = normalizeFlagShape(value);
+    this._shape = FLAG_SHAPE.normalizeReflected(this, 'shape', value);
     this.requestUpdate('shape', old);
   }
 
@@ -241,19 +244,14 @@ export class LyraFlag extends LyraElement {
    *
    * Has no effect when `src` is set — a pre-resolved URL is used as-is regardless.
    */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: FLAG_FIDELITY })
   get fidelity(): LyraFlagFidelity {
     return this._fidelity;
   }
   set fidelity(value: LyraFlagFidelity) {
     const old = this._fidelity;
-    this._fidelity = normalizeFlagFidelity(value);
+    this._fidelity = FLAG_FIDELITY.normalizeReflected(this, 'fidelity', value);
     this.requestUpdate('fidelity', old);
-  }
-
-  /** The normalized tier sent to the optional peer resolver. */
-  private get effectiveFidelity(): LyraFlagFidelity {
-    return normalizeFlagFidelity(this.fidelity);
   }
 
   @state() private sourceState: LyraFlagSourceState = Object.freeze({
@@ -343,7 +341,7 @@ export class LyraFlag extends LyraElement {
    * a consumer needs to style the two apart.
    */
   private get unresolved(): boolean {
-    if (this.src) return false;
+    if (typeof this.src === 'string' && this.src.trim()) return false;
     if (!this.country && !this.language) return false;
     return this.code === undefined;
   }
@@ -402,31 +400,45 @@ export class LyraFlag extends LyraElement {
     this.setSourceState({ status: 'error', identity }, announce);
   }
 
+  /** Whether `image` is still the rendered image of the load this event or check belongs to. */
+  private isCurrentImage(image: EventTarget | null, identity: string, request: number, url?: string): boolean {
+    return this.isConnected
+      && request === this.activeSourceRequest
+      && image !== null
+      && image === this.renderRoot.querySelector('[part="image"]')
+      && this.sourceState.status === 'loading'
+      && this.sourceState.identity === identity
+      && (url === undefined || this.sourceState.url === url);
+  }
+
   private onImageLoad(event: Event, identity: string, url: string, request: number): void {
-    const image = event.currentTarget as HTMLImageElement | null;
-    if (
-      !this.isConnected
-      || request !== this.activeSourceRequest
-      || !image
-      || image !== this.renderRoot.querySelector('[part="image"]')
-      || this.sourceState.status !== 'loading'
-      || this.sourceState.identity !== identity
-      || this.sourceState.url !== url
-    ) return;
-    this.setSourceState({ status: 'loaded', identity, url });
+    if (this.isCurrentImage(event.currentTarget, identity, request, url)) this.setSourceState({ status: 'loaded', identity, url });
   }
 
   private onImageError(event: Event, identity: string, request: number): void {
-    const image = event.currentTarget as HTMLImageElement | null;
-    if (
-      !this.isConnected
-      || request !== this.activeSourceRequest
-      || !image
-      || image !== this.renderRoot.querySelector('[part="image"]')
-      || this.sourceState.status !== 'loading'
-      || this.sourceState.identity !== identity
-    ) return;
-    this.failSource(identity);
+    if (this.isCurrentImage(event.currentTarget, identity, request)) this.failSource(identity);
+  }
+
+  /**
+   * A server-rendered image can finish, or fail, before hydration attaches its load and error
+   * listeners, and neither event fires again. Once hydration is done, an image that already
+   * completed settles from its own state. A broken image and one without natural dimensions both
+   * report a zero natural size, so only `decode()` tells those two apart.
+   */
+  private settleCompletedImage(): void {
+    const state = this.sourceState;
+    if (state.status !== 'loading' || state.url === undefined) return;
+    const image = this.renderRoot.querySelector<HTMLImageElement>('[part="image"]');
+    if (!image?.complete) return;
+    const { identity, url } = state;
+    const request = this.activeSourceRequest;
+    const settle = (loaded: boolean): void => {
+      if (!this.isCurrentImage(image, identity, request, url)) return;
+      if (loaded) this.setSourceState({ status: 'loaded', identity, url });
+      else this.failSource(identity);
+    };
+    if (image.naturalWidth > 0 || image.naturalHeight > 0) settle(true);
+    else void image.decode().then(() => settle(true), () => settle(false));
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -460,17 +472,21 @@ export class LyraFlag extends LyraElement {
     const token = ++this.resolveToken;
     const request = ++this.activeSourceRequest;
     const URLCtor = this.ownerDocument?.defaultView?.URL ?? globalThis.URL;
+    const documentLocation = this.ownerDocument?.location;
     const directValue = typeof this.src === 'string' ? this.src.trim() : '';
     // Only a flag that starts a load can fail; mount the region before any failure text.
     if (directValue || this.code) this.announcements.current('assertive');
     if (directValue) {
       const identity = `direct:${directValue}`;
-      const url = safeMediaSrc(directValue, URLCtor);
+      const url = safeMediaSrc(directValue, URLCtor, documentLocation);
       if (!url) {
         this.failSource(identity, !connectionBaseline);
         return;
       }
       this.setSourceState({ status: 'loading', identity, url });
+      // Browser-only first mounts run this before the image exists; a hydrating mount runs it
+      // after the server-rendered image has been adopted.
+      if (!this.hasUpdated) this.seedFirstRenderState(() => this.settleCompletedImage());
       return;
     }
     const code = this.code;
@@ -478,7 +494,7 @@ export class LyraFlag extends LyraElement {
       this.setSourceState({ status: 'idle', identity: 'idle' });
       return;
     }
-    const fidelity = this.effectiveFidelity;
+    const fidelity = this.fidelity;
     const identity = `peer:${code}:${fidelity}:${this.resolverGeneration}`;
     this.setSourceState({ status: 'loading', identity });
     void loadFlagUrlResolver()
@@ -495,17 +511,17 @@ export class LyraFlag extends LyraElement {
           this.setSourceState({ status: 'idle', identity });
           return;
         }
-        const url = safeMediaSrc(candidate, URLCtor);
+        const url = safeMediaSrc(candidate, URLCtor, documentLocation);
         if (!url) {
           this.failSource(identity);
           return;
         }
         this.setSourceState({ status: 'loading', identity, url });
       })
-      .catch((err) => {
+      .catch((err: unknown) => {
         if (token !== this.resolveToken || request !== this.activeSourceRequest || !this.isConnected) return;
-        devWarnOnce('lyra-flag-resolve-failed', `<lr-flag> failed to resolve a flag URL for "${code}": ${err}`);
         this.failSource(identity);
+        devWarnOnce('lyra-flag-resolve-failed', `<lr-flag> failed to resolve a flag URL for "${code}": ${describeRejection(err)}`);
       });
   }
 
@@ -524,12 +540,12 @@ export class LyraFlag extends LyraElement {
     // fall through to localized error wording that reads to a user as a bug.
     if (this.unresolved) {
       const fallbackUrl = this.fallback
-        ? safeMediaSrc(this.fallback, this.ownerDocument?.defaultView?.URL ?? globalThis.URL)
+        ? safeMediaSrc(this.fallback, this.ownerDocument?.defaultView?.URL ?? globalThis.URL, this.ownerDocument?.location)
         : null;
       const fallbackAlt = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? '';
       return html`<slot name="fallback"
         >${fallbackUrl
-          ? html`<img part="fallback-image" src=${fallbackUrl} alt=${fallbackAlt} /><span class="ring" aria-hidden="true"></span>`
+          ? html`<img part="fallback-image" src=${fallbackUrl} alt=${fallbackAlt} loading="lazy" decoding="async" /><span class="ring" aria-hidden="true"></span>`
           : nothing}</slot
       >`;
     }

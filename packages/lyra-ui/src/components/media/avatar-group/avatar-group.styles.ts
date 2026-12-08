@@ -82,7 +82,7 @@ export const styles = css`
     display: none !important;
   }
   ::slotted(lr-avatar[shape='square']) {
-    border-radius: 0;
+    border-radius: var(--lr-avatar-group-radius, 0);
   }
   ::slotted(lr-avatar[shape='rounded']) {
     border-radius: var(--lr-avatar-group-radius, var(--lr-radius));
@@ -134,7 +134,7 @@ export const styles = css`
     margin-inline-start: 0;
   }
   :host([shape='square']) [part='overflow-badge-visual'] {
-    border-radius: 0;
+    border-radius: var(--lr-avatar-group-radius, 0);
   }
   :host([shape='rounded']) [part='overflow-badge-visual'] {
     border-radius: var(--lr-avatar-group-radius, var(--lr-radius));
@@ -154,31 +154,23 @@ export const styles = css`
     ${focusRingShorthand}
   }
 
+  /* Forced colors drops box-shadow, so the ring is not restated here: the outline separates
+     overlapping avatars and the border bounds the badge. */
   @media (forced-colors: active) {
     ::slotted(lr-avatar) {
       outline: var(--lr-border-width-medium) solid Canvas;
-      box-shadow: 0 0 0 var(--lr-border-width-thick) CanvasText;
     }
     [part='overflow-badge-visual'] {
       border: var(--lr-border-width-medium) solid CanvasText;
-      box-shadow: 0 0 0 var(--lr-border-width-medium) Canvas;
       background: Canvas;
       color: CanvasText;
       forced-color-adjust: auto;
     }
     [part='overflow-badge']:hover [part='overflow-badge-visual'] {
       border-color: Highlight;
-      box-shadow: 0 0 0 var(--lr-border-width-thick) Highlight;
     }
     [part='overflow-badge']:focus-visible {
       outline-color: Highlight;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part='overflow-badge'],
-    [part='overflow-badge-visual'] {
-      transition: none !important;
     }
   }
 `;

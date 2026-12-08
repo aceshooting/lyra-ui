@@ -3130,8 +3130,10 @@ it("combines px and percent bounds using the stricter lower and upper limits", a
   }
   await elementUpdated(el);
   expect(el.sizes[0]!).to.equal(35);
+  // The rendered minimum is the same stricter-of-two bound the keyboard reached, with no extra
+  // shared floor the drag bounds do not apply.
   expect((el.children[0] as HTMLElement).style.flex).to.include(
-    "max(10%, 280px, 20%)"
+    "max(280px, 20%)"
   );
 });
 

@@ -752,3 +752,48 @@ it('removes heading semantics when the visible heading is cleared', async () => 
   expect(heading.getAttribute('role')).to.equal(null);
   expect(heading.getAttribute('aria-level')).to.equal(null);
 });
+
+if (!customElements.get('app-rail-group-heading-forwarder')) {
+  customElements.define('app-rail-group-heading-forwarder', class extends HTMLElement {
+    constructor() {
+      super();
+      const group = document.createElement('lr-app-rail-group');
+      group.collapsible = true;
+      const slot = document.createElement('slot');
+      slot.slot = 'heading';
+      group.append(slot);
+      this.attachShadow({ mode: 'open' }).append(group);
+    }
+  });
+}
+
+describe('app-rail-group heading and icon-only layout', () => {
+  it('keeps a localized toggle name when only whitespace is forwarded into the heading slot', async () => {
+    const host = await fixture<HTMLElement>(html`<app-rail-group-heading-forwarder>
+      </app-rail-group-heading-forwarder>`);
+    const group = host.shadowRoot!.querySelector<LyraAppRailGroup>('lr-app-rail-group')!;
+    await group.updateComplete;
+    await nextFrame();
+    await group.updateComplete;
+    const toggle = group.shadowRoot!.querySelector('[part="toggle"]')!;
+    expect(toggle.getAttribute('aria-label')).to.equal('Navigation group');
+  });
+
+  it('keeps a heading landmark for a collapsible group whose heading slot holds a heading element', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group collapsible heading-level="2"><h2 slot="heading">Workspaces</h2></lr-app-rail-group>`);
+    await el.updateComplete;
+    const heading = el.shadowRoot!.querySelector('[part="heading"]')!;
+    expect(heading.getAttribute('role')).to.equal('heading');
+    expect(heading.getAttribute('aria-level')).to.equal('2');
+    await expect(el).to.be.accessible();
+  });
+
+  it('centres the icon-only collapse control in the header row', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group collapsible icon-only heading="Workspaces" style="inline-size: 200px"></lr-app-rail-group>`);
+    await el.updateComplete;
+    const header = el.shadowRoot!.querySelector('[part="header"]')!.getBoundingClientRect();
+    const toggle = el.shadowRoot!.querySelector('[part="toggle"]')!.getBoundingClientRect();
+    const offset = (toggle.left + toggle.width / 2) - (header.left + header.width / 2);
+    expect(Math.abs(offset)).to.be.below(1);
+  });
+});

@@ -151,3 +151,131 @@ it('keeps inferred ends chronological through equal starts, explicit overlaps, d
   el.seek(5);
   expect(changes.at(-1)).to.deep.equal({ cueId: null, index: -1 });
 });
+
+type AvPlayer = HTMLElementTagNameMap['lr-av-player'];
+const mediaOf = (el: AvPlayer): HTMLMediaElement => el.shadowRoot!.querySelector<HTMLMediaElement>('[part="media"]')!;
+
+it('keeps the rate select on the current rate after a user choice and later programmatic writes', async () => {
+  const el = await fixture<AvPlayer>(html`<lr-av-player kind="audio" .rates=${[1, 1.5, 2]}></lr-av-player>`);
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="rate-select"]')!;
+  // A user pick marks that option dirty, after which its selected attribute alone no longer moves it.
+  select.options[1]!.selected = true;
+  select.dispatchEvent(new Event('change'));
+  await el.updateComplete;
+  expect(el.playbackRate).to.equal(1.5);
+  el.playbackRate = 1;
+  await el.updateComplete;
+  expect(select.value).to.equal('1');
+  el.playbackRate = 1.5;
+  await el.updateComplete;
+  expect(select.value).to.equal('1.5');
+});
+
+it('flushes the final throttled position and cue when playback ends, without repeating it', async () => {
+  const el = await fixture<AvPlayer>(html`<lr-av-player kind="audio"></lr-av-player>`);
+  const media = mediaOf(el);
+  Object.defineProperty(media, 'duration', { configurable: true, value: 30 });
+  Object.defineProperty(media, 'currentTime', { configurable: true, writable: true, value: 29.9 });
+  media.dispatchEvent(new Event('loadedmetadata'));
+  await el.updateComplete;
+  const times: number[] = [];
+  el.addEventListener('lr-time-change', (event) => times.push(event.detail.currentTime));
+  media.dispatchEvent(new Event('timeupdate'));
+  media.currentTime = 30;
+  media.dispatchEvent(new Event('timeupdate'));
+  expect(times, 'the second tick falls inside the throttle window').to.deep.equal([29.9]);
+  media.dispatchEvent(new Event('ended'));
+  await el.updateComplete;
+  expect(times).to.deep.equal([29.9, 30]);
+  expect(el.shadowRoot!.querySelector('[part="timeline"]')!.getAttribute('aria-valuenow')).to.equal('30');
+  media.dispatchEvent(new Event('ended'));
+  expect(times).to.deep.equal([29.9, 30]);
+});
+
+it('treats a whitespace-only src as no source rather than an unsafe one', async () => {
+  const el = await fixture<AvPlayer>(html`<lr-av-player kind="audio"></lr-av-player>`);
+  let errors = 0;
+  el.addEventListener('lr-render-error', () => { errors += 1; });
+  el.src = '   ';
+  await el.updateComplete;
+  expect(errors).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+  expect(mediaOf(el).hasAttribute('src')).to.equal(false);
+});
+
+it('detects audio from a padded, upper-case MIME type and restores string defaults on removal', async () => {
+  const el = await fixture<AvPlayer>(html`<lr-av-player mime-type=" AUDIO/MPEG " src="https://example.test/a.mp3" name="Clip" poster="https://example.test/p.png"></lr-av-player>`);
+  expect(mediaOf(el).localName).to.equal('audio');
+  for (const attribute of ['src', 'name', 'poster']) el.removeAttribute(attribute);
+  await el.updateComplete;
+  expect([el.src, el.name, el.poster]).to.deep.equal(['', '', '']);
+});
+
+it('waits for fresh visibility when a cleared waveform returns', async () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+  const callbacks: IntersectionObserverCallback[] = [];
+  class TestIntersectionObserver {
+    constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+    takeRecords(): IntersectionObserverEntry[] { return []; }
+    readonly root = null;
+    readonly rootMargin = '0px';
+    readonly thresholds = [0];
+  }
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: TestIntersectionObserver });
+  const entry = (target: Element, isIntersecting: boolean): IntersectionObserverEntry => {
+    const bounds = target.getBoundingClientRect();
+    return {
+      target, time: performance.now(), rootBounds: null, boundingClientRect: bounds,
+      intersectionRect: isIntersecting ? bounds : new DOMRectReadOnly(), isIntersecting,
+      intersectionRatio: isIntersecting ? 1 : 0,
+    };
+  };
+  try {
+    const el = await fixture<AvPlayer>(html`<lr-av-player .peaks=${[0.25, 0.75]}></lr-av-player>`);
+    const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    callbacks[0]!([entry(el, true)], {} as IntersectionObserver);
+    await frame();
+    let paints = 0;
+    const internals = el as unknown as { paintWaveform(): void };
+    const paint = internals.paintWaveform.bind(el);
+    internals.paintWaveform = () => { paints += 1; paint(); };
+    el.peaks = [];
+    await el.updateComplete;
+    el.peaks = [0.5, 1];
+    await el.updateComplete;
+    expect(paints, 'visibility seen before the waveform was cleared is not trusted').to.equal(0);
+    callbacks.at(-1)!([entry(el, true)], {} as IntersectionObserver);
+    await frame();
+    expect(paints).to.equal(1);
+  } finally {
+    if (original) Object.defineProperty(window, 'IntersectionObserver', original);
+    else delete (window as unknown as { IntersectionObserver?: unknown }).IntersectionObserver;
+  }
+});
+
+it('reveals search matches only through a usable transcript list on a connected player', async () => {
+  const cues: LyraAvCue[] = [
+    { cueId: 'a', start: 0, end: 5, text: 'alpha' },
+    { cueId: 'b', start: 5, end: 10, text: 'beta alpha' },
+  ];
+  const el = await fixture<AvPlayer>(html`<lr-av-player kind="audio" .cues=${cues}></lr-av-player>`);
+  await el.updateComplete;
+  const list = el.shadowRoot!.querySelector<HTMLElement>('lr-virtual-list')!;
+  // An unregistered list element carries no scrollToIndex().
+  Object.defineProperty(list, 'scrollToIndex', { configurable: true, value: undefined });
+  try {
+    expect(await el.search('alpha')).to.equal(2);
+    expect(await el.searchNext()).to.equal(true);
+  } finally {
+    delete (list as unknown as { scrollToIndex?: unknown }).scrollToIndex;
+  }
+  let scrolls = 0;
+  Object.defineProperty(list, 'scrollToIndex', { configurable: true, value: () => { scrolls += 1; } });
+  const pending = el.searchNext();
+  el.remove();
+  expect(await pending).to.equal(true);
+  expect(scrolls, 'a detached player does not scroll its transcript').to.equal(0);
+});

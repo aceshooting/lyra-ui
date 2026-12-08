@@ -1,6 +1,6 @@
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import type { LyraDateRangePreset } from '../../forms/date-picker/date-picker.class.js';
 import type { LyraInputType } from '../../forms/input/input.class.js';
@@ -10,8 +10,8 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import {
   getDateTimeFormat,
   getListFormat,
@@ -145,7 +145,8 @@ export interface LyraFilterBarCustomControlContext {
   readonly signal: AbortSignal;
   /** Monotonic schema identity for diagnostics and cache keys. */
   readonly generation: number;
-  /** Directly commits a value, useful for a custom control whose event has no DOM event payload. */
+  /** Directly commits a value, useful for a custom control whose event has no DOM event payload.
+   *  It supersedes a pending `definition.debounce` commit, which is discarded. */
   readonly setValue: (value: LyraFilterBarFieldValue) => void;
   /** Reads the adapter value and commits it -- immediately, or (with `definition.debounce` set) via
    *  that same delayed-commit path; stopPropagation is handled by the filter bar. */
@@ -514,6 +515,42 @@ const EMPTY_VALUE: LyraFilterBarValue = Object.freeze({});
 // One shared identity, so a date filter that declares no quick-range row never hands the composed
 // control a fresh array per render (which would dirty-check as a change every time).
 const EMPTY_DATE_PRESETS: readonly LyraDateRangePreset[] = Object.freeze([]);
+const EMPTY_OPTIONS: readonly LyraFilterBarOption[] = Object.freeze([]);
+/** First-wins value-to-label lookups, one per admitted (frozen) options array. */
+const OPTION_LABELS = new WeakMap<readonly LyraFilterBarOption[], ReadonlyMap<string, string>>();
+
+function optionLabelMap(options: readonly LyraFilterBarOption[]): ReadonlyMap<string, string> {
+  let labels = OPTION_LABELS.get(options);
+  if (!labels) {
+    const built = new Map<string, string>();
+    for (const option of options) {
+      const optionValue = option.value;
+      if (!built.has(optionValue)) built.set(optionValue, option.label);
+    }
+    labels = built;
+    OPTION_LABELS.set(options, labels);
+  }
+  return labels;
+}
+
+/** A custom definition is admitted only with a callable renderer and an adapter that can turn its
+ *  control's event into a value; the adapter's optional hooks are checked where they are called. */
+function isUsableCustomControl(custom: unknown): boolean {
+  if (typeof custom !== 'object' || custom === null) return false;
+  const { adapter, render } = custom as { adapter?: unknown; render?: unknown };
+  return typeof render === 'function' &&
+    typeof adapter === 'object' && adapter !== null &&
+    typeof (adapter as { valueFromEvent?: unknown }).valueFromEvent === 'function';
+}
+
+/** Whether a focusout only moved focus between two parts of the same composed control -- a checkbox
+ *  menu's trigger and its own items -- which neither leaves the field nor marks it touched. */
+function focusStaysInside(event: Event): boolean {
+  const field = event.currentTarget as Partial<Element> | null;
+  const next = (event as FocusEvent).relatedTarget as Partial<Element> | null;
+  return field?.nodeType === 1 && next?.nodeType === 1 &&
+    composedContains(field as Element, next as Element);
+}
 
 interface FilterSnapshotBudget {
   remaining: number;
@@ -1189,7 +1226,8 @@ export class LyraFilterBar<
    * nested collection entries are deeply snapshotted and frozen; assign a new array after changing them (the same array is ignored).
    * `null`/`undefined` is treated as an empty array rather than throwing. Choice options require
    * string value/label data fields; malformed entries are omitted independently. Custom definitions
-   * require a callable renderer and adapter. Exceptions thrown by admitted renderers propagate.
+   * require a callable renderer and an adapter with a callable `valueFromEvent`. Exceptions thrown by
+   * admitted renderers propagate.
    *
    * `Defs` narrows this element's `value` to a keyed record typed per `filterId` -- see
    * `LyraFilterBarValueFor`; the unnarrowed default resolves to the published `readonly
@@ -1228,7 +1266,7 @@ export class LyraFilterBar<
         if (isChoiceDefinition(definition) && !Array.isArray(definition.options)) {
           return false;
         }
-        if (definition.type === 'custom' && (!definition.custom?.adapter || typeof definition.custom.render !== 'function')) return false;
+        if (definition.type === 'custom' && !isUsableCustomControl(definition.custom)) return false;
         seen.add(definition.filterId);
         return true;
       } catch {
@@ -1290,7 +1328,8 @@ export class LyraFilterBar<
 
   private renewSchemaContext(): void {
     this.schemaAbortController?.abort();
-    const AbortControllerCtor = this.ownerDocument.defaultView?.AbortController ?? AbortController;
+    // A server renderer's element has no owner document, and may still receive a schema.
+    const AbortControllerCtor = this.ownerDocument?.defaultView?.AbortController ?? AbortController;
     this.schemaAbortController = new AbortControllerCtor();
     this.schemaGeneration += 1;
   }
@@ -1309,7 +1348,7 @@ export class LyraFilterBar<
     }
     if (def.type !== 'custom') return !isBuiltInSet(value);
     const { adapter } = def.custom;
-    if (adapter.isEmpty) return adapter.isEmpty(value);
+    if (typeof adapter.isEmpty === 'function') return adapter.isEmpty(value);
     const clear = adapter.clearValue;
     if (Array.isArray(value) && Array.isArray(clear)) {
       return value.length === clear.length && value.every((entry, index) => entry === clear[index]);
@@ -1478,6 +1517,7 @@ export class LyraFilterBar<
     definition: LyraFilterBarCustomDefinition,
     generation: number,
     value: LyraFilterBarFieldValue,
+    supersedePending = false,
   ): void {
     if (
       generation !== this.schemaGeneration ||
@@ -1485,6 +1525,9 @@ export class LyraFilterBar<
       !this.isConnected ||
       !this._filters.includes(definition)
     ) return;
+    // A direct `context.setValue()` is a newer edit than any queued one, which must not land later
+    // and overwrite it.
+    if (supersedePending) this.cancelDebounce(definition.filterId);
     this.setFilterValue(definition.filterId, value);
   }
 
@@ -1521,12 +1564,13 @@ export class LyraFilterBar<
           // cancel does, so the map really does hold only mid-edit fields and a schema
           // replacement cannot strand a controller keyed on a filter id it removed. Dropping it
           // *first* leaves a re-entrant edit triggered by `setFilterValue()`'s own render owning
-          // the fresh controller it creates, instead of having this one delete it.
+          // the fresh controller it creates, instead of having this one delete it. The controller
+          // settles only a value it was handed, so `undefined` (a custom clear value) commits too.
           if (this.debounceControllers.get(id) === created) {
             this.debounceControllers.delete(id);
           }
-          if (pending !== undefined) commit(pending);
-        });
+          commit(pending);
+        }, () => this.ownerDocument?.defaultView);
       controller = created;
       this.debounceControllers.set(id, created);
     }
@@ -1542,7 +1586,15 @@ export class LyraFilterBar<
     return this.debounceControllers.get(id)?.pending ?? false;
   }
 
+  /** The value a field renders: its pending debounced edit while one is armed (including a pending
+   *  `undefined`), else the committed value. */
+  private renderedValue(id: string, committed: LyraFilterBarFieldValue): LyraFilterBarFieldValue {
+    const controller = this.debounceControllers.get(id);
+    return controller?.pending ? controller.pendingValue : committed;
+  }
+
   private onControlChange = (def: LyraFilterBarFilterDefinition, e: Event): void => {
+    if (this.disabled) return;
     // `appliedPreset` exists only on `<lr-date-input>`, and only while its own quick-range row
     // produced the commit -- it reads `undefined` on every other composed control, which is
     // exactly what the detail should then carry.
@@ -1563,6 +1615,7 @@ export class LyraFilterBar<
     e: Event,
   ): void => {
     e.stopPropagation();
+    if (this.disabled) return;
     const next = def.custom.adapter.valueFromEvent(e);
     if (this.isDebounced(def.debounce)) {
       this.scheduleDebounce(def.filterId, next, def.debounce, (pending) =>
@@ -1610,7 +1663,8 @@ export class LyraFilterBar<
     }
   }
 
-  private onFieldFocusout(id: string): void {
+  private onFieldFocusout(id: string, event?: Event): void {
+    if (event && focusStaysInside(event)) return;
     // Flush before marking touched: `errorText` is recomputed from `_value` on the very next
     // render, so an unflushed debounce would flash "required" at a field the user *has* filled in.
     this.flushDebounce(id);
@@ -1625,28 +1679,20 @@ export class LyraFilterBar<
     const generation = ++this.chipFocusGeneration;
     if (!shouldRepairFocus) return;
     void this.updateComplete.then(() => {
-      if (
-        !this.isConnected ||
-        this.disabled ||
-        generation !== this.chipFocusGeneration ||
-        deepActiveElement(this.ownerDocument) !== this.ownerDocument.body
-      )
-        return;
+      if (!this.isConnected || this.disabled || generation !== this.chipFocusGeneration) return;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
       const chip = chips[Math.min(index, chips.length - 1)];
-      const target = chip ? collectFocusableElements(chip)[0] : undefined;
-      if (target) {
-        target.focus();
-        return;
-      }
-      for (const control of this.renderRoot.querySelectorAll<HTMLElement>(
-        '[data-filter-id]'
-      )) {
-        if (control.dataset['filterId'] === filterId) {
-          collectFocusableElements(control)[0]?.focus();
-          return;
-        }
-      }
+      const control = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[data-filter-id]'))
+        .find((candidate) => candidate.dataset['filterId'] === filterId);
+      // The neighbouring chip, else the cleared filter's own control, else the first control in
+      // the bar, else its group surface -- a control-less (`'chip'`) filter has no control to
+      // return to. Focus the user has since moved elsewhere on purpose is left alone.
+      const target =
+        (chip ? collectFocusableElements(chip)[0] : undefined) ??
+        (control ? collectFocusableElements(control)[0] : undefined) ??
+        collectFocusableElements(this)[0] ??
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+      restoreComposedFocus(this, true, target);
     });
   }
 
@@ -1681,7 +1727,10 @@ export class LyraFilterBar<
     value: LyraFilterBarFieldValue
   ): string {
     if (def.type === 'custom') {
-      const formatted = def.custom?.adapter.formatValue?.(value, this.effectiveLocale);
+      const adapter = def.custom?.adapter;
+      const formatted = typeof adapter?.formatValue === 'function'
+        ? adapter.formatValue(value, this.effectiveLocale)
+        : undefined;
       if (formatted !== undefined) return formatted;
       if (Array.isArray(value)) {
         return getListFormat(this.effectiveLocale, {
@@ -1719,18 +1768,8 @@ export class LyraFilterBar<
         : [];
       // Show each option's own label, not its raw value, when it's a known choice -- falls back
       // to the raw value verbatim for a value that no longer matches any declared option.
-      const optionLabels = values.length > 1 ? new Map<string, string>() : undefined;
-      if (optionLabels) {
-        for (const option of def.options ?? []) {
-          const optionValue = option.value;
-          if (!optionLabels.has(optionValue)) optionLabels.set(optionValue, option.label);
-        }
-      }
-      const labels = values.map(
-        (v) => optionLabels
-          ? optionLabels.get(v) ?? v
-          : def.options?.find((o) => o.value === v)?.label ?? v
-      );
+      const optionLabels = values.length > 0 ? optionLabelMap(def.options ?? EMPTY_OPTIONS) : undefined;
+      const labels = values.map((v) => optionLabels?.get(v) ?? v);
       return labels.length > 1
         ? getListFormat(this.effectiveLocale, {
             style: 'long',
@@ -1796,6 +1835,7 @@ export class LyraFilterBar<
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.cancelDebounce();
+    this.chipFocusGeneration += 1;
     this.closeCheckboxMenus();
     this.schemaAbortController?.abort();
     this.schemaAbortController = undefined;
@@ -1868,12 +1908,12 @@ export class LyraFilterBar<
       this.resetDisabled;
   }
 
-  private childRegistration?: Promise<unknown>;
-
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('filter-bar', this.renderRoot) ?? this.childRegistration;
-    this.syncTextControls();
+    ensureLazyChildren(this, 'filter-bar');
+    // Only a value or schema change, or a disable that discarded a draft, can leave a text field
+    // showing something other than the authoritative value.
+    if (changed.has('value') || changed.has('filters') || changed.has('disabled')) this.syncTextControls();
     if (this.resetLostFocus) {
       const reset = this.renderRoot.querySelector<HTMLElementTagNameMap['lr-button']>('[part="reset-button"]');
       void reset?.updateComplete.then(() => {
@@ -1896,10 +1936,8 @@ export class LyraFilterBar<
     }
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   /** Optional decorative leading visual, rendered into a composed control's own leading slot as
@@ -2078,7 +2116,7 @@ export class LyraFilterBar<
         stay-open-on-select
         .size=${size}
         ?disabled=${this.disabled}
-        @focusout=${() => this.onFieldFocusout(def.filterId)}
+        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
       >
         <lr-button
           slot="trigger"
@@ -2125,7 +2163,9 @@ export class LyraFilterBar<
         ? this.localize('fieldRequired')
         : '';
     const onChange = (e: Event) => this.onControlChange(def, e);
-    const onFocusout = () => this.markTouched(def.filterId);
+    const onFocusout = (e: Event) => {
+      if (!focusStaysInside(e)) this.markTouched(def.filterId);
+    };
 
     if (def.type === 'custom') {
       const custom = def.custom;
@@ -2136,8 +2176,7 @@ export class LyraFilterBar<
       // stale last-committed one -- exactly like the `'combobox'` branch -- so a custom control
       // bound to `context.value` as a fully controlled `.value=` never reverts mid-delay across an
       // unrelated re-render.
-      const pending = this.debounceControllers.get(def.filterId)?.pendingValue;
-      const effectiveValue = pending !== undefined ? pending : value;
+      const effectiveValue = this.renderedValue(def.filterId, value);
       const context: LyraFilterBarCustomControlContext = {
         filterId: def.filterId,
         label: def.label,
@@ -2148,7 +2187,7 @@ export class LyraFilterBar<
         errorText,
         signal,
         generation,
-        setValue: (next) => this.setCustomContextValue(def, generation, next),
+        setValue: (next) => this.setCustomContextValue(def, generation, next, true),
         onValueChange: onCustomValueChange,
         onInput: onCustomValueChange,
         onChange: onCustomValueChange,
@@ -2177,8 +2216,7 @@ export class LyraFilterBar<
       // unlike `'text'`'s uncontrolled-with-sync field, so without this substitution a render
       // triggered by anything else (another filter's edit, `disabled`/`loading` toggling) would
       // push the stale committed value back over the user's own pending pick.
-      const pending = this.debounceControllers.get(def.filterId)?.pendingValue;
-      const effectiveValue = pending !== undefined ? pending : value;
+      const effectiveValue = this.renderedValue(def.filterId, value);
       // A single-value combobox's `.value=` binds `undefined`, never `''`, when this filter is
       // unset: `<lr-combobox>` treats `undefined`/`null` as "clear the selection" but treats every
       // string -- including `''` -- as a real, committed (if unmatched) value, rendering its
@@ -2209,7 +2247,7 @@ export class LyraFilterBar<
         .value=${comboValue}
         ?disabled=${this.disabled}
         @change=${onChange}
-        @focusout=${() => this.onFieldFocusout(def.filterId)}
+        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
         >${this.renderStartAdornment(def.icon)}${(def.options ?? []).map((o) => this.renderOption(o))}</lr-combobox
       >`;
     }
@@ -2251,7 +2289,7 @@ export class LyraFilterBar<
           e.stopPropagation();
           this.flushDebounce(def.filterId);
         }}
-        @focusout=${() => this.onFieldFocusout(def.filterId)}
+        @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
         >${this.renderStartAdornment(def.icon)}</lr-input
       >`;
     }

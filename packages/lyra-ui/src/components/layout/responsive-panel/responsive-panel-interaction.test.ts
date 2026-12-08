@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-responsive-panel.js';
 import type { LyraResponsivePanel } from '../../lr-responsive-panel.js';
 
@@ -99,4 +100,122 @@ it('starts overlay focus management when opened while detached and then reinsert
   expect(el.open).to.equal(true);
   el.close();
   await waitUntil(() => !el.open);
+});
+
+describe('lr-responsive-panel overlay lifecycle', () => {
+  const frames = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+  for (const route of ['opened while detached', 'moved into a narrow container'] as const) {
+    it(`releases the overlay registration after closing a panel ${route}`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div>
+        <div class="wide" style="inline-size: 900px"></div><div class="narrow" style="inline-size: 300px"></div>
+      </div>`);
+      const wide = wrapper.querySelector<HTMLElement>('.wide')!;
+      const narrow = wrapper.querySelector<HTMLElement>('.narrow')!;
+      const el = document.createElement('lr-responsive-panel') as LyraResponsivePanel;
+      el.label = 'Reports';
+      el.innerHTML = '<button>Report action</button>';
+      if (route === 'opened while detached') {
+        el.mode = 'overlay';
+        wide.append(el);
+        await el.updateComplete;
+        el.remove();
+        el.open = true;
+        wide.append(el);
+      } else {
+        el.open = true;
+        wide.append(el);
+        await el.updateComplete;
+        expect(el.effectiveMode).to.equal('inline');
+        narrow.append(el);
+      }
+      await waitUntil(() => el.effectiveMode === 'overlay' && document.documentElement.style.overflow === 'hidden');
+      el.close();
+      await el.updateComplete;
+      await frames();
+      expect([el.open, document.documentElement.style.overflow, wide.inert || narrow.inert]).to.deep.equal([false, '', false]);
+    });
+  }
+
+  it('keeps a server-rendered panel on the server presentation for its hydrating first render', async () => {
+    const container = await fixture<HTMLDivElement & { setHTMLUnsafe(value: string): void }>(html`<div style="inline-size: 320px"></div>`);
+    container.setHTMLUnsafe('<lr-responsive-panel label="Filters"><template shadowrootmode="open"></template>Body</lr-responsive-panel>');
+    const el = container.firstElementChild as LyraResponsivePanel;
+    await el.updateComplete;
+    const first = el.effectiveMode;
+    await waitUntil(() => el.effectiveMode === 'overlay', 'the browser allocation applies after hydration');
+    expect(first).to.equal('inline');
+  });
+
+  it('names the dialog from a heading nested in a slotted header wrapper', async () => {
+    const el = await fixture<LyraResponsivePanel>(html`<lr-responsive-panel mode="overlay" open
+      ><div slot="header"><h2>Settings</h2><button>Close</button></div>Body</lr-responsive-panel
+    >`);
+    const owner = (): HTMLElement =>
+      el.shadowRoot!.querySelector<HTMLElement>('[part="panel"][role="dialog"], [data-native-modal-carrier]')!;
+    await el.updateComplete;
+    expect(owner().getAttribute('aria-label')).to.equal('Settings');
+  });
+
+  it('pads only the viewport edges each overlay shape touches and outlines partial sheets under forced colors', async () => {
+    const el = await fixture<LyraResponsivePanel>(html`<lr-responsive-panel mode="overlay" open label="Sheet"
+      style="--lr-safe-area-top: 11px; --lr-safe-area-bottom: 12px; --lr-safe-area-inline-start: 13px; --lr-safe-area-inline-end: 14px"
+      >Body</lr-responsive-panel>`);
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+    const padding = (): string => {
+      const style = getComputedStyle(panel);
+      return [style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight].join(' ');
+    };
+    const edges: Record<string, string> = {};
+    for (const shape of ['fullscreen', 'bottom-sheet', 'start', 'end'] as const) {
+      el.shape = shape;
+      await el.updateComplete;
+      edges[shape] = padding();
+    }
+    expect(edges).to.deep.equal({
+      fullscreen: '11px 12px 13px 14px',
+      'bottom-sheet': '0px 12px 13px 14px',
+      start: '11px 12px 13px 0px',
+      end: '11px 12px 0px 14px',
+    });
+    await setForcedColors('active');
+    try {
+      expect(matchMedia('(forced-colors: active)').matches).to.equal(true);
+      const borders: Record<string, string> = {};
+      for (const shape of ['fullscreen', 'bottom-sheet', 'start', 'end'] as const) {
+        el.shape = shape;
+        await el.updateComplete;
+        const style = getComputedStyle(panel);
+        borders[shape] = [style.borderTopStyle, style.borderRightStyle, style.borderBottomStyle, style.borderLeftStyle].join(' ');
+      }
+      expect(borders).to.deep.equal({
+        fullscreen: 'none none none none',
+        'bottom-sheet': 'solid none none none',
+        start: 'none solid none none',
+        end: 'none none none solid',
+      });
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+});
+
+it('re-resolves its native modal surface when an open overlay leaves a native modal dialog', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><dialog><lr-responsive-panel mode="overlay" label="Tools"
+    ><button>Apply</button></lr-responsive-panel></dialog></div>`);
+  const native = wrapper.querySelector('dialog')!;
+  const el = wrapper.querySelector<LyraResponsivePanel>('lr-responsive-panel')!;
+  try {
+    native.showModal();
+    el.open = true;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-native-modal-carrier]') === null).to.equal(true);
+    wrapper.append(el);
+    await el.updateComplete;
+    await waitUntil(() => el.shadowRoot!.querySelector('[data-native-modal-carrier]') !== null,
+      'outside the modal dialog the panel needs its own native modal surface', { timeout: 500 });
+  } finally {
+    el.open = false;
+    native.close();
+  }
 });

@@ -3,6 +3,7 @@ import type { PropertyValues } from 'lit';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -163,8 +164,9 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
 
   /** The group's own accessible name (`role="group"`'s `aria-label`). A host-level `aria-label`
    *  wins if both are set. Unset (the default) renders no `aria-label` at all — a screen reader
-   *  announces "group" with no name, then reads each avatar's own accessible name in turn. */
-  @property() label = '';
+   *  announces "group" with no name, then reads each avatar's own accessible name in turn. A blank
+   *  or whitespace-only value is the same as unset, and removing the attribute restores `''`. */
+  @property({ useDefault: true }) label = '';
 
   @state() private eligibleAvatarCount = 0;
   @state() private overflowHiddenAvatars: readonly LyraAvatar[] = Object.freeze(
@@ -226,12 +228,8 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.hasUpdated) return;
-    const slot = this.renderRoot.querySelector('slot');
-    if (slot?.localName === 'slot') {
-      this.reconcileAvatars(
-        (slot as HTMLSlotElement).assignedElements({ flatten: true })
-      );
-    }
+    const slot = this.avatarsSlot;
+    if (slot) this.reconcileAvatars(slot.assignedElements({ flatten: true }));
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -252,12 +250,8 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
     this.disconnectAvatarObserver();
     // Before the first render there is no slot yet; its first slotchange reconciles the avatars.
     if (!this.isConnected || !this.hasUpdated) return;
-    const slot = this.renderRoot.querySelector('slot');
-    if (slot?.localName === 'slot') {
-      this.reconcileAvatars(
-        (slot as HTMLSlotElement).assignedElements({ flatten: true })
-      );
-    }
+    const slot = this.avatarsSlot;
+    if (slot) this.reconcileAvatars(slot.assignedElements({ flatten: true }));
   }
 
   private get hasOverflow(): boolean {
@@ -507,10 +501,11 @@ export class LyraAvatarGroup extends LyraElement<LyraAvatarGroupEventMap> {
     // position", so the margin override is computed here instead of in CSS.
     const badgeIsFirstVisible =
       overflowing && hiddenCount === this.eligibleAvatarCount;
-    const accessibleLabel = hostAriaLabel(this) ?? (this.label || nothing);
-    const localizedHiddenCount = getNumberFormat(this.effectiveLocale).format(
-      hiddenCount
-    );
+    const accessibleLabel = hostAriaLabel(this) ?? normalizeLabel(this.label) ?? nothing;
+    // Formatted only while the badge renders it.
+    const localizedHiddenCount = overflowing
+      ? getNumberFormat(this.effectiveLocale).format(hiddenCount)
+      : '';
     // The visible "+N" leads the accessible name so speech users can say what they see.
     const collapsedText = overflowing
       ? this.localize('showMoreCollapsed', undefined, { count: localizedHiddenCount })

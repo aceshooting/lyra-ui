@@ -8,7 +8,6 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { cancelDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
@@ -32,6 +31,8 @@ import { LYRA_DEFAULT_responsivePanel } from '../../../internal/default-strings/
 export { resolveResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
 const DEFAULT_OVERLAY_BREAKPOINT = '768px';
+/** `DEFAULT_OVERLAY_BREAKPOINT` in CSS pixels, for an `overlayBreakpoint` that does not resolve. */
+const DEFAULT_OVERLAY_BREAKPOINT_PX = 768;
 
 export type { LyraResponsivePanelMode, LyraResponsivePanelEffectiveMode } from './responsive-panel-mode.js';
 
@@ -111,7 +112,8 @@ export interface LyraResponsivePanelEventMap {
  * `accessibleLabel` pattern. Otherwise a non-blank `label` is used.
  * When both are empty, this falls back to the `header` slot's content -- a
  * heading element (`h1`–`h6` or `[role="heading"]`) among the slotted header
- * content wins if present, otherwise the header slot's full text content is
+ * content wins if present (a slotted header element itself, else the first
+ * heading inside one), otherwise the header slot's full text content is
  * used, mirroring lr-dialog's `detectHeading()`/`headingText` fallback (see
  * dialog.class.ts's module doc for why this uses `aria-label`, a copied string,
  * rather than `aria-labelledby`: the header content is light DOM while
@@ -248,6 +250,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   private readonly allocation = new AllocationObserverController(this, {
     onInlineSize: (size) => {
+      // Only `mode="auto"` follows the allocation; switching back to it re-measures on its own.
+      if (this.mode !== 'auto') return;
       if (!this.ownerDocument.defaultView?.ResizeObserver) this.measureAllocation();
       else this.queueOwnerMicrotask(() => this.applyMeasuredInlineSize(size), true);
     },
@@ -288,8 +292,12 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.isFirstUpdate = !this.hasUpdated;
+    // Light-DOM header content is invisible to a server render, so a hydrating first render keeps
+    // the server's name and reads the header right after it.
     if (this.isFirstUpdate) {
-      this.headingText = this.headerText(this.headerChildren()).text.trim() || undefined;
+      this.seedFirstRenderState(() => {
+        this.headingText = this.headerText(this.headerChildren()).text.trim() || undefined;
+      });
     }
     if (
       !this.isFirstUpdate &&
@@ -371,25 +379,23 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.measureAllocation();
-    // A reconnect (e.g. a drag-and-drop reparent keeping this same element
-    // instance) fires disconnectedCallback then connectedCallback
-    // synchronously with no update in between, so willUpdate never reruns to
-    // notice overlay chrome is still supposed to be active -- restore it.
-    const overlayOpen =
-      resolveResponsivePanelEffectiveMode(this.mode, this.belowBreakpoint) === 'overlay' &&
-      this.open;
-    if (this.hasUpdated && overlayOpen) {
-      if (this.overlayHandle?.isActive()) {
-        this.overlayHandle.resume();
-      } else {
-        this.activateOverlayChrome();
-      }
-      this.queueOwnerMicrotask(() => {
-        this.showOverlaySurface();
-        this.overlayHandle?.focusInitial();
-      });
-    }
+    // A server render has no allocation to measure, so a hydrating first render keeps its inline
+    // presentation and measures right after it.
+    if (this.hasUpdated) this.measureAllocation();
+    else this.seedFirstRenderState(() => this.measureAllocation());
+    // A reconnect (e.g. a drag-and-drop reparent keeping this same element instance) fires
+    // disconnectedCallback then connectedCallback synchronously with no update in between, so
+    // willUpdate never reruns to notice overlay chrome that is still engaged -- resume it and
+    // re-resolve the native modal surface for the new position. Chrome that is not engaged yet
+    // (opened while detached, or a move across the breakpoint) engages once, in the pending update.
+    this.modalSurface.reconnect({
+      isOpen: () =>
+        this.overlayChromeActive &&
+        this.open &&
+        resolveResponsivePanelEffectiveMode(this.mode, this.belowBreakpoint) === 'overlay',
+      overlay: () => this.overlayHandle,
+      activate: () => this.activateOverlayChrome(),
+    });
     if (this.hasUpdated) {
       this.queueOwnerMicrotask(() => {
         const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(
@@ -403,8 +409,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   override disconnectedCallback(): void {
     // Finish connection cleanup before overlay teardown can flush a queued reconnect.
     this.resetOwnerRealmWork();
-    cancelDeferredFocusReturn(this);
     super.disconnectedCallback();
+    // Also cancels any deferred focus return.
     this.modalSurface.disconnect();
     this.overlayHandle?.suspend();
   }
@@ -413,6 +419,8 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     super.adoptedCallback();
     this.allocation.refresh();
     this.resetOwnerRealmWork();
+    // The opener belongs to the previous document; never return focus across documents.
+    this.lastTrigger = undefined;
     // Connection in the new document owns measurement and observer setup.
   }
 
@@ -482,20 +490,19 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   /** Applies an authoritative allocation measurement. Kept separate from observer delivery for
    * deterministic tests and reconnect/adoption reconciliation. */
   private applyMeasuredInlineSize(inlineSize: number): void {
-    if (!Number.isFinite(inlineSize) || inlineSize < 0) return;
+    if (this.mode !== 'auto' || !Number.isFinite(inlineSize) || inlineSize < 0) return;
     const resolved = resolveCssLength(this.overlayBreakpoint, { host: this });
-    const fallback = resolveCssLength(DEFAULT_OVERLAY_BREAKPOINT, { host: this }) ?? 768;
     const breakpoint = Math.max(
       0,
-      resolved !== undefined && Number.isFinite(resolved) ? resolved : fallback
+      resolved !== undefined && Number.isFinite(resolved) ? resolved : DEFAULT_OVERLAY_BREAKPOINT_PX
     );
     this.belowBreakpoint = inlineSize <= breakpoint;
   }
 
   private onHeaderSlotChange = (e: Event): void => {
-    this.syncHeaderSlot(
-      (e.target as HTMLSlotElement).assignedElements({ flatten: true })
-    );
+    const slot = e.target as HTMLSlotElement;
+    // A slot change can arrive while hydration completes; the header is read right after it.
+    this.updateBrowserDerivedState(() => this.syncHeaderSlot(slot.assignedElements({ flatten: true })));
   };
 
   private syncHeaderSlot(assigned: Element[]): void {
@@ -522,8 +529,14 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     return Array.from(this.children).filter(el => el.getAttribute('slot') === 'header');
   }
 
+  /** A slotted heading names the panel, whether it is a header element itself or sits inside a
+   *  slotted wrapper beside other header content (a close button, say); otherwise the header's
+   *  whole text does. */
   private headerText(children: Element[]) {
-    const heading = children.find(el => el.matches(HEADING_SELECTOR));
+    const heading =
+      children.find(el => el.matches(HEADING_SELECTOR)) ??
+      children.map(el => el.querySelector(HEADING_SELECTOR)).find(found => found !== null) ??
+      undefined;
     return composedAccessibilityTextResult(heading ?? children, {
       skipRootAncestorValidation: true,
       requireRendered: false,
@@ -583,16 +596,21 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
     // The body is the scrollport between header and footer; text content has no tab stop of its own.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-      return [el && { el, name: this.accessibleLabel ?? (this.label || this.headingText || this.localize('responsivePanel')) }];
+      return [el && { el, name: this.accessibleName }];
     });
+  }
+
+  /** The overlay dialog's name, which also names the scrolling body: an explicitly empty host
+   *  `aria-label`/`accessibleLabel` opts out, otherwise the first nonblank of the host label,
+   *  `label`, the header text and the localized default. */
+  private get accessibleName(): string {
+    if (this.accessibleLabel === '' || hostAriaLabel(this) === '') return '';
+    return resolveAccessibleName(this, this.label, this.headingText, this.localize('responsivePanel')) ?? '';
   }
 
   override render(): TemplateResult {
     const overlay = this.effectiveMode === 'overlay';
-    const accessibleName =
-      this.accessibleLabel === '' || hostAriaLabel(this) === ''
-        ? ''
-        : resolveAccessibleName(this, this.label, this.headingText, this.localize('responsivePanel'));
+    const accessibleName = this.accessibleName;
     return this.nativeModal.render(html`
       <div part="base" class=${overlay ? 'overlay' : 'inline'}>
         ${overlay

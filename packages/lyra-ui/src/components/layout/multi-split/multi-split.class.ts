@@ -35,7 +35,8 @@ import { acquireAriaOwnership, type AriaOwnershipLease } from '../../../internal
 import { nextId } from '../../../internal/a11y.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { finiteRange } from '../../../internal/numbers.js';
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate, separatorDelta } from '../../../internal/separator-drag.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -175,16 +176,18 @@ function percentBound(
   return validBound(percent) ? percent : fallback;
 }
 
-/** A single bound replaces the shared floor. Mixed units keep their stricter value on resize. */
-function cssBound(pixels: number | undefined, percent: number | undefined, minimumFloor?: number): string {
+/** A single bound replaces the shared floor. Mixed units keep their stricter value on resize,
+ *  exactly as `percentBound()` resolves them for the drag and ARIA bounds, so the rendered basis
+ *  and the interactive range never disagree. */
+function cssBound(pixels: number | undefined, percent: number | undefined, side: 'min' | 'max'): string {
   if (!validBound(pixels)) {
     if (validBound(percent)) return `${percent}%`;
-    return `${minimumFloor === undefined ? NO_MAX_PX : NO_MIN_PX}px`;
+    return `${side === 'min' ? NO_MIN_PX : NO_MAX_PX}px`;
   }
   if (!validBound(percent)) return `${pixels}px`;
-  return minimumFloor === undefined
-    ? `min(${pixels}px, ${percent}%)`
-    : `max(${minimumFloor}%, ${pixels}px, ${percent}%)`;
+  return side === 'min'
+    ? `max(${pixels}px, ${percent}%)`
+    : `min(${pixels}px, ${percent}%)`;
 }
 
 /** Which pane (if any) participates in responsive collapse (see `collapse`). */
@@ -399,6 +402,10 @@ export interface LyraMultiSplitEventMap {
  * @cssprop [--lr-multi-split-collapsed-panel-size=var(--lr-size-2-5rem)] - The rail a per-panel
  *   collapsed panel (`collapsedPanels`) clamps to along the resize axis: its inline size in a
  *   horizontal split, its block size in a vertical one. Set it on the split or an ancestor.
+ * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-highest)] - Shared modal surface
+ *   family fill of the open `'floating'` drawer, shared with the other modal drawers.
+ * @cssprop [--lr-overlay-shadow-modal=var(--lr-shadow-l)] - Shared modal elevation of the open
+ *   `'floating'` drawer.
  * @cssprop [--lr-multi-split-floating-panel-inset=0] - The `'floating'` drawer's distance from
  *   `[part="base"]`'s edges, applied to both block insets and to whichever logical inline edge
  *   `collapse` anchors the drawer to. Unset, the drawer stays flush with the container exactly as
@@ -508,8 +515,9 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   @property({ reflect: true, attribute: 'narrow-orientation', converter: NARROW_ORIENTATION })
   narrowOrientation: LyraOrientation = 'vertical';
   /** When set, this instance's panel sizes are persisted to `localStorage`, keyed by this value
-   *  plus each panel's identity (`panel-id`, falling back to DOM order), and restored on the next
-   *  mount. Initialization-time precedence, highest first: an already-valid `sizes` binding (an
+   *  plus each panel's identity (`panel-id`), and restored on the next mount. A missing, blank,
+   *  whitespace-unstable or duplicate `panel-id` fails persistence closed rather than falling back
+   *  to DOM order. Initialization-time precedence, highest first: an already-valid `sizes` binding (an
    *  explicit authored layout for THIS mount always wins and is never silently replaced), then a
    *  valid persisted layout, then `defaultSizes`, then equal distribution. Restoring persisted
    *  state never fires an event -- read `sizes` after the component's first update to observe it. */
@@ -747,7 +755,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (!allocation || !reservation || !frame) return;
     if (!this.nativeModalView) {
       this.nativeModalView = this.ownerDocument.defaultView ?? undefined;
-      this.nativeModalView?.addEventListener('scroll', this.syncNativeModalGeometry, true);
+      this.nativeModalView?.addEventListener('scroll', this.syncNativeModalGeometry, { capture: true, passive: true });
       this.nativeModalView?.addEventListener('resize', this.syncNativeModalGeometry);
       const Observer = this.nativeModalView?.ResizeObserver;
       if (Observer) {
@@ -776,12 +784,19 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
       reservation.style.blockSize = `${this.openingBlockSize}px`;
       reservation.hidden = false;
     }
+    // Runs on every captured scroll, so the declarations are written directly rather than
+    // through a per-event object.
     const rect = allocation.getBoundingClientRect();
-    for (const [property, value] of Object.entries({
-      position: 'fixed', top: `${rect.top}px`, left: `${rect.left}px`, right: 'auto', bottom: 'auto',
-      width: `${rect.width}px`, height: `${rect.height}px`, padding: '0', 'box-sizing': 'border-box',
-      'max-inline-size': 'none',
-    })) set(property, value);
+    set('position', 'fixed');
+    set('top', `${rect.top}px`);
+    set('left', `${rect.left}px`);
+    set('right', 'auto');
+    set('bottom', 'auto');
+    set('width', `${rect.width}px`);
+    set('height', `${rect.height}px`);
+    set('padding', '0');
+    set('box-sizing', 'border-box');
+    set('max-inline-size', 'none');
   };
 
   private triggerAria?: AriaOwnershipLease;
@@ -826,12 +841,15 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   private measuredInlineSize = Number.POSITIVE_INFINITY;
   private _effectiveOrientation: LyraOrientation = 'horizontal';
   @query('[part="base"]') private baseEl?: HTMLElement;
-  private collapseResizeObserver?: ResizeObserver;
+  // Owner-realm observers: delivery after a reset, a disconnect or an adoption is dropped by the
+  // shared generation/document/connection guards.
+  private readonly collapseResizeObserver = new OwnedResizeObserver(this, (entries) =>
+    this.onCollapseResize(entries));
   private collapseObservedElement?: HTMLElement;
   private collapseObserverOwnerDocument?: Document;
-  private collapseObserverGeneration = 0;
-  private gutterResizeObserver?: ResizeObserver;
-  private gutterObserverFrame?: number;
+  private readonly gutterResizeObserver = new OwnedResizeObserver(this, (entries) =>
+    this.onGutterResize(entries));
+  private readonly gutterObserverFrame = new OwnedFrame(this);
   private gutterObserverDocument?: Document;
   private gutterObservedDividers: HTMLElement[] = [];
   private readonly gutterExtents = new Map<Element, number>();
@@ -874,6 +892,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     // reconnect handling for its mobile overlay.
     if (this.hasUpdated && this.overlayActive) {
       if (this.overlayHandle?.isActive()) {
+        this.applyFloatingDialogSemantics();
         this.overlayHandle.resume();
       } else {
         this.activateFloatingOverlay();
@@ -902,6 +921,9 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     this.resetCollapseObserver();
     this.resetGutterObserver();
     this.overlayHandle?.suspend();
+    // Like the other projected panel state, the drawer's dialog semantics belong to a connected
+    // split only; reconnecting while open applies them again.
+    this.releaseFloatingDialogSemantics();
     cancelDeferredFocusReturn(this);
     this.releaseExternalTriggerA11y();
     this.releaseOwnedPanels();
@@ -949,25 +971,6 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         this.panelConstraints.length
       );
     }
-    if (!this.initializedSizes) {
-      this.initializeSizes();
-      this.initializedSizes = true;
-    } else if (changed.has('sizes')) {
-      const previous = changed.get('sizes');
-      if (this.sizesReconciledForMembership) {
-        this.sizesReconciledForMembership = false;
-      } else if (!this.validLiveSizes(this.sizes) && !this.acceptFoldedSizes(previous)) {
-        if (Array.isArray(previous) && this.validLiveSizes(previous)) {
-          this.sizes = [...previous];
-        } else {
-          this.sizes = [];
-          this.ensureSizes();
-        }
-      }
-    } else if (this.sizes.length === 0) {
-      this.ensureSizes();
-    }
-    this.syncCollapsedLayout();
     if (
       changed.has('orientationBreakpoint') ||
       changed.has('orientationBreakpointBasis')
@@ -1002,6 +1005,27 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         this.hasUpdated && this.orientationBreakpointBasis === 'viewport'
       );
     }
+    // Sizes resolve after the effective axis above: initialization measures the container along
+    // the axis the first paint will use, and validation reads each panel's own resolved floor.
+    if (!this.initializedSizes) {
+      this.initializeSizes();
+      this.initializedSizes = true;
+    } else if (changed.has('sizes')) {
+      const previous = changed.get('sizes');
+      if (this.sizesReconciledForMembership) {
+        this.sizesReconciledForMembership = false;
+      } else if (!this.validLiveSizes(this.sizes) && !this.acceptFoldedSizes(previous)) {
+        if (Array.isArray(previous) && this.validLiveSizes(previous)) {
+          this.sizes = [...previous];
+        } else {
+          this.sizes = [];
+          this.ensureSizes();
+        }
+      }
+    } else if (this.sizes.length === 0) {
+      this.ensureSizes();
+    }
+    this.syncCollapsedLayout();
     const collapseInputsChanged =
       changed.has('collapse') ||
       changed.has('railBreakpoint') ||
@@ -1065,6 +1089,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         }
       }
     }
+    const floatingPanel = this.floatingPanelEl;
+    if (this.overlayActive && this.isConnected && floatingPanel && floatingPanel !== this.floatingDialogPanel) {
+      this.retargetFloatingOverlay();
+    }
     this.renderConstraintBounds = this.resolveConstraintBounds(this.getContainerSize()).bounds;
   }
 
@@ -1073,15 +1101,20 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    * real states — never `'auto'` — and always `'wide'` while collapse is
    * disabled or fewer than two panels exist. Otherwise it reflects either the
    * live measured width or, once forced, whatever was last assigned. See the
-   * class doc for the full force/auto contract.
+   * class doc for the full force/auto contract. Removing the `collapse-state`
+   * attribute, or assigning anything other than `'wide'`/`'rail'`/`'floating'`,
+   * behaves like `'auto'`.
    */
   get collapseState(): LyraMultiSplitCollapseState {
     return this.effectiveCollapseStateFor(this.collapse);
   }
   set collapseState(next: LyraMultiSplitCollapseStateInput) {
-    if (next === 'auto') {
+    if (next !== 'wide' && next !== 'rail' && next !== 'floating') {
+      // `'auto'`, a removed attribute (`null`) and any unknown value all resume automatic
+      // tracking; none of them may become a pinned state of their own.
       this.releaseCollapsePin();
-      this.updateCollapseState(this.currentMeasuredWidth());
+      this.updateCollapseState(this.pinMeasurementWidth());
+      if (next !== 'auto') this.requestUpdate('collapseState', next);
       return;
     }
     this._forced = true;
@@ -1286,10 +1319,11 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
       const bound = bounds[index] ?? { min: floor, max: Infinity };
       const remembered = this.expandedSizes.get(id) ?? 100 / ids.length;
       this.expandedSizes.delete(id);
-      const wanted = Math.min(Math.max(remembered, bound.min, floor), bound.max);
+      // Each panel's resolved minimum: the shared floor, or a panel's own lower constraint.
+      const wanted = Math.min(Math.max(remembered, bound.min), bound.max);
       const donors = openIndexes().filter((open) => open !== index);
       const slack = donors.map((donor) =>
-        Math.max(0, next[donor]! - Math.max(bounds[donor]?.min ?? floor, floor))
+        Math.max(0, next[donor]! - (bounds[donor]?.min ?? floor))
       );
       const slackTotal = slack.reduce((total, value) => total + value, 0);
       const taken = Math.min(wanted, slackTotal);
@@ -1343,8 +1377,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
    *  nearest open panel after it, skipping per-panel collapsed panels and an active responsive
    *  pane. `null` when one side has no open panel. Without folded panels this is always the
    *  adjacent pair. */
-  private dividerPair(index: number): [number, number] | null {
-    const collapsed = this.collapsedIndexes();
+  private dividerPair(
+    index: number,
+    collapsed: ReadonlySet<number> = this.collapsedIndexes()
+  ): [number, number] | null {
     if (collapsed.size === 0) return [index, index + 1];
     const held = this.collapseActive ? this.collapsingIndex : -1;
     const closed = (panel: number): boolean => collapsed.has(panel) || panel === held;
@@ -1732,10 +1768,29 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     return this.validPanelSizes(value, collapsed, this.normalizedDefaultMin());
   }
 
+  /** A panel whose own feasible `panelConstraints` minimum sits below `floor` may rest at that
+   *  minimum: the drag and keyboard bounds already reach it, so a layout they produced (and
+   *  persisted) must also survive a controlled `sizes` binding and a later restore. */
   private validPanelSizes(value: readonly number[], collapsed: ReadonlySet<number>, floor: number): boolean {
-    return Array.isArray(value) && value.length === this.panelCount &&
-      value.every((size, index) => collapsed.has(index) ? size === 0 : Number.isFinite(size) && size >= floor) &&
+    if (!Array.isArray(value) || value.length !== this.panelCount) return false;
+    const resolution = this.panelConstraints.length > 0
+      ? this.resolveConstraintBounds(this.sizingContainerSize(), collapsed)
+      : undefined;
+    const bounds = resolution?.usePanelConstraints ? resolution.bounds : undefined;
+    return value.every((size, index) => collapsed.has(index)
+      ? size === 0
+      : Number.isFinite(size) && size >= Math.min(floor, bounds?.[index]?.min ?? floor)) &&
       Math.abs(value.reduce((sum, size) => sum + size, 0) - 100) < 0.01;
+  }
+
+  /** The resize-axis extent sizes are resolved and validated against: the live `[part="base"]`
+   *  once rendered, else the host's own box along the effective axis (`[part="base"]` fills the
+   *  host, and initialization runs before the first render creates it). */
+  private sizingContainerSize(): number {
+    const live = this.getContainerSize();
+    if (live > 0 || this.baseEl || !this.isConnected) return live;
+    const rect = this.getBoundingClientRect();
+    return this.effectiveOrientation === 'vertical' ? rect.height : rect.width;
   }
 
   /** Resolves `defaultSizes` to a percent-space array for `initializeSizes()`, or `null` when it is
@@ -1753,12 +1808,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
       const numbers = this.defaultSizes as number[];
       return this.validInitialSizes(numbers) ? [...numbers] : null;
     }
-    // At least one CSS length string. `currentMeasuredWidth()` (baseEl) is 0 before the first render,
-    // which is when `initializeSizes()` runs from `willUpdate()`; fall back to the host's own box --
-    // [part="base"] is `inline-size: 100%` of the host, so they are equal (the same stand-in
-    // responsive first render uses to seed `measuredInlineSize`).
-    const containerSize =
-      this.currentMeasuredWidth() || this.getBoundingClientRect().width;
+    // At least one CSS length string, resolved along the effective resize axis (`willUpdate()`
+    // settles that axis before initializing sizes). Before the first render there is no
+    // [part="base"] yet, so the host's own box stands in for it.
+    const containerSize = this.sizingContainerSize();
     if (!(containerSize > 0)) return null;
     const resolvedPx: number[] = [];
     for (const entry of this.defaultSizes) {
@@ -1966,7 +2019,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     this.panelCount = next.length;
     if (this.collapsingIndex !== -1 && !this._forced) {
       this._collapseState = this.collapseBreakpoints.classify(
-        this.currentMeasuredWidth()
+        this.pinMeasurementWidth()
       );
     }
     this.applyEffectiveCollapseTransition(
@@ -2010,12 +2063,8 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   }
 
   private resetGutterObserver(): void {
-    if (this.gutterObserverFrame !== undefined) {
-      this.gutterObserverDocument?.defaultView?.cancelAnimationFrame(this.gutterObserverFrame);
-      this.gutterObserverFrame = undefined;
-    }
-    this.gutterResizeObserver?.disconnect();
-    this.gutterResizeObserver = undefined;
+    this.gutterObserverFrame.cancel();
+    this.gutterResizeObserver.clear();
     this.gutterObserverDocument = undefined;
     this.gutterObservedDividers = [];
     this.gutterExtents.clear();
@@ -2057,7 +2106,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const ownerDocument = this.ownerDocument;
     const dividers = [...base.querySelectorAll<HTMLElement>('[part="divider"]')];
     if (
-      this.gutterResizeObserver &&
+      (this.gutterResizeObserver.active || this.gutterObserverFrame.pending) &&
       this.gutterObserverDocument === ownerDocument &&
       this.gutterOrientation === this.effectiveOrientation &&
       dividers.length === this.gutterObservedDividers.length &&
@@ -2069,34 +2118,22 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     this.gutterObserverDocument = ownerDocument;
     this.gutterObservedContainerSize = this.getContainerSize();
     this.updateGutterBudget();
-    const ownerWindow = ownerDocument.defaultView;
-    const ResizeObserverConstructor = ownerWindow?.ResizeObserver;
-    if (!ownerWindow || !ResizeObserverConstructor) return;
-    const observer = new ResizeObserverConstructor(entries => {
-      if (this.gutterResizeObserver !== observer || !this.isConnected || this.ownerDocument !== ownerDocument) return;
-      this.updateGutterBudget(entries.map(entry => entry.target));
-      const size = this.getContainerSize();
-      if (size !== this.gutterObservedContainerSize) {
-        this.gutterObservedContainerSize = size;
-        this.requestUpdate();
-      }
-    });
-    this.gutterResizeObserver = observer;
     // A responsive transition may create this observer during another observer's delivery.
     // Start its subscriptions on the next frame so the shared base can receive its first entry.
-    const frame = ownerWindow.requestAnimationFrame(() => {
-      if (
-        this.gutterObserverFrame !== frame ||
-        this.gutterResizeObserver !== observer ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument ||
-        this.baseEl !== base
-      ) return;
-      this.gutterObserverFrame = undefined;
-      observer.observe(base, { box: 'border-box' });
-      for (const divider of dividers) observer.observe(divider, { box: 'border-box' });
+    this.gutterObserverFrame.schedule(() => {
+      if (this.baseEl !== base) return;
+      this.gutterResizeObserver.observe(base, { box: 'border-box' });
+      for (const divider of dividers) this.gutterResizeObserver.observe(divider, { box: 'border-box' });
     });
-    this.gutterObserverFrame = frame;
+  }
+
+  private onGutterResize(entries: readonly ResizeObserverEntry[]): void {
+    this.updateGutterBudget(entries.map(entry => entry.target));
+    const size = this.getContainerSize();
+    if (size !== this.gutterObservedContainerSize) {
+      this.gutterObservedContainerSize = size;
+      this.requestUpdate();
+    }
   }
 
   /** The physical panel index `collapse: 'start' | 'end'` resolves to, or
@@ -2128,13 +2165,16 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   /** Dragging/keyboard-resizing is disabled on the one divider immediately
    *  adjacent to the currently-collapsed pane (its other side has nothing
    *  meaningful to resize against while the pane is rail/floating-width). */
-  private isDividerDisabled(index: number): boolean {
+  private isDividerDisabled(
+    index: number,
+    pair?: [number, number] | null
+  ): boolean {
     if (this.disabled) return true;
     if (this.collapseActive) {
       const adjacent = this.collapsingIndex === 0 ? 0 : this.panelCount - 2;
       if (index === adjacent) return true;
     }
-    return this.dividerPair(index) === null;
+    return (pair === undefined ? this.dividerPair(index) : pair) === null;
   }
 
   /** Classifies the current width into the collapsing pane's responsive state and, only on an
@@ -2173,7 +2213,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     if (!this.isConnected || !observedElement) return;
     const ownerDocument = this.ownerDocument;
     if (
-      this.collapseResizeObserver &&
+      this.collapseResizeObserver.active &&
       this.collapseObservedElement === observedElement &&
       this.collapseObserverOwnerDocument === ownerDocument
     ) {
@@ -2181,37 +2221,25 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     }
 
     this.resetCollapseObserver();
-    const ResizeObserverConstructor = ownerDocument.defaultView?.ResizeObserver;
-    if (!ResizeObserverConstructor) return;
-    const generation = this.collapseObserverGeneration;
-    const observer = new ResizeObserverConstructor((entries) => {
-      if (
-        this.collapseResizeObserver !== observer ||
-        this.collapseObserverGeneration !== generation ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument ||
-        this.baseEl !== observedElement
-      ) {
-        return;
-      }
-      const box = entries[0]?.contentBoxSize?.[0];
-      const width = box
-        ? box.inlineSize
-        : observedElement.getBoundingClientRect().width;
-      this.measuredInlineSize = width;
-      this.updateCollapseState(width);
-      this.updateEffectiveOrientation(width, true);
-    });
-    this.collapseResizeObserver = observer;
     this.collapseObservedElement = observedElement;
     this.collapseObserverOwnerDocument = ownerDocument;
-    observer.observe(observedElement);
+    this.collapseResizeObserver.observe(observedElement);
+  }
+
+  private onCollapseResize(entries: readonly ResizeObserverEntry[]): void {
+    const observedElement = this.collapseObservedElement;
+    if (!observedElement || this.baseEl !== observedElement) return;
+    const box = entries[0]?.contentBoxSize?.[0];
+    const width = box
+      ? box.inlineSize
+      : observedElement.getBoundingClientRect().width;
+    this.measuredInlineSize = width;
+    this.updateCollapseState(width);
+    this.updateEffectiveOrientation(width, true);
   }
 
   private resetCollapseObserver(): void {
-    this.collapseObserverGeneration += 1;
-    this.collapseResizeObserver?.disconnect();
-    this.collapseResizeObserver = undefined;
+    this.collapseResizeObserver.clear();
     this.collapseObservedElement = undefined;
     this.collapseObserverOwnerDocument = undefined;
   }
@@ -2433,23 +2461,42 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     this.overlayOpener = isHtmlElement(opener) ? opener : null;
     const trigger = this.resolveExternalTrigger();
     this.overlayReturnTarget = trigger ?? this.overlayOpener;
-    // The 'floating' drawer is a genuine modal surface -- focus-trapped, backdropped, and making
-    // sibling panes inert (see the class doc) -- but its target is the consumer's own slotted
-    // light-DOM panel (see `floatingPanelEl`'s doc comment), so nothing here renders a `role` for
-    // it on its behalf the way `<lr-app-rail>`'s shadow-DOM `[part="panel"]` can. Apply/restore it
-    // directly on that element instead, mirroring `applyOwnedPanelAttribute`'s existing
-    // apply-then-restore shape for other panel attributes this component owns transiently.
+    this.applyFloatingDialogSemantics();
+    this.overlayHandle = this.createFloatingOverlayHandle(trigger ?? undefined);
+  }
+
+  /** The 'floating' drawer is a genuine modal surface -- focus-trapped, backdropped, and making
+   *  sibling panes inert (see the class doc) -- but its target is the consumer's own slotted
+   *  light-DOM panel (see `floatingPanelEl`'s doc comment), so nothing here renders a `role` for
+   *  it on its behalf the way `<lr-app-rail>`'s shadow-DOM `[part="panel"]` can. Apply/restore it
+   *  directly on that element instead, mirroring `applyOwnedPanelAttribute`'s existing
+   *  apply-then-restore shape for other panel attributes this component owns transiently. */
+  private applyFloatingDialogSemantics(): void {
     const panel = this.floatingPanelEl;
-    if (panel) {
-      this.floatingDialogPanel = panel;
-      this.floatingDialogPreviousRole = panel.getAttribute('role');
-      this.floatingDialogPreviousAriaModal = panel.getAttribute('aria-modal');
-      if (!this.nativeModal.requested) {
-        panel.setAttribute('role', 'dialog');
-        panel.setAttribute('aria-modal', 'true');
-      }
+    if (panel === this.floatingDialogPanel) return;
+    this.releaseFloatingDialogSemantics();
+    if (!panel) return;
+    this.floatingDialogPanel = panel;
+    this.floatingDialogPreviousRole = panel.getAttribute('role');
+    this.floatingDialogPreviousAriaModal = panel.getAttribute('aria-modal');
+    if (!this.nativeModal.requested) {
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-modal', 'true');
     }
-    this.overlayHandle = activateOverlay({
+  }
+
+  private releaseFloatingDialogSemantics(): void {
+    const panel = this.floatingDialogPanel;
+    this.floatingDialogPanel = null;
+    if (!panel) return;
+    if (this.floatingDialogPreviousRole === null) panel.removeAttribute('role');
+    else panel.setAttribute('role', this.floatingDialogPreviousRole);
+    if (this.floatingDialogPreviousAriaModal === null) panel.removeAttribute('aria-modal');
+    else panel.setAttribute('aria-modal', this.floatingDialogPreviousAriaModal);
+  }
+
+  private createFloatingOverlayHandle(restoreFocusTo: HTMLElement | undefined): OverlayHandle {
+    return activateOverlay({
       host: this,
       panel: () => this.floatingPanelEl,
       modalRoot: () => this.floatingPanelEl,
@@ -2457,7 +2504,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         const root = this.nativeModal.helperMount;
         return root ? [root] : [];
       },
-      restoreFocusTo: trigger ?? undefined,
+      restoreFocusTo,
       onEscape: () => this.setOpen(false),
       onBackdrop: () => this.setOpen(false),
       lockScroll: true,
@@ -2477,22 +2524,27 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     });
   }
 
+  /** The floating pane can change identity while the drawer stays open: `collapse` switches
+   *  edges, or the pane is replaced or removed. Re-register the overlay so dialog semantics, the
+   *  modal root that keeps siblings inert, and initial focus all follow the pane that floats now,
+   *  while focus return keeps the original opener. */
+  private retargetFloatingOverlay(): void {
+    this.overlayHandle?.deactivate({ restoreFocus: false });
+    this.applyFloatingDialogSemantics();
+    this.overlayHandle = this.createFloatingOverlayHandle(this.overlayReturnTarget ?? undefined);
+    this.justOpened = true;
+  }
+
   private deactivateFloatingOverlay(): void {
     this.modalSurface.hide();
     this.stopNativeModalGeometry();
     this.nativeModal.prepare(false);
     const trigger = this.resolveExternalTrigger();
-    // The deferred return reads the panel during deactivation, so it is released afterwards.
-    const panel = this.floatingDialogPanel;
     if (trigger) this.overlayHandle?.updateRestoreFocusTo(trigger);
     this.overlayHandle?.deactivate();
     this.overlayHandle = undefined;
-    this.floatingDialogPanel = null;
-    if (!panel) return;
-    if (this.floatingDialogPreviousRole === null) panel.removeAttribute('role');
-    else panel.setAttribute('role', this.floatingDialogPreviousRole);
-    if (this.floatingDialogPreviousAriaModal === null) panel.removeAttribute('aria-modal');
-    else panel.setAttribute('aria-modal', this.floatingDialogPreviousAriaModal);
+    // The deferred return reads the panel during deactivation, so it is released afterwards.
+    this.releaseFloatingDialogSemantics();
   }
 
   private onBackdropClick = (): void => {
@@ -2638,7 +2690,11 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     }
   };
 
-  private dividerName(index: number): string {
+  private dividerName(
+    index: number,
+    pair: [number, number] | null = this.dividerPair(index),
+    formatter: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)
+  ): string {
     let label: unknown;
     try {
       label = this.dividerLabel?.(index, this.panelCount);
@@ -2647,10 +2703,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     }
     if (typeof label === 'string' && label.trim()) return label;
     // Beside a folded panel the divider resizes the nearest open panels, so it names those.
-    const [leading, trailing] = this.dividerPair(index) ?? [index, index + 1];
+    const [leading, trailing] = pair ?? [index, index + 1];
     return this.localize('resizeDivider', undefined, {
-      a: getNumberFormat(this.effectiveLocale).format(leading + 1),
-      b: getNumberFormat(this.effectiveLocale).format(trailing + 1),
+      a: formatter.format(leading + 1),
+      b: formatter.format(trailing + 1),
     });
   }
 
@@ -2658,9 +2714,10 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     index: number,
     bounds: ConstraintResolution['bounds'] = this.resolveConstraintBounds(
       this.getContainerSize()
-    ).bounds
+    ).bounds,
+    pair: [number, number] | null = this.dividerPair(index)
   ): { min: number; max: number } {
-    const [leadingIndex, trailingIndex] = this.dividerPair(index) ?? [index, index + 1];
+    const [leadingIndex, trailingIndex] = pair ?? [index, index + 1];
     const pairTotal = (this.sizes[leadingIndex] ?? 0) + (this.sizes[trailingIndex] ?? 0);
     const leading = bounds[leadingIndex]!;
     const trailing = bounds[trailingIndex]!;
@@ -2941,8 +2998,8 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         // released by a collapsed pane or take the space freed by another panel's maximum.
         let flex: string;
         if (this.hasClampConstraint(constraint)) {
-          const minimum = cssBound(constraint?.minPx, constraint?.minPercent, this.safeMin);
-          const maximum = cssBound(constraint?.maxPx, constraint?.maxPercent);
+          const minimum = cssBound(constraint?.minPx, constraint?.minPercent, 'min');
+          const maximum = cssBound(constraint?.maxPx, constraint?.maxPercent, 'max');
           flex = `0 1 clamp(${minimum}, ${percent}%, ${maximum})`;
         } else if (collapsingIndex !== -1 && i !== collapsingIndex) {
           flex = `${percent} 1 0%`;
@@ -2982,29 +3039,33 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
   override render(): TemplateResult {
     const dividers: TemplateResult[] = [];
     const bounds = this.renderConstraintBounds;
+    // Resolved once per render rather than once per divider attribute.
+    const collapsed = this.collapsedIndexes();
+    const formatter = getNumberFormat(this.effectiveLocale);
     for (let i = 0; i < this.panelCount - 1; i++) {
+      const pair = this.dividerPair(i, collapsed);
       // The achievable range is bounded by both adjacent panels, not the
       // whole track — pushing past it would starve the partner even though
       // this pair still has room. Keep max >= min for imperfect persisted or
       // consumer-supplied starting sizes.
       const { min: valueMin, max: valueMax } = this.dividerValueRange(
         i,
-        bounds
+        bounds,
+        pair
       );
-      const disabled = this.isDividerDisabled(i);
-      const leading = this.dividerPair(i)?.[0] ?? i;
+      const disabled = this.isDividerDisabled(i, pair);
+      const leading = pair?.[0] ?? i;
+      const value = Math.round(this.sizes[leading] ?? 0);
       dividers.push(html`<div
         part="divider"
         role="separator"
-        aria-label=${this.dividerName(i)}
+        aria-label=${this.dividerName(i, pair, formatter)}
         aria-orientation=${this.effectiveOrientation === 'vertical'
           ? 'horizontal'
           : 'vertical'}
-        aria-valuenow=${Math.round(this.sizes[leading] ?? 0)}
+        aria-valuenow=${value}
         aria-valuetext=${this.localize('resizeValuePercent', undefined, {
-          value: getNumberFormat(this.effectiveLocale).format(
-            Math.round(this.sizes[leading] ?? 0),
-          ),
+          value: formatter.format(value),
         })}
         aria-valuemin=${Math.round(valueMin)}
         aria-valuemax=${Math.round(valueMax)}

@@ -3,6 +3,7 @@ import { activeFill, disabledControl, focusRing, focusRingInset, iconHitTarget, 
 import { css } from 'lit';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
+import { dataStateRetryStyles } from '../../../internal/data-state-renderer.styles.js';
 export const styles = css`
   :host {
     display: contents;
@@ -26,10 +27,17 @@ export const styles = css`
     );
     display: grid;
     place-items: start center;
-    padding-block-start: var(
-      --lr-command-palette-offset-block-start,
-      var(--_lr-command-palette-offset-block-start)
+    box-sizing: border-box;
+    /* The offset still wins wherever it is larger than a device's safe-area inset. */
+    padding-block-start: max(
+      var(
+        --lr-command-palette-offset-block-start,
+        var(--_lr-command-palette-offset-block-start)
+      ),
+      var(--lr-safe-area-top)
     );
+    padding-block-end: var(--lr-safe-area-bottom);
+    padding-inline: var(--lr-safe-area-inline-start) var(--lr-safe-area-inline-end);
     background: var(--lr-color-overlay);
   }
   [part="dialog"] {
@@ -41,10 +49,15 @@ export const styles = css`
       calc(100vw - 2 * var(--lr-space-l))
     );
     min-inline-size: 0;
+    max-inline-size: 100%;
     max-block-size: var(
       --lr-command-palette-max-block-size,
       var(--_lr-command-palette-max-block-size)
     );
+    /* A column, so the result list gives up height to the search row, limit notice and status
+       instead of being clipped when the dialog is shorter than the list's own maximum. */
+    display: flex;
+    flex-direction: column;
     overflow: hidden;
     /* Modal-panel surface, not the page surface -- in dark mode the two are the same near-black
        and the palette would read as a scrim with a floating list on it. */
@@ -56,6 +69,7 @@ export const styles = css`
     color: var(--lr-color-text);
   }
   [part="search"] {
+    flex: none;
     display: flex;
     align-items: center;
     min-inline-size: 0;
@@ -121,6 +135,8 @@ export const styles = css`
   }
   [part="list"] {
     position: relative;
+    flex: 1 1 auto;
+    min-block-size: 0;
     max-block-size: var(
       --lr-command-palette-list-max-block-size,
       var(--_lr-command-palette-list-max-block-size)
@@ -173,6 +189,7 @@ export const styles = css`
     color: inherit;
     font: inherit;
     text-align: start;
+    text-decoration: none;
     cursor: pointer;
     ${interactiveTransition}
   }
@@ -239,12 +256,9 @@ export const styles = css`
     font-family: var(--lr-font-mono);
     font-size: var(--lr-font-size-sm);
   }
+  ${dataStateRetryStyles}
   [part="retry-button"] {
-    min-block-size: var(--lr-icon-button-size);
-    min-inline-size: var(--lr-icon-button-size);
-    cursor: pointer;
-    font: inherit;
-    ${interactiveTransition}
+    ${iconHitTarget}
   }
   [part="retry-button"]:hover {
     text-decoration: underline;
@@ -253,11 +267,19 @@ export const styles = css`
   [part="retry-button"]:active {
     border-color: ${activeFill('var(--lr-color-brand)')};
   }
-  [part="command"] { text-decoration: none; }
   [part="empty"], [part="status"] {
+    flex: none;
     padding: var(--lr-space-l);
     color: var(--lr-color-text-quiet);
     text-align: center;
+    overflow-wrap: anywhere;
+  }
+  [part="status"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--lr-space-s);
   }
 
   @media (forced-colors: active) {
@@ -269,6 +291,7 @@ export const styles = css`
   }
 
   [part='limit'] {
+    flex: none;
     margin: 0;
     padding: var(--lr-space-xs) var(--lr-space-s);
     color: var(--lr-color-text-quiet);

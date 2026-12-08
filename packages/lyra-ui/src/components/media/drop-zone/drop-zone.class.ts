@@ -176,10 +176,35 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   /** Native-`accept`-style allowlist (`".csv,.xlsx"`, `"image/*"`, comma-separated mixes) --
    *  identical parsing to `lr-file-input`'s `accept`, via the same `matchesAccept()`. */
   @property() accept = '';
-  /** Exact MIME allowlist, identical to `lr-file-input`'s; read as a bounded snapshot on each drop. */
-  @property({ attribute: false }) allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
-  /** Exact MIME denylist, evaluated before `allowedMimeTypes`. */
-  @property({ attribute: false }) forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  private readonly mimeInputs: { allowed?: unknown; forbidden?: unknown } = {};
+  private _allowedMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  /** Exact MIME allowlist, identical to `lr-file-input`'s. Assignment takes a bounded immutable
+   *  snapshot, so a later in-place change to the assigned array has no effect. */
+  @property({ attribute: false })
+  get allowedMimeTypes(): readonly string[] {
+    return this._allowedMimeTypes;
+  }
+  set allowedMimeTypes(next: readonly string[]) {
+    if (next === this.mimeInputs.allowed) return;
+    this.mimeInputs.allowed = next;
+    const old = this._allowedMimeTypes;
+    this._allowedMimeTypes = snapshotMimeTypes(next);
+    this.requestUpdate('allowedMimeTypes', old);
+  }
+  private _forbiddenMimeTypes: readonly string[] = EMPTY_MIME_TYPES;
+  /** Exact MIME denylist, evaluated before `allowedMimeTypes`. Assignment takes a bounded immutable
+   *  snapshot. */
+  @property({ attribute: false })
+  get forbiddenMimeTypes(): readonly string[] {
+    return this._forbiddenMimeTypes;
+  }
+  set forbiddenMimeTypes(next: readonly string[]) {
+    if (next === this.mimeInputs.forbidden) return;
+    this.mimeInputs.forbidden = next;
+    const old = this._forbiddenMimeTypes;
+    this._forbiddenMimeTypes = snapshotMimeTypes(next);
+    this.requestUpdate('forbiddenMimeTypes', old);
+  }
   /** Message announced after an accepted drop; `{count}` becomes the accepted-file count.
    *  `undefined` uses the localized default; any supplied string, including `''`, is caller-owned. */
   @property({ attribute: 'accepted-message' }) acceptedMessage?: string;
@@ -239,6 +264,9 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   /** The element the drag listeners are currently attached to, if any. */
   private boundTarget?: Element;
   private stopObservingRoot?: () => void;
+  /** Watches a bound target's own root when it differs from this zone's, so its removal unbinds. */
+  private stopObservingTargetRoot?: () => void;
+  private observedTargetRoot?: Node;
   /** The window whose scroll/resize re-measures the targeted overlay during an active drag. */
   private viewportWindow?: Window;
 
@@ -286,17 +314,31 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
 
   private resolveTarget(): Element | undefined {
     if (!this.isConnected) return undefined;
-    if (this.target?.isConnected) return this.target;
+    // The zone itself (it collapses to display: contents while targeted, leaving no box to cover)
+    // and an element of another document are never targets; an unreadable value binds nothing.
+    const usable = (candidate: Element | null | undefined): candidate is Element => {
+      try {
+        return candidate != null && candidate !== this && candidate.isConnected
+          && candidate.ownerDocument === this.ownerDocument;
+      } catch {
+        return false;
+      }
+    };
+    if (usable(this.target)) return this.target;
     if (!this.for) return undefined;
     const root = this.getRootNode() as Document | ShadowRoot;
-    return root.getElementById?.(this.for) ?? undefined;
+    const named = root.getElementById?.(this.for);
+    return usable(named) ? named : undefined;
   }
 
   /** Moves the drag listeners to whichever element `target`/`for` resolves to now. */
   private syncTarget(): void {
     const next = this.resolveTarget();
     const previous = this.boundTarget;
-    if (next === previous) return;
+    if (next === previous) {
+      this.observeTargetRoot();
+      return;
+    }
     if (previous) {
       previous.removeEventListener('dragenter', this.onTargetDragEnter);
       previous.removeEventListener('dragover', this.onTargetDragOver);
@@ -311,8 +353,35 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
       next.addEventListener('dragover', this.onTargetDragOver);
       next.addEventListener('dragleave', this.onTargetDragLeave);
       next.addEventListener('drop', this.onTargetDrop);
+    } else {
+      this.clearTargetGeometry();
     }
     setCustomState(this.internals, 'targeted', next !== undefined);
+    this.observeTargetRoot();
+  }
+
+  /** The fixed-overlay geometry belongs to targeted mode only; the wrapper's overlay fills its box. */
+  private clearTargetGeometry(): void {
+    const style = this.overlayEl?.style;
+    if (!style) return;
+    for (const property of ['left', 'top', 'width', 'height'] as const) style[property] = '';
+  }
+
+  /** A target inside another shadow root is invisible to the zone's own root observer, so its
+   *  removal there would otherwise leave the listeners and the targeted state behind. */
+  private observeTargetRoot(): void {
+    const root = this.boundTarget?.getRootNode();
+    const next = root && root !== this.getRootNode() ? root : undefined;
+    if (next === this.observedTargetRoot) return;
+    this.stopObservingTargetRoot?.();
+    this.stopObservingTargetRoot = undefined;
+    this.observedTargetRoot = next;
+    if (!next) return;
+    this.stopObservingTargetRoot = subscribeInheritedAttributes(next, this.ownerDocument.defaultView?.MutationObserver, {
+      attributes: ['id'],
+      childList: true,
+      changed: () => this.syncTarget(),
+    });
   }
 
   /** Watches the zone's root for element and id changes while `for`/`target` is set, so a region
@@ -338,19 +407,31 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
     const overlay = this.overlayEl;
     const target = this.boundTarget;
     if (!overlay || !target || overlay.hidden) return;
+    // Every read precedes every write, so a re-measure on each dragover or scroll costs at most
+    // one layout. The stylesheet anchors the targeted overlay at left/top 0, so the offset written
+    // last (read back from the inline style, which needs no layout) recovers the containing
+    // block's origin from the overlay's current box.
     const rect = target.getBoundingClientRect();
+    const box = overlay.getBoundingClientRect();
     const viewport = this.ownerDocument.documentElement;
+    const viewportWidth = viewport.clientWidth;
+    const viewportHeight = viewport.clientHeight;
+    const style = overlay.style;
+    const originLeft = box.left - (Number.parseFloat(style.left) || 0);
+    const originTop = box.top - (Number.parseFloat(style.top) || 0);
     const left = Math.max(rect.left, 0);
     const top = Math.max(rect.top, 0);
-    const right = Math.min(rect.right, viewport.clientWidth);
-    const bottom = Math.min(rect.bottom, viewport.clientHeight);
-    overlay.style.left = '0px';
-    overlay.style.top = '0px';
-    const origin = overlay.getBoundingClientRect();
-    overlay.style.left = `${left - origin.left}px`;
-    overlay.style.top = `${top - origin.top}px`;
-    overlay.style.width = `${Math.max(0, right - left)}px`;
-    overlay.style.height = `${Math.max(0, bottom - top)}px`;
+    const right = Math.min(rect.right, viewportWidth);
+    const bottom = Math.min(rect.bottom, viewportHeight);
+    const geometry = {
+      left: `${left - originLeft}px`,
+      top: `${top - originTop}px`,
+      width: `${Math.max(0, right - left)}px`,
+      height: `${Math.max(0, bottom - top)}px`,
+    };
+    for (const property of ['left', 'top', 'width', 'height'] as const) {
+      if (style[property] !== geometry[property]) style[property] = geometry[property];
+    }
   }
 
   private readonly onViewportChange = (): void => this.positionTargetOverlay();
@@ -381,6 +462,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   override disconnectedCallback(): void {
     this.stopObservingRoot?.();
     this.stopObservingRoot = undefined;
+    // Not connected, so this unbinds the target and its root observation too.
     this.syncTarget();
     this.syncViewportTracking();
     // Re-arm so a reconnect never replays the state it disconnected holding. The drag session
@@ -408,7 +490,7 @@ export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {
   private classify(fileList: File[], isPreview = false): FileIntakeResult {
     return classifyFiles(
       this, fileList, this.multiple, [], isPreview,
-      mimeTypeFilter(snapshotMimeTypes(this.allowedMimeTypes), snapshotMimeTypes(this.forbiddenMimeTypes)),
+      mimeTypeFilter(this.allowedMimeTypes, this.forbiddenMimeTypes),
     );
   }
 

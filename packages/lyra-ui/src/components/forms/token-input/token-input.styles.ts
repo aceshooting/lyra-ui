@@ -92,12 +92,7 @@ export const styles = css`
     );
   }
   /* The required marker comes from the one shared sheet (internal/form-control.styles.ts), keeping
-     its glyph, colour and spacing consumer-settable. The rule below hides the older hand-rolled
-     glyph, a literal <span> the label template still renders, so the two never double up; dead
-     once that span goes. */
-  :host([required]) [part="form-control-label"] > span[aria-hidden="true"] {
-    display: none;
-  }
+     its glyph, colour and spacing consumer-settable. */
   ${formControlRequiredMarker}
   ${formControlLabelDisplay}
   /* min-block-size is a FLOOR on a border-box, so it sets the height only while content stays
@@ -274,13 +269,13 @@ export const styles = css`
     ${interactiveTransition}
     ${iconCentring}
   }
-  [part~="remove"]:hover {
+  [part~="remove"]:not(:disabled):hover {
     background: var(
       --lr-token-input-remove-hover-bg,
       var(--lr-token-input-action-hover-bg, var(--lr-color-brand-quiet))
     );
   }
-  [part~="remove"]:active {
+  [part~="remove"]:not(:disabled):active {
     background: var(
       --lr-token-input-remove-active-bg,
       ${activeFill('var( --lr-token-input-remove-hover-bg, var(--lr-token-input-action-hover-bg, var(--lr-color-brand-quiet)) )')}
@@ -293,6 +288,9 @@ export const styles = css`
   [part~="remove"][aria-disabled="true"] {
     cursor: default;
     opacity: var(--lr-opacity-disabled);
+  }
+  [part~="remove"]:disabled {
+    cursor: default;
   }
   [part~="remove"][aria-disabled="true"]:hover,
   [part~="remove"][aria-disabled="true"]:active {
@@ -309,13 +307,13 @@ export const styles = css`
        token's fill snaps while lr-button/lr-icon-button ease. */
     ${interactiveTransition}
   }
-  :host(:where(:not(:disabled))) [part~="token-label"]:hover {
+  :host(:where(:not(:disabled):not([readonly]))) [part~="token-label"]:hover {
     background: var(
       --lr-token-input-edit-hover-bg,
       var(--lr-token-input-action-hover-bg, var(--lr-color-brand-quiet))
     );
   }
-  :host(:where(:not(:disabled))) [part~="token-label"]:active {
+  :host(:where(:not(:disabled):not([readonly]))) [part~="token-label"]:active {
     background: var(
       --lr-token-input-edit-active-bg,
       ${activeFill('var( --lr-token-input-edit-hover-bg, var(--lr-token-input-action-hover-bg, var(--lr-color-brand-quiet)) )')}
@@ -324,7 +322,8 @@ export const styles = css`
   [part~="token-label"]:focus-visible {
     ${focusRingInsetOffset}
   }
-  :host(:disabled) [part~="token-label"] {
+  :host(:disabled) [part~="token-label"],
+  :host([readonly]) [part~="token-label"] {
     cursor: default;
   }
   [part="token-editor"] {
@@ -353,6 +352,14 @@ export const styles = css`
     ${formControlTextWrap}
   }
   ${formControlInvalidBorder(css`[part~="input-wrapper"]`, css`--lr-token-input-invalid-border-color`)}
-  ${formControlTouchFontFloor(css`[part="input"]`)}
+  ${formControlTouchFontFloor(css`[part="input"], [part="token-editor"]`)}
+  /* Chips are told apart from the row only by their fill, which forced colors replace; a system
+     colour edge keeps each one visible without changing its size. */
+  @media (forced-colors: active) {
+    [part~="token"] {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
   ${formControlLabelPlacement}
 `;

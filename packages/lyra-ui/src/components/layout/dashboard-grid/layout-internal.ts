@@ -1,9 +1,10 @@
 /** DOM-free normalization, indexing, and collision implementation for `<lr-dashboard-grid>`. */
 import { finiteInteger } from '../../../internal/numbers.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import {
   createWidgetDocument,
   type LyraWidgetNode,
-} from '../../conversation/widget-renderer/resolve.js';
+} from '../../../internal/widget-document.js';
 import type {
   LyraDashboardCell,
   LyraDashboardCollisionPolicy,
@@ -74,14 +75,6 @@ function optionalFiniteInteger(
     : undefined;
 }
 
-function isArray(value: unknown): value is unknown[] {
-  try {
-    return Array.isArray(value);
-  } catch {
-    return false;
-  }
-}
-
 function snapshotDashboardWidget(
   value: unknown
 ): LyraWidgetNode | null | undefined {
@@ -99,7 +92,7 @@ export function snapshotDashboardLayout(
   input: unknown,
   reportOmitted?: (count: number) => void
 ): readonly DashboardAuthoredCellSnapshot[] {
-  if (!isArray(input)) return Object.freeze([]);
+  if (!isRuntimeArray(input)) return Object.freeze([]);
   const output: LyraDashboardCell[] = [];
   const ids = new Set<string>();
   const length = safeRead(input, 'length');
@@ -375,10 +368,12 @@ function pushResolve(
   metrics?: DashboardPlacementMetrics
 ): readonly LyraDashboardCell[] {
   const others = layout.filter((cell) => cell.cellId !== candidate.cellId);
+  // Displaced cells settle top-down, so a cascade keeps their vertical order even when an earlier
+  // move left the array out of spatial order.
   const ordered: LyraDashboardCell[] = [
     candidate,
     ...others.filter((cell) => cell.locked),
-    ...others.filter((cell) => !cell.locked),
+    ...sortDashboardSpatial(others.filter((cell) => !cell.locked)),
   ];
   const occupancy: OccupiedInterval[][] = Array.from(
     { length: columns },

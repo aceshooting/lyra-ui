@@ -1,5 +1,6 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-attachment-chip.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import type { LyraAttachmentChip } from '../../lr-attachment-chip.js';
@@ -105,5 +106,79 @@ it('creates and revokes a thumbnail object URL through its owner document realm'
   } finally {
     realm.createObjectURL = create;
     realm.revokeObjectURL = revoke;
+  }
+});
+
+const previewButton = (el: LyraAttachmentChip): HTMLButtonElement | null =>
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="preview-button"]');
+
+async function previewDetail(el: LyraAttachmentChip): Promise<{ name: string; src: string }> {
+  const event = oneEvent(el, 'lr-preview-request');
+  previewButton(el)!.click();
+  const { name, src } = (await event).detail;
+  return { name, src };
+}
+
+it('validates preview-src like thumbnail-src before rendering or emitting it', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip name="a.pdf" preview-src="javascript:alert(1)"></lr-attachment-chip>`);
+  expect(previewButton(el) === null, 'an unsafe preview-src offers no preview').to.equal(true);
+  el.previewSrc = '   ';
+  el.file = new File(['x'], 'a.txt', { type: 'text/plain' });
+  await el.updateComplete;
+  expect((await previewDetail(el)).src, 'a blank preview-src keeps the File blob fallback').to.match(/^blob:/);
+  el.previewSrc = ' https://example.test/a.pdf ';
+  await el.updateComplete;
+  expect((await previewDetail(el)).src).to.equal('https://example.test/a.pdf');
+});
+
+it('restores string defaults when name, thumbnail-src and preview-src are removed', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip name="a.pdf" thumbnail-src="https://example.test/t.png" preview-src="https://example.test/a.pdf"></lr-attachment-chip>`);
+  el.removeAttribute('name');
+  el.removeAttribute('thumbnail-src');
+  await el.updateComplete;
+  expect([el.name, el.thumbnailSrc]).to.deep.equal(['', '']);
+  expect((await previewDetail(el)).name).to.equal('');
+  el.removeAttribute('preview-src');
+  await el.updateComplete;
+  expect(el.previewSrc).to.equal('');
+  expect(previewButton(el) === null).to.equal(true);
+});
+
+it('treats the MIME type case-insensitively for the thumbnail-only density', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip size="s" thumbnail-only mime-type=" IMAGE/PNG" name="a.png"></lr-attachment-chip>`);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="meta"]')!.hidden).to.equal(true);
+});
+
+it('keeps the upload status in the accessibility tree while thumbnail-only hides the meta row', async () => {
+  const el = await fixture<LyraAttachmentChip>(html`<lr-attachment-chip size="s" thumbnail-only mime-type="image/png" name="a.png" status="uploading" .strings=${{ attachmentUploadingIndeterminate: 'Sending' }} upload-failed-label="Broken"></lr-attachment-chip>`);
+  const renderedText = (): string[] => Array.from(el.shadowRoot!.querySelectorAll('span'))
+    .filter((span) => span.getClientRects().length > 0)
+    .map((span) => span.textContent?.trim() ?? '');
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="meta"]')!.hidden).to.equal(true);
+  expect(renderedText()).to.include('Sending');
+  el.status = 'error';
+  await el.updateComplete;
+  expect(renderedText()).to.include('Broken');
+  el.status = 'success';
+  await el.updateComplete;
+  expect(renderedText().filter((text) => text === 'Sending' || text === 'Broken')).to.deep.equal([]);
+});
+
+it('keeps compact chip edges thin and the spinner arc distinct under forced colors', async () => {
+  await setForcedColors('active');
+  try {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-attachment-chip size="s" status="pending"></lr-attachment-chip>
+      <lr-attachment-chip size="s" status="uploading"></lr-attachment-chip>
+    </div>`);
+    const [pending, uploading] = Array.from(wrapper.querySelectorAll<LyraAttachmentChip>('lr-attachment-chip'));
+    const pendingBase = getComputedStyle(pending!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!);
+    const uploadingBase = getComputedStyle(uploading!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!);
+    expect([pendingBase.borderTopStyle, pendingBase.borderTopWidth]).to.deep.equal(['solid', '1px']);
+    expect([uploadingBase.borderTopStyle, uploadingBase.borderTopWidth]).to.deep.equal(['dashed', '1px']);
+    const spinner = getComputedStyle(uploading!.shadowRoot!.querySelector<HTMLElement>('[part="spinner"]')!);
+    expect(spinner.borderTopColor).not.to.equal(spinner.borderRightColor);
+  } finally {
+    await setForcedColors('none');
   }
 });

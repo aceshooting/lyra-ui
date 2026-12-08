@@ -1,8 +1,10 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-tab-group.js';
 import '../../lr-tab.js';
 import '../../lr-tab-panel.js';
 import type { LyraTabGroup } from './tab-group.class.js';
+import type { LyraTab } from './tab.class.js';
 
 for (const outside of [false, true]) {
   it(`repairs removal of a manually focused unselected tab with outside focus=${outside}`, async () => {
@@ -142,5 +144,111 @@ describe('lr-tab-group active assigned before its tabs load', () => {
     await waitUntil(() => group.shadowRoot!.querySelectorAll('[part="tab"]').length === 2, 'tabs render');
     await group.updateComplete;
     expect(group.active).to.equal('general');
+  });
+});
+
+describe('lr-tab-group descriptor state and presentation', () => {
+  const pair = html`<lr-tab panel="a">A</lr-tab><lr-tab panel="b">B</lr-tab>
+    <lr-tab-panel name="a">A panel</lr-tab-panel><lr-tab-panel name="b">B panel</lr-tab-panel>`;
+
+  it('adds and removes the Delete shortcut and named close action when closable toggles', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group>${pair}</lr-tab-group>`);
+    const root = group.shadowRoot!;
+    const shortcut = () => root.querySelector('[part="tab"][data-slot="b"]')?.getAttribute('aria-keyshortcuts') ?? null;
+    const actions = () => root.querySelectorAll('[data-close-tab]').length;
+    const tab = group.querySelector<LyraTab>('lr-tab[panel="b"]')!;
+    tab.closable = true;
+    await waitUntil(() => shortcut() === 'Delete' && actions() === 1, 'closable tab gains its shortcut and close action');
+    tab.closable = false;
+    await waitUntil(() => shortcut() === null && actions() === 0, 'tab loses both once no longer closable');
+  });
+
+  it('reports show and activate for a user switch to an unregistered descriptor', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const frame = document.createElement('iframe');
+    const groupModule = new URL('../../lr-tab-group.ts', import.meta.url).href;
+    frame.srcdoc = `<lr-tab-group aria-label="Sections"><lr-tab panel="a">A</lr-tab><lr-tab panel="b">B</lr-tab>
+      <lr-tab-panel name="a">A panel</lr-tab-panel><lr-tab-panel name="b">B panel</lr-tab-panel></lr-tab-group>
+      <script type="module">await import(${JSON.stringify(groupModule)});</script>`;
+    wrapper.append(frame);
+    try {
+      await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-tab-group'));
+      const group = frame.contentDocument!.querySelector('lr-tab-group') as LyraTabGroup;
+      await waitUntil(() => group.shadowRoot?.querySelectorAll('[part="tab"]').length === 2, 'tabs render');
+      expect(frame.contentWindow!.customElements.get('lr-tab')).to.equal(undefined);
+      const log: string[] = [];
+      for (const type of ['lr-tab-hide', 'lr-tab-show', 'lr-activate'] as const) {
+        group.addEventListener(type, (event) => {
+          const detail = (event as CustomEvent<{ name?: string; value?: string }>).detail;
+          log.push(`${type}:${detail.name ?? detail.value ?? ''}`);
+        });
+      }
+      group.shadowRoot!.querySelector<HTMLElement>('[part="tab"][data-slot="b"]')!.click();
+      expect(group.active).to.equal('b');
+      expect(log).to.deep.equal(['lr-tab-hide:a', 'lr-tab-show:b', 'lr-activate:b']);
+    } finally {
+      frame.remove();
+    }
+  });
+
+  /** Block-axis length of the selected indicator left visible inside the clipping tablist. */
+  const visibleIndicator = (group: LyraTabGroup): number => {
+    const list = group.shadowRoot!.querySelector<HTMLElement>('[part~="tablist"]')!;
+    const indicator = group.shadowRoot!.querySelector('[part="tab"] [part="active-tab-indicator"]')!;
+    const box = list.getBoundingClientRect();
+    const style = getComputedStyle(list);
+    const rect = indicator.getBoundingClientRect();
+    return Math.min(rect.bottom, box.bottom - parseFloat(style.borderBottomWidth)) -
+      Math.max(rect.top, box.top + parseFloat(style.borderTopWidth));
+  };
+
+  for (const placement of ['top', 'bottom'] as const) {
+    it(`keeps the selected indicator visible on a ${placement} strip`, async () => {
+      const group = await fixture<LyraTabGroup>(html`<lr-tab-group placement=${placement}>${pair}</lr-tab-group>`);
+      expect(visibleIndicator(group)).to.be.greaterThan(0);
+    });
+  }
+
+  it('restores closed-set defaults for removed or unsupported attribute values', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group activation="manual" overflow="menu" placement="bottom">${pair}</lr-tab-group>`);
+    group.removeAttribute('activation');
+    group.removeAttribute('overflow');
+    group.setAttribute('placement', 'sideways');
+    expect([group.activation, group.overflow, group.placement]).to.deep.equal(['auto', 'scroll', 'top']);
+  });
+
+  it('keeps drawer mode while a display:none ancestor leaves the allocation unmeasurable', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
+      <lr-tab-group overflow="drawer" mobile-breakpoint="400px" aria-label="Sections">${pair}</lr-tab-group></div>`);
+    const group = wrapper.querySelector<LyraTabGroup>('lr-tab-group')!;
+    const trigger = () => group.shadowRoot!.querySelector('[data-drawer-trigger]') !== null;
+    await waitUntil(trigger, 'a narrow allocation enters drawer mode');
+    wrapper.style.display = 'none';
+    for (let frame = 0; frame < 3; frame++) await nextFrame();
+    await group.updateComplete;
+    expect(trigger(), 'hidden group keeps its drawer presentation').to.equal(true);
+    wrapper.style.display = '';
+    wrapper.style.inlineSize = '600px';
+    await waitUntil(() => !trigger(), 'a real wide allocation leaves drawer mode');
+  });
+
+  it('continues the configured track rule under the scroll controls', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group
+      style="--track-color: rgb(4, 5, 6); --track-width: 7px">${pair}</lr-tab-group>`);
+    const control = group.shadowRoot!.querySelector<HTMLElement>('[part~="scroll-button-end"]')!;
+    const style = getComputedStyle(control);
+    expect([style.borderBlockEndWidth, style.borderBlockEndColor]).to.deep.equal(['7px', 'rgb(4, 5, 6)']);
+  });
+
+  it('presents a keyboard-focused close action as a tokenized icon control', async () => {
+    const group = await fixture<LyraTabGroup>(html`<lr-tab-group
+      style="--lr-icon-button-size: 40px; --lr-focus-ring-color: rgb(1, 2, 3)">
+      <lr-tab panel="a" closable>A</lr-tab><lr-tab-panel name="a">A panel</lr-tab-panel></lr-tab-group>`);
+    const action = group.shadowRoot!.querySelector<HTMLButtonElement>('[data-close-tab]')!;
+    await focusByKeyboard(action);
+    const style = getComputedStyle(action);
+    expect([style.backgroundColor, style.borderTopStyle, style.minInlineSize, style.minBlockSize,
+      style.outlineStyle, style.outlineColor])
+      .to.deep.equal(['rgba(0, 0, 0, 0)', 'none', '40px', '40px', 'solid', 'rgb(1, 2, 3)']);
   });
 });

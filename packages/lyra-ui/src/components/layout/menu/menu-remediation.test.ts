@@ -1,5 +1,7 @@
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-menu.js';
 import '../../lr-menu-item.js';
 import '../../lr-menu-label.js';
@@ -256,4 +258,237 @@ it('refreshes the menu description when a referenced element appears or is repla
 
   second.remove();
   await waitUntil(() => (list.ariaDescribedByElements?.length ?? 0) === 0);
+});
+
+describe('menu item state, naming and paint', () => {
+  const base = (item: LyraMenuItem): HTMLElement => item.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  const row = (root: ParentNode, id: string): LyraMenuItem => root.querySelector<LyraMenuItem>(`#${id}`)!;
+
+  it('never follows the link of a disabled, loading or submenu-parent row', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Links">
+      <lr-menu-item id="off" href="#menu-off" disabled>Off</lr-menu-item>
+      <lr-menu-item id="busy" href="#menu-busy" loading>Busy</lr-menu-item>
+      <lr-menu-item id="parent" href="#menu-parent">Parent<lr-menu-item slot="submenu">Child</lr-menu-item></lr-menu-item>
+      <lr-menu-item id="live" href="#menu-live">Live</lr-menu-item>
+    </lr-menu>`);
+    const start = location.href;
+    await waitUntil(() => row(menu, 'parent').hasSubmenu);
+    try {
+      for (const id of ['off', 'busy', 'parent']) {
+        base(row(menu, id)).click();
+        await nextFrame();
+        expect(location.hash, id).to.equal('');
+      }
+      await waitUntil(() => row(menu, 'parent').submenuOpen, 'the parent opened its branch instead');
+      base(row(menu, 'live')).click();
+      await waitUntil(() => location.hash === '#menu-live', 'an enabled link row still navigates');
+    } finally {
+      history.replaceState(null, '', start);
+    }
+  });
+
+  it('closes an open branch once its row stops being navigable', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions">
+      <lr-menu-item id="first">First</lr-menu-item>
+      <lr-menu-item id="share">Share<lr-menu slot="submenu"><lr-menu-item>Email</lr-menu-item></lr-menu></lr-menu-item>
+    </lr-menu>`);
+    const share = row(menu, 'share');
+    await waitUntil(() => share.hasSubmenu);
+    for (const change of ['disabled', 'loading', 'inert', 'hidden'] as const) {
+      await share.openSubmenu('none');
+      expect(share.submenuOpen, `${change} opens first`).to.equal(true);
+      share[change] = true;
+      await waitUntil(() => !share.submenuOpen && share.getAttribute('aria-expanded') === 'false', `${change} closes the branch`);
+      share[change] = false;
+      await share.updateComplete;
+    }
+  });
+
+  it('paints checked state only on rows announced as checked', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu data-lr-theme-scope label="View" style="--lr-transition-fast: 0ms; --lr-menu-item-checked-bg: rgb(1, 2, 3)">
+      <lr-menu-item id="plain" checked>Plain</lr-menu-item>
+      <lr-menu-item id="parent" type="checkbox" checked>More<lr-menu-item slot="submenu">Child</lr-menu-item></lr-menu-item>
+      <lr-menu-item id="box" type="checkbox" checked>Box</lr-menu-item>
+    </lr-menu>`);
+    const parent = row(menu, 'parent');
+    await waitUntil(() => parent.hasSubmenu && parent.getAttribute('role') === 'menuitem');
+    await parent.updateComplete;
+    expect(getComputedStyle(base(row(menu, 'plain'))).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+    await waitUntil(() => getComputedStyle(base(parent)).backgroundColor === 'rgba(0, 0, 0, 0)', 'a submenu parent drops the checked fill');
+    expect(getComputedStyle(base(row(menu, 'box'))).backgroundColor).to.equal('rgb(1, 2, 3)');
+    expect(parent.shadowRoot!.querySelector('[part="checkmark"]') === null, 'no checkmark beside the chevron').to.equal(true);
+  });
+
+  it('names a submenu and a link anchor from the row authored name', async () => {
+    const root = await fixture<HTMLElement>(html`<div><span id="more-name">More actions</span><lr-menu label="Actions">
+      <lr-menu-item id="icon" aria-label="More"><span slot="icon">*</span><lr-menu slot="submenu" id="panel-a"><lr-menu-item>One</lr-menu-item></lr-menu></lr-menu-item>
+      <lr-menu-item id="labelled" aria-labelledby="more-name"><span slot="icon">*</span><lr-menu slot="submenu" id="panel-b"><lr-menu-item>Two</lr-menu-item></lr-menu></lr-menu-item>
+      <lr-menu-item id="link" href="/docs" aria-labelledby="more-name"><span slot="icon">*</span></lr-menu-item>
+    </lr-menu></div>`);
+    const panelA = root.querySelector<HTMLElement>('#panel-a')!;
+    const panelB = root.querySelector<HTMLElement>('#panel-b')!;
+    await waitUntil(() => panelA.getAttribute('aria-label') === 'More', 'an aria-label names the submenu');
+    await waitUntil(() => panelB.getAttribute('aria-label') === 'More actions', 'an aria-labelledby names the submenu');
+    await waitUntil(() => base(row(root, 'link')).getAttribute('aria-label') === 'More actions', 'the anchor repeats the referenced name');
+    row(root, 'icon').setAttribute('aria-label', 'Overflow');
+    await waitUntil(() => panelA.getAttribute('aria-label') === 'Overflow', 'the submenu follows an authored rename');
+  });
+
+  it('keeps a disabled row still under the pointer and presses a danger row from its hover hook', async function () {
+    this.timeout(15_000);
+    const menu = await fixture<LyraMenu>(html`<lr-menu data-lr-theme-scope label="Rows" style="--lr-transition-fast: 0ms; --lr-menu-item-checked-bg: rgb(1, 2, 3); --lr-menu-item-danger-hover-bg: rgb(200, 0, 0)">
+      <lr-menu-item id="off" type="checkbox" checked disabled>Off</lr-menu-item>
+      <lr-menu-item id="danger" variant="danger">Delete</lr-menu-item>
+    </lr-menu>`);
+    const off = base(row(menu, 'off'));
+    const danger = base(row(menu, 'danger'));
+    const probe = document.createElement('span');
+    probe.setAttribute('style', 'background: color-mix(in oklab, rgb(200, 0, 0), var(--lr-color-mix-partner) var(--lr-color-mix-active))');
+    row(menu, 'danger').shadowRoot!.append(probe);
+    const pressed = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    try {
+      await hoverUntilMatched(off, 'the disabled row never reported :hover');
+      await settlePointer();
+      expect(getComputedStyle(off).backgroundColor, 'hovered').to.equal('rgb(1, 2, 3)');
+      await sendMouse({ type: 'down' });
+      await settlePointer();
+      expect(getComputedStyle(off).backgroundColor, 'pressed').to.equal('rgb(1, 2, 3)');
+      await sendMouse({ type: 'up' });
+      await hoverUntilMatched(danger, 'the danger row never reported :hover');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => getComputedStyle(danger).backgroundColor === pressed, 'the danger press mixes from its hover hook');
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('keeps an empty forwarded icon or suffix hidden and out of the description', async () => {
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<lr-menu label="Rows"><lr-menu-item id="row"><slot name="lead" slot="icon"></slot>Row<slot name="trail" slot="suffix"></slot></lr-menu-item></lr-menu>';
+    const item = row(shadow, 'row');
+    await item.updateComplete;
+    await nextFrame();
+    const part = (name: string): HTMLElement => item.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+    expect(part('icon').hidden, 'empty icon').to.equal(true);
+    expect(part('suffix').hidden, 'empty suffix').to.equal(true);
+    expect(item.hasAttribute('aria-describedby'), 'no description from an empty forward').to.equal(false);
+    const trail = document.createElement('span');
+    trail.slot = 'trail';
+    trail.id = 'trail';
+    trail.textContent = 'Ctrl+R';
+    const lead = document.createElement('span');
+    lead.slot = 'lead';
+    lead.textContent = '*';
+    host.append(trail, lead);
+    await waitUntil(() => !part('icon').hidden && !part('suffix').hidden, 'forwarded content shows both parts');
+    const described = (item as HTMLElement & { ariaDescribedByElements?: Element[] | null }).ariaDescribedByElements;
+    if (described !== undefined) expect((described ?? []).map((element) => element.id)).to.deep.equal(['trail']);
+  });
+});
+
+describe('menu focus, keys and submenu reach', () => {
+  const row = (root: ParentNode, id: string): LyraMenuItem => root.querySelector<LyraMenuItem>(`#${id}`)!;
+  const press = (target: HTMLElement, key: string): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  it('repairs a background change in an untouched menu without taking focus', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions"><lr-menu-item id="a">A</lr-menu-item><lr-menu-item id="b">B</lr-menu-item><lr-menu-item id="c">C</lr-menu-item></lr-menu>`);
+    await waitUntil(() => row(menu, 'a').tabIndex === 0);
+    (document.activeElement as HTMLElement | null)?.blur();
+    row(menu, 'a').disabled = true;
+    await waitUntil(() => row(menu, 'b').tabIndex === 0);
+    row(menu, 'b').remove();
+    await waitUntil(() => row(menu, 'c').tabIndex === 0);
+    expect(document.activeElement === document.body, 'focus stays on the document').to.equal(true);
+  });
+
+  it('activates only the focused row with Enter, Space or the into-branch arrow', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions">
+      <lr-menu-item id="share">Share<lr-menu slot="submenu"><lr-menu-item>Email</lr-menu-item></lr-menu></lr-menu-item>
+      <lr-menu-item id="off" disabled>Off</lr-menu-item>
+    </lr-menu>`);
+    const share = row(menu, 'share');
+    const off = row(menu, 'off');
+    await waitUntil(() => share.hasSubmenu && share.tabIndex === 0);
+    let selected = 0;
+    menu.addEventListener('lr-select', () => selected++);
+    await focusByKeyboard(off);
+    for (const key of ['Enter', ' ', 'ArrowRight']) press(off, key);
+    await nextFrame();
+    expect(share.submenuOpen).to.equal(false);
+    expect(selected).to.equal(0);
+  });
+
+  it('ignores touch hover and a row made unavailable during the open delay', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions">
+      <lr-menu-item id="share">Share<lr-menu slot="submenu"><lr-menu-item>Email</lr-menu-item></lr-menu></lr-menu-item>
+    </lr-menu>`);
+    const share = row(menu, 'share');
+    await waitUntil(() => share.hasSubmenu);
+    share.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true, pointerType: 'touch' }));
+    // wait-reason: negative assertion; the hover open delay is 150ms
+    await aTimeout(250);
+    expect(share.submenuOpen, 'touch').to.equal(false);
+    share.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true, pointerType: 'mouse' }));
+    share.inert = true;
+    // wait-reason: negative assertion; the hover open delay is 150ms
+    await aTimeout(250);
+    expect(share.submenuOpen, 'inert').to.equal(false);
+  });
+
+  it('keeps an outer submenu open while Tab moves inside a nested one', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions" style="--lr-transition-fast: 0ms">
+      <lr-menu-item id="outer">Outer<lr-menu slot="submenu" id="level-1">
+        <lr-menu-item id="inner">Inner<lr-menu slot="submenu" id="level-2">
+          <lr-menu-item id="leaf">Leaf</lr-menu-item>
+          <button slot="footer" id="done">Done</button>
+        </lr-menu></lr-menu-item>
+      </lr-menu></lr-menu-item>
+    </lr-menu>`);
+    const outer = row(menu, 'outer');
+    const inner = row(menu, 'inner');
+    await waitUntil(() => outer.hasSubmenu && inner.hasSubmenu);
+    await outer.openSubmenu('first');
+    await inner.openSubmenu('first');
+    await waitUntil(() => document.activeElement?.id === 'leaf', 'focus reached the nested leaf');
+    await sendKeys({ press: 'Tab' });
+    await waitUntil(() => document.activeElement?.id === 'done', 'Tab moved to the nested footer');
+    expect(inner.submenuOpen, 'nested').to.equal(true);
+    expect(outer.submenuOpen, 'outer').to.equal(true);
+  });
+
+  it('leaves Escape a header control already handled to that control', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions">
+      <lr-menu-item id="share">Share<lr-menu slot="submenu"><input slot="header" id="filter" aria-label="Filter" /><lr-menu-item>Email</lr-menu-item></lr-menu></lr-menu-item>
+    </lr-menu>`);
+    const share = row(menu, 'share');
+    await waitUntil(() => share.hasSubmenu);
+    await share.openSubmenu('none');
+    const filter = menu.querySelector<HTMLInputElement>('#filter')!;
+    filter.addEventListener('keydown', (event) => event.preventDefault());
+    press(filter, 'Escape');
+    expect(share.submenuOpen).to.equal(true);
+  });
+
+  it('applies a live top-layer change to a submenu generated from direct items', async () => {
+    const menu = await fixture<LyraMenu>(html`<lr-menu label="Actions" style="--lr-transition-fast: 0ms">
+      <lr-menu-item id="share">Share<lr-menu-item slot="submenu">Email</lr-menu-item></lr-menu-item>
+    </lr-menu>`);
+    const share = row(menu, 'share');
+    await waitUntil(() => share.hasSubmenu);
+    await share.openSubmenu('none');
+    const generated = share.shadowRoot!.querySelector<LyraMenu>('[data-generated-submenu]')!;
+    const surface = generated.shadowRoot!.querySelector<HTMLElement>('.submenu-surface')!;
+    await waitUntil(() => surface.style.left !== '', 'the generated submenu is placed');
+    expect(surface.matches(':popover-open')).to.equal(false);
+    menu.topLayer = true;
+    await waitUntil(() => surface.matches(':popover-open'), 'the generated submenu is promoted');
+    await share.closeSubmenu();
+  });
 });

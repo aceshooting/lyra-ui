@@ -145,7 +145,7 @@ it('leaves the per-shape default radius unchanged when --lr-avatar-group-radius 
 });
 
 it('retunes the slotted-avatar ring and overflow-badge-visual radius together with --lr-avatar-group-radius', async () => {
-  for (const shape of ['circle', 'rounded'] as const) {
+  for (const shape of ['circle', 'rounded', 'square'] as const) {
     const el = (await fixture(html`
       <lr-avatar-group shape=${shape} max="0"><lr-avatar></lr-avatar></lr-avatar-group>
     `)) as LyraAvatarGroup;
@@ -1157,4 +1157,19 @@ it('paints the hovered overflow badge ring from its public token', async () => {
   } finally {
     await resetMouse();
   }
+});
+
+it('ignores a whitespace-only label and restores the empty default when it is removed', async () => {
+  const el = (await fixture(html`
+    <lr-avatar-group label="   "><lr-avatar initials="AB"></lr-avatar></lr-avatar-group>
+  `)) as LyraAvatarGroup;
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  expect(base.hasAttribute('aria-label')).to.equal(false);
+  el.setAttribute('label', 'Team');
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('Team');
+  el.removeAttribute('label');
+  await el.updateComplete;
+  expect(el.label).to.equal('');
+  expect(base.hasAttribute('aria-label')).to.equal(false);
 });

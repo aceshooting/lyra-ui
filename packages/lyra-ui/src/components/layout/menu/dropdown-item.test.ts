@@ -785,3 +785,72 @@ describe('lr-dropdown-item custom states', () => {
     expect(item.matches(':state(active)')).to.equal(false);
   });
 });
+
+describe('lr-dropdown-item submenu requests and states', () => {
+  const states = (item: Element): string[] =>
+    ['checked', 'submenu-open'].filter((name) => item.matches(`:state(${name})`));
+
+  async function untilSubmenu(item: LyraDropdownItem): Promise<void> {
+    for (let frame = 0; frame < 20 && !item.hasSubmenu; frame += 1) {
+      await nextFrame();
+      await item.updateComplete;
+    }
+    expect(item.hasSubmenu).to.equal(true);
+  }
+
+  it('drops an authored open request on a disabled submenu parent', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div role="menu" aria-label="Share actions">
+        <lr-dropdown-item disabled submenu-open>
+          Share
+          <lr-dropdown-item slot="submenu" value="email">Email</lr-dropdown-item>
+        </lr-dropdown-item>
+      </div>
+    `);
+    const item = wrapper.querySelector('lr-dropdown-item') as LyraDropdownItem;
+    await untilSubmenu(item);
+    await waitForSubmenuState(item, false);
+    expectSubmenuReflection(item, false);
+    item.disabled = false;
+    await waitForSubmenuState(item, true);
+    expectSubmenuReflection(item, false);
+  });
+
+  it('keeps a property open request made before the submenu content connects', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div role="menu" aria-label="Share actions"></div>`);
+    const item = document.createElement('lr-dropdown-item') as LyraDropdownItem;
+    item.textContent = 'Share';
+    item.submenuOpen = true;
+    wrapper.append(item);
+    await item.updateComplete;
+    const child = document.createElement('lr-dropdown-item');
+    child.slot = 'submenu';
+    child.textContent = 'Email';
+    item.append(child);
+    await untilSubmenu(item);
+    await waitForSubmenuState(item, true);
+    expectSubmenuReflection(item, true);
+  });
+
+  it('publishes checked only for a checkable row without a submenu, and clears submenu-open on disconnect', async () => {
+    const menu = await fixture<HTMLElement>(html`
+      <lr-menu aria-label="Actions">
+        <lr-dropdown-item id="plain" checked>Plain</lr-dropdown-item>
+        <lr-dropdown-item id="check" type="checkbox" checked>Bold</lr-dropdown-item>
+        <lr-dropdown-item id="parent" type="checkbox" checked>
+          Share
+          <lr-dropdown-item slot="submenu" value="email">Email</lr-dropdown-item>
+        </lr-dropdown-item>
+      </lr-menu>
+    `);
+    const [plain, check, parent] = ['plain', 'check', 'parent'].map((id) => menu.querySelector<LyraDropdownItem>(`#${id}`)!);
+    await untilSubmenu(parent!);
+    await Promise.all([plain!.updateComplete, check!.updateComplete, parent!.updateComplete]);
+    expect([states(plain!), states(check!), states(parent!)]).to.deep.equal([[], ['checked'], []]);
+    await parent!.openSubmenu();
+    await waitForSubmenuState(parent!, true);
+    expect(states(parent!)).to.deep.equal(['submenu-open']);
+    parent!.remove();
+    expect(states(parent!)).to.deep.equal([]);
+  });
+});

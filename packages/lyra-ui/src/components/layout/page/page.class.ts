@@ -18,12 +18,13 @@ import {
   acquireAriaOwnership,
   type AriaOwnershipLease,
 } from '../../../internal/aria-ownership.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { CSS_NUMBER_SOURCE } from '../../../internal/css-number.js';
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import { menuIcon } from '../../../internal/icons.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
@@ -49,6 +50,9 @@ export type PageView = 'mobile' | 'desktop';
 
 /** The logical edge that owns navigation in either Page presentation. */
 export type PageNavigationPlacement = 'start' | 'end';
+
+const PAGE_VIEW = literalSetConverter<PageView>(['mobile', 'desktop'], 'desktop');
+const PAGE_NAVIGATION_PLACEMENT = literalSetConverter<PageNavigationPlacement>(['start', 'end'], 'start');
 
 interface CustomToggleOwnership {
   accessible: HTMLElement;
@@ -88,7 +92,8 @@ export interface LyraPageEventMap {
  * `disable-sticky` is a whitespace-token attribute accepting `banner`, `header`, `subheader`,
  * `menu`, and `aside`. A token only disables that region; unrelated sticky regions keep working.
  * Slotted controls carrying `data-toggle-nav` toggle the mobile drawer, matching the documented
- * light-DOM Page pattern without adding a stale `nav-state` property.
+ * light-DOM Page pattern without adding a stale `nav-state` property. Disabled, `aria-disabled`,
+ * hidden, or inert ones are ignored, and a control inside a nested Page toggles only that Page.
  * The built-in mobile toggle keeps its localized `toggleNavigation` accessible name when it opens
  * the drawer and when Escape closes it. Its `aria-expanded` reflects the drawer state.
  * Every custom `navigation-toggle` and each composed descendant that actually receives focus
@@ -132,8 +137,10 @@ export interface LyraPageEventMap {
  *   descriptive text names the outer skip link.
  * @slot subheader - A secondary header row.
  * @event lr-nav-toggle-request - A cancelable proposed `navOpen` state from `showNavigation()`,
- *   `hideNavigation()`, `toggleNavigation()`, or a built-in dismissal (backdrop click, Escape, the
- *   default navigation-toggle button). Call `preventDefault()` to leave `navOpen` unchanged.
+ *   `hideNavigation()`, `toggleNavigation()`, an available navigation control (the default
+ *   navigation-toggle button, a custom `navigation-toggle`, or a `data-toggle-nav` control), or a
+ *   built-in dismissal (backdrop click, Escape). Call `preventDefault()` to leave `navOpen`
+ *   unchanged.
  *   `detail: { open }`.
  * @event lr-nav-open-change - Non-cancelable notification after an accepted request has changed
  *   `navOpen`. Not fired when `navOpen` is set directly. `detail: { open }`.
@@ -230,8 +237,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
   /** Presentation derived from the Page's allocated inline size. It begins at `desktop` so server
-   * output is deterministic, then reflects the first live allocation measurement. */
-  @property({ reflect: true }) view: PageView = 'desktop';
+   * output is deterministic, then reflects the first live allocation measurement. Unsupported
+   * values normalize to `desktop`. */
+  @property({ reflect: true, converter: PAGE_VIEW }) view: PageView = 'desktop';
 
   /** Whether mobile navigation is open. Desktop navigation remains visible independently.
    * @default false */
@@ -241,7 +249,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   }
   set navOpen(value: boolean) {
     markVetoGuardWrite(this.navOpenGuard);
-    this._navOpen = value;
+    this._navOpen = Boolean(value);
   }
 
   /** Allocation breakpoint in pixels, host `em`, root `rem`, or owner-window `vw` and `vh`.
@@ -269,8 +277,9 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
    *  `style-src` nonce does not govern. */
   @property({ reflect: true }) override nonce!: string;
 
-  /** Logical edge occupied by desktop navigation and the mobile drawer. */
-  @property({ attribute: 'navigation-placement', reflect: true })
+  /** Logical edge occupied by desktop navigation and the mobile drawer. Unsupported values
+   * normalize to `start`, which is also the edge used while the attribute is absent. */
+  @property({ attribute: 'navigation-placement', reflect: true, converter: PAGE_NAVIGATION_PLACEMENT })
   navigationPlacement: PageNavigationPlacement = 'start';
 
   /** Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available. */
@@ -332,7 +341,16 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.nativeModal,
     () => this.shadowRoot?.querySelector<HTMLElement>('[part="dialog-wrapper"]') ?? null,
   );
+  // Idrefs do not cross the shadow boundary: project the host aria-describedby targets onto the
+  // open drawer's dialog owner, following later reference and target changes live.
+  private readonly hostDescription = new HostDescriptionController(this, () =>
+    this.view === 'mobile' && this.navOpen
+      ? this.renderRoot.querySelector<HTMLElement>('[data-native-modal-carrier]') ?? this.drawerElement ?? null
+      : null);
   private navigationTriggerOwner?: HTMLElement;
+  /** Whether the opening control is an assigned `navigation-toggle`, whose replacement retargets
+   *  the focus return to the current first custom toggle. */
+  private navigationTriggerIsCustomToggle = false;
   /** Whatever held focus outside the drawer when it opened -- the return target of a drawer opened
    *  from script, and the deferred return's candidate when no toggle owns the open. */
   private navigationOpener: HTMLElement | null = null;
@@ -386,6 +404,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.clearStickyOffsets();
+    this.hostDescription.adopted();
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -397,10 +416,19 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // An untyped script write can carry any value; the converters' attribute side reflects the
+    // normalized value, and an unsupported attribute already reads as the fallback.
+    if (changed.has('view')) this.view = PAGE_VIEW.normalize(this.view);
+    if (changed.has('navigationPlacement')) {
+      this.navigationPlacement = PAGE_NAVIGATION_PLACEMENT.normalize(this.navigationPlacement);
+    }
     if (this.hasUpdated && changed.has('mobileBreakpoint')) {
       this.allocationBreakpoint = undefined;
       this.measureAllocation();
     }
+    // A Page connected inside a host whose slots had not rendered yet measured nothing; classify it
+    // before the first render so the view is not corrected by a second update.
+    if (!this.hasUpdated && !this.allocationMeasured) this.measureAllocation();
     if (this.view === 'mobile' && this.navOpen && !this.overlayHandle) this.modalSurface.prepare();
     if (this.view !== 'mobile' || !this.navOpen) {
       this.modalSurface.hide();
@@ -422,11 +450,6 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       else this.clearStickyOffsets();
     }
     if (this.view === 'mobile' && this.navOpen) this.modalSurface.show();
-    // Idrefs do not cross the shadow boundary: reflect them as element references on the dialog owner.
-    const describedBy = this.view === 'mobile' && this.navOpen ? this.getAttribute('aria-describedby') : null;
-    for (const dialog of this.renderRoot.querySelectorAll<HTMLElement>('[part="drawer"], [data-native-modal-carrier]')) {
-      syncAriaDescribedByElements(this, dialog, describedBy);
-    }
     const deactivatingOverlay =
       this.overlayHandle !== undefined &&
       (!this.isConnected || this.view !== 'mobile' || !this.navOpen);
@@ -726,9 +749,12 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       }
     }
 
+    // Only a custom toggle that left the slot retargets; a data-toggle-nav or built-in opener is
+    // never assigned to it and keeps owning the focus return.
     if (
       this.navOpen &&
       this.navigationTriggerOwner &&
+      this.navigationTriggerIsCustomToggle &&
       !nextToggles.includes(this.navigationTriggerOwner)
     ) {
       this.navigationTriggerOwner = this.customToggle;
@@ -772,6 +798,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.syncCustomToggle();
     if (!this.navOpen) {
       this.navigationTriggerOwner = trigger;
+      this.navigationTriggerIsCustomToggle = this.customToggles.includes(trigger);
     }
     this.toggleNavigation();
   }
@@ -798,24 +825,23 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   };
 
   private readonly onPageClick = (event: MouseEvent): void => {
-    const path = event.composedPath();
-    // A custom navigation-toggle may also carry data-toggle-nav. Its dedicated slot listener has
-    // already toggled once, so the delegated compatibility path must not toggle it back.
-    if (
-      path.some(
-        (candidate) =>
-          (candidate as Partial<Node> | null)?.nodeType === 1 &&
-          (candidate as Element).getAttribute('slot') === 'navigation-toggle'
-      )
-    ) {
-      return;
+    let trigger: HTMLElement | undefined;
+    // Only the part of the path inside this Page counts: a control beyond the host, or one owned by
+    // a nested Page between the control and this host, belongs to another shell.
+    for (const candidate of event.composedPath()) {
+      if (candidate === this) break;
+      if ((candidate as Partial<Node> | null)?.nodeType !== 1) continue;
+      const element = candidate as HTMLElement;
+      // A custom navigation-toggle may also carry data-toggle-nav. Its dedicated slot listener has
+      // already toggled once, so the delegated compatibility path must not toggle it back.
+      if (element.getAttribute('slot') === 'navigation-toggle') return;
+      if (!trigger) {
+        if (element.hasAttribute('data-toggle-nav')) trigger = element;
+      } else if (element.localName === this.localName) {
+        return;
+      }
     }
-    const trigger = path.find(
-      (candidate): candidate is HTMLElement =>
-        (candidate as Partial<Node> | null)?.nodeType === 1 &&
-        (candidate as Element).hasAttribute('data-toggle-nav')
-    );
-    if (trigger) this.rememberTriggerAndToggle(trigger);
+    if (trigger && !this.isUnavailableCustomToggle(trigger)) this.rememberTriggerAndToggle(trigger);
   };
 
   private readonly onBackdropClick = (event: MouseEvent): void => {

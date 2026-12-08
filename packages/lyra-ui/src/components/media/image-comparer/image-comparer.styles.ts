@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingShorthand, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
@@ -197,11 +197,13 @@ export const styles = css`
       ${activeFill('var(--lr-image-comparer-divider-hover-color, var(--lr-color-brand))')}
     );
   }
-  ${forcedColorsPart('[part="divider"]')}
+  /* Forced colors replace the token fills with the page background, so the divider takes CanvasText
+     at rest and Highlight while the range is hovered, pressed or keyboard-focused. The engaged
+     selector matches the hover and press rules above in specificity and follows them. No
+     transition, so a forced-colors switch repaints at once. */
+  ${forcedColorsDivider('[part="divider"]', '[part~="base"]:has([part="input"]:is(:hover, :active, :focus-visible)) [part="divider"]')}
   @media (forced-colors: active) {
-    [part~="base"] [part="divider"] {
-      forced-color-adjust: none;
-      background: CanvasText;
+    [part="divider"] {
       transition: none;
     }
   }

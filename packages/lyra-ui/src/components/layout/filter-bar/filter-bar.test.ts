@@ -6082,7 +6082,7 @@ describe("'chip' (control-less) filters", () => {
     expect(el.value).to.deep.equal({ day: '2026-09-17' });
   });
 
-  it('survives focus repair on an all-chip bar, where there is no control to fall back to', async () => {
+  it('keeps focus in an all-chip bar, where there is no control to fall back to', async () => {
     const deepActive = (): Element | null => {
       let node: Element | null = document.activeElement;
       while (node?.shadowRoot?.activeElement) node = node.shadowRoot.activeElement;
@@ -6109,7 +6109,7 @@ describe("'chip' (control-less) filters", () => {
 
     expect('day' in el.value).to.be.false;
     expect(el.shadowRoot!.querySelector('[data-filter-id]') === null).to.be.true;
-    expect(deepActive()!.localName).to.equal('body');
+    await waitUntil(() => deepActive()?.getAttribute('part') === 'base', 'focus returns to the filter group');
   });
 
   it('leaves a schema declaring no chip filter byte-identical (unset regression)', async () => {

@@ -1,7 +1,7 @@
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
-import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { AllocationObserverController, OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { DocumentPointerListener, listenUntilPointerEnd } from '../../../internal/document-pointer.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
@@ -23,6 +23,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
 import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
@@ -89,21 +90,11 @@ const PANEL_KEY_ORIGIN = 'a[href], button, [role="link"], [role="button"]';
 
 const IGNORED_CHILDREN = new Set(['template', 'script', 'style']);
 
-interface PendingTimer {
-  readonly item: HTMLElement;
-  readonly id: number;
-  readonly view: Window;
-}
-
 interface IndicatorBox {
   readonly start: number;
   readonly size: number;
   readonly top: number;
   readonly visible: boolean;
-}
-
-function isElementNode(value: unknown): value is Element {
-  return typeof value === 'object' && value !== null && (value as Node).nodeType === 1;
 }
 
 function isAnchorWithHref(value: EventTarget): boolean {
@@ -190,15 +181,18 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  * @csspart indicator - Decorative track under the open trigger, rendered only with `indicator`
  *   in the bar layout.
  * @csspart indicator-arrow - The notch inside the indicator.
- * @cssprop [--lr-navigation-menu-toggle-hover-bg] - Toggle hover background override.
- * @cssprop [--lr-navigation-menu-toggle-hover-color] - Toggle hover color override.
- * @cssprop [--lr-navigation-menu-toggle-active-bg] - Toggle active background override.
+ * @cssprop [--lr-navigation-menu-toggle-hover-bg=var(--lr-color-brand-quiet)] - Background of the
+ *   hovered collapsed-layout toggle.
+ * @cssprop [--lr-navigation-menu-toggle-hover-color=var(--lr-color-brand)] - Text colour of the
+ *   hovered collapsed-layout toggle.
+ * @cssprop [--lr-navigation-menu-toggle-active-bg=color-mix(in oklab,var(--lr-color-brand-quiet),var(--lr-color-mix-partner) var(--lr-color-mix-active))] -
+ *   Background of the pressed collapsed-layout toggle.
  * @cssprop [--lr-navigation-menu-gap=var(--lr-space-xs)] - Gap between items, in both layouts.
  * @cssprop [--lr-navigation-menu-auto-collapse-margin=var(--lr-space-m)] - With
  *   `mobile-breakpoint="auto"`, the extra inline size beyond the one-row natural size required
  *   before a collapsed menu expands again. Negative values behave like `0`.
  * @cssprop [--lr-navigation-menu-toggle-active-color=var(--lr-color-text)] - Text colour of the
- *   collapsed-layout toggle while it is pressed or open.
+ *   collapsed-layout toggle while it is pressed.
  * @cssprop [--lr-navigation-menu-indicator-size=var(--lr-size-0-375rem)] - Block size of the
  *   indicator.
  * @cssprop [--lr-navigation-menu-indicator-color=var(--lr-overlay-border,var(--lr-color-border-subtle))] -
@@ -352,13 +346,16 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private items: HTMLElement[] = [];
   private openItem?: HTMLElement;
   private panelEntryGeneration = 0;
-  private showTimer?: PendingTimer;
-  private hideTimer?: PendingTimer;
+  private readonly showTimer = new OwnedTimeout(this);
+  private readonly hideTimer = new OwnedTimeout(this);
+  /** The item a pending show or hide timer belongs to. */
+  private showItem?: HTMLElement;
+  private hideItem?: HTMLElement;
   private lastCloseAt = Number.NEGATIVE_INFINITY;
   private pressActive = false;
   private pressOpenItem?: HTMLElement;
   private releasePress?: () => void;
-  private pressTimer?: { id: number; view: Window };
+  private readonly pressTimer = new OwnedTimeout(this);
   private readonly outsidePress = new DocumentPointerListener(this, event => this.onDocumentPointerDown(event));
   private readonly indicatorObserver = new OwnedResizeObserver(this, () => this.queueIndicatorMeasure());
   private observedIndicatorTargets = new Set<Element>();
@@ -382,7 +379,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     super();
     new AllocationObserverController(this, {
       onInlineSize: width => {
-        this.lastInlineSize = this.ownerDocument.defaultView!.ResizeObserver ? width : this.measureContentInlineSize();
+        this.lastInlineSize = this.ownerDocument.defaultView?.ResizeObserver ? width : this.measureContentInlineSize();
         this.allocationFrame.schedule(() => this.applyAllocation(this.lastInlineSize));
         this.queueIndicatorMeasure();
       },
@@ -478,6 +475,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.clearPress();
     for (const item of this.items) this.releaseItem(item);
     this.items = [];
+    // A focus repair or notification queued before the detach belongs to the old placement.
+    this.pendingFocus = undefined;
+    this.expansionNotificationSequence++;
     super.disconnectedCallback();
   }
 
@@ -576,7 +576,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     const assigned = slot
       ? slot.assignedElements()
       : [...this.children].filter((child) => !child.hasAttribute('slot'));
-    this.hasActions = !!this.actionsElement?.querySelector('slot')?.assignedElements().length;
+    this.hasActions = !!this.actionsElement?.querySelector('slot')?.assignedElements({ flatten: true }).length;
     const itemTag = tag('navigation-menu-item');
     const next: HTMLElement[] = [];
     for (const child of assigned) {
@@ -630,8 +630,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       if (item.getAttribute('role') === 'listitem') item.removeAttribute('role');
       this.ownedRoles.delete(item);
     }
-    if (this.showTimer?.item === item) this.cancelShow();
-    if (this.hideTimer?.item === item) this.cancelHide();
+    if (this.showItem === item) this.cancelShow();
+    if (this.hideItem === item) this.cancelHide();
     if (this.openItem === item) {
       this.openItem = undefined;
       this.stopLightDismiss();
@@ -698,7 +698,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private itemWillOpen(item: HTMLElement): NavigationMenuMorph | undefined {
-    if (this.showTimer?.item !== item) this.cancelShow();
+    if (this.showItem !== item) this.cancelShow();
     const current = this.openItem;
     if (!current || current === item) return undefined;
     const currentController = this.controllerFor(current);
@@ -709,7 +709,13 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       !prefersReducedMotion(this)
     ) {
       const panel = currentController?.panel();
-      const from = panel && !panel.hidden ? panel.getBoundingClientRect() : undefined;
+      const view = this.ownerDocument.defaultView;
+      // Computed sizes are the panel's own CSS pixels, which the morph writes back as inline
+      // sizes; client rectangles would carry an ancestor zoom into them a second time.
+      const style = panel && !panel.hidden && view ? view.getComputedStyle(panel) : undefined;
+      const from = style
+        ? { width: Number.parseFloat(style.inlineSize), height: Number.parseFloat(style.blockSize) }
+        : undefined;
       if (from && from.width > 0 && from.height > 0) {
         morph = {
           from,
@@ -728,12 +734,12 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.panelEntryGeneration++;
     if (open) {
       this.openItem = item;
-      if (this.hideTimer?.item === item) this.cancelHide();
+      if (this.hideItem === item) this.cancelHide();
       if (this.layout === 'bar') this.startLightDismiss();
     } else if (this.openItem === item) {
       this.openItem = undefined;
       if (this.layout === 'bar' && source !== 'peer') this.lastCloseAt = this.now();
-      if (this.hideTimer?.item === item) this.cancelHide();
+      if (this.hideItem === item) this.cancelHide();
       this.stopLightDismiss();
     }
     this.observeIndicatorTargets();
@@ -757,7 +763,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!item || !controller || !isElementNode(target)) return;
     if (this.openItem === item) {
       // Back within the open item: its trigger, panel, slotted content or hover bridge.
-      if (this.hideTimer?.item === item) this.cancelHide();
+      if (this.hideItem === item) this.cancelHide();
       return;
     }
     const base = controller.base();
@@ -772,7 +778,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!item) return;
     const next = event.relatedTarget;
     if (isElementNode(next) && composedContains(item, next)) return;
-    if (this.showTimer?.item === item) this.cancelShow();
+    if (this.showItem === item) this.cancelShow();
     this.requestHoverClose(item);
   };
 
@@ -786,7 +792,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       this.controllerFor(item)?.open('hover', 'user');
       return;
     }
-    if (this.showTimer?.item === item) return;
+    if (this.showItem === item) return;
     const skip = finiteDuration(this.skipDelay, DEFAULT_SKIP_DELAY);
     if (skip > 0 && this.now() - this.lastCloseAt <= skip) {
       this.cancelShow();
@@ -822,12 +828,11 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       commit();
       return;
     }
-    const id = view.setTimeout(() => {
-      if (this.showTimer?.id !== id) return;
-      this.showTimer = undefined;
+    this.showTimer.schedule(delay, () => {
+      this.showItem = undefined;
       commit();
-    }, delay);
-    this.showTimer = { item, id, view };
+    });
+    if (this.showTimer.pending) this.showItem = item;
   }
 
   private scheduleHide(item: HTMLElement): void {
@@ -844,24 +849,21 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       commit();
       return;
     }
-    const id = view.setTimeout(() => {
-      if (this.hideTimer?.id !== id) return;
-      this.hideTimer = undefined;
+    this.hideTimer.schedule(delay, () => {
+      this.hideItem = undefined;
       commit();
-    }, delay);
-    this.hideTimer = { item, id, view };
+    });
+    if (this.hideTimer.pending) this.hideItem = item;
   }
 
   private cancelShow(): void {
-    const timer = this.showTimer;
-    this.showTimer = undefined;
-    if (timer) timer.view.clearTimeout(timer.id);
+    this.showTimer.cancel();
+    this.showItem = undefined;
   }
 
   private cancelHide(): void {
-    const timer = this.hideTimer;
-    this.hideTimer = undefined;
-    if (timer) timer.view.clearTimeout(timer.id);
+    this.hideTimer.cancel();
+    this.hideItem = undefined;
   }
 
   // Dismissal --------------------------------------------------------------------------------
@@ -894,7 +896,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
 
   private readonly onPointerDownCapture = (event: PointerEvent): void => {
     if (event.button !== 0 || !event.isPrimary) return;
-    this.clearPressTimer();
+    this.pressTimer.cancel();
     this.pressActive = true;
     this.pressOpenItem = this.openItem;
     this.releasePress ??= listenUntilPointerEnd(this.ownerDocument, this.onPressEnd, { capture: true });
@@ -903,18 +905,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   /** Re-evaluates one task after the release, once the click it produces has run any switch. */
   private readonly onPressEnd = (): void => {
     this.stopPressListeners();
-    this.clearPressTimer();
-    const view = this.ownerDocument.defaultView;
-    if (!view) {
-      this.clearPress();
-      return;
-    }
-    const id = view.setTimeout(() => {
-      if (this.pressTimer?.id !== id) return;
-      this.pressTimer = undefined;
-      this.reevaluatePress();
-    }, 0);
-    this.pressTimer = { id, view };
+    this.pressTimer.schedule(0, () => this.reevaluatePress());
+    // No window to schedule on: nothing can re-evaluate the press, so drop it.
+    if (!this.pressTimer.pending) this.clearPress();
   };
 
   private reevaluatePress(): void {
@@ -936,15 +929,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.releasePress = undefined;
   }
 
-  private clearPressTimer(): void {
-    const timer = this.pressTimer;
-    this.pressTimer = undefined;
-    if (timer) timer.view.clearTimeout(timer.id);
-  }
-
   private clearPress(): void {
     this.stopPressListeners();
-    this.clearPressTimer();
+    this.pressTimer.cancel();
     this.pressActive = false;
     this.pressOpenItem = undefined;
   }
@@ -982,9 +969,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!activated) return;
     this.cancelShow();
     this.cancelHide();
-    const listHides = this.layout === 'stacked' && this._expanded;
-    this.closeOpenItem('user', listHides ? { focusTarget: this.toggleElement } : {});
-    if (listHides) this.setExpanded(false, 'user');
+    // Request the collapse first: an accepted one moves focus to the toggle and closes the open
+    // panel itself, while a vetoed one keeps the list, so the panel closes onto its own trigger.
+    if (this.layout === 'stacked' && this._expanded) this.setExpanded(false, 'user');
+    this.closeOpenItem('user');
   };
 
   // Keyboard ---------------------------------------------------------------------------------
@@ -1083,7 +1071,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (!this._expanded) return;
     event.preventDefault();
     this.setExpanded(false, 'user');
-    this.toggleElement?.focus();
+    // A vetoed collapse keeps the list, and focus with it.
+    if (!this._expanded) this.toggleElement?.focus();
   }
 
   // Collapse ---------------------------------------------------------------------------------
@@ -1205,7 +1194,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       }
       list.setAttribute('data-measure', '');
       actions?.setAttribute('data-measure', '');
-      const gap = actions ? Number.parseFloat(view.getComputedStyle(actions).insetInlineStart) || 0 : 0;
+      // The used column gap is never negative, though the inset that carries it here can be.
+      const gap = actions ? Math.max(0, Number.parseFloat(view.getComputedStyle(actions).insetInlineStart) || 0) : 0;
       const measure = (items: LyraNavigationMenuAutoCompact | undefined, compactActions: boolean) => {
         if (this.requestedCompact || this.compactMode) this.measurePresentation(list, items);
         if (actions) setCustomState(this.menuInternals, 'actions-compact', compactActions);
@@ -1332,10 +1322,12 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.indicatorQueued = true;
     queueMicrotask(() => {
       const open = this.openItem as (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
-      void Promise.all([this.updateComplete, open?.updateComplete]).then(() => {
+      // A rejected update must not leave the queue flag set, or the indicator never measures again.
+      const measure = (): void => {
         this.indicatorQueued = false;
         this.measureIndicator();
-      });
+      };
+      void Promise.all([this.updateComplete, open?.updateComplete]).then(measure, measure);
     });
   }
 

@@ -149,14 +149,15 @@ export const styles = css`
 
   /* Last, so each rule here is at least as specific as the one it overrides. Pressed states keep
      system colours under the pointer, unpressed hover and press get outline affordances because
-     the user agent replaces their backgrounds, and disabled reads as GrayText at full opacity. */
+     the user agent replaces their backgrounds, and disabled reads as GrayText at full opacity. The
+     pointer outlines skip a keyboard-focused button, whose focus ring is the stronger cue. */
   @media (forced-colors: active) {
-    :where([part~='button']):not(:disabled):hover {
+    :where([part~='button']):not(:disabled):not(:focus-visible):hover {
       outline: var(--lr-border-width-thin) dashed Highlight;
       outline-offset: var(--lr-size-neg-1px);
     }
 
-    :where([part~='button']):not(:disabled):active {
+    :where([part~='button']):not(:disabled):not(:focus-visible):active {
       outline: var(--lr-border-width-medium) double Highlight;
     }
 

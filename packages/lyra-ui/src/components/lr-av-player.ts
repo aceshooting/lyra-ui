@@ -55,10 +55,13 @@ const avRendererAdapter = createDocumentRendererAdapter({
 });
 
 const avRendererDef: LyraDocumentRendererDefinition = {
-  matches: (file: LyraDocumentFile) =>
-    file.mimeType.startsWith('audio/') ||
-    file.mimeType.startsWith('video/') ||
-    AV_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext)),
+  matches: (file: LyraDocumentFile) => {
+    // MIME types are case-insensitive, and an authored value may carry padding.
+    const mimeType = typeof file.mimeType === 'string' ? file.mimeType.trim().toLowerCase() : '';
+    return mimeType.startsWith('audio/') ||
+      mimeType.startsWith('video/') ||
+      AV_EXTENSIONS.some((ext) => file.name.toLowerCase().endsWith(ext));
+  },
   adapter: avRendererAdapter,
 };
 

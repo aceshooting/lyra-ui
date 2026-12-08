@@ -44,3 +44,23 @@ it('restores the host presentation role when the authored role is removed', asyn
   expect(label.getAttribute('role')).to.equal('presentation');
   expect(label.role).to.equal('presentation');
 });
+
+it('restores the presentation role in both property and attribute when assigned null', async () => {
+  const label = await fixture<HTMLElementTagNameMap['lr-menu-label']>(html`<lr-menu-label role="note">Groups</lr-menu-label>`);
+  label.role = null;
+  await label.updateComplete;
+  expect(label.role).to.equal('presentation');
+  expect(label.getAttribute('role')).to.equal('presentation');
+});
+
+it('wraps a long unbroken heading inside a narrow menu instead of clipping it', async () => {
+  const menu = await fixture<HTMLElement>(html`<lr-menu label="Recent" style="--lr-menu-min-inline-size: 0; --lr-menu-max-inline-size: 140px">
+    <lr-menu-label>Supercalifragilisticexpialidocious-workspace-documents</lr-menu-label>
+    <lr-menu-item>Alpha</lr-menu-item>
+  </lr-menu>`);
+  const label = menu.querySelector<HTMLElementTagNameMap['lr-menu-label']>('lr-menu-label')!;
+  await label.updateComplete;
+  const base = label.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(base.scrollWidth).to.be.at.most(base.clientWidth + 1);
+  expect(label.getBoundingClientRect().width).to.be.at.most(141);
+});

@@ -1,4 +1,4 @@
-import { normalizeMimeType, usesFileNameFallback } from './mime-type.js';
+import { normalizeMimeType } from './mime-type.js';
 
 export type LyraFileTypeIcon =
   | 'file'
@@ -142,7 +142,7 @@ function snapshotMetadata(
     const icon = value.icon;
     const category = value.category;
     if (
-      typeof label !== 'string' || label.length === 0 || label.length > 512 ||
+      typeof label !== 'string' || label.trim().length === 0 || label.length > 512 ||
       (description != null && (typeof description !== 'string' || description.length > 2048)) ||
       (abbreviation != null && (typeof abbreviation !== 'string' || abbreviation.length > 16 || [...abbreviation].length > 8)) ||
       !ICONS.has(icon) || !CATEGORIES.has(category)
@@ -186,24 +186,40 @@ function snapshotEntry(
 /**
  * Creates an immutable, instance-injectable metadata registry. Built-ins are always present;
  * consumer entries are applied in order with last-entry-wins MIME and extension collisions.
- * Replacing a MIME atomically releases extension aliases owned by its previous record.
+ * Replacing a MIME atomically releases extension aliases owned by its previous record; an alias
+ * another MIME still claims falls back to the most recently installed of those claims.
  */
 export function createFileTypeMetadataRegistry(
   entries: readonly LyraFileTypeMetadataEntry[] = [],
 ): LyraFileTypeMetadataRegistry {
   const byMime = new Map<string, LyraResolvedFileTypeMetadata>();
   const byExtension = new Map<string, { mimeType: string; metadata: LyraResolvedFileTypeMetadata }>();
+  /** Every MIME whose current record lists an extension, oldest claim first. */
+  const claims = new Map<string, string[]>();
+
+  const release = (mimeType: string, extensions: readonly string[]): void => {
+    for (const extension of extensions) {
+      const owners = claims.get(extension) ?? [];
+      const index = owners.indexOf(mimeType);
+      if (index >= 0) owners.splice(index, 1);
+      if (byExtension.get(extension)?.mimeType !== mimeType) continue;
+      const survivor = owners.at(-1);
+      const metadata = survivor === undefined ? undefined : byMime.get(survivor);
+      if (survivor !== undefined && metadata) byExtension.set(extension, { mimeType: survivor, metadata });
+      else byExtension.delete(extension);
+    }
+  };
 
   const install = (entry: LyraFileTypeMetadataEntry, provenance: LyraResolvedFileTypeMetadata['provenance']): void => {
     const snapshot = snapshotEntry(entry, provenance);
     if (!snapshot) return;
     for (const mimeType of snapshot.mimeTypes) {
-      const previous = byMime.get(mimeType);
-      for (const extension of previous?.extensions ?? []) {
-        if (byExtension.get(extension)?.mimeType === mimeType) byExtension.delete(extension);
-      }
+      release(mimeType, byMime.get(mimeType)?.extensions ?? []);
       byMime.set(mimeType, snapshot.metadata);
       for (const extension of snapshot.metadata.extensions ?? []) {
+        const owners = claims.get(extension);
+        if (owners) owners.push(mimeType);
+        else claims.set(extension, [mimeType]);
         byExtension.set(extension, { mimeType, metadata: snapshot.metadata });
       }
     }
@@ -229,9 +245,10 @@ export function createFileTypeMetadataRegistry(
   return Object.freeze({
     resolve(mimeType: string, fileName = ''): LyraResolvedFileTypeMetadata {
       const normalized = normalizeMimeType(mimeType);
-      const explicit = normalized && !usesFileNameFallback(mimeType) ? byMime.get(normalized) : undefined;
+      const fileNameFallback = !normalized || normalized === 'application/octet-stream';
+      const explicit = fileNameFallback ? undefined : byMime.get(normalized);
       if (explicit) return explicit;
-      if (!normalized || normalized === 'application/octet-stream') {
+      if (fileNameFallback) {
         const normalizedName = typeof fileName === 'string'
           ? fileName.trim().toLowerCase().slice(-MAX_FILENAME_LOOKUP)
           : '';

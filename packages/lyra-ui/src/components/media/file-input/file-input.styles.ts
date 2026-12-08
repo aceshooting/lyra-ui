@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
@@ -6,6 +6,7 @@ import { dropzoneSizeLadder, dropzoneVerdictForcedColors } from '../../../intern
 import {
   formControlLabelTypography,
   formControlFocusHalo,
+  formControlInvalidBorder,
   formControlRequiredMarker,
   formControlSupportingColor,
 } from '../../../internal/form-control.styles.js';
@@ -85,7 +86,7 @@ export const styles = css`
       --lr-file-input-dropzone-font-size,
       var(--_lr-dropzone-font-size)
     );
-    transition: border-color var(--lr-transition-fast), background-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   .dropzone-content {
     grid-area: 1 / 1;
@@ -164,12 +165,15 @@ export const styles = css`
     color: var(--lr-color-text);
   }
   ${dropzoneVerdictForcedColors('[part~="file-input"]')}
-  :host(:not(:disabled)) [part~="file-input"]:hover,
-  :host(:not(:disabled)) .dropzone:hover [part~="file-input"] {
+  ${formControlInvalidBorder(css`[part~="file-input"][data-drag-state="default"]`)}
+  /* Resting hover and press only: an accept or reject verdict keeps its own border and fill while
+     the pointer rests over the dropzone. */
+  :host(:not(:disabled)) [part~="file-input"][data-drag-state="default"]:hover,
+  :host(:not(:disabled)) .dropzone:hover [part~="file-input"][data-drag-state="default"] {
     border-color: var(--lr-file-input-dropzone-hover-border-color, var(--lr-color-brand));
   }
-  :host(:not(:disabled)) [part~="file-input"]:active,
-  :host(:not(:disabled)) .dropzone:active [part~="file-input"] {
+  :host(:not(:disabled)) [part~="file-input"][data-drag-state="default"]:active,
+  :host(:not(:disabled)) .dropzone:active [part~="file-input"][data-drag-state="default"] {
     border-color: var(
       --lr-file-input-dropzone-active-border-color,
       var(--lr-file-input-dropzone-hover-border-color, var(--lr-color-brand))
@@ -210,8 +214,10 @@ export const styles = css`
     margin-block-start: var(--lr-space-xs);
   }
   [part="file-more"] {
+    min-inline-size: 0;
     color: var(--lr-color-text-quiet);
-    font-size: var(--_lr-file-input-detail-font-size);
+    font-size: var(--lr-file-input-detail-font-size, var(--_lr-file-input-detail-font-size));
+    overflow-wrap: anywhere;
   }
   [part="file"] {
     display: grid;
@@ -272,7 +278,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
     ${iconCentring}
   }
   [part~="remove-button"]:hover:where(:not(:disabled)) {
@@ -289,15 +295,7 @@ export const styles = css`
     ${disabledControl}
   }
   ${formControlSupportingColor}
-  [part="hint"] {
-    min-inline-size: 0;
-    margin-block-start: var(--lr-space-xs);
-    font-size: var(
-      --lr-file-input-detail-font-size,
-      var(--_lr-file-input-detail-font-size)
-    );
-    overflow-wrap: anywhere;
-  }
+  [part="hint"],
   [part="error"] {
     min-inline-size: 0;
     margin-block-start: var(--lr-space-xs);

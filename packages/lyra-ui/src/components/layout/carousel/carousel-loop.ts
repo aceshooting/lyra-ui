@@ -1,7 +1,8 @@
 /** The side of the real slides a looping clone set sits on. */
 type CarouselLoopSide = 'before' | 'after';
 
-/** Elements whose copy would duplicate a resource, a form control or live media. */
+/** Elements whose copy would duplicate a resource, a form control or live media, or (a slot) would
+ *  claim the carousel's own slide assignment from inside its shadow root. */
 const LOOP_SNAPSHOT_UNSAFE_TAGS = new Set([
   'audio',
   'canvas',
@@ -15,6 +16,7 @@ const LOOP_SNAPSHOT_UNSAFE_TAGS = new Set([
   'picture',
   'script',
   'select',
+  'slot',
   'source',
   'style',
   'textarea',
@@ -93,13 +95,14 @@ export function appendLoopClones(
   }
 }
 
-/** The clone of slide `index` in one clone set, when that slide could be copied. */
+/** The clone of slide `index` in one clone set, when that slide could be copied. Only the set's
+ *  own clone roots match, never copied author content carrying the same data attribute. */
 export function loopCloneFor(
   container: HTMLElement | undefined,
   index: number
 ): HTMLElement | undefined {
   return (
-    container?.querySelector(`[data-carousel-index="${index}"]`) ??
+    container?.querySelector(`:scope > [data-carousel-index="${index}"]`) ??
     undefined
   ) as HTMLElement | undefined;
 }

@@ -2,6 +2,7 @@ import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 import { expect, fixture, html, waitUntil, aTimeout, nextFrame } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion, setForcedColors } from '../../../../test/wtr-media.js';
 import { headerFixture, hitBelongsTo, pointOverSibling } from '../../../../test/top-layer-header.js';
 import { activateNonmodalOverlay, deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
@@ -589,4 +590,100 @@ it('reports the settled disclosure state on each menu owner', async () => {
     await close();
     expect(seen).to.deep.equal(['lr-show/true', 'lr-hide/false']);
   }
+});
+
+describe('lr-menubar focus repair, naming and typeahead', () => {
+  it('keeps the menu open while Tab moves between its header and list', async () => {
+    const bar = await sample();
+    const file = item(bar, 'file');
+    await focusByKeyboard(file);
+    key(file, 'ArrowDown');
+    await waitUntil(() => active() === 'new', 'the menu opened on its first item');
+    await sendKeys({ press: 'Shift+Tab' });
+    await waitUntil(() => active() === 'filter', 'Shift+Tab reached the header field');
+    expect(file.menuOpen, 'after Shift+Tab').to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    await waitUntil(() => active() === 'new', 'Tab returned to the list');
+    expect(file.menuOpen, 'after Tab').to.equal(true);
+  });
+
+  it('moves focus on when the focused title drops focus as it is hidden or inerted', async () => {
+    const bar = await sample();
+    const edit = item(bar, 'edit');
+    for (const change of ['hidden', 'inert'] as const) {
+      await focusByKeyboard(edit);
+      await waitUntil(() => active() === 'edit');
+      edit[change] = true;
+      // An engine may move focus off the newly unavailable title before the repair runs.
+      edit.blur();
+      await waitUntil(() => active() === 'view', `${change} moves focus to the next title`);
+      edit[change] = false;
+      await nextFrame();
+    }
+  });
+
+  it('never pulls focus back into the bar after it left for the document', async () => {
+    const bar = await sample();
+    const edit = item(bar, 'edit');
+    await focusByKeyboard(edit);
+    await waitUntil(() => active() === 'edit');
+    edit.blur();
+    await nextFrame();
+    edit.remove();
+    await waitUntil(() => item(bar, 'view').tabIndex === 0, 'the roving stop moved on');
+    expect(document.activeElement === document.body, 'focus stays on the document').to.equal(true);
+  });
+
+  it('drops focus from the last navigable title when it is disabled', async () => {
+    const bar = await fixture<LyraMenubar>(html`<lr-menubar label="App"><lr-menubar-item id="only">Only</lr-menubar-item></lr-menubar>`);
+    const only = item(bar, 'only');
+    await waitUntil(() => only.tabIndex === 0);
+    await focusByKeyboard(only);
+    only.disabled = true;
+    await only.updateComplete;
+    expect(document.activeElement === only, 'the disabled title released focus').to.equal(false);
+    expect(only.tabIndex).to.equal(-1);
+  });
+
+  it('lets a host aria-label outrank an empty accessibleLabel', async () => {
+    const bar = await fixture<LyraMenubar>(html`<lr-menubar aria-label="Primary"><lr-menubar-item>File</lr-menubar-item></lr-menubar>`);
+    bar.accessibleLabel = '';
+    await bar.updateComplete;
+    expect(bar.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Primary');
+  });
+
+  it('matches typeahead without regard to accents', async () => {
+    const bar = await fixture<LyraMenubar>(html`<lr-menubar label="App"><lr-menubar-item id="fichier">Fichier</lr-menubar-item><lr-menubar-item id="edition">Édition</lr-menubar-item></lr-menubar>`);
+    const fichier = item(bar, 'fichier');
+    await waitUntil(() => fichier.tabIndex === 0 && item(bar, 'edition').textLabel === 'Édition');
+    await focusByKeyboard(fichier);
+    key(fichier, 'e');
+    expect(active()).to.equal('edition');
+  });
+});
+
+describe('lr-menubar-item label, focus and ignored menu content', () => {
+  it('refreshes its name when a label element upgrades later', async () => {
+    const name = `menubar-late-label-${Math.random().toString(36).slice(2, 8)}`;
+    const bar = await fixture<LyraMenubar>(html`<lr-menubar label="App"><lr-menubar-item id="file"></lr-menubar-item></lr-menubar>`);
+    const file = item(bar, 'file');
+    file.append(document.createElement(name));
+    await nextFrame();
+    customElements.define(name, class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachShadow({ mode: 'open' }).textContent = 'Archive';
+      }
+    });
+    await waitUntil(() => file.getAttribute('aria-label') === 'Archive', 'the upgraded label names the title');
+  });
+
+  it('restores hidden="until-found" on extra menu-slot content it hid', async () => {
+    const bar = await fixture<LyraMenubar>(html`<lr-menubar label="App"><lr-menubar-item id="file">File<lr-menu slot="menu"><lr-menu-item>New</lr-menu-item></lr-menu><div slot="menu" id="extra" hidden="until-found">Extra</div></lr-menubar-item></lr-menubar>`);
+    const file = item(bar, 'file');
+    const extra = bar.querySelector<HTMLElement>('#extra')!;
+    await waitUntil(() => file.hasMenu && extra.getAttribute('hidden') === '');
+    file.remove();
+    expect(extra.getAttribute('hidden')).to.equal('until-found');
+  });
 });

@@ -177,17 +177,22 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
           validIdentity: false,
           upBlocked: false,
           downBlocked: false,
-        });
+        }, true);
       }
       return;
     }
+    const ownerChanged = this.owner !== owner;
     this.owner = owner;
-    this.setOwnerState(state);
+    this.setOwnerState(state, ownerChanged);
   }
 
-  private setOwnerState(state: ReorderOwnerState): void {
+  /** An owner change always re-syncs: identity validity and move availability come from the item
+   *  itself while standalone and from the owner's projection while owned, so an unchanged
+   *  projection can still change what renders. */
+  private setOwnerState(state: ReorderOwnerState, ownerChanged: boolean): void {
     const previous = this.ownerState;
     if (
+      !ownerChanged &&
       previous.atStart === state.atStart &&
       previous.atEnd === state.atEnd &&
       previous.listDisabled === state.listDisabled &&
@@ -204,10 +209,11 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     setCustomState(this.reorderInternals, 'list-disabled', state.listDisabled);
     setCustomState(this.reorderInternals, 'pending', state.pending);
     setCustomState(this.reorderInternals, 'busy', state.busy);
+    // Only an owning list judges identity; a standalone row has no list to be missing from.
     setCustomState(
       this.reorderInternals,
       'invalid-identity',
-      !state.validIdentity
+      this.owner !== null && !state.validIdentity
     );
     this.requestUpdate('ownerState', previous);
   }
@@ -283,7 +289,8 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   private refreshContentObserver(): void {
     this.contentLabel = undefined;
     this.contentObserver.clear();
-    if (this.hostAccessibleLabel !== null || !this.isConnected) return;
+    // A locked row renders no move controls, so nothing reads the content label until it unlocks.
+    if (this.hostAccessibleLabel !== null || this.locked || !this.isConnected) return;
     this.contentObserver.observe(this, {
       attributes: true,
       childList: true,
@@ -291,10 +298,12 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
       subtree: true,
       attributeFilter: [
         'alt',
+        'aria-hidden',
         'aria-label',
         'aria-labelledby',
         'hidden',
         'inert',
+        'open',
         'title',
       ],
     });
@@ -302,7 +311,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
 
   private onContentSlotChange = (): void => {
     this.refreshContentObserver();
-    this.requestUpdate();
+    if (!this.locked) this.requestUpdate();
   };
 
   override connectedCallback(): void {
@@ -327,7 +336,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('hostAccessibleLabel')) this.refreshContentObserver();
+    if (changed.has('hostAccessibleLabel') || changed.has('locked')) this.refreshContentObserver();
     if (changed.has('value') || changed.has('locked')) {
       (this.owner as Partial<ReorderIdentityOwner> | null)?.[reorderIdentityChange]?.(this);
     }

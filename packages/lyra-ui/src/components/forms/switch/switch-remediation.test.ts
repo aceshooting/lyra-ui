@@ -69,3 +69,23 @@ it('exposes and paints invalidity as soon as a toggle leaves a required switch o
   expect(base.getAttribute('aria-invalid')).to.equal('true');
   expect(getComputedStyle(track).outlineStyle).to.equal('solid');
 });
+
+it('drops aria-invalid while disabled keeps a retained custom error', async () => {
+  const el = await fixture<LyraSwitch>('<lr-switch>Enable</lr-switch>');
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  el.setCustomValidity('Rejected');
+  base.click();
+  await el.updateComplete;
+  expect(base.getAttribute('aria-invalid')).to.equal('true');
+  el.disabled = true;
+  await el.updateComplete;
+  expect(base.getAttribute('aria-invalid')).to.equal('false');
+});
+
+it('lets slotted error content replace the error-text copy', async () => {
+  const el = await fixture<LyraSwitch>('<lr-switch error-text="Plain copy">Enable<span slot="error">Rich copy</span></lr-switch>');
+  await el.updateComplete;
+  const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+  expect(error.hidden).to.equal(false);
+  expect(error.textContent?.includes('Plain copy')).to.equal(false);
+});

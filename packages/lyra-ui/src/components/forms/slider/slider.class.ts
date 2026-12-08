@@ -43,6 +43,7 @@ import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
+import { projectFrozenRows, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -58,6 +59,16 @@ installFormControlLabelSupport();
  *  the page while it built the nodes — beyond this ceiling the tick grid is
  *  dropped entirely rather than half-drawn. */
 const MAX_MARKER_INTERVALS = 100;
+
+/** Upper bound on the `marks` entries read per render, so a sparse or hostile array cannot stall it. */
+const MAX_MARKS = 10_000;
+
+type MarkPosition = { percent: number; label: string | undefined };
+
+/** Blank `min-value`/`max-value` attributes keep the declared defaults, in the live property and
+ *  in the captured reset default alike. */
+const MIN_VALUE_CONVERTER = blankNumberConverter(0);
+const MAX_VALUE_CONVERTER = blankNumberConverter(50);
 
 const LABEL_ID = 'slider-label';
 
@@ -143,9 +154,10 @@ class LyraSliderBase extends LyraFormControlElement<LyraSliderEventMap> {}
  * `label`/`hint`/`errorText` plus their slots render visible form context. `with-label`/`with-hint`
  * are SSR presence hints only: hydrated instances also detect populated content automatically.
  * Every handle references visible error content before hint content through `aria-describedby`.
- * In single mode, host-root external descriptions precede that local guidance and follow live
- * source replacement, removal and reconnection. Removing label, hint, help-text or error-text
- * safely removes the corresponding copy while preserving native attribute-removal readback.
+ * Host-root external descriptions precede that local guidance on every handle, including both
+ * range handles, and follow live source replacement, removal and reconnection. Removing label,
+ * hint, help-text or error-text safely removes the corresponding copy while preserving native
+ * attribute-removal readback.
  * The `reference` slot supplies endpoint/unit context in the `references` part. All four text
  * regions wrap unbroken content within the slider's allocation in LTR and RTL instead of widening
  * it.
@@ -344,8 +356,8 @@ export class LyraSlider extends LyraSliderBase {
     // FormData at all, and `minValue`/`maxValue` are read back synchronously
     // by consumers right after assignment.
     range: { type: Boolean, reflect: true, noAccessor: true },
-    minValue: { converter: blankNumberConverter(0), attribute: 'min-value', noAccessor: true },
-    maxValue: { converter: blankNumberConverter(50), attribute: 'max-value', noAccessor: true },
+    minValue: { converter: MIN_VALUE_CONVERTER, attribute: 'min-value', noAccessor: true },
+    maxValue: { converter: MAX_VALUE_CONVERTER, attribute: 'max-value', noAccessor: true },
     size: { reflect: true },
   };
 
@@ -720,7 +732,9 @@ export class LyraSlider extends LyraSliderBase {
    * needed to fit the allocated track row, and labels wider than the row use an ellipsis. Labels
    * are thinned using their fitted positions, giving priority to the domain endpoints on a
    * horizontal scale. Labels are decorative; use `valueFormatter` so `aria-valuetext` carries
-   * the same wording. Independent of `with-markers`, which draws the unlabelled `step` grid.
+   * the same wording. Independent of `with-markers`, which draws the unlabelled `step` grid. Only
+   * the first 10 000 entries are read, as own data properties: an accessor-backed `value` or
+   * `label` is ignored.
    * @default []
    */
   @property({ attribute: false }) marks: readonly LyraSliderMark[] = [];
@@ -976,10 +990,10 @@ export class LyraSlider extends LyraSliderBase {
     // value. connectedCallback()/formResetCallback() resolve it on the final
     // domain and grid instead.
     if (name === 'min-value') {
-      this._defaultMinValue = value === null ? 0 : finiteNumber(Number(value), 0);
+      this._defaultMinValue = finiteNumber(MIN_VALUE_CONVERTER.fromAttribute!(value), 0);
     }
     if (name === 'max-value') {
-      this._defaultMaxValue = value === null ? 50 : finiteNumber(Number(value), 50);
+      this._defaultMaxValue = finiteNumber(MAX_VALUE_CONVERTER.fromAttribute!(value), 50);
     }
   }
 
@@ -1149,19 +1163,21 @@ export class LyraSlider extends LyraSliderBase {
 
   /** Silently advances the focused handle, matching native range IDL semantics. */
   stepUp(steps: number = 1): void {
-    this.stepBy(steps);
+    this.stepBy(steps, 1);
   }
 
   /** Silently retreats the focused handle, matching native range IDL semantics. */
   stepDown(steps: number = 1): void {
-    this.stepBy(-steps);
+    this.stepBy(steps, -1);
   }
 
-  private stepBy(steps: number): void {
+  /** The non-finite fallback applies to the count before its direction, so a non-finite
+   *  `stepDown()` count still retreats. */
+  private stepBy(steps: number, direction: 1 | -1): void {
     if (!this.interactive) return;
     const step = finiteRange(this.step, 0, 0);
     if (step <= 0) return;
-    const count = Math.trunc(finiteNumber(steps, 1));
+    const count = direction * Math.trunc(finiteNumber(steps, 1));
     if (count === 0) return;
     const handle = this.range && this.focusedHandle !== 'max' ? 'min' : this.focusedHandle ?? 'value';
     this.assignValueFor(handle, this.directionalStep(this.valueForHandle(handle), count));
@@ -1449,8 +1465,9 @@ export class LyraSlider extends LyraSliderBase {
     if (this.setValueFor(handle, target, false)) drag.changed = true;
     // Keyboard interaction (arrow keys, Home/End, ...) can continue
     // seamlessly right after the click, exactly as if the user had tabbed to
-    // that handle and started dragging it directly.
-    thumb.focus();
+    // that handle and started dragging it directly -- unless an input listener
+    // just disabled or removed the slider.
+    if (this.isConnected && !isLiveDisabled(this)) thumb.focus();
   };
 
   private onPointerMove = (e: PointerEvent): void => {
@@ -1563,18 +1580,23 @@ export class LyraSlider extends LyraSliderBase {
     });
   }
 
-  /** In-domain `marks`, as sorted axis percentages with a usable label. */
-  private markPositions(): { percent: number; label: string | undefined }[] {
+  /** In-domain `marks`, as sorted axis percentages with a usable label. Entries and their fields
+   *  are read as own data, so a revoked proxy or a throwing accessor drops out instead of failing
+   *  the render. */
+  private markPositions(): MarkPosition[] {
     const { lo, hi } = this.domain();
-    if (!(hi > lo) || !Array.isArray(this.marks)) return [];
-    const positions: { percent: number; label: string | undefined }[] = [];
-    for (const mark of this.marks) {
-      const value = (mark as LyraSliderMark | null | undefined)?.value;
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < lo || value > hi) continue;
-      const label = typeof mark.label === 'string' && mark.label.trim() !== '' ? mark.label : undefined;
-      positions.push({ percent: finiteRatio(value, lo, hi) * 100, label });
-    }
-    return positions.sort((a, b) => a.percent - b.percent);
+    if (!(hi > lo)) return [];
+    const positions = projectFrozenRows<MarkPosition>(this.marks, (mark) => {
+      if (mark === null || typeof mark !== 'object') return undefined;
+      const value = readOwnDataValue(mark, 'value');
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < lo || value > hi) return undefined;
+      const label = readOwnDataValue(mark, 'label');
+      return {
+        percent: finiteRatio(value, lo, hi) * 100,
+        label: typeof label === 'string' && label.trim() !== '' ? label : undefined,
+      };
+    }, MAX_MARKS, []);
+    return [...positions].sort((a, b) => a.percent - b.percent);
   }
 
   private syncMarkLabels(): void {
@@ -1702,7 +1724,10 @@ export class LyraSlider extends LyraSliderBase {
     const hasLabel = this.withLabel || this.hasLabelSlot || normalizeLabel(this.label) !== undefined;
     const hasReference = this.hasReferenceSlot;
     const describedBy = supporting.describedBy;
-    const invalid = supporting.hasError || (this._hasInteracted && !this.internals.validity.valid);
+    // Barred like the validity states: a disabled or readonly slider keeps a retained custom error
+    // in its validity, but neither the states nor aria-invalid report it.
+    const invalid = supporting.hasError ||
+      (!this.barredFromValidation && this._hasInteracted && !this.internals.validity.valid);
     const labelledBy = hasLabel && hostAriaLabel(this) === null ? LABEL_ID : undefined;
     const valuePercent = this.percentOf(this.value);
     const offsetPercent = this.percentOf(

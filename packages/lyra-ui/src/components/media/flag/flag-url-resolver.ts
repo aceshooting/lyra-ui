@@ -214,7 +214,8 @@ export function loadFlagUrlResolver(): Promise<LyraFlagUrlResolver | null> {
   if (!registry.resolver) {
     // The core component intentionally has no optional-peer import in its
     // module graph. Import `flag-peer.js` when country/language resolution is
-    // wanted; otherwise a flag with no pre-resolved `src` simply renders empty.
+    // wanted; otherwise a flag with no pre-resolved `src` renders its localized
+    // `[part="error"]` text.
     registry.resolver = Promise.resolve(null);
   }
   return registry.resolver;

@@ -1,19 +1,17 @@
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { mediumContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    /* Query container, so the label-auto rule at the end of this sheet reacts to the bar's own
-       allocated width rather than the viewport's -- a filter bar is as likely to sit in a narrow
-       side panel or a dialog as across a full page. Deliberately unnamed: see that rule's own note
-       on why a container-name cannot be used here. */
-    container-type: inline-size;
-    /* inline-size containment removes content-based intrinsic sizing, so without this fallback the
-       bar collapses to a sliver in any shrink-to-fit context (display: grid; place-items: center) --
-       the same pairing lr-confirm-bar, lr-mcp-app and lr-prompt-studio declare. */
-    contain-intrinsic-inline-size: var(--lr-size-20rem);
+    /* An unnamed inline-size query container, so the label-auto rule at the end of this sheet reacts
+       to the bar's own allocated width rather than the viewport's -- a filter bar is as likely to
+       sit in a narrow side panel or a dialog as across a full page. See that rule's own note on why
+       a container-name cannot be used here; the shared host fragment also keeps the intrinsic
+       inline-size fallback that stops a shrink-to-fit parent collapsing the bar to a sliver. */
+    ${containerHost}
     min-inline-size: 0;
     max-inline-size: 100%;
   }
@@ -46,6 +44,11 @@ export const styles = css`
     gap: var(--lr-filter-bar-row-gap, var(--lr-space-s));
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+  /* no-hover-state: the group surface takes focus only by script, when a reset or chip removal
+     leaves nothing else to focus, and is not a pointer target. The ring stays inside it. */
+  [part='base']:focus-visible {
+    ${focusRingInset}
   }
   [part='controls'] {
     display: flex;

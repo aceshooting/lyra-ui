@@ -5,7 +5,7 @@ import { AccessibleTextController } from '../../../internal/accessible-text-cont
 import { composedAccessibilityText, isHostLayoutRendered } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/a11y.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
-import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
@@ -37,8 +37,8 @@ export interface LyraMenubarItemEventMap {
  * @slot menu - Exactly one lr-menu. The first menu is used; other assigned elements are ignored.
  * @csspart base - Visual title row.
  * @csspart label - Ellipsized label wrapper.
- * @cssprop [--lr-menubar-item-hover-color] - Hover color override.
- * @cssprop [--lr-menubar-item-active-color] - Active color override.
+ * @cssprop [--lr-menubar-item-hover-color=var(--lr-color-text)] - Text color of a hovered, focused or open title.
+ * @cssprop [--lr-menubar-item-active-color=var(--lr-color-text)] - Text color of a pressed title.
  * @cssprop [--lr-menubar-item-hover-bg=var(--lr-color-brand-quiet)] - Hover, focus-visible and open fill.
  * @cssprop [--lr-menubar-item-active-bg=color-mix(in oklab, var(--lr-menubar-item-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed fill.
  * @status experimental
@@ -56,15 +56,21 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   private owner: MenubarItemOwner | null = null;
   private generation = 0;
   private inertGeneration = 0;
+  // An empty delivery is a custom-element upgrade or a settled visibility recheck, which can change
+  // the label without a record of its own.
   private readonly labelTextObserver = new AccessibleTextController(this, [], (records) => {
-    if (records.some(record => !this.panel || !this.panel.contains(record.target) ||
+    if (records.length === 0 || records.some(record => !this.panel || !this.panel.contains(record.target) ||
       (record.target === this.panel && record.type === 'attributes'))) this.syncLabel();
   }, ['label', 'slot']);
   private label = '';
   private readonly ownedName: OwnedAriaLabel = { owns: false, value: null };
   private panelName: OwnedAriaLabel = { owns: false, value: null };
   private pendingFocusout?: () => void;
-  private ignoredElements = new Map<HTMLElement, boolean>();
+  /** Extra `menu` slot elements this item hid, with the `hidden` attribute value to restore, so
+   *  `hidden="until-found"` survives. */
+  private ignoredElements = new Map<HTMLElement, string | null>();
+  /** Whether this item is writing its own computed `aria-label`; see `attributeChangedCallback`. */
+  private writingComputedName = false;
 
   constructor() {
     super();
@@ -90,6 +96,14 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   }
 
   override click(): void { if (!this.disabled) super.click(); }
+
+  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    // The computed name lives on the host role and never feeds the template, so writing it needs
+    // no reactive update. An author's aria-label still invalidates, and the menu follows it.
+    if (name === 'aria-label' && this.writingComputedName) return;
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === 'aria-label' && oldValue !== value && this.panel) this.syncPanelName();
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -133,6 +147,12 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     if (changed.has('disabled')) {
       if (this.disabled) void this.closeMenu();
       this.owner?.itemStateChanged(this);
+      // The owner has moved focus to a navigable successor if there is one. Otherwise (no
+      // successor, or no menubar at all) a disabled title must not keep the tab stop or focus.
+      if (this.disabled) {
+        this.tabIndex = -1;
+        if (activeFocusFromHost(this) === this) this.blur();
+      }
     }
   }
 
@@ -212,7 +232,10 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
   };
 
   private restoreIgnoredElements(): void {
-    for (const [element, hidden] of this.ignoredElements) element.hidden = hidden;
+    for (const [element, hidden] of this.ignoredElements) {
+      if (hidden === null) element.removeAttribute('hidden');
+      else element.setAttribute('hidden', hidden);
+    }
     this.ignoredElements.clear();
   }
 
@@ -224,7 +247,7 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.restoreIgnoredElements();
     for (const element of assigned) {
       if (isHtmlElement(element) && element !== candidate) {
-        this.ignoredElements.set(element, Boolean(element.hidden)); element.hidden = true;
+        this.ignoredElements.set(element, element.getAttribute('hidden')); element.hidden = true;
       }
     }
     if (candidate === this.panel && this.attached) { this.syncPanelName(); return; }
@@ -270,7 +293,12 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
         return isAccessibilitySubtreeExcluded(element);
       },
     }).replace(/\s+/g, ' ').trim();
-    syncOwnedAriaLabel(this, this.label, this.ownedName, this.hasAttribute('aria-labelledby'));
+    this.writingComputedName = true;
+    try {
+      syncOwnedAriaLabel(this, this.label, this.ownedName, this.hasAttribute('aria-labelledby'));
+    } finally {
+      this.writingComputedName = false;
+    }
     this.syncPanelName();
   };
 

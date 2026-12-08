@@ -1,6 +1,8 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import type { LyraSwatchPicker } from '../../lr-swatch-picker.js';
+import type { SwatchPickerItem } from './swatch-picker.class.js';
 import '../../lr-swatch-picker.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const items = [{ value: 'a', color: 'var(--lr-color-brand)', label: 'Alpha' }, { value: 'b', color: 'var(--lr-color-success)', label: 'Beta' }];
 
@@ -82,4 +84,60 @@ it('renders an unavailable swatch disabled and keeps it out of selection and nav
   el.value = 'b';
   await el.updateComplete;
   expect(buttons.map((button) => button.tabIndex)).to.deep.equal([0, -1, -1]);
+});
+
+it('blur() releases the swatch that owns focus after a controlled value write moved selection', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Pick" value="a" .items=${items}></lr-swatch-picker>`);
+  const [first] = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="swatch"]')];
+  await focusByKeyboard(first!);
+  el.value = 'b';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === first).to.equal(true);
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('treats an items array whose length cannot be read as an empty palette', async () => {
+  const el = await fixture<LyraSwatchPicker>(html`<lr-swatch-picker aria-label="Pick" .items=${items}></lr-swatch-picker>`);
+  const hostile = new Proxy([...items], {
+    get(target, key, receiver) {
+      if (key === 'length') throw new Error('hostile length');
+      return Reflect.get(target, key, receiver) as unknown;
+    },
+  }) as SwatchPickerItem[];
+  let failure = '';
+  try {
+    el.items = hostile;
+  } catch (error) {
+    failure = (error as Error).message;
+  }
+  expect(failure).to.equal('');
+  expect(el.items.length).to.equal(0);
+});
+
+it('keeps the selected gemstone glyph halo after moving to another document', async () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  await new Promise<void>((resolve) => {
+    if (iframe.contentDocument?.readyState === 'complete') resolve();
+    else iframe.addEventListener('load', () => resolve(), { once: true });
+  });
+  const el = document.createElement('lr-swatch-picker');
+  el.mode = 'gemstone';
+  el.items = [{ value: 'ruby', color: '#e63950', label: 'Ruby', gemstone: 'ruby' }];
+  el.value = 'ruby';
+  document.body.append(el);
+  try {
+    const glyph = (): Element | null => el.shadowRoot?.querySelector('[data-lr-gemstone-selected]') ?? null;
+    await waitUntil(() => glyph() !== null);
+    await el.updateComplete;
+    expect(getComputedStyle(glyph()!).filter).to.contain('drop-shadow');
+    const target = iframe.contentDocument!;
+    target.body.append(target.adoptNode(el));
+    await el.updateComplete;
+    expect(iframe.contentWindow!.getComputedStyle(glyph()!).filter).to.contain('drop-shadow');
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
 });

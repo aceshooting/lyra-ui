@@ -98,35 +98,28 @@ export class LyraDropdownItem extends LyraMenuItem {
     oldValue: string | null,
     newValue: string | null
   ): void {
-    if (name === 'submenuopen') {
-      if (this.syncingSubmenuAttributes || oldValue === newValue) return;
-      const requestedOpen = newValue !== null;
-      this.authoredOpenRequestPending = requestedOpen;
-      this.submenuOpen = requestedOpen;
-      this.syncSubmenuAttributes(requestedOpen);
-      if (requestedOpen && this.submenuOpen)
-        this.authoredOpenRequestPending = false;
-      return;
-    }
-    if (name === 'submenu-open') {
-      if (this.syncingSubmenuAttributes || oldValue === newValue) return;
-      const requestedOpen = newValue !== null;
-      this.authoredOpenRequestPending = requestedOpen;
+    if (name !== 'submenuopen' && name !== 'submenu-open') {
       super.attributeChangedCallback(name, oldValue, newValue);
-      this.syncSubmenuAttributes(requestedOpen);
-      if (requestedOpen && this.submenuOpen)
-        this.authoredOpenRequestPending = false;
       return;
     }
-    super.attributeChangedCallback(name, oldValue, newValue);
+    if (this.syncingSubmenuAttributes || oldValue === newValue) return;
+    const requestedOpen = newValue !== null;
+    this.authoredOpenRequestPending = requestedOpen;
+    // The canonical spelling goes through Lit's own attribute conversion; the alias drives the
+    // same property directly.
+    if (name === 'submenu-open') super.attributeChangedCallback(name, oldValue, newValue);
+    else this.submenuOpen = requestedOpen;
+    this.syncSubmenuAttributes(requestedOpen);
+    if (requestedOpen && this.submenuOpen) this.authoredOpenRequestPending = false;
   }
 
   /** Whether the submenu is currently open. Assigning it, or changing the reflected
    * `submenu-open` attribute, drives the same panel as `openSubmenu()` / `closeSubmenu()` without
    * moving focus. The normalized upstream `submenuopen` attribute is a permanent, bidirectionally
    * synchronized compatibility alias: changing either spelling controls the state, while every
-   * internal dismissal clears both so a stale alias cannot reopen the panel. Like those methods, an
-   * authored open request waits until submenu content is connected.
+   * internal dismissal clears both so a stale alias cannot reopen the panel. An open request made
+   * before submenu content is connected, by property or by either attribute, waits for it; one
+   * made while the item is `disabled` or `loading` is dropped, like those methods.
    * @default false */
   @property({ type: Boolean, reflect: true, attribute: 'submenu-open' })
   override get submenuOpen(): boolean {
@@ -141,8 +134,15 @@ export class LyraDropdownItem extends LyraMenuItem {
       }
       return;
     }
-    if (normalized) void super.openSubmenu('none');
-    else {
+    if (normalized) {
+      // Retained (and reflected) until the submenu content connects, exactly like the attribute
+      // forms; `updated()` applies it once the panel exists.
+      if (!this.interactionDisabled && !this.hasSubmenu) {
+        this.authoredOpenRequestPending = true;
+        this.syncSubmenuAttributes(true);
+      }
+      void super.openSubmenu('none');
+    } else {
       this.authoredOpenRequestPending = false;
       void super.closeSubmenu();
     }
@@ -157,10 +157,9 @@ export class LyraDropdownItem extends LyraMenuItem {
     } finally {
       this.syncingSubmenuAttributes = false;
     }
-    if (this.submenuOpen) this.authoredOpenRequestPending = false;
-    this.syncSubmenuAttributes(
-      this.submenuOpen || this.authoredOpenRequestPending
-    );
+    // A disabled or loading item cannot open its submenu, so a retained request is dropped rather
+    // than reflected as open or replayed once the item is enabled. `update()` mirrors the result.
+    if (this.submenuOpen || this.interactionDisabled) this.authoredOpenRequestPending = false;
   }
 
   protected override update(changed: PropertyValues): void {
@@ -186,7 +185,13 @@ export class LyraDropdownItem extends LyraMenuItem {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    setCustomState(this.itemInternals, 'checked', this.checked);
+    // Only a checkable row reports its value; a normal row and a submenu parent ignore `checked`,
+    // exactly as their missing `aria-checked` does.
+    setCustomState(
+      this.itemInternals,
+      'checked',
+      (this.type === 'checkbox' || this.type === 'radio') && !this.hasSubmenu && this.checked
+    );
     setCustomState(this.itemInternals, 'disabled', this.disabled);
     setCustomState(this.itemInternals, 'has-submenu', this.hasSubmenu);
     setCustomState(this.itemInternals, 'link', this.isLinkItem);
@@ -196,6 +201,7 @@ export class LyraDropdownItem extends LyraMenuItem {
     if (
       this.hasSubmenu &&
       !this.submenuOpen &&
+      !this.interactionDisabled &&
       !this.pendingAuthoredOpen &&
       (this.hasAttribute('submenu-open') || this.hasAttribute('submenuopen'))
     ) {
@@ -218,6 +224,7 @@ export class LyraDropdownItem extends LyraMenuItem {
   override disconnectedCallback(): void {
     this.authoredOpenRequestPending = false;
     setCustomState(this.itemInternals, 'active', false);
+    setCustomState(this.itemInternals, 'submenu-open', false);
     super.disconnectedCallback();
     // Open submenu state is transient. Clear both reflections now so even a synchronous reparent
     // cannot present the normalized alias as a fresh request on reconnect.

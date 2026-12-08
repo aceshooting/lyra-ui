@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-app-rail-group.js';
 import type { LyraAppRailGroup } from './app-rail-group.class.js';
-import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const part = (el: LyraAppRailGroup, name: string): HTMLElement =>
@@ -67,4 +67,18 @@ describe('lr-app-rail-group header highlight and action reveal', () => {
     await focusByKeyboard(el.querySelector('button')!);
     await waitUntil(() => opacity() === '1', 'revealed on focus');
   });
+});
+
+it('paints the pressed foreground on a hovered highlight="header" toggle', async () => {
+  const el = await fixture<LyraAppRailGroup>(html`<lr-app-rail-group collapsible highlight="header" heading="Projects"
+    style="inline-size: 240px; --lr-app-rail-group-hover-color: rgb(4, 5, 6); --lr-app-rail-group-active-color: rgb(10, 11, 12); --lr-transition-fast: 0s"></lr-app-rail-group>`);
+  const toggle = part(el, 'toggle');
+  try {
+    await hoverUntilMatched(toggle, 'toggle hovered');
+    await waitUntil(() => getComputedStyle(toggle).color === 'rgb(4, 5, 6)', 'hover foreground');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(toggle).color === 'rgb(10, 11, 12)', 'pressed foreground');
+  } finally {
+    await sendMouse({ type: 'up' });
+  }
 });

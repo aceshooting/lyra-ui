@@ -16,5 +16,3 @@ setFlagUrlResolver(peerResolver);
 export async function registerLyraFlagBulkPeer(): Promise<LyraFlagUrlResolver | null> {
   return peerResolver;
 }
-
-void registerLyraFlagBulkPeer();

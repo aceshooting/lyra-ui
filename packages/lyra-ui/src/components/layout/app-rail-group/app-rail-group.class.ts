@@ -1,15 +1,15 @@
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { styles } from './app-rail-group.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -65,9 +65,12 @@ export interface LyraAppRailGroupEventMap {
  *   children mirror the group's `icon-only` state automatically; anything else is rendered as
  *   given.
  * @slot heading - Rich heading content, replacing the `heading` property. Becomes the collapse
- *   control's own accessible name while `collapsible` is set. A heading element slotted here
- *   (`h1`–`h6` or `role="heading"`) keeps its own level: the `heading` part then drops its role and
- *   `aria-level`, re-checked whenever the slot's content changes.
+ *   control's own accessible name while `collapsible` is set. Without `collapsible`, a heading
+ *   element slotted here (`h1`–`h6` or `role="heading"`) keeps its own level: the `heading` part
+ *   then drops its role and `aria-level`, re-checked whenever the slot's content changes. With
+ *   `collapsible`, slotted content is the collapse button's text, whose descendants a button
+ *   presents as plain text, so the `heading` part keeps its role and takes its level from
+ *   `heading-level`; slot phrasing content there rather than a heading element.
  * @slot header-actions - Controls rendered beside the heading — an "add" button, an overflow menu.
  *   A SIBLING of the heading (and so of the collapse control inside it), matching `<lr-details>`'s
  *   header-actions shape, so activating one never toggles the group or closes the rail's mobile overlay.
@@ -200,12 +203,9 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
 
   private readonly toggleGuard = new VetoWriteGuard();
 
-  @state() private hasHeadingSlot = false;
-  @state() private hasHeaderActionsSlot = false;
-  // happy-dom never fires a slot's INITIAL `slotchange` (only a later mutation), so these two are
-  // also collected once from `firstUpdated()` -- see `collectInitialSlotAssignment`'s doc.
-  @query('slot[name="heading"]') private headingSlot?: HTMLSlotElement;
-  @query('slot[name="header-actions"]') private headerActionsSlot?: HTMLSlotElement;
+  /** `heading`/`header-actions` presence, seeded from the light DOM before the first render, so
+   *  neither flashes through its empty state and whitespace forwarded into a slot is not content. */
+  private readonly slots = new SlotPresenceController(this);
 
   private readonly headingId = nextId('app-rail-group-heading');
   private readonly contentId = nextId('app-rail-group-content');
@@ -252,9 +252,9 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     newValue: string | null,
   ): void {
     super.attributeChangedCallback(name, oldValue, newValue);
+    // The template never reads icon-only (the stylesheet does), so forwarding it needs no render.
     if (name !== 'icon-only' || oldValue === newValue) return;
     this.syncOwnedItems();
-    this.requestUpdate();
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -265,29 +265,11 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     }
   }
 
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    this.syncOwnedItems();
-  }
-
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    // happy-dom (through at least 20.14.5) never fires a slot's INITIAL `slotchange` -- only a
-    // later mutation to an already-connected slot -- so `hasHeadingSlot`/`hasHeaderActionsSlot`
-    // would otherwise stay `false` forever for a group whose `heading`/`header-actions` children
-    // already exist at connect. Collect once here too, from each slot's current assignment;
-    // `applyHeadingSlotPresence()`/`applyHeaderActionsSlotPresence()` recompute the same boolean
-    // from scratch every time, so a real browser also firing the initial event contributes no
-    // duplicate side effect. Deferred a microtask for the same reason `select.class.ts`'s own
-    // `firstUpdated()` defers: `hasHeadingSlot`/`hasHeaderActionsSlot` are reactive `@state()`, and
-    // writing one synchronously here -- after this same update has already been marked complete --
-    // would trip Lit's "scheduled an update after an update completed" dev warning.
-    const headingSlot = this.headingSlot;
-    const headerActionsSlot = this.headerActionsSlot;
-    queueMicrotask(() => {
-      collectInitialSlotAssignment(headingSlot, (s) => this.applyHeadingSlotPresence(s));
-      collectInitialSlotAssignment(headerActionsSlot, (s) => this.applyHeaderActionsSlotPresence(s));
-    });
+    // Later additions arrive through the default slot's slotchange and icon-only changes through
+    // attributeChangedCallback, so only the first render needs this catch-up.
+    this.syncOwnedItems();
   }
 
   /** Mirrors this group's `icon-only` state onto every `<lr-app-rail-item>` and nested
@@ -298,8 +280,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  One owner per node, exactly as the rail already treats its own top level. A deep
    *  `querySelectorAll` would let an outer group write `icon-only` onto items a nested group also
    *  writes -- and because that selector matched only items, the nested group never received
-   *  `icon-only` itself, so its own next sync (it runs from `connectedCallback`, `updated` and the
-   *  default slot's `slotchange`) read `false` and stripped the attribute the outer group had just
+   *  `icon-only` itself, so its own next sync (it runs from `connectedCallback`, the first update and
+   *  the default slot's `slotchange`) read `false` and stripped the attribute the outer group had just
    *  set, unclipping every label inside it in a narrow rail. Marking the nested group instead
    *  cascades through that group's own `attributeChangedCallback`, which also gets its heading
    *  clipped -- something the item-only selector could never do.
@@ -318,37 +300,16 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     }
   }
 
-  /** `assignedNodes({ flatten: true })` returns a slot's FALLBACK content when nothing is assigned
-   *  to it -- and this slot's fallback IS `this.heading`. Reading only the flattened list made the
-   *  state oscillate: fallback present -> `hasHeadingSlot` -> render `nothing` as the fallback ->
-   *  list empty -> `hasHeadingSlot` false -> render the heading again, forever. WebKit fires
-   *  `slotchange` for a fallback-content mutation where Chromium and Firefox do not, so the first
-   *  `heading` write after mount hung the page outright there (a microtask loop, so no timer ever
-   *  ran again). Gate on the UNFLATTENED list first -- it never contains fallback -- and flatten
-   *  only once something really is assigned, which still resolves a consumer's forwarding
-   *  `<slot>` down to its own (possibly empty) content. */
-  private onHeadingSlotChange = (event: Event): void => {
-    this.applyHeadingSlotPresence(event.target as HTMLSlotElement);
-  };
-
-  private applyHeadingSlotPresence(slot: HTMLSlotElement): void {
-    this.hasHeadingSlot =
-      slot.assignedNodes().length > 0 && slot.assignedNodes({ flatten: true }).length > 0;
+  /** Presence is read from the light DOM (see `slots`), never from the slot's flattened
+   *  assignment, which returns the slot's own fallback -- `this.heading` -- when nothing is
+   *  assigned. Swapping a plain element for a heading element keeps presence unchanged, so the
+   *  heading semantics are re-checked here. */
+  private onHeadingSlotChange = (): void => {
     if (slotHoldsHeading(this, 'heading') !== this.slottedHeadingSemantics) this.requestUpdate();
-  }
+  };
 
   /** Whether the last render saw a heading element in the heading slot. */
   private slottedHeadingSemantics = false;
-
-  private onHeaderActionsSlotChange = (event: Event): void => {
-    this.applyHeaderActionsSlotPresence(event.target as HTMLSlotElement);
-  };
-
-  private applyHeaderActionsSlotPresence(slot: HTMLSlotElement): void {
-    this.hasHeaderActionsSlot = slot
-      .assignedNodes({ flatten: true })
-      .some((node) => node.nodeType !== 3 || (node.textContent ?? '').trim() !== '');
-  }
 
   private onContentSlotChange = (): void => {
     this.syncOwnedItems();
@@ -369,13 +330,18 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
   };
 
   override render(): TemplateResult {
-    const named = this.hasHeadingSlot || (this.heading?.trim() ?? '') !== '';
+    // Fallback renders until the browser has resolved the slot, so server markup keeps it.
+    const hasHeadingSlot = this.slots.hasResolved('heading');
+    const named = hasHeadingSlot || (this.heading?.trim() ?? '') !== '';
     this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
-    // A slotted heading element owns the semantics; wrapping it in a second heading would nest them.
-    const headingLevel = named && !this.slottedHeadingSemantics ? this.safeHeadingLevel : undefined;
+    // A slotted heading element owns the semantics; wrapping it in a second heading would nest
+    // them. Inside the collapse button it is only the button's text, so the wrapper keeps them.
+    const headingLevel = named && (this.collapsible || !this.slottedHeadingSemantics)
+      ? this.safeHeadingLevel
+      : undefined;
     const headingContent = html`<span part="heading-text"
       ><slot name="heading" @slotchange=${this.onHeadingSlotChange}
-        >${this.hasHeadingSlot ? nothing : this.heading}</slot
+        >${hasHeadingSlot ? nothing : this.heading}</slot
       ></span
     >`;
     return html`
@@ -402,11 +368,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
                 </button>`
               : headingContent}
           </div>
-          <span part="header-actions" ?hidden=${!this.hasHeaderActionsSlot}
-            ><slot
-              name="header-actions"
-              @slotchange=${this.onHeaderActionsSlotChange}
-            ></slot
+          <span part="header-actions" ?hidden=${!this.slots.has('header-actions')}
+            ><slot name="header-actions"></slot
           ></span>
         </div>
         <div part="content" id=${this.contentId} ?hidden=${this._collapsed}>

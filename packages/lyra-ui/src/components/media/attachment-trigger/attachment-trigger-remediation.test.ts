@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-attachment-trigger.js';
 import type { LyraAttachmentFilesDetail, LyraAttachmentTrigger } from '../../lr-attachment-trigger.js';
 
@@ -64,4 +64,51 @@ it('applies MIME policies and counts files already held by the host', async () =
   ]);
   expect(detail.remainingFiles).to.equal(2);
   expect(detail.remainingTotalSize).to.equal(1);
+});
+
+it('snapshots MIME policies on assignment so later caller mutation cannot change filtering', async () => {
+  const allowed = ['text/plain'];
+  const forbidden: string[] = [];
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger multiple
+    .allowedMimeTypes=${allowed} .forbiddenMimeTypes=${forbidden}></lr-attachment-trigger>`);
+  allowed.push('image/png');
+  forbidden.push('text/plain');
+  expect([el.allowedMimeTypes, el.forbiddenMimeTypes]).to.deep.equal([['text/plain'], []]);
+  expect(Object.isFrozen(el.allowedMimeTypes)).to.equal(true);
+  const result = oneEvent(el, 'lr-files');
+  pick(el, [new File(['x'], 'a.txt', { type: 'text/plain' }), new File(['x'], 'b.png', { type: 'image/png' })]);
+  const detail = (await result).detail as LyraAttachmentFilesDetail;
+  expect(detail.files.map((file) => file.name)).to.deep.equal(['a.txt']);
+  expect(detail.rejected.map(({ file, reason }) => [file.name, reason])).to.deep.equal([['b.png', 'type']]);
+});
+
+it('restores the appearance and size defaults when their attributes are removed', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger appearance="accent" size="xl"></lr-attachment-trigger>`);
+  el.removeAttribute('appearance');
+  el.removeAttribute('size');
+  await el.updateComplete;
+  expect([el.appearance, el.size]).to.deep.equal(['plain', 'm']);
+});
+
+it('relays the host description to the rendered control and releases it when removed', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <span id="trigger-hint">Attach up to 10MB.</span>
+    <lr-attachment-trigger aria-describedby="trigger-hint"></lr-attachment-trigger>
+  </div>`);
+  const el = wrapper.querySelector<LyraAttachmentTrigger>('lr-attachment-trigger')!;
+  type Described = HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+  const iconButton = el.shadowRoot!.querySelector<Described>('[part="trigger"]')!;
+  if (!Reflect.has(iconButton, 'ariaDescribedByElements')) return;
+  const control = iconButton.shadowRoot!.querySelector<Described>('[part~="button"]')!;
+  const ids = (target: Described): string[] => (target.ariaDescribedByElements ?? []).map((node) => node.id);
+  expect(ids(control), 'described on first render').to.deep.equal(['trigger-hint']);
+  el.removeAttribute('aria-describedby');
+  await waitUntil(() => ids(control).length === 0, 'removing the host description clears the control');
+  expect(ids(iconButton), 'no stale copy stays on the composed host').to.deep.equal([]);
+});
+
+it('sizes the composed tap target from the subtree icon-button size scope', async () => {
+  const el = await fixture<LyraAttachmentTrigger>(html`<lr-attachment-trigger style="--lr-icon-button-size-scope: 3.5rem"></lr-attachment-trigger>`);
+  const iconButton = el.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  expect(getComputedStyle(iconButton).getPropertyValue('--lr-icon-button-size').trim()).to.equal('3.5rem');
 });

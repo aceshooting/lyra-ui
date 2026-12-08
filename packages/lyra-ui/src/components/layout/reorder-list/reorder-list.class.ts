@@ -12,6 +12,7 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode, isShadowRoot } from '../../../internal/dom-guards.js';
+import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
 import type { LyraReorderItem } from './reorder-item.class.js';
 import {
   releaseReorderOwnerState,
@@ -61,11 +62,6 @@ type ReorderFocusTarget = {
   preScheduleFocus: Element | null;
 };
 
-/** True when `node` is chrome the row itself rendered, whether directly in `item`'s own shadow
- *  root or (the composed `<lr-icon-button>` move controls) inside a shadow root nested one level
- *  deeper still. Climbs shadow-root boundaries via `.host` links rather than comparing a single
- *  `getRootNode()` result, since a native `<button>` focused inside `<lr-icon-button>`'s OWN
- *  shadow root has a root node that is neither `item.shadowRoot` nor the document. */
 /** Index of the nearest unlocked item from `fromIndex` in `direction`, or `-1` when only locked
  *  items (or the list's end) lie that way. Locked items keep their index, so a move swaps with
  *  this target, leaving any locked items between the two in place. */
@@ -81,6 +77,11 @@ function moveTargetIndex(
   return -1;
 }
 
+/** True when `node` is chrome the row itself rendered, whether directly in `item`'s own shadow
+ *  root or (the composed `<lr-icon-button>` move controls) inside a shadow root nested one level
+ *  deeper still. Climbs shadow-root boundaries via `.host` links rather than comparing a single
+ *  `getRootNode()` result, since a native `<button>` focused inside `<lr-icon-button>`'s OWN
+ *  shadow root has a root node that is neither `item.shadowRoot` nor the document. */
 function isRowOwnChrome(node: Element, item: LyraReorderItem): boolean {
   let root: Node = node.getRootNode();
   while (isShadowRoot(root)) {
@@ -89,6 +90,12 @@ function isRowOwnChrome(node: Element, item: LyraReorderItem): boolean {
   }
   return false;
 }
+
+/** Nested content that owns its own modifier-arrow keys: the shared nested-interactive vocabulary
+ *  without its bare `[tabindex]` arm, so a focusable row wrapper still moves its row. */
+const NESTED_KEY_OWNER_SELECTOR = NESTED_INTERACTIVE_SELECTOR.split(',')
+  .filter((selector) => !selector.startsWith('[tabindex]'))
+  .join(',');
 
 /** The mounted window's place in a `controlled` host's longer sequence. All neutral (no
  *  neighbours, offset 0, unknown total) unless `controlled` is set. */
@@ -253,8 +260,9 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
    *  exactly the value order this list emitted as the triggering event's `order`, the move is
    *  complete -- boundary state, focus restore, and the `reorderItemMoved` announcement then fire
    *  against whichever element instance now holds that `value` (the host's re-render may have
-   *  recreated it). Every move action stays disabled and `:state(busy)`/`aria-busy="true"` apply
-   *  list-wide for the whole wait, matching a `preventDefault()`-held move. A host re-render that
+   *  recreated it). Every move action stays disabled for the whole wait, every item exposes
+   *  `:state(busy)` and the list's `[part="base"]` carries `aria-busy="true"`, matching a
+   *  `preventDefault()`-held move. A host re-render that
    *  never reaches that exact order leaves the move pending indefinitely; one that drops the
    *  moved `value` entirely (removes or renames that row) cancels it silently, with no
    *  announcement -- the host already knows, since it made that edit itself. */
@@ -284,8 +292,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
 
   /** While `controlled`, the length of the host's whole sequence, used as the announced total
    *  ("position 41 of 120"). Unset, a list with `hasPrevious`, `hasNext` or a nonzero
-   *  `windowStart` announces only the position, since the mounted count is not the total.
-   *  Ignored unless `controlled`. Default unset. */
+   *  `windowStart` announces only the position, since the mounted count is not the total. Zero,
+   *  negative and non-finite values read as unset. Ignored unless `controlled`. Default unset. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'total-count' }) totalCount?: number;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
@@ -325,7 +333,9 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
 
   private itemUpgradePending = false;
   /** Un-upgraded items already waited for once, so one that never upgrades cannot re-arm forever. */
-  private readonly awaitedItems = new WeakSet<Element>();
+  private awaitedItems = new WeakSet<Element>();
+  /** Bumped on adoption: a wait on the previous document's registry may never settle. */
+  private upgradeGeneration = 0;
 
   /** Re-syncs once the item definition is available, when a direct item has not upgraded yet. */
   private awaitItemUpgrade(): void {
@@ -340,11 +350,14 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     if (waiting.length === 0) return;
     for (const element of waiting) this.awaitedItems.add(element);
     this.itemUpgradePending = true;
-    // A defined tag resolves on the next microtask, after the upgrade pass that is still running.
-    void registry.whenDefined(itemTag).then(() => {
+    const generation = this.upgradeGeneration;
+    const settled = (defined: boolean): void => {
+      if (generation !== this.upgradeGeneration) return;
       this.itemUpgradePending = false;
-      if (this.isConnected) this.onSlotChange();
-    });
+      if (defined && this.isConnected) this.onSlotChange();
+    };
+    // A defined tag resolves on the next microtask, after the upgrade pass that is still running.
+    void registry.whenDefined(itemTag).then(() => settled(true), () => settled(false));
   }
 
   /** The effective window; neutral unless `controlled`. */
@@ -355,13 +368,19 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       previous: this.hasPrevious,
       next: this.hasNext,
       start: finiteCount(this.windowStart, 0),
-      total: total === undefined || total === null || !Number.isFinite(total) ? null : finiteCount(total, 0),
+      // A zero or negative total describes no sequence, so it reads as unknown.
+      total: typeof total === 'number' && Number.isFinite(total) && total > 0 ? finiteCount(total, 0) : null,
     };
   }
 
   private get itemElements(): LyraReorderItem[] {
+    return this.validItems(this.directItemElements);
+  }
+
+  /** `directItems` with a usable identity: a nonblank `value` not already held by an earlier item. */
+  private validItems(directItems: readonly LyraReorderItem[]): LyraReorderItem[] {
     const seen = new Set<string>();
-    return this.directItemElements.filter((item) => {
+    return directItems.filter((item) => {
       const value = item.value;
       if (typeof value !== 'string' || value.trim() === '' || seen.has(value)) return false;
       seen.add(value);
@@ -372,7 +391,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   private syncBoundaryState(): void {
     this.awaitItemUpgrade();
     const directItems = this.directItemElements;
-    const items = this.itemElements;
+    const items = this.validItems(directItems);
     const indexOf = new Map(items.map((item, index) => [item, index]));
     const firstUnlocked = items.findIndex((item) => !item.locked);
     let lastUnlocked = items.length - 1;
@@ -453,7 +472,8 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     this.identityChangeReconciliationPending = true;
     queueMicrotask(() => {
       this.identityChangeReconciliationPending = false;
-      this.onSlotChange();
+      // A disconnect in the meantime released the items; a reconnect re-syncs them.
+      if (this.isConnected) this.onSlotChange();
     });
   }
 
@@ -488,7 +508,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has('disabled')) this.syncBoundaryState();
+    // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
+    // own commit path can never complete (uncontrolled moves never populate it, controlled moves
+    // populate a fresh one of their own): drop it rather than leave the list permanently busy.
+    if (changed.has('controlled')) this.pendingReconciliation = null;
     const windowChanged =
       changed.has('hasPrevious') ||
       changed.has('hasNext') ||
@@ -500,18 +523,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
         this.revertPendingMove();
       }
       // A cross-window move can settle on the window offset alone (the same rows re-numbered).
-      if (this.pendingReconciliation && !changed.has('controlled')) {
-        this.tryCompleteControlledReconciliation();
-      }
-      this.syncBoundaryState();
+      if (this.pendingReconciliation) this.tryCompleteControlledReconciliation();
     }
-    // Flipping `controlled` mid-wait would otherwise strand a reconciliation that the new mode's
-    // own commit path can never complete (uncontrolled moves never populate it, controlled moves
-    // populate a fresh one of their own): drop it rather than leave the list permanently busy.
-    if (changed.has('controlled') && this.pendingReconciliation) {
-      this.pendingReconciliation = null;
-      this.syncBoundaryState();
-    }
+    // One boundary sync covers every property this update changed.
+    if (windowChanged || changed.has('disabled')) this.syncBoundaryState();
   }
 
   /** A same-task DOM move keeps a held move and its item state; a genuine disconnect drops them. */
@@ -527,6 +542,11 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
 
   override adoptedCallback(): void {
     this.detached.flush();
+    // The new document's registry decides upgrades now; wait on it afresh for any item still
+    // un-upgraded, even one already awaited in the previous document.
+    this.upgradeGeneration += 1;
+    this.itemUpgradePending = false;
+    this.awaitedItems = new WeakSet();
     super.adoptedCallback();
     this.hostDescription.adopted();
   }
@@ -567,14 +587,14 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     )
       return;
     this.pendingFocusTarget = null;
-    // A controlled host may deliberately focus another region during reconciliation.
-    const captured = focusTarget.preScheduleFocus;
-    const capturedIsElsewhere =
-      captured != null &&
-      captured !== this.ownerDocument.body &&
-      captured.isConnected &&
-      !composedContains(this, captured);
-    if (!capturedIsElsewhere) {
+    // A host may deliberately focus another region during reconciliation, or in the gap this
+    // restore just waited through: focus elsewhere at either moment is left alone.
+    const isElsewhere = (focused: Element | null): boolean =>
+      focused != null &&
+      focused !== this.ownerDocument.body &&
+      focused.isConnected &&
+      !composedContains(this, focused);
+    if (!isElsewhere(focusTarget.preScheduleFocus) && !isElsewhere(deepActiveElementIn(this.ownerDocument))) {
       focusTarget.item.focusMoveButton(focusTarget.direction);
     }
   }
@@ -808,15 +828,18 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     }
   }
 
+  /** Handles a direct item's own move request; anything else (a descendant's event, a malformed
+   *  or unknown-direction detail) is left alone. */
   private onMoveRequest = (e: Event): void => {
-    const item = (e.target as Element | null)?.closest?.(
-      tag('reorder-item')
-    ) as LyraReorderItem | null;
-    if (!item || item.parentElement !== this) return;
-    const { direction } = (e as CustomEvent<{ direction: 'up' | 'down' }>)
-      .detail;
+    const item = e.target;
+    if (!isElementNode(item) || item.localName !== tag('reorder-item') || item.parentElement !== this) return;
+    const detail: unknown = (e as Partial<CustomEvent>).detail;
+    const direction = typeof detail === 'object' && detail !== null
+      ? (detail as { direction?: unknown }).direction
+      : undefined;
+    if (direction !== 'up' && direction !== 'down') return;
     e.stopPropagation();
-    this.moveItem(item, direction);
+    this.moveItem(item as LyraReorderItem, direction);
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -841,15 +864,10 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       if (!isElementNode(target)) return false;
       // A row's move button can itself own a shadow root.
       if (isRowOwnChrome(target, item)) return false;
-      const name = target.localName;
       return (
-        name === 'a' ||
-        name === 'button' ||
-        name === 'input' ||
-        name === 'select' ||
-        name === 'textarea' ||
-        target.hasAttribute('contenteditable') ||
-        (name.includes('-') && target !== item)
+        target.localName === 'a' ||
+        target.matches(NESTED_KEY_OWNER_SELECTOR) ||
+        (target.localName.includes('-') && target !== item)
       );
     });
     if (originatedInNestedControl) return;

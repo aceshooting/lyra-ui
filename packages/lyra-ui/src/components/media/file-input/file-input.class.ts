@@ -6,7 +6,7 @@ import { installFormControlLabelSupport } from '../../../internal/form-control-l
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { formatFileSize } from '../../../internal/bytes.js';
-import { FormControlController } from '../../../internal/form-control-controller.js';
+import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -16,7 +16,8 @@ import { srOnly } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
 import { setCustomState, syncValidityStates } from '../../../internal/custom-states.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-controls.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import {
   getFormOwner,
   isBarredFromValidation,
@@ -81,16 +82,6 @@ const MAX_DROPPED_FOLDER_ENTRIES = 10_000;
 const MAX_THUMBNAIL_ROWS = 50;
 /** Selected-file rows rendered at once; `[part="file-more"]` counts the held files past it. */
 const MAX_RENDERED_FILE_ROWS = 200;
-
-const INTERACTIVE_CONTENT_SELECTOR =
-  'a[href], area[href], button, input, select, textarea, summary, ' +
-  '[contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], ' +
-  '[tabindex]:not([tabindex="-1"])';
-
-function isElementTarget(value: EventTarget): value is Element {
-  const candidate = value as Partial<Element> & { nodeType?: number };
-  return candidate.nodeType === 1 && typeof candidate.matches === 'function';
-}
 
 export interface LyraFileInputRejectedFile {
   readonly file: File;
@@ -281,7 +272,9 @@ export interface LyraFileInputEventMap {
  * themeable independently of error text and invalid borders.
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * required marker.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Resting dropzone border
+ *   while the control matches `:state(user-invalid)` and no drag is in progress; shared by every
+ *   field.
  * @cssprop --lr-form-control-height - Field height the `label-placement="start"` label aligns its first line with.
  * @cssprop [--lr-form-control-label-inline-size=30%] - Label column width while
  *   `label-placement="start"`; `auto` sizes the column to the label text.
@@ -514,7 +507,9 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
    *  `[part="status"]` is only an `aria-hidden` mirror and `[part="rejection"]` is plain visible
    *  text. */
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
-  private hasSyncedDescribedByElements = false;
+  /** Projects a host `aria-describedby` onto the dropzone button, the sole semantic owner, ahead of
+   *  its own hint and error, since idrefs never cross the shadow boundary on their own. */
+  private readonly hostDescription = new HostDescriptionController(this, () => this.baseEl ?? null);
   /** False until the first render has committed, so mounting never announces a resting state. */
   private announcementsArmed = false;
   private _name: string | null = null;
@@ -561,8 +556,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   set name(next: string | null) {
     const old = this._name;
     this._name = next == null || next === '' ? null : String(next);
-    if (this._name == null) this.removeAttribute('name');
-    else this.setAttribute('name', this._name);
+    reflectFormName(this, this._name);
     this.syncFormValue();
     this.requestUpdate('name', old);
   }
@@ -666,10 +660,18 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     super.willUpdate(changed);
     if (changed.has('multiple') || changed.has('directory') || changed.has('files')) {
       if (!this.effectiveMultiple && this._files.length > 1) {
+        // Only an option change that trims held files is reported; a programmatic `files` write or
+        // a form-state restore stays silent, as every programmatic write is.
+        const silent = changed.has('files');
         this.files = this._files.slice(0, 1);
-        this.truncatedSelection = true;
+        this.truncatedSelection = !silent;
       }
       else this.syncFormValue();
+    }
+    // Before render, so the error text and aria-invalid read the validity these inputs produce.
+    // `valuePresent`/`nonRetaining` both feed `hasEffectiveValue`, which `required`/`blank` read.
+    if (changed.has('validators') || changed.has('valuePresent') || changed.has('nonRetaining')) {
+      this.updateValidity();
     }
   }
 
@@ -685,6 +687,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
+    this.hostDescription.adopted();
   }
 
   override disconnectedCallback(): void {
@@ -708,26 +711,7 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
       emitValueEvents(this, 'input', { value }, detail => this.emit('lr-input', detail));
       emitValueEvents(this, 'change', { value }, detail => this.emit('lr-change', detail));
     }
-    if (changed.has('validators')) {
-      this.updateValidity();
-      this.syncValidatorAttributeObserver();
-    }
-    // `valuePresent`/`nonRetaining` both feed `hasEffectiveValue`, which `required`/`blank` read.
-    if (changed.has('valuePresent') || changed.has('nonRetaining')) {
-      this.updateValidity();
-    }
-    // Merges a consumer-set host `aria-describedby` onto the internal `role="button"` dropzone
-    // control -- the sole semantic owner -- since idrefs never cross the shadow boundary on their
-    // own. `describedBy` (rendered into the control's own `aria-describedby`) already covers the
-    // internal hint/error ids; this projects the host's external reference alongside them.
-    const hostDescribedBy = this.getAttribute('aria-describedby');
-    if (hostDescribedBy || this.hasSyncedDescribedByElements) {
-      this.hasSyncedDescribedByElements = syncAriaDescribedByElements(
-        this,
-        this.baseEl,
-        hostDescribedBy,
-      );
-    }
+    if (changed.has('validators')) this.syncValidatorAttributeObserver();
     // The very first render is a mount, not a transition: a component appearing on the page must
     // not announce its resting state.
     if (this.announcementsArmed) {
@@ -839,7 +823,6 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
     if (this.touched) return;
     this.touched = true;
     this.updateValidity();
-    this.publishCustomStates();
   };
 
   checkValidity(): boolean {
@@ -850,15 +833,14 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   }
 
   reportValidity(): boolean {
-    this.validityController.syncConstraints();
     // Reporting is what a submit attempt does, and a failed submit is precisely when native
     // `:user-invalid` starts matching — so it counts as interaction. (A submission attempt itself
     // never calls this method -- it drives `ElementInternals` directly -- which is what
     // `installInteractionOnInvalid()` above covers.)
-    this.touched = true;
-    this.updateValidity();
-    this.publishCustomStates();
-    return this.internals.reportValidity();
+    return this.validityController.reportValidity(() => {
+      this.touched = true;
+      this.updateValidity();
+    });
   }
 
   setCustomValidity(message: string): void {
@@ -1057,8 +1039,8 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   // The nested-depth counter, accept/reject preview, and folder-walking mechanics below are
   // owned by `this.dropSession` (`internal/drop-session-controller.ts`), extracted from this
   // component's original implementation so `lr-drop-zone` shares the exact same mechanics rather
-  // than reimplementing them. Only classification (`isAllowed`/`classify`, below) stays here,
-  // since it reads this control's own `accept`/`maxFileSize`/`maxFiles`/`maxTotalSize`.
+  // than reimplementing them. Only classification (`classify`, above) stays here, since it reads
+  // this control's own `accept`/`maxFileSize`/`maxFiles`/`maxTotalSize`.
   private onDragEnter = (e: DragEvent): void => this.dropSession.onDragEnter(e);
   private onDragOver = (e: DragEvent): void => this.dropSession.onDragOver(e);
   private onDragLeave = (e: DragEvent): void => this.dropSession.onDragLeave(e);
@@ -1120,32 +1102,19 @@ export class LyraFileInput extends LyraFormControlElement<LyraFileInputEventMap>
   };
 
   private onDropzoneClick = (event: MouseEvent): void => {
-    const path = event.composedPath();
     // The native base button owns its own activation handler below. Any other interactive node
     // in arbitrary slotted content keeps its own click instead of also opening the file picker.
-    if (
-      path.includes(this.baseEl as EventTarget) ||
-      path.some((node) => isElementTarget(node) && node.matches(INTERACTIVE_CONTENT_SELECTOR))
-    ) {
-      return;
-    }
+    // Only the path below the dropzone counts: an interactive ancestor of the whole control (a
+    // focusable dialog or card) must not swallow the picker.
+    if (containsNestedInteractive(event, event.currentTarget)) return;
     this.openPicker();
   };
 
   private onVisibleLabelClick = (event: MouseEvent): void => {
-    const label = event.currentTarget;
-    const path = event.composedPath();
-    const labelIndex = path.indexOf(label as EventTarget);
-    const contentPath = labelIndex < 0 ? path : path.slice(0, labelIndex);
-
     // A native `for` association is inconsistent here: WebKit also activates the file input when
     // a button projected into the label is clicked. Own the association explicitly so ordinary
     // label text still opens the picker while rich controls retain exactly their own action.
-    if (
-      contentPath.some(
-        (node) => isElementTarget(node) && node.matches(INTERACTIVE_CONTENT_SELECTOR),
-      )
-    ) return;
+    if (containsNestedInteractive(event, event.currentTarget)) return;
     this.openPicker();
   };
 

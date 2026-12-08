@@ -161,6 +161,8 @@ it('normalizes every keyboard direction and commit in LTR and RTL', async () => 
     { orientation: 'horizontal', direction: 'ltr', key: 'End', expected: 100 },
     { orientation: 'horizontal', direction: 'ltr', key: 'PageUp', expected: 60 },
     { orientation: 'horizontal', direction: 'ltr', key: 'PageDown', expected: 40 },
+    { orientation: 'vertical', direction: 'ltr', key: 'PageUp', expected: 40 },
+    { orientation: 'vertical', direction: 'ltr', key: 'PageDown', expected: 60 },
   ];
 
   for (const testCase of cases) {

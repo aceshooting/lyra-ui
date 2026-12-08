@@ -19,7 +19,7 @@ import { deepActiveElementIn, shadowFocusTarget } from '../../internal/active-el
 import { submitOnEnter } from '../../internal/submit-on-enter.js';
 import { SlotPresenceController } from '../../internal/slot-presence-controller.js';
 import { tag } from '../../internal/prefix.js';
-import { resolveEffectivePositioningStrategy } from '../../internal/positioning-strategy.js';
+import { positioningStrategyConverter, resolveEffectivePositioningStrategy } from '../../internal/positioning-strategy.js';
 import { hasCustomState } from '../../internal/custom-states.js';
 import { getListFormat } from '../../internal/intl-cache.js';
 import { normalizeSelectionValue, selectionCatalogTruncation, type SelectionCatalogEntry, type SelectionCatalogRow } from '../../internal/selection-catalog.js';
@@ -115,8 +115,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
    * @default false
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
-  /** Explicit popup strategy; omission inherits --lr-positioning-strategy. */
-  @property({ attribute: 'positioning-strategy' }) positioningStrategy?: PlaceStrategy;
+  /** Explicit popup strategy; omission inherits --lr-positioning-strategy. An unsupported attribute
+   * value reads back as unset. */
+  @property({ attribute: 'positioning-strategy', converter: positioningStrategyConverter }) positioningStrategy?: PlaceStrategy;
   /** Native autocomplete guidance for the optional filter input. */
   @property({ useDefault: true }) autocomplete = 'off';
   /** Native input keyboard hint for the optional filter. */
@@ -180,7 +181,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     const name = args[0];
     if (name === undefined && this.hasUpdated) this.resolvedRows.delete(this.entries);
     if (name === undefined || !['value', 'defaultValue', 'label', 'hint', 'errorText', 'placeholder',
-      'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name'].includes(String(name))) {
+      'accessibleLabel', 'required', 'disabled', 'size', 'clearable', 'topLayer', 'name', 'labelDisplay',
+      'labelPlacement', 'positioningStrategy', 'autocomplete', 'inputMode', 'enterKeyHint', 'spellcheck',
+      'autocapitalize', 'autocorrect', 'customError', 'searchable', 'optionsMounted'].includes(String(name))) {
       this.rowPresentationEpoch = (this.rowPresentationEpoch ?? 0) + 1;
     }
     super.requestUpdate(...args);
@@ -205,8 +208,23 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
   private focusReplacement?: PickerControl;
   private readonly validationController: ReactiveController = { hostUpdated: () => this.projectValidation() };
 
+  /** The rendered control once it has upgraded. A lean registration can render it before its
+   *  definition loads; that element has none of the control API, so it counts as absent until
+   *  `awaitControlDefinition()` sees it upgrade. */
   protected get control(): PickerControl | undefined {
-    return this.renderRoot?.querySelector<PickerControl>(`${tag('select')},${tag('combobox')}`) ?? undefined;
+    const control = this.renderRoot?.querySelector<PickerControl>(`${tag('select')},${tag('combobox')}`);
+    return control?.matches(':defined') ? control : undefined;
+  }
+  private pendingControlTag?: string;
+  private awaitControlDefinition(): void {
+    const name = this.renderRoot?.querySelector(`${tag('select')},${tag('combobox')}`)?.localName;
+    const registry = globalThis.customElements;
+    if (!name || !registry || this.pendingControlTag === name) return;
+    this.pendingControlTag = name;
+    void registry.whenDefined(name).then(() => {
+      if (this.pendingControlTag === name) this.pendingControlTag = undefined;
+      this.requestUpdate();
+    });
   }
   private get combobox(): LyraCombobox<false> | undefined {
     return this.renderRoot?.querySelector<LyraCombobox<false>>(tag('combobox')) ?? undefined;
@@ -326,8 +344,11 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     if (hostAriaLabel(this) !== null) { this.labelLease?.release(); this.labelLease = undefined; }
     else if (this.labelLease) this.labelLease.update(anchor);
     else this.labelLease = acquireResolvedAriaRelationship(this, anchor, 'aria-labelledby');
-    if (anchor && this.projectedAnchor !== anchor) { this.projectedAnchor = anchor; this.requestUpdate(); }
+    // Named: an argument-less request is the consumer's catalog refresh, which re-resolves every row.
+    if (anchor && this.projectedAnchor !== anchor) { this.projectedAnchor = anchor; this.requestUpdate('projectedAnchor'); }
   }
+  /** Whether a strategy has been forwarded to the control, so a cleared explicit one is replaced. */
+  private strategyForwarded = false;
   /** The filter control loads on first use, so a plain picker never ships the combobox. */
   private get comboboxDefined(): boolean { return globalThis.customElements?.get(tag('combobox')) !== undefined; }
   private comboboxLoad?: Promise<void>;
@@ -353,18 +374,18 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     super.willUpdate(changed);
     if (!this.searchable) this.comboboxFailed = false;
     if (this.isConnected && this.searchable && !this.comboboxDefined && !this.comboboxLoad && !this.comboboxFailed) {
-      this.comboboxLoad = this.loadCombobox().then(
-        () => { this.comboboxLoad = undefined; this.requestUpdate(); },
-        () => {
-          this.comboboxLoad = undefined;
-          if (!this.isConnected || !this.searchable) return;
-          this.comboboxFailed = !this.comboboxDefined;
-          this.requestUpdate();
-          if (!this.comboboxFailed) return;
-          this.announcements.announcePolite(this.localize('catalogPickerSearchLoadFailed'));
-          this.emit('lr-load-error');
-        },
-      );
+      // A load that settles without defining the filter control fails closed exactly like a
+      // rejected one; retrying it on the next update would loop without end.
+      const settle = (): void => {
+        this.comboboxLoad = undefined;
+        if (!this.isConnected || !this.searchable) return;
+        this.comboboxFailed = !this.comboboxDefined;
+        this.requestUpdate();
+        if (!this.comboboxFailed) return;
+        this.announcements.announcePolite(this.localize('catalogPickerSearchLoadFailed'));
+        this.emit('lr-load-error');
+      };
+      this.comboboxLoad = this.loadCombobox().then(settle, settle);
     }
     const child = this.control;
     const combobox = this.searchable && this.comboboxDefined;
@@ -393,7 +414,10 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     this.projectValidation();
     const token = ++this.projectionToken;
     const document = this.ownerDocument;
-    if (!child) return;
+    if (!child) {
+      this.awaitControlDefinition();
+      return;
+    }
     void child.updateComplete.then(() => {
       if (token !== this.projectionToken || !this.isConnected || this.ownerDocument !== document || child !== this.control) return;
       this.syncRelationships();
@@ -442,10 +466,13 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       this.usingCombobox ? 'combobox:select-trigger,combobox-input:select-display-input' : 'trigger:select-trigger,display-input:select-display-input',
       'listbox:select-listbox,option:select-option,option-overflow:select-option-overflow,option-sub:select-option-sub,group-label:select-group-label,clear-button:select-clear-button,flag,hint,error',
     ].join(',');
+    // Once an explicit strategy has reached the control, clearing it resolves the inherited one
+    // rather than leaving the stale explicit value on the closed control.
     const effectiveStrategy =
-      this.optionsMounted && this.ownerDocument
+      (this.optionsMounted || this.strategyForwarded) && this.ownerDocument
         ? resolveEffectivePositioningStrategy(this, this.positioningStrategy, 'absolute')
         : this.positioningStrategy;
+    if (effectiveStrategy) this.strategyForwarded = true;
     return html`<${controlTag}
       exportparts=${exportParts}
       .positioningStrategy=${effectiveStrategy ?? noChange}

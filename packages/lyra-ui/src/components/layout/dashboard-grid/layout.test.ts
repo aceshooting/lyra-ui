@@ -276,6 +276,24 @@ describe("resolveDashboardPlacement", () => {
       }
     });
 
+    it("keeps displaced cells in their vertical order whatever the array order", () => {
+      // A previous move left the array out of spatial order: c sits above a.
+      const layout: LyraDashboardCell[] = [
+        { cellId: "a", x: 0, y: 2, w: 1, h: 2 },
+        { cellId: "b", x: 0, y: 4, w: 1, h: 2 },
+        { cellId: "c", x: 0, y: 0, w: 1, h: 2 },
+      ];
+      const result = resolveDashboardPlacement(
+        layout,
+        "b",
+        { x: 0, y: 0, w: 1, h: 2 },
+        6,
+        "push"
+      );
+      expect(result.accepted).to.be.true;
+      expect(result.layout.map(({ cellId, y }) => `${cellId}:${y}`)).to.deep.equal(["a:4", "b:0", "c:2"]);
+    });
+
     it("never moves a locked cell, and settles an unlocked cell underneath it instead", () => {
       const layout: LyraDashboardCell[] = [
         { cellId: "a", x: 0, y: 0, w: 1, h: 1 },

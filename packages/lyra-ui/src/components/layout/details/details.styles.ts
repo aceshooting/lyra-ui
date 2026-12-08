@@ -134,7 +134,7 @@ export const styles = css`
   :host(:where(:not([disabled]))) [part='summary']:active {
     background: var(
       --lr-details-summary-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-details-summary-hover-bg, var(--lr-color-brand-quiet))')}
     );
     color: var(--lr-details-summary-hover-color, var(--lr-details-summary-color, var(--lr-color-text)));
   }
@@ -154,7 +154,8 @@ export const styles = css`
   .icon-fallback {
     display: inline-flex;
     transform: rotate(90deg);
-    transition: transform var(--hide-duration, var(--lr-duration-base))
+    transition: transform
+      var(--_lr-motion-duration, var(--hide-duration, var(--lr-duration-base)))
       var(--lr-easing-standard);
   }
   :host([open]) .icon-fallback {
@@ -232,6 +233,14 @@ export const styles = css`
   @media (prefers-reduced-motion: reduce) {
     .icon-fallback {
       transition: none;
+    }
+  }
+  @media (forced-colors: active) {
+    /* Forced colors replace the hover and pressed fills with the page background, so pointer
+       feedback becomes a system-colour edge that the keyboard focus ring still outranks. */
+    :host(:where(:not([disabled]))) [part='summary']:is(:hover, :active):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 `;

@@ -4,9 +4,10 @@ import { resolveCssLength } from '../../../internal/css-length.js';
 import { DocumentPointerListener } from '../../../internal/document-pointer.js';
 import { OwnerAnimationFrameWaiter } from '../../../internal/owner-animation-frame.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { html as staticHtml, literal, unsafeStatic } from 'lit/static-html.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -25,7 +26,7 @@ import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { chevronIcon, closeIcon, menuIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { tag } from '../../../internal/prefix.js';
-import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
+import { observeScrollOverflow, scrollEdgePosition } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
 import { styles } from './tab-group.styles.js';
 import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -49,6 +50,8 @@ interface TabDef {
   hidden: boolean;
   /** The source child's own `inert` state — see `isInertChild()`. */
   inert: boolean;
+  /** An upgraded descriptor's `closable` state, which adds the Delete shortcut and close action. */
+  closable: boolean;
   /** Canonical upstream descriptor whose rich content is projected into the real tab button. */
   element: LyraTab;
 }
@@ -112,6 +115,11 @@ const drawerTag = unsafeStatic(tag('drawer'));
  * expensive, since automatic activation would load every panel the user arrows past.
  */
 export type LyraTabGroupActivation = 'auto' | 'manual';
+
+/** Unsupported attribute values, and a removed attribute, resolve to the declared default. */
+const PLACEMENT = literalSetConverter<LyraTabGroupPlacement>(['top', 'bottom', 'start', 'end'], 'top');
+const OVERFLOW = literalSetConverter<LyraTabGroupOverflow>(['scroll', 'menu', 'drawer'], 'scroll');
+const ACTIVATION = literalSetConverter<LyraTabGroupActivation>(['auto', 'manual'], 'auto');
 
 /** Fallback panel-name stem for a labeled `<lr-tab>` with no `panel` attribute. Allocation is keyed
  *  by position, stable across re-syncs, and checked against every authored tab/panel name. */
@@ -360,7 +368,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** Which edge the tab strip sits on. `start`/`end` are logical and mirror under RTL; both make
    *  the tablist vertical, which swaps the navigation keys to Up/Down per the APG. */
-  @property({ reflect: true, converter: declaredDefaultConverter('top') })
+  @property({ reflect: true, converter: PLACEMENT })
   placement: LyraTabGroupPlacement = 'top';
 
   /** Fills the body with the active panel in a fixed block allocation. The panel content
@@ -369,10 +377,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** `auto` (the default) moves selection with focus. `manual` moves focus only and waits for
    *  Enter or Space — the APG requirement for panels that are expensive to reveal. */
-  @property({ reflect: true }) activation: LyraTabGroupActivation = 'auto';
+  @property({ reflect: true, converter: ACTIVATION }) activation: LyraTabGroupActivation = 'auto';
 
   /** Horizontal strips scroll by default. In menu mode the trailing tabs that do not fit are available through More. */
-  @property({ reflect: true }) overflow: LyraTabGroupOverflow = 'scroll';
+  @property({ reflect: true, converter: OVERFLOW }) overflow: LyraTabGroupOverflow = 'scroll';
 
   /** Render a navigation landmark with native links and actions, omitting the panel region. */
   @property({ attribute: 'no-panels', type: Boolean, reflect: true }) noPanels = false;
@@ -471,8 +479,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     }
   });
   private projectionGeneration = 0;
-  private projectionTimer?: number;
-  private projectionTimerWindow?: Window;
+  private readonly projectionTimer = new OwnedTimeout(this);
   private projectionPending = false;
   private projectionSettlement?: Promise<void>;
   private resolveProjectionSettlement?: () => void;
@@ -495,6 +502,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     ProjectedSlotSnapshot
   >();
   private readonly projectedSourceObserver = new OwnedMutationObserver(this, () => this.syncTabs());
+  /** The sources `projectedSourceObserver` currently watches, so an unchanged set is not re-armed. */
+  private observedProjectedSources: ReadonlySet<Element> = new Set();
   private readonly labelIds = new Set<string>();
   private readonly labelTargets = new Set<Element>();
   private stopLabelObservation?: InheritedAttributeRelease;
@@ -570,7 +579,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.labelTargets.clear();
     this.resetProjectionReconciliation();
     this.mutationObserver.clear();
-    this.projectedSourceObserver.clear();
+    this.releaseProjectedSourceObserver();
+    this.drawerRegistration = undefined;
     this.restoreProjectedSources();
     this.restoreProjectedSlots();
     super.disconnectedCallback();
@@ -582,16 +592,18 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     super.adoptedCallback();
     this.hostDescription.adopted();
     this.mutationObserver.clear();
-    this.projectedSourceObserver.clear();
+    this.releaseProjectedSourceObserver();
     this.resetProjectionReconciliation();
+  }
+
+  private releaseProjectedSourceObserver(): void {
+    this.projectedSourceObserver.clear();
+    this.observedProjectedSources = new Set();
   }
 
   private resetProjectionReconciliation(): void {
     this.projectionGeneration += 1;
-    if (this.projectionTimer !== undefined)
-      this.projectionTimerWindow?.clearTimeout(this.projectionTimer);
-    this.projectionTimer = undefined;
-    this.projectionTimerWindow = undefined;
+    this.projectionTimer.cancel();
     this.projectionPending = false;
     this.pendingDescriptorUpdates = new WeakSet();
     this.descriptorUpgrades.disconnect();
@@ -642,20 +654,12 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** One assignment batch can signal many slots; settle it once after all signals land. */
   private queueProjectionReconciliation = (): void => {
-    if (!this.isConnected || this.projectionTimer !== undefined) return;
-    const ownerDocument = this.ownerDocument;
-    const ownerWindow = ownerDocument.defaultView;
-    if (!ownerWindow) return;
+    if (!this.isConnected || this.projectionTimer.pending || !this.ownerDocument.defaultView) return;
     const generation = this.projectionGeneration;
     this.beginProjectionSettlement();
-    this.projectionTimerWindow = ownerWindow;
-    this.projectionTimer = ownerWindow.setTimeout(() => {
-      if (generation !== this.projectionGeneration || this.ownerDocument !== ownerDocument || !this.isConnected)
-        return;
-      this.projectionTimer = undefined;
-      this.projectionTimerWindow = undefined;
-      this.updateBrowserDerivedState(this.syncTabs);
-    }, 0);
+    this.projectionTimer.schedule(0, () => {
+      if (generation === this.projectionGeneration) this.updateBrowserDerivedState(this.syncTabs);
+    });
   };
 
   private waitForDescriptorUpdate(tab: LyraTab): boolean {
@@ -705,10 +709,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       next.some((tab, index) => {
         const previous = this.tabs[index]!;
         return tab.element !== previous.element || tab.slotName !== previous.slotName || tab.panel !== previous.panel ||
-          tab.href !== previous.href || tab.label !== previous.label || tab.disabled !== previous.disabled || tab.inert !== previous.inert || tab.hidden !== previous.hidden;
+          tab.href !== previous.href || tab.label !== previous.label || tab.disabled !== previous.disabled || tab.inert !== previous.inert || tab.hidden !== previous.hidden ||
+          tab.closable !== previous.closable;
       })
     ) this.tabs = next;
-    if (this.projectionPending || this.projectionTimer !== undefined)
+    if (this.projectionPending || this.projectionTimer.pending)
       this.beginProjectionSettlement();
     else this.settleProjection();
   };
@@ -808,6 +813,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         href: safeLinkHref(child.getAttribute('href')),
         disabled: child.hasAttribute('disabled'),
         inert: isInertChild(child),
+        // An unregistered descriptor has no close request yet; its upgrade resyncs this.
+        closable: child.hasAttribute('closable') && typeof (child as LyraTab).requestCloseFromOwner === 'function',
         element: child as LyraTab,
       });
       if (!this.active && child.hasAttribute('active')) this.active = slotName;
@@ -938,8 +945,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         characterData: true,
         childList: true,
         changed: records => {
-          const textChanged = records.some(record =>
-            Array.from(this.labelTargets).some(target => target.contains(record.target)));
+          const textChanged = records.some(record => {
+            for (const target of this.labelTargets) if (target.contains(record.target)) return true;
+            return false;
+          });
           if (textChanged || labelReferenceRecordsMatter(records, this.labelIds, this.labelTargets)) this.syncTabs();
         },
       });
@@ -973,8 +982,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.adoptProjectedSourceInert(source, snapshot);
       this.makeProjectedSourceInert(source, snapshot);
     }
+    const observed = this.observedProjectedSources;
+    if (this.projectedSourceObserver.active && observed.size === sources.size &&
+      [...sources].every(source => observed.has(source))) return;
+    // A native MutationObserver cannot drop one target, so a changed set re-arms all of them.
     this.projectedSourceObserver.clear();
     for (const source of sources) this.projectedSourceObserver.observe(source, { attributeFilter: ['inert'] });
+    this.observedProjectedSources = sources;
   }
 
   private adoptProjectedSourceInertStates(): void {
@@ -1151,7 +1165,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       'border-box',
     );
     if (this.overflow === 'drawer') this.scrollOverflow.observeExtra([this]);
-    if (this.drawerMode) this.drawerRegistration = loadLazyChildren('tab-group', this.renderRoot);
+    // A load abandoned by leaving drawer mode no longer gates updateComplete.
+    this.drawerRegistration = this.drawerMode ? loadLazyChildren('tab-group', this.renderRoot) : undefined;
     if (changed.has('drawerMode') && this.drawerFocusRepair) {
       const repair = this.drawerFocusRepair;
       this.drawerFocusRepair = null;
@@ -1173,9 +1188,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.focusTabButton(this.rovingTab);
   }
 
+  /** Whether `tab` still holds the selection a just-committed switch gave it. An unregistered
+   *  descriptor has no `panel`/`disabled` properties yet, so its attributes stand in for them. */
   private isCurrentTab(tab: TabDef): boolean {
-    return this.isConnected && this.active === tab.slotName && tab.element.parentElement === this &&
-      tab.element.panel === tab.panel && !tab.element.disabled && !isInertChild(tab.element);
+    const element: Element & Partial<Pick<LyraTab, 'panel' | 'disabled'>> = tab.element;
+    const panel = typeof element.panel === 'string' ? element.panel : element.getAttribute('panel') ?? '';
+    return this.isConnected && this.active === tab.slotName && element.parentNode === this &&
+      panel === tab.panel && element.disabled !== true && !element.hasAttribute('disabled') && !isInertChild(element);
   }
 
   /** Activates `tab` (no-op for a disabled tab or one that's already active), emitting
@@ -1365,7 +1384,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     const currentIndex = origin ? navigable.indexOf(origin) : -1;
 
     if (e.key === 'Delete') {
-      if (!origin?.element.closable) return;
+      if (!origin?.closable) return;
       e.preventDefault();
       if (isRepeatedActivationKey(e)) return;
       origin.element.requestCloseFromOwner();
@@ -1551,7 +1570,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
           return staticHtml`<${control} type=${href ? nothing : 'button'} href=${href || nothing} part="overflow-item" role=${this.noPanels ? 'menuitem' : 'menuitemradio'} tabindex="-1"
           data-slot=${tab.slotName} aria-checked=${this.noPanels ? nothing : String(tab.slotName === this.active)}
           aria-current=${this.noPanels && tab.slotName === this.active ? 'page' : nothing}
-          aria-keyshortcuts=${this.isNavigable(tab) && tab.element.closable ? 'Delete' : nothing}
+          aria-keyshortcuts=${this.isNavigable(tab) && tab.closable ? 'Delete' : nothing}
           aria-disabled=${String(!this.isNavigable(tab))} ?disabled=${!this.isNavigable(tab)}
           @click=${(event: MouseEvent) => this.onControlClick(event, tab, true)}
         >${tab.label}</${control}>`;
@@ -1591,7 +1610,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (this.pendingMenu !== pending) return;
     pending.unbind();
     this.pendingMenu = undefined;
-    if (!this.menuOpen || !this.isConnected || !panel || !trigger) return;
+    if (!this.menuOpen || !this.isConnected || !panel || !trigger) {
+      if (this.menuOpen) this.closeOverflow(false);
+      return;
+    }
     const session = this.menuSession = mountMenu(this, trigger, panel, this.placement === 'bottom',
       restoreFocus => this.closeOverflow(restoreFocus));
     const placed = await session.ready;
@@ -1630,7 +1652,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (event.key === 'Delete') {
       const name = items[current]?.dataset['slot'];
       const tab = this.tabs.find(candidate => candidate.slotName === name);
-      if (!tab?.element.closable || !this.isNavigable(tab)) return;
+      if (!tab?.closable || !this.isNavigable(tab)) return;
       event.preventDefault();
       if (!isRepeatedActivationKey(event)) tab.element.requestCloseFromOwner();
       return;
@@ -1658,11 +1680,16 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       const threshold = resolveCssLength(this.mobileBreakpoint, { host: this });
       const style = this.ownerDocument.defaultView?.getComputedStyle(this);
       if (threshold !== undefined && style) {
+        // A group under a display:none ancestor reports its specified size (often auto) and a
+        // collapsed allocation reports zero; neither says which side of the breakpoint it is on,
+        // so the current presentation stays until a real allocation arrives.
+        const inlineSize = Number.parseFloat(style.inlineSize);
+        if (!isHostLayoutRendered(this) || !(inlineSize > 0)) return;
         const edges = style.boxSizing === 'border-box'
           ? [style.paddingInlineStart, style.paddingInlineEnd, style.borderInlineStartWidth, style.borderInlineEndWidth]
               .reduce((sum, length) => sum + (Number.parseFloat(length) || 0), 0)
           : 0;
-        compact = Number.parseFloat(style.inlineSize) - edges <= threshold;
+        compact = inlineSize - edges <= threshold;
       }
     }
     if (compact === this.drawerMode) return;
@@ -1679,20 +1706,18 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.renderRoot.querySelector<HTMLElement>('[part~="tablist"]');
     if (tablist && this.menuMode) this.measureMenuTabs(tablist);
     else if (this.collapsedTabs.size) this.setCollapsedTabs(new Set());
+    this.measureScrollEdgeAvailability(tablist);
+  }
+
+  /** Logical edge availability for the scroll controls; a scroll cannot change the allocation, so
+   *  the scroll listener runs only this part of the measurement. */
+  private measureScrollEdgeAvailability(tablist: HTMLElement | null): void {
     if (!tablist || this.isVertical || this.menuMode || this.drawerMode) {
       this.setTabScrollEdges(false, false, tablist);
       return;
     }
-    const maximum = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
-    const scrollLeft = maximum > 1 ? tablist.scrollLeft : 0;
-    const raw =
-      scrollLeft === 0
-        ? 0
-        : this.effectiveDirection === 'rtl'
-          ? -scrollLeft
-          : scrollLeft;
-    const position = Math.max(0, Math.min(maximum, raw));
-    this.setTabScrollEdges(position > 1, position < maximum - 1, tablist);
+    const { atStart, atEnd } = scrollEdgePosition(tablist, true, this.effectiveDirection === 'rtl');
+    this.setTabScrollEdges(!atStart, !atEnd, tablist);
   }
 
   private setTabScrollEdges(
@@ -1712,8 +1737,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.scrollEndAvailable = end;
   }
 
-  private onTabListScroll = (): void => {
-    this.measureTabScrollEdges();
+  private onTabListScroll = (event: Event): void => {
+    this.measureScrollEdgeAvailability(event.currentTarget as HTMLElement);
   };
 
   /**
@@ -1827,7 +1852,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   private renderTab(tab: TabDef, rovingTab: string): TemplateResult {
     const selected = tab.slotName === this.active;
     const collapsed = this.isCollapsed(tab.slotName);
-    const closable = this.isNavigable(tab) && tab.element.closable;
+    const closable = this.isNavigable(tab) && tab.closable;
     const href = !collapsed && this.isNavigable(tab) && tab.href;
     const control = href ? literal`a` : literal`button`;
     return staticHtml`<${control}
@@ -1939,7 +1964,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
           <div part="nav-end"><slot name="nav-end"></slot></div>
           ${this.menuOpen ? this.renderOverflowMenu() : nothing}
         </div>
-        ${this.tabs.filter(tab => tab.element.closable && this.isNavigable(tab)).map(tab => html`
+        ${this.tabs.filter(tab => tab.closable && this.isNavigable(tab)).map(tab => html`
           <button data-close-tab type="button" tabindex="-1"
             aria-label=${this.localize('tabCloseAction', undefined, { label: tab.label })}
             @click=${() => tab.element.requestCloseFromOwner()}

@@ -1,4 +1,5 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-command-palette.js';
 import type { LyraCommand, LyraCommandPalette } from '../../lr-command-palette.js';
 
@@ -104,5 +105,159 @@ describe('dialog-vocabulary lifecycle events', () => {
     el.close();
     await el.updateComplete;
     expect(seen).to.deep.equal([]);
+  });
+});
+
+describe('keyboard, lifecycle and layout hardening', () => {
+  const keydown = (target: HTMLElement, key: string): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+  };
+  const activeLabel = (el: LyraCommandPalette): string =>
+    el.shadowRoot!.querySelector('[part="command"][data-active="true"] [part="label"]')?.textContent ?? '';
+
+  it('activates the command the user sees when Enter follows a same-task query change', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${[
+      { commandId: 'apple', label: 'Apple', href: '#palette-apple' },
+      { commandId: 'banana', label: 'Banana', href: '#palette-banana' },
+    ]}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const selected: string[] = [];
+    el.addEventListener('lr-select', (event) => selected.push(event.detail.command.commandId));
+    el.addEventListener('click', (event) => event.preventDefault());
+    el.query = 'ban';
+    keydown(el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!, 'Enter');
+    expect(selected).to.deep.equal(['banana']);
+    expect(el.open).to.equal(false);
+  });
+
+  it('presents a reconnected open palette above a native modal opened after it', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><dialog><button>Inside</button></dialog><lr-command-palette></lr-command-palette></div>`);
+    const native = wrapper.querySelector('dialog')!;
+    const palette = wrapper.querySelector<LyraCommandPalette>('lr-command-palette')!;
+    palette.commands = [{ commandId: 'apply', label: 'Apply' }];
+    try {
+      palette.openPalette();
+      await palette.updateComplete;
+      expect(palette.shadowRoot!.querySelectorAll('[data-native-modal-carrier]').length).to.equal(0);
+      native.showModal();
+      palette.remove();
+      wrapper.append(palette);
+      await palette.updateComplete;
+      await waitUntil(() => palette.shadowRoot!.querySelectorAll('dialog:modal').length === 1,
+        'the reconnected palette re-resolves its native modal surface');
+    } finally {
+      palette.remove();
+      native.close();
+    }
+  });
+
+  it('runs one close lifecycle when an lr-hide listener closes again', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const seen: string[] = [];
+    for (const name of ['lr-close-request', 'lr-hide', 'lr-close'] as const) el.addEventListener(name, () => seen.push(name));
+    el.addEventListener('lr-hide', () => el.close('escape'), { once: true });
+    el.close();
+    expect(seen).to.deep.equal(['lr-close-request', 'lr-hide', 'lr-close']);
+    expect(el.open).to.equal(false);
+    const reopened: string[] = [];
+    el.addEventListener('lr-close', () => { el.openPalette(); reopened.push(String(el.open)); }, { once: true });
+    el.openPalette();
+    await el.updateComplete;
+    el.close();
+    expect(reopened, 'an lr-close listener can reopen the palette').to.deep.equal(['true']);
+    el.close();
+  });
+
+  it('pages to the farthest enabled command when the page target and beyond are disabled', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${[
+      { commandId: 'x', label: 'Off top', disabled: true },
+      { commandId: 'a', label: 'Alpha' },
+      { commandId: 'b', label: 'Bravo' },
+      { commandId: 'c', label: 'Off one', disabled: true },
+      { commandId: 'd', label: 'Off two', disabled: true },
+    ]}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    expect(activeLabel(el)).to.equal('Alpha');
+    keydown(input, 'PageDown');
+    await el.updateComplete;
+    expect(activeLabel(el)).to.equal('Bravo');
+    keydown(input, 'PageUp');
+    await el.updateComplete;
+    expect(activeLabel(el)).to.equal('Alpha');
+    el.close();
+  });
+
+  it('registers and unregisters commands after an untyped non-array commands write', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette></lr-command-palette>`);
+    (el as unknown as { commands: unknown }).commands = null;
+    const dispose = el.registerCommand({ commandId: 'late', label: 'Late' });
+    await Promise.resolve();
+    await el.updateComplete;
+    expect(el.commands.map((command) => command.commandId)).to.deep.equal(['late']);
+    (el as unknown as { commands: unknown }).commands = null;
+    dispose();
+    el.openPalette();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="command"]').length).to.equal(0);
+    el.close();
+  });
+
+  it('keeps keyboard focus in the search field when the focused retry or clear button unmounts', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette manual-filter error></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const input = root.querySelector<HTMLInputElement>('[part="input"]')!;
+    await waitUntil(() => root.activeElement === input, 'the search field takes initial focus');
+    await sendKeys({ press: 'Tab' });
+    expect(root.activeElement?.getAttribute('part')).to.equal('retry-button');
+    el.loading = true;
+    await el.updateComplete;
+    expect(root.activeElement?.getAttribute('part'), 'a retry that starts loading').to.equal('input');
+    el.loading = false;
+    el.error = false;
+    el.query = 'x';
+    await el.updateComplete;
+    await sendKeys({ press: 'Tab' });
+    expect(root.activeElement?.getAttribute('part')).to.equal('clear-button');
+    el.query = '';
+    await el.updateComplete;
+    expect(root.activeElement?.getAttribute('part'), 'a host that clears the query').to.equal('input');
+    el.close();
+  });
+
+  it('paints a themed retry button and keeps every row reachable in a short dialog', async () => {
+    const commands = Array.from({ length: 30 }, (_, index) => ({ commandId: `c${index}`, label: `Command ${index}` }));
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette
+      style="--lr-command-palette-max-block-size: 160px; --lr-safe-area-top: 300px; --lr-color-brand: rgb(20, 75, 120)"
+      .commands=${commands}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    const backdrop = root.querySelector<HTMLElement>('[part="backdrop"]')!;
+    const dialog = root.querySelector<HTMLElement>('[part="dialog"]')!;
+    const list = root.querySelector<HTMLElement>('[part="list"]')!;
+    expect(getComputedStyle(backdrop).paddingTop, 'a larger safe-area inset wins over the offset').to.equal('300px');
+    expect(list.getBoundingClientRect().bottom).to.be.at.most(dialog.getBoundingClientRect().bottom + 0.5);
+    expect(list.scrollHeight).to.be.greaterThan(list.clientHeight);
+    el.manualFilter = true;
+    el.error = true;
+    await el.updateComplete;
+    const status = getComputedStyle(root.querySelector<HTMLElement>('[part="status"]')!);
+    expect([status.display, status.flexWrap]).to.deep.equal(['flex', 'wrap']);
+    const retry = root.querySelector<HTMLElement>('[part="retry-button"]')!;
+    const style = getComputedStyle(retry);
+    expect([style.borderTopStyle, style.backgroundColor, style.color])
+      .to.deep.equal(['solid', 'rgba(0, 0, 0, 0)', 'rgb(20, 75, 120)']);
+    root.querySelector<HTMLInputElement>('[part="input"]')!.focus();
+    await sendKeys({ press: 'Tab' });
+    expect(root.activeElement === retry).to.equal(true);
+    expect(getComputedStyle(retry).outlineStyle).to.equal('solid');
+    el.close();
   });
 });

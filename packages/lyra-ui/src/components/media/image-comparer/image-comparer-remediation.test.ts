@@ -1,4 +1,5 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-image-comparer.js';
 import type { LyraImageComparer } from '../../lr-image-comparer.js';
@@ -26,4 +27,96 @@ it('keeps the divider distinguishable from the canvas in forced colors', async (
   } finally {
     await setForcedColors('none');
   }
+});
+
+const rangeOf = (el: LyraImageComparer): HTMLInputElement => el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+const pointer = (target: EventTarget, type: string, pointerId: number): void => {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, pointerId, pointerType: 'mouse', isPrimary: true, button: 0 }));
+};
+
+it('ends an uncaptured drag released outside the comparer and admits the next one', async () => {
+  const el = await comparer();
+  const input = rangeOf(el);
+  pointer(input, 'pointerdown', 41);
+  expect(el.matches(':state(dragging)')).to.equal(true);
+  pointer(document.body, 'pointerup', 41);
+  expect(el.matches(':state(dragging)')).to.equal(false);
+  pointer(input, 'pointerdown', 42);
+  expect(el.matches(':state(dragging)')).to.equal(true);
+  pointer(document.body, 'pointercancel', 42);
+  expect(el.matches(':state(dragging)')).to.equal(false);
+});
+
+it('releases a held pointer capture when the gesture ends without a pointer event', async () => {
+  const el = await comparer();
+  const input = rangeOf(el);
+  let captured: number | undefined;
+  input.setPointerCapture = (id: number): void => { captured = id; };
+  input.hasPointerCapture = (id: number): boolean => captured === id;
+  input.releasePointerCapture = (id: number): void => { if (captured === id) captured = undefined; };
+  pointer(input, 'pointerdown', 43);
+  expect(captured).to.equal(43);
+  el.remove();
+  expect(captured === undefined).to.equal(true);
+});
+
+it('commits a keyboard move once when a native change lands before keyup', async () => {
+  const el = await comparer();
+  const input = rangeOf(el);
+  const changes: number[] = [];
+  el.addEventListener('lr-change', (event) => changes.push((event as CustomEvent<{ value: number }>).detail.value));
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  input.value = '70';
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+  input.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+  expect(changes).to.deep.equal([70]);
+});
+
+it('repairs an invalid orientation or position attribute written over the reflected value', async () => {
+  const el = await fixture<LyraImageComparer>(html`<lr-image-comparer orientation="horizontal" position="50"></lr-image-comparer>`);
+  el.setAttribute('orientation', 'bogus');
+  el.setAttribute('position', 'bogus');
+  await el.updateComplete;
+  expect([el.orientation, el.getAttribute('orientation'), el.position, el.getAttribute('position')])
+    .to.deep.equal(['horizontal', 'horizontal', 50, '50']);
+});
+
+it('picks up a host description that mounts after the comparer', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><lr-image-comparer aria-describedby="late-hint"></lr-image-comparer></div>`);
+  const el = wrapper.querySelector<LyraImageComparer>('lr-image-comparer')!;
+  const input = rangeOf(el) as HTMLInputElement & { ariaDescribedByElements?: readonly Element[] | null };
+  if (!Reflect.has(input, 'ariaDescribedByElements')) return;
+  const hint = document.createElement('span');
+  hint.id = 'late-hint';
+  hint.textContent = 'Drag to compare.';
+  wrapper.append(hint);
+  await waitUntil(() => (input.ariaDescribedByElements ?? []).includes(hint), 'the late description was never projected');
+});
+
+it('paints the divider in the system highlight while the range is engaged in forced colors', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <lr-image-comparer><div slot="before">a</div><div slot="after">b</div></lr-image-comparer>
+    <span id="rest" style="background-color: CanvasText"></span><span id="engaged" style="background-color: Highlight"></span>
+  </div>`);
+  const el = wrapper.querySelector<LyraImageComparer>('lr-image-comparer')!;
+  const divider = el.shadowRoot!.querySelector('[part="divider"]')!;
+  await setForcedColors('active');
+  try {
+    const probe = (id: string): string => getComputedStyle(wrapper.querySelector(`#${id}`)!).backgroundColor;
+    expect(getComputedStyle(divider).backgroundColor).to.equal(probe('rest'));
+    await focusByKeyboard(rangeOf(el));
+    await waitUntil(() => getComputedStyle(divider).backgroundColor === probe('engaged'), 'the engaged divider kept its resting paint');
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('falls back to the localized label for a non-string accessible label', async () => {
+  const el = await comparer();
+  const group = el.shadowRoot!.querySelector('[part~="base"]')!;
+  const fallback = group.getAttribute('aria-label');
+  el.accessibleLabel = 42 as unknown as string;
+  await el.updateComplete;
+  expect(group.getAttribute('aria-label')).to.equal(fallback);
 });

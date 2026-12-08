@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { fileIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraMessageKey } from '../../../internal/localization.js';
@@ -54,8 +55,15 @@ function fileNameExtension(value: unknown): string {
   return dot > 0 ? qualifyingToken(segment.slice(dot + 1)) : '';
 }
 
+/** The registry's own badge-token bound, re-applied because a directly implemented registry can
+ *  return any value. */
+function boundedAbbreviation(value: unknown): string {
+  const abbreviation = typeof value === 'string' ? value.trim() : '';
+  return abbreviation.length <= 16 && [...abbreviation].length <= 8 ? abbreviation : '';
+}
+
 function badgeToken(metadata: LyraResolvedFileTypeMetadata, mimeType: unknown, name: unknown): string {
-  const abbreviation = typeof metadata.abbreviation === 'string' ? metadata.abbreviation.trim() : '';
+  const abbreviation = boundedAbbreviation(metadata.abbreviation);
   if (abbreviation) return abbreviation;
   const fallback = usesFileNameFallback(mimeType);
   const nameExtension = fallback ? fileNameExtension(name) : '';
@@ -203,11 +211,11 @@ export class LyraFileIcon extends LyraElement {
       bytes > 0
         ? formatFileSize(bytes, this.effectiveLocale)
         : '';
-    // An explicit empty `label` is preserved for the VISIBLE text above (`renderedLabel`), but
-    // never leaves a non-decorative `role="img"` unnamed: the accessible-name chain below falls
-    // back to the metadata-derived label instead. A host `aria-label`, including an explicitly
-    // empty one, still wins outright over both.
-    const accessibleNameBase = renderedLabel || metadataLabel;
+    // An explicit empty or whitespace-only `label` is preserved for the VISIBLE text above
+    // (`renderedLabel`), but never leaves a non-decorative `role="img"` unnamed: the
+    // accessible-name chain below falls back to the metadata-derived label instead. A host
+    // `aria-label`, including an explicitly empty one, still wins outright over both.
+    const accessibleNameBase = normalizeLabel(renderedLabel) === undefined ? metadataLabel : renderedLabel;
     const fallbackLabel = sizeText
       ? this.localize('fileTypeWithSize', undefined, { label: accessibleNameBase, size: sizeText })
       : accessibleNameBase;

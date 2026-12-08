@@ -26,13 +26,18 @@ Country/language flag image. Flag artwork ships in a **separate, optional peer p
   name derived from the _resolved country_ code via `Intl.DisplayNames` if omitted**, see gotchas)
 - host `aria-label` takes precedence over `label` and the derived region name; an explicit empty
   value marks the image decorative
-- `shape: LyraFlagShape = 'rect'` (reflected, `'rect' | 'circle'`)
-- `fidelity: LyraFlagFidelity = 'standard'` (reflected — picks a
+- `shape: LyraFlagShape = 'rect'` (reflected, `'rect' | 'circle'`; an invalid value, including an
+  invalid attribute write, normalizes to `'rect'` and the attribute is rewritten)
+- `fidelity: LyraFlagFidelity = 'standard'` (reflected; invalid values normalize to `'standard'` the
+  same way — picks a
   fidelity tier for the ~65 codes whose source art embeds a coat of arms/seal/emblem; every other
   code resolves to the same file regardless of `fidelity`. `'compact'` = a tiny WebP raster for
   icon-scale use (menus, language pickers, ~12–28px); `'standard'` = the icon-optimized vector for
   card/row sizes (~28–96px); `'detailed'` = the
   pristine full-fidelity vector for hero-scale display. No effect when `src` is set.)
+- `readonly loading: boolean` — `true` while the effective source is resolving or its native image
+  is loading. A server-rendered image that finished before hydration settles once hydration
+  completes.
 
 Exported authoring types are `LyraFlagShape`, `LyraFlagFidelity`, and `LyraFlagUrlResolver`.
 
@@ -191,9 +196,9 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   language tag itself). Falls back further to the bare uppercase code if `Intl.DisplayNames` throws
   for an unrecognized region or isn't available. You can still pass an explicit `label` (e.g.
   `"France"`) to override the derived name.
-- an invalid `country` (anything not matching the ISO 3166-1 alpha-2 shape, e.g. containing `../`)
-  is rejected before it ever reaches the peer's `flagUrl()` resolver — treated the same as an
-  unknown/missing flag rather than being passed through. `languageToCountry()`'s region-subtag path
+- an invalid `country` (anything that is neither an ISO 3166-1 alpha-2 shape nor an assigned
+  alpha-3 code, e.g. containing `../`) is rejected before it ever reaches the peer's `flagUrl()`
+  resolver — treated the same as an unknown/missing flag rather than being passed through. `languageToCountry()`'s region-subtag path
   is validated against that same alpha-2 shape too (not just a bare length-2 check), so a malformed
   region such as `"en-01"` correctly falls through to the `LANGUAGE_TO_COUNTRY[base]` lookup instead
   of being accepted verbatim as a country code.
@@ -3691,7 +3696,9 @@ reimplemented.
   `finiteCount` rather than corrupting every later comparison.
 - `allowedMimeTypes` / `forbiddenMimeTypes: readonly string[] = []` (property only) — exact MIME
   allow/deny lists, identical to `lr-file-input`'s (denylist first); a mismatch rejects with `'type'`.
-- `acceptedMessage` / `rejectedMessage: string` (attributes `accepted-message` / `rejected-message`) —
+  Assignment takes a bounded immutable snapshot, so a later in-place change to the assigned array
+  has no effect; assign a new array instead.
+- `acceptedMessage?: string` / `rejectedMessage?: string` (attributes `accepted-message` / `rejected-message`) —
   caller-owned outcome copy with `{count}`; unset uses the localized default.
 - `for: string = ''` — id of an existing element, resolved in the zone's own root (like a label's
   `for`), to attach to instead of the default slot. The zone then handles drags over that element,
@@ -3700,7 +3707,9 @@ reimplemented.
   inside a transformed ancestor, re-measured on scroll and resize during the drag), adds no box of its own
   (`display: contents`) and still emits `lr-files` from itself. An id matching nothing binds nothing
   and is re-resolved when elements or ids in the root change, so a region rendered later is picked
-  up. The default slot is not a drop target while a target is bound.
+  up. The default slot is not a drop target while a target is bound. The zone itself and an
+  element of another document never bind; a bound element removed from its root, including
+  another shadow root, unbinds.
 - `withoutRejectionList: boolean = false` (reflected, attribute `without-rejection-list`) — omits
   the visible `[part="rejection"]` list, for an application that renders its own banner from the
   `lr-files` detail. The assertive announcement and the `rejected` detail are unchanged.
@@ -4142,10 +4151,7 @@ tokens — `--lr-space-xs`, `--lr-space-l`,
 `--lr-color-border`, `--lr-color-border-subtle` (the selected-file rows' edge), `--lr-radius`,
 `--lr-color-surface`, `--lr-color-text-quiet`,
 `--lr-focus-ring-width/-color/-offset` (`[part="file-input"]:focus-visible` outline),
-`--lr-opacity-disabled` (`:host([disabled])` dimming).
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
+`--lr-opacity-disabled` (`:host(:disabled)` dimming).
 
 **Optional peer deps:** none.
 
@@ -4163,7 +4169,7 @@ height of the field label.
 Note: `allowedMimeTypes`/`forbiddenMimeTypes` are complex properties (`attribute: false`) — set
 them via JS (`el.allowedMimeTypes = [...]`), not as a JSON string attribute.
 
-`accept.ts` exports `matchesAccept(file, accept, assumeExtensionMatch?)` (internal — not
+`internal/file-accept.ts` exports `matchesAccept(file, accept, assumeExtensionMatch?)` (internal — not
 re-exported from the package root) — parses the same three `accept` forms the browser's native
 picker accepts (extension, exact MIME, `type/*` wildcard) and reports whether a `File` matches. Used
 both for the drop path's real rejection and for the dragenter preview, where a `DataTransferItem` (no
@@ -4192,7 +4198,7 @@ an extension-only `accept` list.
   the check. `maxFiles` and `maxTotalSize` fail safe the identical way, falling back to
   `DEFAULT_MAX_FILES` (100) and `DEFAULT_MAX_TOTAL_SIZE_BYTES` (250 MB) respectively.
 - The drag-session mechanics (nested-depth tracking, accept/reject preview, folder traversal) live
-  in `internal/drop-session-controller.ts`, shared verbatim with `lr-drop-zone` below rather than
+  in `internal/drop-session-controller.ts`, shared verbatim with `lr-drop-zone` above rather than
   reimplemented per component.
 - `maxFileSize`/`accept` extension patterns can't be evaluated during the dragenter preview (no real
   `File.size`/`.name` available yet from a `DataTransferItem`) — the live preview state (border/
@@ -4216,6 +4222,7 @@ Further custom properties:
 
 ## `lr-image-comparer`
 
+- `--lr-form-control-invalid-border-color` (default `var(--lr-color-danger)`): Resting dropzone border while the control matches `:state(user-invalid)` and no drag is in progress; shared by every field. A drag's accept/reject border, and the resting hover and press borders, take precedence.
 Before/after comparison surface with two named slots and a keyboard-accessible native range handle.
 
 **Properties:**
@@ -4223,8 +4230,9 @@ Before/after comparison surface with two named slots and a keyboard-accessible n
 - `position: number = 50` (attribute `position`, reflected) — divider position from 0 to 100
 - `orientation: 'horizontal'|'vertical' = 'horizontal'` (attribute `orientation`, reflected)
 - `accessibleLabel: string | null` (attribute `aria-label`) — accessible name for the comparison
-  and its range handle. Blank labels use the localized default.
-- `beforeLabel`/`afterLabel` — fallback text for empty named slots
+  and its range handle. Blank or non-string labels use the localized default.
+- `beforeLabel: string = ''` (attribute `before-label`) / `afterLabel: string = ''` (attribute
+  `after-label`) — fallback text for empty named slots
 
 **Events:** exactly one owner-realm, bubbling/composed native `input` (`Event`) after every live
 range update, and exactly one owner-realm native `change` (`Event`) after a gesture commits.
@@ -4237,7 +4245,9 @@ Arrow handling is explicit so browser engines cannot disagree: in horizontal ori
 Left/Right follows the mirrored inline axis (and Up/Down increases/decreases); in vertical
 orientation, Up/Left decreases toward the physical top and Down/Right increases toward the
 physical bottom, independent of document direction. Home/End select 0/100 and PageUp/PageDown
-move by 10. Only a primary left-button pointer may begin a drag.
+move by 10 in the same physical direction as Up/Down (in vertical orientation PageUp moves toward
+the top). Only a primary left-button pointer may begin a drag; releasing it anywhere in the window
+ends the drag, even where the range could not capture the pointer.
 
 **Methods:** `focus(options?)`, `blur()`, and `click()` forward to the internal range handle.
 
@@ -4522,7 +4532,8 @@ coalesce into one update.
   the `File`'s own image thumbnail would otherwise use (unsafe schemes are ignored and fall back)
 - `previewSrc: string = ''` (attribute `preview-src`) — source URL used for preview and download.
   While `file` is set and this is empty, the `File` is previewed through a temporary blob URL; a
-  non-empty value wins over it
+  non-empty, safe value wins over it. It passes the same media-source allowlist as `thumbnailSrc`:
+  an unsafe or blank value is ignored and never reaches `lr-preview-request`
 - `withoutPreview: boolean = false` (reflected, attribute `without-preview`) — hides the preview
   action, which otherwise renders whenever a `file` or `preview-src` is available.
 - `status: LyraAttachmentUploadStatus = 'pending'` (reflected) — `'pending' | 'uploading' |
@@ -4540,7 +4551,8 @@ coalesce into one update.
 - `thumbnailOnly: boolean = false` (reflected, attribute `thumbnail-only`) — at the compact density,
   hides `[part='meta']` (the filename/size text) entirely for an image-mime attachment, leaving only
   the thumbnail. Has no effect for a non-image chip, or at the default density. `false` (the
-  default) reproduces the chip's exact existing output. While it actually hides
+  default) reproduces the chip's exact existing output. The upload status text stays available to
+  assistive technology while the row is hidden. While it actually hides
   `[part='meta']`, `[part='base']` also switches to a reduced, symmetric padding sized for a lone
   thumbnail instead of the compact text row's padding — see
   `--lr-attachment-chip-compact-thumbnail-only-padding` below.
@@ -4562,9 +4574,11 @@ coalesce into one update.
   neither `file` nor `name` supplies a name. Omitting it reads back `undefined` and uses the
   localized default (`'Untitled file'` in English); a blank or whitespace-only value does the same
 
-Attachment actions carry a stable id for the lifetime of each chip, including separate chips for
-the same file. Set `attachment-id` to preserve an application id across component replacement.
-To retain metadata-based ids, explicitly set `attachment-id` from the file name, size and last-modified time.
+Attachment actions carry `attachment-id` when it is non-blank; set it to preserve an application
+id across component replacement. Otherwise a chip with a `file` derives its id from the file's
+name, size and last-modified time, so separate chips showing the same `File` share it — set
+`attachment-id` to tell them apart. With neither, each chip reports its own generated id for its
+lifetime.
 
 A chip requests attachment preview with `lr-preview-request`. Its `name` and `src` correspond to
 `filename` and `src` on a media card’s `lr-media-open` event. The email viewer’s `lr-attachment-open`
@@ -4695,11 +4709,12 @@ previous entry, reassigning `file` several times before the next paint leaks not
   (`uploading` with no known progress).
 - `thumbnailSrc` is used whenever present regardless of `mimeType` — pass a URL that's already known
   to be an image; there's no non-image fallback check for it the way there is for `file`.
-- `previewSrc` is used only when `file` is unset. A preview action is omitted when neither a real
-  `File` nor `preview-src` supplies a source. The viewer's footer omits its download link for unsafe
-  source schemes.
+- A non-empty, safe `previewSrc` wins over the `File`'s own blob URL; an unsafe or blank value is
+  ignored. A preview action is omitted when neither a real `File` nor a safe `preview-src` supplies
+  a source.
+- `mimeType` is matched case-insensitively, so `IMAGE/PNG` counts as an image for `thumbnailOnly`.
 
-Use `--lr-attachment-chip-action-hover-bg` and `--lr-attachment-chip-action-active-bg` for preview, retry, and remove buttons. `--lr-attachment-chip-thumbnail-size` sets the default-density preview size and `--lr-attachment-chip-thumbnail-radius` rounds its corners; `--lr-attachment-chip-thumbnail-bg` (default `var(--lr-color-surface)`) paints its background. Under forced colors the upload progress keeps a CanvasText track edge and a Highlight fill.
+Use `--lr-attachment-chip-action-hover-bg` and `--lr-attachment-chip-action-active-bg` for preview, retry, and remove buttons. `--lr-attachment-chip-thumbnail-size` sets the default-density preview size and `--lr-attachment-chip-thumbnail-radius` rounds its corners; `--lr-attachment-chip-thumbnail-bg` (default `var(--lr-color-surface)`) paints its background. Under forced colors the upload progress keeps a CanvasText track edge and a Highlight fill, the spinner keeps a Highlight arc on a CanvasText track, and the compact density regains a thin CanvasText edge.
 
 ---
 
@@ -4714,7 +4729,7 @@ MIME type. Unknown values return a generic file result.
 
 **Properties:** `mimeType` (attribute `mime-type`), `name`, `bytes` (file size **in bytes**, shown
 next to the label in `mode="label"`; `0`, the default, renders no size), `label`, `decorative`,
-`mode: LyraFileIconMode = 'icon' | 'label'` (invalid values normalize to `icon`), and
+`mode: LyraFileIconMode = 'icon'` (`'icon' | 'label'`; invalid values normalize to `icon`), and
 `registry: LyraFileTypeMetadataRegistry` (property-only, defaulting to the immutable built-in
 registry). A host `aria-label` wins over the computed localized file-type/size name. `decorative`
 changes the semantic owner to presentation and renders `aria-hidden="true"` explicitly.
@@ -4743,7 +4758,10 @@ category renders the same fill today, so either can be set without hijacking the
 `createFileTypeMetadataRegistry(entries)`, `defaultFileTypeMetadataRegistry`, and the compatibility
 lookup `getFileTypeMetadata()`. `LyraFileTypeMetadata` also accepts an optional `abbreviation` for a
 custom, unlocalized badge token. It is trimmed, blank values are absent, and a non-string or value
-longer than eight code points drops the record. Registries validate and deeply snapshot records, use
+longer than eight code points drops the record; a blank or whitespace-only `label` drops it too.
+An over-long `abbreviation` returned by a directly implemented registry is ignored in favor of the
+extension token. Replacing one MIME of a multi-MIME record keeps the record's extension fallback
+for the MIME types that still use it. Registries validate and deeply snapshot records, use
 deterministic longest registered-suffix matching (including multi-dot/punctuation suffixes), and
 isolate custom mappings per instance instead of mutating module-global state. Consumer
 labels/descriptions remain verbatim in the accessible name and `mode="label"`; built-in labels route
@@ -4972,17 +4990,22 @@ trigger offers more than one capability; `updateComplete` waits for that registr
   both the single-capability and multi-capability trigger buttons
 - `appearance: LyraAppearance = 'plain'` (reflected) — how the trigger fills itself, from the
   library's shared `accent`/`filled`/`outlined`/`filled-outlined`/`plain` vocabulary. `'plain'` is
-  exactly the treatment this component shipped before it had the property
+  exactly the treatment this component shipped before it had the property. Removing the attribute
+  restores `'plain'`
 - `size: LyraSize = 'm'` (reflected) — size on the shared six-step ladder, accepting the
   `small`/`medium`/`large` spellings too. The tier scales the **glyph**, never the tappable box:
   `--lr-icon-button-size` is an accessibility floor and the ladder's tightest steps resolve below
-  WCAG 2.5.8's minimum. Override `--lr-icon-button-size` to make that trade-off explicitly
+  WCAG 2.5.8's minimum. To make that trade-off explicitly, set `--lr-icon-button-size-scope` on
+  this element or an ancestor (or `--lr-theme-icon-button-size` application-wide); the composed
+  button re-declares `--lr-icon-button-size` itself, so that name set on this host never reaches
+  it. Removing the attribute restores `'m'`
 
 `maxFileSize` (`max-file-size`) and `maxTotalSize` (`max-total-size`) limit bytes per file and
 per selection. `maxFiles` (`max-files`) limits the number of accepted files.
 `heldFileCount` (`held-file-count`) and `heldTotalSize` (`held-total-size`) supply the externally
 held baseline for the two aggregate limits. `allowedMimeTypes` and `forbiddenMimeTypes` accept
-arrays of exact MIME types. The denylist takes precedence. All numeric limits default to `0` for unlimited intake. Rejections use `size`, `maxTotalSize`, or `maxFiles`.
+arrays of exact MIME types, snapshotted on assignment (assign a new array to change them). The
+denylist takes precedence. All numeric limits default to `0` for unlimited intake. Rejections use `size`, `maxTotalSize`, or `maxFiles`.
 
 **Events:** `lr-files` (`detail: { capability: LyraAttachmentFilesCapability; files, rejected,
 remainingFiles, remainingTotalSize }`, the same shape as `lr-file-input`'s;
@@ -5028,7 +5051,8 @@ trigger ahead of whatever this component relays, so setting it on this element o
 overrides the outlined edge exactly as it overrides the `plain`/`filled`/`accent` appearances'
 zero default. The private relay is only this component's own default opinion, never a gate the
 public token must pass through. Size remains the one exception that does not cross this way: use
-`--lr-theme-icon-button-size`, never `--lr-icon-button-size`, as noted above.
+`--lr-icon-button-size-scope` (or `--lr-theme-icon-button-size`), never `--lr-icon-button-size`,
+as noted under `size` above.
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
 `-text-quiet`, `--lr-icon-button-size`, `--lr-focus-ring-*`, `--lr-opacity-disabled`,
@@ -5076,6 +5100,9 @@ public token must pass through. Size remains the one exception that does not cro
 
 ## `lr-avatar`
 
+- `focus(options?)` — Focuses the rendered trigger (single-capability or menu); a call made by a
+  connected element before its first render is replayed once it renders.
+- `blur()` — Removes focus from the rendered trigger.
 A small, fixed-size identity marker: an image, an `icon`-slotted fallback glyph, or initials — in
 that priority order. Mirrors `wa-avatar` / `sl-avatar` (`image`, `initials`, `loading`, `shape`, the
 named `icon` slot, label and image-load error event) and adds this library's shared `size` and
@@ -5092,7 +5119,8 @@ values restore the image or fallback name.
   image is set, or the image fails to load and no `icon` slot content is provided.
 - `image: string = ''` — image URL; takes priority over the `icon` slot and `initials` when set and
   loads successfully, falling back to them on a load
-  error. Matches `wa-avatar`'s `image`.
+  error. Matches `wa-avatar`'s `image`. A blank or whitespace-only value is no image and never fires
+  `lr-error`; removing the attribute restores `''` (as it does for `initials`).
 - `label: string | null = ''` — upstream-compatible accessible description. A host `aria-label` wins.
   The same resolved name reaches the image `alt` and every fallback tier.
 - host `aria-label` — overrides `label` as the image/fallback accessible name without changing the
@@ -5105,7 +5133,7 @@ values restore the image or fallback name.
 'small' | 'medium' | 'large'`. Every tier renders a distinct diameter: 1.5rem (`2xs`), 2rem
   (`xs`), 2.5rem (`s`/`small`), 3rem (`m`/`medium`, the mirrored default), 4rem (`l`/`large`),
   and 5rem (`xl`). Invalid and removed `sm`/`md`/`lg` writes
-  normalize to `medium`.
+  normalize to `m`.
 - `shape: 'circle' | 'rounded' | 'square' = 'circle'` (reflected) — three distinct corner radii:
   `circle` (the pill radius), `rounded` (the shared `--lr-radius`), `square` (no radius at all).
 - `variant: 'neutral' | 'brand' | 'success' | 'warning' | 'danger' = 'neutral'` (reflected) —
@@ -5400,7 +5428,8 @@ defaults are restored without overwriting later author writes across removal, re
 disconnect and reconnect.
 
 - `label: string = ''` — the group's `role="group"` accessible name. A host-level `aria-label` wins
-  if both are set; with neither, no `aria-label` is rendered.
+  if both are set; with neither, no `aria-label` is rendered. A blank or whitespace-only value counts
+  as unset, and removing the attribute restores `''`.
 
 **Events:** `lr-overflow-activate` (frozen
 `detail: { readonly hiddenCount: number; readonly hiddenAvatars: readonly LyraAvatar[] }`) —
@@ -6156,8 +6185,11 @@ outer arrays. Cue IDs are trimmed and must be nonempty; the first cue for a `cue
 blank or later duplicate records are ignored.
 
 Only exact `kind="audio"` and `kind="video"` values override MIME auto-detection. An unrecognized
-runtime or attribute value falls back to `mimeType` (`audio/*` renders audio; every other value
-renders video) and never appears in `lr-load`'s `detail.kind`.
+runtime or attribute value falls back to `mimeType` (`audio/*`, matched case-insensitively, renders
+audio; every other value renders video) and never appears in `lr-load`'s `detail.kind`.
+
+A blank or whitespace-only `src` is no source, not an unsafe one: it renders the player without
+media rather than the error state. Removing the `src`, `name` or `poster` attribute restores `''`.
 
 `poster` is ignored for audio and is validated with the same safe media-source allowlist as `src`
 before reaching the native video element; an unsafe poster URL is omitted.
@@ -6247,7 +6279,8 @@ affordance. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seek
 unsupported or unresolved targets report `false` through the return value and `lr-anchor-result`.
 
 **Events:** `lr-play`, `lr-pause`, `lr-load` (`detail: { duration, kind }`), `lr-time-change`
-(`detail: { currentTime }`, throttled to at most 4/s while playing plus one extra per `seek()`),
+(`detail: { currentTime }`, throttled to at most 4/s while playing plus one extra per `seek()`; the
+native `ended` flushes the final position, unless that exact time was already reported),
 `lr-rate-change` (`detail: { rate }`), `lr-cue-change`
 (`detail: { readonly cueId, readonly index }`; `cueId` is `null` and `index` is `-1` when no cue is active),
 `lr-highlight-activate` (`detail: { highlightId }`), `lr-anchor-result` (`detail: {

@@ -29,6 +29,11 @@ it('discards a pending route drawer opening after a desktop crossing and reuses 
     trigger()!.click();
     group.style.inlineSize = '500px';
     await waitUntil(() => !trigger());
+    const settled = await Promise.race([
+      group.updateComplete.then(() => true),
+      new Promise<boolean>(resolve => setTimeout(() => resolve(false), 500)),
+    ]);
+    expect(settled, 'an abandoned drawer load does not hold updateComplete').to.equal(true);
     resume();
     await group.updateComplete;
     expect(openings).to.equal(0);

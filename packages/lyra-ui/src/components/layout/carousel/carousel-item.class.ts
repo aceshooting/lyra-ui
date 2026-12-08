@@ -12,7 +12,9 @@ import { styles } from './carousel-item.styles.js';
  * @customElement lr-carousel-item
  * @slot - Slide content.
  * @csspart base - The slide wrapper.
- * @cssprop --aspect-ratio - The slide aspect ratio, inherited from an owning carousel by default.
+ * @cssprop --aspect-ratio - Aspect ratio of the slide wrapper. It inherits when set on the item, an
+ *   owning horizontal carousel or any ancestor; a vertical carousel's slides ignore it. Unset, the
+ *   wrapper sizes to its content.
  * @status stable
  * @since 4.0.0
  */

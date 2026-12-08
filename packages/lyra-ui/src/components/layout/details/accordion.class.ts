@@ -1,5 +1,6 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
@@ -30,6 +31,9 @@ import type { AccordionItemTransitionSource } from './accordion-types.js';
 import { styles } from './accordion.styles.js';
 
 const VISIBILITY_STYLE = /display|visibility|content-visibility/i;
+const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+const HOST_AVAILABILITY_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'aria-hidden', 'inert', 'class', 'style'];
+const ANCESTOR_AVAILABILITY_ATTRIBUTES = ['hidden', 'aria-hidden', 'inert', 'class', 'style'];
 
 export type LyraAccordionMode = 'single' | 'single-collapsible' | 'multiple';
 export interface LyraAccordionEventDetail {
@@ -51,11 +55,7 @@ export interface LyraAccordionEventMap {
   >;
 }
 
-function normalizeMode(value: unknown): LyraAccordionMode {
-  return value === 'single' || value === 'single-collapsible'
-    ? value
-    : 'multiple';
-}
+const modeConverter = literalSetConverter<LyraAccordionMode>(['single', 'single-collapsible', 'multiple'], 'multiple');
 
 /**
  * `<lr-accordion>` — coordinates accessible, vertically stacked expandable sections.
@@ -155,6 +155,8 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   private readonly panels = new Set<LyraAccordionItem>();
   #rovingItem?: LyraAccordionItem;
   #lastFocusedItem?: LyraAccordionItem;
+  /** Set once the user moves focus out of the group while the last focused item was available. */
+  #focusLeftGroup = false;
   readonly #availabilityObserver = new OwnedMutationObserver(this, (records) =>
     this.#onAvailabilityMutation(records)
   );
@@ -168,14 +170,18 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
    * Controls whether one or multiple items can be expanded.
    * @default 'multiple'
    */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: modeConverter })
   get mode(): LyraAccordionMode {
     return this.#_mode;
   }
   set mode(next: LyraAccordionMode) {
-    const normalized = normalizeMode(next);
     const old = this.#_mode;
-    if (normalized === old) return;
+    const normalized = modeConverter.normalize(next);
+    if (normalized === old) {
+      // An unsupported attribute value resolves to the current mode, so nothing reflects it back.
+      modeConverter.normalizeReflected(this, 'mode', normalized);
+      return;
+    }
     if (
       this.#panelsInitialized &&
       normalized !== 'multiple' &&
@@ -259,8 +265,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
 
   /** Expand every direct enabled item. No-op outside `multiple` mode. */
   expandAll(): void {
-    if (this.mode !== 'multiple') return;
     for (const panel of this.panels) {
+      // An lr-expand listener may leave multiple mode part-way through.
+      if (this.mode !== 'multiple') return;
       if (panel.disabled || panel.expanded) continue;
       void panel.expand();
     }
@@ -283,12 +290,18 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.panels.clear();
     for (const panel of next) this.panels.add(panel);
     for (const panel of previous) {
-      if (!this.panels.has(panel)) releaseAccordionItemOwner(panel, this);
+      if (this.panels.has(panel)) continue;
+      releaseAccordionItemOwner(panel, this);
+      // A released item is no longer part of this group's roving model.
+      panel.isTabbable = true;
     }
+    if (this.#rovingItem && !this.panels.has(this.#rovingItem)) this.#rovingItem = undefined;
+    if (this.#lastFocusedItem && !this.panels.has(this.#lastFocusedItem)) this.#lastFocusedItem = undefined;
     this.#syncPresentation();
     this.#reconcileExpandedPanels(!this.#panelsInitialized);
     this.#panelsInitialized = true;
     this.#syncRovingTabIndex();
+    this.#armAvailabilityObserver();
   }
 
   #syncPresentation(): void {
@@ -322,9 +335,10 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     return true;
   }
 
-  /** `excluded` memoises composed ancestors for one pass, so items share their common ancestors' style reads. */
+  /** `excluded` memoises composed ancestors for one pass, so items share their common ancestors' style reads.
+   *  The ancestor walk covers `hidden`, `inert` and `aria-hidden` as well as rendered exclusion. */
   #isNavigableItem(item: LyraAccordionItem, excluded = new Map<Element, boolean>()): boolean {
-    if (!isRovingTargetAvailable(item)) return false;
+    if (item.disabled || item.getAttribute('aria-disabled') === 'true') return false;
     for (
       let current: Element | null = item;
       current;
@@ -376,6 +390,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     const focused = deepActiveElementIn(this.ownerDocument);
     const wasFocused =
       displaced === this.#lastFocusedItem &&
+      !this.#focusLeftGroup &&
       (focused === null ||
         focused === this.ownerDocument.body ||
         focused === displaced ||
@@ -387,33 +402,35 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     active.focus();
   }
 
+  /** Observes exactly what decides availability: the host, each item (which may be forwarded
+   *  from another host's light DOM) and their composed ancestors -- never content inside an item. */
   #armAvailabilityObserver(): void {
     if (!this.isConnected) return;
     const observer = this.#availabilityObserver;
     observer.clear();
-    observer.observe(this, {
-      attributes: true,
-      attributeOldValue: true,
-      subtree: true,
-      attributeFilter: [
-        'disabled',
-        'aria-disabled',
-        'hidden',
-        'aria-hidden',
-        'inert',
-        'class',
-        'style',
-      ],
-    });
-    for (
-      let ancestor = composedParentElement(this);
-      ancestor;
-      ancestor = composedParentElement(ancestor)
-    ) {
+    const own = new Set<Element>([this, ...this.panels]);
+    const ancestors = new Set<Element>();
+    for (const start of own) {
+      for (
+        let ancestor = composedParentElement(start);
+        ancestor && !ancestors.has(ancestor);
+        ancestor = composedParentElement(ancestor)
+      ) {
+        if (!own.has(ancestor)) ancestors.add(ancestor);
+      }
+    }
+    for (const target of own) {
+      observer.observe(target, {
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: HOST_AVAILABILITY_ATTRIBUTES,
+      });
+    }
+    for (const ancestor of ancestors) {
       observer.observe(ancestor, {
         attributes: true,
         attributeOldValue: true,
-        attributeFilter: ['hidden', 'aria-hidden', 'inert', 'class', 'style'],
+        attributeFilter: ANCESTOR_AVAILABILITY_ATTRIBUTES,
       });
     }
   }
@@ -425,16 +442,13 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   #onAvailabilityMutation(records: MutationRecord[]): void {
     // An inline-style write that touches no visibility declaration (scroll lock, positioner) cannot change availability.
     const touchesVisibility = (value: string | null): boolean => !!value && VISIBILITY_STYLE.test(value);
-    // Only the host, its direct items and composed ancestors decide availability; content inside an item does not.
-    const insideItem = (target: Node): boolean => target !== this && target.parentNode !== this && this.contains(target);
     if (
       records.every(
         (record) =>
-          insideItem(record.target) ||
-          (record.attributeName === 'style' &&
-            isElementNode(record.target) &&
-            !touchesVisibility(record.oldValue) &&
-            !touchesVisibility(record.target.getAttribute('style'))),
+          record.attributeName === 'style' &&
+          isElementNode(record.target) &&
+          !touchesVisibility(record.oldValue) &&
+          !touchesVisibility(record.target.getAttribute('style')),
       )
     ) return;
     this.#reconcileRovingFocus();
@@ -517,38 +531,38 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     const item = this.#itemFor(event);
     if (!item || !this.#isNavigableItem(item)) return;
     this.#lastFocusedItem = item;
+    this.#focusLeftGroup = false;
     this.#syncRovingTabIndex(item);
   };
 
-  private handleKeyDown = (event: KeyboardEvent): void => {
-    if (shouldIgnoreNavigationKey(event)) return;
-    const current = this.#itemFor(event);
-    if (
-      !current ||
-      !this.#isNavigableItem(current) ||
-      !this.#itemTriggerOwnsEvent(current, event)
-    )
-      return;
-    const items = this.#navigableItems();
-    if (items.length === 0) return;
-    const currentIndex = items.indexOf(current);
-    if (currentIndex < 0) return;
+  /** Records that the user moved focus out of the group (or onto nothing) while the last focused
+   *  item was still available, so a later availability change never pulls focus back. An item that
+   *  has just become disabled or hidden loses focus without setting it, keeping the hand-off to its
+   *  neighbour. */
+  private handleFocusOut = (event: FocusEvent): void => {
+    const item = this.#itemFor(event);
+    if (!item || item !== this.#lastFocusedItem) return;
+    const next = event.relatedTarget;
+    if (isElementNode(next) && this.contains(next)) return;
+    if (this.#isNavigableItem(item)) this.#focusLeftGroup = true;
+  };
 
-    const forwardKey =
-      this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-    const backwardKey =
-      this.effectiveDirection === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-    let nextIndex: number | undefined;
-    if (event.key === 'ArrowDown' || event.key === forwardKey) {
-      nextIndex = (currentIndex + 1) % items.length;
-    } else if (event.key === 'ArrowUp' || event.key === backwardKey) {
-      nextIndex = (currentIndex - 1 + items.length) % items.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = items.length - 1;
-    }
-    if (nextIndex === undefined) return;
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (shouldIgnoreNavigationKey(event) || !NAVIGATION_KEYS.has(event.key)) return;
+    const current = this.#itemFor(event);
+    if (!current || !this.#itemTriggerOwnsEvent(current, event)) return;
+    const items = this.#navigableItems();
+    const currentIndex = items.indexOf(current);
+    // An unavailable current item is absent from `items` and moves nothing.
+    if (currentIndex < 0) return;
+    const nextIndex = resolveListMove(event, {
+      count: items.length,
+      current: currentIndex,
+      orientation: 'both',
+      direction: this.effectiveDirection,
+      wrap: true,
+    });
+    if (nextIndex === null) return;
 
     event.preventDefault();
     event.stopPropagation();
@@ -608,6 +622,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     return html`<div
       part="base"
       @focusin=${this.handleFocusIn}
+      @focusout=${this.handleFocusOut}
       @keydown=${this.handleKeyDown}
     >
       <slot @slotchange=${this.#handleSlotChange}></slot>

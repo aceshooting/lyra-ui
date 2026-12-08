@@ -29,6 +29,8 @@ export const styles = css`
     border-radius: var(--lr-radius);
     min-inline-size: 0;
     max-inline-size: 100%;
+    /* Links and buttons wrap their labels alike, whatever alignment an ancestor sets. */
+    text-align: start;
     ${interactiveTransition}
   }
   button[part="base"] {
@@ -36,7 +38,6 @@ export const styles = css`
     border: 0;
     background: transparent;
     font: inherit;
-    text-align: start;
     cursor: pointer;
   }
   :where(a, button)[part="base"] {

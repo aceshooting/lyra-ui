@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../internal/heading-level.js';
@@ -129,6 +129,10 @@ export class LyraAccordionItem extends LyraElement {
     '[part~="accordion-item"]'
   );
   private readonly transitionGate = new OverlayTransitionGate();
+  /** Projects the host `aria-describedby` onto the trigger, following late ids and adoption.
+   *  Installed only while the host names description targets, so an undescribed item (the
+   *  common case in a long accordion) stays observer-free. */
+  private hostDescription?: HostDescriptionController;
   private _expanded = false;
 
   @state() private hasLabel = false;
@@ -158,6 +162,8 @@ export class LyraAccordionItem extends LyraElement {
     if (normalized === this._expanded) return;
     if (!this.hasUpdated) {
       this.applyExpandedState(normalized);
+      // Nothing has rendered to animate out of, so a pre-render collapse is already settled.
+      if (!normalized) this.settledClosed = true;
       return;
     }
     void this.transitionTo(normalized, 'programmatic');
@@ -181,7 +187,7 @@ export class LyraAccordionItem extends LyraElement {
   /** Space-separated ids that describe the item; forwarded to the inner trigger button instead of the host. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
 
-  /** @internal Roving-tabindex state controlled by the owning accordion. */
+  /** @internal Roving-tabindex state controlled by the owning accordion; ignored without one. */
   @property({ attribute: false }) isTabbable = true;
 
   override disconnectedCallback(): void {
@@ -190,8 +196,25 @@ export class LyraAccordionItem extends LyraElement {
     super.disconnectedCallback();
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.hostDescription?.adopted();
+  }
+
+  private syncHostDescription(): void {
+    if (this.hostDescribedBy === null) {
+      if (!this.hostDescription) return;
+      this.hostDescription.hostDisconnected();
+      this.removeController(this.hostDescription);
+      this.hostDescription = undefined;
+      return;
+    }
+    this.hostDescription ??= new HostDescriptionController(this, () => this.button);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has('hostDescribedBy')) this.syncHostDescription();
     // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
     this.seedFirstRenderState(() => {
       this.hasLabel = Array.from(this.children).some(
@@ -202,7 +225,6 @@ export class LyraAccordionItem extends LyraElement {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    syncAriaDescribedByElements(this, this.button ?? undefined, this.hostDescribedBy);
     if (changed.has('disabled')) notifyAccordionItemStateChanged(this);
   }
 
@@ -237,8 +259,11 @@ export class LyraAccordionItem extends LyraElement {
       }
 
       this.applyExpandedState(expanded);
-      if (!(await this.disclosureMotion.settle()) || !this.isConnected || this.parentNode !== parent) return;
+      if (!(await this.disclosureMotion.settle())) return;
+      // The item's own settled state holds even when it was detached or moved meanwhile; only
+      // the owner notification is scoped to the parent that accepted the transition.
       this.settledClosed = !this._expanded;
+      if (!this.isConnected || this.parentNode !== parent) return;
       if (announceOwner) notifyAccordionItemTransitionSettled(this, expanded);
     });
   }
@@ -342,7 +367,7 @@ export class LyraAccordionItem extends LyraElement {
       aria-expanded=${this.expanded ? 'true' : 'false'}
       aria-controls="panel"
       aria-disabled=${this.disabled ? 'true' : 'false'}
-      tabindex=${this.disabled || !this.isTabbable ? '-1' : '0'}
+      tabindex=${this.disabled || (!this.isTabbable && accordionItemOwnerContext(this)) ? '-1' : '0'}
       ?disabled=${this.disabled}
       @click=${this.onTrigger}
     >

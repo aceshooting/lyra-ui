@@ -158,3 +158,95 @@ describe('lr-card hover motion and fill-body', () => {
     expect(Math.abs(bodyRect.bottom - parseFloat(style.paddingBlockEnd) - pin.bottom)).to.be.below(1.5);
   });
 });
+
+describe('lr-card naming and description ownership', () => {
+  const ids = (node: Element | null | undefined): string[] =>
+    [...((node as HTMLElement | null | undefined)?.ariaDescribedByElements ?? [])].map((element) => element.id);
+
+  it('moves the host description with the semantic owner and follows a late target', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <p id="card-owner-note">Details</p>
+      <lr-card aria-describedby="card-owner-note card-owner-late">Body</lr-card>
+    </div>`);
+    const el = wrapper.querySelector<LyraCard>('lr-card')!;
+    const passive = el.shadowRoot!.querySelector<HTMLElement>('div[part="base"]')!;
+    expect(ids(passive)).to.deep.equal(['card-owner-note']);
+    el.actionable = true;
+    await el.updateComplete;
+    const button = el.shadowRoot!.querySelector<HTMLElement>('[part="activation-button"]')!;
+    expect(ids(button)).to.deep.equal(['card-owner-note']);
+    expect(ids(passive)).to.deep.equal([]);
+    wrapper.append(Object.assign(document.createElement('p'), { id: 'card-owner-late', textContent: 'Late' }));
+    await waitUntil(() => ids(button).length === 2, 'a late description target was never resolved');
+    expect(ids(button)).to.deep.equal(['card-owner-note', 'card-owner-late']);
+    el.removeAttribute('aria-describedby');
+    await el.updateComplete;
+    expect(ids(button)).to.deep.equal([]);
+  });
+
+  for (const [name, markup] of [
+    ['activation button', html`<lr-card actionable aria-label="   ">Report</lr-card>`],
+    ['linked anchor', html`<lr-card href="/report" aria-label="   ">Report</lr-card>`],
+  ] as const) {
+    it(`treats a whitespace-only host aria-label as absent on the ${name}`, async () => {
+      const el = await fixture<LyraCard>(markup);
+      const owner = el.shadowRoot!.querySelector<HTMLElement>('[part="activation-button"], a[part="base"]')!;
+      if (owner.localName === 'a') {
+        expect(owner.hasAttribute('aria-label')).to.equal(false);
+        expect(owner.getAttribute('aria-labelledby')).to.equal('linked-content');
+      } else {
+        expect(owner.getAttribute('aria-label')).to.equal('Report');
+      }
+      await expect(el).to.be.accessible();
+    });
+  }
+
+  it('keeps a linked card named by its content after accessibleLabel is cleared to undefined', async () => {
+    const el = await fixture<LyraCard>(html`<lr-card href="/report">Report</lr-card>`);
+    Reflect.set(el, 'accessibleLabel', undefined);
+    await el.updateComplete;
+    const link = el.shadowRoot!.querySelector<HTMLElement>('a[part="base"]')!;
+    expect(link.hasAttribute('aria-label')).to.equal(false);
+    expect(link.getAttribute('aria-labelledby')).to.equal('linked-content');
+  });
+
+  it('refreshes the content-derived activation name when named-slot content changes', async () => {
+    const el = await fixture<LyraCard>(html`<lr-card actionable><span slot="header">Alpha</span>Body</lr-card>`);
+    const button = el.shadowRoot!.querySelector<HTMLElement>('[part="activation-button"]')!;
+    expect(button.getAttribute('aria-label')).to.include('Alpha');
+    el.querySelector('[slot="header"]')!.textContent = 'Beta';
+    await waitUntil(
+      () => button.getAttribute('aria-label')?.includes('Beta') === true,
+      'a header text change never reached the activation name',
+    );
+    expect(button.getAttribute('aria-label')).to.not.include('Alpha');
+  });
+
+  it("reads a drag selection from the card's own window", async function () {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Card selection realm"></iframe>`);
+    const doc = frame.contentDocument!;
+    const shadowHost = doc.createElement('div');
+    doc.body.append(shadowHost);
+    const shadow = shadowHost.attachShadow({ mode: 'open' });
+    const card = await fixture<LyraCard>(html`<lr-card actionable>Selectable report</lr-card>`);
+    shadow.append(doc.adoptNode(card));
+    await card.updateComplete;
+    try {
+      const selection = frame.contentWindow!.getSelection()!;
+      const range = doc.createRange();
+      range.selectNodeContents(card.firstChild!);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      if (selection.rangeCount === 0 || selection.isCollapsed) this.skip();
+      let activations = 0;
+      card.addEventListener('lr-card-activate', () => (activations += 1));
+      card.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.click();
+      expect(activations).to.equal(0);
+      selection.removeAllRanges();
+      card.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.click();
+      expect(activations).to.equal(1);
+    } finally {
+      document.adoptNode(card);
+    }
+  });
+});

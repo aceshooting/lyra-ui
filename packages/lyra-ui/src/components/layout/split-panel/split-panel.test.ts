@@ -1392,14 +1392,20 @@ it('falls back to a window resize listener when ResizeObserver is unavailable, a
 });
 
 it('is a no-op when observeSize runs while a ResizeObserver is already attached', async () => {
-  const element = (await fixture(html`
-    <lr-split-panel style="inline-size: 400px; block-size: 100px"></lr-split-panel>
-  `)) as LyraSplitPanel;
-  const withPrivates = element as unknown as { resizeObserver?: unknown; observeSize(): void };
-  const existing = withPrivates.resizeObserver;
-  expect(existing).to.exist;
-  withPrivates.observeSize();
-  expect(withPrivates.resizeObserver).to.equal(existing);
+  const observer = installResizeObserverStub();
+  try {
+    const element = (await fixture(html`
+      <lr-split-panel style="inline-size: 400px; block-size: 100px"></lr-split-panel>
+    `)) as LyraSplitPanel;
+    const constructed = observer.callbacks.length;
+    const observed = observer.observed.length;
+    expect(constructed).to.be.greaterThan(0);
+    (element as unknown as { observeSize(): void }).observeSize();
+    expect(observer.callbacks.length).to.equal(constructed);
+    expect(observer.observed.length).to.equal(observed);
+  } finally {
+    observer.restore();
+  }
 });
 
 it('ignores a queued reconnect re-measurement if the element disconnects again first', async () => {

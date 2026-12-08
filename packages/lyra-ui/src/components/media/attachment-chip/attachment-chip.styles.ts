@@ -1,4 +1,9 @@
-import { activeFill, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import {
+  activeFill,
+  focusRingShorthand,
+  iconHitTarget,
+  interactiveTransition,
+} from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
@@ -95,7 +100,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
     line-height: var(--lr-line-height-snug);
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
 
   [part='thumbnail'] {
@@ -191,7 +196,7 @@ export const styles = css`
     font: inherit;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
     ${iconCentring}
   }
   [part='retry-button'] {
@@ -233,10 +238,8 @@ export const styles = css`
       transform: rotate(360deg);
     }
   }
+  /* The interactive transition token already flattens under reduced motion. */
   @media (prefers-reduced-motion: reduce) {
-    [part='base'] {
-      transition: none !important;
-    }
     [part='progress-fill'] {
       transition: none !important;
     }
@@ -249,6 +252,16 @@ export const styles = css`
     [part='base'] {
       forced-color-adjust: auto;
       border-color: CanvasText;
+    }
+    /* The compact density drops its border, but under forced colors the background no longer
+       separates the chip from the page, so the thin system-color edge returns. Same specificity
+       as the compact rule and declared ahead of the status rules, which then restyle only the
+       edge's style and colour at this same thin width. */
+    :host([size='2xs']) [part='base'],
+    :host([size='xs']) [part='base'],
+    :host([size='s']) [part='base'],
+    :host([size='small']) [part='base'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
     }
     :host([status='uploading']) [part='base'] {
       border-style: dashed;
@@ -271,6 +284,12 @@ export const styles = css`
     [part='progress-fill'] {
       forced-color-adjust: none;
       background-color: Highlight;
+    }
+    /* Forcing would paint the track and the moving arc the same colour, hiding the rotation. */
+    [part='spinner'] {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      border-block-start-color: Highlight;
     }
   }
 `;

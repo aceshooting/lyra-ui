@@ -1,5 +1,6 @@
 import { html, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './tab-panel.styles.js';
 
@@ -23,7 +24,7 @@ export class LyraTabPanel extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** Matches the `panel` of the `<lr-tab>` that reveals this panel. */
-  @property({ reflect: true }) name = '';
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) name = '';
 
   /** Whether this panel is active. The owning group synchronizes it after hydration; setting it
    * explicitly supplies the SSR-visible panel. */

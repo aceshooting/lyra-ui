@@ -221,3 +221,190 @@ describe('non-resizable rail measuring', () => {
     expect(reads).to.equal(0);
   });
 });
+
+describe('pre-render writes, overlay ownership and peek focus', () => {
+  it('applies breakpoint and preference writes made after connect but before the first render', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const mobile = document.createElement('lr-app-rail') as LyraAppRail;
+    host.append(mobile);
+    mobile.mobileBreakpoint = '99999px';
+    await mobile.updateComplete;
+    expect(mobile.mode).to.equal('mobile');
+
+    const preferred = document.createElement('lr-app-rail') as LyraAppRail;
+    preferred.setAttribute('icon-only-breakpoint', '1px');
+    preferred.setAttribute('mobile-breakpoint', '0px');
+    host.append(preferred);
+    const modes: string[] = [];
+    preferred.addEventListener('lr-mode-change', (event) => modes.push(event.detail.mode));
+    preferred.preferredMode = 'icon-only';
+    await preferred.updateComplete;
+    expect(preferred.mode).to.equal('icon-only');
+    expect(modes).to.deep.equal(['icon-only']);
+  });
+
+  it('hides the empty header of an auto-hide collapsible strip and keeps the peeking header a row', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide collapsible force-mode="icon-only"><button>Inbox</button></lr-app-rail>`);
+    const header = el.shadowRoot!.querySelector<HTMLElement>('[part="header"]')!;
+    expect(getComputedStyle(header).display).to.equal('none');
+    await focusByKeyboard(el.querySelector('button')!);
+    await waitUntil(() => el.peeking, 'keyboard focus peeks the strip open');
+    await el.updateComplete;
+    expect(getComputedStyle(header).display).to.equal('flex');
+    expect(getComputedStyle(header).flexDirection).to.equal('row');
+  });
+
+  it('keeps focus in the strip when Escape ends a peek from the pin', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide force-mode="icon-only"><button>Apply</button></lr-app-rail>`);
+    await focusByKeyboard(el.querySelector('button')!);
+    await waitUntil(() => el.peeking, 'keyboard focus peeks the strip open');
+    await el.updateComplete;
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('pin-button');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !el.peeking, 'Escape ends the peek');
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+    expect(el.peeking, 'the dismissed peek stays closed').to.equal(false);
+  });
+
+  it('keeps focus in the strip when Escape hides a content-only body it held', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide content-only force-mode="icon-only" peek-open-delay="0"
+      style="block-size: 12rem"><button>Apply</button></lr-app-rail>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    try {
+      const rect = base.getBoundingClientRect();
+      const x = Math.round(rect.left + rect.width / 2);
+      const y = Math.round(rect.top + rect.height / 2);
+      await sendMouse({ type: 'move', position: [x, y] });
+      await sendMouse({ type: 'move', position: [x, y + 4] });
+      await waitUntil(() => el.peeking, 'pointer movement peeks the strip open');
+      await el.updateComplete;
+      await focusByKeyboard(el.querySelector('button')!, el);
+      await sendKeys({ press: 'Escape' });
+      await waitUntil(() => !el.peeking, 'Escape ends the peek');
+      await el.updateComplete;
+      expect(getComputedStyle(el.shadowRoot!.querySelector('[part="nav"]')!).display).to.equal('none');
+      expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+    } finally {
+      await resetMouse();
+    }
+  });
+
+  it('keeps a dismissed peek closed while keyboard focus moves to a focusable graphic inside it', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide force-mode="icon-only">
+      <button>Inbox</button><svg tabindex="0" aria-label="Chart" role="img" width="16" height="16"></svg>
+    </lr-app-rail>`);
+    await focusByKeyboard(el.querySelector('button')!);
+    await waitUntil(() => el.peeking, 'keyboard focus peeks the strip open');
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !el.peeking, 'Escape ends the peek');
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement?.localName).to.equal('svg');
+    await el.updateComplete;
+    expect(el.peeking).to.equal(false);
+  });
+
+  it('keeps the mobile overlay open for a keep-open graphic', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail mobile-breakpoint="99999px">
+      <svg data-lr-rail-keep-open width="16" height="16"></svg><a href="#x">X</a>
+    </lr-app-rail>`);
+    await waitUntil(() => el.mode === 'mobile');
+    el.open = true;
+    await el.updateComplete;
+    el.querySelector('svg')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+  });
+
+  it('returns focus to the external trigger after a vetoed built-in toggle click', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <button id="menu">Menu</button>
+      <lr-app-rail mobile-breakpoint="99999px"><a href="#x">X</a></lr-app-rail>
+    </div>`);
+    const el = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    const menu = wrapper.querySelector<HTMLButtonElement>('#menu')!;
+    await waitUntil(() => el.mode === 'mobile');
+    el.trigger = menu;
+    el.addEventListener('lr-toggle-request', (event) => event.preventDefault(), { once: true });
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!.click();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    await focusByKeyboard(menu);
+    el.open = true;
+    await el.updateComplete;
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !el.open, 'Escape closes the overlay');
+    await waitUntil(() => document.activeElement?.id === 'menu', 'focus returns to the external trigger');
+  });
+});
+
+describe('hotkey, resizer and slot presence', () => {
+  it('advertises no shortcut while forceMode pins the rail', async () => {
+    const el = await fixture<LyraAppRail>(html`<lr-app-rail hotkey="ctrl+b" collapsible force-mode="full"></lr-app-rail>`);
+    const collapse = (): Element => el.shadowRoot!.querySelector('[part="collapse-toggle"]')!;
+    expect(collapse().hasAttribute('aria-keyshortcuts')).to.equal(false);
+    el.forceMode = 'auto';
+    await el.updateComplete;
+    expect(collapse().getAttribute('aria-keyshortcuts')).to.equal('Control+B');
+  });
+
+  it('keeps the resizer value inside its range while the rail is not laid out', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display: none"><lr-app-rail resizable force-mode="full"></lr-app-rail></div>`);
+    const el = wrapper.querySelector<LyraAppRail>('lr-app-rail')!;
+    await el.updateComplete;
+    const resizer = el.shadowRoot!.querySelector<HTMLElement>('[part="resizer"]')!;
+    const now = Number(resizer.getAttribute('aria-valuenow'));
+    expect(now).to.be.at.least(Number(resizer.getAttribute('aria-valuemin')));
+    expect(now).to.be.at.most(Number(resizer.getAttribute('aria-valuemax')));
+  });
+
+  it('mixes the pinned hover from an authored pressed fill and keeps the plain hover otherwise', async () => {
+    for (const authored of [true, false]) {
+      const el = await fixture<LyraAppRail>(html`<lr-app-rail auto-hide force-mode="full" style="
+        --lr-transition-interactive: none; --lr-app-rail-pin-hover-bg: rgb(1, 2, 3);
+        ${authored ? '--lr-app-rail-pin-pressed-bg: rgb(0, 0, 200); --lr-app-rail-pin-pressed-color: rgb(255, 255, 255);' : ''}"></lr-app-rail>`);
+      const pin = el.shadowRoot!.querySelector<HTMLElement>('[part="pin-button"]')!;
+      expect(pin.getAttribute('aria-pressed')).to.equal('true');
+      try {
+        await hoverUntilMatched(pin, 'the pin never reported :hover');
+        await settlePointer();
+        const style = getComputedStyle(pin);
+        if (authored) {
+          expect(style.backgroundColor, 'pinned hover mixes from the pressed fill').to.not.equal('rgb(1, 2, 3)');
+          expect(style.color).to.equal('rgb(255, 255, 255)');
+        } else {
+          expect(style.backgroundColor, 'unset regression').to.equal('rgb(1, 2, 3)');
+        }
+      } finally {
+        await resetMouse();
+      }
+    }
+  });
+
+  it('treats only real content forwarded into collapse-icon as a custom glyph', async () => {
+    const host = await fixture<HTMLElement>(html`<app-rail-collapse-icon-forwarder>
+      </app-rail-collapse-icon-forwarder>`);
+    const rail = host.shadowRoot!.querySelector<LyraAppRail>('lr-app-rail')!;
+    await rail.updateComplete;
+    await Promise.resolve();
+    await rail.updateComplete;
+    const icon = rail.shadowRoot!.querySelector('[part="collapse-icon"]')!;
+    expect(icon.hasAttribute('data-custom-glyph')).to.equal(false);
+  });
+});
+
+if (!customElements.get('app-rail-collapse-icon-forwarder')) {
+  customElements.define('app-rail-collapse-icon-forwarder', class extends HTMLElement {
+    constructor() {
+      super();
+      const rail = document.createElement('lr-app-rail');
+      rail.setAttribute('collapsible', '');
+      rail.setAttribute('force-mode', 'full');
+      const slot = document.createElement('slot');
+      slot.slot = 'collapse-icon';
+      rail.append(slot);
+      this.attachShadow({ mode: 'open' }).append(rail);
+    }
+  });
+}

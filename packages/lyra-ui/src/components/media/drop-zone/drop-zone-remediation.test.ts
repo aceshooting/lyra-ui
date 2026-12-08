@@ -1,5 +1,5 @@
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-drop-zone.js';
 import '../../lr-file-input.js';
 import { sinkTexts } from '../../../../test/announcements.js';
@@ -129,4 +129,102 @@ it('sizes the overlay on the same tier ladder as the lr-file-input dropzone', as
     expect(overlay.paddingInlineStart, `${size} padding`).to.equal(field.paddingInlineStart);
     expect(overlay.fontSize, `${size} font size`).to.equal(field.fontSize);
   }
+});
+
+function dragFiles(target: HTMLElement, type: string, files: File[]): void {
+  const transfer = new DataTransfer();
+  for (const file of files) transfer.items.add(file);
+  const event = new DragEvent(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'dataTransfer', { value: transfer });
+  target.dispatchEvent(event);
+}
+
+function roundedBox(element: Element): number[] {
+  const rect = element.getBoundingClientRect();
+  return [rect.left, rect.top, rect.width, rect.height].map((value) => Math.round(value));
+}
+
+it('lays the overlay over its own box again once for is cleared', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <section id="geometry-region" style="margin: 40px; block-size: 60px; inline-size: 120px">Region</section>
+    <lr-drop-zone for="geometry-region"><div style="block-size: 200px">Wrapped</div></lr-drop-zone>
+  </div>`);
+  const zone = wrapper.querySelector<LyraDropZone>('lr-drop-zone')!;
+  const region = wrapper.querySelector<HTMLElement>('#geometry-region')!;
+  await zone.updateComplete;
+  dragFiles(region, 'dragenter', [new File(['x'], 'a.txt', { type: 'text/plain' })]);
+  await zone.updateComplete;
+  region.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
+  zone.for = '';
+  await zone.updateComplete;
+  dragFiles(zone.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!, 'dragenter', [new File(['x'], 'b.txt', { type: 'text/plain' })]);
+  await zone.updateComplete;
+  const overlay = zone.shadowRoot!.querySelector('[part="overlay"]')!;
+  expect(roundedBox(overlay)).to.deep.equal(roundedBox(zone));
+});
+
+it('stays a wrapper for a self, foreign-document or unreadable target', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const zone = await fixture<LyraDropZone>(html`<lr-drop-zone><div style="block-size: 40px">Wrapped</div></lr-drop-zone>`);
+    const foreign = frame.contentDocument!.createElement('section');
+    frame.contentDocument!.body.append(foreign);
+    const revocable = Proxy.revocable({}, {});
+    revocable.revoke();
+    for (const target of [zone, foreign, revocable.proxy as unknown as Element]) {
+      zone.target = target;
+      await zone.updateComplete;
+      expect(zone.matches(':state(targeted)')).to.equal(false);
+      expect(getComputedStyle(zone).display).to.equal('block');
+    }
+  } finally {
+    frame.remove();
+  }
+});
+
+it('unbinds a target removed from another shadow root', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><div id="shadow-host"></div><lr-drop-zone></lr-drop-zone></div>`);
+  const shadow = wrapper.querySelector('#shadow-host')!.attachShadow({ mode: 'open' });
+  const region = document.createElement('section');
+  region.textContent = 'Region';
+  shadow.append(region);
+  const zone = wrapper.querySelector<LyraDropZone>('lr-drop-zone')!;
+  zone.target = region;
+  await zone.updateComplete;
+  expect(zone.matches(':state(targeted)')).to.equal(true);
+  region.remove();
+  await waitUntil(() => !zone.matches(':state(targeted)'), 'the removed target stayed bound');
+});
+
+it('keeps unbroken rejected names and overlay text inside a 320px allocation', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="inline-size: 320px">
+    <lr-drop-zone accept="image/*" .strings=${{ dropzoneRejectedType: 'x'.repeat(120) }}><div style="min-block-size: 4rem">Region</div></lr-drop-zone>
+  </div>`);
+  const zone = wrapper.querySelector<LyraDropZone>('lr-drop-zone')!;
+  const base = zone.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  dragFiles(base, 'dragenter', [new File(['x'], 'a.txt', { type: 'text/plain' })]);
+  await zone.updateComplete;
+  const overlay = zone.shadowRoot!.querySelector('[part="overlay"]')!.getBoundingClientRect();
+  const text = zone.shadowRoot!.querySelector('[part="overlay-text"]')!.getBoundingClientRect();
+  expect(text.right <= overlay.right + 1 && text.left >= overlay.left - 1).to.equal(true);
+  base.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
+  dragFiles(base, 'drop', [new File(['x'], `${'quarterly_installation_report_'.repeat(6)}final.txt`, { type: 'text/plain' })]);
+  await zone.updateComplete;
+  const rejection = zone.shadowRoot!.querySelector<HTMLElement>('[part="rejection"]')!;
+  expect(rejection.scrollWidth).to.be.at.most(rejection.clientWidth);
+  expect(wrapper.scrollWidth).to.be.at.most(wrapper.clientWidth);
+});
+
+it('snapshots the MIME allow list on assignment like lr-file-input', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone multiple></lr-drop-zone>`);
+  const allowed = ['image/png'];
+  el.allowedMimeTypes = allowed;
+  allowed.push('text/plain');
+  expect(Object.isFrozen(el.allowedMimeTypes)).to.equal(true);
+  expect([...el.allowedMimeTypes]).to.deep.equal(['image/png']);
+  const result = new Promise<CustomEvent<{ rejected: readonly { reason: string }[] }>>((resolve) =>
+    el.addEventListener('lr-files', (event) => resolve(event as CustomEvent<{ rejected: readonly { reason: string }[] }>), { once: true }));
+  dragFiles(el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!, 'drop', [new File(['x'], 'notes.txt', { type: 'text/plain' })]);
+  expect((await result).detail.rejected.map((entry) => entry.reason)).to.deep.equal(['type']);
 });

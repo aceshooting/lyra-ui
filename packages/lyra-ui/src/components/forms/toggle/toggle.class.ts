@@ -166,9 +166,9 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * @cssprop [--lr-toggle-bg=transparent] - Fill while unpressed.
  * @cssprop [--lr-toggle-border-color=transparent] - Border colour while unpressed. The built-in
  *   default is transparent for `plain` and `var(--lr-color-border)` for `outlined`.
- * @cssprop [--lr-toggle-hover-bg=color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
+ * @cssprop [--lr-toggle-hover-bg=color-mix(in oklab, var(--lr-toggle-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
  *   Fill of an unpressed toggle under the pointer.
- * @cssprop [--lr-toggle-pressed-hover-bg=color-mix(in oklab, var(--lr-toggle-pressed-bg), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
+ * @cssprop [--lr-toggle-pressed-hover-bg=color-mix(in oklab, var(--lr-toggle-pressed-bg, var(--lr-color-fill-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-hover))] -
  *   Fill of a pressed toggle under the pointer.
  * @cssprop [--lr-toggle-pressed-bg=var(--lr-color-fill-quiet)] - Fill while pressed, from the
  *   `variant` row of the semantic colour grid.

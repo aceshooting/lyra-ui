@@ -1,14 +1,16 @@
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { containsNestedInteractive } from '../../../internal/nested-interactive.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
@@ -23,14 +25,10 @@ export interface LyraCardEventMap {
   'lr-card-activate': CustomEvent<null>;
 }
 
-function isElementNode(value: EventTarget | undefined): value is Element {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { nodeType?: unknown }).nodeType === 1 &&
-    typeof (value as { matches?: unknown }).matches === 'function'
-  );
-}
+/** Every slot whose assigned content feeds the content-derived activation name. */
+const CARD_NAME_SLOTS = [
+  '', 'header', 'label-end', 'media', 'image', 'footer', 'actions', 'header-actions', 'footer-actions',
+] as const;
 
 /**
  * `<lr-card>` — a generic, styled bordered content container: the "small bordered surface with
@@ -53,6 +51,9 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  * so itself — `lr-card::part(body) { overflow: auto; }` — which also leaves `max-block-size`,
  * `scrollbar-gutter`, and `overscroll-behavior` in the consumer's hands.
  *
+ * The semantic owner (the activation button, the linked anchor, or the passive base) receives the
+ * host's `aria-describedby` references, including targets inserted later.
+ *
  * @customElement lr-card
  * @slot - The card body.
  * @slot header - Header row content, rendered above the body.
@@ -71,10 +72,11 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  *   nested inside another actionable role.
  * @csspart media - Wrapper around the `media` and `image` slots. Hidden entirely when empty.
  * @csspart image - Shoelace-compatible alias on the same wrapper as `media`.
- * @csspart header - Wrapper around the `header` slot and `actions`. Hidden entirely when both are empty.
+ * @csspart header - Wrapper around the `header` and `label-end` slots and `actions`. Hidden entirely
+ *   when all of them are empty.
  * @csspart label-end - Wrapper around the `label-end` slot. Hidden entirely when empty.
  * @csspart actions - Wrapper around the `actions` and `header-actions` slots. Hidden entirely
- *   when both are empty.
+ *   when both are empty; a horizontal card shows only `actions` there.
  * @csspart body - Wrapper around the default slot.
  * @csspart footer - Wrapper around the `footer` and `footer-actions` slots. Hidden entirely when
  *   both are empty.
@@ -92,7 +94,8 @@ function isElementNode(value: EventTarget | undefined): value is Element {
  * originated in a slotted control (a button, link, input, or anything else focusable), so a card
  * can keep its own action buttons.
  * @cssprop [--spacing=var(--lr-space-m)] - Space around and between card sections.
- * @cssprop [--padding=var(--spacing,var(--lr-space-m))] - Shoelace-compatible section padding.
+ * @cssprop [--padding=var(--lr-space-m)] - Shoelace-compatible section padding, used where
+ *   `--spacing` is unset.
  * @cssprop [--border-color=var(--lr-color-border-subtle)] - Shoelace-compatible border color. Also
  *   recolours the header and footer dividers, and inherits into slotted content such as a nested
  *   `lr-data-grid`; use `--lr-card-border-color` to colour the outer border alone.
@@ -243,11 +246,25 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   private readonly slotPresence = new SlotPresenceController(this);
   @state() private accessibleContentText = '';
   private readonly contentTextObserver = new AccessibleTextController(
-    this, [''], () => {
+    this, CARD_NAME_SLOTS, () => {
       if (this.needsAccessibleContentText()) this.recomputeAccessibleContentText();
     }, ['alt', 'aria-labelledby', 'slot'],
   );
   private semanticFocusOrigin?: Element;
+  /** Installed only while the host names description targets, so a card without one stays
+   *  observer-free; it follows the semantic owner across mode changes and late targets. */
+  private hostDescription?: HostDescriptionController;
+
+  private syncHostDescription(): void {
+    if (this.hostDescribedBy === null) {
+      if (!this.hostDescription) return;
+      this.hostDescription.hostDisconnected();
+      this.removeController(this.hostDescription);
+      this.hostDescription = undefined;
+      return;
+    }
+    this.hostDescription ??= new HostDescriptionController(this, () => this.semanticOwner());
+  }
 
   private semanticOwner(): HTMLElement | null {
     const root = this.renderRoot;
@@ -275,12 +292,12 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
           ? previous
           : undefined;
     }
+    if (changed.has('hostDescribedBy')) this.syncHostDescription();
     this.syncAccessibleContentText();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    syncAriaDescribedByElements(this, this.semanticOwner() ?? undefined, this.hostDescribedBy);
     const focusOrigin = this.semanticFocusOrigin;
     this.semanticFocusOrigin = undefined;
     if (!focusOrigin) return;
@@ -306,7 +323,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   /** True when the user drag-selected text inside this card: that mouseup also fires a click. */
   private hasSelectionInside(): boolean {
     const root = this.getRootNode() as Partial<Document>;
-    const selection = root.getSelection?.() ?? globalThis.getSelection?.();
+    // The owner document's selection, not the script realm's: a card adopted into another frame
+    // must read that frame's selection when its shadow root has no getSelection() of its own.
+    const selection = root.getSelection?.() ?? this.ownerDocument.getSelection?.();
     return Boolean(selection && !selection.isCollapsed && selection.containsNode(this, true));
   }
 
@@ -337,7 +356,8 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     if (containsNestedInteractive(event, event.currentTarget)) return;
     // A captured pointer releases on the real link, so the browser receives the trusted click
     // or auxclick and applies its own tab/window policy for this gesture.
-    this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]')?.setPointerCapture(event.pointerId);
+    const link = this.renderRoot.querySelector<HTMLAnchorElement>('a[part~="base"][href]');
+    if (link) capturePointer(link, event.pointerId);
   };
 
   private onLinkedPointerActivation = (event: MouseEvent): void => {
@@ -353,9 +373,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   private onLinkedPointerMove = (event: PointerEvent): void => {
     const link = event.currentTarget as HTMLAnchorElement;
     if (!link.hasPointerCapture(event.pointerId)) return;
-    if (this.outsideLink(event)) {
-      link.releasePointerCapture(event.pointerId);
-    }
+    if (this.outsideLink(event)) releasePointer(link, event.pointerId);
   };
 
   private onLinkedContentClick = (e: MouseEvent): void => {
@@ -383,13 +401,21 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   override connectedCallback(): void {
     this.contentTextObserver.setEnabled(this.needsAccessibleContentText());
     super.connectedCallback();
-    if (this.needsAccessibleContentText()) this.recomputeAccessibleContentText();
-    this.requestUpdate();
+    // The first connection seeds from willUpdate(); a reconnect re-reads content that may have
+    // changed while detached, which schedules a render only when the name actually changed.
+    if (this.hasUpdated && this.needsAccessibleContentText()) this.recomputeAccessibleContentText();
+  }
+
+  /** The authored whole-card name: a host `aria-label` (whitespace-only counts as absent), or an
+   *  explicitly empty `accessibleLabel`; `null` lets card or linked content name the control. */
+  private authoredAccessibleLabel(): string | null {
+    const authored = hostAriaLabel(this);
+    if (authored !== null) return authored;
+    return this.accessibleLabel === '' ? '' : null;
   }
 
   private needsAccessibleContentText(): boolean {
-    return this.actionable && !safeLinkHref(this.href) &&
-      (hostAriaLabel(this) ?? this.accessibleLabel ?? null) === null;
+    return this.actionable && !safeLinkHref(this.href) && this.authoredAccessibleLabel() === null;
   }
 
   private syncAccessibleContentText(): void {
@@ -398,7 +424,10 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
       this.accessibleContentText = '';
       return;
     }
-    if (!this.hasUpdated || this.accessibleContentText === '') this.recomputeAccessibleContentText();
+    // A hydrating first render must reproduce the server's fallback name, so the browser-only
+    // content read is deferred past it; a client-only mount still seeds synchronously.
+    if (!this.hasUpdated) this.seedFirstRenderState(() => this.recomputeAccessibleContentText());
+    else if (this.accessibleContentText === '') this.recomputeAccessibleContentText();
   }
 
   private recomputeAccessibleContentText(): void {
@@ -415,6 +444,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.contentTextObserver.adopted();
+    this.hostDescription?.adopted();
   }
 
   /** Moves focus to the native whole-card owner (the linked anchor or the activation button).
@@ -448,9 +478,13 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
   override render(): TemplateResult {
     const has = (name: string): boolean => this.slotPresence.has(name);
     const hasMedia = this.withMedia || has('media') || has('image');
-    const hasHeaderActions = this.withHeaderActions || has('header-actions') || has('actions');
+    // A horizontal card hides the vertical-only header-actions slot, so it alone must not open
+    // an empty, padded actions box beside the body.
+    const horizontal = this.orientation === 'horizontal';
+    const hasHeaderActions = this.withHeaderActions || has('actions') || (!horizontal && has('header-actions'));
     const hasLabelEnd = has('label-end');
-    const hasHeader = this.withHeader || has('header') || hasHeaderActions || hasLabelEnd;
+    const hasHeading = this.withHeader || has('header') || hasLabelEnd;
+    const hasHeader = hasHeading || hasHeaderActions;
     const hasFooterActions = this.withFooterActions || has('footer-actions');
     const hasFooter = this.withFooter || has('footer') || hasFooterActions;
     const href = safeLinkHref(this.href);
@@ -464,7 +498,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
       ? this.triggerPressed : nothing;
     const current = ['page', 'step', 'location', 'date', 'time', 'true', 'false'].includes(this.triggerCurrent ?? '')
       ? this.triggerCurrent : nothing;
-    const accessibleLabel = hostAriaLabel(this) ?? this.accessibleLabel;
+    const accessibleLabel = this.authoredAccessibleLabel();
     // Non-text content (an image-only or chart tile with no `alt`) leaves `accessibleContentText`
     // empty -- an activation control must still get a non-empty accessible name (axe `button-name`/
     // `link-name`), so a generic localized fallback closes the gap the same way the composed-text
@@ -487,8 +521,10 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
         <slot name="image"></slot>
       </div>
       <div part="header" ?hidden=${!hasHeader} ?data-label-end=${hasLabelEnd}>
-        <slot name="header"></slot>
-        <span part="label-end" ?hidden=${!hasLabelEnd}><slot name="label-end"></slot></span>
+        <span class="heading" ?hidden=${!hasHeading}>
+          <slot name="header"></slot>
+          <span part="label-end" ?hidden=${!hasLabelEnd}><slot name="label-end"></slot></span>
+        </span>
         <div part="actions" ?hidden=${!hasHeaderActions}>
           <slot name="actions"></slot>
           <slot name="header-actions"></slot>

@@ -1,4 +1,4 @@
-import { activeFill, focusRingShorthand, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 
@@ -132,7 +132,7 @@ export const styles = css`
     font: inherit;
     font-weight: var(--lr-font-weight-medium);
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
 
   [part='toggle']:where(:hover) {
@@ -192,6 +192,12 @@ export const styles = css`
       var(--lr-overlay-border, var(--lr-color-border-subtle))
     );
     box-shadow: var(--lr-shadow-s);
+  }
+
+  /* The rotation is physical while the rounded corner is logical: mirror the turn so the rounded
+     start-start corner still becomes the visible tip under right-to-left text. */
+  :host(:dir(rtl)) [part='indicator-arrow'] {
+    rotate: -45deg;
   }
 
   @media (forced-colors: active) {

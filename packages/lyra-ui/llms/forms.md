@@ -209,6 +209,20 @@ Replacing or clearing the array updates the inner control; writing an IDREF list
 element references, as on any element. Without element reflection only the control's own
 hint/error descriptions apply, so keep essential guidance in `hint`.
 
+## Value notifications
+
+Form value controls expose native `input` and `change` events alongside typed `lr-input` and
+`lr-change` notifications. Native events are `Event` or `InputEvent`; read typed values from the
+prefixed event's `detail.value`. Combobox and checkbox-group native events no longer carry custom
+selection details. Programmatic writes and reset/restore remain silent. Live edits emit input;
+commits emit change, and discrete selections emit both. Composite controls contain child events
+and publish their complete aggregate value once.
+
+Date-picker, date-input, OTP-input, rating, model-select, voice-picker, and rubric-form include the
+typed pair. Time-range adds `detail.value: { start, end }` while keeping top-level `start`/`end`.
+Color-picker's `lr-input` includes `{ value }`. Combobox filter typing keeps its separate `lr-filter`
+contract; typed value events describe committed selections, not the filter query.
+
 ## Forms guide index
 
 This index links to detailed contracts below and the shared form/accessibility foundations; each
@@ -1746,7 +1760,7 @@ state mixes from this same token. Scoped independently of `--lr-select-trigger-h
 
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 
-`--lr-form-control-focus-outline` (default the standard focus ring) replaces the trigger's keyboard outline, `--lr-form-control-transition` (default `none`) is the shared opt-in border and halo `transition`, `--lr-select-open-shadow` (default `--lr-form-control-focus-shadow`) is the halo while the listbox is open, and `--lr-form-control-label-line-height` (default `inherit`) sets the label line height.
+`--lr-form-control-focus-outline` (default the standard focus ring) replaces the trigger's keyboard outline, `--lr-form-control-transition` (default `none`) is the shared opt-in border and halo `transition`, `--lr-select-open-shadow` (default `--lr-form-control-focus-shadow`) is the halo while the listbox is open, and `--lr-form-control-label-line-height` (default `inherit`) sets the label line height. Pair a replaced outline with `--lr-form-control-focus-shadow` or a border colour that still marks focus; forced colours always restore the standard ring.
 
 Further custom properties:
 
@@ -2755,12 +2769,6 @@ With no label text the part is hidden and no glyph is painted.
 - `--lr-form-control-transition` (default `none`) — opt-in `transition` for the field's border and halo
   (for example `border-color 150ms, box-shadow 150ms`), honoured by `lr-input`, `lr-textarea`,
   `lr-combobox` and `lr-select` (the textarea default stays its border-color ease); always off under `prefers-reduced-motion: reduce`.
-- `--lr-form-control-focus-outline` (`lr-select` trigger; default the standard focus ring) — opt-in
-  `outline` shorthand that replaces the keyboard outline so an app's own halo can stand in. Pair it with
-  `--lr-form-control-focus-shadow` or a border colour that still marks focus: a visible indicator is the
-  accessibility contract, and forced colours always restores the standard ring.
-- `--lr-select-open-shadow` (`lr-select`; default `--lr-form-control-focus-shadow`) — the halo while the
-  listbox is open.
 
 `<lr-textarea>` fills an explicitly sized host: give the host a block size (`block-size: 100%`
 inside a container with a resolved block size, a pixel size, or a flex/grid allocation) and the
@@ -5165,7 +5173,8 @@ gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; 
   item identities take precedence when a palette mixes original and equivalent fresh items.
 - `value: string | null = null` — the currently selected option's `value` (controlled); `null`
   leaves nothing selected while keeping the first swatch tabbable.
-- `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' = 'm'` (reflected — scales the swatch hit-area and
+- `size: LyraSize = 'm'` (reflected; `'2xs' | 'xs' | 's' | 'm' | 'l' | 'xl'`, plus the Web Awesome /
+  Shoelace spellings `'small' | 'medium' | 'large'` for `s`/`m`/`l` — scales the swatch hit-area and
   fill diameter proportionally, hit-area floored at 24px; not pixel-matched to `lr-input`'s
   row-height scale)
 - `mode: 'swatch' | 'gemstone' = 'swatch'` (reflected) — `swatch` preserves the plain-circle
@@ -5248,7 +5257,7 @@ and the per-tier `--lr-size-*` tokens. The automatic gemstone glyph's own checke
 is themed independently, through `--lr-gemstone-selected-color`/`-blur`/`-shine-duration` and
 `--lr-gemstone-selected-animation` — see
 `theme/gemstones.js`'s `gemstoneSelectedGlyphStyles` below, the exact stylesheet this picker
-includes in its own `static styles` for that glyph.
+loads with the glyph and adopts into its shadow root, again after a move to another document.
 
 **Optional peer deps:** none.
 
@@ -5789,7 +5798,7 @@ restores the current default before making the control pristine again.
 
 The internal `role="switch"` exposes explicit stateful `aria-invalid`: visible error chrome makes it
 `"true"` immediately; otherwise it becomes true only after interaction while intrinsic/custom
-validity fails.
+validity fails and the switch is not disabled.
 
 **Slots:**
 
@@ -5809,7 +5818,8 @@ column of switches, since `base`/`switch` below is only the track box and its in
 track rather than the row), `base` /
 `switch` / `wrapper` (the semantic interactive `role="switch"` owner; the rich label is its
 sibling), `track` / `control` (the
-pill-shaped background), `thumb` (the circular knob), `label` (wrapper around the default slot),
+pill-shaped background), `checked` (a token added to the track while the switch is on, so
+`::part(checked)` styles the checked track), `thumb` (the circular knob), `label` (wrapper around the default slot),
 `hint` / `form-control-help-text` (the hint message), and `error`.
 
 The interactive switch target has a minimum size on both axes from `--lr-icon-button-size`.
@@ -5826,7 +5836,8 @@ resolve to `1.125rem` × `2.025rem`.
 WA/Shoelace's `--width`, `--height`, and `--thumb-size` aliases feed those same rendered dimensions.
 `--lr-switch-gap` (default `var(--lr-space-s)`) independently controls the track-to-label gap.
 `--lr-switch-invalid-border-color` (default `var(--lr-color-danger)`) is the outline `[part='track']`
-paints while the switch matches `:state(user-invalid)`.
+paints while the switch matches `:state(user-invalid)`; unset, it falls back to the shared
+`--lr-form-control-invalid-border-color`, then `--lr-color-danger`.
 
 `--lr-switch-track-fill` (default `--lr-color-border`) is `[part='track']`'s unchecked resting
 fill. `--lr-switch-checked-track-fill` (default `--lr-color-brand`) independently retints its
@@ -5884,7 +5895,7 @@ checkbox and does not emit `lr-change`.
 **Known gotchas:**
 
 - `checked` is live and dirty; `defaultChecked`/the `checked` attribute is the current reset default.
-  A later `.checked = true` never redefines what `form.reset()` restores to. Shoelace's
+  A later `.checked = true` never redefines what `form.reset()` restores to.
   Only the canonical `checked` attribute and property-only `defaultChecked` IDL define that reset
   default.
 - The rendered `aria-label` is copied from the host's own `aria-label` attribute at render time; with
@@ -5922,8 +5933,8 @@ pen gestures remain supported, including concurrent pointers.
 
 Removing `label`, `hint`, `help-text` or `error-text` safely removes the corresponding copy; native
 attribute-removal property readback remains unchanged, including `null`. Supplying an empty string
-or later replacement remains supported. In single mode, host `aria-describedby` references resolve
-in the host's root and precede local error/hint descriptions on the slider handle. Target
+or later replacement remains supported. Host `aria-describedby` references resolve in the host's
+root and precede local error/hint descriptions on every slider handle, both range handles included. Target
 replacement, removal, reinsertion, host reconnection and document adoption update the relationship
 without losing local guidance.
 
@@ -5981,7 +5992,8 @@ single numeric string entry.
 - `marks: readonly LyraSliderMark[] = []` (property only; `{ value: number; label?: string | undefined }`) —
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
-  are skipped. The control reserves room for labels below the track, or beside it when vertical.
+  are skipped. Only the first 10 000 entries are read, as own data properties, so an
+  accessor-backed `value` or `label` is ignored. The control reserves room for labels below the track, or beside it when vertical.
   Horizontal labels shift inward as needed to fit the allocated track row, and labels wider than
   the row use an ellipsis. Thinning uses the fitted label boxes and keeps both domain endpoint
   labels if they fit together, or the lower endpoint if they don't. Vertical thinning starts at
@@ -6006,7 +6018,8 @@ single numeric string entry.
   When error and hint content are both present, every handle's `aria-describedby` references the
   error first and the hint second. Rich slotted error content replaces the plain `errorText` copy.
   Every handle exposes `aria-invalid="true"` while error content is visible, and otherwise only after
-  the user has interacted while a custom error is set.
+  the user has interacted while a custom error is set and the slider is neither disabled nor
+  readonly.
 - `helpText: string = ''` (`help-text`) and the `help-text` slot are Shoelace aliases for `hint`.
 - `withLabel: boolean = false` / `withHint: boolean = false` (`with-label`/`with-hint`) are SSR
   presence hints; hydrated instances also discover populated slots automatically.
@@ -6072,7 +6085,8 @@ methods.
 **Slots:** `label`, `hint`, Shoelace alias `help-text`, `error`, and `reference`. Empty chrome stays
 hidden and contributes no accessible relationship.
 
-The standalone slider has a zero intrinsic flex minimum and a 100% allocation ceiling. Its label,
+As a flex item the standalone slider shrinks no further than its longest label word, capped at its
+allocation, and never grows past 100% of that allocation. Its label,
 reference, error, and hint regions wrap even unbroken content in LTR and RTL; the fixed numeric
 readout and track remain contained. An exact-320px story covers this composition.
 
@@ -6118,13 +6132,13 @@ them all without a per-tier rule, and the values in brackets are what they resol
 `--lr-slider-gap` (default `var(--lr-space-s)`) controls the row/column gap between the track,
 value readout, label, references, error, and hint as those flex items wrap.
 
-- `--lr-slider-thumb-size` (default `calc(var(--lr-form-control-height) * 0.4)`; `1rem`) — the
+- `--lr-slider-thumb-size` (default `calc(var(--lr-form-control-height) * 0.4)`; `0.9rem`) — the
   diameter of each draggable handle. The transparent drag area around it never drops below
   1.75rem/28px whatever this is set to, so shrinking the visible dot cannot cost you the pointer
   target.
-- `--lr-slider-track-thickness` (default `calc(var(--lr-slider-thumb-size) * 0.25)`; `0.25rem`) —
+- `--lr-slider-track-thickness` (default `calc(var(--lr-slider-thumb-size) * 0.25)`; `0.225rem`) —
   the thickness of the track, the filled `indicator`, and (scaled from it) the `with-markers` ticks.
-- `--lr-slider-row-size` (default `calc(var(--lr-form-control-height) * 0.6)`; `1.5rem`) — the
+- `--lr-slider-row-size` (default `calc(var(--lr-form-control-height) * 0.6)`; `1.35rem`) — the
   cross-axis extent of `[part="base"]`: its block size when horizontal, its inline size when
   vertical.
 
@@ -6144,7 +6158,7 @@ hover ring), plus `--lr-slider-thumb-border-width` (default `var(--lr-border-wid
 it, so flatten it with `0 0 transparent`, not `none`). The `value` readout takes
 `--lr-slider-value-color` (default `var(--lr-color-text-quiet)`) and `--lr-slider-value-font-family`
 (default `inherit`). Everything else is shared tokens —
-`--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow`,
+`--lr-space-s`, `--lr-color-border/-brand/-surface/-text-quiet`, `--lr-shadow-s`,
 `--lr-focus-ring-width/-color/-offset`, `--lr-opacity-disabled`.
 
 Mapped aliases are also live: `--thumb-size`, `--thumb-width`, `--thumb-height`, `--track-height`,
@@ -7071,15 +7085,16 @@ same scale as `lr-input`'s `size`, scaling the input-wrapper's row height and te
 tiers, and both `2xs`/`xs`/`s`/`m`/`l`/`xl` and `small`/`medium`/`large` are accepted; the remove
 button retains the shared `--lr-icon-button-size` minimum hit area across all sizes), `pill`
 (reflected, default `false` —
-rounds the token row's corners by changing the private radius default to `--lr-radius-pill`; the
-chips share the public `--lr-token-input-radius` hook with the row, and an inherited or direct
-value remains authoritative),
+rounds the token row's and chips' corners by changing their private radius defaults to
+`--lr-radius-pill`; an inherited or direct `--lr-token-input-radius` (row) or
+`--lr-token-input-token-radius` (chips) value remains authoritative),
 `allowDuplicates`
 (`allow-duplicates`, not reflected, default `false`), `editable` (reflected, default `false` — see below), and
 `delimiter: string | null` (default `','` — see below).
 `maxTokensVisible: number = 200` (attribute `max-tokens-visible`) limits the number of mounted
-tokens. Omitting or removing the attribute, or supplying a non-finite limit, uses the 200-token
-window; set `max-tokens-visible="0"` to keep mounting every token.
+tokens. Omitting or removing the attribute, or supplying a negative or non-finite limit, uses the
+200-token window, and a fractional limit truncates; set `max-tokens-visible="0"` to keep mounting
+every token.
 The `previous-page` and `next-page` buttons page through the tokens, including in a read-only
 field. The `token-overflow` part shows how many tokens are outside the current window. The value
 array and form submission always include every token.
@@ -7099,7 +7114,7 @@ every token while there is at least one and the control is neither disabled nor 
 
 **Slots:** `label`, `hint`, `error`, `start` (adornment before the tokens), `end` (adornment after
 the draft input) — both wrapped in a `hidden`-toggling span, mirroring `lr-combobox`'s identical
-`start`/`end`.
+`start`/`end` — and `clear-icon` (replaces the clear button's glyph).
 **Events:** native `InputEvent` `input`, `lr-input`, native `Event` `change`, then `lr-change` for
 each list mutation; native events have no detail and both aliases carry a frozen
 `{ value: readonly string[], previousValue: readonly string[] }` snapshot.
@@ -7130,8 +7145,8 @@ token's text, doubling as the roving-focus edit trigger — rendered only while 
 rendered only while `editable` and only for the token being edited), `remove` (the
 per-token remove button, floored at the shared `--lr-icon-button-size` tap size around a compact
 glyph), `token-overflow` (the localized count of unmounted tokens), `input`, `start`, `end`, `hint`,
-`error`, `previous-page`, and `next-page`. `focus()`, `blur()`, `click()`, and `select()` forward
-to the internal draft text input. `selectionStart`, `selectionEnd`, and `selectionDirection` are readable/
+`error`, `clear-button`, `previous-page`, and `next-page`. `focus()`, `click()`, and `select()`
+forward to the internal draft text input; `blur()` releases whichever internal surface holds focus. `selectionStart`, `selectionEnd`, and `selectionDirection` are readable/
 writable native-selection passthroughs; `setSelectionRange(start, end, direction?)` and
 `setRangeText(replacement, start?, end?, selectMode?)` expose the matching native methods.
 `setRangeText()` synchronizes the pending draft without emitting `input`/`change`, so the next
@@ -7179,7 +7194,8 @@ input and the inline token editor, and blocks every other value-committing affor
 programmatic `input`/`change` dispatch) into the draft, Enter/delimiter/Tab draft commits,
 Backspace-removes-last-token, clicking a remove button, and opening or committing the inline
 editor (`editable`). The remove buttons stay focusable but render `aria-disabled="true"` and the
-disabled paint. Unlike `disabled`, it never removes the draft input, a token label, or a
+disabled paint; editable token labels stay focusable, render `aria-disabled="true"`, and drop
+their edit pointer and hover paint. Unlike `disabled`, it never removes the draft input, a token label, or a
 remove button from the tab order, never blocks `focus()`, and never excludes the current value from
 `FormData` on submit — only `disabled` does that. Turning it on while a draft is half-typed or an
 inline editor is open discards that uncommitted state without moving focus.
@@ -7243,15 +7259,13 @@ inline to `--lr-size-8rem`), `--lr-token-input-min-input-inline-size` (default `
 floor that input keeps once tokens have consumed the row), and `--lr-token-input-editor-inline-size`
 (default `--lr-size-6rem`, the inline size of the inline token editor opened by `editable`).
 
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
-
 **Additional API surface:**
 
 - `--lr-token-input-token-padding` — Per-token chip padding, scaled by `size`.
 - `--lr-token-input-gap` — Gap between form/row children. Default: `var(--lr-space-xs)`.
 - `--lr-token-input-token-gap` — Gap inside token chips. Default: `var(--lr-space-2xs)`.
-- `--lr-token-input-radius` — Row/token corner radius. Default: `var(--lr-radius)`.
+- `--lr-token-input-radius` — Corner radius of the token row, its clear button and the editable
+  token labels; chips use `--lr-token-input-token-radius`. Default: `var(--lr-form-control-radius)`.
 - `--lr-token-input-token-bg` — Token chip background. Default: `var(--lr-color-brand-quiet)`.
 - `--lr-token-input-token-color` — Token chip text color. Default: `var(--lr-color-text)`.
 - `--lr-token-input-token-radius` — Token chip corner radius. Default: `var(--lr-radius)` (`pill` rounds it fully), the same as the `lr-select` and `lr-combobox` chips.
@@ -9020,9 +9034,9 @@ raises the built-in floor, the larger of the control height and `1.5rem`), `--lr
 `--lr-toggle-color` (default `var(--lr-color-text)`), `--lr-toggle-bg` (default
 `transparent`), `--lr-toggle-border-color` (built-in default transparent for `plain`,
 `var(--lr-color-border)` for `outlined`), `--lr-toggle-hover-bg` (default
-`color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))`,
+`color-mix(in oklab, var(--lr-toggle-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-hover))`,
 the unpressed pointer fill only), `--lr-toggle-pressed-hover-bg` (default a hover mix of
-`--lr-toggle-pressed-bg`, the pressed pointer fill),
+`--lr-toggle-pressed-bg`, falling back to `var(--lr-color-fill-quiet)`, the pressed pointer fill),
 `--lr-toggle-pressed-bg` (default `var(--lr-color-fill-quiet)`), `--lr-toggle-pressed-color`
 (default `var(--lr-color-on-quiet)`) and `--lr-toggle-pressed-border-color` (default
 `var(--lr-color-border-loud)`).
@@ -9112,15 +9126,19 @@ changes are silent.
 host ever gets a `tabindex`. ArrowRight/ArrowLeft (mirrored under RTL) or ArrowDown/ArrowUp when
 vertical move to the next/previous available toggle with wrap-around, Home/End to the first/last.
 Arrows only move focus — Enter and Space toggle the focused toggle. Disabled, `hidden`, `inert`
-(or inside an inert wrapper), `aria-hidden`, `aria-disabled` and CSS-hidden toggles are skipped. When
+(or inside an inert wrapper), `aria-hidden`, `aria-disabled` and CSS-hidden toggles are skipped, never
+become the tab stop, and ignore activation, a pointer click included. When
 the tab-stop toggle is removed or hidden the stop clamps to the next available toggle, else the
 previous one, and focus lost with a removed or hidden toggle moves to the new stop unless the user had
 already moved it elsewhere.
 
 **Methods:** `focus(options?)` focuses the current tab stop; `blur()` releases whichever owned toggle
 holds focus; `click()` toggles the current tab stop through its full activation path, so the request
-and `lr-change` fire and a veto still applies. All three are no-ops while disabled or when no toggle
-is available.
+and `lr-change` fire and a veto still applies. `focus()` and `click()` are no-ops while disabled or
+when no toggle is available; `blur()` always releases focus.
+
+**Naming.** A host `aria-label` or `label` names the internal `role="group"` element; a host
+`aria-labelledby` and `aria-describedby` are forwarded onto it as element references.
 
 **Joined runs.** Horizontally adjacent toggles join into one bordered run (inner corners squared,
 borders collapsed), measured from their rendered geometry after layout. A real
@@ -9542,7 +9560,7 @@ On filter-load failure, `search-error` and `search-retry` expose the localized n
 action. `--lr-form-control-invalid-border-color` themes the resting invalid border.
 The popup emits `lr-show`, `lr-hide`, `lr-after-show`, `lr-after-hide`, `lr-activate`, and `lr-clear`
 in both modes, following the country picker's event contract.
-**Slots:** `label`, `hint`, `error`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`.
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `select-trigger`,
 `select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`.
@@ -9605,10 +9623,12 @@ On filter-load failure, `search-error` and `search-retry` expose the localized n
 action. `--lr-form-control-invalid-border-color` themes the resting invalid border.
 The popup emits `lr-show`, `lr-hide`, `lr-after-show`, `lr-after-hide`, `lr-activate`, and `lr-clear`
 in both modes, following the country picker's event contract.
-**Slots:** `label`, `hint`, `error`.
+**Slots:** `label`, `hint`, `error`, `start`, `end`.
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `select-trigger`,
 `select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`.
+`--lr-positioning-strategy` (`absolute` or `fixed`) on the picker or an ancestor sets the popup
+strategy while `positioning-strategy` is unset; an unsupported attribute value reads back as unset.
 
 ```html
 <script type="module">
@@ -9642,9 +9662,12 @@ and skip invalid or duplicate rows. Pass the application's locale explicitly.
   is the shared committed-selection detail. `LyraCountryChangeDetail`, `LyraTimeZoneChangeDetail`
   and `LyraUnitChangeDetail` name this same shape from their respective component modules.
   `LyraCatalogPickerEventMap { 'lr-input': CustomEvent<LyraCatalogPickerChangeDetail>;
-  'lr-change': CustomEvent<LyraCatalogPickerChangeDetail>; 'lr-invalid': CustomEvent<null>;
-  input: Event; change: Event; focus: FocusEvent; blur: FocusEvent }`
-  is the shared event contract extended by each picker-specific event map.
+  'lr-change': CustomEvent<LyraCatalogPickerChangeDetail>;
+  'lr-change-request': CustomEvent<LyraCatalogPickerChangeDetail>; 'lr-invalid': CustomEvent<null>;
+  'lr-load-error': CustomEvent<null>; input: Event; change: Event; focus: FocusEvent; blur: FocusEvent }`
+  plus the popup's `lr-show`, `lr-after-show`, `lr-hide`, `lr-after-hide`, `lr-activate` and
+  `lr-clear` entries from `LyraSelectEventMap`, is the shared event contract extended by each
+  picker-specific event map.
 
 - **`country-catalog`** — Import: `@aceshooting/lyra-ui/countries.js`.
   `COUNTRY_CODES: readonly LyraCountryCode[]` is the frozen ISO alpha-2 list;
@@ -9780,20 +9803,6 @@ marker" above).
   <button>Submit</button>
 </form>
 ```
-
-### Value notifications
-
-Form value controls expose native `input` and `change` events alongside typed `lr-input` and
-`lr-change` notifications. Native events are `Event` or `InputEvent`; read typed values from the
-prefixed event's `detail.value`. Combobox and checkbox-group native events no longer carry custom
-selection details. Programmatic writes and reset/restore remain silent. Live edits emit input;
-commits emit change, and discrete selections emit both. Composite controls contain child events
-and publish their complete aggregate value once.
-
-Date-picker, date-input, OTP-input, rating, model-select, voice-picker, and rubric-form include the
-typed pair. Time-range adds `detail.value: { start, end }` while keeping top-level `start`/`end`.
-Color-picker's `lr-input` includes `{ value }`. Combobox filter typing keeps its separate `lr-filter`
-contract; typed value events describe committed selections, not the filter query.
 
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
 

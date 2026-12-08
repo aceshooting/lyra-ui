@@ -132,7 +132,7 @@ export class LyraBreadcrumbItem extends LyraElement {
   override click(): void {
     if (this.current) return;
     this.renderRoot
-      .querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
+      ?.querySelector<HTMLAnchorElement | HTMLButtonElement>('[part~="base"]')
       ?.click();
   }
 

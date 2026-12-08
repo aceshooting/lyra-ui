@@ -262,6 +262,12 @@ export const styles = css`
      physical side. The numeric property becomes a length via the 1px design token; Shoelace's
      length-valued --tooltip-offset stays a direct override. */
   [part~="tooltip"] {
+    --_lr-slider-tooltip-offset: var(
+      --tooltip-offset,
+      calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
+    );
+    --_lr-slider-tooltip-block-gap: calc(var(--_lr-slider-thumb-block) * 0.5 + var(--_lr-slider-tooltip-offset));
+    --_lr-slider-tooltip-inline-gap: calc(var(--_lr-slider-thumb-inline) * 0.5 + var(--_lr-slider-tooltip-offset));
     position: absolute;
     inset-block-start: 50%;
     padding-block: var(--lr-space-2xs);
@@ -274,139 +280,37 @@ export const styles = css`
     white-space: nowrap;
     pointer-events: none;
     display: none;
+    transform: translate(var(--_lr-slider-tooltip-x), var(--_lr-slider-tooltip-y));
     transition: opacity var(--lr-transition-fast);
   }
+  /* Each placement sets both axis offsets; RTL then overrides only the inline one and vertical
+     orientation only the block one. The gaps run from the handle centre to the bubble edge. */
   [part~="tooltip"][data-placement="top"] {
-    transform: translate(
-      -50%,
-      calc(
-        -100% - var(
-            --thumb-height,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 - var(--tooltip-offset, calc(var(
-                  --lr-slider-tooltip-distance,
-                  8
-                ) * var(--lr-size-1px)))
-      )
-    );
+    --_lr-slider-tooltip-x: -50%;
+    --_lr-slider-tooltip-y: calc(-100% - var(--_lr-slider-tooltip-block-gap));
   }
   [part~="tooltip"][data-placement="bottom"] {
-    transform: translate(
-      -50%,
-      calc(
-        var(
-            --thumb-height,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 +
-          var(
-            --tooltip-offset,
-            calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
-          )
-      )
-    );
+    --_lr-slider-tooltip-x: -50%;
+    --_lr-slider-tooltip-y: var(--_lr-slider-tooltip-block-gap);
   }
   [part~="tooltip"][data-placement="left"] {
-    transform: translate(
-      calc(
-        -100% - var(
-            --thumb-width,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 - var(--tooltip-offset, calc(var(
-                  --lr-slider-tooltip-distance,
-                  8
-                ) * var(--lr-size-1px)))
-      ),
-      -50%
-    );
+    --_lr-slider-tooltip-x: calc(-100% - var(--_lr-slider-tooltip-inline-gap));
+    --_lr-slider-tooltip-y: -50%;
   }
   [part~="tooltip"][data-placement="right"] {
-    transform: translate(
-      calc(
-        var(
-            --thumb-width,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 +
-          var(
-            --tooltip-offset,
-            calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
-          )
-      ),
-      -50%
-    );
-  }
-  :host(:dir(rtl)) [part~="tooltip"][data-placement="top"],
-  :host(:dir(rtl)) [part~="tooltip"][data-placement="bottom"] {
-    transform: translate(
-      50%,
-      calc(
-        -100% - var(
-            --thumb-height,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 - var(--tooltip-offset, calc(var(
-                  --lr-slider-tooltip-distance,
-                  8
-                ) * var(--lr-size-1px)))
-      )
-    );
-  }
-  :host(:dir(rtl)) [part~="tooltip"][data-placement="bottom"] {
-    transform: translate(
-      50%,
-      calc(
-        var(
-            --thumb-height,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 +
-          var(
-            --tooltip-offset,
-            calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
-          )
-      )
-    );
+    --_lr-slider-tooltip-x: var(--_lr-slider-tooltip-inline-gap);
+    --_lr-slider-tooltip-y: -50%;
   }
   /* The bubble is anchored by its inline-start edge, which is the physical right edge under RTL, so
-     the left/right placements start from that edge there. */
+     every placement starts from that edge there. */
+  :host(:dir(rtl)) [part~="tooltip"]:is([data-placement="top"], [data-placement="bottom"]) {
+    --_lr-slider-tooltip-x: 50%;
+  }
   :host(:dir(rtl)) [part~="tooltip"][data-placement="left"] {
-    transform: translate(calc(-1 * (var(
-            --thumb-width,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 + var(
-            --tooltip-offset,
-            calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
-          ))), -50%);
+    --_lr-slider-tooltip-x: calc(-1 * var(--_lr-slider-tooltip-inline-gap));
   }
   :host(:dir(rtl)) [part~="tooltip"][data-placement="right"] {
-    transform: translate(calc(100% + var(
-            --thumb-width,
-            var(
-              --thumb-size,
-              var(--lr-slider-thumb-size, var(--_lr-slider-thumb-size))
-            )
-          ) * 0.5 + var(
-            --tooltip-offset,
-            calc(var(--lr-slider-tooltip-distance, 8) * var(--lr-size-1px))
-          )), -50%);
+    --_lr-slider-tooltip-x: calc(100% + var(--_lr-slider-tooltip-inline-gap));
   }
   [part~="tooltip-visible"] {
     display: block;
@@ -646,6 +550,17 @@ export const styles = css`
     inset-block-start: auto;
     inset-inline-start: 50%;
   }
+  /* A vertical bubble is anchored by its block-end edge at the handle centre, not its block-start
+     edge, so every block offset is measured from that edge instead. */
+  :host([orientation="vertical"]) [part~="tooltip"][data-placement="top"] {
+    --_lr-slider-tooltip-y: calc(-1 * var(--_lr-slider-tooltip-block-gap));
+  }
+  :host([orientation="vertical"]) [part~="tooltip"][data-placement="bottom"] {
+    --_lr-slider-tooltip-y: calc(100% + var(--_lr-slider-tooltip-block-gap));
+  }
+  :host([orientation="vertical"]) [part~="tooltip"]:is([data-placement="left"], [data-placement="right"]) {
+    --_lr-slider-tooltip-y: 50%;
+  }
   :host([orientation="vertical"]) [part="error"],
   :host([orientation="vertical"]) [part~="hint"] {
     flex: 0 0 auto;
@@ -673,6 +588,13 @@ export const styles = css`
     [part~="thumb"],
     [part~="tooltip"] {
       transition: none;
+    }
+  }
+  /* Forced colors drop box-shadow, which carries the hover and press rings; the handle border
+     takes over in a system color. The paint tokens already map to system colors there. */
+  @media (forced-colors: active) {
+    :host(:not(:disabled):not([readonly])) [part~="thumb"]:is(:hover, :active) {
+      border-color: Highlight;
     }
   }
   ${formControlLabelDisplay}

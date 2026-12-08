@@ -303,3 +303,105 @@ it('puts the rejection list on the size ladder and sizes file rows from public t
   expect(getComputedStyle(thumbnail).inlineSize).to.equal('29px');
   expect(getComputedStyle(thumbnail).borderTopLeftRadius).to.equal('3px');
 });
+
+type FileInputElement = HTMLElementTagNameMap['lr-file-input'];
+const control = (el: FileInputElement): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part~="file-input"]')!;
+const textFile = (name: string): File => new File(['x'], name, { type: 'text/plain' });
+
+it('keeps the internal hint and error alongside a host description', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <span id="upload-policy">Files are scanned.</span>
+    <lr-file-input required accept=".png" hint="PNG only" aria-describedby="upload-policy"></lr-file-input>
+  </div>`);
+  const el = wrapper.querySelector('lr-file-input')!;
+  const owner = control(el) as HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+  if (!Reflect.has(owner, 'ariaDescribedByElements')) return;
+  const ids = (): string[] => (owner.ariaDescribedByElements ?? []).map((node) => node.id);
+  await waitUntil(() => ids().includes('upload-policy'), 'the host description never reached the control');
+  expect(ids()).to.include.members(['upload-policy', 'file-input-hint']);
+  dropFiles(control(el), [textFile('notes.txt')]);
+  await waitUntil(() => ids().includes('file-input-error'), 'the validation error was dropped from the description');
+  expect(ids()).to.include.members(['upload-policy', 'file-input-hint']);
+});
+
+it('repaints the error and aria-invalid in the update that changes valuePresent or validators', async () => {
+  const el = await fixture<FileInputElement>(html`<lr-file-input required non-retaining accept=".png"></lr-file-input>`);
+  const error = el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+  const read = (): Array<boolean | string | null> => [error.hidden, control(el).getAttribute('aria-invalid')];
+  dropFiles(control(el), [textFile('notes.txt')]);
+  await el.updateComplete;
+  expect(read()).to.deep.equal([false, 'true']);
+  el.valuePresent = true;
+  await el.updateComplete;
+  expect(read()).to.deep.equal([true, 'false']);
+  el.validators = [() => 'Needs a signed file'];
+  await el.updateComplete;
+  expect([...read(), error.textContent?.trim() ?? '']).to.deep.equal([false, 'true', 'Needs a signed file']);
+});
+
+it('opens the picker from plain slotted content inside a focusable ancestor and not from a slotted switch', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div tabindex="0">
+    <lr-file-input><span id="plain">Drop receipts</span><span id="toggle" role="switch" aria-checked="false" tabindex="-1">Scan</span></lr-file-input>
+  </div>`);
+  const el = wrapper.querySelector('lr-file-input')!;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('input[type="file"]')!;
+  let opened = 0;
+  input.click = () => { opened += 1; };
+  wrapper.querySelector<HTMLElement>('#plain')!.click();
+  expect(opened).to.equal(1);
+  wrapper.querySelector<HTMLElement>('#toggle')!.click();
+  expect(opened).to.equal(1);
+});
+
+it('keeps a programmatic multi-file write and a form-state restore silent on a single-file input', async () => {
+  const el = await fixture<FileInputElement>(html`<lr-file-input></lr-file-input>`);
+  const events: string[] = [];
+  for (const type of ['input', 'change', 'lr-input', 'lr-change']) el.addEventListener(type, () => events.push(type));
+  el.files = [textFile('a.txt'), textFile('b.txt')];
+  await el.updateComplete;
+  const state = new FormData();
+  state.append('file', textFile('c.txt'));
+  state.append('file', textFile('d.txt'));
+  el.formStateRestoreCallback(state, 'restore');
+  await el.updateComplete;
+  expect(events).to.deep.equal([]);
+  expect(el.files.map((file) => file.name)).to.deep.equal(['c.txt']);
+});
+
+it('sizes the held-file overflow count from the public detail font-size token', async () => {
+  const el = await fixture<FileInputElement>(html`<lr-file-input multiple style="--lr-file-input-detail-font-size: 19px"></lr-file-input>`);
+  el.files = Array.from({ length: 201 }, (_, index) => textFile(`f${index}.txt`));
+  await el.updateComplete;
+  const more = el.shadowRoot!.querySelector<HTMLElement>('[part="file-more"]')!;
+  expect(getComputedStyle(more).fontSize).to.equal('19px');
+  expect(getComputedStyle(more).overflowWrap).to.equal('anywhere');
+});
+
+it('keeps the drag verdict border while the pointer rests over the dropzone', async () => {
+  const el = await fixture<FileInputElement>(html`<lr-file-input accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-file-input-accept-border-color: rgb(0, 128, 0); --lr-file-input-dropzone-hover-border-color: rgb(0, 0, 255)"></lr-file-input>`);
+  const zone = control(el);
+  try {
+    await hoverUntilMatched(zone, 'dropzone hover');
+    await waitUntil(() => getComputedStyle(zone).borderTopColor === 'rgb(0, 0, 255)', 'resting hover border');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['x'], 'a.png', { type: 'image/png' }));
+    const enter = new DragEvent('dragenter', { bubbles: true, cancelable: true });
+    Object.defineProperty(enter, 'dataTransfer', { value: transfer });
+    zone.dispatchEvent(enter);
+    await el.updateComplete;
+    expect(zone.dataset['dragState']).to.equal('accept');
+    expect(getComputedStyle(zone).borderTopColor).to.equal('rgb(0, 128, 0)');
+  } finally {
+    await sendMouse({ type: 'move', position: [0, 0] });
+    await resetMouse();
+  }
+});
+
+it('paints the shared invalid border once the user has interacted with an invalid control', async () => {
+  const el = await fixture<FileInputElement>(html`<lr-file-input required accept=".png" style="--lr-transition-interactive: none; --lr-transition-fast: 0s; --lr-form-control-invalid-border-color: rgb(200, 0, 0)"></lr-file-input>`);
+  expect(getComputedStyle(control(el)).borderTopColor).not.to.equal('rgb(200, 0, 0)');
+  dropFiles(control(el), [textFile('notes.txt')]);
+  await el.updateComplete;
+  expect(el.matches(':state(user-invalid)')).to.equal(true);
+  expect(getComputedStyle(control(el)).borderTopColor).to.equal('rgb(200, 0, 0)');
+});

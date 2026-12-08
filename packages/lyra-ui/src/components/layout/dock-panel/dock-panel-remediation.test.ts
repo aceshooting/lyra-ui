@@ -1,6 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { LitElement, css, type TemplateResult } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-dock-panel.js';
 import type { LyraDockPanel } from '../../lr-dock-panel.js';
 
@@ -135,4 +137,89 @@ describe('dock-panel handle hit area', () => {
       expect(enlarged).to.equal(60);
     });
   }
+});
+
+describe('dock-panel hidden and collapsed states', () => {
+  it('keeps the authored extent while an ancestor hides it', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display: none">
+      <div style="display: flex; block-size: 20rem; inline-size: 40rem;">
+        <div style="flex: 1">main</div><lr-dock-panel placement="end" extent="300px"></lr-dock-panel>
+      </div>
+    </div>`);
+    const panel = wrapper.querySelector('lr-dock-panel') as LyraDockPanel;
+    await panel.updateComplete;
+    expect(panel.extent).to.equal('300px');
+    wrapper.style.display = 'block';
+    await waitUntil(() => Math.round(panel.getBoundingClientRect().width) === 300, 'the panel renders its authored extent');
+    wrapper.style.display = 'none';
+    await nextFrame();
+    await nextFrame();
+    expect(panel.extent).to.equal('300px');
+  });
+
+  it('lays a declaratively collapsed rail out on its first render', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="display: flex; block-size: 20rem;"><div style="flex: 1">main</div></div>`);
+    const panel = document.createElement('lr-dock-panel') as LyraDockPanel;
+    panel.collapsed = true;
+    const item = document.createElement('button');
+    item.slot = 'rail';
+    item.textContent = 'A';
+    panel.append(item);
+    const rendered: boolean[] = [];
+    const proto = Object.getPrototypeOf(panel) as { updated(changed: Map<PropertyKey, unknown>): void };
+    (panel as unknown as { updated(changed: Map<PropertyKey, unknown>): void }).updated = (changed) => {
+      proto.updated.call(panel, changed);
+      rendered.push(panel.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-rail'));
+    };
+    wrapper.append(panel);
+    await panel.updateComplete;
+    await nextFrame();
+    expect(rendered[0]).to.equal(true);
+    expect(getComputedStyle(panel).minInlineSize).to.equal('max-content');
+  });
+
+  it('drops the temporary host tab stop when the host does not take focus', async () => {
+    const panel = await docked();
+    const close = document.createElement('button');
+    close.textContent = 'close';
+    panel.append(close);
+    await focusByKeyboard(close);
+    (panel as unknown as { focus(): void }).focus = () => {};
+    panel.collapsed = true;
+    await panel.updateComplete;
+    expect(panel.hasAttribute('tabindex')).to.equal(false);
+  });
+
+  it('gives overflowing expanded content a named tab stop', async () => {
+    const panel = await docked('aria-label="Notes"');
+    const prose = document.createElement('p');
+    prose.style.blockSize = '60rem';
+    prose.textContent = 'long';
+    panel.append(prose);
+    const content = panel.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+    await waitUntil(() => content.getAttribute('tabindex') === '0', 'overflowing content takes a tab stop');
+    expect([content.getAttribute('role'), content.getAttribute('aria-label')]).to.deep.equal(['region', 'Notes']);
+    panel.collapsed = true;
+    await panel.updateComplete;
+    expect(content.hasAttribute('tabindex')).to.equal(false);
+  });
+
+  it('paints the hovered collapse toggle with a system colour under forced colors', async () => {
+    const panel = await docked('collapsible');
+    const toggle = toggleOf(panel);
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const rest = getComputedStyle(toggle).backgroundColor;
+      await hoverUntilMatched(toggle, 'pointer did not reach the toggle');
+      await waitUntil(() => getComputedStyle(toggle).backgroundColor !== rest, 'hover kept the forced resting fill');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

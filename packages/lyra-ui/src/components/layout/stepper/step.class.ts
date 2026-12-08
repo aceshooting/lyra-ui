@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { checkIcon, spinnerIcon } from '../../../internal/icons.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -11,6 +11,7 @@ import { prefersReducedMotion } from '../../../internal/motion.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import type { LyraVariant } from '../../../internal/variants.js';
+import { LYRA_VARIANT_VALUES } from '../../../internal/variant-values.js';
 import { stepStyles } from './step.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -43,6 +44,10 @@ const SERVER_OWNER_VIEW: StepOwnerView = Object.freeze({
 
 /** Attention animation drawn on a step's marker. */
 export type LyraStepAttention = 'none' | 'pulse' | 'bounce';
+
+/** An unsupported or removed `variant`/`attention` attribute falls back to the declared default. */
+const STEP_VARIANT = literalSetConverter<LyraVariant>(LYRA_VARIANT_VALUES, 'brand');
+const STEP_ATTENTION = literalSetConverter<LyraStepAttention>(['none', 'pulse', 'bounce'], 'none');
 
 /** The custom states the step publishes itself; `customStates` cannot add or remove them. */
 const OWN_STATES: ReadonlySet<string> = new Set(['active', 'completed', 'loading', 'disabled', 'locked', 'clickable']);
@@ -125,7 +130,11 @@ function authorStateNames(value: unknown): string[] {
  * @cssprop [--lr-stepper-step-gap=var(--lr-space-m)] - Block spacing between steps while the
  *   stepper is laid out vertically.
  * @cssprop [--lr-stepper-hover-bg] - Background of a hovered, enabled clickable step.
+ * @cssprop [--lr-stepper-hover-color=var(--lr-color-text)] - Text color of a hovered, enabled
+ *   clickable step.
  * @cssprop [--lr-stepper-active-bg] - Background of a pressed, enabled clickable step.
+ * @cssprop [--lr-stepper-active-color=var(--lr-color-text)] - Text color of a pressed, enabled
+ *   clickable step.
  * @status experimental
  * @since 32.1.0
  */
@@ -164,12 +173,12 @@ export class LyraStep extends LyraElement {
 
   /** Semantic color of the marker. An upcoming `brand` step keeps a neutral outline so a default
    *  stepper reads quietly. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraVariant>('brand') })
+  @property({ reflect: true, converter: STEP_VARIANT })
   variant: LyraVariant = 'brand';
 
   /** Animates the marker (`pulse` or `bounce`) to draw attention to it, for example the step the
    *  user should do next. Both respect the scoped and system reduced-motion preferences. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraStepAttention>('none') })
+  @property({ reflect: true, converter: STEP_ATTENTION })
   attention: LyraStepAttention = 'none';
 
   /** Space-separated names of author-defined states, each published as a CSS custom state

@@ -2,7 +2,9 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LitElement, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import '../../lr-filter-bar.js';
-import type { LyraFilterBar, LyraFilterBarCustomControlContext, LyraFilterBarFilterDefinition, LyraFilterBarValue } from './filter-bar.class.js';
+import type { LyraFilterBar, LyraFilterBarCustomControlContext, LyraFilterBarFieldValue, LyraFilterBarFilterDefinition, LyraFilterBarValue } from './filter-bar.class.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 for (const type of ['select', 'combobox'] as const) {
   it(`keeps valid ${type} options and sibling filters around malformed entries`, async () => {
@@ -153,5 +155,143 @@ describe('filter-bar under a re-rendering parent', () => {
     expect(rebindSignals[0]!.aborted, 'an identical schema is not a replacement').to.equal(false);
     await waitUntil(() => (bar.value as { q?: string }).q === 'abc', 'the pending edit commits', { timeout: 2000 });
     expect(bar.value).to.deep.equal({ q: 'abc' });
+  });
+});
+
+function customFilter(
+  render: (context: LyraFilterBarCustomControlContext) => TemplateResult,
+  valueFromEvent: () => LyraFilterBarFieldValue,
+  clearValue: LyraFilterBarFieldValue = '',
+): LyraFilterBarFilterDefinition[] {
+  return [{ filterId: 'c', label: 'Custom', type: 'custom', debounce: 30, custom: { adapter: { valueFromEvent, clearValue }, render } }];
+}
+
+const settleDelay = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 90));
+
+describe('filter-bar custom and debounced edges', () => {
+  it('accepts a schema on an element without an owner document', () => {
+    const element = document.createElement('lr-filter-bar');
+    Object.defineProperty(element, 'ownerDocument', { configurable: true, value: undefined });
+    expect(() => { element.filters = [{ filterId: 'q', label: 'Q', type: 'text' }]; }).not.to.throw();
+  });
+
+  it('renders and commits a debounced edit back to an undefined clear value', async () => {
+    const contexts: LyraFilterBarCustomControlContext[] = [];
+    const filters = customFilter((context) => {
+      contexts.push(context);
+      return html`<button id="c" @click=${context.onChange}>c</button>`;
+    }, () => undefined, undefined);
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters} .value=${{ c: 'a' }}></lr-filter-bar>`);
+    element.shadowRoot!.querySelector<HTMLElement>('#c')!.click();
+    element.label = 'Rerendered';
+    await element.updateComplete;
+    expect(contexts.at(-1)!.value).to.equal(undefined);
+    await waitUntil(() => !Object.prototype.hasOwnProperty.call(element.value, 'c'), 'the cleared value commits', { timeout: 2000 });
+  });
+
+  it('lets context.setValue supersede a pending debounced edit', async () => {
+    let context: LyraFilterBarCustomControlContext | undefined;
+    const filters = customFilter((value) => {
+      context = value;
+      return html`<button id="c" @click=${value.onChange}>c</button>`;
+    }, () => 'draft');
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${filters}></lr-filter-bar>`);
+    element.shadowRoot!.querySelector<HTMLElement>('#c')!.click();
+    context!.setValue('direct');
+    expect(element.value).to.deep.equal({ c: 'direct' });
+    await settleDelay();
+    expect(element.value).to.deep.equal({ c: 'direct' });
+  });
+
+  it('ignores a custom control change while the bar is disabled', async () => {
+    const contexts: LyraFilterBarCustomControlContext[] = [];
+    const filters = customFilter((context) => {
+      contexts.push(context);
+      return html`<button id="c" @click=${context.onChange}>c</button>`;
+    }, () => 'draft');
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar disabled .filters=${filters}></lr-filter-bar>`);
+    element.shadowRoot!.querySelector<HTMLElement>('#c')!.click();
+    element.label = 'Rerendered';
+    await element.updateComplete;
+    expect(contexts.at(-1)!.value).to.equal('');
+    await settleDelay();
+    expect(element.value).to.deep.equal({});
+  });
+
+  it('schedules a debounced edit on the window of the document it was adopted into', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow!;
+    const element = document.createElement('lr-filter-bar');
+    element.filters = customFilter((context) => html`<button id="c" @click=${context.onChange}>c</button>`, () => 'x');
+    frame.contentDocument!.body.append(element);
+    await element.updateComplete;
+    const original = view.setTimeout;
+    let scheduled = 0;
+    view.setTimeout = ((handler: TimerHandler, timeout?: number) => {
+      scheduled += 1;
+      return original.call(view, handler, timeout);
+    }) as typeof view.setTimeout;
+    try {
+      element.shadowRoot!.querySelector<HTMLElement>('#c')!.click();
+      expect(scheduled).to.equal(1);
+    } finally {
+      view.setTimeout = original;
+      element.remove();
+    }
+  });
+
+  it('omits custom definitions that cannot convert events and guards optional adapter hooks', async () => {
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar></lr-filter-bar>`);
+    const render = () => html`<span>Custom</span>`;
+    element.filters = [
+      { filterId: 'primitive', label: 'Primitive', type: 'custom', custom: { adapter: true, render } },
+      { filterId: 'inert', label: 'Inert', type: 'custom', custom: { adapter: { clearValue: '' }, render } },
+      { filterId: 'hooks', label: 'Hooks', type: 'custom', custom: {
+        adapter: { valueFromEvent: () => 'x', clearValue: '', isEmpty: true, formatValue: 'nope' }, render,
+      } },
+    ] as unknown as LyraFilterBarFilterDefinition[];
+    expect(element.filters.map((definition) => definition.filterId)).to.deep.equal(['hooks']);
+    element.value = { hooks: 'x' };
+    await element.updateComplete;
+    expect(element.value).to.deep.equal({ hooks: 'x' });
+    expect(element.shadowRoot!.querySelector('[part="chip"]')!.textContent).to.contain('x');
+  });
+
+  it('returns the same updateComplete promise while idle', async () => {
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar .filters=${[{ filterId: 'q', label: 'Q', type: 'text' }]}></lr-filter-bar>`);
+    expect(element.updateComplete === element.updateComplete).to.equal(true);
+  });
+});
+
+describe('filter-bar focus edges', () => {
+  it('keeps a required checkbox menu untouched while focus moves into its own items', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><button id="outside">Outside</button><lr-filter-bar .filters=${[
+      { filterId: 'team', label: 'Team', type: 'checkbox-menu', required: true, options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }] },
+    ]}></lr-filter-bar></div>`);
+    const element = wrapper.querySelector('lr-filter-bar') as LyraFilterBar;
+    await element.updateComplete;
+    const dropdown = element.shadowRoot!.querySelector<HTMLElement>('[data-filter-id="team"]')!;
+    const trigger = dropdown.querySelector('lr-button') as HTMLElement & { updateComplete: Promise<unknown> };
+    await trigger.updateComplete;
+    await focusByKeyboard(trigger);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => element.shadowRoot!.activeElement?.localName === 'lr-dropdown-item', 'focus moved into the menu');
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelectorAll('[part="filter-control-error"]').length).to.equal(0);
+    await focusByKeyboard(wrapper.querySelector<HTMLElement>('#outside')!);
+    await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="filter-control-error"]').length === 1, 'leaving the field reveals the error');
+  });
+
+  it('keeps focus in the bar after removing the last chip of a control-less filter', async () => {
+    const element = await fixture<LyraFilterBar>(html`<lr-filter-bar label="Filters"
+      .filters=${[{ filterId: 'day', label: 'Day', type: 'chip' }]} .value=${{ day: 'Monday' }}></lr-filter-bar>`);
+    const chip = element.shadowRoot!.querySelector('[part="chip"]') as HTMLElement & { updateComplete: Promise<unknown> };
+    await chip.updateComplete;
+    const remove = chip.shadowRoot!.querySelector<HTMLElement>('[part="remove-button"]')!;
+    await focusByKeyboard(remove);
+    remove.click();
+    await waitUntil(() => element.shadowRoot!.querySelectorAll('[part="chip"]').length === 0, 'the chip is removed');
+    await waitUntil(() => element.shadowRoot!.activeElement?.getAttribute('part') === 'base', 'focus stays in the filter group');
+    expect(getComputedStyle(element.shadowRoot!.querySelector('[part="base"]')!).outlineStyle).to.equal('solid');
   });
 });

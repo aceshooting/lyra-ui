@@ -1,6 +1,9 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-page.js';
 import type { LyraPage } from '../../lr-page.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 
 const part = (el: LyraPage, name: string): HTMLElement =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
@@ -180,4 +183,175 @@ it('cancels a navigation request when its listener moves the page', async () => 
   await page.updateComplete;
   expect(page.navOpen).to.equal(true);
   expect(changes).to.deep.equal([true]);
+});
+
+describe('lr-page drawer ownership and resilience', () => {
+  const mobilePage = async (content: ReturnType<typeof html>): Promise<LyraPage> => {
+    const page = await fixture<LyraPage>(content);
+    await waitUntil(() => page.view === 'mobile', 'the page never entered its mobile view');
+    return page;
+  };
+
+  it('returns focus to the delegated or built-in control that opened the drawer', async () => {
+    const page = await mobilePage(html`<lr-page style="inline-size:320px">
+      <button id="slotted-toggle" slot="navigation-toggle">Menu</button>
+      <button id="delegated-toggle" slot="header" data-toggle-nav>Sections</button>
+      <button slot="navigation">Inside</button>
+    </lr-page>`);
+    // A programmatic click does not focus the control, like a WebKit pointer click.
+    page.querySelector<HTMLButtonElement>('#delegated-toggle')!.click();
+    await page.updateComplete;
+    expect(page.navOpen).to.equal(true);
+    page.hideNavigation();
+    await page.updateComplete;
+    expect(document.activeElement?.id).to.equal('delegated-toggle');
+
+    const plain = await mobilePage(html`<lr-page style="inline-size:320px"><button slot="navigation">Inside</button></lr-page>`);
+    part(plain, 'navigation-toggle').click();
+    await plain.updateComplete;
+    expect(plain.navOpen).to.equal(true);
+    plain.hideNavigation();
+    await plain.updateComplete;
+    expect(plain.shadowRoot!.activeElement?.getAttribute('part') ?? '').to.contain('navigation-toggle');
+  });
+
+  it('ignores unavailable data-toggle-nav controls and leaves a nested page its own controls', async () => {
+    const outer = await mobilePage(html`<lr-page style="inline-size:320px">
+      <button id="unavailable" slot="header" data-toggle-nav aria-disabled="true">Off</button>
+      <lr-page style="inline-size:320px">
+        <button id="inner-toggle" slot="header" data-toggle-nav>Inner</button>
+        <button slot="navigation">Inner link</button>
+      </lr-page>
+      <button slot="navigation">Outer link</button>
+    </lr-page>`);
+    const inner = outer.querySelector('lr-page')!;
+    await waitUntil(() => inner.view === 'mobile', 'the nested page never entered its mobile view');
+    outer.querySelector<HTMLButtonElement>('#unavailable')!.click();
+    await outer.updateComplete;
+    expect(outer.navOpen).to.equal(false);
+
+    inner.querySelector<HTMLButtonElement>('#inner-toggle')!.click();
+    await inner.updateComplete;
+    await outer.updateComplete;
+    expect([inner.navOpen, outer.navOpen]).to.deep.equal([true, false]);
+    inner.hideNavigation();
+    await inner.updateComplete;
+  });
+
+  it('normalizes removed or unsupported placement and view values and coerces navOpen', async () => {
+    const page = await mobilePage(html`<lr-page style="inline-size:320px"><button slot="navigation">Inside</button></lr-page>`);
+    const drawer = part(page, 'drawer');
+    page.removeAttribute('navigation-placement');
+    await page.updateComplete;
+    expect(page.navigationPlacement).to.equal('start');
+    await waitUntil(() => {
+      const rect = drawer.getBoundingClientRect();
+      return rect.width > 0 && rect.right <= 1;
+    }, 'a closed drawer without a placement attribute is not parked off the start edge');
+
+    page.navigationPlacement = 'end';
+    await page.updateComplete;
+    page.setAttribute('navigation-placement', 'sideways');
+    await page.updateComplete;
+    expect(page.navigationPlacement).to.equal('start');
+    await waitUntil(() => drawer.getBoundingClientRect().right <= 1, 'an unsupported placement does not use the start edge');
+    (page as unknown as { navigationPlacement: string }).navigationPlacement = 'diagonal';
+    await page.updateComplete;
+    expect([page.navigationPlacement, page.getAttribute('navigation-placement')]).to.deep.equal(['start', 'start']);
+
+    page.setAttribute('view', 'tablet');
+    await page.updateComplete;
+    expect(page.view).to.equal('desktop');
+
+    (page as unknown as { navOpen: unknown }).navOpen = 1;
+    expect(page.navOpen).to.equal(true);
+    page.navOpen = false;
+    await page.updateComplete;
+  });
+
+  it('keeps the sticky menu and aside scrollable when measured offsets meet disabled sticky regions', async () => {
+    for (const breakpoint of ['0px', '10000px']) {
+      const page = await fixture<LyraPage>(html`<lr-page
+        auto-sticky-offsets
+        disable-sticky="banner header subheader"
+        mobile-breakpoint=${breakpoint}
+      >
+        <div slot="banner">Banner</div>
+        <div slot="menu" style="block-size: 5000px">Menu</div>
+        <div slot="aside" style="block-size: 5000px">Aside</div>
+        Main
+      </lr-page>`);
+      await page.updateComplete;
+      for (const name of ['menu', 'aside']) {
+        const region = part(page, name);
+        expect(region.scrollHeight > region.clientHeight, `${page.view} ${name} scrolls internally`).to.equal(true);
+      }
+    }
+  });
+
+  it('follows description targets that change while the mobile drawer stays open', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-page style="inline-size:320px" aria-describedby="late-hint"><button slot="navigation">Inside</button></lr-page>
+    </div>`);
+    const page = wrapper.querySelector('lr-page')!;
+    await waitUntil(() => page.view === 'mobile', 'the page never entered its mobile view');
+    const drawer = part(page, 'drawer') as HTMLElement & { ariaDescribedByElements?: Element[] | null };
+    if (!('ariaDescribedByElements' in drawer)) return;
+    page.showNavigation();
+    await page.updateComplete;
+    const described = (): string => (drawer.ariaDescribedByElements ?? []).map((element) => element.id).join(' ');
+    expect(described()).to.equal('');
+
+    const hint = document.createElement('span');
+    hint.id = 'late-hint';
+    hint.hidden = true;
+    wrapper.append(hint);
+    await waitUntil(() => described() === 'late-hint', 'a late description target was not related');
+
+    const other = document.createElement('span');
+    other.id = 'other-hint';
+    other.hidden = true;
+    wrapper.append(other);
+    page.setAttribute('aria-describedby', 'other-hint');
+    await waitUntil(() => described() === 'other-hint', 'a replaced host reference was not followed');
+
+    page.hideNavigation();
+    await page.updateComplete;
+    expect(described()).to.equal('');
+  });
+
+  it('draws a forced-colors drawer edge and keeps disabled custom toggles unpainted on hover', async () => {
+    const page = await mobilePage(html`<lr-page style="inline-size:320px" disable-navigation-toggle>
+      <button id="enabled-toggle" slot="navigation-toggle">Menu</button>
+      <button id="disabled-toggle" slot="navigation-toggle" aria-disabled="true">Off</button>
+      <button slot="navigation">Inside</button>
+    </lr-page>`);
+    const hoverFill = resolvedInShadow(page, 'background: var(--lr-color-brand-quiet)', 'background-color');
+    try {
+      for (const [id, painted] of [['enabled-toggle', true], ['disabled-toggle', false]] as const) {
+        const toggle = page.querySelector<HTMLButtonElement>(`#${id}`)!;
+        await hoverUntilMatched(toggle, `${id} never reported :hover`);
+        expect(getComputedStyle(toggle).backgroundColor === hoverFill, `${id} hover fill`).to.equal(painted);
+      }
+    } finally {
+      await resetMouse();
+    }
+
+    page.showNavigation();
+    await page.updateComplete;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const edge = getComputedStyle(part(page, 'drawer'));
+      expect([edge.borderInlineEndStyle, parseFloat(edge.borderInlineEndWidth) > 0]).to.deep.equal(['solid', true]);
+    } finally {
+      await setForcedColors('none');
+      page.hideNavigation();
+      await page.updateComplete;
+    }
+  });
 });

@@ -125,7 +125,9 @@ export const styles = css`
       --lr-switch-thumb-offset,
       var(--_lr-switch-thumb-offset)
     );
-    inline-size: var(
+    /* The diameter, resolved on the thumb itself so a ::part(thumb) override of any input still
+       applies; the checked travel below reuses it. */
+    --_lr-switch-thumb-size: var(
       --thumb-size,
       calc(
         var(
@@ -138,19 +140,8 @@ export const styles = css`
           (var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset)) * 2)
       )
     );
-    block-size: var(
-      --thumb-size,
-      calc(
-        var(
-            --height,
-            var(
-              --lr-switch-track-block-size,
-              var(--_lr-switch-track-block-size)
-            )
-          ) -
-          (var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset)) * 2)
-      )
-    );
+    inline-size: var(--_lr-switch-thumb-size);
+    block-size: var(--_lr-switch-thumb-size);
     border-radius: 50%;
     background: var(--lr-switch-thumb-fill, var(--lr-color-surface));
     /* Animates the logical 'inset-inline-start' rather than a physical 'transform: translateX()',
@@ -174,22 +165,7 @@ export const styles = css`
             var(--_lr-switch-track-inline-size)
           )
         ) -
-        var(
-          --thumb-size,
-          calc(
-            var(
-                --height,
-                var(
-                  --lr-switch-track-block-size,
-                  var(--_lr-switch-track-block-size)
-                )
-              ) -
-              (
-                var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset)) *
-                  2
-              )
-          )
-        ) - var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset))
+        var(--_lr-switch-thumb-size) - var(--lr-switch-thumb-offset, var(--_lr-switch-thumb-offset))
     );
   }
 

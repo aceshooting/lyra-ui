@@ -48,3 +48,54 @@ describe('scroller native scrollbar with its own controls', () => {
       .to.deep.equal(['auto', 'auto']);
   });
 });
+
+describe('scroller layout without controls', () => {
+  const box = (el: LyraScroller, part: string): DOMRect =>
+    el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!.getBoundingClientRect();
+
+  it('gives the viewport the whole track on both axes, with no gutters reserved for absent controls', async () => {
+    const narrow = await fixture<LyraScroller>(html`<lr-scroller label="Items" style="inline-size: 300px; --lr-scroller-controls-gap: 12px">
+      <span>Short</span></lr-scroller>`);
+    const wide = await fixture<LyraScroller>(html`<lr-scroller label="Items" style="inline-size: 300px; --lr-scroller-controls-gap: 12px">
+      <div style="inline-size: 900px">Wide</div></lr-scroller>`);
+    const tall = await fixture<HTMLElement>(html`<div style="block-size: 300px"><lr-scroller orientation="vertical" label="Items"
+      style="--lr-scroller-controls-gap: 12px"><div style="block-size: 900px">Tall</div></lr-scroller></div>`);
+    const vertical = tall.querySelector<LyraScroller>('lr-scroller')!;
+    expect([
+      Math.round(box(narrow, 'viewport').width),
+      Math.round(box(wide, 'viewport').width),
+      Math.round(box(vertical, 'viewport').height),
+    ]).to.deep.equal([
+      Math.round(box(narrow, 'base').width),
+      Math.round(box(wide, 'base').width),
+      Math.round(box(vertical, 'base').height),
+    ]);
+  });
+
+  it('keeps the controls gap between the viewport and its controls', async () => {
+    const el = await fixture<LyraScroller>(html`<lr-scroller controls label="Items" style="inline-size: 300px; --lr-scroller-controls-gap: 12px">
+      <div style="inline-size: 900px">Wide</div></lr-scroller>`);
+    const previous = el.shadowRoot!.querySelector<HTMLElement>('[part~="previous"]')!.getBoundingClientRect();
+    expect(Math.round(box(el, 'viewport').left - previous.right)).to.equal(12);
+  });
+});
+
+describe('scroller reconnect', () => {
+  it('re-measures its edges after a reconnect when no resize observation arrives', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><lr-scroller controls label="Items" style="inline-size: 120px">
+      <div style="inline-size: 500px">wide content</div></lr-scroller></div>`);
+    const el = wrapper.querySelector<LyraScroller>('lr-scroller')!;
+    const next = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next"]')!;
+    await waitUntil(() => !next.disabled, 'the first measurement enables next');
+    const saved = window.ResizeObserver;
+    Reflect.set(window, 'ResizeObserver', undefined);
+    try {
+      el.remove();
+      await el.updateComplete;
+      wrapper.append(el);
+      await waitUntil(() => !next.disabled, 'the reconnect measures without an observer', { timeout: 500 });
+    } finally {
+      Reflect.set(window, 'ResizeObserver', saved);
+    }
+  });
+});

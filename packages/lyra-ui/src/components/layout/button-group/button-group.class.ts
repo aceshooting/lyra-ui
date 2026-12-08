@@ -1,16 +1,20 @@
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { labeledGroupDescription, renderLabeledGroup } from '../../../internal/labeled-group.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './button-group.styles.js';
 
+/** An unsupported `orientation` attribute value resolves to the horizontal default. */
+const ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'horizontal');
+
 /**
  * `<lr-button-group>` — a responsive grouping primitive for related actions.
  * It preserves the consumer's button elements and exposes the group semantics
  * on the element that owns the label. A host `aria-label` wins by attribute
- * presence, including an explicitly empty value. The group sizes to its content at every
+ * presence, including an explicitly empty value. A host `aria-describedby` is projected onto the
+ * same group wrapper. The group sizes to its content at every
  * allocation; an explicit host width remains respected. Set `::part(base) { inline-size: 100% }`
  * when its internal row should fill that allocation.
  *
@@ -29,10 +33,9 @@ export class LyraButtonGroup extends LyraElement {
   static override styles = [LyraElement.styles, styles];
   private readonly hostDescription = labeledGroupDescription(this);
 
-  /** Logical control axis, using the shared `LyraOrientation` vocabulary. */
-  @property({ reflect: true,
-    converter: declaredDefaultConverter<LyraOrientation>('horizontal'),
-  }) orientation: LyraOrientation = 'horizontal';
+  /** Logical control axis, using the shared `LyraOrientation` vocabulary. An unsupported attribute
+   *  value resolves to `'horizontal'`. */
+  @property({ reflect: true, converter: ORIENTATION }) orientation: LyraOrientation = 'horizontal';
   /** Accessible group-name fallback when the host `aria-label` is absent. */
   @property() label = '';
 

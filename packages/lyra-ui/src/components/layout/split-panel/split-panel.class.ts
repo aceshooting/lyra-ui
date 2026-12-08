@@ -6,7 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate, separatorDelta } from '../../../internal/separator-drag.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
@@ -17,6 +17,8 @@ import { OrientationBreakpointController, type BreakpointBasis } from '../../../
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { OwnedMutationObserver, OwnedResizeObserver } from '../../../internal/owned-observer.js';
+import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_resizeDivider, LYRA_DEFAULT_resizeValuePercent } from '../../../internal/default-strings/layout.generated.js';
@@ -321,7 +323,12 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private resizeRequestSequence = 0;
   private pendingPositionInPixels?: number;
   private preservedPrimaryPixels?: number;
-  private resizeObserver?: ResizeObserver;
+  /** True while the measurement path writes the reflected `position` attribute itself. */
+  private reflectingPosition = false;
+  private readonly sizeObserver = new OwnedResizeObserver(this, () => {
+    this.scheduleStackSync();
+    this.measureAndSynchronize(false);
+  });
   private resizeView?: Window;
   private drag?: DragState;
   private readonly dragController = new SeparatorDragController(
@@ -330,9 +337,13 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     (event) => this.onPointerEnd(event),
   );
   private readonly dividerSourceSnapshots = new Map<Element, DividerSourceSnapshot>();
-  private dividerSourceObserver?: MutationObserver;
-  private dividerSourceObserverDocument?: Document;
-  private dividerSourceObserverGeneration = 0;
+  private readonly dividerSourceObserver = new OwnedMutationObserver(this, (records) => {
+    if (records.some((record) => this.dividerSourceSnapshots.has(record.target as Element))) {
+      this.syncDividerSources();
+    }
+  });
+  /** The divider sources the observer currently watches, so an unchanged set is not re-armed. */
+  private readonly observedDividerSources = new Set<Element>();
   private normalizedSnapSource?: string;
   private cachedNormalizedSnapTokens: readonly NormalizedSnapToken[] = Object.freeze([]);
 
@@ -380,6 +391,11 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     return (this.position / 100) * this.availableSize;
   }
   set positionInPixels(value: number | undefined | null) {
+    // Before the first measurement there is no pixel position to fall back on, so an unusable write
+    // is ignored rather than collapsing the primary pane to 0px once the split is measured.
+    if (value != null && !Number.isFinite(value) && this.pendingPositionInPixels == null && this.availableSize <= 0) {
+      return;
+    }
     this.explicitlyPositioned = true;
     markVetoGuardWrite(this.resizeWriteGuard);
     const oldPosition = this.position;
@@ -392,9 +408,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       return;
     }
 
-    const fallback = this.positionInPixels ?? (DEFAULT_POSITION / 100) * this.availableSize;
     const layoutSize = this.measuredLayoutSize();
-    const next = finiteRange(value, fallback, 0, layoutSize > 0 ? layoutSize : Number.MAX_VALUE);
+    const next = finiteRange(value, oldPixels, 0, layoutSize > 0 ? layoutSize : Number.MAX_VALUE);
     if (layoutSize > 0) {
       this.availableSize = layoutSize;
       this.applyPrimaryPixels(next, false, oldPosition, oldPixels);
@@ -549,11 +564,15 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const next = this.nextStacked();
     if (next === this._stacked) return;
     const old = this._stacked;
+    // Stacking takes the divider out of layout and the tab order; a keyboard user on it moves into
+    // the panes instead of being stranded on the document body.
+    const dividerHadFocus = next && this.dividerElement != null && this.shadowRoot?.activeElement === this.dividerElement;
     this._stacked = next;
     this.toggleAttribute('stacked', next);
     setCustomState(this.stackInternals, 'stacked', next);
     if (next) this.stopDragging();
     this.requestUpdate('stacked', old);
+    if (dividerHadFocus) void this.updateComplete.then(() => restoreComposedFocus(this, true));
     if (announce) this.emit('lr-split-panel-stack-change', { stacked: next });
   }
 
@@ -579,6 +598,9 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
         if (!this.isConnected) return;
         this.syncDividerSources();
         this.observeSize();
+        // The new allocation may cross the stack breakpoint, and a platform without
+        // ResizeObserver delivers no initial observation to re-evaluate it.
+        this.syncStacked(true);
         this.measureAndSynchronize(false);
       });
     }
@@ -588,8 +610,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.stopDragging();
     this.resetDividerSourceObserver();
     this.restoreDividerSources();
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
+    this.sizeObserver.clear();
     this.stackFrame.cancel();
     this.resizeView?.removeEventListener('resize', this.onWindowResize);
     this.resizeView = undefined;
@@ -609,22 +630,30 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       if (this.hasUpdated) this.syncStacked(true);
       else if (this.isConnected) this.seedFirstRenderState(this.seedStackedNow);
     }
-    if (!this.hasUpdated && !this.explicitlyPositioned) this.restoreInitialPosition();
-  }
-
-  /** Seeds the first render from the persisted position, or else from `defaultPosition`. Kept out
-   *  of `willUpdate()` so its changed-property reactions stay separate from the restore's guard. */
-  private restoreInitialPosition(): void {
-    const saved = this.isConnected ? readPersistedState(this.storageFullKey, isStoredSplitPosition) : null;
-    if (saved && saved.primary === (this.primary ?? null)) {
-      if (saved.primary) this.positionInPixels = saved.value;
-      else this.position = saved.value;
-    } else if (this.defaultPosition != null && Number.isFinite(this.defaultPosition)) {
-      // Keep the uncontrolled default separate from an authored position in server markup.
-      const percent = finiteRange(this.defaultPosition, DEFAULT_POSITION, 0, 100);
-      this._startPosition = this.primary === 'end' ? 100 - percent : percent;
+    if (!this.hasUpdated && !this.explicitlyPositioned) {
+      this.applyDefaultPosition();
+      // Storage is browser-only: a hydrating first render reproduces the server's default, then
+      // the saved position applies on the next update.
+      this.seedFirstRenderState(this.restorePersistedPosition);
     }
   }
+
+  /** Seeds the first render from `defaultPosition`, which a server render resolves identically.
+   *  Kept separate from an authored position so the uncontrolled default never counts as one. */
+  private applyDefaultPosition(): void {
+    if (this.defaultPosition == null || !Number.isFinite(this.defaultPosition)) return;
+    const percent = finiteRange(this.defaultPosition, DEFAULT_POSITION, 0, 100);
+    this._startPosition = this.primary === 'end' ? 100 - percent : percent;
+  }
+
+  /** Restores a persisted position unless an explicit one arrived first. */
+  private readonly restorePersistedPosition = (): void => {
+    if (this.explicitlyPositioned) return;
+    const saved = readPersistedState(this.storageFullKey, isStoredSplitPosition);
+    if (!saved || saved.primary !== (this.primary ?? null)) return;
+    if (saved.primary) this.positionInPixels = saved.value;
+    else this.position = saved.value;
+  };
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
@@ -838,27 +867,32 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     }
     const reflectedPosition = String(this.position);
     if (this.getAttribute('position') !== reflectedPosition) {
-      this.setAttribute('position', reflectedPosition);
+      // This mirrors the measured state; parsing it back through the setter would re-measure the
+      // layout and re-resolve the constraints the measurement just applied.
+      this.reflectingPosition = true;
+      try {
+        this.setAttribute('position', reflectedPosition);
+      } finally {
+        this.reflectingPosition = false;
+      }
     }
   }
 
+  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    if (name === 'position' && this.reflectingPosition) return;
+    super.attributeChangedCallback(name, oldValue, value);
+  }
+
   private observeSize(): void {
-    if (this.resizeObserver || this.resizeView || !this.isConnected) return;
+    if (this.sizeObserver.active || this.resizeView || !this.isConnected) return;
+    if (this.baseElement) this.sizeObserver.observe(this.baseElement);
+    // `--min`/`--max` may change through the cascade without changing the host's own box. The
+    // hidden probes turn those CSS values into observable allocation changes so constraints are
+    // re-applied immediately even when no host resize accompanies the theme/style update.
+    if (this.minProbe) this.sizeObserver.observe(this.minProbe);
+    if (this.maxProbe) this.sizeObserver.observe(this.maxProbe);
+    if (this.sizeObserver.active) return;
     const view = this.ownerDocument.defaultView;
-    const ResizeObserverConstructor = view?.ResizeObserver;
-    if (ResizeObserverConstructor) {
-      this.resizeObserver = new ResizeObserverConstructor(() => {
-        this.scheduleStackSync();
-        this.measureAndSynchronize(false);
-      });
-      if (this.baseElement) this.resizeObserver.observe(this.baseElement);
-      // `--min`/`--max` may change through the cascade without changing the host's own box. The
-      // hidden probes turn those CSS values into observable allocation changes so constraints are
-      // re-applied immediately even when no host resize accompanies the theme/style update.
-      if (this.minProbe) this.resizeObserver.observe(this.minProbe);
-      if (this.maxProbe) this.resizeObserver.observe(this.maxProbe);
-      return;
-    }
     if (view) {
       this.resizeView = view;
       view.addEventListener('resize', this.onWindowResize);
@@ -899,36 +933,23 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   private resetDividerSourceObserver(): void {
-    this.dividerSourceObserverGeneration += 1;
-    this.dividerSourceObserver?.disconnect();
-    this.dividerSourceObserver = undefined;
-    this.dividerSourceObserverDocument = undefined;
+    this.dividerSourceObserver.clear();
+    this.observedDividerSources.clear();
   }
 
+  /** Watches each current divider source's `inert`; re-arms only when the set of sources changed. */
   private observeDividerSources(): void {
-    this.resetDividerSourceObserver();
-    const MutationObserverConstructor = this.ownerDocument.defaultView?.MutationObserver;
-    if (!MutationObserverConstructor || !this.isConnected || this.dividerSourceSnapshots.size === 0) {
+    const sources = this.dividerSourceSnapshots;
+    if (
+      sources.size === this.observedDividerSources.size &&
+      [...sources.keys()].every((source) => this.observedDividerSources.has(source))
+    ) {
       return;
     }
-    const generation = this.dividerSourceObserverGeneration;
-    const observer = new MutationObserverConstructor((records) => {
-      if (
-        this.dividerSourceObserver !== observer ||
-        this.dividerSourceObserverDocument !== this.ownerDocument ||
-        this.dividerSourceObserverGeneration !== generation ||
-        !this.isConnected
-      ) {
-        return;
-      }
-      if (records.some((record) => this.dividerSourceSnapshots.has(record.target as Element))) {
-        this.syncDividerSources();
-      }
-    });
-    this.dividerSourceObserver = observer;
-    this.dividerSourceObserverDocument = this.ownerDocument;
-    for (const source of this.dividerSourceSnapshots.keys()) {
-      observer.observe(source, { attributes: true, attributeFilter: ['inert'] });
+    this.resetDividerSourceObserver();
+    for (const source of sources.keys()) {
+      this.observedDividerSources.add(source);
+      this.dividerSourceObserver.observe(source, { attributes: true, attributeFilter: ['inert'] });
     }
   }
 
@@ -1015,9 +1036,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   private onPointerDown(event: PointerEvent): void {
-    if (this.disabled || this._stacked || this.drag || event.button !== 0) return;
+    if (this.disabled || this._stacked || this.drag || event.button !== 0 || this.availableSize <= 0) return;
     const primaryPixels = this.positionInPixels;
-    if (primaryPixels == null || this.availableSize <= 0) return;
     if (!this.dragController.start(event, event.currentTarget as HTMLElement)) return;
     event.preventDefault();
     this.drag = {
@@ -1077,9 +1097,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     if (pointerId != null) this.dragController.end(pointerId);
   }
 
-  private emitResizeChange(): LyraSplitPanelRepositionDetail | undefined {
+  private emitResizeChange(): LyraSplitPanelRepositionDetail {
     const positionInPixels = this.positionInPixels;
-    if (positionInPixels == null) return;
     const detail = Object.freeze({ position: this.position, positionInPixels });
     writePersistedState(this.storageFullKey, {
       version: 1, primary: this.primary ?? null, value: this.primary ? positionInPixels : detail.position,
@@ -1092,20 +1111,18 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     if (this.disabled || this._stacked || this.defaultPosition == null || !Number.isFinite(this.defaultPosition) || this.drag) return;
     const percent = finiteRange(this.defaultPosition, DEFAULT_POSITION, 0, 100);
     if (!this.requestReposition((percent / 100) * this.availableSize, false)) return;
-    const detail = this.emitResizeChange();
-    if (detail) this.emit('lr-reset', detail);
+    this.emit('lr-reset', this.emitResizeChange());
   }
 
   private onKeyDown(event: KeyboardEvent): void {
     if (this.disabled || this._stacked || this.availableSize <= 0 || event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     const current = this.positionInPixels;
-    if (current == null) return;
-
     let next: number | undefined;
     const { min, max } = this.constraintBounds();
     if (event.key === 'Enter' && this.defaultPosition != null && Number.isFinite(this.defaultPosition)) {
       event.preventDefault();
-      this.resetDivider();
+      // A held Enter resets once; auto-repeat must not re-propose a reset a listener vetoed.
+      if (!isRepeatedActivationKey(event)) this.resetDivider();
       return;
     }
     if (event.key === 'Home') next = min;

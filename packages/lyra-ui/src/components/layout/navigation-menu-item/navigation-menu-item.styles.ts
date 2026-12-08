@@ -5,7 +5,7 @@ import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
-import { activeFill, focusRingShorthand } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRingShorthand, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -45,7 +45,7 @@ export const styles = css`
     text-decoration: none;
     overflow-wrap: break-word;
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
 
   /* The collapsed menu's column: the whole row is the control, with the caret at the far end. */
@@ -62,17 +62,23 @@ export const styles = css`
   [part~='base-current'] {
     color: var(--lr-navigation-menu-item-current-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
     font-weight: var(--lr-navigation-menu-item-current-font-weight, var(--lr-font-weight-semibold));
-    transition: var(--lr-transition-interactive);
   }
 
+  /* The open fill resolves once into a private so hover and press can mix from it. */
   [part~='base-open'] {
-    background: var(--lr-navigation-menu-item-open-bg, var(--lr-color-brand-quiet));
-    transition: var(--lr-transition-interactive);
+    --_lr-navigation-menu-item-open-bg: var(--lr-navigation-menu-item-open-bg, var(--lr-color-brand-quiet));
+    background: var(--_lr-navigation-menu-item-open-bg);
   }
 
   [part~='base']:where(:hover) {
     background: var(--lr-navigation-menu-item-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-navigation-menu-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+  }
+
+  /* The unqualified pointer tokens still apply to an open trigger; unset, its feedback starts from
+     the open fill rather than repainting the resting hover fill over it. */
+  [part~='base-open']:where(:hover) {
+    background: var(--lr-navigation-menu-item-hover-bg, ${hoverFill('var(--_lr-navigation-menu-item-open-bg)')});
   }
 
   [part~='base']:where(:active) {
@@ -81,6 +87,10 @@ export const styles = css`
       ${activeFill('var(--lr-color-brand-quiet)')}
     );
     color: var(--lr-navigation-menu-item-active-color, var(--lr-color-text));
+  }
+
+  [part~='base-open']:where(:active) {
+    background: var(--lr-navigation-menu-item-active-bg, ${activeFill('var(--_lr-navigation-menu-item-open-bg)')});
   }
 
   [part~='base']:where(:focus-visible) {
@@ -193,6 +203,12 @@ export const styles = css`
 
     [part~='base-current'] {
       text-decoration: underline;
+    }
+
+    /* The open fill is forced away; keep the open trigger distinct without displacing a focus ring. */
+    [part~='base-open']:where(:not(:focus-visible)) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
   }
 

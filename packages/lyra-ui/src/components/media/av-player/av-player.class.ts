@@ -11,7 +11,7 @@ import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -441,12 +441,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     volume: { converter: blankNumberConverter(1), reflect: true, noAccessor: true },
   };
 
-  /** Media URL; validated with `safeMediaSrc` before it ever reaches the `<audio>`/`<video>` `src`. */
-  @property() src = '';
-  /** Accessible name of the stable `[part="base"]` region and of the native `[part="media"]`
-   *  element (the actual keyboard tab stop, which would otherwise be nameless); a host
-   *  `aria-label` wins, then the localized `avPlayerLabel` fallback. */
-  @property() name = '';
+  /** Media URL; validated with `safeMediaSrc` before it ever reaches the `<audio>`/`<video>` `src`.
+   *  A blank or whitespace-only value is no source, never an unsafe one. */
+  @property({ useDefault: true }) src = '';
+  /** Accessible name of the stable `[part="base"]` region: a nonempty value labels it as a
+   *  `region` while no host `aria-label` is set (a host `aria-label` names the host instead). The
+   *  native `[part="media"]` element keeps the distinct localized `avPlayerLabel` purpose label, so
+   *  the two never duplicate one semantic owner. */
+  @property({ useDefault: true }) name = '';
   /** Forces exact `audio`/`video` rendering, overriding the `mime-type`-based auto-detection.
    *  Unrecognized runtime or attribute values continue MIME auto-detection. */
   @property() kind?: LyraAvKind;
@@ -455,7 +457,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @property({ attribute: 'mime-type' }) mimeType: string | null = '';
   /** Poster image for `<video>`; validated with `safeMediaSrc` and omitted when unsafe. Ignored for
    *  `<audio>`. */
-  @property() poster = '';
+  @property({ useDefault: true }) poster = '';
   /** Restarts playback from the beginning when the media ends. */
   @property({ type: Boolean }) loop = false;
   /** Mutes the audio; stays in sync with the player's own mute control. */
@@ -778,7 +780,14 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
 
   private detectedKind(): LyraAvKind {
     if (this.kind === 'audio' || this.kind === 'video') return this.kind;
-    return (this.mimeType ?? '').startsWith('audio/') ? 'audio' : 'video';
+    // MIME types are case-insensitive, and an authored attribute may carry padding.
+    const mimeType = typeof this.mimeType === 'string' ? this.mimeType.trim().toLowerCase() : '';
+    return mimeType.startsWith('audio/') ? 'audio' : 'video';
+  }
+
+  /** The authored source, trimmed: blank means no source rather than an unsafe one. */
+  private get authoredSrc(): string {
+    return typeof this.src === 'string' ? this.src.trim() : '';
   }
 
   private get effectivePreload(): LyraAvPreload {
@@ -829,7 +838,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.lastEmittedTime = null;
       this.lastReportedSourceError = NO_REPORTED_ERROR;
       this.mediaController.startGeneration();
-      if (changed.has('src') && this.src && !safeMediaSrc(this.src)) {
+      if (changed.has('src') && this.authoredSrc && !safeMediaSrc(this.authoredSrc)) {
         const error = new TypeError('The media source URL is not allowed.');
         if (mayEmitConnectionTransition) {
           this.announceRenderError();
@@ -848,17 +857,13 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (refreshTranscript) this.refreshTranscriptRenderItem();
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('av-player', this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, 'av-player');
     if (changed.has('playbackRate')) {
       this.mediaController.playbackRate = this.playbackRate;
       if (changed.get('playbackRate') !== undefined) this.emit('lr-rate-change', { rate: this.playbackRate });
@@ -994,6 +999,12 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private syncWaveformVisibilityObserver(): void {
     const owner = this.isConnected && this.hasWaveform ? this.ownerDocument.defaultView : null;
     if (this.waveformIntersectionObserver && this.waveformObserverWindow === owner) return;
+    // A waveform that goes away while connected stops observing too: the player can scroll
+    // off-screen before it returns, so record the realm like a disconnect does and require a fresh
+    // delivery before the next paint.
+    if (owner === null && this.waveformObserverWindow) {
+      this.waveformDetachedObserverWindow = this.waveformObserverWindow;
+    }
 
     // A same-realm reparent can move a previously visible player beneath the viewport between
     // observer registrations. Do not repaint from that stale truth value before the new observer
@@ -1135,8 +1146,9 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   private nativeMediaForPlayback(): HTMLMediaElement | undefined {
     const current = (): HTMLMediaElement | undefined => {
       const media = this.mediaEl;
-      const safeSrc = this.src ? safeMediaSrc(this.src) : null;
-      if (media && (!this.src || safeSrc) &&
+      const authoredSrc = this.authoredSrc;
+      const safeSrc = authoredSrc ? safeMediaSrc(authoredSrc) : null;
+      if (media && (!authoredSrc || safeSrc) &&
           media.localName === this.detectedKind() && media.getAttribute('src') === safeSrc) return media;
       return undefined;
     };
@@ -1251,6 +1263,13 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
         break;
       case 'seeked':
         this.onSeeked();
+        break;
+      case 'ended':
+        // The last timeupdate can land inside the throttle window; settle the playhead, the
+        // active cue and lr-time-change on the final position. An already-emitted time is not
+        // repeated.
+        this.emitTimeChange(true);
+        this.reconcileActiveCue();
         break;
       default:
         break;
@@ -1428,30 +1447,42 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     if (!current()) return false;
     await this.updateComplete;
     if (!current()) return false;
-    const list = this.renderRoot.querySelector(tag('virtual-list')) as
-      (HTMLElement & { updateComplete: Promise<boolean>; scrollToIndex(index: number, options: { align: 'auto'; behavior: 'auto' }): void }) | null;
+    const list = this.transcriptList();
     if (!list) return false;
     await list.updateComplete;
-    if (!current()) return false;
+    if (!current() || typeof list.scrollToIndex !== 'function') return false;
     list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
     return current();
   }
 
+  /** The rendered transcript list. It may still be an unregistered element when its lazy
+   *  registration failed or the class module is used without it, so callers check
+   *  `scrollToIndex` before using it. */
+  private transcriptList(): (HTMLElement & {
+    updateComplete?: Promise<boolean>;
+    scrollToIndex?: (
+      index: number,
+      options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior },
+    ) => void;
+  }) | null {
+    return this.renderRoot.querySelector(tag('virtual-list'));
+  }
+
+  private searchRevealGeneration = 0;
+
   private async revealActiveSearchMatch(): Promise<void> {
+    // Only the newest legacy reveal may scroll, and never a detached player or a transcript that
+    // a cue source has since replaced.
+    const generation = ++this.searchRevealGeneration;
+    const current = (): boolean =>
+      generation === this.searchRevealGeneration && this.isConnected && this._cueSource === null;
     await this.updateComplete;
-    const list = this.renderRoot.querySelector(tag('virtual-list')) as
-      | (HTMLElement & {
-        updateComplete: Promise<boolean>;
-        scrollToIndex(
-          index: number,
-          options?: { align?: 'start' | 'end' | 'auto'; behavior?: ScrollBehavior },
-        ): void;
-      })
-      | null;
+    if (!current()) return;
+    const list = this.transcriptList();
     if (!list) return;
     await list.updateComplete;
     const index = this.searchMatches[this.activeSearchIndex];
-    if (index === undefined) return;
+    if (!current() || index === undefined || typeof list.scrollToIndex !== 'function') return;
     list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
   }
 
@@ -1698,11 +1729,12 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   override render(): TemplateResult {
     const explicitHostLabel = hostAriaLabel(this);
     const aggregateLabel = explicitHostLabel ?? (normalizeLabel(this.name) ?? this.localize('avPlayerLabel'));
-    const safeSrc = this.src ? safeMediaSrc(this.src) : null;
+    const authoredSrc = this.authoredSrc;
+    const safeSrc = authoredSrc ? safeMediaSrc(authoredSrc) : null;
     const safePoster = this.poster ? safeMediaSrc(this.poster) : null;
     const kind = this.detectedKind();
-    const baseOwnsAggregate = explicitHostLabel === null && Boolean(normalizeLabel(this.name) || (!safeSrc && this.src));
-    if (!safeSrc && this.src) {
+    const baseOwnsAggregate = explicitHostLabel === null && Boolean(normalizeLabel(this.name) || (!safeSrc && authoredSrc));
+    if (!safeSrc && authoredSrc) {
       return html`<div
         part="base"
         role=${baseOwnsAggregate ? 'region' : nothing}
@@ -1758,7 +1790,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             aria-label=${this.localize('avPlayerPlaybackRate')}
             @change=${(e: Event) => (this.playbackRate = Number((e.target as HTMLSelectElement).value))}
           >
-            ${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} ?selected=${rate === this.playbackRate}
+            ${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} ?selected=${rate === this.playbackRate} .selected=${rate === this.playbackRate}
                 >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option
               >`)}
           </select>
@@ -1788,7 +1820,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       ${this._cueSource !== null && this.cueSourceController.searchUnavailable
         ? html`<div part="error">${this.localize('sourceSearchUnavailable')}</div>`
         : this._cueSource !== null && this.cueSourceController.searchLoading
-          ? html`<div>${this.localize('loading')}</div>` : nothing}
+          ? html`<div class="search-status">${this.localize('loading')}</div>` : nothing}
       ${(this._cueSource !== null ? this.cueSourceController.count : this.cues.length)
         ? html`<lr-virtual-list
             part="transcript"

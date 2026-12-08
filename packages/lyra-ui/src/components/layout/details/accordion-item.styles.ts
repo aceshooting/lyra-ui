@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { opaqueContentBorders } from '../../../internal/opaque-content-border.styles.js';
 import { activeFill, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   ${opaqueContentBorders('[part~="accordion-item"][data-appearance="outlined"] [part~="panel"]')}
@@ -9,17 +10,17 @@ export const styles = css`
     --_lr-accordion-item-show-duration: var(--lr-duration-base);
     --_lr-accordion-item-hide-duration: var(--lr-duration-base);
     --_lr-accordion-item-easing: var(--lr-easing-standard);
-    display: block;
-    min-inline-size: 0;
+    ${blockHost}
     color: var(--lr-color-text);
   }
+  /* Outlined is the base surface, so an unknown appearance falls back to it as lr-accordion does. */
   [part~="accordion-item"] {
     min-inline-size: 0;
-    background: transparent;
+    background: var(--lr-accordion-item-outlined-bg, var(--lr-color-surface));
     font-size: var(--lr-accordion-item-font-size, var(--lr-form-control-font-size));
   }
-  [part~="accordion-item"][data-appearance="outlined"] {
-    background: var(--lr-accordion-item-outlined-bg, var(--lr-color-surface));
+  [part~="accordion-item"][data-appearance="plain"] {
+    background: transparent;
   }
   [part~="accordion-item"][data-appearance="filled"] {
     background: var(
@@ -112,13 +113,13 @@ export const styles = css`
     justify-content: center;
     color: var(--lr-color-text-quiet);
     transition: rotate
-      var(
+      var(--_lr-motion-duration, var(
         --hide-duration,
         var(
           --lr-accordion-item-hide-duration,
           var(--_lr-accordion-item-hide-duration)
         )
-      )
+      ))
       var(
         --easing,
         var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
@@ -157,25 +158,25 @@ export const styles = css`
     opacity: 0;
     color: var(--lr-color-text-quiet);
     transition: grid-template-rows
-        var(
+        var(--_lr-motion-duration, var(
           --hide-duration,
           var(
             --lr-accordion-item-hide-duration,
             var(--_lr-accordion-item-hide-duration)
           )
-        )
+        ))
         var(
           --easing,
           var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
         ),
       opacity
-        var(
+        var(--_lr-motion-duration, var(
           --hide-duration,
           var(
             --lr-accordion-item-hide-duration,
             var(--_lr-accordion-item-hide-duration)
           )
-        )
+        ))
         var(
           --easing,
           var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
@@ -185,25 +186,25 @@ export const styles = css`
     grid-template-rows: 1fr;
     opacity: 1;
     transition: grid-template-rows
-        var(
+        var(--_lr-motion-duration, var(
           --show-duration,
           var(
             --lr-accordion-item-show-duration,
             var(--_lr-accordion-item-show-duration)
           )
-        )
+        ))
         var(
           --easing,
           var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
         ),
       opacity
-        var(
+        var(--_lr-motion-duration, var(
           --show-duration,
           var(
             --lr-accordion-item-show-duration,
             var(--_lr-accordion-item-show-duration)
           )
-        )
+        ))
         var(
           --easing,
           var(--lr-accordion-item-easing, var(--_lr-accordion-item-easing))
@@ -231,9 +232,13 @@ export const styles = css`
     );
     overflow-wrap: break-word;
   }
+  /* The expanded selectors are listed too: their own transition declarations out-rank the bare
+     parts, and a custom show duration would otherwise still animate an expand. */
   @media (prefers-reduced-motion: reduce) {
     [part~="panel"],
-    [part~="icon"] {
+    [part~="icon"],
+    :host([expanded]) [part~="panel"],
+    :host([expanded]) [part~="icon"] {
       transition: none;
     }
   }

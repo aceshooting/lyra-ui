@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit';
+import { html, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styles } from './menu-label.styles.js';
@@ -18,8 +18,8 @@ import { styles } from './menu-label.styles.js';
  * @customElement lr-menu-label
  * @slot - The heading text.
  * @csspart base - The heading row.
- * @cssprop [--lr-menu-label-color] - Color override.
- * @cssprop [--lr-menu-label-padding] - Padding override.
+ * @cssprop [--lr-menu-label-color=var(--lr-color-text-quiet)] - Text color of the heading row.
+ * @cssprop [--lr-menu-label-padding=var(--lr-space-xs) var(--lr-space-s)] - Padding of the heading row.
  * @cssprop [--lr-menu-label-font-size=var(--lr-font-size-sm)] - Font size of the heading row.
  * @cssprop [--lr-menu-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the heading row.
  * @cssprop [--lr-menu-label-letter-spacing=normal] - Letter spacing of the heading row.
@@ -33,12 +33,20 @@ export class LyraMenuLabel extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** Light-DOM semantic role. Reflected so the default is available to server renderers before
-   * browser connection; authored values remain authoritative. */
+   * browser connection; authored values remain authoritative. Removing the attribute or assigning
+   * `null` restores `'presentation'`, keeping the property and the attribute in step. */
   @property({ reflect: true }) override role: string | null = 'presentation';
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
     super.attributeChangedCallback(name, oldValue, value);
     if (name === 'role' && value === null) this.setAttribute('role', 'presentation');
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // Assigning null removes the attribute through Lit's own reflection, which suppresses the
+    // attribute callback's restore from reaching the property; restore both here instead.
+    if (this.role == null) this.role = 'presentation';
   }
 
   override render(): TemplateResult {

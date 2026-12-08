@@ -1,6 +1,7 @@
 import { resolvedInShadow } from '../../../../test/shadow-style.js';
-import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-reorder-item.js';
+import '../../lr-reorder-list.js';
 import type { LyraReorderItem } from './reorder-item.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 
@@ -352,5 +353,84 @@ describe('<lr-reorder-item> role maintenance', () => {
     await el.updateComplete;
     observer.disconnect();
     expect(el.getAttribute('role')).to.equal('listitem');
+  });
+});
+
+describe('<lr-reorder-item> owner projection and content naming', () => {
+  type MoveControl = HTMLElement & { disabled?: boolean };
+  const moveControl = (item: LyraReorderItem, part: string): MoveControl =>
+    item.shadowRoot!.querySelector(`[part="${part}"]`) as MoveControl;
+  const rowName = (item: LyraReorderItem): string => {
+    const ids = (moveControl(item, 'move-up-button').getAttribute('aria-labelledby') ?? '').split(/\s+/);
+    return (item.shadowRoot!.getElementById(ids[1] ?? '')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  };
+  const invalid = (item: LyraReorderItem): boolean => item.matches(':state(invalid-identity)');
+
+  it('marks missing and duplicate identities in a list and clears the mark once released', async () => {
+    const root = await fixture(html`<div>
+      <lr-reorder-list>
+        <lr-reorder-item value="a">A</lr-reorder-item>
+        <lr-reorder-item value="a">Duplicate</lr-reorder-item>
+        <lr-reorder-item>Missing</lr-reorder-item>
+      </lr-reorder-list>
+      <div id="outside"></div>
+    </div>`);
+    const [valid, duplicate, missing] = Array.from(root.querySelectorAll<LyraReorderItem>('lr-reorder-item'));
+    await waitUntil(() => valid!.atStart, 'the list projected its state');
+    await Promise.all([valid!, duplicate!, missing!].map((item) => item.updateComplete));
+    expect([valid!, duplicate!, missing!].map(invalid)).to.deep.equal([false, true, true]);
+    expect(moveControl(duplicate!, 'move-down-button').disabled).to.equal(true);
+
+    root.querySelector('#outside')!.append(valid!);
+    await waitUntil(() => !invalid(duplicate!), 'the duplicate became the valid owner of its value');
+    await valid!.updateComplete;
+    expect(invalid(valid!), 'a released standalone row has no list identity to violate').to.equal(false);
+    expect(moveControl(valid!, 'move-up-button').disabled).to.equal(false);
+  });
+
+  it('disables a rendered standalone row that joins a list as a duplicate', async () => {
+    const root = await fixture(html`<div>
+      <lr-reorder-list>
+        <lr-reorder-item value="a">A</lr-reorder-item>
+        <lr-reorder-item value="b">B</lr-reorder-item>
+      </lr-reorder-list>
+      <lr-reorder-item id="late" value="a">Late</lr-reorder-item>
+    </div>`);
+    const late = root.querySelector<LyraReorderItem>('#late')!;
+    await late.updateComplete;
+    expect(moveControl(late, 'move-up-button').disabled, 'standalone baseline').to.equal(false);
+    root.querySelector('lr-reorder-list')!.append(late);
+    await nextFrame();
+    await late.updateComplete;
+    expect(invalid(late)).to.equal(true);
+    expect(['move-up-button', 'move-down-button'].map((part) => moveControl(late, part).disabled))
+      .to.deep.equal([true, true]);
+  });
+
+  it('refreshes the row name when slotted content toggles aria-hidden', async () => {
+    const el = await fixture<LyraReorderItem>(html`<lr-reorder-item value="a">Row <span>extra</span></lr-reorder-item>`);
+    expect(rowName(el)).to.equal('Row extra');
+    el.querySelector('span')!.setAttribute('aria-hidden', 'true');
+    await waitUntil(() => rowName(el) === 'Row', 'aria-hidden content left the row name');
+  });
+
+  it('skips content-driven updates while locked and names the current content once unlocked', async () => {
+    const el = await fixture<LyraReorderItem>(html`<lr-reorder-item value="a" locked>Row</lr-reorder-item>`);
+    let requests = 0;
+    const original = el.requestUpdate;
+    el.requestUpdate = function (this: LyraReorderItem, ...args: Parameters<LyraReorderItem['requestUpdate']>) {
+      requests += 1;
+      original.apply(this, args);
+    };
+    try {
+      el.append(' more');
+      await nextFrame();
+      expect(requests, 'a locked row renders no move controls to rename').to.equal(0);
+    } finally {
+      delete (el as { requestUpdate?: unknown }).requestUpdate;
+    }
+    el.locked = false;
+    await el.updateComplete;
+    expect(rowName(el)).to.equal('Row more');
   });
 });

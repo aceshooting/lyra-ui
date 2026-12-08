@@ -11,6 +11,7 @@ import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { rearmDevWarnings } from '../../../../test/expected-dev-warnings.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 beforeEach(() => rearmDevWarnings('lr-flag-peer'));
 
 const TEST_FLAG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"%3E%3C/svg%3E';
@@ -1655,5 +1656,87 @@ describe('compact bulk flag registration', () => {
     el.country = 'fr';
     await waitUntil(() => el.shadowRoot?.querySelector('img')?.getAttribute('src')?.endsWith('/fr.svg') === true);
     expect((await img(el)).getAttribute('src')).to.equal(await flagUrl('fr'));
+  });
+});
+
+describe('settled sources, forced colors and reflected vocabularies', () => {
+  const SIZED_FLAG_SRC = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="4" height="3"%3E%3C/svg%3E';
+
+  it('settles a server-rendered image that finished loading before hydration attached its listeners', async () => {
+    const container = await fixture<HTMLElement>(html`<div><img id="warm" src=${SIZED_FLAG_SRC} alt="" /></div>`);
+    const warm = container.querySelector<HTMLImageElement>('#warm')!;
+    await waitUntil(() => warm.complete, 'the warm-up image never loaded');
+    const el = document.createElement('lr-flag');
+    el.label = 'Flag';
+    el.src = SIZED_FLAG_SRC;
+    // A shadow root present at first connect is what a declarative server render leaves behind.
+    const root = el.attachShadow({ mode: 'open' });
+    let swallowing = true;
+    root.addEventListener('load', (event) => { if (swallowing) event.stopImmediatePropagation(); }, { capture: true });
+    container.append(el);
+    await el.updateComplete;
+    // wait-reason: lets the post-hydration first-render seed run before load events flow again
+    await aTimeout(0);
+    swallowing = false;
+    await waitUntil(() => !el.loading, 'the already-complete image never settled');
+    expect(el.shadowRoot!.querySelector('[part="image"]')!.hasAttribute('hidden')).to.equal(false);
+  });
+
+  it('keeps the image ring and the error text visible in forced colors', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div>
+      <lr-flag id="loaded" src=${SIZED_FLAG_SRC} label="Flag"></lr-flag>
+      <lr-flag id="failed" src="javascript:alert(1)"></lr-flag>
+      <span id="probe" style="color: CanvasText"></span>
+    </div>`);
+    const loaded = wrapper.querySelector<LyraFlag>('#loaded')!;
+    const failed = wrapper.querySelector<LyraFlag>('#failed')!;
+    await waitUntil(() => !loaded.loading, 'the flag never loaded');
+    await setForcedColors('active');
+    try {
+      const canvasText = getComputedStyle(wrapper.querySelector('#probe')!).color;
+      const ring = getComputedStyle(loaded.shadowRoot!.querySelector('.ring')!);
+      expect([ring.borderTopStyle, ring.borderTopColor]).to.deep.equal(['solid', canvasText]);
+      expect(getComputedStyle(failed.shadowRoot!.querySelector('[part="error"]')!).color).to.equal(canvasText);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('repairs an invalid shape or fidelity attribute written over the reflected default', async () => {
+    const el = await fixture<LyraFlag>(html`<lr-flag src=${SIZED_FLAG_SRC} label="Flag"></lr-flag>`);
+    el.setAttribute('shape', 'bogus');
+    el.setAttribute('fidelity', 'bogus');
+    await el.updateComplete;
+    expect([el.shape, el.getAttribute('shape'), el.fidelity, el.getAttribute('fidelity')])
+      .to.deep.equal(['rect', 'rect', 'standard', 'standard']);
+  });
+
+  it('treats a whitespace-only src as absent when the code cannot resolve', async () => {
+    const el = await fixture<LyraFlag>(html`<lr-flag src="   " country="SUN" fallback=${SIZED_FLAG_SRC}></lr-flag>`);
+    await el.updateComplete;
+    expect(el.hasAttribute('data-unresolved')).to.equal(true);
+    const image = el.shadowRoot!.querySelector<HTMLImageElement>('[part="fallback-image"]');
+    expect(image === null).to.equal(false);
+    expect([image!.getAttribute('loading'), image!.getAttribute('decoding')]).to.deep.equal(['lazy', 'async']);
+  });
+
+  it('fails closed when a resolver rejects with a value that cannot be stringified', async () => {
+    setFlagUrlResolver(async () => { throw Symbol('unprintable'); });
+    let caught: unknown;
+    const onUnhandled = (event: PromiseRejectionEvent): void => { caught = event.reason; };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    reopenResolveFailureWarning();
+    try {
+      const { result: el } = await captureConsoleWarnings(async () => {
+        const flag = await fixture<LyraFlag>(html`<lr-flag country="fr"></lr-flag>`);
+        await waitUntil(() => flag.hasAttribute('data-error'), 'the rejected resolution never failed closed');
+        return flag;
+      });
+      expect(el.loading).to.equal(false);
+      expect(caught === undefined).to.equal(true);
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
+      setFlagUrlResolver(registerLyraFlagPeer());
+    }
   });
 });

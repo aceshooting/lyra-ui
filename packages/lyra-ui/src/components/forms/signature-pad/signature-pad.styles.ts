@@ -2,8 +2,8 @@ import { outlinedActionStyles } from '../../../internal/icon-action.styles.js';
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlLabelDisplay } from '../../../internal/form-control.styles.js';
+import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
+import { formControlRequiredMarker } from '../../../internal/form-control.styles.js';
 
 export const styles = css`
   ${formControlAppearance}
@@ -12,10 +12,7 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  [part='form-control-label'] {
-    ${formControlLabelTypography()}
-    margin-block-end: var(--lr-form-control-label-gap, var(--lr-space-xs));
-  }
+  ${formControlChrome}
   ${formControlRequiredMarker}
 
   [part='base'] {
@@ -42,8 +39,7 @@ export const styles = css`
   :host(:where(:not([readonly]))) [part='surface']:where([tabindex]):hover {
     border-color: var(--lr-signature-pad-hover-border-color, var(--lr-color-text-quiet));
   }
-  [part='surface']:focus-visible,
-  [part='clear-button']:focus-visible {
+  [part='surface']:focus-visible {
     ${focusRing}
   }
   :host(:state(user-invalid)) [part='surface'] {
@@ -94,11 +90,5 @@ export const styles = css`
     activeBackground: `var(--lr-signature-pad-clear-active-bg, ${activeFill('var(--lr-signature-pad-clear-hover-bg, var(--lr-color-surface))').cssText})`,
   })}
 
-  [part='hint'],
-  [part='error'] {
-    margin-block-start: var(--lr-space-xs);
-  }
-  ${formControlSupportingTone}
-  ${formControlLabelDisplay}
   ${formControlLabelPlacement}
 `;

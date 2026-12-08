@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { settlePointer } from '../../../../test/wtr-mouse.js';
@@ -6,6 +6,7 @@ import '../../lr-carousel.js';
 import '../../lr-carousel-item.js';
 import '../../lr-input.js';
 import type { LyraCarousel } from '../../lr-carousel.js';
+import { appendLoopClones, loopCloneFor } from './carousel-loop.js';
 
 it('leaves modified viewport navigation keys to the browser or app', async () => {
   const el = await fixture<LyraCarousel>(html`
@@ -106,4 +107,154 @@ describe('descendant keyboard ownership', () => {
       expect(document.activeElement === editor).to.equal(true);
     });
   }
+});
+
+describe('carousel slide reconciliation and scrolling', () => {
+  const viewportOf = (el: LyraCarousel): HTMLElement =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part~="scroll-container"]')!;
+  const offsetOf = (el: LyraCarousel, slide: Element): number =>
+    slide.getBoundingClientRect().left - viewportOf(el).getBoundingClientRect().left;
+  const scrollEnd = (el: LyraCarousel): void => {
+    viewportOf(el).dispatchEvent(new Event('scrollend'));
+  };
+
+  it('declines loop snapshots of slides that carry a slot and matches only clone roots', () => {
+    const slide = (markup: string): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: markup });
+    const before = document.createElement('span');
+    const after = document.createElement('span');
+    // A copied slot would join the carousel's shadow tree and claim its light-DOM content.
+    appendLoopClones(before, after, [
+      slide('One <span data-carousel-index="1">nested</span>'),
+      slide('Two'),
+      slide('Three <slot name="caption"></slot>'),
+    ], 1);
+    expect([before.childElementCount, after.childElementCount]).to.deep.equal([0, 1]);
+    expect(loopCloneFor(after, 0) === after.firstElementChild).to.equal(true);
+    expect(loopCloneFor(after, 1) === undefined).to.equal(true);
+  });
+
+  it('releases a scroll target the finished scroll could not reach', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel style="inline-size: 300px"><div>A</div><div>B</div><div>C</div></lr-carousel>`);
+    const slides = [...el.children];
+    el.goToSlide(2, 'instant');
+    await el.updateComplete;
+    const viewport = viewportOf(el);
+    viewport.scrollBy({ left: offsetOf(el, slides[0]!), behavior: 'instant' });
+    scrollEnd(el);
+    viewport.scrollBy({ left: offsetOf(el, slides[1]!), behavior: 'instant' });
+    scrollEnd(el);
+    await waitUntil(() => el.currentSlide === 1, 'a later settled scroll was never adopted');
+  });
+
+  it('aligns to a slide a change listener requests while a scrolled slide is adopted', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel style="inline-size: 300px"><div>A</div><div>B</div><div>C</div></lr-carousel>`);
+    const slides = [...el.children];
+    el.addEventListener('lr-slide-change', () => el.goToSlide(2, 'instant'), { once: true });
+    viewportOf(el).scrollBy({ left: offsetOf(el, slides[1]!), behavior: 'instant' });
+    scrollEnd(el);
+    await el.updateComplete;
+    await waitUntil(() => Math.abs(offsetOf(el, slides[2]!)) < 2, 'the requested slide was never aligned');
+    expect(el.currentSlide).to.equal(2);
+  });
+
+  it('announces a new active slide after removal or insertion, once its state is applied', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel style="inline-size: 300px"><div>A</div><div>B</div><div>C</div></lr-carousel>`);
+    el.goToSlide(1, 'instant');
+    await el.updateComplete;
+    const events: { index: number; text: string | null; inert: boolean; slides: number }[] = [];
+    el.addEventListener('lr-slide-change', (event) => {
+      const { index, slide } = (event as CustomEvent<{ index: number; slide: HTMLElement }>).detail;
+      events.push({ index, text: slide.textContent, inert: slide.inert, slides: el.slides });
+    });
+    el.children[1]!.remove();
+    await waitUntil(() => events.length > 0, 'removing the active slide changed it silently');
+    expect(events).to.deep.equal([{ index: 1, text: 'C', inert: false, slides: 2 }]);
+    el.prepend(Object.assign(document.createElement('div'), { textContent: 'Z' }));
+    await waitUntil(() => events.length > 1, 'an insertion before the active slide moved it silently');
+    expect(events[1]).to.deep.equal({ index: 2, text: 'C', inert: false, slides: 3 });
+    expect(el.currentSlide).to.equal(2);
+  });
+
+  it('applies hidden-slide state before announcing the replacement slide', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel style="inline-size: 300px"><div>A</div><div>B</div><div>C</div></lr-carousel>`);
+    el.goToSlide(1, 'instant');
+    await el.updateComplete;
+    let observed: unknown[] = [];
+    el.addEventListener('lr-slide-change', (event) => {
+      const { index, slide } = (event as CustomEvent<{ index: number; slide: HTMLElement }>).detail;
+      observed = [index, slide.textContent, slide.inert, el.slides];
+    }, { once: true });
+    const changed = oneEvent(el, 'lr-slide-change');
+    (el.children[1] as HTMLElement).hidden = true;
+    await changed;
+    expect(observed).to.deep.equal([1, 'C', false, 2]);
+  });
+
+  it('drags at the layout scale of a transformed ancestor', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div style="transform: scale(0.5); transform-origin: 0 0">
+      <lr-carousel mouse-dragging style="inline-size: 320px"><div>One</div><div>Two</div><div>Three</div></lr-carousel>
+    </div>`);
+    const el = wrapper.querySelector<LyraCarousel>('lr-carousel')!;
+    await el.updateComplete;
+    const viewport = viewportOf(el);
+    const targets: number[] = [];
+    viewport.scrollTo = ((options: ScrollToOptions) => { targets.push(options.left ?? NaN); }) as typeof viewport.scrollTo;
+    const pointer = (type: string, clientX: number): void => {
+      viewport.dispatchEvent(new PointerEvent(type, { pointerId: 31, pointerType: 'mouse', isPrimary: true, button: 0, clientX, bubbles: true }));
+    };
+    try {
+      pointer('pointerdown', 200);
+      pointer('pointermove', 150);
+      expect(targets).to.deep.equal([100]);
+    } finally {
+      pointer('pointerup', 150);
+      Reflect.deleteProperty(viewport, 'scrollTo');
+    }
+  });
+
+  it('falls back to the localized region name for a whitespace-only host aria-label', async () => {
+    const plain = await fixture<LyraCarousel>(html`<lr-carousel><div>One</div></lr-carousel>`);
+    const el = await fixture<LyraCarousel>(html`<lr-carousel aria-label="   "><div>One</div></lr-carousel>`);
+    const region = (carousel: LyraCarousel): string | null =>
+      carousel.shadowRoot!.querySelector('[part~="carousel"]')!.getAttribute('aria-label');
+    expect(region(el)).to.equal(region(plain));
+    expect(region(el)?.trim()).to.not.equal('');
+  });
+
+  it('leaves presses on disclosure summaries and media controls to those controls', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel mouse-dragging style="inline-size: 320px">
+      <div><details><summary>More</summary>Body</details><audio controls aria-label="Clip"></audio></div><div>Two</div>
+    </lr-carousel>`);
+    const viewport = viewportOf(el);
+    for (const target of [el.querySelector('summary')!, el.querySelector('audio')!]) {
+      target.dispatchEvent(new PointerEvent('pointerdown', {
+        pointerId: 41, pointerType: 'mouse', isPrimary: true, button: 0, clientX: 100, bubbles: true, composed: true,
+      }));
+      expect(viewport.hasAttribute('data-dragging'), target.localName).to.equal(false);
+      viewport.dispatchEvent(new PointerEvent('pointerup', { pointerId: 41, pointerType: 'mouse', bubbles: true }));
+    }
+  });
+
+  it('pads the autoplay pill from the spacing scale', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel autoplay autoplay-interval="60000"
+      style="inline-size: 300px; --lr-space-s: 11px"><div>One</div><div>Two</div></lr-carousel>`);
+    const style = getComputedStyle(el.shadowRoot!.querySelector<HTMLElement>('[part~="autoplay-button"]')!);
+    expect([style.paddingInlineStart, style.paddingInlineEnd, style.paddingBlockStart]).to.deep.equal(['11px', '11px', '0px']);
+  });
+
+  it('re-renders without rewriting unchanged slide attributes', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel>
+      <lr-carousel-item>One</lr-carousel-item><lr-carousel-item>Two</lr-carousel-item><div>Three</div>
+    </lr-carousel>`);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    const records: string[] = [];
+    const observer = new MutationObserver((list) => records.push(...list.map((record) => record.attributeName ?? record.type)));
+    for (const slide of el.children) observer.observe(slide, { attributes: true });
+    el.requestUpdate();
+    await el.updateComplete;
+    records.push(...observer.takeRecords().map((record) => record.attributeName ?? record.type));
+    observer.disconnect();
+    expect(records).to.deep.equal([]);
+  });
 });

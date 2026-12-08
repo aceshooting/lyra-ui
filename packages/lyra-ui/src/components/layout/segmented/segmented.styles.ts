@@ -1,5 +1,5 @@
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, disabledControl, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingInsetOffset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { formControlTextWrap } from '../../../internal/form-control.styles.js';
@@ -68,9 +68,10 @@ export const styles = css`
     padding: var(--lr-segmented-track-padding, var(--lr-size-0-125rem));
     gap: var(--lr-segmented-track-gap, var(--lr-size-0-125rem));
   }
+  /* The override raises the 24px target floor; a smaller value cannot lower it. */
   [part="segment"] {
-    min-inline-size: var(--lr-segmented-segment-min-size, var(--lr-size-24px));
-    min-block-size: var(--lr-segmented-segment-min-size, var(--lr-size-24px));
+    min-inline-size: max(var(--lr-size-24px), var(--lr-segmented-segment-min-size, var(--lr-size-24px)));
+    min-block-size: max(var(--lr-size-24px), var(--lr-segmented-segment-min-size, var(--lr-size-24px)));
     border: none;
     border-radius: var(
       --lr-segmented-segment-radius,
@@ -86,7 +87,7 @@ export const styles = css`
     );
     cursor: pointer;
     /* Shared transition tokens flatten under prefers-reduced-motion. */
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="segment-icon"] {
     display: inline-flex;

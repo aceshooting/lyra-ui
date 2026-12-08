@@ -2,6 +2,8 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { LitElement, type TemplateResult } from 'lit';
 import { state } from 'lit/decorators.js';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-dashboard-grid.js';
 import type { LyraDashboardGrid } from '../../lr-dashboard-grid.js';
 import type { LyraDashboardCell } from './layout.js';
@@ -233,4 +235,125 @@ it('keeps slotted corner buttons outside the resize grip in both directions', as
       await resetMouse();
     }
   }
+});
+
+describe('dashboard-grid focus, gesture and naming hardening', () => {
+  const trio: LyraDashboardCell[] = [
+    { cellId: 'a', x: 0, y: 0, w: 2, h: 1, label: 'Alpha' },
+    { cellId: 'b', x: 2, y: 0, w: 2, h: 1, label: 'Bravo' },
+    { cellId: 'c', x: 4, y: 0, w: 2, h: 1, label: 'Charlie' },
+  ];
+  const mountTrio = (attributes: { draggable?: boolean; resizable?: boolean } = {}) => fixture<LyraDashboardGrid>(html`
+    <lr-dashboard-grid style="inline-size: 720px" .layout=${trio}
+      .cellsDraggable=${attributes.draggable ?? false} .cellsResizable=${attributes.resizable ?? false}>
+      <div cell-id="a">Alpha</div><div cell-id="b">Bravo</div><div cell-id="c">Charlie</div>
+    </lr-dashboard-grid>`);
+  const cellsOf = (grid: LyraDashboardGrid): HTMLElement[] =>
+    [...grid.shadowRoot!.querySelectorAll<HTMLElement>('[part="cell"]')];
+  const press = (target: HTMLElement, key: string): void => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+  };
+  const pointer = (target: EventTarget, type: string, pointerId: number, init: PointerEventInit = {}): void => {
+    target.dispatchEvent(new PointerEvent(type, {
+      pointerId, isPrimary: true, button: 0, bubbles: true, composed: true, cancelable: true, ...init,
+    }));
+  };
+  const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  it('leaves focus where the user moved it before a roving move settles', async () => {
+    const grid = await mountTrio();
+    const outside = document.createElement('button');
+    outside.textContent = 'Outside';
+    grid.after(outside);
+    try {
+      const cells = cellsOf(grid);
+      await focusByKeyboard(cells[0]!);
+      press(cells[0]!, 'ArrowRight');
+      outside.focus();
+      await grid.updateComplete;
+      await frame();
+      expect(document.activeElement === outside, 'focus stays outside the grid').to.equal(true);
+
+      await focusByKeyboard(cells[0]!);
+      press(cells[0]!, 'End');
+      cells[1]!.focus();
+      await grid.updateComplete;
+      await frame();
+      expect(grid.shadowRoot!.activeElement?.getAttribute('data-cell-id'), 'a later cell focus wins').to.equal('b');
+      expect(cells.map((cell) => cell.tabIndex)).to.deep.equal([-1, 0, -1]);
+    } finally {
+      outside.remove();
+    }
+  });
+
+  it('does not start a drag while a resize is under way, or a resize while a drag is', async () => {
+    const grid = await mountTrio({ draggable: true, resizable: true });
+    const [a, b] = cellsOf(grid);
+    const handleOf = (cell: HTMLElement): HTMLElement => cell.querySelector<HTMLElement>('[part="resize-handle"]')!;
+    try {
+      pointer(handleOf(a!), 'pointerdown', 31, { pointerType: 'mouse' });
+      expect(a!.hasAttribute('data-resizing')).to.equal(true);
+      pointer(b!, 'pointerdown', 32, { pointerType: 'touch' });
+      expect(b!.hasAttribute('data-dragging'), 'a touch drag during a mouse resize').to.equal(false);
+      pointer(window, 'pointercancel', 31);
+      pointer(window, 'pointercancel', 32);
+      expect(a!.hasAttribute('data-resizing')).to.equal(false);
+
+      pointer(b!, 'pointerdown', 33, { pointerType: 'touch' });
+      expect(b!.hasAttribute('data-dragging')).to.equal(true);
+      pointer(handleOf(a!), 'pointerdown', 34, { pointerType: 'mouse' });
+      expect(a!.hasAttribute('data-resizing'), 'a mouse resize during a touch drag').to.equal(false);
+    } finally {
+      for (const id of [31, 32, 33, 34]) pointer(window, 'pointercancel', id);
+    }
+  });
+
+  it('names a whitespace-only aria-label grid with the localized default', async () => {
+    const grid = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid aria-label="   " .layout=${trio}>
+      <div cell-id="a">Alpha</div><div cell-id="b">Bravo</div><div cell-id="c">Charlie</div>
+    </lr-dashboard-grid>`);
+    const empty = await fixture<LyraDashboardGrid>(html`<lr-dashboard-grid aria-label=" "></lr-dashboard-grid>`);
+    const label = (el: LyraDashboardGrid): string | null | undefined =>
+      el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label');
+    expect([label(grid), label(empty)]).to.deep.equal(['Dashboard grid', 'Dashboard grid']);
+    grid.setAttribute('aria-label', '');
+    await grid.updateComplete;
+    expect(label(grid), 'an explicit empty name stays an opt-out').to.equal('');
+  });
+
+  it('keeps colliding-focus and resize-handle feedback distinguishable in forced colors', async () => {
+    const grid = await mountTrio({ draggable: true, resizable: true });
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const probe = document.createElement('div');
+      probe.style.outline = '1px solid Highlight';
+      probe.style.backgroundColor = 'Highlight';
+      document.body.append(probe);
+      const highlight = getComputedStyle(probe).outlineColor;
+      const highlightFill = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      const [a, b] = cellsOf(grid);
+      await focusByKeyboard(a!);
+      const start = a!.getBoundingClientRect();
+      const pitch = (b!.getBoundingClientRect().left - start.left) / 2;
+      pointer(a!, 'pointerdown', 41, { pointerType: 'mouse', clientX: start.left + 8, clientY: start.top + 8 });
+      pointer(window, 'pointermove', 41, { pointerType: 'mouse', clientX: start.left + 8 + pitch, clientY: start.top + 8 });
+      await waitUntil(() => a!.hasAttribute('data-collision'), 'the drag preview collides');
+      const focused = getComputedStyle(a!);
+      expect([focused.outlineStyle, focused.outlineColor]).to.deep.equal(['dashed', highlight]);
+      pointer(window, 'pointercancel', 41);
+      const handle = a!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+      await hoverUntilMatched(handle, 'The resize handle receives the pointer');
+      await waitUntil(() => getComputedStyle(handle).backgroundColor === highlightFill, 'the hovered handle takes a system fill');
+    } finally {
+      pointer(window, 'pointercancel', 41);
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

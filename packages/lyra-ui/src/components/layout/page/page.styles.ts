@@ -37,14 +37,16 @@ export const styles = css`
   :host([auto-sticky-offsets]) [part~="page"] {
     --_lr-page-sticky-viewport: 100dvb;
   }
+  /* A zero length, never a percentage: the offsets feed the sticky menu and aside max-block-size,
+     where a percentage against the indefinite body height would disable it entirely. */
   :host([auto-sticky-offsets][disable-sticky~="banner"]) [part~="page"] {
-    --_lr-page-banner-offset: 0%;
+    --_lr-page-banner-offset: calc(0 * var(--lr-size-1px));
   }
   :host([auto-sticky-offsets][disable-sticky~="header"]) [part~="page"] {
-    --_lr-page-header-offset: 0%;
+    --_lr-page-header-offset: calc(0 * var(--lr-size-1px));
   }
   :host([auto-sticky-offsets][disable-sticky~="subheader"]) [part~="page"] {
-    --_lr-page-subheader-offset: 0%;
+    --_lr-page-subheader-offset: calc(0 * var(--lr-size-1px));
   }
 
   [part~="skip-to-content"] {
@@ -176,7 +178,7 @@ export const styles = css`
     display: none;
   }
   [part~="navigation-toggle"]:where(:hover),
-  ::slotted([slot="navigation-toggle"]:hover) {
+  ::slotted([slot="navigation-toggle"]:hover:not(:disabled):not([aria-disabled="true"])) {
     background: var(
       --lr-page-navigation-toggle-hover-bg,
       var(--lr-color-brand-quiet)
@@ -184,7 +186,7 @@ export const styles = css`
     color: var(--lr-page-navigation-toggle-hover-color, var(--lr-color-brand));
   }
   [part~="navigation-toggle"]:where(:active),
-  ::slotted([slot="navigation-toggle"]:active) {
+  ::slotted([slot="navigation-toggle"]:active:not(:disabled):not([aria-disabled="true"])) {
     background: var(
       --lr-page-navigation-toggle-active-bg,
       ${activeFill('var(--lr-color-brand-quiet)')}
@@ -335,14 +337,15 @@ export const styles = css`
     overflow-x: clip;
     transition: transform var(--lr-transition-base);
   }
-  :host([view="mobile"][navigation-placement="start"]) [part~="drawer"] {
+  /* Start is also the edge while navigation-placement is absent or unsupported. */
+  :host([view="mobile"]:not([navigation-placement="end"])) [part~="drawer"] {
     inset-inline-start: 0;
   }
   :host([view="mobile"][navigation-placement="end"]) [part~="drawer"] {
     inset-inline-end: 0;
   }
   :host(
-      [view="mobile"]:not([nav-open])[navigation-placement="start"]:not(
+      [view="mobile"]:not([nav-open]):not([navigation-placement="end"]):not(
           :dir(rtl)
         )
     )
@@ -355,7 +358,7 @@ export const styles = css`
       [view="mobile"]:not([nav-open])[navigation-placement="end"]:not(:dir(rtl))
     )
     [part~="drawer"],
-  :host([view="mobile"]:not([nav-open])[navigation-placement="start"]:dir(rtl))
+  :host([view="mobile"]:not([nav-open]):not([navigation-placement="end"]):dir(rtl))
     [part~="drawer"] {
     transform: translateX(100%);
   }
@@ -365,6 +368,14 @@ export const styles = css`
   :host([view="mobile"]) [part~="navigation"] {
     flex: 1 1 auto;
     min-block-size: 0;
+  }
+
+  /* Forced colors drop the drawer shadow and flatten its fill and the backdrop to Canvas, so a
+     system-colour edge keeps the open drawer distinguishable from the page behind it. */
+  @media (forced-colors: active) {
+    :host([view="mobile"]) [part~="drawer"] {
+      border-inline: var(--lr-border-width-thin) solid CanvasText;
+    }
   }
 
   ::slotted(*) {

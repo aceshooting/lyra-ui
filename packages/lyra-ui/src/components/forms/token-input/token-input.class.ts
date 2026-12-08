@@ -5,7 +5,6 @@ import { AutocorrectState, installNativeInputModeAliases, installNativeSelection
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { FormControlController, reflectFormName } from '../../../internal/form-control-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -271,8 +270,10 @@ const stringArrayConverter = {
  * @cssprop --lr-token-input-token-padding - Per-token chip padding, scaled by `size`.
  * @cssprop [--lr-token-input-gap=var(--lr-space-xs)] - Gap between form/row children.
  * @cssprop [--lr-token-input-token-gap=var(--lr-space-2xs)] - Gap inside token chips.
- * @cssprop [--lr-token-input-radius=var(--lr-radius)] - Row/token corner radius. `pill` changes its
- *   private default to `--lr-radius-pill`; an inherited or direct public value still wins.
+ * @cssprop [--lr-token-input-radius=var(--lr-form-control-radius)] - Corner radius of the token row,
+ *   its clear button and the editable token labels; chips use `--lr-token-input-token-radius`.
+ *   `pill` changes its private default to `--lr-radius-pill`; an inherited or direct public value
+ *   still wins.
  * @cssprop [--lr-token-input-token-bg=var(--lr-color-brand-quiet)] - Token chip background.
  * @cssprop [--lr-token-input-token-color=var(--lr-color-text)] - Token chip text color.
  * @cssprop [--lr-token-input-token-radius=var(--lr-radius)] - Token chip corner radius, matching the
@@ -325,7 +326,6 @@ const stringArrayConverter = {
  *   alone.
  * @cssstate user-invalid - `invalid`, but only after that same interaction — a required control
  *   nobody has touched yet is invalid without being styled as an error.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -477,11 +477,14 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     const old = this._delimiter;
     if (next === old) return;
     this._delimiter = next;
+    this.delimiterKeys = delimiterSet(next);
     if (this.pendingDefaultText !== undefined) this.defaultValue = this.pendingDefaultText;
     if (this.pendingValueText !== undefined) this.value = this.pendingValueText;
     this.requestUpdate('delimiter', old);
   }
   private _delimiter: string | null = ',';
+  /** The draft input's delimiter commit keys, rebuilt only when `delimiter` changes. */
+  private delimiterKeys = delimiterSet(this._delimiter);
   private pendingDefaultText: string | undefined;
   private pendingValueText: string | undefined;
   /** Maximum number of tokens. Once reached, typed or pasted text cannot be committed (the draft
@@ -519,17 +522,18 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (this.inputEl) this.inputEl.value = text;
   }
   private authoredTokenLimit: number | null = null;
-  /** Maximum mounted tokens. Counts truncate at zero or greater. Explicit zero mounts every token.
-   * An omitted or non-finite limit uses the default window of 200.
+  /** Maximum mounted tokens. Fractional counts truncate to a whole number. Explicit zero mounts
+   * every token. An omitted, negative or non-finite limit uses the default window of 200.
    * @default 200
    */
   @property({ attribute: 'max-tokens-visible', converter: blankNumberConverter(null) })
   get maxTokensVisible(): number { return this.authoredTokenLimit ?? IMPLICIT_TOKEN_LIMIT; }
   set maxTokensVisible(next: number | null) {
-    const authored = Number.isFinite(next) ? next : null;
+    const authored = typeof next === 'number' && Number.isFinite(next) && next >= 0 ? Math.max(0, Math.trunc(next)) : null;
     if (this.authoredTokenLimit === authored) return;
+    const previous = this.maxTokensVisible;
     this.authoredTokenLimit = authored;
-    this.requestUpdate();
+    this.requestUpdate('maxTokensVisible', previous);
   }
 
   private tokenIndices = new WeakMap<Element, number>();
@@ -539,6 +543,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
   private tokenEntriesFor?: readonly string[];
   private tokenEntries: Array<{ token: string; index: number; key: string }> = [];
   private renderedTokenValues: readonly string[] = [];
+  /** First index of the mounted window. It holds while the focus or edit anchor stays inside the
+   *  window, so a token in the overlap of the clamped last window does not snap back to its page. */
+  private windowStart = 0;
   private get visibleTokenEntries() {
     if (this.tokenEntriesFor !== this.value) {
       this.tokenEntriesFor = this.value;
@@ -552,8 +559,10 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     const limit = finiteCount(this.maxTokensVisible);
     if (!limit || this.tokenEntries.length <= limit) return this.tokenEntries;
     const anchor = this.editingIndex >= 0 ? this.editingIndex : this.activeTokenIndex;
-    const pageStart = Math.floor(anchor / limit) * limit;
-    const start = Math.min(pageStart, this.tokenEntries.length - limit);
+    const lastStart = this.tokenEntries.length - limit;
+    let start = Math.min(this.windowStart, lastStart);
+    if (anchor < start || anchor >= start + limit) start = Math.min(Math.floor(anchor / limit) * limit, lastStart);
+    this.windowStart = start;
     return this.tokenEntries.slice(start, start + limit);
   }
 
@@ -571,9 +580,15 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     }
     const limit = finiteCount(this.maxTokensVisible);
     if (!limit) return;
-    const index = (Math.floor(this.activeTokenIndex / limit) + direction) * limit;
+    // Pages start at whole multiples of the limit. From a window that straddles a page boundary
+    // (the clamped last window, or one kept through a value change), each direction moves to the
+    // nearest page start beyond the window's first token.
+    const start = this.visibleTokenEntries[0]?.index ?? 0;
+    const index = (direction > 0 ? Math.floor(start / limit) + 1 : Math.ceil(start / limit) - 1) * limit;
     if (index < 0 || index >= this.value.length) return;
     this.rovingIndex = index;
+    this.windowStart = index;
+    this.requestUpdate();
     if (editing) {
       this.tokenFocusRepairPending = undefined;
       button.focus();
@@ -824,9 +839,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     this.requestUpdate();
   }
   /**
-   * The anchor stays the main text input even while an inline token editor is open: the only
-   * constraint this control can fail is `valueMissing`, which requires an empty token list — and an
-   * empty list has no token to edit, so the two states are mutually exclusive.
+   * The anchor stays the main text input even while an inline token editor is open: every
+   * constraint (`required`, `min-tags`, `max-tags` and a custom error) describes the whole list,
+   * and the draft input is the one surface that is always rendered and focusable while enabled.
    * @internal
    */
   [VALIDITY_ANCHOR](): HTMLElement | null {
@@ -961,9 +976,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       missing
         ? () => this.localize('tokenInputRequired')
         : under
-          ? () => this.localize('tokenInputTooFew', undefined, { count: this.formatLocaleNumber(min!) })
+          ? () => this.localize('tokenInputTooFew', undefined, { count: this.formatLocaleNumber(min!), pluralCount: min! })
           : over
-            ? () => this.localize('tokenInputTooMany', undefined, { count: this.formatLocaleNumber(max!) })
+            ? () => this.localize('tokenInputTooMany', undefined, { count: this.formatLocaleNumber(max!), pluralCount: max! })
             : ''
     );
     setCustomState(this.internals, 'blank', count === 0);
@@ -983,6 +998,11 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       hasInteracted: this.touched,
       barred,
     });
+    // The value array is frozen and replaced on every change, so identity tells an unchanged
+    // submission apart without rebuilding its FormData on each blur or validity refresh.
+    if (this.submittedName === this.name && this.submittedValue === this.value) return;
+    this.submittedName = this.name;
+    this.submittedValue = this.value;
     const data = new FormData();
     if (this.name) this.value.forEach((token) => data.append(this.name, token));
     this.internals.setFormValue(
@@ -990,10 +1010,12 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       createStringArrayFormDataState(this.name, this.value)
     );
   }
+  private submittedName?: string;
+  private submittedValue?: readonly string[];
   private updateValue(next: readonly string[]): void {
     const previousValue = Object.freeze([...this.value]);
+    // The setter re-runs syncValidity() for any changed list.
     this.value = next;
-    this.syncValidity();
     // One frozen snapshot for the gesture, so a listener rewriting `value` between the native and
     // library events cannot make this commit's `lr-input` and `lr-change` disagree.
     const detail: Readonly<{ value: readonly string[]; previousValue: readonly string[] }> =
@@ -1060,9 +1082,10 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
 
   /** Removes every token the `lr-token-remove-request` listeners do not protect. */
   private clearTokens(): void {
-    const input = this.inputEl;
-    if (isLiveDisabled(this) || this.readonly || !this.value.length) {
-      input?.focus();
+    // A field disabled in this task keeps its still-rendered draft input, which must not take focus.
+    if (isLiveDisabled(this)) return;
+    if (this.readonly || !this.value.length) {
+      this.inputEl?.focus();
       return;
     }
     const retainsFocus = captureFocusContinuity(this);
@@ -1079,7 +1102,8 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       this.updateValue(kept);
       this.emit('lr-clear', null);
     }
-    if (retainsFocus()) this.inputEl?.focus();
+    // A fully vetoed clear leaves an open inline editor in place; moving focus would commit it.
+    if (retainsFocus() && this.editingIndex < 0) this.inputEl?.focus();
   }
 
   /** Clears lifecycle-only editing state before focus teardown can turn a blur into a commit. */
@@ -1333,7 +1357,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
     if (isLiveDisabled(this)) return;
     if (
       event.key === 'Enter' ||
-      delimiterSet(this.delimiter).has(event.key)
+      this.delimiterKeys.has(event.key)
     ) {
       if (this.draft.trim()) {
         event.preventDefault();
@@ -1505,7 +1529,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
           : index === this.activeTokenIndex
           ? 0
           : -1}
-        aria-disabled=${String(this.effectiveDisabled)}
+        aria-disabled=${String(this.effectiveDisabled || this.readonly)}
         aria-label=${this.localize('tokenInputEditWithContext', undefined, {
           label: token,
         })}
@@ -1560,7 +1584,7 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
               >`
         )}</span>
         ${overflow > 0 ? html`
-          <span part="token-overflow">${this.localize('selectSelectedOverflow', undefined, { n: getNumberFormat(this.effectiveLocale).format(overflow) })}</span>
+          <span part="token-overflow">${this.localize('selectSelectedOverflow', undefined, { n: this.formatLocaleNumber(overflow) })}</span>
           <button part="previous-page" type="button" ?disabled=${this.effectiveDisabled}
             aria-disabled=${String(this.effectiveDisabled || entries[0]!.index === 0)}
             @pointerdown=${this.onPagePointerDown}

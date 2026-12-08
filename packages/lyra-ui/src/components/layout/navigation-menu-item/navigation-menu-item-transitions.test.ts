@@ -164,3 +164,65 @@ it('releases resizing constraints when a menu disconnects during a panel switch'
   expect(panel(second).style.inlineSize).to.equal('');
   expect(panel(second).getBoundingClientRect().width).to.be.greaterThan(250);
 });
+
+it('sizes a panel switch in layout pixels under an ancestor zoom', async () => {
+  await setReducedMotion('no-preference');
+  const root = await fixture<HTMLElement>(html`<div style="zoom: 2"><lr-navigation-menu style="--lr-navigation-menu-switch-duration:10s">
+    <lr-navigation-menu-item id="small">Small<div slot="panel" style="inline-size:6rem;block-size:3rem">Small content</div></lr-navigation-menu-item>
+    <lr-navigation-menu-item id="large">Large<div slot="panel" style="inline-size:12rem;block-size:6rem">Large content</div></lr-navigation-menu-item>
+  </lr-navigation-menu></div>`);
+  const first = root.querySelector<LyraNavigationMenuItem>('#small')!;
+  const second = root.querySelector<LyraNavigationMenuItem>('#large')!;
+  await click(base(first));
+  await placed(first);
+  const origin = Number.parseFloat(getComputedStyle(panel(first)).inlineSize);
+  const surface = panel(second);
+  const written: number[] = [];
+  const observer = new MutationObserver(() => {
+    if (surface.style.inlineSize) written.push(Number.parseFloat(surface.style.inlineSize));
+  });
+  observer.observe(surface, { attributes: true, attributeFilter: ['style'] });
+  try {
+    await click(base(second));
+    await waitUntil(() => surface.hasAttribute('data-morphing'), 'the switch never started a size morph');
+    await nextFrame();
+    await nextFrame();
+  } finally {
+    observer.disconnect();
+  }
+  surface.dispatchEvent(new TransitionEvent('transitionend', { propertyName: 'inline-size' }));
+  expect(surface.hasAttribute('data-morphing')).to.equal(false);
+  expect(written.length, 'the morph wrote its start and target sizes').to.be.greaterThan(1);
+  expect(written[0], 'the morph starts from the previous panel size').to.be.closeTo(origin, 1);
+  expect(written.at(-1), 'the morph targets the natural size').to.be.closeTo(
+    Number.parseFloat(getComputedStyle(surface).inlineSize),
+    1,
+  );
+});
+
+it('switches panels without a size lock when the switch duration is zero', async () => {
+  await setReducedMotion('no-preference');
+  const menu = await fixture<HTMLElement>(html`<lr-navigation-menu style="--lr-navigation-menu-switch-duration:0s">
+    <lr-navigation-menu-item id="small">Small<div slot="panel" style="inline-size:10rem;block-size:4rem">Small content</div></lr-navigation-menu-item>
+    <lr-navigation-menu-item id="large">Large<div slot="panel" style="inline-size:20rem;block-size:8rem">Large content</div></lr-navigation-menu-item>
+  </lr-navigation-menu>`);
+  const first = menu.querySelector<LyraNavigationMenuItem>('#small')!;
+  const second = menu.querySelector<LyraNavigationMenuItem>('#large')!;
+  await click(base(first));
+  await placed(first);
+  let locked = false;
+  const observer = new MutationObserver(() => {
+    if (panel(second).hasAttribute('data-morphing')) locked = true;
+  });
+  observer.observe(panel(second), { attributes: true, attributeFilter: ['data-morphing'] });
+  try {
+    await click(base(second));
+    await placed(second);
+    await nextFrame();
+  } finally {
+    observer.disconnect();
+  }
+  expect(second.open).to.equal(true);
+  expect(locked, 'a zero-duration switch locked the panel size').to.equal(false);
+  expect(panel(second).style.inlineSize).to.equal('');
+});

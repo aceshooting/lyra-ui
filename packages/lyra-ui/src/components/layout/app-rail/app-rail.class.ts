@@ -21,13 +21,13 @@ import {
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { hasSlotContent } from '../../../internal/slot-content.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { activateOverlay, collectFocusableElements, composedContains, deepActiveElement, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { lengthOrNumberConverter, optionalLiteralSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { cancelDeferredFocusReturn, type DeferredFocusReturnPass } from '../../../internal/deferred-focus-return.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { focusFirstAvailable } from '../../../internal/focus-navigation.js';
-import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { focusFirstAvailable, repairComposedFocus } from '../../../internal/focus-navigation.js';
+import { isElementNode, isHtmlElement } from '../../../internal/dom-guards.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 export type { LyraFrame } from '../../../internal/variants.js';
 import { detectPlatform } from '../../../internal/platform.js';
@@ -241,7 +241,8 @@ export interface LyraAppRailEventMap {
  * @csspart nav - The wrapper around the default (nav items) slot.
  * @csspart footer - The wrapper around the `footer` slot.
  * @csspart toggle - The mobile hamburger/close toggle button, named by the constant
- *   `toggleNavigation` string while `aria-expanded` carries the state. Hidden via
+ *   `toggleNavigation` string while `aria-expanded` carries the state; with `content-only` it is
+ *   named `expand` while closed and `collapse` while open. Hidden via
  *   CSS outside `'mobile'` mode, or -- while it is not also serving as the panel's only in-panel
  *   dismiss control (see below) -- entirely via `withoutToggle`; it inherits the rail's typography
  *   and its glyph scales at 1em. Reparented to be the first child of `[part="panel"]` for exactly
@@ -258,7 +259,8 @@ export interface LyraAppRailEventMap {
  * @csspart backdrop - The mobile overlay's scrim. Visible while open.
  * @csspart collapse-toggle - The opt-in desktop collapse control, rendered inside
  *   `[part="header"]` only while `collapsible` is set and `mode` is not `'mobile'`. Carries the
- *   constant localized name `toggleNavigation` and renders `aria-expanded` in both states, so a
+ *   constant localized name `toggleNavigation` (with `content-only`, `collapse` while expanded and
+ *   `expand` while collapsed) and renders `aria-expanded` in both states, so a
  *   screen reader announces the rail's current presentation rather than only its label.
  *   `aria-expanded` is deliberate even though collapsing removes nothing from the accessibility
  *   tree: `'icon-only'` only clips each item's `[part="label"]`/`[part="meta"]` visually, so a
@@ -974,7 +976,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private onPeekFocusOut = (event: FocusEvent): void => {
     const next = event.relatedTarget;
-    if (isHtmlElement(next) && composedContains(this, next)) return;
+    // Any element, not only HTML: focus moving to a focusable SVG inside the rail stays inside.
+    if (isElementNode(next) && composedContains(this, next)) return;
     this.peekKeyboardFocusInside = false;
     if (!this.peekPointerInside) this.peekDismissed = false;
     this.startPeekClose();
@@ -985,8 +988,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.toggleCollapse();
   };
 
-  @state() private hasHeaderSlot = false;
-  @state() private hasFooterSlot = false;
+  /** `header`/`footer`/`collapse-icon` presence, seeded from the light DOM before the first render
+   *  (and on reconnect), so neither wrapper nor the custom collapse glyph flashes through its empty
+   *  state; whitespace forwarded into a slot is not content. */
+  private readonly slots = new SlotPresenceController(this);
 
   /** False until after the first `updated()`, so persistence never fires on the load pass. */
   private persistReady = false;
@@ -1073,12 +1078,17 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     (event) => this.onResizerPointerUp(event),
   );
   private resizeStartX = 0;
+  /** The ancestor scale captured when a drag starts, so each move divides by it without a reflow. */
+  private resizeScaleX = 1;
   private resizeRtl = false;
   private resizeStartWidth = 0;
   private resizeGestureChanged = false;
   private managedItems = new Set<HTMLElement>();
+  /** The presentation `syncSlottedItems()` last applied; `updated()` re-syncs only when it changes. */
+  private itemsPresentation?: string;
 
   private syncSlottedItems(): void {
+    this.itemsPresentation = `${this._mode}:${this._peeking}`;
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('[part="nav"] > slot');
     const itemTag = tag('app-rail-item');
     const groupTag = tag('app-rail-group');
@@ -1103,7 +1113,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         item.parentElement === newOwner &&
         !item.hasAttribute('slot')
       ) {
-        item.toggleAttribute('icon-only', newOwner.mode === 'icon-only');
+        item.toggleAttribute('icon-only', newOwner.mode === 'icon-only' && !newOwner.peeking);
       } else {
         item.removeAttribute('icon-only');
       }
@@ -1165,7 +1175,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         this.safeMaxRailWidthPx,
       );
     }
-    return this.baseEl?.offsetWidth ?? 240;
+    // An unlaid-out rail (a hidden ancestor) measures 0; the resizer's value stays within its range.
+    return finiteRange(
+      this.baseEl?.offsetWidth || 240,
+      this.safeMinRailWidthPx,
+      this.safeMinRailWidthPx,
+      this.safeMaxRailWidthPx,
+    );
   }
 
   private resizeValueText(widthPx: number): string {
@@ -1289,8 +1305,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.endResizerGesture();
     }
     if (!this.hasUpdated) {
-      this.hasHeaderSlot = hasSlotContent(this, 'header');
-      this.hasFooterSlot = hasSlotContent(this, 'footer');
       const restored = this.loadPersisted();
       if (restored.preferredMode && !this.forced) {
         // Fold the restored preference into the first render directly (bypassing
@@ -1331,7 +1345,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       // than stale cross-session storage -- stays authoritative exactly as before.
       if (restored.open && this.open && this._mode !== 'mobile') this.open = false;
     }
-    if (this.hasUpdated && (changed.has('iconOnlyBreakpoint') || changed.has('mobileBreakpoint'))) {
+    // Compared against the queries actually registered, so a breakpoint written after connect but
+    // before the first render (connectedCallback registered the previous one) is not dropped.
+    if (this.releaseMediaQueries && this.registeredBreakpoints !== this.breakpointQueries) {
       this.teardownMediaQueries();
       this.setupMediaQueries();
     }
@@ -1340,8 +1356,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       // `updated()` announces whatever the restore below settles on.
       this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
     }
-    if (this.hasUpdated && changed.has('preferredMode') && !this.forced) {
-      this.applyComputedMode();
+    if (changed.has('preferredMode') && !this.forced) {
+      // Silent before the first render, which announces the settled mode once.
+      this.applyComputedMode(this.hasUpdated ? undefined : { silent: true });
     }
     if (changed.has('autoHide') && !this.autoHide) this.resetPeek();
     if (this.peekAfterUnpin) {
@@ -1367,6 +1384,25 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         }
       }
     }
+    if (this.hasUpdated) this.repairHiddenFocus(changed);
+  }
+
+  /** Moves focus out of a part this render is about to hide or remove: the content-only body,
+   *  hidden in the resting strip, and the pin control, removed once a peek ends. Done before the
+   *  render, so focus never falls to the document and its focusout does not read as leaving the
+   *  rail (which would forget an Escape dismissal and let the next focus reopen the peek). */
+  private repairHiddenFocus(changed: PropertyValues): void {
+    const root = this.renderRoot;
+    const strip = this._mode === 'icon-only' && !this._peeking;
+    if (this.contentOnly && strip && (changed.has('mode') || changed.has('_peeking') || changed.has('contentOnly'))) {
+      const nav = root.querySelector('[part="nav"]');
+      if (nav) {
+        repairComposedFocus(nav, () => [root.querySelector<HTMLElement>('[part="collapse-toggle"]'), this.baseEl ?? null]);
+      }
+    }
+    const pin = root.querySelector('[part="pin-button"]');
+    const keepsPin = this.autoHide && this._mode !== 'mobile' && (this._peeking || this._mode === 'full');
+    if (pin && !keepsPin) repairComposedFocus(pin, () => this.baseEl ?? null);
   }
 
   // Runs after render (not willUpdate) so [part="panel"] and its slotted
@@ -1395,12 +1431,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // value even though `setEffectiveMode()` never "changes" from that default.
     if (this._lastReflectedMode !== this._mode) {
       this._lastReflectedMode = this._mode;
-      if (this.contentOnly && this._mode === 'icon-only' && !this._peeking) {
-        const body = this.renderRoot.querySelector('[part="nav"]');
-        if (body && composedContains(body, deepActiveElement(this.ownerDocument))) {
-          (this.renderRoot.querySelector<HTMLElement>('[part="collapse-toggle"]') ?? this.baseEl)?.focus();
-        }
-      }
       this.setAttribute('mode', this._mode);
     }
     // Flushes whatever `pendingInitialModeAnnouncement` queued for this mount -- the
@@ -1414,7 +1444,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.pendingInitialModeAnnouncement = undefined;
       this.emit('lr-mode-change', { mode });
     }
-    this.syncSlottedItems();
+    // Slot changes and reconnects sync on their own; an update re-syncs only when the
+    // presentation the items mirror changed.
+    if (this.itemsPresentation !== `${this._mode}:${this._peeking}`) this.syncSlottedItems();
     // Idempotent catch-up: the proactive willUpdate() call above no-ops before this component's
     // very first render (its @query refs aren't resolvable yet), which matters for a rail that
     // mounts directly into an already-open mobile overlay (an initial `open` attribute plus an
@@ -1518,6 +1550,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   }
 
   override disconnectedCallback(): void {
+    // A vetoed built-in toggle click already cleared this; a click whose update never ran has not.
+    this.explicitTrigger = undefined;
     this.footprint.disconnect();
     this.resetPeek({ silent: true });
     this.disconnectResizerPosition();
@@ -1741,6 +1775,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (!view?.matchMedia) return;
     const iconOnlyQuery = view.matchMedia(`(max-width: ${this.iconOnlyBreakpoint})`);
     const mobileQuery = view.matchMedia(`(max-width: ${this.mobileBreakpoint})`);
+    this.registeredBreakpoints = this.breakpointQueries;
     const guard = (handle: (event: MediaQueryListEvent) => void) => (event: MediaQueryListEvent) => {
       if (this.releaseMediaQueries === release && this.isConnected && this.ownerDocument.defaultView === view) handle(event);
     };
@@ -1768,7 +1803,15 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private teardownMediaQueries(): void {
     const release = this.releaseMediaQueries;
     this.releaseMediaQueries = undefined;
+    this.registeredBreakpoints = undefined;
     release?.();
+  }
+
+  /** The breakpoint pair the live `matchMedia` listeners were registered for. */
+  private registeredBreakpoints?: string;
+
+  private get breakpointQueries(): string {
+    return `${this.iconOnlyBreakpoint}\n${this.mobileBreakpoint}`;
   }
 
   // Split into two single-query listeners (rather than one shared handler
@@ -1870,6 +1913,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   private onToggleClick = (e: MouseEvent): void => {
     if (!this.open) this.explicitTrigger = e.currentTarget as HTMLElement;
     this.setOpen(!this.open);
+    // A vetoed or listener-resolved open leaves no overlay to consume the click's return target;
+    // a later open from an external trigger must not return focus here.
+    if (!this.open) this.explicitTrigger = undefined;
   };
 
   private onBackdropClick = (): void => {
@@ -1951,6 +1997,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
 
   private get resolvedHotkeyShortcuts(): string | null {
+    // A pinned rail ignores the chord (see acceptsHotkey), so it advertises none either.
+    if (this.forced) return null;
     const parsed = this.parsedHotkey;
     return hotkeyAriaKeyShortcuts(parsed && hasNonShiftModifier(parsed) ? parsed : null,
       this.hotkeyIsMac);
@@ -1971,11 +2019,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private onPanelTransition = (event: TransitionEvent): void => {
     if (event.target === event.currentTarget && event.propertyName === 'transform') this.baseEl?.removeAttribute('data-sliding');
-  };
-
-  private onCollapseIconSlotChange = (event: Event): void => {
-    const slot = event.currentTarget as HTMLSlotElement;
-    slot.parentElement?.toggleAttribute('data-custom-glyph', slot.assignedNodes().length > 0);
   };
 
   private onCollapseToggleClick = (): void => {
@@ -2027,7 +2070,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     const modifiedClick = 'button' in event && isModifiedLinkClick(event as MouseEvent);
     for (const node of event.composedPath()) {
       if (node === event.currentTarget) break;
-      if (isHtmlElement(node)) {
+      if (isElementNode(node)) {
         if (node.matches(NON_NAVIGATION_CLICK)) return;
         if (modifiedClick && node.localName === 'a' && node.hasAttribute('href')) return;
       }
@@ -2035,14 +2078,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.setOpen(false);
   };
 
-  // Presence reads the light DOM, never a live `assignedElements()` snapshot WebKit can report
-  // transiently empty; a forwarded empty slot is not content.
-  private onHeaderSlotChange = (): void => {
-    this.hasHeaderSlot = hasSlotContent(this, 'header');
-  };
-  private onFooterSlotChange = (): void => {
-    this.hasFooterSlot = hasSlotContent(this, 'footer');
-  };
   private onNavSlotChange = (): void => {
     this.syncSlottedItems();
   };
@@ -2060,6 +2095,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     this.resizePointerId = e.pointerId;
     this.resizeStartX = e.clientX;
     this.resizeRtl = isRtl(this);
+    this.resizeScaleX = layoutScale(this).x;
     this.resizeStartWidth = this.effectiveRailWidthPx;
     this.resizeGestureChanged = false;
     this.setDragging(true);
@@ -2072,7 +2108,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       return;
     }
     // An end-placed rail's handle sits on its inline-start edge, so moving toward inline-start widens it.
-    const delta = separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.placedAtEnd) / layoutScale(this).x;
+    const delta = separatorDelta(this.resizeStartX, e, 'inline', this.resizeRtl !== this.placedAtEnd) / this.resizeScaleX;
     const next = Math.min(this.safeMaxRailWidthPx, Math.max(this.safeMinRailWidthPx, this.resizeStartWidth + delta));
     this.requestRailResize(next, false);
   };
@@ -2181,12 +2217,19 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     }
     resizer.style.setProperty('inset-inline-end', 'auto');
     const width = this.effectiveRailWidthPx;
+    this.resizerWidthPx = width;
     resizer.setAttribute('aria-valuenow', String(Math.round(width)));
     resizer.setAttribute('aria-valuetext', this.resizeValueText(width));
   }
 
+  /** The width `syncResizerPosition()` last measured. A render reuses it rather than forcing a
+   *  layout to measure an unset width; that sync corrects the values right after the render. */
+  private resizerWidthPx?: number;
+
   private renderResizer(): TemplateResult {
-    const railWidthPx = this.effectiveRailWidthPx;
+    const railWidthPx = this.railWidth == null && this.resizerWidthPx !== undefined
+      ? this.resizerWidthPx
+      : this.effectiveRailWidthPx;
     // hit-area-exempt: a drag separator, not a tap-to-activate icon button. Its pointer band is
     // the WCAG 2.5.8 minimum outside the rail edge, floored at the icon-button size for coarse
     // pointers (see app-rail.styles.ts), so it never covers the rail's scrollbar or items.
@@ -2254,8 +2297,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         @transitioncancel=${this.onPanelTransition}
       >
         <span class="glass-scroll-layer" aria-hidden="true"></span>
-        <div part="header" ?hidden=${!this.hasHeaderSlot && !showCollapse && !showPin}>
-          <slot name="header" @slotchange=${this.onHeaderSlotChange}></slot>
+        <div part="header" ?hidden=${!this.slots.has('header') && !showCollapse && !showPin}>
+          <slot name="header"></slot>
           ${showCollapse
             ? html`<button
                 part="collapse-toggle"
@@ -2264,8 +2307,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
                 aria-controls=${this.navRegionId}
                 aria-label=${this.contentOnly ? (expanded ? this.localize('collapse') : this.localize('expand')) : this.localize('toggleNavigation')}
                 @click=${this.onCollapseToggleClick}
-              ><span part="collapse-icon" aria-hidden="true"
-                ><slot name="collapse-icon" @slotchange=${this.onCollapseIconSlotChange}>${chevronIcon()}</slot></span
+              ><span part="collapse-icon" aria-hidden="true" ?data-custom-glyph=${this.slots.hasResolved('collapse-icon')}
+                ><slot name="collapse-icon">${chevronIcon()}</slot></span
               ></button>`
             : nothing}
           ${showPin
@@ -2283,8 +2326,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
         <div part="nav" id=${this.navRegionId}>
           <slot @slotchange=${this.onNavSlotChange} @click=${this.contentOnly ? nothing : this.onNavItemClick}></slot>
         </div>
-        <div part="footer" ?hidden=${!this.hasFooterSlot}>
-          <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>
+        <div part="footer" ?hidden=${!this.slots.has('footer')}>
+          <slot name="footer"></slot>
         </div>
         ${this.nativeModal.renderHelperSlot()}
       </div>

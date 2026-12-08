@@ -25,7 +25,7 @@ import type {
   LyraTabGroup,
   LyraTabGroupEventMap,
 } from '../tab-group/tab-group.class.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_drilldownDocuments, LYRA_DEFAULT_drilldownEmpty, LYRA_DEFAULT_drilldownRuns, LYRA_DEFAULT_drilldownUntitledNode } from '../../../internal/default-strings/layout.generated.js';
@@ -67,8 +67,6 @@ export interface LyraDrilldownEntity {
   readonly degree?: number;
   readonly communityId?: string;
 }
-
-/** A node-type style forwarded to the composed entity cards. */
 
 /** One immutable level of the controlled drilldown path. */
 export interface LyraDrilldownNode {
@@ -183,6 +181,9 @@ const DRILLDOWN_CHILDREN = {
 };
 
 const EMPTY_PATH: readonly LyraDrilldownNode[] = Object.freeze([]);
+/** Entity-card projections keyed by their deeply frozen source entity, so an unrelated re-render
+ *  hands every card the same value and the cards skip their own update. */
+const ENTITY_CARD_VALUES = new WeakMap<LyraDrilldownEntity, LyraEntity>();
 const EMPTY_TYPES: readonly LyraNodeTypeStyle[] = Object.freeze([]);
 
 function safeArrayLength(value: unknown): number {
@@ -247,19 +248,17 @@ function normalizeEvidence(
     typeof rawPage === 'number' && Number.isFinite(rawPage)
       ? rawPage
       : boundedString(rawPage, MAX_LABEL_LENGTH);
+  // Each optional field is read once: a second descriptor read could disagree with the first.
+  const href = optionalString(candidate, 'href', MAX_URL_LENGTH);
+  const excerpt = optionalString(candidate, 'excerpt');
+  const full = optionalString(candidate, 'full');
   const item = Object.freeze({
     evidenceId,
     title,
     ...(page !== undefined ? { page } : {}),
-    ...(optionalString(candidate, 'href', MAX_URL_LENGTH) !== undefined
-      ? { href: optionalString(candidate, 'href', MAX_URL_LENGTH) }
-      : {}),
-    ...(optionalString(candidate, 'excerpt') !== undefined
-      ? { excerpt: optionalString(candidate, 'excerpt') }
-      : {}),
-    ...(optionalString(candidate, 'full') !== undefined
-      ? { full: optionalString(candidate, 'full') }
-      : {}),
+    ...(href !== undefined ? { href } : {}),
+    ...(excerpt !== undefined ? { excerpt } : {}),
+    ...(full !== undefined ? { full } : {}),
   });
   return [evidenceId, item];
 }
@@ -271,18 +270,15 @@ function normalizeDocument(
   const documentId = domainId(readOwnDataValue(candidate, 'documentId'));
   const name = boundedString(readOwnDataValue(candidate, 'name'), MAX_LABEL_LENGTH);
   if (!documentId || name === undefined) return undefined;
+  const mimeType = optionalString(candidate, 'mimeType', MAX_LABEL_LENGTH);
+  const uri = optionalString(candidate, 'uri', MAX_URL_LENGTH);
+  const version = optionalString(candidate, 'version', MAX_LABEL_LENGTH);
   const document = Object.freeze({
     documentId,
     name,
-    ...(optionalString(candidate, 'mimeType', MAX_LABEL_LENGTH) !== undefined
-      ? { mimeType: optionalString(candidate, 'mimeType', MAX_LABEL_LENGTH) }
-      : {}),
-    ...(optionalString(candidate, 'uri', MAX_URL_LENGTH) !== undefined
-      ? { uri: optionalString(candidate, 'uri', MAX_URL_LENGTH) }
-      : {}),
-    ...(optionalString(candidate, 'version', MAX_LABEL_LENGTH) !== undefined
-      ? { version: optionalString(candidate, 'version', MAX_LABEL_LENGTH) }
-      : {}),
+    ...(mimeType !== undefined ? { mimeType } : {}),
+    ...(uri !== undefined ? { uri } : {}),
+    ...(version !== undefined ? { version } : {}),
   });
   return [documentId, document];
 }
@@ -298,6 +294,11 @@ function normalizeProperties(
     return undefined;
   }
   const properties: Record<string, string | number> = {};
+  // Defined rather than assigned, so an own `__proto__` key (as `JSON.parse` produces) stays data
+  // instead of reaching the prototype setter.
+  const define = (key: string, entry: string | number): void => {
+    Object.defineProperty(properties, key, { value: entry, enumerable: true, configurable: true, writable: true });
+  };
   for (const key of keys) {
     if (!key || key.length > MAX_ID_LENGTH) continue;
     let descriptor: PropertyDescriptor | undefined;
@@ -311,10 +312,10 @@ function normalizeProperties(
     }
     const entry = descriptor.value;
     if (typeof entry === 'number' && Number.isFinite(entry)) {
-      properties[key] = entry;
+      define(key, entry);
     } else {
       const text = boundedString(entry, MAX_TEXT_LENGTH);
-      if (text !== undefined) properties[key] = text;
+      if (text !== undefined) define(key, text);
     }
   }
   return Object.keys(properties).length > 0
@@ -338,20 +339,17 @@ function normalizeEntity(
       ? Math.max(0, Math.floor(rawDegree))
       : undefined;
   const properties = normalizeProperties(readOwnDataValue(candidate, 'properties'));
+  const type = optionalString(candidate, 'type', MAX_ID_LENGTH);
+  const description = optionalString(candidate, 'description');
+  const communityId = optionalString(candidate, 'communityId', MAX_ID_LENGTH);
   const entity = Object.freeze({
     entityId,
     label,
-    ...(optionalString(candidate, 'type', MAX_ID_LENGTH) !== undefined
-      ? { type: optionalString(candidate, 'type', MAX_ID_LENGTH) }
-      : {}),
-    ...(optionalString(candidate, 'description') !== undefined
-      ? { description: optionalString(candidate, 'description') }
-      : {}),
+    ...(type !== undefined ? { type } : {}),
+    ...(description !== undefined ? { description } : {}),
     ...(properties ? { properties } : {}),
     ...(degree !== undefined ? { degree } : {}),
-    ...(optionalString(candidate, 'communityId', MAX_ID_LENGTH) !== undefined
-      ? { communityId: optionalString(candidate, 'communityId', MAX_ID_LENGTH) }
-      : {}),
+    ...(communityId !== undefined ? { communityId } : {}),
   });
   return [entityId, entity];
 }
@@ -625,6 +623,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   override disconnectedCallback(): void {
     this.announcementsArmed = false;
     this.announcedLimits.clear();
+    this.focusGeneration += 1;
     super.disconnectedCallback();
   }
 
@@ -673,6 +672,8 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   }
 
   private breadcrumbHadFocus = false;
+  /** Bumped by every focus hand-off and by disconnect, so only the latest one may move focus. */
+  private focusGeneration = 0;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
@@ -688,17 +689,13 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     }
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren(DRILLDOWN_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, DRILLDOWN_CHILDREN);
     const nextLimits = new Map(this.currentLimitAnnouncements());
     if (this.announcementsArmed) {
       for (const [key, text] of nextLimits) {
@@ -717,10 +714,14 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
 
   /** The item that was activated changes template (link to current label), which strands focus. */
   private async restoreBreadcrumbFocus(): Promise<void> {
-    const items = Array.from(this.renderRoot.querySelectorAll<HTMLElementTagNameMap['lr-breadcrumb-item']>('[part="breadcrumb-item"]'));
-    await Promise.all(items.map((item) => item.updateComplete));
-    if (!this.isConnected) return;
-    const current = items.at(-1) ?? this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    const generation = ++this.focusGeneration;
+    const items = this.renderRoot.querySelectorAll<HTMLElementTagNameMap['lr-breadcrumb-item']>('[part="breadcrumb-item"]');
+    await Promise.all(Array.from(items, (item) => item.updateComplete));
+    if (!this.isConnected || generation !== this.focusGeneration) return;
+    // Re-read the trail: a later path may have replaced it while the items settled.
+    const current =
+      this.renderRoot.querySelector<HTMLElement>('[part="breadcrumb-item"][current]') ??
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]');
     restoreComposedFocus(this, true, current);
   }
 
@@ -909,7 +910,9 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   }
 
   private entityCardValue(entity: LyraDrilldownEntity): LyraEntity {
-    return Object.freeze({
+    const cached = ENTITY_CARD_VALUES.get(entity);
+    if (cached) return cached;
+    const value: LyraEntity = Object.freeze({
       id: entity.entityId,
       label: entity.label,
       ...(entity.type !== undefined ? { type: entity.type } : {}),
@@ -924,6 +927,8 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
         ? { communityId: entity.communityId }
         : {}),
     });
+    ENTITY_CARD_VALUES.set(entity, value);
+    return value;
   }
 
   private renderEntities(
@@ -964,14 +969,25 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   private changePage(delta: number, total: number, label: string): void {
     const lastPage = Math.max(0, Math.ceil(total / ACTIVE_PAGE_SIZE) - 1);
     const page = Math.min(lastPage, Math.max(0, this.categoryPage + delta));
-    // The pressed button disables itself on the first or last page: hand focus to its partner first.
+    if (page === this.categoryPage) return;
+    // The pressed button disables itself on the first or last page, and its partner may itself be
+    // disabled until this render enables it (a two-page category), so focus moves once the
+    // render has settled.
     const [leaving, staying] = delta > 0 ? (['next', 'previous'] as const) : (['previous', 'next'] as const);
-    const button = (side: string) => this.renderRoot.querySelector<HTMLElement>(`[part="${side}-button"]`);
-    if (page === (delta > 0 ? lastPage : 0) && shadowFocusTarget(this) === button(leaving)) button(staying)?.focus();
+    const button = (side: string) =>
+      this.renderRoot.querySelector<HTMLElementTagNameMap['lr-button']>(`[part="${side}-button"]`);
+    const handOff = page === (delta > 0 ? lastPage : 0) && shadowFocusTarget(this) === button(leaving);
     this.categoryPage = page;
     this.announcements.announcePolite(
       this.rangeSummary(page * ACTIVE_PAGE_SIZE + 1, Math.min(total, (page + 1) * ACTIVE_PAGE_SIZE), total, label)
     );
+    if (!handOff) return;
+    const generation = ++this.focusGeneration;
+    void this.updateComplete.then(() => {
+      if (!this.isConnected || generation !== this.focusGeneration) return;
+      const partner = button(staying);
+      if (partner && !partner.disabled) restoreComposedFocus(this, true, partner);
+    });
   }
 
   private currentLimitAnnouncements(): ReadonlyArray<

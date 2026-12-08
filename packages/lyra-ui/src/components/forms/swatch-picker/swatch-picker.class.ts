@@ -10,7 +10,6 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
-import { isRtl } from '../../../internal/rtl.js';
 import type { GemstoneKey } from '../../../theme/gemstones.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 import { getSwatchGemstoneAssets, loadSwatchGemstoneAssets } from './swatch-gemstone-assets.js';
@@ -18,7 +17,7 @@ import type { LyraSize } from '../../../internal/variants.js';
 import { styles } from './swatch-picker.styles.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { swatchKeyTarget } from './swatch-keys.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -192,16 +191,22 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     const rows: SwatchPickerItem[] = [];
     // Reserve surviving raw identities before fresh equivalents can consume their snapshots.
     const reserved = new Set<SwatchPickerItem | undefined>();
+    let length = 0;
     if (isRuntimeArray(next)) {
-      for (let index = 0; index < Math.min(next.length, 512); index++) {
-        try {
-          const raw = next[index];
-          if (raw === null || typeof raw !== 'object') continue;
-          rows.push(raw);
-          reserved.add(this.itemSnapshots.get(raw));
-        } catch {
-          // A hostile index getter invalidates only that row.
-        }
+      try {
+        length = Math.min(next.length, 512);
+      } catch {
+        // A hostile length getter leaves no readable rows.
+      }
+    }
+    for (let index = 0; index < length; index++) {
+      try {
+        const raw = next[index];
+        if (raw === null || typeof raw !== 'object') continue;
+        rows.push(raw);
+        reserved.add(this.itemSnapshots.get(raw));
+      } catch {
+        // A hostile index getter invalidates only that row.
       }
     }
     const identities = new Map<unknown, number>();
@@ -405,6 +410,15 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.cancelFocusReveal();
+    this.pendingFocus = undefined;
+    // The new document drops the selected gemstone glyph sheet built for the former one; the next
+    // update adopts a sheet for this document.
+    if (this.hasUpdated) this.requestUpdate();
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     setCustomState(this.stateInternals, 'selected', this.resolveSelectedIndex() >= 0);
@@ -445,9 +459,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       const pending = this.pendingFocus;
       this.pendingFocus = undefined;
       if (!pending || this.items.length === 0) return;
-      const document = this.ownerDocument;
-      const active = deepActiveElementIn(document);
-      if (active && active !== document.body && active !== document.documentElement && active !== pending.origin) return;
+      if (!mayRestoreHostFocus(this, pending.origin)) return;
       const index = Math.min(pending.index, this.items.length - 1);
       const target = this.items[index]?.disabled ? this.tabbableIndex() : index;
       if (target >= 0) this.focusSwatch(target);
@@ -492,10 +504,12 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
     this.tabbableSwatch()?.focus(options);
   }
 
-  /** Removes focus from the tabbable swatch. */
+  /** Removes focus from whichever swatch owns it, which a controlled `value` write can leave on a
+   *  swatch other than the tabbable one. */
   override blur(): void {
     this.cancelFocusReveal();
-    this.tabbableSwatch()?.blur();
+    const focused = shadowFocusTarget(this);
+    if (isElementNode(focused) && focused.part.contains('swatch')) (focused as HTMLElement).blur();
   }
 
   /** Returns the owned swatch that originated this keyboard event. A controlled `value` write can
@@ -535,7 +549,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
       this.keyboardOriginIndex(e),
       navigable.length,
       (index) => navigable[index]!.disabled === true,
-      isRtl(this),
+      this.effectiveDirection === 'rtl',
     );
     if (targetIndex < 0) return;
     e.preventDefault();

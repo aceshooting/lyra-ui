@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
-import { property, state } from 'lit/decorators.js';
+import { property } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -8,6 +8,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { OverlayTransitionGate } from '../../../internal/overlay-shared.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions, type ScrollRegionTarget } from '../../../internal/scroll-region.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { nestedInteractiveTarget } from '../../../internal/nested-interactive.js';
 import type { LyraAppearance, LyraSize } from '../../../internal/variants.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { DisclosureMotionController } from './disclosure-motion.js';
@@ -234,7 +236,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
    * native `<summary>` capability. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Groups disclosures in the same document or shadow root. Opening one closes its open peers. */
+  /** Groups disclosures in the same document or shadow root. Opening one closes its open peers; a
+   *  peer that vetoes its `lr-hide` keeps the group single-open by keeping the newcomer closed. */
   @property({ reflect: true }) name = '';
 
   /** Visual surface treatment. */
@@ -264,22 +267,14 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   /** Whether the panel has been open at least once, which releases a `lazy` body. */
   private bodyReleased = false;
 
-  @state() private hasSummarySlot = false;
-  @state() private hasHeaderActionsSlot = false;
-
+  /** Summary and header-action presence, seeded before the first render. Header actions stay
+   *  visible while presence is unresolved (server and no-JS output), and the localized summary
+   *  fallback stays rendered until the browser has resolved the summary slot. */
+  private readonly slots = new SlotPresenceController(this);
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (this._open) this.bodyReleased = true;
-    // Deferred past a hydrating first render, which must reproduce the server's slot-less markup.
-    this.seedFirstRenderState(() => {
-      this.hasSummarySlot = Array.from(this.children).some(
-        (el) => el.getAttribute('slot') === 'summary'
-      );
-      this.hasHeaderActionsSlot = Array.from(this.children).some(
-        (el) => el.getAttribute('slot') === 'header-actions'
-      );
-    });
     if (
       this.hasUpdated &&
       changed.has('name') &&
@@ -301,7 +296,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     this.armFragmentNavigation();
     if (!this.hasUpdated || !this._open) return;
     queueMicrotask(() => {
-      if (this.isConnected && this._open) this.closeNamedPeers();
+      // A peer that refuses to close keeps the group single-open: the returning member yields.
+      if (this.isConnected && this._open && !this.closeNamedPeers()) void this.hideWithSource('peer');
     });
   }
 
@@ -328,8 +324,14 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     // Reconcile initially-open markup after every sibling has had a chance to upgrade. The last
-    // open disclosure in document order wins, matching native named details grouping.
-    if (this._open) this.closeNamedPeers();
+    // open disclosure in document order wins, matching native named details grouping. A peer that
+    // refuses to close keeps the group single-open instead: initial markup emits nothing, so this
+    // member closes silently, in a microtask because the close re-renders and this update is done.
+    if (this._open && !this.closeNamedPeers()) {
+      queueMicrotask(() => {
+        if (this._open) this.applyOpenState(false);
+      });
+    }
   }
 
   /** Focuses the native summary, which remains programmatically focusable while disabled. */
@@ -439,10 +441,13 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     const root = this.getRootNode() as ParentNode;
     if (typeof root.querySelectorAll !== 'function') return true;
     let allClosed = true;
-    for (const candidate of root.querySelectorAll(this.localName)) {
+    for (const element of root.querySelectorAll(this.localName)) {
+      // Structural rather than instanceof: a disclosure adopted from another realm carries that
+      // realm's class, and it still belongs to this root's group.
+      const candidate = element as LyraDetails;
       if (
         candidate !== this &&
-        candidate instanceof LyraDetails &&
+        typeof candidate.hideWithSource === 'function' &&
         candidate.name === this.name &&
         candidate.open
       ) {
@@ -625,37 +630,11 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   // to keep a vetoed lr-show from visually expanding the panel before the veto is known. State is
   // driven entirely from show()/hide() instead, and the native element follows the property.
   private onClick = (event: Event): void => {
-    // Links and controls inside the summary slot retain their own behavior. Native <summary>
-    // already exempts such controls from disclosure activation, so leaving their click alone is
-    // both the platform contract and the only way a slotted link can navigate.
-    const path = event.composedPath();
-    if (
-      path.some(
-        (node) =>
-          (node as Partial<Node> | null)?.nodeType === 1 &&
-          (node as Element).matches('[part~="header-actions"]')
-      )
-    ) {
-      return;
-    }
-    const summaryIndex = path.findIndex(
-      (node) =>
-        (node as Partial<Node> | null)?.nodeType === 1 &&
-        (node as Element).localName === 'summary'
-    );
-    if (
-      path
-        .slice(0, summaryIndex < 0 ? 0 : summaryIndex)
-        .some(
-          (node) =>
-            (node as Partial<Node> | null)?.nodeType === 1 &&
-            (node as Element).matches(
-              'a[href], button, input, select, textarea, [contenteditable]:not([contenteditable="false"])'
-            )
-        )
-    ) {
-      return;
-    }
+    // Links and controls inside the summary slot, native or ARIA, retain their own behavior.
+    // Native <summary> already exempts such controls from disclosure activation, so leaving their
+    // click alone is both the platform contract and the only way a slotted link can navigate.
+    // Header actions are a sibling of the native details element and never reach this listener.
+    if (nestedInteractiveTarget(event, (target) => target === event.currentTarget) !== null) return;
     event.preventDefault();
     if (this.disabled) {
       event.stopPropagation();
@@ -675,22 +654,22 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     else void this.hide();
   };
 
-  private onSummarySlotChange = (e: Event): void => {
-    this.hasSummarySlot =
-      (e.target as HTMLSlotElement).assignedElements({ flatten: true }).length >
-      0;
-  };
+  /** The visible summary text in rendering order: slotted summary content wins over `summary`. */
+  private summaryText(): string {
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="summary"]');
+    const slotted = (slot?.assignedNodes({ flatten: true }) ?? [])
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return slotted || this.summary.trim();
+  }
 
-  private onHeaderActionsSlotChange = (e: Event): void => {
-    this.hasHeaderActionsSlot =
-      (e.target as HTMLSlotElement).assignedElements({ flatten: true }).length >
-      0;
-  };
-
+  /** A closed panel has nothing to scroll, so only the open content is observed. */
   private contentScrollRegion(): ScrollRegionTarget | null {
+    if (!this._open) return null;
     const el = this.renderRoot.querySelector<HTMLElement>('[part="content"]');
-    const slotted = this.querySelector(':scope > [slot="summary"]')?.textContent;
-    return el && { el, name: hostAriaLabel(this) ?? (this.summary || slotted || this.localize('details')) };
+    return el && { el, name: hostAriaLabel(this) ?? (this.summaryText() || this.localize('details')) };
   }
 
   constructor() {
@@ -723,11 +702,9 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
               tabindex=${this.disabled ? '-1' : nothing}
               @click=${this.onClick}
             ><span class="summary-content"
-                >${this.hasSummarySlot || this.summary
+                >${this.slots.hasResolved('summary') || this.summary
                   ? ''
-                  : this.localize('details')}<slot
-                  name="summary"
-                  @slotchange=${this.onSummarySlotChange}
+                  : this.localize('details')}<slot name="summary"
                   >${this.summary}</slot
                 ></span
               ><span part="icon summary-icon" aria-hidden="true" inert
@@ -736,11 +713,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
                 ></span
               ></summary
             ></details
-          ><span part="header-actions" ?hidden=${!this.hasHeaderActionsSlot}
-            ><slot
-              name="header-actions"
-              @slotchange=${this.onHeaderActionsSlotChange}
-            ></slot
+          ><span part="header-actions" ?hidden=${!this.slots.has('header-actions')}
+            ><slot name="header-actions"></slot
           ></span>
         </div>
         <div

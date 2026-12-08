@@ -174,3 +174,24 @@ it('revalidates the selected value synchronously when replacing the catalog', as
   el.units = undefined;
   expect(el.validity.valid).to.equal(true);
 });
+
+describe('unit-picker popup strategy', () => {
+  it('reads an unsupported positioning-strategy attribute back as unset', async () => {
+    const el = await fixture<LyraUnitPicker>(html`<lr-unit-picker positioning-strategy="sticky"></lr-unit-picker>`);
+    expect(el.positioningStrategy).to.equal(undefined);
+  });
+
+  it('stops forwarding a cleared explicit strategy to the closed control', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="--lr-positioning-strategy: absolute">
+      <lr-unit-picker></lr-unit-picker>
+    </div>`);
+    const el = wrapper.querySelector<LyraUnitPicker>('lr-unit-picker')!;
+    const select = el.shadowRoot!.querySelector('lr-select')!;
+    el.positioningStrategy = 'fixed';
+    await el.updateComplete;
+    expect(select.positioningStrategy).to.equal('fixed');
+    el.positioningStrategy = undefined;
+    await el.updateComplete;
+    expect(select.positioningStrategy).to.equal('absolute');
+  });
+});

@@ -72,13 +72,13 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
 
   /** Fallback text (typically 1-2 characters) shown when no glyph and no image is set, or the
    *  image fails to load and no `icon` slot content is provided. */
-  @property() initials = '';
+  @property({ useDefault: true }) initials = '';
 
   /** Image URL. Takes priority over the `icon` slot and `initials` when set and loads successfully
    *  and falls back to them on a load error. Named
    *  `image` to match `wa-avatar`; it used to be `src`, which a mechanical rename left unset —
-   *  silently falling back to initials. */
-  @property() image = '';
+   *  silently falling back to initials. A blank or whitespace-only value is no image. */
+  @property({ useDefault: true }) image = '';
 
   /** Accessible description matching the upstream avatar contract. A host `aria-label` wins.
    * Attribute removal is consumed as an absent label without changing its null readback. */
@@ -137,7 +137,10 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
       typeof previous.focus === 'function'
     ) {
       previous.focus();
-      return;
+      // A previous target that has since become disabled, inert or detached refuses focus; the
+      // glyph is still blurred below in that case.
+      const root = (previous as Partial<Node>).getRootNode?.() as Partial<DocumentOrShadowRoot> | undefined;
+      if (root?.activeElement === previous) return;
     }
     target.blur?.();
   };
@@ -175,7 +178,8 @@ export class LyraAvatar extends LyraElement<LyraAvatarEventMap> {
       this.failedSrc = undefined;
       if (
         this.hasUpdated &&
-        this.image &&
+        typeof this.image === 'string' &&
+        this.image.trim().length > 0 &&
         !this.safeImage() &&
         mayEmitConnectionTransition
       ) {

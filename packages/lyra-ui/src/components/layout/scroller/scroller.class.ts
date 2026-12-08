@@ -138,8 +138,11 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // A reconnect re-arms every remembered target (the first connect has none; firstUpdated arms
+    // them) and re-measures, since a disconnect cleared the measurement and an observer may not
+    // report an unchanged size, or exist at all.
     this.resizeObserver.resume();
-    this.armResizeObserver();
+    if (this.hasUpdated) this.scheduleEdgeUpdate();
   }
 
   override firstUpdated(changed: PropertyValues): void {

@@ -94,8 +94,7 @@ export const styles = css`
     max-inline-size: 100%;
     overflow-wrap: anywhere;
   }
-  [part='label'] { color: var(--lr-color-text); }
-  [part='label'] { grid-column: 2; grid-row: 1; }
+  [part='label'] { color: var(--lr-color-text); grid-column: 2; grid-row: 1; }
   [part='description'] { color: var(--lr-color-text-quiet); grid-column: 2 / -1; grid-row: 2; }
   [part='size'] { grid-column: 3; grid-row: 1; }
 `;

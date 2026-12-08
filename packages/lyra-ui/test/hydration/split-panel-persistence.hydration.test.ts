@@ -19,3 +19,19 @@ it('restores a saved percentage during hydration and preserves an explicitly aut
     else localStorage.setItem(key, previous);
   }
 });
+
+it('hydrates an unmeasured split from its server default before restoring the saved percentage', async () => {
+  const key = 'lr-split-panel:hydration-hidden:position';
+  const previous = localStorage.getItem(key);
+  try {
+    localStorage.setItem(key, JSON.stringify({ version: 1, primary: null, value: 64 }));
+    const wrapper = await ssrFixture<HTMLDivElement>(html`<div style="display:none"><lr-split-panel
+      storage-key="hydration-hidden" default-position="35" style="inline-size:400px;block-size:100px"></lr-split-panel></div>`);
+    const split = wrapper.querySelector<LyraSplitPanel>('lr-split-panel')!;
+    expect(split.position).to.be.closeTo(64, 0.01);
+    expect(split.shadowRoot!.querySelector('[role="separator"]')?.getAttribute('aria-valuenow')).to.equal('64');
+  } finally {
+    if (previous === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, previous);
+  }
+});

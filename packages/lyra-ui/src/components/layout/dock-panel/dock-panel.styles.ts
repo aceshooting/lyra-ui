@@ -1,5 +1,6 @@
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, focusRingInset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -161,8 +162,7 @@ export const styles = css`
   [part="collapse-toggle"] {
     position: absolute;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    ${iconCentring}
     inline-size: var(--lr-icon-button-size);
     block-size: var(--lr-icon-button-size);
     ${iconHitTarget}
@@ -173,9 +173,7 @@ export const styles = css`
     color: var(--lr-color-text);
     cursor: pointer;
     font-size: var(--lr-font-size-xs);
-    line-height: var(--lr-line-height-none);
-    transition: background var(--lr-transition-fast),
-      color var(--lr-transition-fast);
+    ${interactiveTransition}
     z-index: var(--lr-layer-content);
   }
   /* :active reuses the two scoped tokens :hover sets -- mixed for the background, verbatim for the
@@ -297,10 +295,13 @@ export const styles = css`
     transform: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part="collapse-toggle"],
-    [part="handle"] {
-      transition: none !important;
+  /* Forced colors replace the hover and pressed fills with the page background, so the toggle
+     takes a system highlight instead. Reduced motion needs no rule here: the shared transition
+     tokens already collapse under both the system preference and a reduced-motion scope. */
+  @media (forced-colors: active) {
+    [part="collapse-toggle"]:is(:hover, :active) {
+      background-color: Highlight;
+      color: HighlightText;
     }
   }
   ${forcedColorsDivider("[part='handle']", "[part='handle']:is(:hover, :focus-visible, :active)")}

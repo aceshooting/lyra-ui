@@ -1,8 +1,9 @@
 import { css } from 'lit';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     /* The owning slot supplies the size in fill mode. Start fresh for nested panel hosts. */
     --_lr-tab-panel-block-size: initial;
   }

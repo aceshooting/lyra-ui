@@ -1,4 +1,4 @@
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-details.js';
 import '../../lr-accordion.js';
@@ -6,6 +6,9 @@ import '../../lr-accordion-item.js';
 import type { LyraDetails, LyraDetailsToggleDetail } from './details.class.js';
 import type { LyraAccordionItem } from './accordion-item.class.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 describe('lr-details interactions', () => {
   it('forwards host focus and blur to the native summary', async () => {
@@ -179,4 +182,132 @@ it('draws the details and accordion focus rings wholly inside their triggers', a
     expect(parseFloat(style.outlineWidth)).to.be.greaterThan(0);
     expect(parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth)).to.be.at.most(0);
   }
+});
+
+describe('lr-details summary, group and motion edges', () => {
+  it('collapses the built-in chevron at the reduced-motion duration even with an authored hide duration', async () => {
+    // The private value a [data-lr-motion="reduce"] scope assigns.
+    const wrap = await fixture<HTMLElement>(html`<div style="--_lr-motion-duration: 0.001ms">
+      <lr-details summary="S" style="--hide-duration: 900ms; --show-duration: 900ms">Body</lr-details>
+    </div>`);
+    const el = wrap.querySelector('lr-details') as LyraDetails;
+    const icon = el.shadowRoot!.querySelector<HTMLElement>('.icon-fallback')!;
+    expect(parseFloat(getComputedStyle(icon).transitionDuration)).to.be.below(0.01);
+  });
+
+  it('keeps authored header actions visible while slot presence is unresolved', async () => {
+    const el = document.createElement('lr-details') as LyraDetails & Record<symbol, () => boolean>;
+    el[SLOT_PRESENCE_UNRESOLVED] = () => true;
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      const actions = el.shadowRoot!.querySelector<HTMLElement>('[part~="header-actions"]')!;
+      expect(actions.hidden).to.equal(false);
+      expect(el.shadowRoot!.querySelector('.summary-content')!.textContent!.trim()).to.equal('Details');
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('leaves a nested ARIA control in the summary to its own activation', async () => {
+    const el = await fixture<LyraDetails>(html`<lr-details
+      ><span slot="summary">Title <span role="button" tabindex="0" id="pin">Pin</span></span>Body</lr-details
+    >`);
+    el.querySelector<HTMLElement>('#pin')!.click();
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    el.querySelector<HTMLElement>('[slot="summary"]')!.click();
+    await el.updateComplete;
+    expect(el.open).to.equal(true);
+  });
+
+  it('names the scroll region after the slotted summary first', async () => {
+    const wrap = await fixture<HTMLElement>(html`
+      <div style="display:flex; flex-direction:column; block-size:8rem">
+        <lr-details open summary="Property"
+          ><span slot="summary"><svg aria-hidden="true" width="8" height="8"></svg>
+            Slotted   name </span
+          ><p style="margin:0; block-size:30rem">long</p></lr-details
+        >
+      </div>
+    `);
+    const el = wrap.querySelector('lr-details') as LyraDetails;
+    const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+    await waitUntil(() => content.getAttribute('tabindex') === '0', 'overflowing content takes a tab stop');
+    expect(content.getAttribute('aria-label')).to.equal('Slotted name');
+    await el.hide();
+    expect(content.hasAttribute('tabindex')).to.equal(false);
+  });
+
+  it('closes a newly rendered open member when its open peer vetoes the close', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div><lr-details name="veto-first" open summary="A">A</lr-details></div>`);
+    const a = wrap.querySelector('lr-details') as LyraDetails;
+    a.addEventListener('lr-hide', (event) => event.preventDefault());
+    const b = document.createElement('lr-details');
+    b.name = 'veto-first';
+    b.open = true;
+    wrap.append(b);
+    await b.updateComplete;
+    await waitUntil(() => !b.open && !b.hasAttribute('open'), 'the new member stayed open beside a vetoing peer', { timeout: 500 });
+    expect(a.open).to.equal(true);
+  });
+
+  it('closes a reconnected open member when its open peer vetoes the close', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div><lr-details name="veto-move" open summary="A">A</lr-details></div>`);
+    const a = wrap.querySelector('lr-details') as LyraDetails;
+    a.addEventListener('lr-hide', (event) => event.preventDefault());
+    const shadowHost = document.createElement('div');
+    wrap.append(shadowHost);
+    const root = shadowHost.attachShadow({ mode: 'open' });
+    const c = document.createElement('lr-details');
+    c.name = 'veto-move';
+    c.open = true;
+    root.append(c);
+    await c.updateComplete;
+    expect(c.open).to.equal(true);
+    const toggles: string[] = [];
+    c.addEventListener('lr-toggle', (event) => toggles.push((event as CustomEvent<LyraDetailsToggleDetail>).detail.source));
+    wrap.append(c);
+    await waitUntil(() => !c.open, 'the reconnected member stayed open beside a vetoing peer', { timeout: 500 });
+    expect(a.open).to.equal(true);
+    await waitUntil(() => toggles.length === 1, 'the peer close was not reported');
+    expect(toggles).to.deep.equal(['peer']);
+  });
+
+  it('mixes the pressed summary fill from the hover token', async () => {
+    const wrap = await fixture<HTMLElement>(html`<div>
+      <lr-details summary="Press" style="--lr-details-summary-hover-bg: rgb(10, 20, 30); --lr-color-mix-active: 0%">Body</lr-details>
+      <span id="probe" style="background-color: color-mix(in oklab, rgb(10, 20, 30), rgb(0, 0, 0) 0%)"></span>
+    </div>`);
+    const el = wrap.querySelector('lr-details') as LyraDetails;
+    const summary = el.shadowRoot!.querySelector<HTMLElement>('[part="summary"]')!;
+    const expected = getComputedStyle(wrap.querySelector('#probe')!).backgroundColor;
+    try {
+      await hoverUntilMatched(summary, 'pointer did not reach the summary');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => summary.matches(':active'), 'the summary never reported :active');
+      await waitUntil(() => getComputedStyle(summary).backgroundColor === expected, 'the pressed fill ignored the hover token');
+    } finally {
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+    }
+  });
+
+  it('marks the hovered summary with a system outline under forced colors', async () => {
+    const el = await fixture<LyraDetails>(html`<lr-details summary="Forced">Body</lr-details>`);
+    const summary = el.shadowRoot!.querySelector<HTMLElement>('[part="summary"]')!;
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      await hoverUntilMatched(summary, 'pointer did not reach the summary');
+      await waitUntil(() => getComputedStyle(summary).outlineStyle !== 'none', 'hover drew no forced-colors outline');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
 });

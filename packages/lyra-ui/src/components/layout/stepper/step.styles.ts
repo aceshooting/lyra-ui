@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
-import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
 
 export const stepStyles = css`
   :host {
@@ -15,6 +16,10 @@ export const stepStyles = css`
     --_on: var(--lr-color-on-brand);
     --_edge: var(--_fill);
     --_line: var(--connector-color, var(--lr-stepper-connector-color, var(--lr-color-neutral-fill-normal)));
+    /* An upcoming marker (neither current nor completed). Brand, the fallback for an absent or
+       unsupported variant, keeps a quiet neutral outline so a default stepper reads calmly. */
+    --_upcoming-edge: var(--lr-color-neutral-fill-normal);
+    --_upcoming-ink: var(--lr-color-text-quiet);
   }
   /* The neutral row's loud tier follows the brand in the default look, so a neutral step painted
      from it reads as brand. Neutral fills with the row's normal fill and draws its edges and the
@@ -23,6 +28,8 @@ export const stepStyles = css`
     --_fill: var(--lr-color-neutral-fill-normal);
     --_on: var(--lr-color-neutral-on-normal);
     --_edge: var(--lr-color-neutral-border-normal);
+    --_upcoming-edge: var(--_edge);
+    --_upcoming-ink: var(--lr-color-text);
   }
   :host([variant='success']) {
     --_fill: var(--lr-color-success);
@@ -35,6 +42,12 @@ export const stepStyles = css`
   :host([variant='danger']) {
     --_fill: var(--lr-color-danger);
     --_on: var(--lr-color-on-danger);
+  }
+  :host([variant='success']),
+  :host([variant='warning']),
+  :host([variant='danger']) {
+    --_upcoming-edge: var(--_edge);
+    --_upcoming-ink: var(--_fill);
   }
   .visually-hidden {
     ${visuallyHidden}
@@ -60,7 +73,7 @@ export const stepStyles = css`
     color: var(--lr-color-text-quiet);
     font: inherit;
     text-align: center;
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   button.body {
     cursor: pointer;
@@ -81,7 +94,7 @@ export const stepStyles = css`
   button.body:disabled {
     ${disabledControl}
   }
-  [data-disabled]:not(button) .body {
+  .step[data-disabled] .body:not(button) {
     opacity: var(--lr-opacity-disabled);
   }
   .step[data-active] .body,
@@ -101,19 +114,12 @@ export const stepStyles = css`
     inline-size: var(--_size);
     block-size: var(--_size);
     border-radius: var(--lr-radius-pill);
-    border: var(--lr-border-width-medium) solid var(--_edge);
+    border: var(--lr-border-width-medium) solid var(--_upcoming-edge);
     background: transparent;
-    color: var(--_fill);
+    color: var(--_upcoming-ink);
     font-size: var(--lr-font-size-sm);
     font-variant-numeric: tabular-nums;
     --_pulse: var(--pulse-color, var(--lr-step-pulse-color, var(--_fill)));
-  }
-  :host([variant='brand']) .step:not([data-active]):not([data-completed]) .marker {
-    border-color: var(--lr-color-neutral-fill-normal);
-    color: var(--lr-color-text-quiet);
-  }
-  :host([variant='neutral']) .step:not([data-active]):not([data-completed]) .marker {
-    color: var(--lr-color-text);
   }
   .step[data-active] .marker,
   .step[data-completed] .marker {
@@ -132,7 +138,13 @@ export const stepStyles = css`
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-inline-size: 0;
+  }
+  /* Long unbroken label or description text wraps inside the step instead of running into its
+     neighbours, which a row of child steps does not clip. */
+  .content,
+  .label,
+  .description {
+    ${wrapGuard}
   }
   .description {
     color: var(--lr-color-text-quiet);
@@ -268,7 +280,9 @@ export const stepStyles = css`
       color: HighlightText;
       border-color: Highlight;
     }
-    .connector {
+    /* As specific as the resting connector rules, which would otherwise keep a non-system color
+       that forced colors repaint as Canvas, so the line disappears. */
+    .step .connector:is(.connector-start, .connector-end) {
       background: CanvasText;
     }
   }
