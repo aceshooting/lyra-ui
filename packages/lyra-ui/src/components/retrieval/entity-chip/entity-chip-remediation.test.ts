@@ -61,11 +61,13 @@ it('wraps a long unbroken name inside a narrow container', async () => {
 });
 
 it('draws a system-colour edge and a hover cue under forced colors', async function () {
-  const el = await fixture<LyraEntityChip>(html`<lr-entity-chip entity-id="e1" text="Alpha"></lr-entity-chip>`);
-  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  // Emulate forced colors before mounting: WebKit does not re-evaluate media rules in
+  // already-adopted shadow stylesheets when the emulated preference flips later.
   await setForcedColors('active');
   try {
     if (!matchMedia('(forced-colors: active)').matches) this.skip();
+    const el = await fixture<LyraEntityChip>(html`<lr-entity-chip entity-id="e1" text="Alpha"></lr-entity-chip>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
     expect(getComputedStyle(base).borderTopColor).to.not.equal('rgba(0, 0, 0, 0)');
     expect(getComputedStyle(base).textDecorationLine).to.equal('none');
     await hoverUntilMatched(base, 'pointer reached the chip');

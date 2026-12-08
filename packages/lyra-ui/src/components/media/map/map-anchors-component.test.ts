@@ -551,18 +551,28 @@ describe('lr-map-anchor placement, coexistence and close ownership', () => {
     expect(getComputedStyle(button).outlineStyle).to.equal('solid');
   });
   it('keeps the arrow joined to the panel and gives the close button a system hover and pressed edge under forced colors', async function () {
-    const { map } = await mountMap();
-    const anchor = addAnchor(map, { closable: true });
-    anchor.arrow = true;
-    await placed(anchor);
-    const arrow = () => base(anchor).querySelector<HTMLElement>('[part~="arrow"]');
-    await waitUntil(() => arrow() !== null && getComputedStyle(arrow()!).visibility === 'visible', 'arrow shown');
+    // Emulate forced colors before mounting: WebKit does not re-evaluate media rules in
+    // already-adopted shadow stylesheets when the emulated preference flips later.
     await setForcedColors('active');
     try {
       if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const { map } = await mountMap();
+      const anchor = addAnchor(map, { closable: true });
+      anchor.arrow = true;
+      await placed(anchor);
+      const arrow = () => base(anchor).querySelector<HTMLElement>('[part~="arrow"]');
+      await waitUntil(() => arrow() !== null && getComputedStyle(arrow()!).visibility === 'visible', 'arrow shown');
       const panel = getComputedStyle(base(anchor)), pointer = arrow()!;
       const edge = getComputedStyle(pointer, '::before').backgroundColor, fill = getComputedStyle(pointer, '::after').backgroundColor;
-      expect([edge, fill], 'the pointer keeps the panel edge and fill').to.deep.equal([panel.borderTopColor, panel.backgroundColor]);
+      // Resolve the system colours in this engine; WebKit emulates the media query without
+      // forcing the panel's own border, so compare the pointer with the system pair directly.
+      const probe = document.createElement('span');
+      probe.style.color = 'CanvasText'; probe.style.backgroundColor = 'Canvas';
+      document.body.append(probe);
+      const system = [getComputedStyle(probe).color, getComputedStyle(probe).backgroundColor];
+      probe.remove();
+      expect([edge, fill], 'the pointer paints the system edge and fill').to.deep.equal(system);
+      expect(fill, 'the pointer fill joins the panel fill').to.equal(panel.backgroundColor);
       expect(edge === fill, 'the pointer edge stays distinct from its fill').to.equal(false);
       const button = closeButton(anchor);
       button.style.transition = 'none';
