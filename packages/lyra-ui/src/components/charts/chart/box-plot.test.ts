@@ -109,16 +109,21 @@ function mediaQueryList(media: string, matches: boolean): MediaQueryList {
 // `connectedCallback()`s resolve near-instantly and the initial "still
 // loading" render can no longer be observed.
 it('shows a loading skeleton and aria-busy while chart.js/the boxplot plugin loads, then swaps to the canvas', async () => {
-  const el = (await fixture(html`
-    <lr-box-plot .strings=${{ loading: 'Boxplot wird geladen' }}></lr-box-plot>
-  `)) as LyraBoxPlot;
-  const skeleton = el.shadowRoot!.querySelector('lr-skeleton') as LyraSkeleton;
-  await skeleton.updateComplete;
+  const container = await fixture(html`<div></div>`);
+  const el = document.createElement('lr-box-plot') as LyraBoxPlot;
+  el.strings = { loading: 'Boxplot wird geladen' };
+  container.append(el);
+  // Lit's first render runs in a microtask, while the lazy skeleton registration and both peer
+  // imports need at least one task. Awaiting `updateComplete` here would wait for that lazy
+  // registration and let the peers win the race, so inspect the loading render directly.
+  for (let turn = 0; turn < 20 && !el.hasUpdated; turn += 1) await Promise.resolve();
+  expect(el.hasUpdated).to.equal(true);
+  const skeleton = el.shadowRoot!.querySelector('lr-skeleton') as LyraSkeleton | null;
+  expect(skeleton !== null, 'the loading render must contain a skeleton').to.equal(true);
 
   expect(el.getAttribute('aria-busy')).to.equal('true');
-  expect(skeleton.announce).to.be.false;
-  expect(skeleton.hasAttribute('role')).to.be.false;
-  expect(skeleton.shadowRoot!.querySelectorAll('.sr-only').length).to.equal(0);
+  expect(skeleton!.announce).to.be.false;
+  expect(skeleton!.hasAttribute('role')).to.be.false;
   expect(
     el.shadowRoot!.querySelectorAll(
       '[role="status"], [role="alert"], [aria-live]:not([aria-live="off"])',
