@@ -118,8 +118,11 @@ export const styles = css`
     );
   }
   /* Same step past hover as the ordinary row above, mixed from the same danger hover hook, so a
-     retuned danger hover fill keeps its pressed step. Disabled/loading rows never regain enabled
-     paint through this later danger rule. */
+     retuned danger hover fill keeps its pressed step. This is deliberate: every pressed state in
+     the library mixes from its own hover fill rather than from a fixed colour, so a theme that
+     changes the hover shade gets a matching pressed shade. With no override set the result equals
+     the previous default. Disabled/loading rows never regain enabled paint through this later
+     danger rule. */
   :host([variant='danger']:not([disabled]):not([loading]))
     [part='base']:active {
     background: var(
