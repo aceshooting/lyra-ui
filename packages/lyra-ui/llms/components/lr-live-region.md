@@ -138,10 +138,9 @@ window and flushes immediately.
 It carries no `role`/`aria-live` of its own: a second live region holding the same text would make
 browsers that _do_ announce shadow live regions read every message twice.
 
-**Themeable custom properties:** none component-specific — the shadow mirror is hidden via the
-shared `.sr-only` helper class (`internal/a11y.ts`) and the light-DOM region via the same
-visually-hidden algorithm inline (no stylesheet of this package reaches the consumer's light DOM),
-neither of them tokenized CSS.
+**Themeable custom properties:** none component-specific — the shadow mirror is hidden by the
+shared visually-hidden rule (sized from `--lr-size-1px`) and the light-DOM region by the same
+visually-hidden algorithm inline (no stylesheet of this package reaches the consumer's light DOM).
 
 **Optional peer deps:** none.
 

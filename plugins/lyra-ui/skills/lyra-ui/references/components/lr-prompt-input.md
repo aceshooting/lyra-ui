@@ -127,7 +127,7 @@ replaces the built-in composer action.
 **CSS parts:** `base`, `controls`, `sources`, `sources-summary`, `source-picker`, `queue`,
 `composer`, `start`, `chips`, `footer`, `limit` (outer suggestion or catalog input-loss notice).
 
-**Themeable custom properties:** `--lr-prompt-input-control-width` (default `--lr-size-12rem`) is
+**Themeable custom properties:** `--lr-prompt-input-control-width` (default `var(--lr-size-12rem)`) is
 the preferred width of each generated model, voice, and source control before wrapping.
 
 An open mention or command popup remains open only while focus is in the primary textarea or that

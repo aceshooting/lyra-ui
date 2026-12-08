@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 21 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 20 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `field-input`: `--lr-known-date-field-padding-block`, `--lr-known-date-field-padding-inline`, `--lr-known-date-field-font-size`, `--lr-known-date-field-min-height`, `--lr-known-date-field-height`, `--lr-known-date-invalid-border-color`; `legend`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -112,7 +112,7 @@ are the live raw typed text, and `field` is `'day' | 'month' | 'year'`, whicheve
 respective native events. `lr-invalid` (no detail) is emitted once as a bubbling/composed alias
 when native validity fails.
 
-**Slots:** `label`, `hint`, `error` (each rendered alongside its matching property).
+**Slots:** `label`, `hint`, `error` (each replaces its matching property's text when slotted).
 
 **CSS parts:** `base`, `known-date`, and `form-control` are aliases on the same outer wrapper;
 `fieldset` (the `<fieldset>` grouping the fields —
@@ -185,9 +185,6 @@ The two height knobs work as a pair on `[part='field-input']`, the same way
   dead code. To go back to the default behavior, remove the declaration rather than neutralizing
   it. Because the component never declares it, it can be set inline, from an ancestor, or from an
   outer-tree rule.
-
-More themeable custom properties: `--lr-form-control-label-line-height` (default `inherit`): Line
-height of the field label.
 
 **Known gotchas:**
 

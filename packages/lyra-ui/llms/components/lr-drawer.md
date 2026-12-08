@@ -29,7 +29,8 @@ the slide animation are its own.
 
 - `open: boolean = false` (attribute `open`, reflected) — assigning it runs the same lifecycle as
   `show()`/`hide()`, so the property, the reflected attribute and the two methods can never disagree
-- `placement: 'start'|'end'|'top'|'bottom' = 'end'` (attribute `placement`, reflected).
+- `placement: 'start'|'end'|'top'|'bottom' = 'end'` (attribute `placement`, reflected). An empty
+  or unsupported value behaves as `end`.
 - `contained: boolean = false` (attribute `contained`, reflected) — position within the nearest
   containing block without a backdrop, page inerting, focus trap, scroll lock, top-layer
   promotion, or global Escape ownership
@@ -38,7 +39,7 @@ the slide animation are its own.
   (from the containing block's edges with `contained`; the safe-area insets still win where
   larger) and rounds its corners with `--lr-overlay-radius` (default `var(--lr-radius-container)`).
   Off by default, so the drawer stays square and edge-flush.
-- `heading?: string`, `label: string`,
+- `heading?: string`, `label: string = ''`,
   `withoutCloseButton: boolean = false` (attribute `without-close-button`, reflected),
   `noHeader: boolean = false` (attribute `no-header`, Shoelace's spelling, reflected),
   `withoutHeader: boolean = false` (attribute `without-header`, Web Awesome's spelling, reflected;
@@ -57,7 +58,12 @@ the slide animation are its own.
   unaffected, since those axes are already unconditionally `100%`). At the `m` default the 32rem
   cap exceeds the panel's own 24rem default inline size, so it stays a no-op unless set. Distinct
   from the drawer-specific `--size` CSS custom property below, which maps to this same panel's own
-  `inline-size`/`block-size` for the active axis.
+  `inline-size`/`block-size` for the active axis. As on `lr-dialog`, an assertive width (`--size`,
+  `--lr-drawer-width`, `--width` or `--lr-dialog-width`) is never clipped by the tier cap; only an
+  explicit `--lr-dialog-max-width` and the viewport limit it.
+- `fillBody: boolean = false` (attribute `fill-body`, reflected), `fullscreenNarrow: boolean = false`
+  (attribute `fullscreen-narrow`, reflected) and `modal: LyraDialogModalController` (property only)
+  — inherited unchanged from `lr-dialog`; see the notes below and the `lr-dialog` reference.
 
 More properties: `with-label`: see the component JSDoc.
 

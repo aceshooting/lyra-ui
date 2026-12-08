@@ -35,14 +35,15 @@ For `lr-palette-place`, create the node and assign the updated array to the targ
 description?: string | undefined; category?: string | undefined; keywords?: string[] | undefined;
 icon?: unknown; disabled?: boolean | undefined }`;
   `type` is the `FlowNode.type` a placement/drop creates, `category` groups items under
-  first-appearance-ordered headings, `disabled` renders an item visible but not draggable/placeable.
+  first-appearance-ordered headings (a blank or whitespace-only `category` stays in the
+  uncategorized group), `disabled` renders an item visible but not draggable/placeable.
   A non-array value is treated as empty. Rows require nonblank string `type` and `label` values;
   malformed optional `description`, `category`, `keywords`, or `disabled` values omit only that row,
   preserving later valid entries. At most 10,000 positions are examined through own data
   descriptors; accessor-backed rows are omitted without reserving later valid rows. The frozen
   projection drives display while `lr-select.detail.item` retains the original admitted identity. Assign a new array to update; mutating an array and assigning it again does not.
-- `label?: string` — accessible name for the search field/listbox; omission uses the localized
-  palette label. An omitted, empty, or whitespace-only value uses that fallback without changing
+- `label?: string` — accessible name for the listbox (the search field keeps its localized
+  search name); omission uses the localized palette label. An omitted, empty, or whitespace-only value uses that fallback without changing
   the raw property readback
 - `reorderable: boolean = false` (reflected) — opts into Ctrl/Cmd+ArrowUp/ArrowDown keyboard
   reordering of the catalog. With reordering off, plain arrows move focus and Ctrl/Cmd+Arrow stays available to the browser

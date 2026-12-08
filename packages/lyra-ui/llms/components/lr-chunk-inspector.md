@@ -34,11 +34,11 @@ number; sourceId: string; title?: string; page?: string | number; anchor?: LyraC
   discriminated union `lr-document-viewer.anchor` accepts — page/text-quote/fragment/line-range/
   cell-range/cfi/time-range/region/node-path) is carried through `lr-chunk-open` verbatim; finite
   numeric `page` values are formatted with the effective locale in the visible title and open-button
-  name, while string locators remain verbatim
+  name, while string locators remain verbatim; a non-finite number adds no page suffix
 - `thresholds: { high: number; medium: number } = { high: 0.75, medium: 0.5 }` (attribute: false) —
   score-bar tier cutoffs
 - `sort: ChunkInspectorSort = 'score'` — `ChunkInspectorSort = 'score' | 'none'`, exported by this
-  module. The sorted view is memoized on the `chunks`/`sort` pair, so an unrelated update (a new
+  module. A removed or unrecognized `sort` attribute keeps the `score` order. The sorted view is memoized on the `chunks`/`sort` pair, so an unrelated update (a new
   `activeChunkId`, a new `size`) hands the internal `lr-virtual-list` the same array reference it
   already holds instead of forcing a full offset/identity rebuild
 - `activeChunkId: string = ''` (attribute `active-chunk-id`)
@@ -69,7 +69,9 @@ events stay inside the component.
 
 **Slots:** none.
 
-**CSS parts:** `base` (`role="group"`), `chunk` (one chunk row; carries `role="listitem"` only
+**CSS parts:** `base` (the result wrapper; it is the `role="group"` named by `label` only for a
+standalone, populated inspector, and carries neither role nor name in the empty state, when
+`ordinalIndex` is set, or when a non-empty host `aria-label` makes the host the owner), `chunk` (one chunk row; carries `role="listitem"` only
 below `virtualize-at` — while virtualized the surrounding `lr-virtual-list` row supplies that role
 instead), `chunk-current` (additional part on the row matching `activeChunkId`), `score` (visible
 percent text), `score-current` (additional part on the current row's score line), `score-bar`
@@ -103,6 +105,11 @@ retint it.
 **They are a contrast-sensitive pair — override them together, never one alone.** The `-current-color`
 hook exists precisely because the quiet token it replaces only reaches about 4.24:1 against the
 current background; keep any override at 4.5:1 or better against `--lr-chunk-inspector-current-bg`.
+
+**Pointer-state tokens:** `--lr-chunk-inspector-action-hover-bg` (default `transparent`) paints the
+hovered `open-button` and `toggle` text actions; `--lr-chunk-inspector-action-active-bg` (default
+`color-mix(in oklab, var(--lr-chunk-inspector-action-hover-bg, transparent), var(--lr-color-mix-partner) var(--lr-color-mix-active))`)
+paints them while pressed.
 
 Plus shared tokens otherwise.
 
@@ -155,7 +162,5 @@ Plus shared tokens otherwise.
 - `title` and `open-button` are split into two separate parts (rather than one dual-part-name
   element) because an exact-match `[part="..."]` CSS attribute selector cannot match a multi-token
   `part` attribute value.
-
-**Pointer-state tokens:** `--lr-chunk-inspector-action-hover-bg` (default `transparent`) and `--lr-chunk-inspector-action-active-bg` paint the `open-button` and `toggle` text actions.
 
 ---

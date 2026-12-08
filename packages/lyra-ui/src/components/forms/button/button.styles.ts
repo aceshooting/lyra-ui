@@ -291,6 +291,11 @@ export const styles = css`
     transform: scale(var(--lr-button-active-scale, 0.9875));
   }
   @media (prefers-reduced-motion: reduce) {
+    /* Reduced motion applies a colour or border change at once, so a restyled control reports its
+       final value immediately rather than a near-zero transition's starting value. */
+    [part~="base"]:not(:disabled, [aria-disabled="true"]) {
+      transition: none;
+    }
     [part~="base"]:not(:disabled, [aria-disabled="true"]):active {
       transform: none;
     }

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md); family-wide breaking-change summaries: [retrieval](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/retrieval.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-3d`, `d3-drag`, `d3-force`, `d3-selection`, `d3-zoom` — see `llms/peers.md`
-- **Themeable via** 41 parts, 18 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 43 parts, 18 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `focus-halo`: `--lr-graph-focus-halo-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -423,7 +423,8 @@ the offscreen keyboard-roving items), `spatial-toolbar` (3D/list view and camera
 interaction surface), `spatial-instructions` (camera keyboard instructions), `spatial-list` (the
 visible paginated fallback), `spatial-list-item` (each activatable node, edge or community),
 `spatial-page-count` (localized total and page status), `spatial-pagination` (page controls),
-`custom-node-notice` (custom body availability/refusal), and `glow-notice` (halo availability).
+`custom-node-notice` (custom body availability/refusal), `glow-notice` (halo availability), `engine-notice` (why the 3D
+engine fell back and what is shown instead), and `loading` (status text while the spatial view or its optional engine loads).
 The source toolbar exposes `source-kind`, `source-search`, `search-clear`, `source-direction`, `source-action`, and `source-incident`.
 
 Source-mode parts: `source-navigator` (global query, record list and pagination), `source-row`
@@ -503,7 +504,7 @@ module fails closed through the localized `part="error"` alert. Install with
   ];
   g.addEventListener("lr-node-activate", (e) => console.log(e.detail.nodeId));
   g.addEventListener("lr-edge-activate", (e) =>
-    console.log(e.detail.linkId, e.detail.sourceNodeId, e.detail.targetNodeId)
+    console.log(e.detail.edgeId, e.detail.sourceNodeId, e.detail.targetNodeId)
   );
 </script>
 ```
@@ -524,8 +525,8 @@ module fails closed through the localized `part="error"` alert. Install with
   force on the new midpoint and nudges the simulation via `alpha(0.1).restart()`, in addition to
   resizing the rendered `viewBox` — both branches apply independently, so setting `width` and
   `chargeStrength` in the same synchronous batch retunes both, not just one.
-- zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); pan/
-  zoom/drag are still pointer-only with no keyboard equivalent. Links (`<line part="link">`) are now
+- zoom is bounded via `minZoom`/`maxZoom` (`d3-zoom`'s `.scaleExtent(...)`, live-reactive in both SVG and canvas); in the
+  2D view, pan/zoom/drag are still pointer-only with no keyboard equivalent (the 3D view's camera keys are listed above). Links (`<line part="link">`) are now
   keyboard-operable too (`tabindex="0"`, `role="button"`, `aria-label`, Enter/Space), matching nodes.
 - while the `d3-force`/`d3-drag`/`d3-zoom`/`d3-selection` peers are resolving, the host shows an
   unannounced decorative `<lr-skeleton>` sized to `width`/`height` plus an ordinary visually hidden,

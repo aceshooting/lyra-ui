@@ -63,9 +63,10 @@ count, preserving authored hidden/inert state and releasing departed visibility 
   leave `selected` unset for an initially unpressed chip.
   For a pressed-state button in control chrome (with `appearance`, the size ladder and a grouped
   single tab stop) rather than filter-pill chrome, use `lr-toggle` / `lr-toggle-group`.
-- `value?: string` — opaque consumer bookkeeping value, never read, validated, or rendered by this
-  component itself, only ever echoed back verbatim (including `undefined` if never set) in
-  `lr-remove`'s detail
+- `value?: string` — opaque consumer bookkeeping value, never validated or rendered by this
+  component itself, only echoed back verbatim (including `undefined` if never set) in the
+  `lr-remove`, `lr-chip-toggle-request` and `lr-chip-change` details; an `lr-chip-group` with a
+  `selection` mode reads it to decide which chips it presses
 - `wrap: boolean = false` (reflected) — wraps `[part='label']` onto multiple lines instead of
   ellipsis-truncating it to one line. `false` (the default) reproduces the chip's original
   single-line, ellipsis-truncated label exactly. Matches `<lr-suggestion-chips>`'s identical `wrap`
@@ -140,8 +141,8 @@ family; set a monospace stack for code or version chips), the height pair `--lr-
 `--lr-chip-height` (below),
 `--lr-chip-radius` (default `var(--lr-radius)`; `pill` changes its private default to
 `var(--lr-radius-pill)`) — the
-corner radius of both `[part='base']` and `[part='remove-button']`, kept in sync so retuning one
-retunes both, retunable without a `::part()` rule, and unlike the density quintet above it does not
+corner radius of `[part='base']`, `[part='remove-button']` and `[part='toggle-button']`, kept in
+sync so retuning one retunes them all, retunable without a `::part()` rule, and unlike the density quintet above it does not
 vary by `size`; the same `--lr-button-radius` pattern —
 `--lr-chip-remove-hover-bg` (default `color-mix(in srgb, currentColor 16%, transparent)`) — the
 remove button's hover fill, which its pressed fill mixes from, like `lr-tag`'s
@@ -184,7 +185,7 @@ plus shared tokens (`--lr-space-xs`, `--lr-space-s`,
 
 ### `lr-chip-group`
 
-The collapsed overflow button shows `showMoreCollapsed` (`+2`). Its accessible name is `showMoreOverflowLabel` (`+2 Show 2 more`), whose `{visible}` placeholder keeps that visible text at the start. Set `--lr-chip-group-overflow-bg`, `--lr-chip-group-overflow-color`, and `--lr-chip-group-overflow-border-color` to style it. While it is hovered or pressed, `--lr-chip-group-overflow-hover-border-color` (default `var(--lr-color-brand)`) and `--lr-chip-group-overflow-hover-color` (default `var(--lr-color-text)`) set its border and text; `--lr-chip-group-overflow-hover-bg` sets the hover background (default: its resting fill), and `--lr-chip-group-overflow-active-bg` the pressed background (default: the hover background mixed by the press step).
+The collapsed overflow button shows `showMoreCollapsed` (`+2`). Its accessible name is `showMoreOverflowLabel` (`+2 Show 2 more`), whose `{visible}` placeholder keeps that visible text at the start. Set `--lr-chip-group-overflow-bg` (unset: `--lr-color-surface`), `--lr-chip-group-overflow-color` (unset: `--lr-color-text-quiet`), and `--lr-chip-group-overflow-border-color` (unset: `--lr-color-border`) to style it. While it is hovered or pressed, `--lr-chip-group-overflow-hover-border-color` (default `var(--lr-color-brand)`) and `--lr-chip-group-overflow-hover-color` (default `var(--lr-color-text)`) set its border and text; `--lr-chip-group-overflow-hover-bg` sets the hover background (default: its resting fill), and `--lr-chip-group-overflow-active-bg` the pressed background (default: the hover background mixed by the press step).
 
 A flex-wrap container for a set of `<lr-chip>` children — plain light-DOM composition, direct
 children are the chips (the same shape `<lr-multi-split>`'s panels / `<lr-source-list>`'s cards take,
@@ -206,11 +207,17 @@ no `.items` array prop).
   container stays roleless, because an unnamed group role adds verbosity without information.
   A host `aria-label` does **not** reach a shadow root on its own — this property is what makes it
   reach `[part='base']`, the element that owns the role. Mirrors how `lr-radio-group` and
-  `lr-segmented` name their own `radiogroup`.
+  `lr-segmented` name their own `radiogroup`. A blank or whitespace-only name names nothing.
+- `allValue?: string` (attribute `all-value`) — the `value` of the optional "all" chip in a
+  selection mode. Unset or blank means no "all" chip.
 - `maxVisible?: number` (attribute `max-visible`) — maximum number of assigned children shown before
   the rest collapse behind a "+N" indicator; flattened slot-forwarded children count the same as
   direct children. Author-hidden or inert children do not consume capacity or inflate the hidden
   count. Unset means no limit.
+- `selection: LyraChipGroupSelection = 'none'` (reflected) — `none`, `single` or `multiple`;
+  unsupported values fall back to `none`. See **Selection** above.
+- `value: string | string[] = ''` — the pressed chips' values: a string in `single` (empty when
+  none), a `string[]` in `multiple`. `null`/`undefined` clears; assigning it is silent.
 
 **Events:** `lr-overflow-toggle` (`detail: { expanded }` — the overflow indicator was activated,
 revealing or re-collapsing the excess children; fires only from that click, i.e. only when

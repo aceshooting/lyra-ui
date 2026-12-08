@@ -209,7 +209,9 @@ same self-toggle-then-emit contract `lr-graph-legend` uses, so every feature wor
 graph (forwards to `lr-graph.fit()`); `resetView()` is `fit()` with the default padding, for a
 reset-view action; `focusNode(id, options?: { zoom? }): Promise<boolean>` centers a visible node
 without selecting it or opening the details popover (resolves `false` for an unknown or
-filtered-out id). None change `selectedNodeId` or filters.
+filtered-out id). None change `selectedNodeId` or filters. In source mode,
+`revealSourceKey(key: string): Promise<boolean>` reveals and focuses a global node or edge as
+described above, after clearing the toolbar query and hidden types.
 
 **Events:**
 
@@ -245,7 +247,7 @@ filtered-out id). None change `selectedNodeId` or filters.
   spatial detail popovers follow the newly projected node position.
 - `lr-graph-view-change` (`detail: { view: LyraGraphView }`) — bubbles from the graph toolbar after the
   explorer updates its own view. Direct view and camera property assignments are silent.
-- `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean }`) —
+- `lr-search-change` (`detail: { query: string; matchCount: number; matchCountExact: boolean; activeIndex: number }`) —
   the user typed in the toolbar's search box. `query` is the canonical `LyraSearchChangeDetail`
   field name. `matchCount` is the same live node-filter total the result list and its live-region
   announcement compute in the legacy route (`0` while the query is empty). In source mode the
@@ -289,7 +291,9 @@ its provider binding is active only while source-mode details are open.
 reservation. The composed graph's own `[part="graph"]` box additionally falls back to the
 explorer's `height` property (through a private custom property) beneath this same reservation
 name, so setting `--lr-canvas-reserved-height` anywhere above the explorer overrides `height` for
-the composed graph too. Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
+the composed graph too. `--lr-knowledge-graph-explorer-source-action-hover-bg` (default
+`var(--lr-color-brand-quiet)`) is the hover background of the source-mode `source-clear` action;
+its pressed state mixes from the same value. Retheme the composed graph through `lr-graph`'s own custom properties — `--lr-graph-node-fill`,
 `--lr-graph-edge-color`, `--lr-graph-cat-1` through `-8`, `--lr-graph-edge-label-halo`,
 `--lr-graph-focus-halo-color`, `--lr-graph-selected-color`, `--lr-graph-dimmed-opacity`, and
 `--lr-graph-hull-fill`/`-opacity` — documented in `llms/components/lr-graph.md`'s own

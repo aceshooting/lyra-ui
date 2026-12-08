@@ -79,7 +79,9 @@ its surface.
 - `open: boolean = false` (reflected), `placement: Placement = 'bottom-start'`,
   `distance: number = 0`, `skidding: number = 0`, and `for: string = ''` — the same positioning
   vocabulary as `lr-popover`, except the mapped dropdown sits flush against its trigger by default.
-  An explicit distance still wins, and generic `lr-popover` keeps its own default of `8`.
+  An explicit distance still wins, and generic `lr-popover` keeps its own default of `8`. While the
+  arrow is shown, a dropdown measures `distance` to the arrow tip instead of the panel edge, so the
+  default arrow touches the trigger without covering it.
 - `size: LyraSize = 'm'` (reflected) — propagated to directly owned mapped items. Accepts the
   six-step Lyra ladder and `small`/`medium`/`large` aliases.
 - `disabled: boolean = false` (reflected) — prevents pointer/keyboard/programmatic opening and
@@ -110,6 +112,9 @@ its surface.
   pointer. Set `without-arrow` to preserve the previous omitted-arrow appearance.
 - `arrowPlacement`, `arrowPadding`, `fullWidthTrigger` (`full-width-trigger`), and
   `accessibleLabel` (`aria-label`) are inherited from `lr-popover`.
+- `closable: boolean = false` (reflected) and `group: string = ''` (reflected) are inherited from
+  `lr-popover`: the localized `close-button` action, and the named dismissal group shared with
+  popovers.
 - `popupRole: 'menu'` (attribute `popup-role`) is the narrowed inherited surface. Dropdowns cannot
   be changed into dialogs; use `lr-popover popup-role="dialog"` for arbitrary dialog-like content.
 
@@ -117,7 +122,9 @@ its surface.
 `hide(options?: { focusTrigger?: boolean }): Promise<void>` use the same cancelable before-events,
 after-events, focus return, and settlement rules as `lr-popover`. `reposition(): void` immediately
 recomputes placement after an imperative anchor/layout change. `focusOnTrigger(options?): void`
-focuses the first assigned trigger, and `getMenu(): LyraMenu | null` returns the live generated or
+focuses the interaction owner (the slotted trigger, else a connected `forElement`, else the `for`
+target) at its focusable control, so a wrapper around a button focuses the button, and
+`getMenu(): LyraMenu | null` returns the live generated or
 consumer-supplied contained menu engine. `showAt()` remains available for Lyra's virtual-anchor
 compatibility surface.
 
@@ -141,7 +148,8 @@ only keyframes. Passing `null` disables motion without skipping the after-event 
 `lr-menu`; that menu may use its own `header`/`footer` regions). **CSS parts:** `trigger`;
 `popup dialog popup-popup base base__popup panel` (all six tokens on the neutral positioned
 popup, preserving the popover, Web Awesome and Shoelace wrapper names on the same node); `menu`
-(the contained semantic/controller owner); `content body`; the retained optional
+(the contained semantic/controller owner); `content body`; the inherited `close-button` (shown when
+`closable` is set); the retained optional
 `arrow popup-arrow` token set; and the inherited `hover-bridge` — the invisible quad the positioner
 clips across the `distance` gap between trigger and popup, rendered only while a `hover`-triggered
 dropdown with `hover-bridge` set is open, so a pointer travelling from the trigger to the popup

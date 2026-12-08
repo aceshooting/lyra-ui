@@ -20,7 +20,7 @@
 A determinate or indeterminate progress bar with an independently visible label and optional
 formatted percentage.
 
-**Properties:** `value` (reflected), `max`, `indeterminate`, `variant`, `withValue` (`with-value`),
+**Properties:** `value` (reflected), `max`, `indeterminate` (reflected), `variant` (reflected), `withValue` (`with-value`),
 `label` (mapped accessible-name property), the read-only `indicator` element and `indicatorOffset` (the unfilled
 percentage of the track; `65` while indeterminate), shared with the ring, and `size: LyraSize = 'm'` (reflected) —
 `'2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' |
@@ -31,7 +31,8 @@ upstream `--track-height`/`--height` aliases) still wins over every tier.
 
 The rendered progressbar exposes `aria-valuemin`, `aria-valuemax`, and `aria-valuenow` when
 determinate. Slotted label content is always visible and names the progressbar unless an explicit
-label overrides it; `with-value` controls only whether the locale-formatted percentage is appended.
+label overrides it; `with-value` controls only whether the locale-formatted percentage is appended
+while determinate. The label row collapses when it has neither visible label text nor a percentage.
 Live label mutations and reassignment stay synchronized through nested forwarding slots. Hidden,
 inert, CSS-hidden and `aria-hidden` branches do not name the role; a visible descendant can restore
 text suppressed only by an ancestor's `visibility:hidden|collapse`. Host `aria-label` precedence is

@@ -2201,7 +2201,7 @@ describe('lr-memory-panel focus continuity and pointer paint', () => {
 
   it('wraps long headings and toggles, rings a focused root, and outlines pointer targets under forced colors', async () => {
     const grounded: LyraMemoryItem = { id: 'g', text: 'Grounded', provenance: { entities: [{ id: 'e1', label: 'Alex', type: 'person' }] } };
-    const wrapper = (await fixture(html`<div style="inline-size: 320px"><lr-memory-panel
+    const wrapper = (await fixture(html`<div style="inline-size: 320px"><lr-memory-panel data-lr-theme-scope
       style="--lr-focus-ring-width: 3px;" .shortTerm=${[grounded]}
       .strings=${{ memoryPanelShortTermHeading: 'W'.repeat(120) }}
     ></lr-memory-panel></div>`)) as HTMLDivElement;

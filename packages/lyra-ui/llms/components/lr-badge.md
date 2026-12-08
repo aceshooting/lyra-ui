@@ -25,7 +25,7 @@ Authors can opt a genuinely changing badge into live semantics with `role="statu
 other author-supplied role remain authoritative across updates, hydration, and reconnect.
 
 **Properties** (all are declared by `lr-badge` and inherited by `lr-tag`; `lr-tag` adds the
-`variant="text"` spelling plus `withRemove` / `removable`):
+`variant="text"` spelling plus `withRemove` / `removable`, `value` and `disabled`):
 
 - `variant: 'neutral' | 'brand' | 'primary' | 'success' | 'warning' | 'danger' = 'neutral'`
   (reflected) — the semantic palette. `primary` renders through the same brand palette while
@@ -73,7 +73,8 @@ other author-supplied role remain authoritative across updates, hydration, and r
   treatment while the `attention` attribute is omitted. Any explicit attention value wins. Lyra's
   intentional `variant="neutral"` and `appearance="filled-outlined"` defaults remain unchanged
   because the two pinned upstreams disagree on both defaults.
-- `value?: string` — opaque bookkeeping value echoed in `lr-remove`'s detail; never rendered.
+- `value?: string` — **`lr-tag` only.** Opaque bookkeeping value echoed in `lr-remove`'s detail;
+  never rendered.
 - `withRemove: boolean = false` (attribute `with-remove`, reflected) — **`lr-tag` only.** Renders the remove affordance. `lr-badge` never renders one, even if the attribute is
   present on the markup.
 - `removable: boolean = false` (attribute `removable`) — **`lr-tag` only.** Shoelace-compatible
@@ -119,8 +120,8 @@ declarative content never flashes hidden for a frame.
 
 **CSS parts:** `base` and `badge` are aliases on the same badge/tag surface; `start` and `end` (the slot wrappers, hidden entirely
 while empty), `dot` (the decorative status dot, rendered only while `dot` is set), `content` (the wrapper around the default slot — this is the part that truncates with
-an ellipsis, deliberately not `base`, so the tag's oversized remove hit target can overhang the
-compact surface without being clipped), and `remove-button` (`lr-tag` only, rendered only while
+an ellipsis, deliberately not `base`, so truncating the label never clips the tag's remove
+button, whose full hit target takes part in layout), and `remove-button` (`lr-tag` only, rendered only while
 `withRemove` / `removable`). The button also carries Shoelace's `remove-button__base` alias and the
 upstream `remove-button__button` name, so any of the three part names styles the same native button.
 

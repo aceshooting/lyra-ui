@@ -51,11 +51,11 @@ shows both inactive and refreshing states.
 **Events:** `lr-poll-due` (automatic countdowns fire once at zero with `detail: null` and are
 suppressed while `paused`; activating the opt-in manual refresh button fires immediately with
 `detail: { manual: true }` after restarting the countdown; TypeScript handlers see the detail as
-`null | { readonly manual: true }`), `lr-pause-change`
+`null | { readonly manual: true }`), `lr-pause-change` (`detail: { paused: boolean }` — fired
+when `paused` changes via the built-in button).
 
 With `next-in-ms="0"`, manual activation emits `{ manual: true }` synchronously, then the
 restarted zero-delay timer emits one automatic event with `detail: null` on its next task.
-(`detail: { paused: boolean }` — fired when `paused` changes via the built-in button).
 
 **Methods:** `restart(): void` — restarts the currently configured `nextInMs` delay from now,
 including after its previous deadline fired. With `nextInMs` unset it simply clears the due state.

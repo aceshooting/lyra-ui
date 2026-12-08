@@ -134,8 +134,6 @@ being shadowed by a declaration on the component host. An unset
 - `hint` — Supporting text rendered below the outer label. Type: `string`.
 - `error-text` attribute — Caller-supplied outer error text. Field-level validation remains on the affected controls.
 - `hint` attribute — Supporting text rendered below the outer label.
-- `hint` slot — Supporting text for the complete form control.
-- `part="hint"` — Supporting text for the complete form control.
 
 Further custom properties:
 

@@ -31,8 +31,9 @@ string; shape?: 'circle' | 'square' | 'diamond' }`, the shared `lr-graph.nodeTyp
   Rows require nonblank string `id` and `label` values, with later duplicate ids omitted first-wins
 - `counts?: Record<string, number>` (attribute: false) — optional per-type count shown alongside the
   label; values are rendered as finite nonnegative integers (invalid or negative values become zero)
-- `hiddenTypes: string[] = []` (attribute: false) — controlled; the host assigns this back from
-  `lr-visibility-change`
+- `hiddenTypes: string[] = []` (attribute: false) — the legend updates this itself on an accepted
+  toggle (unless an `lr-visibility-change-request` listener cancels or reassigns it); a host may
+  also bind it and reassign it from `lr-visibility-change`
 - `withoutInteraction: boolean = false` (attribute `without-interaction`, reflected) — renders plain,
   non-interactive rows instead of the default toggle `<button>` rows.
 - `label?: string` — fallback accessible name for the `role="group"` wrapper; omitted, the localized

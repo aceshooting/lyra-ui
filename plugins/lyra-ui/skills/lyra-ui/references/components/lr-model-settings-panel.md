@@ -81,9 +81,11 @@ popup lifecycle remain contained at that child boundary; the panel does not decl
 selector label), `temperature-row`, `temperature-label`, `temperature-value`, `limit` (outer catalog
 input-loss notice)
 
-**Themeable custom properties:** `--lr-model-settings-panel-bg`, `--lr-model-settings-panel-border-color`,
-`--lr-model-settings-panel-radius`, and `--lr-model-settings-panel-padding` style the panel frame
-(inheriting the surface, subtle border, radius, and medium spacing fallbacks when unset);
+**Themeable custom properties:** `--lr-model-settings-panel-bg` (default `var(--lr-color-surface)`),
+`--lr-model-settings-panel-border-color` (default `var(--lr-color-border-subtle)`),
+`--lr-model-settings-panel-radius` (default `var(--lr-radius)`), and
+`--lr-model-settings-panel-padding` (default `var(--lr-space-l)`, or `var(--lr-space-m)` in `layout="compact"`)
+style the panel frame;
 `--lr-model-settings-panel-max-inline-size` — the card's own width
 ceiling (default `var(--lr-size-28rem)`). Set a length to retune it, or `none` for a full-width
 card. `layout="compact"` uncaps the card by default and reads the same name, so a length narrows a

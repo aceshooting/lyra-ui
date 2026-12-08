@@ -40,6 +40,7 @@ render and name themselves verbatim; recognized modifiers keep their localized l
   (single letters/digits upper-cased).
 - `platform: 'auto'|'mac'|'windows'|'linux' = 'auto'` (reflected) — `auto` detects the current
   runtime once; an explicit value makes SSR, screenshots, documentation, and tests deterministic.
+  An empty or unsupported value behaves as `auto`.
 - `effectivePlatform: 'mac'|'windows'|'linux'` (read-only) — the concrete platform currently used.
   It is serialized as `data-effective-platform` on `[part="base"]`; hydration adopts a server's
   serialized auto choice instead of re-sniffing and replacing its key caps in another realm.
@@ -51,7 +52,9 @@ string, fallback: string) => string`.
 resolves a single token, parameterized on `isMac` so both platform branches are unit-testable
 without spoofing `navigator`; the optional callback localizes spoken key names.
 `parseShortcut(keys: string, isMac: boolean, localize?: KbdLocalize): KbdKeyLabel[]` splits and
-resolves a full `keys` string with the same optional localization callback.
+resolves a full `keys` string with the same optional localization callback. Inside a `LyraElement`
+subclass pass `(key) => this.localize(key)`; forwarding `fallback` as `localize()`'s second
+argument returns the English text before a `registerLyraLocale()` translation is consulted.
 
 **Events:** none — purely presentational.
 
@@ -66,8 +69,10 @@ absent.
 
 **CSS parts:** `base` (the chip root), `key` (one per rendered token).
 
-**Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-surface`/
-`-border-subtle`/`-text`/`-text-quiet`, `--lr-radius`, `--lr-font`.
+**Themeable custom properties:** `--lr-kbd-key-bg` (unset, `--lr-color-surface`),
+`--lr-kbd-key-color` (unset, `--lr-color-text`) and `--lr-kbd-key-border-color` (unset,
+`--lr-color-border-subtle`; also the cap's inset shadow), plus shared tokens — `--lr-space-xs`,
+`--lr-color-text-quiet`, `--lr-radius`, `--lr-font`.
 
 **Optional peer deps:** none.
 

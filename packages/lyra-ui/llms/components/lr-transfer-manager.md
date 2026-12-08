@@ -29,9 +29,11 @@ is collapsed.
   `LyraTransferStatus` is `'queued' | 'active' | 'paused' | 'done' | 'error' | 'cancelled'`.
 - `placement: LyraTransferPlacement = 'header'` (reflected) — `'header'` places the component
   in normal layout, for example inside an application header. `'floating'` displays it as a
-  fixed panel at the logical bottom-end of the viewport.
+  fixed panel at the logical bottom-end of the viewport. A removed or unrecognized attribute
+  reads as `'header'`.
 - `collapsed: boolean = false` (reflected) — hides the queue and bulk actions. The named
-  disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known.
+  disclosure toggles this property and shows the queue count and the overall percentage when every byte total is known
+  and at least one transfer is not failed or cancelled.
 
 Give each transfer its real byte total when known. An unknown total shows indeterminate progress
 and no estimated completion time. Active transfers calculate a smoothed rate and remaining time
@@ -39,13 +41,24 @@ from consecutive active progress snapshots. Keep the same ID across those update
 updates stay visible without repeatedly interrupting the screen reader. Overall progress sums the
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
-Show more reveals the next batch. The summary and bulk actions include the whole queue.
+Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
+itself disappears. The summary and bulk actions include the whole queue. Throughput and remaining
+time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
+rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
+unchanged counters) at least that often.
+
+The region is named by the localized `transferManagerLabel` ("Transfers"); a non-blank host
+`aria-label` takes precedence. A transfer entering `done` is announced politely and one entering
+`error` assertively through the shared light-DOM announcer, including a transfer that first
+appears already finished; the initial snapshot and counter updates are not announced.
 
 **Types:**
 
 - `LyraTransfer { readonly id: string; readonly name: string; readonly status: LyraTransferStatus;
   readonly bytesDone: number; readonly bytesTotal?: number; readonly detail?: string }`
 - `LyraTransferActionDetail { readonly ids: readonly string[] }`
+- `LyraTransferAction = 'pause' | 'resume' | 'cancel' | 'retry'`
+- `LyraTransferPlacement = 'header' | 'floating'`
 
 **Events:** `lr-transfer-pause`, `lr-transfer-resume`, `lr-transfer-cancel`,
 `lr-transfer-retry`, and `lr-transfer-clear` bubble and cross shadow boundaries. Each carries

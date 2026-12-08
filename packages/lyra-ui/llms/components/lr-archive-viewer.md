@@ -73,7 +73,9 @@ both `entry-name` and
 stylesheet.
 
 **Themeable custom properties:** `--lr-archive-viewer-max-height` (default `none`) caps the
-scrollable `[part="body"]` and is also settable through `maxHeight`/`max-height`.
+scrollable `[part="body"]` and is also settable through `maxHeight`/`max-height`. Left unset,
+the body itself is uncapped but the virtualized listing inside it still stops at
+`--lr-virtual-list-height` (default `24rem`) and scrolls within that height.
 `--lr-archive-viewer-highlight-accent-bg`,
 `--lr-archive-viewer-highlight-success-bg`,
 `--lr-archive-viewer-highlight-warning-bg`,

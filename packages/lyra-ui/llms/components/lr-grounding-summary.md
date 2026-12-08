@@ -27,14 +27,15 @@ and `lr-citation-badge` for each evidence entry.
 - `assessment: GroundingAssessment | null = null` (attribute: false) — **`GroundingAssessment`,
   imported from `@aceshooting/lyra-ui/ai`**: `{ supportedClaims: number;
 unsupportedClaims: number; coverage: number; confidence?: number; warnings?: string[];
-claims?: GroundedClaim[] }`, where `coverage` and `confidence` are 0–1 fractions. `null` renders
+claims?: GroundedClaim[] }`, where `coverage` and `confidence` are 0–1 fractions (a non-finite
+  `confidence` omits its stat). `null` renders
   the empty state
 - `citations: Citation[] = []` (attribute: false) — **`Citation` from `@aceshooting/lyra-ui/ai`**:
   `{ id: string; chunkId?: string; sourceId?: string; span?: { start: number; end: number };
-label?: string }`. Independent of `assessment`; empty omits the whole evidence section. Each entry
+label?: string; quote?: string }` (`quote` is forwarded to the composed claim evidence). Independent of `assessment`; empty omits the whole evidence section. Each entry
   renders as an `lr-citation-badge` whose `index` is its 1-based position and whose `source-id` is
   `citation.sourceId ?? ''`; the visible label and span are not repeated in the badge's preview. A
-  `span` that is `null` or not a `{ start, end }` pair of numbers is treated as absent — the
+  `span` that is `null` or not a `{ start, end }` pair of finite numbers is treated as absent — the
   citation stays in the list
   Evidence badges share one Tab stop; ArrowUp/ArrowDown/Home/End move among them. A focused badge
   still activates and opens its preview with its existing keys. Assign a new array to update; mutating an array and assigning it again does not.
@@ -77,7 +78,7 @@ summary emits `lr-claim-select` (`detail: { claim }`) when a claim is activated.
 `stats` (the claim-count/coverage/confidence `lr-stat`
 row), `warnings` (omitted when there are none), `warnings-heading`, `warnings-count`,
 `warnings-list` (a `<ul>`), `warning` (one `<li>`), `evidence` (omitted when `citations` is empty),
-`evidence-heading` (a real `h1`–`h6`), `evidence-count`, `evidence-list` (a `<ul role="list">` so
+`evidence-heading` (a real `h1`–`h6`, or a `<span>` under `heading-level="none"`), `evidence-count`, `evidence-list` (a `<ul role="list">` so
 its semantics survive list-style resets),
 `evidence-item` (one `<li>` containing a badge + always-visible label/span text),
 `evidence-label` (omitted when `Citation.label` is unset), `evidence-span` (the formatted

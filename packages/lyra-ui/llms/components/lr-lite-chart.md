@@ -726,7 +726,7 @@ and `--lr-chart-legend-item-active-bg` tokens set the hovered and pressed fills.
 `--lr-lite-chart-selected-outline-color` (default
 `var(--lr-color-brand)`) — the stroke drawn on
 selected `[part='bar']` and `[part='point']` marks whose category index is in `selectedIndices`;
-`--lr-lite-chart-selected-outline-width` (default `var(--lr-size-2px)`) — that stroke's width.
+`--lr-lite-chart-selected-outline-width` (default `var(--lr-border-width-medium)`) — that stroke's width.
 Unlike `lr-chart` (canvas-rendered, needs `getComputedStyle`-based re-theming on every draw), this
 is plain SVG/DOM and reads these via native CSS `var()` — no JS-side resolution step, and no
 `refreshTheme()` method needed (there's nothing to go stale). `--lr-chart-pattern-step`

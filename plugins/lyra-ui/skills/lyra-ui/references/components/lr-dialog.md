@@ -15,11 +15,12 @@
 
 ---
 
-## `lr-dialog`
+## `lr-dialog` / `confirm()` / `prompt()`
 
-Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus. / `confirm()`
+General-purpose modal/overlay plus promise-based confirmation and text-entry helpers built on top
+of it.
 
-General-purpose modal/overlay plus a promise-based confirmation helper built on top of it.
+Initial focus retries an explicitly marked custom control once after its shadow content renders, while the dialog still owns the fallback focus.
 
 Removing `label` safely omits its fallback title. Open dialog and drawer names follow supported name
 and exclusion attribute changes on direct unslotted headings, while host naming retains precedence;
@@ -100,7 +101,7 @@ chrome remains visible. The fallback order appears below.
   resolves after `lr-after-show`; no-op/veto returns an already-resolved promise.
   `options.returnFocusTo` is the per-call form of the `returnFocusTo` property: it wins over the
   property for this opening only and is forgotten on close; passed while already open, it re-targets
-  the pending close.
+  the pending close, and an explicit `null` there clears it back to the property or the opener.
 
 ```js
 menuItem.addEventListener('click', () => {
@@ -116,7 +117,7 @@ menuItem.addEventListener('click', () => {
   That second pass only acts while focus is still inside the dialog or has fallen to `<body>` —
   focus moved elsewhere in the meantime is never taken back — and when the opener still cannot take
   focus, focus is left where it is. `lr-drawer` inherits the same behavior.
-  `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'api' | 'unmount' | string` —
+  `DialogCloseReason = 'escape' | 'backdrop' | 'close-button' | 'close-action' | 'api' | 'unmount' | string` —
   `'escape'`/`'backdrop'` are emitted by the dialog's own built-in dismiss triggers;
   `'close-button'` by the built-in header close button (rendered unless `without-close-button` is
   set); `'close-action'` by a declarative `data-dialog="close"` (or, in a drawer,
@@ -210,7 +211,9 @@ rendered inside `[part="heading"]` and used as the panel's accessible name, winn
 plain-string `label` and legacy `heading` properties), `header-actions` (extra header controls,
 rendered in the header row _before_
 the built-in close button), `footer` (action buttons, rendered in a bottom row, hidden entirely when
-empty).
+empty). A wrapper's forwarding `<slot>` child fills `label`, `header-actions` or `footer` only with
+what it actually renders (its assigned content or its own fallback), so an empty forward adds no
+empty row.
 
 **CSS parts:** `base`; `backdrop overlay`; `panel dialog`; `header`; `heading title label`;
 `header-actions`; `close-button close-button__base`; `close-button-control`; `body`; `footer`.
@@ -226,7 +229,8 @@ so it carries `tabindex="0"` **only while its content actually overflows** — a
 content is nothing but prose, a table, or a rendered document used to
 be scrollable with a mouse and completely unreachable from the keyboard, because a scroll container
 with no focusable child is not a stop of its own. A short body keeps `tabindex="-1"` and never
-becomes a gratuitous stop. Resize and content changes update the body's tabindex as its overflow
+becomes a gratuitous stop, and so does a body set to `--lr-dialog-body-overflow: hidden`, which
+hands scrolling to its content. Resize and content changes update the body's tabindex as its overflow
 changes; `<lr-drawer>` uses the same behavior.
 
 It takes focus like any other stop, so it styles like one: `::part(body):focus-visible` draws the
@@ -246,8 +250,9 @@ chain, resolved by ordinary custom-property inheritance regardless of whether th
 relays a default for that same property, so setting it on this element or an ancestor reaches the
 close control exactly as the background/color/radius tokens do. A component with no resting
 border simply has no default to relay, which is different from border theming being broken. Size
-remains the one exception that does not cross this way: use `--lr-theme-icon-button-size`, never
-`--lr-icon-button-size`, as noted above.
+remains the one exception that does not cross this way: set `--lr-icon-button-size-scope` (or the
+application-wide `--lr-theme-icon-button-size`) on this element or an ancestor, never
+`--lr-icon-button-size`, which every Lyra element re-declares on its own host.
 
 Further CSS parts: `close-button__button`: Web Awesome-named alias of `close-button-control`: the
 close button's own native control.

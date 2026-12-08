@@ -31,22 +31,25 @@ An explicitly blank currency also keeps its existing USD formatting fallback, an
 currency takes effect normally.
 
 Shared by the formatters (`lr-format-number`, `lr-format-date`, `lr-format-duration`, `lr-format-bytes`,
-`lr-relative-time`): each is text-only — a `display: inline` host with **no CSS parts, no events, and
+`lr-relative-time`): each is text-only — a `display: inline` host that inherits the surrounding color and font, with **no CSS parts, no events, and
 no themeable custom properties of its own** — rendering one formatted string into its shadow root.
 Locale comes from the shared `effectiveLocale` (this element's own `locale`, else the nearest
 inherited `lang`; see `llms/shared.md`) and is passed to `Intl` as `undefined` when it resolves
-empty, which means "the runtime's default locale". Every `Intl` instance is pulled from the shared
+empty; that resolves to the active `setLyraLocale()` locale, else English. Every `Intl` instance is pulled from the shared
 memoized `internal/intl-cache.ts` (one instance per locale + options pair, LRU-capped), so these are
 cheap to use per row in a large table or feed.
 
 Malformed runtime options fall back to a safe option set without discarding an otherwise-valid
-effective locale. Only a malformed locale itself falls back to the runtime default.
+effective locale. A locale the engine rejects falls back to the active locale, then English.
 
 **Properties:**
 
 - `value: number | bigint | string = 0`. Decimal strings preserve exact digits within the native `Intl.NumberFormat` decimal-string exponent range. Integer strings and integral scaled amounts retain the bigint range. Blank or removed value attributes restore zero.
-- `minorUnits: number = 0` (`minor-units`). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
+- `minorUnits: number = 0` (`minor-units`, reflected). A positive integer scales an integer input by a decimal power before localization. For example, `value="12345" minor-units="2"` formats 123.45. A fractional input with a positive scale or an invalid scale displays the fallback slot.
 - `type: 'currency' | 'decimal' | 'percent' = 'decimal'`
+- `scale: 'none' | 'si' = 'none'`, `unit: string = ''`, `minPrefix: LyraSiPrefix = ''` (`min-prefix`),
+  `maxPrefix: LyraSiPrefix = 'T'` (`max-prefix`) and `unitSeparator: string = '\u202f'`
+  (`unit-separator`) — the SI options described above; a non-string separator uses the default separator
 - `currency: string = 'USD'` and `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' =
 'symbol'` (`currency-display`); used only by currency formatting
 - `withoutGrouping: boolean = false` (`without-grouping`) and `noGrouping: boolean = false`
@@ -60,7 +63,7 @@ effective locale. Only a malformed locale itself falls back to the runtime defau
 - `minimumSignificantDigits?: number` / `maximumSignificantDigits?: number` (matching kebab-case
   attributes)
 
-**Slots:** default — fallback content, rendered only when `value` is not finite (`NaN`/`Infinity`,
+**Slots:** default — fallback content, rendered when the value cannot be formatted: invalid `minorUnits` or a fractional value with positive `minorUnits`, a missing SI `unit` or invalid prefix interval, or a `value` that is not finite (`NaN`/`Infinity`,
 e.g. a malformed attribute) or the formatted string is empty.
 
 All digit properties are finite-integer guarded before `Intl` construction: integer/significant

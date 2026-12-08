@@ -758,7 +758,7 @@ describe('blank labels, the rendered window edge and relation hover text', () =>
   });
 
   it('raises relation text to the full text colour on its tinted hover fill', async () => {
-    const el = await fixture<LyraPathStrip>(html`<lr-path-strip .path=${path} style="--lr-transition-fast:0s"></lr-path-strip>`);
+    const el = await fixture<LyraPathStrip>(html`<lr-path-strip data-lr-theme-scope .path=${path} style="--lr-transition-fast:0s"></lr-path-strip>`);
     const node = el.shadowRoot!.querySelector<HTMLElement>('[part="node"]')!;
     const relation = el.shadowRoot!.querySelector<HTMLElement>('[part="relation"]')!;
     const textColour = getComputedStyle(node).color;

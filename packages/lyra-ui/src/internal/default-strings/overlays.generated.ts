@@ -35,7 +35,6 @@ export const LYRA_DEFAULT_notificationListMarkAllRead: LyraMessage = 'Mark all r
 export const LYRA_DEFAULT_notificationListMarkRead: LyraMessage = 'Mark read';
 export const LYRA_DEFAULT_notificationListMarkReadFor: LyraMessage = 'Mark read: {title}';
 export const LYRA_DEFAULT_notificationListUnread: LyraMessage = 'Unread';
-export const LYRA_DEFAULT_popover: LyraMessage = 'Popover';
 export const LYRA_DEFAULT_rating: LyraMessage = 'Rating';
 export const LYRA_DEFAULT_toastContentIncomplete: LyraMessage = 'Notification with incomplete content';
 export const LYRA_DEFAULT_toastOverflow: LyraMessage = 'Notifications not shown: {count}.';

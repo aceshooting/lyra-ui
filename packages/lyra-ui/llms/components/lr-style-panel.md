@@ -86,7 +86,8 @@ before rendering the panel on the server when that axis is present.
   offers. Built-in entries show their localized name through `labelKey`; an application entry
   without `labelKey` shows its `name`. A non-array value falls back to `LYRA_LOOKS`.
 - `label?: string` — accessible name of the `role="group"` container; omitted, the localized
-  "Appearance" (`stylePanelLabel`). An empty string is kept.
+  "Appearance" (`stylePanelLabel`). An empty string is kept. A non-blank host `aria-label` takes
+  precedence over it.
 - `withoutReset: boolean = false` (attribute `without-reset`, reflected) — hides the reset button.
 - `withoutLanguage: boolean = false` (attribute `without-language`, reflected) — omits the language control in launcher layout.
 - `layout: LyraStylePanelLayout = 'panel'` (reflected) — `launcher` groups the controls in a
@@ -122,8 +123,9 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 `typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
-controls. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
-like the other captions. In `layout="launcher"` the accent and light/dark buttons are `lr-icon-button`s: the
+controls. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
+launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
+like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
 their glyphs (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
 group sets to the touch-target minimum.
@@ -132,7 +134,8 @@ group sets to the touch-target minimum.
 `stylePanelModeSystem`, `stylePanelLook`, `stylePanelSurface`, `stylePanelSurfaceSolid`,
 `stylePanelSurfaceGlass`, `stylePanelSurfaceOpacity`, `stylePanelDensity`,
 `stylePanelDensityCompact`, `stylePanelDensityComfortable`, `stylePanelDensityTouch`,
-`stylePanelAccent`, `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
+`stylePanelAccent`, `styleSelectedAccent` (the launcher's accent button name, `{name}` the selected
+gemstone), `stylePanelReset`, the gemstone names `styleAccentEmerald` … `styleAccentHematite`
 and the look names `styleLookShadcn` … `styleLookHighContrast`. The opt-in controls use
 `stylePanelContrast`, `stylePanelContrastMore`, `stylePanelMotion`, `stylePanelMotionReduce`, `stylePanelShape`,
 `stylePanelShapeRounded`, `stylePanelShapeSquare`, `stylePanelElevation`,

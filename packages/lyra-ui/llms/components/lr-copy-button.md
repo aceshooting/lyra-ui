@@ -194,7 +194,10 @@ import type {
   synchronously rather than rejecting. Both arrive at the same failure path (`unsupported` for the
   missing API, `denied`/`failed` for a real rejection) — there is no silent success left.
 - Changing `value`/`from`, or disconnecting, clears any in-progress confirmation/failure
-  immediately. A write that settles after that change is discarded.
+  immediately. A write that settles after that change, or after the button was disabled, is
+  discarded.
+- Host `aria-describedby`/`aria-labelledby` are projected onto the built-in button and restored
+  after the button is moved or reconnected.
 - A custom default-slot trigger supplies its own semantics and accessible name; built-in icon
   slots, `button`/`base` parts, and `aria-label` forwarding apply only to the built-in button.
 - The failure is signalled on four channels — a different glyph, a different accessible name, the

@@ -17,7 +17,7 @@
 
 ## `lr-diff-view`
 
-Its composed icon-button controls read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
+Its copy and highlight-action buttons read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
 
 Set `copyable` by property or attribute to show the copy button. It defaults to false. Listen for `lr-copy-error` for
 a clipboard failure or check `event.composedPath()[0]` to identify the origin of a bubbling `lr-error`.
@@ -162,7 +162,8 @@ shared tokens `--lr-color-border`/`-border-subtle`/`-surface`/`-success`/`-succe
 
 **Optional peer deps:** `shiki` (the same fine-grained `shiki/core`/`shiki/engine/javascript` subset
 `lr-code-block-core` uses by default, never `shiki`'s full ~200-language
-main entry point) — only loaded once both `language` and a matching `languages` entry are set;
+main entry point) — only loaded once both `language` and a matching `languages` or
+`languageLoaders` entry are set;
 unset/unmatched leaves the plain unhighlighted diff text untouched.
 
 ```html

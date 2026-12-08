@@ -169,4 +169,4 @@ Default modal steps opened outside an existing native `dialog.showModal()` use a
 - Changing `placement`, `distance`, or tour-level `spotlightPadding` while open repositions/repaints
   the current step live without scrolling again or emitting a duplicate `lr-tour-target-missing`.
 
-**Pointer-state tokens:** `--lr-tour-button-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-tour-button-active-bg` for previous and skip; `--lr-tour-next-button-hover-bg` and `--lr-tour-next-button-active-bg` for next/finish. Each press defaults to its hover fill mixed by the press step.
+**Pointer-state tokens:** `--lr-tour-button-hover-bg` (default `var(--lr-color-brand-quiet)`) and `--lr-tour-button-active-bg` for previous and skip; `--lr-tour-next-button-hover-bg` and `--lr-tour-next-button-active-bg` for next/finish. The previous/skip press defaults to its hover fill mixed by the press step. The next/finish press defaults to `--lr-tour-next-button-hover-bg` mixed by the press step, or to the brand fill mixed by the press step while that hover token is unset.

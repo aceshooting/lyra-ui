@@ -27,6 +27,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 - `per?: 'second' | 'minute' | 'hour'` — displays a localized rate. Supply a value already measured per the selected interval.
 - `display: 'long' | 'short' | 'narrow' = 'short'` — forwarded as `unitDisplay`
 - `unitStep: number = 1000` (attribute `unit-step`) — mapped decimal scaling. `1024` is the opt-in binary extension
+- `unitNames: 'si' | 'iec' = 'si'` (attribute `unit-names`) — `iec` switches to binary IEC symbols with a fixed step of 1024
 - `decimals: number = 1` — maximum fraction digits on the scaled amount
 
 **Slots:** default — fallback content, rendered only when `value` is not finite.
@@ -34,7 +35,7 @@ Text-only host — no CSS parts, events, or own tokens; locale resolution and
 The selected ladder is `byte`/`kilobyte`… or `bit`/`kilobit`… through peta. Each unit starts at its
 corresponding power of `unitStep` in absolute magnitude. The base unit includes zero, and the peta
 unit covers all larger values. A non-finite `unitStep` or a step of `1` or less falls back to `1000`.
-`decimals` clamps to `[0, 10]`. Setting `unitStep="1024"` prints SI-named units such as `kB` and
+`decimals` clamps to `[0, 10]`. Setting `unit-step="1024"` prints SI-named units such as `kB` and
 `MB` through `Intl`.
 
 Set `unit-names="iec"` or pass `{ unitNames: 'iec' }` as the third argument to `formatBytes` or `formatFileSize` for binary
@@ -44,5 +45,5 @@ accepts `{prefix}` and `{symbol}` for custom labels. The default `si` keeps exis
 
 With `display="short"` the base rung uses the locale's narrow unit symbol whenever that symbol is
 how the short kilo rung ends, so sizes read `20 B`, `1.5 kB` (French `20 o`, `1,5 ko`) instead of
-Intl's short `20 byte`. A locale whose kilo rung is itself a word keeps Intl's short base wording;
+Intl's short `20 byte`, and rates read `20 B/s` beside `1.5 kB/s`. A locale whose kilo rung is itself a word keeps Intl's short base wording;
 `long` and `narrow` displays are Intl's own. `formatBytes()` and `formatFileSize()` share this.

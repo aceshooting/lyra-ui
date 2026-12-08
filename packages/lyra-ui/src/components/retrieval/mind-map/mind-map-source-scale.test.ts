@@ -285,7 +285,9 @@ it('re-lays out the source diagram on inherited direction change and tracks scro
   const region = el.shadowRoot!.querySelector<HTMLElement>('[part="source-diagram"]')!;
   const svg = region.querySelector<SVGElement>('[part="svg"]')!;
   svg.style.blockSize = '300px';
-  el.requestUpdate();
+  // A keyless requestUpdate() is the documented source refresh and rebuilds the diagram (and this
+  // inline-sized svg); a named update re-measures the scroll region without refreshing the source.
+  el.requestUpdate('layout', false);
   await el.updateComplete;
   await waitUntil(() => region.getAttribute('tabindex') === '0', 'overflowing source diagram becomes keyboard scrollable');
   expect(region.getAttribute('role')).to.equal('region');
@@ -293,6 +295,6 @@ it('re-lays out the source diagram on inherited direction change and tracks scro
   await focusByKeyboard(region);
   expect(getComputedStyle(region).outlineStyle).to.not.equal('none');
   svg.style.blockSize = '40px';
-  el.requestUpdate();
+  el.requestUpdate('layout', false);
   await el.updateComplete;
 });

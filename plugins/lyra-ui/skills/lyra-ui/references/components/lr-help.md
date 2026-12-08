@@ -23,12 +23,13 @@ button around a popover.
 
 **Properties:**
 
-- `label: string = ''` — accessible name of the trigger. Empty uses the localized `details`
-  message (`'Details'` in English).
+- `label: string = ''` — accessible name of the trigger and its explanation popup. A host
+  `aria-label` with text wins over it; blank uses the localized `details` message (`'Details'` in
+  English).
 - `placement: Placement = 'top'` (reflected) — preferred side of the explanation; flips when space
   is short and mirrors under RTL.
 - `trigger: string = 'click focus'` — space-separated interactions that open the explanation, with
-  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`).
+  `<lr-popover>`'s vocabulary (`click`, `hover`, `focus`, `manual`, `hover-card`).
 - `showDelay: number = 0` (`show-delay`) and `hideDelay: number = 0` (`hide-delay`) — milliseconds
   before a hover or focus reveal, and before the close once that interaction ends.
 - `hoverBridge: boolean = false` (`hover-bridge`, reflected) — with `hover` in `trigger`, bridges
@@ -38,7 +39,8 @@ button around a popover.
 - `icon: string = ''` and `library?: string` — a named glyph (resolved like `<lr-icon-button>`'s
   `icon`) that replaces the built-in "?". Decorative; the trigger keeps its `label` or localized
   name. A name that resolves in no library keeps the "?", and a development build warns once per
-  name. `lr-help.js` registers `<lr-icon>`, so a built-in name renders without another import.
+  name; registering or removing that library later updates the glyph. `lr-help.js` registers
+  `<lr-icon>`, so a built-in name renders without another import.
 - `topLayer: boolean = false` (`top-layer`, reflected) — shows the open explanation in the browser
   top layer, forwarded to `<lr-popover>`'s `top-layer`. Use it for a help inside a fixed or sticky
   header or toolbar whose stacking context would otherwise cover the bubble.
@@ -51,9 +53,14 @@ trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap 
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
 is not announced twice.
 
+**Methods:** `focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
+
+**Events:** none of its own. The composed `<lr-popover>`'s `lr-show`, `lr-after-show`, `lr-hide`
+and `lr-after-hide` bubble out of `<lr-help>`, targeted at it.
+
 **Slots:** default — the explanation; `icon` — decorative content replacing the "?" (and any
-`icon` glyph), hidden from assistive technology and sized by `--lr-help-icon-size` when it uses
-`em` units.
+`icon` glyph), hidden from assistive technology, inert, and sized by `--lr-help-icon-size` when it
+uses `em` units.
 
 **CSS parts:** `trigger` (the `<lr-icon-button>` host), `trigger-control` (its native button),
 `popover` (the `<lr-popover>` host), `popup` and `content` (forwarded from the popover).

@@ -69,7 +69,8 @@ local callbacks never compute a global group from a partial page. Grouped respon
 `groups: [{ key, label, startIndex, itemCount }]` with globally positioned, nonoverlapping intervals
 covering the page. At most 500 records and 500 intersecting groups are admitted. Each record's
 required rendered strings share a 65,536 UTF-16-unit limit; locator paths have at most 500 segments.
-Malformed or oversized pages fail without silently clipping full chunk text. Keys/group text are
+Malformed or oversized pages fail without silently clipping full chunk text; an accessor-backed record
+field, optional ones included, fails its page rather than reading as absent. Keys/group text are
 bounded to 65,536 units each and share a 2,000,000-unit admission budget.
 
 With `withoutDedupe: false`, page `key` must equal canonical `value.id`. With `withoutDedupe: true`,
@@ -77,7 +78,7 @@ distinct occurrence keys may show repeated canonical IDs, while selection still 
 Canonical `lookup` must always return `key === value.id`; page occurrence keys never become selected
 IDs. Provider order is preserved in the visible page.
 
-Selecting a row beyond the 10,000-id ceiling is refused and announced politely with the localized `retrievalResultsSelectionLimit` message. Up to 10,000 explicit `selectedChunkIds` resolve globally in sequential batches of at most 500;
+Selecting a row beyond the 10,000-id ceiling is refused and announced politely with the localized `retrievalResultsSelectionLimit` message; a refused toggle leaves the selection unchanged, emits nothing and returns its checkbox to unchecked. Up to 10,000 explicit `selectedChunkIds` resolve globally in sequential batches of at most 500;
 blanks/duplicates normalize before lookup. Off-page IDs remain selected while unresolved, and only
 a successful global absence proof removes an ID. Complete canonical records are ordered by
 provider `order`, independently of page/query order. The selected-record cache and pending user
@@ -90,7 +91,7 @@ Source selection event arrays and closed projected record fields are frozen; eac
 `metadata` remains an opaque reference to the provider-owned value. The component neither deeply
 clones nor freezes that metadata graph. Legacy selection events retain their whole-detail detached,
 deeply frozen snapshot and its existing bounded failure behavior, including `null` on exhaustion.
-This source identity policy applies to both selection event names. `lr-chunk-open` retains its
+This source identity policy applies to `lr-selection-change`. `lr-chunk-open` retains its
 existing detail. Source mode suppresses `lr-load-more` and ignores legacy `hasMore`.
 
 The source remains host-owned by identity. Reassign even the same provider, or call a keyless
@@ -200,8 +201,8 @@ region. Initial empty content, loading intermediates, and reconnects are not rep
 
 **Events:**
 
-- `lr-selection-change` (`detail: RetrievalResultsSelectionChangeDetail` = `{ selectedChunkIds:
-string[]; chunks: RetrievalChunk[] }`) — the _complete_ updated selection, both as ids and as
+- `lr-selection-change` (`detail: { selectedChunkIds: string[]; chunks: RetrievalChunk[] }`) — the
+  _complete_ updated selection, both as ids and as
   exactly one canonical record per id, so a host needn't re-look-up ids against its own copy on every
   toggle. This derived detail is always canonicalized nonblank/first-wins regardless of the legacy
   `without-dedupe` switch. It is the only host-level report of a row toggle: the row checkbox's

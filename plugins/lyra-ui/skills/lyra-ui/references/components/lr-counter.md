@@ -24,7 +24,7 @@ library strings to translate. While running, the counter updates at the next dis
 
 **Properties:**
 
-- `date?: Date | string | number` — use ISO 8601 strings; a number is epoch ms. Invalid shows zeros
+- `date?: Date | string | number` — use ISO 8601 strings; a number is epoch ms. Invalid (including any other type, or a date or `duration` beyond the `Date` range) shows zeros
 - `duration?: number` — ms to count down from once connected; changing it restarts. Ignored when `date` is set or `direction="up"`
 - `direction: 'down' | 'up' = 'down'` (reflected)
 - `label: string = ''` — accessible name of the timer
@@ -36,7 +36,8 @@ library strings to translate. While running, the counter updates at the next dis
 - `valueFormatter?: (value: number, unit) => string` — property only; the spoken phrase keeps the raw value
 
 **Slots:** `years`, `months`, `days`, `hours`, `minutes`, `seconds` — replace one unit's label;
-`finished` — shown instead of the units when a countdown is at zero (including a date already past).
+`finished` — shown instead of the units when a countdown is at zero (including a date already past);
+a forwarded `<slot slot="finished">` counts only for the content assigned to it, never its fallback.
 
 **CSS parts:** `base`, `unit`, `value`, `label`, `delimiter`, `finished`.
 **CSS custom property:** `--lr-counter-gap` (default `0.5em`). **CSS state:** `:state(finished)`.
@@ -44,10 +45,12 @@ library strings to translate. While running, the counter updates at the next dis
 **Events:** `lr-finish` (`null` detail) — a running countdown reached zero; fires once and not for a
 date that was already past when the counter started.
 
-**Accessibility:** the base part is a `role="timer"` named by `label`, with the current time as
+**Accessibility:** the base part is a `role="timer"` named by a host `aria-label`, else by a
+non-blank `label`, with the current time as
 visually hidden text and the visual units `aria-hidden`. `role="timer"` is not live, so nothing is
 announced each second. The timer stops on disconnect and resumes on reconnect; it renders zeros during
-SSR and starts on the client.
+SSR and on the hydrating first render, and starts on the client. Units wrap onto further lines when
+the counter's allocation is too narrow for them.
 
 ```html
 <script type="module">

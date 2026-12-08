@@ -284,7 +284,7 @@ it('rebinds declarative actions and fullscreen-narrow query across document adop
     options?: boolean | AddEventListenerOptions,
   ) {
     if (type === 'click') frameClickListeners += 1;
-    return originalAdd.call(this, type, listener, options);
+    if (listener) originalAdd.call(this, type, listener, options);
   };
   Object.defineProperty(dialog, 'ownerDocument', { value: frameDoc, configurable: true });
   try {

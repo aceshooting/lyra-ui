@@ -225,11 +225,13 @@ it('blocks interaction, focus, and click as soon as :disabled matches on a field
     html`<fieldset><lr-rating value="2" label="Score"></lr-rating></fieldset>`,
   );
   const el = fieldset.querySelector<LyraRating>('lr-rating')!;
-  const originalCallback = el.formDisabledCallback;
-  // Defer formDisabledCallback to exercise the window where :disabled already matches.
-  el.formDisabledCallback = () => {};
+  // The browser invokes the formDisabledCallback captured at definition time, synchronously with
+  // the fieldset change, so an instance stub cannot defer it. Recreate the window where :disabled
+  // already matches but the callback's state has not caught up by clearing that state directly.
+  const state = el as unknown as { _fieldsetDisabled: boolean };
   try {
     fieldset.disabled = true;
+    state._fieldsetDisabled = false;
     expect(el.matches(':disabled')).to.equal(true);
     expect(el.effectiveDisabled).to.equal(false);
     let clicks = 0;
@@ -243,7 +245,6 @@ it('blocks interaction, focus, and click as soon as :disabled matches on a field
     expect(document.activeElement === el).to.equal(false);
     expect(clicks).to.equal(0);
   } finally {
-    el.formDisabledCallback = originalCallback;
     el.formDisabledCallback(true);
   }
 });

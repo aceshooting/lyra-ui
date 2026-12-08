@@ -82,9 +82,9 @@ and non-cancelable notification semantics; the shell never performs the operatio
 **Properties:** `sources: readonly KnowledgeSource[] = []` (attribute: false); `ingestionItems:
 readonly IngestionQueueItem[] = []` (attribute: false); `activeTab: 'sources' | 'ingestion' = 'sources'`;
 `label?: string` (the visible heading and the tablist's distinct accessible name; omission uses the
-localized admin label, while an explicit empty string empties the heading and the tablist keeps the
-localized name; authored host `aria-label` independently names the admin component and is not
-cloned onto either); `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`, the
+localized admin label, while an explicit empty string empties and hides the heading and the
+tablist keeps the localized name; a non-empty host `aria-label` names the tablist instead, while
+the visible heading keeps showing `label`); `headingLevel: LyraHeadingLevel = '2'` (attribute `heading-level`, the
 nested source inventory's heading sits one level below; `'none'` removes heading semantics from
 both);
 `withoutIngestion: boolean = false` (attribute `without-ingestion`). If ingestion is active when it
@@ -116,8 +116,10 @@ that moves an invalid or newly-hidden tab back to Sources is not a user activati
 `var(--lr-color-brand)`) and `--lr-knowledge-base-admin-tab-selected-color` (default
 `var(--lr-color-text)`) — the bottom-border and text color of the selected `[part="tab"]`. State
 hooks: inline `var()` fallbacks at the point of use rather than `:host` declarations, so either can
-be set on the element _or on any ancestor_, and the rule wraps its `[aria-selected='true']` qualifier
-in `:where()` so a consumer's own `::part(tab)` override still wins. They exist because
+be set on the element _or on any ancestor_. The selected text color also holds under hover and
+press, where every tab shows a fill wash; a consumer's own `::part(tab)` rule wins over all of
+these, as outer `::part()` rules always do. Under forced colors only the selected tab keeps a
+`Highlight` underline. They exist because
 `::part(tab)[aria-selected='true']` is invalid CSS — Shadow Parts forbids an attribute selector after
 `::part()`. Left unset, rendering is unchanged.
 

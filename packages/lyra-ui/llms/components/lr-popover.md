@@ -151,7 +151,9 @@ If the import fails, leave the native disclosure visible and usable.
   ```
 - `anchor: Element | null = null` (property only) — positioning-only element anchor, taking
   priority over `for` and the interaction owner but never receiving click listeners or generated
-  ARIA; a `showAt()` virtual anchor and a `virtualElement` still win.
+  ARIA; a `showAt()` virtual anchor and a `virtualElement` still win. Without a slotted trigger, a
+  popover driven by `for`, `forElement`, `anchor` or `virtualElement` lays its host out as
+  `display: contents`, so it leaves no empty box (or flex/grid gap) in the page.
 - `virtualElement: LyraPopoverVirtualElement | null = null` (property only) — positioning-only
   virtual element: any object with `getBoundingClientRect()` and an optional `contextElement`
   (scroll, scale and direction context), such as a text-selection range or a cursor point. It wins
@@ -230,6 +232,10 @@ If the import fails, leave the native disclosure visible and usable.
   closes an already-open popover, and initial `disabled` plus `open` normalizes closed in either
   attribute order. `lr-dropdown` now inherits this from `lr-popover` rather than declaring its own;
   its consumer-facing behavior is unchanged
+- `closable: boolean = false` (reflected) — shows a localized `close-button` above the content; it
+  closes through `hide()`, so the cancelable lifecycle and focus return apply
+- `group: string = ''` (reflected) — named document-wide dismissal group shared with dropdowns:
+  opening a member closes open peers with the same nonempty name. Changes apply to later openings
 
 To preserve the previous Lyra-shaped defaults explicitly, use
 `placement="bottom-start" distance="4" without-arrow`; origin-aware migration emits those tokens.
@@ -346,7 +352,7 @@ Rendering the arrow switches `[part~="popup"]` to
 `overflow: visible` so it is not clipped, moving the scroll container onto `[part~="content"]`.
 
 The popup and its arrow paint from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`), `--lr-overlay-radius` (default `var(--lr-radius-container)`) and
 `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). The arrow takes the fill and the
 edge but never the radius — its corners are already cut by its clip path. None of the four is

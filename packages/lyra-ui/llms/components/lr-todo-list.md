@@ -29,7 +29,7 @@ Import the item type from the registration entry or the package root.
 **Slots:** `empty` — replaces the localized empty state.
 
 **CSS parts:** `base`, `summary`, `list`, `row`, `action`, `text`, `severity`, `count`, `empty`, `limit`.
-Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) for styling.
+Each `row` carries `data-severity` (`urgent`, `normal`, or `info`) and sets `data-done` when completed for styling.
 
 A native disclosure summarizes unfinished and total items. Set `open` to expand it. Assign
 `items` as a JavaScript array. Each item has required `text`, optional decorative built-in icon name

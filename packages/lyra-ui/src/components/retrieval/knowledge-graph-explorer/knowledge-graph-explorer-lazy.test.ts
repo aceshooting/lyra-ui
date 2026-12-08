@@ -21,7 +21,8 @@ describe('optional explorer children', function () {
   const card = el.shadowRoot!.querySelector('lr-entity-card')!;
   expect(card.matches(':defined')).to.equal(true);
   expect(card.entity?.label).to.equal('Alpha');
-  expect(card.shadowRoot!.querySelector('[part="label"]')?.textContent?.trim()).to.equal('Alpha');
+  // lr-entity-card documents the entity's label as its `title` part.
+  expect(card.shadowRoot!.querySelector('[part="title"]')?.textContent?.trim()).to.equal('Alpha');
   const neighbors = el.shadowRoot!.querySelector('lr-neighbor-list')!;
   expect(neighbors.matches(':defined')).to.equal(true);
   expect(neighbors.shadowRoot!.querySelector('[part="base"]') !== null).to.equal(true);

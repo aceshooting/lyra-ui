@@ -3881,6 +3881,8 @@ trigger and bubble closes it after `hide-delay`; a click pins it. One touch tap 
 Keep the default localized name rather than repeating the heading text in `label`, so the heading
 is not announced twice.
 
+**Methods:** `focus(options?)`, `blur()` and `click()` forward to the internal trigger button.
+
 **Events:** none of its own. The composed `<lr-popover>`'s `lr-show`, `lr-after-show`, `lr-hide`
 and `lr-after-hide` bubble out of `<lr-help>`, targeted at it.
 

@@ -27,6 +27,8 @@ occurrence of each nonblank ID wins.
   date string, epoch milliseconds, or a `Date`. Invalid timestamps are omitted. The optional
   variant applies to the unread badge and Open action.
 - `label?: string` supplies the visible panel label and accessible name. The default is localized.
+  A host `aria-label` names the panel instead, and a blank `label` keeps the localized name.
+  Action names quote at most 80 characters of a title, after the visible action text.
 - `unreadCount: number` is a read-only count of displayed unread items for an external badge.
 - The `empty` slot replaces the default blank-state message.
 

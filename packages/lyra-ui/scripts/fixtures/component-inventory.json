@@ -6752,7 +6752,8 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": 0
           },
           {
             "name": "timingPreset",
@@ -79157,6 +79158,10 @@
             "deprecated": null
           },
           {
+            "name": "engine-notice",
+            "deprecated": null
+          },
+          {
             "name": "error",
             "deprecated": null
           },
@@ -79194,6 +79199,10 @@
           },
           {
             "name": "live-region",
+            "deprecated": null
+          },
+          {
+            "name": "loading",
             "deprecated": null
           },
           {
@@ -81937,6 +81946,10 @@
             "deprecated": null
           },
           {
+            "name": "col-label-pressed",
+            "deprecated": null
+          },
+          {
             "name": "col-labels",
             "deprecated": null
           },
@@ -81990,6 +82003,10 @@
           },
           {
             "name": "row-label",
+            "deprecated": null
+          },
+          {
+            "name": "row-label-pressed",
             "deprecated": null
           },
           {
@@ -82710,7 +82727,42 @@
           }
         ],
         "cssStates": [],
-        "methods": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
         "staticProperties": [],
         "staticMethods": [],
         "moduleExports": [],
@@ -82721,7 +82773,11 @@
         },
         "native": {
           "forwardedEvents": [],
-          "delegatedMethods": []
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus"
+          ]
         }
       }
     },
@@ -94612,12 +94668,6 @@
             "default": "inherit"
           },
           {
-            "name": "--lr-form-control-label-line-height",
-            "deprecated": null,
-            "hasDefault": true,
-            "default": "inherit"
-          },
-          {
             "name": "--lr-form-control-label-text-align",
             "deprecated": null,
             "hasDefault": true,
@@ -96060,6 +96110,15 @@
         ],
         "methods": [
           {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "focus",
             "overloads": [
               {
@@ -96089,6 +96148,7 @@
         "native": {
           "forwardedEvents": [],
           "delegatedMethods": [
+            "blur",
             "focus"
           ]
         }

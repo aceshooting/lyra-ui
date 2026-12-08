@@ -74,6 +74,8 @@ timing.
   placeholder or provide one parent status; leave every other child unannounced.
 - no `lines`/`count` shorthand for "N lines of skeleton text" — stamp out N elements
   yourself.
-- Respects `prefers-reduced-motion` (both effects) — safe to leave as-is for that concern.
+- Respects `prefers-reduced-motion` and the application reduced-motion preference (both effects;
+  a stopped sheen leaves no static highlight band) — safe to leave as-is for that concern. Under
+  forced colors the placeholder keeps a `CanvasText` inset edge.
 
 ---

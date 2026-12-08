@@ -17,8 +17,6 @@
 
 ## `lr-retrieval-trace`
 
-The `empty` CSS part exposes the empty-state container.
-
 A retrieval pipeline's stage timeline (query rewriting, embedding, retrieval, reranking, filtering)
 rendered through `lr-span-waterfall`, plus a disclosure list exposing each stage's evidence. Never
 fetches, ranks, or computes retrieval results itself.
@@ -42,8 +40,9 @@ detail?: string; evidence?: RetrievalStageEvidence }` (exported
 unknown> }` — `chunks` is **`RetrievalChunk` from `@aceshooting/lyra-ui/ai`** verbatim, rendered
   through `lr-chunk-inspector` (`source.id → sourceId`, `source.name → title`, `locator → anchor`;
   page locators also supply the visible `page`); `text` is free-form (e.g. the rewritten query, an
-  embedding model id); `metadata` renders as a plain key/value list (at most 32 entries, each
-  value bounded and cycle-safe). Malformed runtime chunk rows
+  embedding model id; a non-text value is omitted); `metadata` renders as a plain key/value list (at
+  most 32 entries, each value bounded and cycle-safe; a long unbroken key wraps beside its value).
+  Malformed runtime chunk rows
   are omitted while valid neighboring chunks remain visible. A
   stage whose evidence has none of the three renders no disclosure row at all
 - `activeStageId: string | null = null` (attribute `active-stage-id`) — controlled selection,
@@ -100,3 +99,5 @@ falls back to that token, so rendering is unchanged. Plus shared tokens otherwis
 - Every stage starts collapsed; expansion state is internal `@state` keyed by stage id, not a
   controlled property. A stage's evidence (text, chunk inspector, metadata) is mounted only while
   it is expanded.
+- Per-instance `.strings` reach the internal timeline and every evidence inspector. Only the
+  inspector's own `lr-chunk-open` becomes `lr-stage-chunk-action`.

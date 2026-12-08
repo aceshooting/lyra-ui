@@ -115,7 +115,7 @@ y, label?, sourceId?, cluster? }`; `selectedPointId: string = ''` (attribute
 including `auto` for `viewBox`-derived aspect-ratio sizing; it is the fallback behind
 `--lr-embedding-explorer-height`, so a consumer value of that property wins, and a value the browser
 cannot parse falls back to `auto`);
-`label?: string` names the plot after an authored host `aria-label` and before the JS-only
+`label: string | null = null` names the plot after an authored host `aria-label` and before the JS-only
 `accessibleLabel: string | null = null` compatibility property and localized fallback. As a JS-only property with no host
 attribute or `label`, `accessibleLabel` names the plot. A non-blank authored host `aria-label` governs the plot name too, so a competing internal generic label is not exposed; an empty or whitespace-only value falls through to the next name, ending at the localized default. Non-finite
 coordinates are omitted.
@@ -142,7 +142,7 @@ one of its points still emits that displayed point. Keep pending source arrays a
 or reassign/explicitly call `requestUpdate()` to restart inspection. Replacement and disconnect
 cancel unfinished work, and reconnect resumes from the current source.
 
-**Events:** `lr-point-select` (`{ point }`), activated by click or Enter/Space (not on key repeat).
+**Events:** `lr-point-select` (`{ point, id, index }`), activated by click or Enter/Space (not on key repeat).
 
 When a focused Previous or Next button becomes disabled at a page boundary, focus moves to
 an available pager control.

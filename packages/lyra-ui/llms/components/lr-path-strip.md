@@ -43,9 +43,12 @@ remain independently addressable).
 **CSS parts:** `base` (hosts the delegated roving-tabindex keydown handler), `node` (a `<button>`),
 `relation` (a `<button>`), `arrow` (`aria-hidden`, logical — mirrors under RTL), `empty` (shown when
 `path` is empty), `limit` (a localized note when the path has more than 200 valid elements; only the
-first 200 render, navigate and emit events).
+first 200 render, navigate and emit events; the last rendered edge still reports the node that
+follows it as `targetNodeId`).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-path-strip-action-hover-bg` (default
+`var(--lr-color-brand-quiet)`) — hover background of the node and relation controls; otherwise
+shared tokens only.
 
 **Optional peer deps:** none.
 

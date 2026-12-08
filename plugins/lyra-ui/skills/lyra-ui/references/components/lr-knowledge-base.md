@@ -97,7 +97,8 @@ must be a safe nonnegative integer. Blank string names retain the untitled-sourc
 invalid string dates retain “never synced”, while valid Date values are copied into owned dates.
 
 The source-only sortable headers are `name`, `sync`, `health` and `permission`; `actions` stays
-unsortable. Query sort state starts at `{ sortKey: null, sortDir: 'asc' }`. The table's original
+unsortable. Query sort state starts at `{ sortKey: null, sortDir: 'asc' }`, and again for each
+newly assigned provider. The table's original
 cancelable `lr-sort-request { phase: 'request', sortKey, sortDir }` and accepted
 `lr-sort { phase: 'commit', sortKey, sortDir }` bubble once with their frozen readonly detail.
 A veto prevents a query change. Only a current accepted commit updates the global server order
@@ -137,7 +138,8 @@ errorMessage?: string }` (all four types exported here), where
   as `'unknown'`), and `KnowledgeSourcePermission = 'owner' | 'editor' | 'viewer' | 'restricted'`.
   `type` is a free-form connector kind (`'drive'`, `'notion'`, `'upload'`, `'url'`, …) rendered
   as-is. `lastSyncedAt` follows this library's `Date | string` timestamp convention (a `Date` or an
-  ISO-8601 string); absent/unparseable renders "never synced". With `dataSource` unset, a
+  ISO-8601 string); absent, unparseable or any other value (`null`, a number, a boolean)
+  renders "never synced". With `dataSource` unset, a
   `syncStatus`, `indexingHealth` or
   `permission` outside these unions renders a neutral localized "Unknown" badge, offers no "Sync now",
   and is left out of the synced/syncing/needs-attention counts. `errorMessage` shows only while

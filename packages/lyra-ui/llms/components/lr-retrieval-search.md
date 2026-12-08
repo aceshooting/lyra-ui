@@ -41,18 +41,18 @@ at the same size tier, so the toolbar row renders as one flush line.
   request resolves
 - `errorText: string = ''` (attribute `error-text`) — last failed search's message, shown verbatim
   (caller-owned text, not localized) in a neutral visible region. A new non-empty value is announced
-  through a shared assertive light-DOM region; initial and reconnect content is not replayed
+  through a shared assertive light-DOM region when it is presented: an error set while `loading`
+  is announced once `loading` ends; initial and reconnect content is not replayed
 - `empty: boolean = false` (reflected) — host-driven "the last completed search returned zero
   results"; never inferred, since this component holds no results data (see `lr-retrieval-results`).
   A later transition into the settled empty state announces the localized “No matches” heading
   through the shared polite light-DOM region; initial and reconnect content is not replayed
 - `announce: boolean = false` (reflected) — opt-in: announce the state the search bar is **already
   presenting** the first time it mounts, rather than only announcing later transitions into it.
-  Urgency follows the state, in the same branch order the row renders: a non-empty `errorText` wins
-  and is announced verbatim through the shared assertive light-DOM region, otherwise an `empty`
-  search that is not `loading` announces the localized “No matches” text through the shared polite
-  region. A search that is still `loading`, or that has settled on neither state, announces
-  nothing. The announcement is deferred one frame past the first update so the shared region exists
+  Urgency follows the state, in the same branch order the row renders: `loading` wins and announces
+  nothing, then a non-empty `errorText` is announced verbatim through the shared assertive light-DOM
+  region, otherwise an `empty` search announces the localized “No matches” text through the shared
+  polite region. A search that has settled on neither state announces nothing. The announcement is deferred one frame past the first update so the shared region exists
   before its text lands, and any live transition arriving first retires the pending mount-time
   announcement so nothing is read twice. Set it where the search is rendered in response to a query
   the user just ran and nothing else reports the outcome; leave it unset for a search that is part

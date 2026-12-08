@@ -37,7 +37,8 @@ Non-finite/out-of-range `value`/`max` are normalized (`max <= 0` falls
 back to `100`, `value` clamps to `[0, max]`) rather than producing NaN geometry.
 **Slots:** default — replaces the built-in center label, which otherwise renders the rounded
 percentage **only when `with-value` is set** (and nothing at all while `indeterminate`); `label` —
-named alias for center content, matching `lr-progress-bar`.
+named alias for center content, matching `lr-progress-bar`. Visible text in either slot replaces the
+percentage.
 The percentage is opt-in via `with-value` (default `false`), matching `lr-progress-bar`.
 `aria-valuetext` carries it regardless, so the accessible value is unaffected.
 Its accessible text uses the same visibility filtering, forwarding-slot mutation/reassignment

@@ -231,7 +231,8 @@ or retry button), `source-status` (loading, full-source count or empty text), an
 (localized projection or row failure).
 `search-status` discloses unavailable or partial global provider search.
 
-Collapsed arrays retain their exact safe `.length`. A broad object whose key count itself exceeds
+Collapsed arrays retain their exact safe `.length` while admission keeps every element; an array
+truncated by `max-nodes` or the inspection budget previews “at least” its retained length. A broad object whose key count itself exceeds
 the traversal budget uses an “at least” preview rather than presenting the retained prefix as a
 false total. Per-row copy actions remain visible by default on coarse-pointer/no-hover devices;
 fine-pointer users retain the hover/focus reveal.

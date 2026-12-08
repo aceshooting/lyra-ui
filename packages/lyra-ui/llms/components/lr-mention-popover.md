@@ -90,8 +90,8 @@ preserving null readback; an explicitly empty query remains empty.
 - `filteredItems: readonly Readonly<LyraMentionItem>[]` — read-only getter; label-valid `items`
   filtered by `query` via `filter` (or the built-in default). An empty `query` skips the query
   predicate but still omits malformed-label rows. This getter retains every match; the popup
-  renders and navigates the first 50, then adds a localized, non-option count of remaining matches
-  as the listbox description. This visible-match limit is separate from source admission. Closed
+  renders and navigates the first 50, then adds a localized count of remaining matches as a disabled,
+  non-selectable option row (`role="option"`, `aria-disabled="true"`) that also describes the listbox. This visible-match limit is separate from source admission. Closed
   popups contain no suggestion rows after their exit transition settles.
 - `activeDescendantId: string | null` — read-only getter; the `id` of the currently-highlighted
   internal row, or `null` while closed or when `filteredItems` is empty. Useful for diagnostics and
@@ -172,7 +172,7 @@ popup's max-inline-size is `min()`ed against, alongside its own `24rem` cap and 
 available space. See `lr-tour` for the shared-clamp note.
 
 The popup is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -260,8 +260,7 @@ query stops looking like an active mention context (a space typed, the trigger d
 blurred, …) is also the host's job — `lr-mention-close` fires automatically from that.
 
 Positioning measures exactly where the caret currently paints via a hidden-mirror-element technique
-(`caretClientRect()`) and positions against that single point with `internal/positioner.js`'s
-`place()`, so the popup tracks the caret rather than sitting under the whole textarea. Re-measures
+(`caretClientRect()`) and positions against that single point with the shared anchored positioner, so the popup tracks the caret rather than sitting under the whole textarea. Re-measures
 automatically only on an `anchor` or `query` change while open (a keystroke moves the caret, so a
 fresh `query` is the proxy for "the caret may have moved").
 

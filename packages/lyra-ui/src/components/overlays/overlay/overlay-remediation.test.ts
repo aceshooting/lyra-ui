@@ -265,7 +265,7 @@ describe('popover forElement and external anchors', () => {
     const throwHover = function (this: Element, selector: string): boolean {
       if (selector === ':hover') throw new DOMException('detached');
       return originalMatches.call(this, selector);
-    };
+    } as Element['matches'];
     first.matches = throwHover;
     second.matches = throwHover;
     popupOf(popover).matches = throwHover;
@@ -322,7 +322,8 @@ describe('popover forElement and external anchors', () => {
     const rect = { x: 100, y: 100, width: 10, height: 10 };
     popover.showAt(rect, { returnFocusTo: target });
     await placed(popover);
-    popover.showAt(rect, { returnFocusTo: null });
+    // The published signature omits null; untyped callers still pass it to clear the target.
+    popover.showAt(rect, { returnFocusTo: null as unknown as undefined });
     await placed(popover);
     await popover.hide();
     expect(document.activeElement === target).to.equal(false);
@@ -349,7 +350,7 @@ describe('tooltip remediation', () => {
   });
 
   it('keeps an actionable click tooltip open as the pointer leaves and closed as it re-enters', async () => {
-    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip trigger="click" style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
+    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip data-lr-theme-scope trigger="click" style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
       <button slot="trigger">Info</button><a href="#more">More</a>
     </lr-tooltip>`);
     await tooltip.show();
@@ -365,7 +366,7 @@ describe('tooltip remediation', () => {
   });
 
   it('scrolls horizontally overflowing actionable content under the default arrow', async () => {
-    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip open style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
+    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip data-lr-theme-scope open style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
       <button slot="trigger">Info</button>
       <div><a href="#more">More</a><pre style="margin: 0">${'wide '.repeat(80)}</pre></div>
     </lr-tooltip>`);
@@ -395,7 +396,7 @@ describe('tooltip remediation', () => {
   });
 
   it('handles throwing hover queries and foreign relatedTarget safely when leaving an actionable tooltip', async () => {
-    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip trigger="hover focus" hide-delay="0" style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
+    const tooltip = await fixture<LyraTooltip>(html`<lr-tooltip data-lr-theme-scope trigger="hover focus" hide-delay="0" style="--lr-transition-fast: 0ms; --lr-duration-fast: 0ms">
       <button slot="trigger">Info</button><a href="#more">More</a>
     </lr-tooltip>`);
     const trigger = tooltip.querySelector<HTMLButtonElement>('button')!;
@@ -406,7 +407,7 @@ describe('tooltip remediation', () => {
     trigger.matches = function (this: Element, selector: string): boolean {
       if (selector === ':hover') throw new DOMException('detached');
       return originalMatches.call(this, selector);
-    };
+    } as Element['matches'];
     const fakeEvent = new FocusEvent('focusout', { bubbles: true, composed: true });
     Object.defineProperty(fakeEvent, 'relatedTarget', { value: { nodeType: 1 } });
     expect(() => popupOf(tooltip).dispatchEvent(fakeEvent)).to.not.throw();

@@ -49,8 +49,8 @@ evidence citation badges keep their own keyboard access.
 - `frame: LyraFrame = 'card'` (reflected) — container treatment, in the library-wide `frame`
   vocabulary (`'card' | 'plain'`). `'card'` (the default) keeps each claim's bordered, filled box;
   `'plain'` removes the border, background, and corner radius from every `claim` row, so claims
-  nested inside an already-bordered container don't double the frame. `plain` wins over the dense
-  `size` tier when both are set — nothing left to tighten.
+  nested inside an already-bordered container don't double the frame. `claim-trigger` keeps its
+  padding and gap under `plain`, so the dense `size` tiers still tighten it.
 
 **Events:** `lr-claim-select` (`{ claim }`), `lr-citation-select` (`{ citation }`) and
 `lr-citation-open` (`{ citation }`). A nested `lr-citation-badge`'s activation and its distinct

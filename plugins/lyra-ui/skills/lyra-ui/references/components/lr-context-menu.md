@@ -154,9 +154,10 @@ focus tabs away. Tab still moves between a consumer `lr-menu`'s header / footer 
 rows without closing. Scrolling or a viewport resize that moves the anchor by more than 2 px, or
 removing the anchor, closes the menu (once, even if `lr-hide` is vetoed); focus then returns
 without scrolling, and only if it was inside the menu. Layout shift, the anchor's own resize and
-transforms (a hover lift, a press spring-back) never close it. The removal check observes the
-anchor's box, so an anchor with no box of its own (an inline text run, `display: contents`) is
-not noticed until the next scroll.
+transforms (a hover lift, a press spring-back) never close it. Removal is noticed as soon as the
+anchor leaves the document, whether or not it has a box of its own (an inline text run,
+`display: contents`). A `showAt()` `contextElement` that is already detached is not watched: the
+menu stays at its point.
 
 **Keyboard.** In the region, Shift+F10 or the ContextMenu key (no Ctrl / Alt / Meta) opens the
 menu below the focused element and focuses the first enabled row; while open it silently
@@ -185,7 +186,7 @@ parent; set `lr-context-menu { display: block }` to get a box.
 **Themeable custom properties** (inherited into the composed surface; set them on
 `lr-context-menu` or any ancestor): `--max-width`
 (`var(--lr-overlay-max-inline-size, var(--lr-size-20rem))`), `--lr-overlay-surface`
-(`var(--lr-color-surface-overlay)`), `--lr-overlay-border` (`var(--lr-color-border-subtle)`),
+(`var(--lr-color-surface-container-high)`), `--lr-overlay-border` (`var(--lr-color-border-subtle)`),
 `--lr-overlay-radius` (`var(--lr-radius-container)`), `--lr-overlay-shadow-anchored` (`var(--lr-shadow-m)`),
 `--lr-overlay-max-inline-size` (`var(--lr-size-20rem)`), `--lr-context-menu-min-inline-size`
 (the menu's minimum inline size, capped by the available space; it wins over the shared
@@ -193,8 +194,9 @@ parent; set `lr-context-menu { display: block }` to get a box.
 `--show-duration` / `--hide-duration` (`var(--lr-transition-fast)`). Row styling uses the `--lr-menu-item-*` properties on your rows.
 The popup always uses fixed positioning (the anchor is a viewport point), so the cascading
 `--lr-positioning-strategy` is not consulted. Like `lr-dropdown`, it is promoted to the top layer
-only when a transformed, filtered or contained ancestor (such as an `lr-virtual-list` row) would
-trap it; otherwise it stacks like `lr-dropdown` (`--lr-overlay-stack-index`). Motion uses the `dropdown.show` /
+when a transformed, filtered or contained ancestor (such as an `lr-virtual-list` row) would trap
+it, or always while `top-layer` is set; otherwise it stacks like `lr-dropdown`
+(`--lr-overlay-stack-index`). Motion uses the `dropdown.show` /
 `dropdown.hide` registry entries, flattened under `prefers-reduced-motion`; overriding those
 entries also affects context menus.
 

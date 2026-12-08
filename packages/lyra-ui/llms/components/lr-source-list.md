@@ -33,7 +33,8 @@ direct light-DOM children of the list (plain composition — no `.items` array p
 - `labelPlural: string = ''` (attribute `label-plural`) — fully consumer-built, already-pluralized
   header summary, e.g. `"3 sources"` or `"1 source"`; this component never counts or pluralizes on
   its own. Takes precedence over `label` when both are set. If neither is set, the header falls back
-  to the localized `sourceListDefaultLabel` string (English default: `"Sources"`).
+  to the localized `sourceListDefaultLabel` string (English default: `"Sources"`). A blank or
+  non-text `label-plural` falls back to `label`, and a blank or non-text `label` to that default.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the header and list padding/gap, for a panel rendered repeatedly down a
   message transcript — same convention as this list's own slotted `lr-source-card` children's
@@ -60,7 +61,9 @@ forms, `[part="list"]` supplies `role="list"` and neutral, unroled children temp
 `role="listitem"`. Native controls and children with another explicit or native semantic role retain
 their own semantics; their presence omits list/listitem roles rather than creating an invalid ARIA
 list context. When every assigned child returns to this list-compatible allowlist, the
-list/listitem semantics return.
+list/listitem semantics return. Items forwarded through a wrapper's `<slot>` count as assigned
+children: they take the same roles, their author role changes are observed, and a forwarded
+card's toggle is re-emitted at the list boundary.
 
 **CSS parts:** `base` (outer container), `header` (the clickable `<button>` toggling `expanded`),
 `toggle` (the chevron indicator inside the header), `list` (wrapper around the default slot, `hidden`
@@ -73,9 +76,10 @@ while collapsed).
 `--lr-source-list-compact-list-padding` (default `var(--lr-space-s)`) — `[part="list"]` gap/padding
 at that size. All four are inline `var()`
 fallbacks at their point of use, so any can be set on the element or an ancestor. Otherwise shared
-tokens — `--lr-color-border`, `--lr-color-border-subtle`, `--lr-color-surface`,
-`--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius`, `--lr-space-xs`/`-s`/
-`-m`, `--lr-transition-fast`, `--lr-focus-ring-*`.
+tokens — `--lr-color-border`, `--lr-color-surface`,
+`--lr-color-text`, `--lr-color-brand` / `-brand-quiet`, `--lr-radius-container`,
+`--lr-space-2xs`/`-xs`/`-s`/`-m`, `--lr-transition-interactive`, `--lr-transition-fast`,
+`--lr-focus-ring-*`.
 
 **Optional peer deps:** none.
 
@@ -90,7 +94,8 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 - `heading: string = ''` — the source's display title, e.g. a filename, rendered as the `title`
   button's text. Falls back to `"Untitled source"` when empty.
 - `page?: string | number` — optional page reference, e.g. `12` or `"iv"`, rendered as-is (never
-  parsed/validated as a number), appended to the title as `" — p. {page}"`.
+  parsed/validated as a number), appended to the title as `" — p. {page}"`. A blank string or a
+  non-finite number adds no page reference.
 - `href?: string` — optional URL, echoed back (unopened) in `lr-open`'s detail.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale. `s` (and the smaller
   `xs`/`2xs`) tightens the root padding and row gap, for the dense citation lists these cards
@@ -128,8 +133,6 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 - `lr-toggle` (`detail: { expanded: boolean; itemId: string }`) — the per-card "Show
   more"/"Show less" toggle was activated, or the `full` slot emptied while expanded. Unrelated to the parent `lr-source-list`'s own
   expand/collapse, which only ever hides/shows the _set_ of cards, never a single card's own content.
-- `lr-toggle` (`detail: { expanded, itemId }`) — the same per-card disclosure change, including
-  automatic collapse when the full slot empties.
 - `lr-open` (`detail: { sourceId: string; href?: string }`) — the title was activated. This
   component never navigates on its own (a controlled component, the same convention
   `<lr-tool-call-chip>`'s `lr-tool-call-chip-select` follows); a listener decides what "open"
@@ -138,7 +141,9 @@ The excerpt toggle’s accessible name combines its visible localized text with 
 **Slots:** `excerpt` (a short preview; when left empty, the `excerpt` part collapses away entirely —
 its wrapper is `hidden`, not just visually empty), `full` (the complete source text/chunk, hidden
 behind the "Show more"/"Show less" toggle — when left empty, no toggle renders at all; removing all
-`full`-slotted content while expanded auto-collapses it back).
+`full`-slotted content while expanded auto-collapses it back). A slot forwarded from a wrapper's
+`<slot>` counts only for the content actually assigned to it, never its fallback. Server-rendered
+output keeps the `excerpt` wrapper visible until the browser can tell whether it has content.
 
 **CSS parts:** `base` (outer container), `title` (the clickable title/page heading, a `<button>`),
 `excerpt` (wrapper around the `excerpt` slot, `hidden` when the slot has no assigned content), `full`
@@ -153,8 +158,9 @@ button — only rendered when the `full` slot has content).
 `var(--lr-space-2xs)`) — the gap between `[part='base']`'s rows at that size. Both apply only in
 the dense tier, so a dense citation list can be tuned without re-pointing shared spacing tokens
 elsewhere. Plus shared tokens — `--lr-color-border-subtle`, `--lr-color-surface`,
-`--lr-color-text` / `-text-quiet`, `--lr-color-brand`, `--lr-radius`, `--lr-space-xs`/`-s`,
-`--lr-focus-ring-*`.
+`--lr-color-text` / `-text-quiet`, `--lr-color-brand`, `--lr-radius-container`, `--lr-space-xs`/`-s`,
+`--lr-focus-ring-*`. When disabling the card moves keyboard focus onto `[part="base"]`, the base
+shows an inset focus ring.
 
 **Optional peer deps:** none.
 
@@ -188,9 +194,10 @@ while collapsed, via the native `hidden` attribute on `[part="list"]` — a scre
 past the header never lands on off-screen source cards they can't currently see. Both components
 track slot presence in JS state (`slottedCount` on the list, `hasFullSlot` on the card) rather than
 relying on CSS `:empty`, since a `[part]` wrapper always contains a literal `<slot>` child regardless
-of assigned content; both also reconcile that state in `firstUpdated()` as a fallback for slot-
-forwarding scenarios or engines that don't fire `slotchange` for content already present at parse
-time.
+of assigned content. The list also reconciles its count in `firstUpdated()` as a fallback for
+slot-forwarding scenarios or engines that don't fire `slotchange` for content already present at
+parse time; the card reads its `excerpt`/`full` presence from light DOM before its first render,
+resolving forwarding slots to their assigned content, and again on every `slotchange`.
 
 **Known gotchas:**
 

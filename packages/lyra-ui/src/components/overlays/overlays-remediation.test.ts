@@ -102,7 +102,9 @@ describe('forced-colors data and selected paint', () => {
       host.querySelectorAll(tag)[n]!.shadowRoot!.querySelector(`[part~="${part}"]`) as HTMLElement;
     const canvas = getComputedStyle(host).backgroundColor;
     expect(getComputedStyle(q('lr-progress-bar', 'indicator')).backgroundColor).to.not.equal(canvas);
-    expect(getComputedStyle(q('lr-progress-bar', 'track')).borderTopStyle).to.equal('solid');
+    // The forced-colors track edge is a single outline drawn by the shared track paint, not a
+    // border on top of it (progress-remediation.test.ts pins the single edge).
+    expect(getComputedStyle(q('lr-progress-bar', 'track')).outlineStyle).to.equal('solid');
     expect(getComputedStyle(q('lr-progress-ring', 'indicator')).stroke).to.not.equal(
       getComputedStyle(q('lr-progress-ring', 'track')).stroke
     );

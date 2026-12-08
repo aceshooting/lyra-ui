@@ -70,15 +70,14 @@ which owns `role="tooltip"` whether currently shown or hidden.
 public value remains authoritative in every status. Shared tokens include
 `--lr-color-text-quiet`, `--lr-color-text`, `--lr-color-success` / `-success-quiet`,
 `--lr-color-warning` / `-warning-quiet`, `--lr-color-danger` / `-danger-quiet`, `--lr-radius`,
-`--lr-color-surface`, `--lr-color-border`, `--lr-shadow`, `--lr-space-s`/`-m`,
-`--lr-transition-fast`, `--lr-focus-ring-*`.
+`--lr-space-s`/`-m`, `--lr-transition-interactive`, `--lr-focus-ring-*`.
 
 > Retheming a group of badges from outside `<lr-citation-badge>` (e.g. per-source or
 > per-confidence colors)? Set the component hooks above on their ancestor wrapper. Use
 > `--lr-theme-*` instead only when changing a shared semantic palette input for the entire subtree.
 
 The anchored source-preview popover is a floating surface and paints from the **shared overlay-surface family**:
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -116,8 +115,9 @@ open" reasons (mirroring `<lr-toast-item>`'s hovering/focused pair), so the poin
 the badge still holds keyboard focus doesn't schedule a hide the focus is still holding open;
 pointer or scripted focus neither opens nor holds the popover. There's a
 200ms grace period before a hover/focus-out actually hides the popover, so moving the pointer from
-the badge into the popover itself (to select/copy its text) doesn't make it vanish mid-move; Escape
-and blur (Tab away) close it immediately instead, with no delay.
+the badge onto the popover to keep reading it doesn't make it vanish mid-move (the panel is `inert`,
+so its preview is for reading, not selecting or copying); Escape and blur (Tab away) close it
+immediately instead, with no delay.
 
 Status coloring follows a semantic scheme: `verified`/`high` use the success tones (a claim that's
 been checked, or the model is confident in); `medium`/`low` use warning tones; `unverified` uses the
@@ -128,10 +128,12 @@ no background tint, for citations that carry no confidence/verification signal a
 **Known gotchas:**
 
 - Enter and Space are given distinct meanings (Enter = activate via native `<button>` click, Space =
-  open) — Space's native click-on-keyup is preempted with `preventDefault()` on keydown so it fires
-  `lr-citation-open` instead of triggering a second `lr-citation-activate`.
-- Escape closes the popover but calls `stopPropagation()`, so it won't also close a surrounding
-  `<lr-dialog>` that has its own Escape-to-close handler.
+  open) — Space's native click-on-keyup is preempted with `preventDefault()` on keydown (auto-repeats
+  of a held Space included) so it fires `lr-citation-open` once instead of triggering an
+  `lr-citation-activate`.
+- Escape closes the popover through the shared overlay stack, which lets only the topmost overlay
+  act on it, so a surrounding `<lr-dialog>` stays open. The key event is not stopped: application
+  `keydown` listeners still receive it.
 - An open popover participates in shared Escape ordering even while only hovered, deferring to a
   genuinely topmost overlay opened on top of it.
 - The preview slot's presence is tracked in JS (`hasPreviewSlot`), not via CSS `:empty` — the

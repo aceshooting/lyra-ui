@@ -42,7 +42,8 @@ activation still emits the existing run events.
 
 Metrics and runs are canonicalized independently by nonblank `id`. Malformed rows and later
 duplicates are omitted first-wins before metric fallback, slice derivation/filtering, cards, charts,
-history, counts, rendering, or actions.
+history, counts, rendering, or actions. A metric row needs string `label` and `category` values; a
+blank or non-string run `slice` adds no slice control.
 
 At most the 500 most recent of the currently filtered runs (the array end is newest) render as
 `run` buttons and feed the trend chart; a filtered set past that length renders a localized
@@ -68,16 +69,12 @@ filtered runs are shown), `input-limit`, `slices-limit`, `empty`.
 **Themeable custom properties:** `--lr-rag-eval-dashboard-selected-border-color` (default
 `var(--lr-color-brand)`) — border color shared by the controlled active slice and metric.
 
-Percent values clamp to 0–1 and all numbers use `effectiveLocale`. The chart is built from the
+All numbers use `effectiveLocale`. The chart is built from the
 filtered run order; the host computes every metric and owns evaluation execution.
 **Slots:** none. **Optional peer deps:** none.
 
 ```ts
 import "@aceshooting/lyra-ui/components/lr-rag-eval-dashboard.js";
 ```
-
-`lr-grounding-summary` and `lr-rag-answer` now accept `GroundingAssessment.claims` and expose
-`withoutClaims: boolean = false`; `lr-retrieval-results` forwards `RetrievalChunk.locator` as the
-document-viewer-compatible `anchor` in `lr-chunk-open`.
 
 **Pointer-state tokens:** `--lr-rag-eval-dashboard-item-hover-bg` (default `var(--lr-color-surface-raised)`) and `--lr-rag-eval-dashboard-item-active-bg` for the slice, metric and run buttons.

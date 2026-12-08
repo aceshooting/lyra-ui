@@ -62,7 +62,7 @@ it('moves focus from inside the ingestion panel, or from an inactive Ingestion t
 });
 
 it('keeps a consumer selected tint under the pointer while every tab still answers it', async () => {
-  const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin
+  const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin data-lr-theme-scope
     style="--lr-transition-fast: 0s; --lr-knowledge-base-admin-tab-selected-color: rgb(1, 2, 3);"
   ></lr-knowledge-base-admin>`);
   const [selected, other] = tabs(el) as [HTMLButtonElement, HTMLButtonElement];
@@ -80,7 +80,7 @@ it('keeps a consumer selected tint under the pointer while every tab still answe
 });
 
 it('marks only the selected tab with a Highlight underline under forced colors', async () => {
-  const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin style="--lr-transition-fast: 0s;"></lr-knowledge-base-admin>`);
+  const el = await fixture<LyraKnowledgeBaseAdmin>(html`<lr-knowledge-base-admin data-lr-theme-scope style="--lr-transition-fast: 0s;"></lr-knowledge-base-admin>`);
   try {
     await setForcedColors('active');
   } catch {

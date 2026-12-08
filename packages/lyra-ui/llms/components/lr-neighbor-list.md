@@ -95,6 +95,8 @@ The following relationship-array rules describe the legacy route.
   lr-entity-dossier forward theirs
 - `groupByRelation: boolean = false` (attribute `group-by-relation`) — inserts a `group-header` row per
   distinct `relation`
+- `separateRelations: boolean = false` (attribute `separate-relations`) — keeps one row per distinct
+  relationship (node id, relation and direction) instead of one row per neighbor node
 - `expandable: boolean = false` — renders a per-row expand-in-graph icon button
 - `virtualizeAt: number = 100` (attribute `virtualize-at`) — row count above which the list virtualizes
 - `label?: string` — fallback name for the stable group. Omission uses the localized neighbor-list
@@ -107,7 +109,9 @@ name and detail shape as `lr-graph`'s own event, so one host handler serves both
 
 **Slots:** none.
 
-**CSS parts:** `base` (`role="list"`), `group-header` (only when `groupByRelation`; above
+**CSS parts:** `base` (the stable root; it owns `role="group"` and the fallback name unless a
+non-empty host `aria-label` owns the component, while a nested `role="list"` owns the rows below
+`virtualizeAt`), `group-header` (only when `groupByRelation`; above
 `virtualizeAt` this is the internal virtual-list's own group label, re-exported under the same
 name), `row` (`role="listitem"`; above `virtualizeAt` this is the internal virtual-list's own row
 wrapper, re-exported under the same name), `direction` (`aria-hidden` glyph; mirrors under RTL so an outgoing arrow points toward the neighbour), `relation`,
@@ -118,7 +122,9 @@ Source-mode parts: `source-status` (loading, failure, empty or missing-center fe
 `source-summary` (exact neighborhood total and current page count), and `source-retry`
 (the current failed request's retry action).
 
-**Themeable custom properties:** shared tokens only.
+**Themeable custom properties:** `--lr-neighbor-list-node-hover-bg` (default
+`var(--lr-color-brand-quiet)`) — the hovered `node-label` background; its pressed state mixes from
+the same value. Plus shared tokens.
 
 **Optional peer deps:** none.
 

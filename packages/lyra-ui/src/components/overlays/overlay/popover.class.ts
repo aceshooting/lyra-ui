@@ -72,8 +72,7 @@ import { styles } from './overlay.styles.js';
 import { glassPopoverStyles } from './popover-glass.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_popover } from '../../../internal/default-strings/overlays.generated.js';
-import { LYRA_DEFAULT_close, LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_close, LYRA_DEFAULT_menuLabel, LYRA_DEFAULT_popover } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Default anchor-offset distance (px), passed to Floating UI's `offset()` middleware. */
@@ -1200,7 +1199,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    */
   showAt(
     rect: OverlayVirtualRect,
-    options?: { returnFocusTo?: FocusReturnTarget | null | undefined; interactionBoundary?: Element | undefined },
+    options?: { returnFocusTo?: FocusReturnTarget | undefined; interactionBoundary?: Element | undefined },
   ): void {
     const normalizedRect = normalizeVirtualRect(rect);
     if (!normalizedRect) return;
@@ -1208,6 +1207,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const previousReturnFocusTo = this.callReturnFocusTo;
     const previousInteractionBoundary = this.virtualInteractionBoundary;
     this.virtualAnchor = virtualAnchorFromRect(normalizedRect);
+    // An untyped caller's `null` clears a previous per-call target, the same as omitting it.
     this.callReturnFocusTo = options?.returnFocusTo ?? undefined;
     this.virtualInteractionBoundary = options?.interactionBoundary;
     this.syncInteractionTrigger();

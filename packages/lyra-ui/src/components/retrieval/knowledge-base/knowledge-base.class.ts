@@ -454,9 +454,12 @@ export class LyraKnowledgeBase extends LyraElement<LyraKnowledgeBaseEventMap> {
   override connectedCallback(): void { this.detached.cancel(); super.connectedCallback(); this.syncSource(); }
   /** A same-task DOM move keeps the accepted page; a real disconnect clears it. */
   private readonly detached = new DeferredTeardown(() => this.clearSourceLifecycle());
+  /** Adoption resets the source lifecycle only. A connected adoption is always followed by
+   *  `connectedCallback()`, which requests the page once the page controller has reconnected; a
+   *  request issued here would be superseded by that reconnection and never accepted. */
   override adoptedCallback(): void {
     this.detached.cancel(); this.clearSourceLifecycle(); this.sourcePages.adopted(); this.statusAnnouncements.adopted();
-    super.adoptedCallback(); this.syncSource();
+    super.adoptedCallback();
   }
   protected override willUpdate(changed: PropertyValues): void { super.willUpdate(changed); this.syncSource(); }
   private clearSourceLifecycle(): void {

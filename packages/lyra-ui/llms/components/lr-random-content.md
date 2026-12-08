@@ -16,7 +16,7 @@
 
 ## `lr-random-content`
 
-Its composed icon-button controls read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
+Its built-in glyph-only action buttons read the shared `--lr-icon-button-bg`, `--lr-icon-button-border`, `--lr-icon-button-color` and `--lr-icon-button-radius` tokens for their resting paint.
 
 Both built-in actions read `--lr-random-content-action-hover-bg`, `--lr-random-content-action-hover-color`,
 `--lr-random-content-action-active-bg` and `--lr-random-content-action-active-color`.
@@ -31,11 +31,13 @@ children; nothing is moved or cloned.
 
 - `items: number = 1` — how many children are shown **simultaneously**; a count, not the pool.
   Normalized to a finite integer clamped to `[1, poolSize]`
-- `mode: 'unique' | 'random' | 'sequence' = 'unique'` — `'random'` re-rolls freely (repeats
+- `mode: 'unique' | 'random' | 'sequence' = 'unique'` (reflected; an unsupported value normalizes to
+  `'unique'`) — `'random'` re-rolls freely (repeats
   possible); `'unique'` retries up to 10 times to avoid re-picking the previous selection (only
   when the pool is larger than `items`); `'sequence'` walks the pool in order with a wrapping cursor
 - `animation: 'none' | 'fade' | 'fade-up' | 'fade-down' | 'fade-left' | 'fade-right' = 'none'`
-  (reflected) — entrance effect applied to a child the instant it becomes shown
+  (reflected; an unsupported or removed attribute reads as `'none'`) — entrance effect applied to a
+  child the instant it becomes shown
 - `autoplay: boolean = false` (reflected)
 - `paused: boolean = false` (reflected) — suppresses autoplay. The built-in pause/resume action
   toggles this state; a programmatic assignment remains silent.
@@ -80,7 +82,7 @@ stay silent too. A nested forwarding slot contributes flattened assigned content
 fallback; later assignment and assigned-node text/style/visibility changes announce only when they
 change the currently exposed selection, while initial distribution remains silent. `pause-button`
 — the localized autoplay pause/resume action, rendered
-only while `autoplay` is enabled, named by its action (`Pause`/`Resume`) with no pressed state.
+only while `autoplay` is enabled, named by its action (`Pause rotation`/`Resume rotation`) with no pressed state.
 Pressing Resume restarts autoplay even while focus rests on the button. `next-button` — the
 opt-in localized action rendered while `with-next` is set, sharing the pause button's styling.
 

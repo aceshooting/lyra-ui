@@ -160,7 +160,8 @@ the viewer and its composed ancestors are exposed to the accessibility tree). `d
 
 **Themeable custom properties:** `--lr-csv-viewer-max-height` (default `none`) — maximum block size
 allocated to `[part="body"]`; the nested virtual-list scrolls data rows in the remainder below the
-header. It is also settable via the `maxHeight` property, which writes this token inline on
+header. While the token is unset the body is uncapped, but the row list still caps at
+`var(--lr-size-20rem)`; `fill` lifts both caps. It is also settable via the `maxHeight` property, which writes this token inline on
 `[part="base"]`. `--lr-csv-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky
 top bar; ignored in `self` mode, where the header pins at the top of the viewer's own scrolling body.

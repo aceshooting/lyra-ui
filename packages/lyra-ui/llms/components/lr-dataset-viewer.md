@@ -50,10 +50,10 @@ sticky header follows the page scrollport while rows continue below it, windowed
 page's own (window) scroll. The border and rounded
 header corners remain; a wide dataset can overflow its host in page mode.
 Unsupported attribute and untyped property values normalize to `'self'`.
-Host `aria-label` names the table by attribute presence, including an explicitly empty value;
-`name` and the localized row-count caption are fallbacks. The same computed name (host `aria-label`,
-else `name`) also names a persistent `role="region"` landmark on `[part='base']` in _every_ fetch
-state — idle, loading, empty, error, loaded — so a landmark-navigating screen-reader user reaches the
+`[part='table']` is named by `name` plus the localized row count, or by the localized row count
+alone; it never copies the host's `aria-label`. A non-empty host `aria-label` makes the host itself
+the viewer's region; otherwise `name` (or an explicitly empty host label) names a persistent
+`role="region"` landmark on `[part='base']` in _every_ fetch state — idle, loading, empty, error, loaded — so a landmark-navigating screen-reader user reaches the
 viewer before it has any rows, not only after a successful non-empty load. With neither set,
 `[part='base']` stays a plain wrapper rather than an unnamed region. The outer region carries the
 plain display name while the inner `[part='table']` keeps the richer row-count caption; the two are
@@ -174,7 +174,7 @@ stylesheet.
 `DatasetViewerScrollMode` is `'self' | 'page'`.
 
 **Themeable custom properties:** `--lr-dataset-viewer-max-height` (default `none`) — maximum block
-size of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
+size of `[part="body"]`; while the token is unset the body caps at `var(--lr-size-20rem)`; also settable via the `max-height` property, which writes this token inline.
 Page scroll mode deliberately ignores this cap.
 `--lr-dataset-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky

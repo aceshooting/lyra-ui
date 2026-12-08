@@ -24,7 +24,7 @@ effective locale. The ticker renders `startValue` before the count and during SS
 
 - `value: number = 0`; `startValue: number = 0` (`start-value`) — first run and `restart()` begin here
 - `duration: number = 2000` ms (`0` skips the animation); `delay: number = 0` ms (first run and after `restart()`);
-  `easing: string` — any CSS easing, an invalid one falls back to the default
+  `easing: string = 'cubic-bezier(0.16, 1, 0.3, 1)'` — any CSS easing, an invalid one falls back to the default
 - `eager: boolean = false`
 - `type: 'decimal' | 'currency' | 'percent' = 'decimal'`; `currency: string = 'USD'`;
   `currencyDisplay: 'symbol' | 'narrowSymbol' | 'code' | 'name' = 'symbol'` (`currency-display`)

@@ -31,7 +31,7 @@ Pairs with `lr-icon-button` (see `llms/components/lr-icon-button.md`).
   name handed to that library's resolver. The setter accepts `undefined` to clear the name; reads
   remain the canonical non-nullable `''`.
 - `path: string = ''` — raw SVG path data for a glyph the built-in set doesn't cover. Takes
-  precedence over `name`.
+  precedence over a built-in `name` (a registered `library` resolving `name` still wins).
 - `label: string = ''` — accessible name. Left empty (the default) the stable semantic owner is
   `aria-hidden="true"`, which is what you want whenever adjacent text already names the control. A
   host `aria-label` wins over it. For a labeled remote icon the same semantic owner and name remain
@@ -95,8 +95,9 @@ source tree.
 - `use` — every `<use>` in the rendered SVG.
 - `error` — the visually hidden, `aria-hidden` shadow mirror shown when a remote icon fails. The
   localized message (`iconLoadError`, `iconTooLarge`, or `iconSanitizerMissing`), never the raw
-  platform error, is appended to Lyra's shared assertive light-DOM announcement sink. The sink
-  stays silent while the icon or a composed ancestor is hidden, inert, `aria-hidden`, or hidden by
+  platform error, is appended to Lyra's shared assertive light-DOM announcement sink when the icon
+  has an accessible name (`label` or host `aria-label`); a decorative icon stays silent. The sink
+  also stays silent while the icon or a composed ancestor is hidden, inert, `aria-hidden`, or hidden by
   rendered CSS.
 - `empty` — the `aria-hidden` marker rendered when a remote icon resolved to an empty but valid
   document.
@@ -117,7 +118,7 @@ source tree.
   `normal`), `--animation-duration` (default `--lr-duration-icon`, 1s),
   `--animation-iteration-count` (default `infinite`), and `--animation-timing` (default
   `--lr-easing-emphasized`).
-- Animation-specific controls: `--beat-scale` (default `1.25`, used exactly once as the beat peak);
+- Animation-specific controls: `--beat-scale` (default `1.25`, used exactly once as the beat peak; while unset, `spin-pulse` peaks at 1.1);
   `--fade-opacity`; `--beat-fade-opacity` and
   `--beat-fade-scale`; `--bounce-height`, `--bounce-jump-scale-x`, `--bounce-jump-scale-y`,
   `--bounce-land-scale-x`, `--bounce-land-scale-y`, `--bounce-rebound`,
@@ -245,12 +246,12 @@ library.
 - Remote loading is fail-closed by construction: the URL must pass the shared fetch allowlist
   (`http:`, `https:`, `blob:`, `data:`, and relative URLs — a `javascript:` URL is never fetched),
   the response is capped at 1 MiB before any parser sees it, and DOMPurify's SVG profile runs
-  unconditionally, sanitizing straight to DOM nodes rather than to a re-parsed string. A strict
+  unconditionally before its output is parsed into an inert template. A strict
   post-sanitization SVG pass then removes style/foreign-document content and every external
   `href`, image, CSS `url()`, paint, filter, mask, marker, and related resource sink; only safe
   same-document fragments survive. A response that isn't an SVG document is rejected, and its
   text never reaches the DOM.
-- Matching requests share a bounded cache of canonical sanitized SVG nodes. Concurrent icons issue
+- Matching requests, and identical bundled `inlineSvg` markup, share a bounded cache of canonical sanitized SVG nodes. Concurrent icons issue
   one fetch, a disconnected subscriber does not abort work another icon still needs, and retryable
   failures are evicted. The canonical node is never rendered or mutated: each icon deep-clones it,
   then invokes that library's trusted mutator on the private clone. This keeps one library's

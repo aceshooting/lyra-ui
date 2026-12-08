@@ -22,8 +22,9 @@ still announces it. Uses the clip-rect technique (`position: absolute` in a 1px 
 remove the content from the accessibility tree along with the viewport, which is the whole failure
 mode this element exists to avoid.
 
-`:host(:focus-within)` restores the element to normal flow, so anything focusable inside becomes
-visible the moment a keyboard user reaches it. That is what makes it usable for a skip link.
+The hiding applies only while nothing inside holds focus, so anything focusable inside becomes
+visible, back in normal flow, the moment a keyboard user reaches it. That is what makes it usable
+for a skip link.
 
 **Properties:** none. **Events:** none. **Slots:** default (the content to hide).
 **CSS parts:** none — the host itself is the box. **Themeable custom properties:** none.
@@ -34,8 +35,9 @@ visible the moment a keyboard user reaches it. That is what makes it usable for 
 >
 ```
 
-Every declaration is `!important`, deliberately: the element's contract is that the content is
-hidden, and a consumer stylesheet that accidentally set `position: static` on it would silently
-expose the text. Use the `:focus-within` escape hatch rather than overriding the base rules.
+Every hiding declaration (including a zero margin and padding) is `!important`, deliberately: the
+element's contract is that the content is hidden, and a consumer stylesheet that accidentally set
+`position: static` or a flow margin on it would silently expose or offset it. Style the revealed
+state with `lr-visually-hidden:focus-within { ... }`; padding, border and margin set there apply.
 
 ---

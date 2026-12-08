@@ -800,7 +800,7 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     const selector = `${tag('path-strip')}, ${tag('entity-card')}, ${tag('neighbor-list')}`;
     const children = this.renderRoot?.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(selector);
     if (children && children.length > 0) {
-      await Promise.all(Array.from(children, (child) => child.updateComplete));
+      await Promise.all(Array.from(children).flatMap((child) => (child.updateComplete ? [child.updateComplete] : [])));
     }
     return complete;
   }

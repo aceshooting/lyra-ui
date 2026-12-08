@@ -236,6 +236,6 @@ retheme the internal list via `lr-virtual-list { --lr-virtual-list-height: … }
 
 **Optional peer deps:** none.
 
----
-
 **Pointer-state tokens:** `--lr-ingestion-queue-action-hover-color` (default `var(--lr-color-brand)`), `--lr-ingestion-queue-action-active-bg`, `--lr-ingestion-queue-cancel-hover-color` (default `var(--lr-color-danger)`), `--lr-ingestion-queue-cancel-active-bg`.
+
+---

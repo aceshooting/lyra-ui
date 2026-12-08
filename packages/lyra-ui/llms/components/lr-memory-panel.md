@@ -20,7 +20,9 @@
 Agent working-memory surface: short-term context and long-term memories, each with confidence and
 optional grounding provenance, and add/remove/forget actions gated behind an explicit confirmation.
 Composes `lr-provenance-panel` (per-item provenance, behind a disclosure toggle) and `lr-confirm-bar`
-(every confirmation).
+(every confirmation). The default entry registers each on first use: the provenance panel when a
+disclosure first opens, the confirmation bar when a confirmation first starts. For server-rendered
+markup of those states, import their entries before rendering.
 
 **Properties:**
 
@@ -75,9 +77,11 @@ description. Scope exact-name queries to the memory row or match the full action
   former listener narrows on `detail.kind` and reads `memoryId` and `scope` for the owning row.
 - The expanded item's other `lr-provenance-panel` events cross the panel and are part of its
   typed event map: `lr-entity-select`,
-  `lr-entity-open`, `lr-drill`, `lr-relation-activate` and `lr-chunk-open` (details
-  as on `lr-provenance-panel`). The owning `[part="item"]` — `data-id`, `data-scope` — is on the
+  `lr-entity-open`, `lr-drill` and `lr-relation-activate` (details as on
+  `lr-provenance-panel`). The owning `[part="item"]` — `data-id`, `data-scope` — is on the
   event's `composedPath()`.
+- `lr-chunk-open` is re-emitted by the memory panel with the owning memory added:
+  `detail: { memoryId, scope, chunkId, sourceId, anchor? }` (readonly).
 
 ```ts
 memoryPanel.addEventListener('lr-retrieval-disclosure-change', ({ detail }) => {

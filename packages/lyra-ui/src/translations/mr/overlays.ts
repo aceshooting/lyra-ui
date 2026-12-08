@@ -6,7 +6,6 @@ import { registerLyraLocale } from '../../internal/localization-runtime.js';
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
-  popover: 'पॉपओव्हर',
   rating: 'रेटिंग',
   calloutAnnouncementWithContext: '{context}: {content}',
   closeWithContext: 'बंद करा: {snippet}',

@@ -169,9 +169,10 @@ bubble even when the trigger sits in a `nowrap` context such as a table header; 
 
 **Themeable custom properties:** mapped `--max-width`, `--show-delay`, `--hide-delay`, and
 `--arrow-size`; retained `--lr-tooltip-max-inline-size`, `--lr-tooltip-bg`,
-`--lr-tooltip-color`, and `--lr-tooltip-arrow-size` remain fallbacks. A tooltip popup has no inner
-scroll wrapper to move overflow onto, so its default arrow trades internal scrolling for a visible
-arrow — use `<lr-popover>` when a floating surface needs both.
+`--lr-tooltip-color`, and `--lr-tooltip-arrow-size` remain fallbacks. With the default arrow,
+`[part~="body"]` is the inner scroll wrapper: it caps its block size to the available space and
+scrolls, while the popup itself lets the arrow protrude. Under `forced-colors: active` the bubble
+and its arrow draw a `CanvasText` edge, since forced colors drop the fill contrast and the shadow.
 
 The bubble paints its high-contrast label with `--lr-tooltip-bg` and `--lr-tooltip-color`.
 Its corner radius follows `--lr-overlay-radius` (default `--lr-radius-xs`) and its shadow follows

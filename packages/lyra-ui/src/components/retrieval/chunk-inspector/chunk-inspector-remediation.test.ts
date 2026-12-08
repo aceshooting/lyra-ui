@@ -116,7 +116,9 @@ describe('lr-chunk-inspector remediation', () => {
     const open = (index: number) => root.querySelector<HTMLButtonElement>(`[data-chunk-index="${index}"] [part="open-button"]`);
     await focusByKeyboard(open(0)!);
     list.scrollToIndex(65, { align: 'start', behavior: 'auto' });
-    await waitUntil(() => open(65) !== null && open(0) === null, 'scrolled to later rows');
+    // lr-virtual-list keeps the focused row mounted outside its window, so row 0 stays; its
+    // unfocused neighbour leaving the DOM shows the window moved.
+    await waitUntil(() => open(65) !== null && open(1) === null, 'scrolled to later rows');
     // Internal focusout within the inspector must not rebase the remembered stop yet.
     list.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: open(65)! }));
     await el.updateComplete;

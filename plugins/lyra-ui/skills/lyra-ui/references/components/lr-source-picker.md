@@ -59,7 +59,8 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
   omitted state and removes the attribute
 
 **Events:** `lr-selection-change-request` (`detail: { selectedSourceIds, previousSelectedSourceIds }`)
-is dispatched before a user toggle (row click, Space, or select-all) commits. Cancelable:
+is dispatched before a user toggle (row click, Space or Enter, or select-all) commits; toggling an
+empty folder, or select-all with no target leaf, changes nothing and dispatches neither event. Cancelable:
 `preventDefault()` keeps the current selection, select-all checkbox included, and emits no
 `lr-selection-change`; a listener may instead resolve it by assigning a new `selectedSourceIds`
 array itself, which also suppresses the built-in commit. A `sources` reassignment that prunes the
@@ -132,7 +133,13 @@ set the step, not the depth. Plus shared tokens otherwise.
   `name`/`value`/`FormData` participation the way a genuine form control would have.
 - Selection, filtering and projection all consume the same bounded normalized tree. Repeated ids
   use the first depth-first occurrence; cyclic/repeated object identities are skipped.
-
----
+- An active filter shows every matching folder open whatever its stored expansion: the expand key
+  moves into a shown folder's first child, the collapse key moves to the parent, and the disclosure
+  chevron does nothing until the filter is cleared, which restores the stored expansion.
+- When the focused search field or select-all control is removed (`without-search`,
+  `without-select-all`, or a `sources` change), focus moves to the next remaining control, then to
+  `[part="base"]`, which shows a focus ring for keyboard users.
 
 **Pointer-state tokens:** `--lr-source-picker-item-hover-bg`, `--lr-source-picker-item-active-bg`.
+
+---

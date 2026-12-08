@@ -25,12 +25,13 @@ Readonly transitions synchronize validity and `aria-invalid` in the same complet
 reset restores the independent `default-value` rather than the live `value` attribute.
 
 It is form-associated through `ElementInternals` directly rather than through the shared
-`FormAssociated` mixin, because its `value` is a number and the mixin's contract assumes a plain
-string — routing through it would force every consumer into string round-tripping for what is
-natively a numeric score. The submitted entry is the clamped value stringified (`"0"` while
-unrated), and `required` reports `valueMissing` until a rating above zero is set. The `value`
-content attribute and IDL property both control the live score. `defaultValue` and its
-`default-value` attribute independently own the reset target that `form.reset()` restores.
+`FormAssociated` mixin, whose reflected `value` attribute is the reset default: here the `value`
+content attribute and IDL property both control the live score, while `defaultValue` and its
+`default-value` attribute independently own the reset target that `form.reset()` restores. The
+submitted entry is the clamped value stringified (`"0"` while unrated), and `required` reports
+`valueMissing` until a rating above zero is set. It is deliberately a bare form primitive with no
+`hint`/`errorText` chrome (no `hint`/`error` slots or `form-control`/`hint`/`error` parts); describe
+it with external content referenced through the host's ARIA attributes.
 
 **Properties:** live `value: number = 0` (attribute `value`);
 `defaultValue: number = 0` (attribute `default-value`, the current reset target); `customError: string |
@@ -106,8 +107,8 @@ Left unset, the built-in star outline/solid pair is unchanged.
   clamped value is unchanged, nor on a programmatic `value` write. It fires immediately after the
   native `change` event for the same user commit.
 - `lr-activate` — `detail: { value }`, the committed rating. Fired on **every** interactive commit
-  (a click on a symbol, or an Arrow/PageUp/PageDown/Home/End key), whether or not the value
-  actually moved.
+  (a click on a symbol, an Arrow/PageUp/PageDown/Home/End key, or with `clearable` a
+  Delete/Backspace key), whether or not the value actually moved.
   Bubbling, composed, not cancelable — it reports that the user committed a rating and gates
   nothing. Use it for the re-commit of the current rating that `lr-change` deliberately stays silent
   for; from the keyboard that case is otherwise unobservable, because End on an already-maximum
@@ -174,7 +175,7 @@ are `--symbol-color` (inactive symbols), `--symbol-color-active` (filled symbols
 (symbol size), and `--symbol-spacing` (the gap around symbols). The Lyra-prefixed color, size, and
 gap names win if both a Lyra property and its compatibility alias are set. `--symbol-size` otherwise
 feeds the active `size` step, while `--symbol-spacing` remains the fallback for
-`--lr-rating-gap` before the shared `--lr-space-xs` default.
+`--lr-rating-gap` before the 1.5rem-centre spacing floor described above.
 
 Pointer selection resolves the position within the clicked star and snaps upward to `precision`
 (with the physical fraction mirrored under RTL), so half/quarter-star precision applies to pointer

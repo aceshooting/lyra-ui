@@ -17,18 +17,19 @@
 ## `lr-entity-dossier`
 
 Entity detail surface: a persistent header (`lr-entity-card` + an optional confidence `lr-stat`)
-above an `lr-tab-group` strip for Relationships (`lr-neighbor-list`), Supporting chunks
-(`lr-chunk-inspector`), and Provenance (`lr-provenance-panel`). Pure layout — never fetches, ranks,
-or mutates graph/document state.
+above an `lr-tab-group` strip whose default tab labels are Relationships (`lr-neighbor-list`),
+Retrieved chunks (`lr-chunk-inspector`, the supporting chunks), and Grounding
+(`lr-provenance-panel`). Pure layout — never fetches, ranks, or mutates graph/document state.
 
-Relationships is the initial tab. Supporting chunks and Grounding register and mount their content
+Relationships is the initial tab. Retrieved chunks and Grounding register and mount their content
 on the first selection of each tab. Their tab-panel shells exist from the start. Once mounted, the
 contents stay in place across tab switches so disclosure and component state are retained.
 
 **Properties:**
 
 - `entity: LyraEntity | null = null` (attribute: false) — `lr-entity-card`'s own `LyraEntity`;
-  `null` renders the shared `lr-empty` `noData` state in place of the whole dossier
+  `null`, or an entity with a blank `id`, renders the shared `lr-empty` `noData` state in place of
+  the whole dossier
 - `confidence: LyraEntityDossierConfidence | null = null` (attribute: false) —
   readonly `LyraEntityDossierConfidence { label: string; value: string; unit?: string; variant?:
 LyraVariant; exactValue?: string; caption?: string; rows?: readonly StatRow[] }` (exported by this
@@ -68,7 +69,8 @@ shape?: 'circle' | 'square' | 'diamond' }`, the `lr-graph.nodeTypes` entry shape
 
 - `lr-entity-select` carries `{ entityId, occurrenceIndex? }` from an entity card, neighbor, community member or path node.
 - `lr-node-expand` carries `{ nodeId }` from a neighbor row.
-- `lr-chunk-open` carries `{ chunkId, sourceId, anchor? }`.
+- `lr-chunk-open` carries `{ chunkId, sourceId, anchor? }` from the Retrieved chunks inspector or
+  the Grounding panel's chunks.
 - `lr-tab-show` carries `{ tabId }`, where `tabId` is `relationships`, `chunks` or `provenance`.
 - `lr-tab-hide` carries `{ name }` for the outgoing tab, immediately before `lr-tab-show`.
 - `lr-entity-open` carries `{ entityId }` when a provenance chip opens.

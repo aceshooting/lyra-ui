@@ -838,7 +838,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private syncBodyTabIndex(): void {
     const body = this.renderRoot?.querySelector<HTMLElement>('[part="body"]');
     if (!body) return;
-    // Only an axis the body can actually scroll counts: `--lr-dialog-body-overflow: hidden` hands
+    // Only an axis the body can actually scroll counts: a hidden body overflow token hands
     // scrolling to slotted content, and a stop there could never scroll anything.
     const style = this.open ? getComputedStyle(body) : undefined;
     const scrolls = (value: string | undefined): boolean => value === 'auto' || value === 'scroll';

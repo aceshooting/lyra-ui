@@ -63,6 +63,7 @@
     "Review on 2026-11-20 under maintainer authorization covered ONLY these 17 captures, which no longer matched their retained baselines: archiveviewer--default light/dark/RTL, chunk-inspector--default RTL, documentviewer-csvviewer--quoted-fields light/dark/RTL, documentviewer-datasetviewer--default light/dark/RTL, feedback-callout--appearances light/dark/RTL, neighbor-list--default RTL and theming-shadcn--shadcn light/dark/RTL. Every candidate, baseline and diff image was inspected. The changes are intended: the Storybook Tailwind preflight no longer strips the callout panel's padding and border; the csv and dataset viewers drop the last column's divider because the frame draws that edge; archive file sizes use the short byte symbol; chunk-inspector isolates only the caller title inside the localized page suffix, so the suffix follows the RTL reading order; the neighbor-list direction glyph mirrors under RTL; the radio group's label-to-options gap is now 0.1 of the control height, with options spaced by the separate option gap. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution (feedback-callout light and csv-viewer light are byte-identical to the CI candidates), bound to their report hashes: archiveviewer--default/dark.png 7d6f711e1b86b4affc697c6192ca86fc3c15f7c2aecbf9c551c51f10eb6eaf6c; archiveviewer--default/light.png c63b5617cf97ff8be43a5cf168d7fe372aa4246888bbd8f56eb7db9958c69ff5; archiveviewer--default/rtl.png b6b8ca3243a3dd746d06569cff72f326904e3496f1dae90739abbbc25787174d; chunk-inspector--default/rtl.png 49bd24c0533460d70d0e5d636cd5a42a744d33d4f027478ed56ec5187d7ee04d; documentviewer-csvviewer--quoted-fields/dark.png 2d74d41d5b9bc8798ff25171eebb36c1572cb9a58898cbe2393b6767d020a385; documentviewer-csvviewer--quoted-fields/light.png 287df6ec030234f305ffb514d5ea0f11ba1ed2159f43361584a55844022d212f; documentviewer-csvviewer--quoted-fields/rtl.png f80e34186935600af57a03817b88ab7b6d120df1e500fc417d761091d12f2895; documentviewer-datasetviewer--default/dark.png e5d43ef0598b20fef1f23897ac792b1f84c66933d31b97ceae96083bc3a90479; documentviewer-datasetviewer--default/light.png 920a6f88ecdfe1f5b456644e0355c4e94fdaea427954117bedaa7a20dc05982f; documentviewer-datasetviewer--default/rtl.png 087408064ecd79f16d5fbee419c732cdfa5d3941616bcae890aabd6b6222f970; feedback-callout--appearances/dark.png 1002c5364b472d83d262f51f6bda0ac4887d0ba546bf7a265b6015968af7ccbf; feedback-callout--appearances/light.png 4d7baeecb0c3bee85dedcd49b415de4491c577e31634ef9e813a17342be7de39; feedback-callout--appearances/rtl.png dd21ecd7b4404b88d4eb0067a64a88d107fbe7c0db7f0b7036e518d9a9a6cada; neighbor-list--default/rtl.png 02d60aa670a9d47302278676570575018e83cadce80597b4569bcd7f9067aebd; theming-shadcn--shadcn/dark.png f996bd54258afff9ab852bca34d58b6df633ee5de0cda9230fef89c9b3214ca9; theming-shadcn--shadcn/light.png 491670bd814944a446bec3677f440d3d8abc91ceb00fd8503b2f0d74319102f4; theming-shadcn--shadcn/rtl.png abd4ff5cc5db045baa3095d13c24474748d614cfa831cbf2481bcc20818f7fec. No other retained baseline or evidence-only capture was approved.",
     "Review on 2026-11-23 under maintainer authorization covered ONLY the three slider--default light/dark/RTL captures. The candidate and diff images were inspected. The change is intended: the slider label follows the form-control size ladder, which moves the label and track by about 0.2% of the pixels. The promoted files are the unmodified candidates from the pinned Linux Playwright image, bound to their report hashes: slider--default/light.png dda909a929c0f78fd2de2141a48488680efc84429bd45167a51c610755f7bd71; slider--default/dark.png cb1e633ebc58eac78417d159794be0659538171dda46214f770ab3d77f09b0dc; slider--default/rtl.png 87e82ba4e57fda106a97126b216f2b9111e6af8d4b828474c933b86fd0d8b8b5. No other retained baseline or evidence-only capture was approved.",
     "On 2026-12-03 the maintainer approved the graph--default light, dark and RTL captures. Each label clears its node by two CSS pixels in both directions. The approved light and RTL captures share SHA-256 5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d. The approved dark capture has SHA-256 af7a1ea7d59b1650628c98ffc25788a6352f1150c6694daa30ac0e8c3c8dcaa4.",
+    "On 2026-12-08 the maintainer approved the media-pan-zoom--slotted-content light, dark and RTL captures. The zoom controls take token padding instead of the reverted native padding, so the minus and plus buttons are 2px narrower; the candidate and diff images showed no other change. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light 417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545; dark 9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce; RTL 3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e. No other retained baseline or evidence-only capture was approved.",
     "No assistive technology pairing has been manually verified.",
     "Firefox and WebKit run a per-commit contract subset; their complete suites are weekly/manual.",
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
@@ -231,7 +232,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -449,7 +450,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -679,7 +680,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -857,7 +858,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1022,7 +1023,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1213,7 +1214,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1406,7 +1407,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1579,7 +1580,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -1787,7 +1788,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -1989,7 +1990,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -2157,7 +2158,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -2466,7 +2467,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -2676,7 +2677,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -2944,7 +2945,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3136,7 +3137,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3318,7 +3319,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -3518,7 +3519,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3701,7 +3702,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3898,7 +3899,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -3913,7 +3914,7 @@
           "evidence": [
             {
               "file": "src/components/media/attachment-trigger/attachment-trigger.class.ts",
-              "line": 511,
+              "line": 570,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4081,7 +4082,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -4294,7 +4295,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4509,7 +4510,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4694,7 +4695,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -4866,7 +4867,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5056,7 +5057,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5103,6 +5104,7 @@
           "src/components/overlays/badge/badge-w13-type-tokens.test.ts",
           "src/components/overlays/badge/badge.test.ts",
           "src/components/overlays/badge/tag-part-aliases.test.ts",
+          "src/components/overlays/badge/tag-remediation.test.ts",
           "src/components/overlays/badge/tag.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -5250,7 +5252,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -5589,7 +5591,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -5599,10 +5601,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/bar-list/bar-list.class.ts",
+              "line": 286,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -5627,7 +5635,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -5809,7 +5817,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -6127,7 +6135,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6338,7 +6346,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6551,7 +6559,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6726,7 +6734,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -6919,7 +6927,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -7246,7 +7254,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -7530,7 +7538,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -7705,7 +7713,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -7964,7 +7972,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -8146,7 +8154,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -8331,8 +8339,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/callout/callout.test.ts",
-              "test": "centres a one-line message on the close control and top-aligns a wrapped one (${dir})",
+              "file": "src/components/overlays/callout/callout-remediation.test.ts",
+              "test": "keeps long actions within the callout body at a narrow allocation",
               "kind": "320px allocation test signal"
             }
           ]
@@ -8391,7 +8399,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -8439,6 +8447,7 @@
           "src/components/overlays/callout/callout-actions-alignment.test.ts",
           "src/components/overlays/callout/callout-actions-slot.test.ts",
           "src/components/overlays/callout/callout-close-composition.test.ts",
+          "src/components/overlays/callout/callout-remediation.test.ts",
           "src/components/overlays/callout/callout.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -8630,7 +8639,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -8831,7 +8840,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9013,7 +9022,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9191,7 +9200,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9366,7 +9375,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -9626,7 +9635,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -10025,7 +10034,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10232,7 +10241,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10437,7 +10446,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10633,7 +10642,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -10850,7 +10859,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -11043,7 +11052,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11221,7 +11230,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11492,7 +11501,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11541,6 +11550,7 @@
           "src/components/overlays/chip/chip-coverage.test.ts",
           "src/components/overlays/chip/chip-group-coverage.test.ts",
           "src/components/overlays/chip/chip-group-focus-loss.test.ts",
+          "src/components/overlays/chip/chip-group-remediation.test.ts",
           "src/components/overlays/chip/chip-group-selection.test.ts",
           "src/components/overlays/chip/chip-group.test.ts",
           "src/components/overlays/chip/chip-label-observation-scale.test.ts",
@@ -11674,7 +11684,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -11723,6 +11733,7 @@
           "src/components/overlays/chip/chip-coverage.test.ts",
           "src/components/overlays/chip/chip-group-coverage.test.ts",
           "src/components/overlays/chip/chip-group-focus-loss.test.ts",
+          "src/components/overlays/chip/chip-group-remediation.test.ts",
           "src/components/overlays/chip/chip-group-selection.test.ts",
           "src/components/overlays/chip/chip-group.test.ts",
           "src/components/overlays/chip/chip-label-observation-scale.test.ts",
@@ -11877,7 +11888,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12067,7 +12078,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12131,7 +12142,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -12200,9 +12210,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/chunk-inspector/chunk-inspector-remediation.test.ts",
+              "test": "keeps the score bar visible under forced colors and wraps a long title at 320px",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -12258,7 +12273,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -12292,7 +12307,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -12307,6 +12321,7 @@
           "src/components/retrieval/chunk-inspector/chunk-inspector-keyed-rows.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-membership-cost.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector-registration.test.ts",
+          "src/components/retrieval/chunk-inspector/chunk-inspector-remediation.test.ts",
           "src/components/retrieval/chunk-inspector/chunk-inspector.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -12325,7 +12340,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -12361,174 +12375,6 @@
             {
               "file": "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
               "test": "defers Escape to a newer dialog opened on top, instead of closing its own popover first",
-              "kind": "component keyboard exercise signal"
-            }
-          ]
-        },
-        "rtl": {
-          "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
-        },
-        "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
-        },
-        "narrowAllocation": {
-          "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
-        },
-        "engines": {
-          "applicability": "applicable",
-          "status": "configured-automation",
-          "evidence": [
-            {
-              "file": ".github/workflows/ci.yml",
-              "kind": "Chromium full suite and Firefox/WebKit contract subset"
-            },
-            {
-              "file": ".github/workflows/full-engine.yml",
-              "kind": "weekly/manual Firefox and WebKit full-suite shards"
-            }
-          ],
-          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
-        },
-        "ssrHydration": {
-          "applicability": "applicable",
-          "status": "declared-and-gated",
-          "mode": "render-and-hydrate",
-          "reason": null,
-          "evidence": [
-            {
-              "file": "src/ssr.ts",
-              "kind": "machine-readable SSR support matrix"
-            },
-            {
-              "file": "scripts/check-ssr.mjs",
-              "kind": "server render crawl"
-            },
-            {
-              "file": "scripts/check-hydration.mjs",
-              "kind": "browser hydration identity crawl"
-            }
-          ],
-          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
-        },
-        "visual": {
-          "applicability": "applicable",
-          "status": "not-enrolled",
-          "stories": [],
-          "axes": [],
-          "evidence": [],
-          "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
-          "limitation": "No visual-regression story is enrolled for this tag."
-        },
-        "peerFailure": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "The component declares no optional peer dependencies."
-        },
-        "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
-        },
-        "forcedColors": {
-          "applicability": "applicable",
-          "status": "not-enrolled",
-          "stories": [],
-          "evidence": [],
-          "limitation": "No forced-colors visual capture is enrolled for this tag."
-        },
-        "assistiveTechnology": {
-          "applicability": "applicable",
-          "status": "not-verified",
-          "evidence": [],
-          "reviewer": null,
-          "reviewedAt": null,
-          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
-        }
-      },
-      "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
-        "No component-local 320px allocation assertion is recorded.",
-        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
-        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
-        "No visual-regression story is enrolled for this tag.",
-        "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
-        "No forced-colors visual capture is enrolled for this tag.",
-        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
-      ],
-      "provenance": {
-        "inventory": "scripts/fixtures/component-inventory.json",
-        "tests": [
-          "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
-          "src/components/retrieval/citation-badge/citation-badge-slot-lifecycle.test.ts",
-          "src/components/retrieval/citation-badge/citation-badge.test.ts",
-          "src/components/retrieval/citation-badge/positioning-strategy.test.ts"
-        ],
-        "visual": "visual-baselines/manifest.json",
-        "ssr": "src/ssr.ts"
-      }
-    },
-    {
-      "tag": "lr-claim-evidence",
-      "family": "retrieval",
-      "maturity": "stable",
-      "qualification": {
-        "status": "incomplete",
-        "humanReview": "pending",
-        "reviewer": null,
-        "reviewedAt": null,
-        "evidenceGaps": [
-          "scale",
-          "rtl",
-          "narrowAllocation",
-          "visual",
-          "forcedColors",
-          "assistiveTechnology"
-        ]
-      },
-      "dimensions": {
-        "scale": {
-          "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
-        },
-        "accessibility": {
-          "applicability": "applicable",
-          "status": "automated",
-          "evidence": [
-            {
-              "file": "src/components/retrieval/claim-evidence/claim-evidence.test.ts",
-              "test": "keeps exactly one overall claim owner across explicit-empty and dynamic host naming",
-              "target": "el",
-              "state": "populated"
-            }
-          ],
-          "exemption": null
-        },
-        "keyboard": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/retrieval/claim-evidence/claim-evidence.test.ts",
-              "test": "roves claim selection across a single tab stop while evidence badges remain reachable",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -12594,7 +12440,176 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "No component-local 320px allocation assertion is recorded.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
+          "src/components/retrieval/citation-badge/citation-badge-remediation.test.ts",
+          "src/components/retrieval/citation-badge/citation-badge-slot-lifecycle.test.ts",
+          "src/components/retrieval/citation-badge/citation-badge.test.ts",
+          "src/components/retrieval/citation-badge/positioning-strategy.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-claim-evidence",
+      "family": "retrieval",
+      "maturity": "stable",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "rtl",
+          "narrowAllocation",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/claim-evidence/claim-evidence.test.ts",
+              "test": "keeps exactly one overall claim owner across explicit-empty and dynamic host naming",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/claim-evidence/claim-evidence-remediation.test.ts",
+              "test": "leaves an arrow key an earlier listener already handled alone",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local rendered RTL assertion is recorded."
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local 320px allocation assertion is recorded."
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -12642,6 +12657,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/claim-evidence/claim-evidence-keyed-rows.test.ts",
+          "src/components/retrieval/claim-evidence/claim-evidence-remediation.test.ts",
           "src/components/retrieval/claim-evidence/claim-evidence.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -12810,7 +12826,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -13026,7 +13042,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -13230,7 +13246,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -13454,7 +13470,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -13469,7 +13485,7 @@
           "evidence": [
             {
               "file": "src/components/forms/color-picker/color-picker.class.ts",
-              "line": 1318,
+              "line": 1323,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13753,7 +13769,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -13774,7 +13790,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 20,
+              "line": 21,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -14001,7 +14017,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14197,7 +14213,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14362,7 +14378,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14410,6 +14426,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/community-card/community-card-keyed-rows.test.ts",
+          "src/components/retrieval/community-card/community-card-remediation.test.ts",
           "src/components/retrieval/community-card/community-card.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -14533,7 +14550,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14709,7 +14726,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -14942,7 +14959,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15112,7 +15129,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15290,7 +15307,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15478,7 +15495,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -15660,7 +15677,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -15709,6 +15726,7 @@
           "src/components/overlays/context-menu/context-menu-gesture-edges.test.ts",
           "src/components/overlays/context-menu/context-menu-min-inline-size.test.ts",
           "src/components/overlays/context-menu/context-menu-no-resize-observer.test.ts",
+          "src/components/overlays/context-menu/context-menu-remediation.test.ts",
           "src/components/overlays/context-menu/context-menu-resize-anchor.test.ts",
           "src/components/overlays/context-menu/context-menu-stable-anchor.test.ts",
           "src/components/overlays/context-menu/context-menu-top-layer.test.ts",
@@ -15881,7 +15899,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16051,7 +16069,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16269,7 +16287,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16479,7 +16497,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16494,7 +16512,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 558,
+              "line": 605,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16553,7 +16571,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -16606,9 +16623,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/utility/counter/counter.test.ts",
+              "test": "wraps its units inside a narrow allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -16653,7 +16675,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16668,7 +16690,7 @@
           "evidence": [
             {
               "file": "src/components/utility/counter/counter.class.ts",
-              "line": 213,
+              "line": 232,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -16694,7 +16716,6 @@
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -16842,7 +16863,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -16910,7 +16931,6 @@
         "evidenceGaps": [
           "keyboard",
           "narrowAllocation",
-          "peerFailure",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -17034,13 +17054,19 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/csv-viewer/csv-viewer-remediation.test.ts",
+              "test": "retires an in-flight src fetch as soon as rows are assigned",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
           "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
@@ -17093,6 +17119,7 @@
           "src/components/viewers/csv-viewer/csv-viewer-move-while-loading.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-refresh.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-register.test.ts",
+          "src/components/viewers/csv-viewer/csv-viewer-remediation.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-scale.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-search-load-ownership.test.ts",
           "src/components/viewers/csv-viewer/csv-viewer-yield.test.ts",
@@ -17237,7 +17264,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17426,7 +17453,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17687,7 +17714,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -17919,7 +17946,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -17927,8 +17954,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/dataset-viewer/dataset-viewer.test.ts",
-              "test": "rejects unsafe URLs and emits exactly one render error",
+              "file": "src/components/viewers/dataset-viewer/dataset-viewer-remediation.test.ts",
+              "test": "retires an in-flight src fetch as soon as a table is assigned and then never reloads for src",
               "kind": "optional-peer failure-path test signal"
             }
           ],
@@ -18137,7 +18164,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18413,7 +18440,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -18622,7 +18649,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -18802,7 +18829,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19021,7 +19048,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19226,8 +19253,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/dialog/dialog-sizing-tokens.test.ts",
-              "test": "follows a live viewport resize across the breakpoint and stops listening once removed",
+              "file": "src/components/overlays/dialog/dialog-remediation.test.ts",
+              "test": "rebinds declarative actions and fullscreen-narrow query across document adoption",
               "kind": "320px allocation test signal"
             }
           ]
@@ -19286,7 +19313,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -19296,10 +19323,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/dialog/dialog.class.ts",
+              "line": 746,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -19324,7 +19357,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -19477,7 +19510,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19538,6 +19571,7 @@
         "tests": [
           "src/components/utility/diff-view/diff-line-diff.test.ts",
           "src/components/utility/diff-view/diff-view-highlight-resolution.test.ts",
+          "src/components/utility/diff-view/diff-view-rendering.test.ts",
           "src/components/utility/diff-view/diff-view-scale.test.ts",
           "src/components/utility/diff-view/diff-view-search-ownership.test.ts",
           "src/components/utility/diff-view/diff-view.test.ts"
@@ -19653,7 +19687,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19840,7 +19874,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -19975,8 +20009,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/document-compare/document-compare.test.ts",
-              "test": "keeps stacked panes at their natural content height instead of the stale row-mode flex-basis at a narrow allocation",
+              "file": "src/components/viewers/document-compare/document-compare-b25.test.ts",
+              "test": "isolates and wraps caller-supplied pane labels",
               "kind": "320px allocation test signal"
             }
           ]
@@ -20024,7 +20058,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20039,7 +20073,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 475,
+              "line": 516,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20218,7 +20252,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20432,7 +20466,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20612,7 +20646,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -20801,7 +20835,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21013,7 +21047,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21367,7 +21401,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21414,6 +21448,7 @@
         "tests": [
           "src/components/overlays/drawer/drawer-floating.test.ts",
           "src/components/overlays/drawer/drawer-heading-boundaries.test.ts",
+          "src/components/overlays/drawer/drawer-remediation.test.ts",
           "src/components/overlays/drawer/drawer.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -21546,7 +21581,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -21739,7 +21774,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -21972,7 +22007,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -21987,7 +22022,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1248,
+              "line": 1264,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -22228,7 +22263,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22421,7 +22456,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22631,7 +22666,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22821,7 +22856,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -22993,7 +23028,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23213,7 +23248,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23279,6 +23314,7 @@
           "src/components/retrieval/embedding-explorer/embedding-explorer-large-identity-scale.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-native.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-pagination.test.ts",
+          "src/components/retrieval/embedding-explorer/embedding-explorer-remediation.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-scale.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer-spatial-scale.test.ts",
           "src/components/retrieval/embedding-explorer/embedding-explorer.test.ts"
@@ -23417,7 +23453,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23611,7 +23647,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23626,7 +23662,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/empty/empty.class.ts",
-              "line": 149,
+              "line": 150,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -23686,7 +23722,6 @@
           "scale",
           "keyboard",
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -23752,9 +23787,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/entity-card/entity-card-remediation.test.ts",
+              "test": "omits the empty property wrapper and keeps narrow layouts inside their allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -23799,7 +23839,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -23835,7 +23875,6 @@
         "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -23972,7 +24011,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24147,7 +24186,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24194,6 +24233,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/entity-dossier/entity-dossier-remediation.test.ts",
           "src/components/retrieval/entity-dossier/entity-dossier.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -24316,7 +24356,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24331,7 +24371,7 @@
           "evidence": [
             {
               "file": "src/components/data/env-list/env-list.class.ts",
-              "line": 244,
+              "line": 258,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -24505,7 +24545,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24695,7 +24735,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -24872,7 +24912,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25047,7 +25087,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25062,7 +25102,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 926,
+              "line": 952,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25100,6 +25140,7 @@
         "tests": [
           "src/components/utility/export-button/export-button-closed-layout.test.ts",
           "src/components/utility/export-button/export-button-collection-boundaries.test.ts",
+          "src/components/utility/export-button/export-button-focus-lifecycle.test.ts",
           "src/components/utility/export-button/export-button-menu-toggling.test.ts",
           "src/components/utility/export-button/export-button-ownership.test.ts",
           "src/components/utility/export-button/export-button-top-layer.test.ts",
@@ -25258,7 +25299,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25463,7 +25504,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25658,7 +25699,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -25673,7 +25714,7 @@
           "evidence": [
             {
               "file": "src/components/data/file-tree/file-tree.class.ts",
-              "line": 805,
+              "line": 807,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25872,7 +25913,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26053,7 +26094,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26266,7 +26307,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26452,7 +26493,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26639,7 +26680,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -26845,7 +26886,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27015,7 +27056,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27118,8 +27159,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "isolates formatted number and byte text from the surrounding direction",
+              "file": "src/components/utility/format/format-remediation.test.ts",
+              "test": "isolates formatted date and relative-time text inside its semantic time element",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -27179,7 +27220,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27226,6 +27267,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-bytes.test.ts",
           "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
@@ -27292,8 +27334,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "isolates formatted number and byte text from the surrounding direction",
+              "file": "src/components/utility/format/format-remediation.test.ts",
+              "test": "isolates formatted date and relative-time text inside its semantic time element",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -27353,7 +27395,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27400,6 +27442,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-bytes.test.ts",
           "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
@@ -27460,8 +27503,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "isolates formatted number and byte text from the surrounding direction",
+              "file": "src/components/utility/format/format-remediation.test.ts",
+              "test": "isolates formatted date and relative-time text inside its semantic time element",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -27521,7 +27564,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27568,6 +27611,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-bytes.test.ts",
           "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
@@ -27634,8 +27678,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "isolates formatted number and byte text from the surrounding direction",
+              "file": "src/components/utility/format/format-remediation.test.ts",
+              "test": "isolates formatted date and relative-time text inside its semantic time element",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -27695,7 +27739,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -27742,6 +27786,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-bytes.test.ts",
           "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
@@ -27895,7 +27940,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -28101,7 +28146,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -28272,7 +28317,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -28462,7 +28507,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -28703,15 +28748,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "source-evidence",
-          "evidence": [
-            {
-              "file": "src/components/retrieval/graph/graph-canvas.test.ts",
-              "test": "skips the settle animation under prefers-reduced-motion (jumps straight to a converged layout)",
-              "kind": "reduced-motion test signal"
-            }
-          ]
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -28778,7 +28818,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -28823,6 +28863,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -28911,7 +28952,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -28963,10 +29003,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -29022,7 +29062,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29056,7 +29096,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -29195,7 +29235,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29210,7 +29250,7 @@
           "evidence": [
             {
               "file": "src/components/data/graph-query-builder/graph-query-builder.class.ts",
-              "line": 981,
+              "line": 983,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -29387,7 +29427,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29547,7 +29587,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -29862,7 +29902,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -29877,7 +29917,7 @@
           "evidence": [
             {
               "file": "src/components/data/heatmap/heatmap-source-view.ts",
-              "line": 139,
+              "line": 145,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30090,7 +30130,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -30262,7 +30302,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -30472,7 +30512,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -30803,7 +30843,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31115,7 +31155,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31245,6 +31285,12 @@
             },
             {
               "file": "src/components/utility/icon/icon.test.ts",
+              "test": "never names the semantic owner with blank text and keeps the empty aria-label opt-out",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/icon/icon.test.ts",
               "test": "resolves and sanitizes bundled geometry without fetching and mutates private copies",
               "target": "first",
               "state": "populated"
@@ -31329,7 +31375,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31565,7 +31611,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31750,7 +31796,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -31940,7 +31986,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32143,7 +32189,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -32317,7 +32363,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -32394,7 +32440,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -32464,10 +32509,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -32534,7 +32579,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32549,7 +32594,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/ingestion-queue/ingestion-queue.class.ts",
-              "line": 816,
+              "line": 814,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -32573,7 +32618,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -32756,7 +32801,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -32959,7 +33004,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33143,7 +33188,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33262,8 +33307,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/json-viewer/json-viewer-source-scale.test.ts",
-              "test": "uses shared keyboard navigation to reach the final JSON source node",
+              "file": "src/components/utility/json-viewer/json-viewer-remediation.test.ts",
+              "test": "moves ArrowRight from a toggle to the copy button under RTL, matching the left-to-right tree",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -33273,8 +33318,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/json-viewer/json-viewer.test.ts",
-              "test": "keeps the tree LTR in RTL: a collapsed chevron still points right, expanded points down",
+              "file": "src/components/utility/json-viewer/json-viewer-remediation.test.ts",
+              "test": "moves ArrowRight from a toggle to the copy button under RTL, matching the left-to-right tree",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -33350,7 +33395,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -33365,7 +33410,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 740,
+              "line": 747,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33532,7 +33577,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33675,8 +33720,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-base/knowledge-base-source.test.ts",
-              "test": "wraps long source status text at a narrow RTL allocation",
+              "file": "src/components/retrieval/knowledge-base/knowledge-base-remediation.test.ts",
+              "test": "fits its allocation and wraps unbroken heading, name and sync-error text",
               "kind": "320px allocation test signal"
             }
           ]
@@ -33724,7 +33769,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33771,6 +33816,7 @@
         "tests": [
           "src/components/retrieval/knowledge-base/knowledge-base-error-slot-lifecycle.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-menu-boundaries.test.ts",
+          "src/components/retrieval/knowledge-base/knowledge-base-remediation.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-source-scale.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base-source.test.ts",
           "src/components/retrieval/knowledge-base/knowledge-base.test.ts"
@@ -33789,8 +33835,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -33838,8 +33882,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-source.test.ts",
-              "test": "keeps focused tab normalization and only queries the newly active provider",
+              "file": "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-remediation.test.ts",
+              "test": "moves roving focus to Ingestion before its queue registers, while updateComplete still waits for the queue",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -33856,16 +33900,21 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-remediation.test.ts",
+              "test": "hides an empty heading and wraps a long unbroken one inside a narrow allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -33910,7 +33959,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -33943,8 +33992,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
-        "No component-local 320px allocation assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -33957,6 +34005,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-registration.test.ts",
+          "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-remediation.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-scale.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-source-scale.test.ts",
           "src/components/retrieval/knowledge-base-admin/knowledge-base-admin-source.test.ts",
@@ -33976,7 +34025,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "visual",
           "peerFailure",
           "forcedColors",
@@ -34054,10 +34102,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -34113,7 +34161,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -34128,7 +34176,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts",
-              "line": 751,
+              "line": 781,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34152,7 +34200,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -34304,7 +34352,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -34319,7 +34367,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 412,
+              "line": 399,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34512,7 +34560,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -34713,7 +34761,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -34918,7 +34966,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -35379,7 +35427,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -35686,7 +35734,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -35960,7 +36008,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -35975,7 +36023,7 @@
           "evidence": [
             {
               "file": "src/components/forms/locale-picker/locale-picker.class.ts",
-              "line": 1064,
+              "line": 1072,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36296,7 +36344,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -36685,7 +36733,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37095,7 +37143,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -37331,7 +37379,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37556,7 +37604,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37769,7 +37817,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -37955,7 +38003,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -38142,7 +38190,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -38157,7 +38205,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1084,
+              "line": 1107,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38459,7 +38507,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -38722,7 +38770,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -38929,7 +38977,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -39153,7 +39201,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -39369,7 +39417,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -39564,7 +39612,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -39759,7 +39807,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -39968,7 +40016,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -40159,7 +40207,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40401,7 +40449,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40584,7 +40632,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -40821,7 +40869,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -41050,7 +41098,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41223,7 +41271,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -41410,7 +41458,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41670,7 +41718,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41685,7 +41733,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1039,
+              "line": 1040,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41876,7 +41924,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -41886,10 +41934,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/navigation-menu-item/navigation-menu-item.class.ts",
+              "line": 595,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -41923,7 +41977,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -41949,7 +42003,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -42025,10 +42078,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -42095,7 +42148,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -42128,7 +42181,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -42165,7 +42218,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -42248,9 +42300,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/node-palette/node-palette-remediation.test.ts",
+              "line": 136,
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -42295,7 +42352,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42330,7 +42387,6 @@
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -42481,7 +42537,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -42585,6 +42641,12 @@
           "evidence": [
             {
               "file": "src/components/overlays/notification-list/notification-list.test.ts",
+              "test": "names the region from a host aria-label, else the localized name for a blank label",
+              "target": "host",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/overlays/notification-list/notification-list.test.ts",
               "test": "renders ordered, de-duplicated rows and owns the supplied timestamps",
               "target": "host",
               "state": "populated"
@@ -42669,7 +42731,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -42866,7 +42928,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -43074,7 +43136,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -43236,7 +43298,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -43449,7 +43511,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -43464,7 +43526,7 @@
           "evidence": [
             {
               "file": "src/components/forms/combobox/combobox.class.ts",
-              "line": 20,
+              "line": 21,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -43681,7 +43743,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -43909,7 +43971,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -44096,7 +44158,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -44327,7 +44389,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -44522,7 +44584,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -44691,7 +44753,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -44891,7 +44953,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -45099,7 +45161,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -45275,7 +45337,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -45443,7 +45505,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -45631,7 +45693,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -45826,7 +45888,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -46180,7 +46242,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -46508,7 +46570,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -46622,7 +46684,7 @@
           "evidence": [
             {
               "file": "src/components/utility/poll-status/poll-status-remediation.test.ts",
-              "line": 5,
+              "line": 7,
               "kind": "rendered RTL test signal"
             }
           ]
@@ -46687,7 +46749,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -46979,7 +47041,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -46994,7 +47056,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1248,
+              "line": 1264,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47212,7 +47274,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -47382,7 +47444,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47567,7 +47629,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47613,6 +47675,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/progress/progress-remediation.test.ts",
           "src/components/overlays/progress/progress.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -47735,7 +47798,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -47781,6 +47844,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/progress/progress-remediation.test.ts",
           "src/components/overlays/progress/progress.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -47919,7 +47983,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48122,7 +48186,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48316,7 +48380,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48382,7 +48446,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -48446,9 +48509,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/provenance-panel/provenance-panel-remediation.test.ts",
+              "test": "shrinks in a narrow flex row and renders the section limit as a quiet note",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -48493,7 +48561,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48527,7 +48595,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -48665,7 +48732,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -48856,7 +48923,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -49063,7 +49130,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -49391,7 +49458,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -49593,7 +49660,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -49788,7 +49855,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -49983,7 +50050,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -50055,7 +50122,6 @@
           "scale",
           "keyboard",
           "rtl",
-          "narrowAllocation",
           "visual",
           "peerFailure",
           "forcedColors",
@@ -50116,9 +50182,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/rag-answer/rag-answer.test.ts",
+              "test": "wraps a long unbroken error inside a narrow answer",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -50163,7 +50234,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50205,7 +50276,6 @@
         "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -50235,7 +50305,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -50296,9 +50365,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard.test.ts",
+              "test": "wraps long unbroken slice names and headings inside a narrow dashboard",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -50343,7 +50417,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50378,7 +50452,6 @@
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -50523,7 +50596,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -50725,7 +50798,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -50906,7 +50979,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51083,7 +51156,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51229,8 +51302,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/utility/format/format.test.ts",
-              "test": "isolates formatted number and byte text from the surrounding direction",
+              "file": "src/components/utility/format/format-remediation.test.ts",
+              "test": "isolates formatted date and relative-time text inside its semantic time element",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -51290,7 +51363,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51337,6 +51410,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/format/format-bytes.test.ts",
           "src/components/utility/format/format-duration.test.ts",
           "src/components/utility/format/format-native-date.test.ts",
           "src/components/utility/format/format-options.property.test.ts",
@@ -51527,7 +51601,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51542,7 +51616,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 355,
+              "line": 356,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51747,7 +51821,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -51762,7 +51836,7 @@
           "evidence": [
             {
               "file": "src/components/layout/reorder-list/reorder-list.class.ts",
-              "line": 355,
+              "line": 356,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -51931,7 +52005,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52090,7 +52164,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52304,7 +52378,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -52493,7 +52567,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52671,7 +52745,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -52739,7 +52813,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -52766,6 +52839,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/retrieval/retrieval-compare/retrieval-compare.test.ts",
+              "test": "gives an overflowing column grid without focusable results its own keyboard stop",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/retrieval/retrieval-compare/retrieval-compare.test.ts",
               "test": "names a result by its rank and title, and describes it with the text and scores",
@@ -52806,9 +52885,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/retrieval-compare/retrieval-compare.test.ts",
+              "test": "gives an overflowing column grid without focusable results its own keyboard stop",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -52853,7 +52937,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -52888,7 +52972,6 @@
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -52917,7 +53000,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "reducedMotion",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -52999,10 +53081,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -53069,7 +53151,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -53084,7 +53166,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-results/retrieval-results.class.ts",
-              "line": 690,
+              "line": 721,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53108,7 +53190,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -53143,7 +53225,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -53218,10 +53299,10 @@
           ]
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -53229,7 +53310,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.test.ts",
-              "line": 1130,
+              "line": 1131,
               "kind": "320px allocation test signal"
             }
           ]
@@ -53277,7 +53358,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53292,7 +53373,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/retrieval-search/retrieval-search.class.ts",
-              "line": 279,
+              "line": 282,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -53316,7 +53397,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -53457,7 +53538,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53642,7 +53723,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -53831,7 +53912,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54024,7 +54105,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -54356,7 +54437,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54525,7 +54606,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -54793,7 +54874,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55058,7 +55139,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -55250,7 +55331,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55467,7 +55548,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55701,7 +55782,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -55716,7 +55797,7 @@
           "evidence": [
             {
               "file": "src/components/data/sequence-strip/sequence-strip.class.ts",
-              "line": 613,
+              "line": 620,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55903,7 +55984,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56074,7 +56155,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56084,10 +56165,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/overlays/skeleton/skeleton.class.ts",
+              "line": 108,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -56113,13 +56200,14 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/skeleton/skeleton-remediation.test.ts",
           "src/components/overlays/skeleton/skeleton.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -56293,7 +56381,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -56498,7 +56586,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56563,7 +56651,6 @@
           "scale",
           "keyboard",
           "rtl",
-          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -56623,10 +56710,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -56677,7 +56764,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56712,7 +56799,7 @@
         "No deterministic scale budget has been measured for this tag.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -56851,7 +56938,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -56866,7 +56953,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 603,
+              "line": 631,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57062,7 +57149,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -57257,7 +57344,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -57446,7 +57533,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -57493,6 +57580,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/overlays/spinner/spinner-remediation.test.ts",
           "src/components/overlays/spinner/spinner.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -57641,7 +57729,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -57822,7 +57910,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58037,7 +58125,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58237,7 +58325,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58435,7 +58523,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58667,7 +58755,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -58863,7 +58951,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59046,7 +59134,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -59231,7 +59319,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59414,7 +59502,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59595,7 +59683,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -59796,7 +59884,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -59981,7 +60069,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -60196,7 +60284,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -60417,7 +60505,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -60674,7 +60762,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -60689,7 +60777,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 638,
+              "line": 640,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60971,7 +61059,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -60986,7 +61074,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 638,
+              "line": 640,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61263,7 +61351,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61278,7 +61366,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 638,
+              "line": 640,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61686,7 +61774,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -61811,6 +61899,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/overlays/badge/tag-remediation.test.ts",
+              "test": "keeps a named dot-only removable tag a group in both directions of the remove toggle",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/overlays/badge/tag.test.ts",
               "test": "is accessible in its own right, not merely via lr-badge",
               "target": "el",
@@ -61912,7 +62006,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -61959,6 +62053,7 @@
           "src/components/overlays/badge/badge-w13-type-tokens.test.ts",
           "src/components/overlays/badge/badge.test.ts",
           "src/components/overlays/badge/tag-part-aliases.test.ts",
+          "src/components/overlays/badge/tag-remediation.test.ts",
           "src/components/overlays/badge/tag.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -62108,7 +62203,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62310,7 +62405,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62501,7 +62596,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -62712,7 +62807,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -62727,7 +62822,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 748,
+              "line": 750,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62892,7 +62987,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63162,7 +63257,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -63177,7 +63272,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/thread-list/thread-list.class.ts",
-              "line": 927,
+              "line": 928,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -63347,7 +63442,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63540,7 +63635,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63775,7 +63870,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -63992,7 +64087,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64166,7 +64261,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64325,8 +64420,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/timeline/timeline-orientation-auto.test.ts",
-              "test": "stacks into a column at 320px without overflowing it",
+              "file": "src/components/data/timeline/timeline-item.test.ts",
+              "test": "constrains the host and wraps long timestamps cleanly inside narrow allocations",
               "kind": "320px allocation test signal"
             }
           ]
@@ -64374,7 +64469,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64389,7 +64484,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1177,
+              "line": 1178,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64544,8 +64639,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/timeline/timeline-orientation-auto.test.ts",
-              "test": "stacks into a column at 320px without overflowing it",
+              "file": "src/components/data/timeline/timeline-item.test.ts",
+              "test": "constrains the host and wraps long timestamps cleanly inside narrow allocations",
               "kind": "320px allocation test signal"
             }
           ]
@@ -64593,7 +64688,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -64608,7 +64703,7 @@
           "evidence": [
             {
               "file": "src/components/data/timeline/timeline.class.ts",
-              "line": 1177,
+              "line": 1178,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64725,8 +64820,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
-              "test": "restarts the rendered progress animation with a vetoed timer countdown",
+              "file": "src/components/overlays/toast/toast-item-remediation.test.ts",
+              "test": "keeps the paused progress ring on the countdown across re-renders and duration changes",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -64796,7 +64891,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -64811,7 +64906,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 529,
+              "line": 549,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -64849,9 +64944,11 @@
           "src/components/overlays/toast/toast-detached-document.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
+          "src/components/overlays/toast/toast-item-remediation.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
           "src/components/overlays/toast/toast-region-first.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
+          "src/components/overlays/toast/toast-remediation.test.ts",
           "src/components/overlays/toast/toast.test.ts",
           "src/components/overlays/toast/toaster-retry.test.ts",
           "src/components/overlays/toast/toaster.test.ts"
@@ -64925,8 +65022,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/overlays/toast/toast-item.test.ts",
-              "test": "restarts the rendered progress animation with a vetoed timer countdown",
+              "file": "src/components/overlays/toast/toast-item-remediation.test.ts",
+              "test": "keeps the paused progress ring on the countdown across re-renders and duration changes",
               "kind": "reduced-motion test signal"
             }
           ]
@@ -64985,7 +65082,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65000,7 +65097,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/toast/toast-item.class.ts",
-              "line": 529,
+              "line": 549,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65038,9 +65135,11 @@
           "src/components/overlays/toast/toast-detached-document.test.ts",
           "src/components/overlays/toast/toast-item-first.test.ts",
           "src/components/overlays/toast/toast-item-focus-return.test.ts",
+          "src/components/overlays/toast/toast-item-remediation.test.ts",
           "src/components/overlays/toast/toast-item.test.ts",
           "src/components/overlays/toast/toast-region-first.test.ts",
           "src/components/overlays/toast/toast-region-inset.test.ts",
+          "src/components/overlays/toast/toast-remediation.test.ts",
           "src/components/overlays/toast/toast.test.ts",
           "src/components/overlays/toast/toaster-retry.test.ts",
           "src/components/overlays/toast/toaster.test.ts"
@@ -65077,6 +65176,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/data/todo-list/todo-list.test.ts",
+              "test": "exposes text titles, marks completed rows with data-done, and paints active edges in forced colors",
+              "target": "el",
+              "state": "open"
+            },
             {
               "file": "src/components/data/todo-list/todo-list.test.ts",
               "test": "renders caller overrides and the empty slot for invalid data",
@@ -65197,7 +65302,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -65387,7 +65492,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65573,7 +65678,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65588,7 +65693,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 638,
+              "line": 642,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65767,7 +65872,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -65978,7 +66083,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -66177,7 +66282,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66354,7 +66459,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66528,7 +66633,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66713,7 +66818,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -66879,7 +66984,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67096,7 +67201,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67280,7 +67385,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67508,7 +67613,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -67523,7 +67628,7 @@
           "evidence": [
             {
               "file": "src/components/overlays/overlay/popover.class.ts",
-              "line": 1248,
+              "line": 1264,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -67740,7 +67845,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -67940,7 +68045,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68124,7 +68229,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68316,7 +68421,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -68564,7 +68669,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -68820,7 +68925,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -69049,7 +69154,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69230,7 +69335,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69402,7 +69507,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69576,7 +69681,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -69794,7 +69899,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -69993,7 +70098,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -70218,7 +70323,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -70409,7 +70514,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -70614,7 +70719,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -70857,7 +70962,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -71037,7 +71142,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -71254,7 +71359,7 @@
             }
           ],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
         },
         "peerFailure": {
@@ -71474,7 +71579,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -71666,7 +71771,7 @@
           "axes": [],
           "evidence": [],
           "reviewer": "maintainer",
-          "reviewedAt": "2026-12-03",
+          "reviewedAt": "2026-12-08",
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
@@ -71681,7 +71786,7 @@
           "evidence": [
             {
               "file": "src/components/media/zoomable-frame/zoomable-frame.class.ts",
-              "line": 501,
+              "line": 502,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

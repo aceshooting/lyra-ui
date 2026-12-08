@@ -22,12 +22,14 @@ Stacking toast/notification region. Mirrors `<wa-toast>`/`<wa-toast-item>` under
 ### `lr-toast`
 
 A placement-specific region. The imperative helper maintains one region for each
-`ownerDocument` + `placement` pair; manually authored regions remain independent.
+`ownerDocument`, active native-modal context and `placement`; manually authored regions remain
+independent.
 
 **Properties:**
 
 - `placement: LyraToastPlacement = 'top-end'` (reflected) — one of `'top-start'|'top-center'|'top-end'|
-'bottom-start'|'bottom-center'|'bottom-end'`. Every placement resolves inside one logical usable
+'bottom-start'|'bottom-center'|'bottom-end'`; an unrecognized value anchors like `'top-end'`, and
+  `toast()` files it under the `'top-end'` region. Every placement resolves inside one logical usable
   rectangle whose four edges are the greater of `--lr-space-l` and the matching safe-area token.
   Start/end follow direction, center placements use that rectangle's midpoint even when the inline
   safe-area insets are asymmetric, and an oversized stack is capped to its usable inline size.
@@ -82,14 +84,15 @@ element, so scope either token to one region with a placement selector, for exam
 `lr-toast[placement^='bottom'] { --lr-toast-inset-block: var(--lr-space-m); }`.
 The mapped `--gap` and `--width` names are compatibility aliases for those two Lyra-prefixed
 properties; an explicitly set Lyra-prefixed property continues to take precedence.
-Every `<lr-toast-item>` property below is also documented on the region, because custom properties
-inherit into the items slotted inside it: one declaration on `<lr-toast>` retunes the whole stack.
+Custom properties inherit into the items slotted inside the region, so every `<lr-toast-item>`
+custom property below can be set once on `<lr-toast>` to retune the whole stack; the region's own
+reference repeats only the most common ones.
 
 **Optional peer deps:** none.
 
 ### `lr-toast-item`
 
-The dismiss control is a composed `<lr-icon-button>`, so it is themed through the shared tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`.
+The dismiss control is a native `<button part="close-button">` styled with the shared icon-button recipe, so it is themed through the shared tokens `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border`, `--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color` and `--lr-icon-button-radius`.
 
 A single notification.
 

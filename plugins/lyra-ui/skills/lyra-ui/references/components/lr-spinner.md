@@ -34,9 +34,9 @@ descendants are excluded from that name. A `visibility:hidden|collapse` wrapper 
 text while a descendant that restores `visibility:visible` remains part of the name.
 These rules and live mutation tracking cross nested forwarding slots, including assigned-node
 replacement; no wrapper re-render is required.
-`'none'` (the default) applies the native `hidden` state to the label wrapper, removing it from both
-rendering and the accessibility tree; the progressbar then uses `aria-label` or the localized
-"Loading…" fallback.
+`'none'` (the default), like any value other than `'after'`, applies the native `hidden` state to
+the label wrapper, removing it from both rendering and the accessibility tree; the progressbar then
+uses `aria-label` or the localized "Loading…" fallback.
 
 **CSS parts:** `base` and `spinner` are aliases on the same indeterminate `role="progressbar"`
 outer wrapper (no `aria-valuenow` and no live-region semantics);
@@ -45,6 +45,8 @@ outer wrapper (no `aria-valuenow` and no live-region semantics);
 **Themeable custom properties:** `--lr-spinner-size` (default `var(--lr-size-1-25rem)` — both
 dimensions), `--lr-spinner-track-width` (default `var(--lr-border-width-medium)` — ring thickness),
 `--lr-spinner-duration` (default `var(--lr-transition-ambient)` — the duration _and_ easing of one
-full rotation; the animation is dropped entirely under `prefers-reduced-motion: reduce`). The ring
-colors come from `--lr-color-brand`/`-brand-quiet`. Upstream aliases are `--track-width`,
+full rotation; the animation is dropped entirely under `prefers-reduced-motion: reduce`),
+`--lr-spinner-track-color` and `--lr-spinner-indicator-color` (the ring colors, falling back to the
+upstream `--track-color`/`--indicator-color` aliases, then `--lr-color-brand-quiet`/`--lr-color-brand`;
+forced colors repaint them as `GrayText`/`Highlight`). Upstream aliases are `--track-width`,
 `--track-color`, `--indicator-color`, and `--speed`.

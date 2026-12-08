@@ -73,8 +73,8 @@ consumer explicitly sets this token; it falls back to `--lr-empty-heading-font-s
 `--lr-empty-heading-font-weight` (every density; unset, semibold at the default density and
 `var(--lr-font-weight-normal)` at the compact density), `--lr-empty-heading-color` (default
 `var(--lr-color-text)`) and `--lr-empty-description-color` (default `var(--lr-color-text-quiet)`),
-all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-xs/-s/-l`,
-`--lr-color-text-quiet/-border/-text`).
+all applied at every `size` so a quieter empty state needs no `::part()` rule, plus shared tokens (`--lr-space-2xs/-xs/-s/-l`,
+`--lr-color-text-quiet/-text`).
 
 **Optional peer deps:** none.
 
