@@ -1,3 +1,4 @@
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { opaqueId } from '../../../internal/opaque-id.js';
 
 /** The supported MCP Apps wire revision, independently implemented from its public specification. */
@@ -41,8 +42,7 @@ export type McpAppResponseOptions = { frameGeneration: number; requestToken: str
 );
 
 export function mcpRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown> : null;
+  return isSafeNonArrayObject(value) ? value : null;
 }
 
 /** Bound wire values before normalization; undefined optional object fields are omitted by JSON. */
@@ -58,19 +58,24 @@ export function boundedMcpValue(value: unknown): boolean {
     if (typeof item === 'string') characters += item.length;
     else if (typeof item === 'number') { if (!Number.isFinite(item)) return false; }
     else if (item !== null && typeof item === 'object') {
-      if (seen.has(item) || (Array.isArray(item) && item.length > 10_000)) return false;
-      seen.add(item);
-      const prototype: unknown = Object.getPrototypeOf(item);
-      if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null) return false;
-      const entries = Object.entries(Object.getOwnPropertyDescriptors(item));
-      if (entries.length + count + pending.length > 10_000 ||
-        (Array.isArray(item) && entries.length !== item.length + 1)) return false;
-      for (const [key, descriptor] of entries) {
-        if (Array.isArray(item) && key === 'length') continue;
-        if (!('value' in descriptor)) return false;
-        characters += key.length;
-        if (descriptor.value === undefined && !Array.isArray(item)) continue;
-        pending.push({ value: descriptor.value, depth: current.depth + 1 });
+      try {
+        const isArray = Array.isArray(item);
+        if (seen.has(item) || (isArray && item.length > 10_000)) return false;
+        seen.add(item);
+        const prototype: unknown = Object.getPrototypeOf(item);
+        if (!isArray && prototype !== null && Object.getPrototypeOf(prototype) !== null) return false;
+        const entries = Object.entries(Object.getOwnPropertyDescriptors(item));
+        if (entries.length + count + pending.length > 10_000 ||
+          (isArray && entries.length !== item.length + 1)) return false;
+        for (const [key, descriptor] of entries) {
+          if (isArray && key === 'length') continue;
+          if (!('value' in descriptor)) return false;
+          characters += key.length;
+          if (descriptor.value === undefined && !isArray) continue;
+          pending.push({ value: descriptor.value, depth: current.depth + 1 });
+        }
+      } catch {
+        return false;
       }
     } else if (item !== null && typeof item !== 'boolean') return false;
     if (characters > 1_048_576) return false;
@@ -193,7 +198,8 @@ export class McpAppSession {
     if (this.pending.has(id)) { this.clearRequest(id, true); this.error(id, -32600, 'Duplicate request id'); return; }
     if (method === 'ping') { this.send({ id, result: {} }); return; }
     if (method === 'ui/request-display-mode') {
-      if (!['inline', 'fullscreen', 'pip'].includes(String(params?.['mode']))) {
+      const mode = params?.['mode'];
+      if (typeof mode !== 'string' || !['inline', 'fullscreen', 'pip'].includes(mode)) {
         this.error(id, -32602, 'Invalid display mode');
       } else this.send({ id, result: { mode: 'inline' } });
       return;
@@ -215,8 +221,12 @@ export class McpAppSession {
       (requestParams['content'] === undefined || (!!this.capabilities.updateModelContext?.text && textContent(requestParams['content']))) &&
       (requestParams['structuredContent'] === undefined || (!!this.capabilities.updateModelContext?.structuredContent && mcpRecord(requestParams['structuredContent']) !== null));
     if (method === 'ui/open-link') {
-      try { valid &&= ['https:', 'http:', 'mailto:'].includes(new URL(String(requestParams['url'])).protocol); }
-      catch { valid = false; }
+      const url = requestParams['url'];
+      if (typeof url !== 'string') valid = false;
+      else {
+        try { valid &&= ['https:', 'http:', 'mailto:'].includes(new URL(url).protocol); }
+        catch { valid = false; }
+      }
     }
     if (!valid) { this.error(id, -32602, 'Invalid request parameters'); return; }
     if (this.pending.size >= MAX_PENDING) { this.error(id, -32000, 'Too many pending requests'); return; }
@@ -271,10 +281,15 @@ export class McpAppSession {
     return true;
   }
 
+  private isClosing(): boolean {
+    return this.phase === 'closing';
+  }
+
   teardownResource(): Promise<boolean> {
     if (this.phase !== 'ready') return Promise.resolve(false);
     this.phase = 'closing';
     for (const id of this.pending.keys()) this.clearRequest(id, true);
+    if (!this.isClosing()) return Promise.resolve(false);
     return new Promise(resolve => {
       const id = `teardown:${opaqueId()}`;
       const timer = setTimeout(() => this.close(false), 1_000);
@@ -325,7 +340,7 @@ document.body.style.margin = '0';
           if (typeof data.html === 'string') app.srcdoc = data.html;
           else app.src = data.src;
           document.body.append(app);
-        } else if (data.type === 'mcp-apps' && app) app.contentWindow.postMessage(data.message, '*');
+        } else if (data.type === 'mcp-apps' && app) app.contentWindow?.postMessage(data.message, '*');
       };
       port.start();
     } else if (!stopped && app && event.source === app.contentWindow && event.origin === 'null' && event.data?.jsonrpc === '2.0') {

@@ -1,5 +1,6 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement, type LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -20,7 +21,7 @@ import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { overallSemanticLabel } from '../semantic-owner.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { AgentRunActivateDetail } from '../run-events.js';
-import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { RovingListController } from '../../../internal/roving-list-controller.js';
@@ -38,6 +39,9 @@ const MAX_RENDERED_METRICS = 100;
 
 export interface AgentEvaluationDashboardRun { readonly id: string; readonly label: string; readonly status: AgentStatusValue; readonly metrics?: Readonly<Record<string, number>>; }
 export interface LyraAgentEvalDashboardEventMap { 'lr-metric-change-request': CustomEvent<{ metricId: string }>; 'lr-run-activate': CustomEvent<LyraEventDetailSnapshot<AgentRunActivateDetail<AgentEvaluationDashboardRun>>>; }
+
+const metricId = (metric: AgentEvaluationMetric): unknown => metric.id;
+const runId = (run: AgentEvaluationDashboardRun): unknown => run.id;
 
 /** A run's own finite value for `metricId`; inherited names such as `constructor` never match. */
 function ownMetricValue(run: AgentEvaluationDashboardRun, metricId: string): number | undefined {
@@ -159,23 +163,21 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   /** Maximum history entries rendered into both the run list and trend chart. Clamped to 1–500. The
    *  first N runs in input order are kept, so pass newest-first history to chart the most recent runs. */
   @property({ converter: blankNumberConverter(100), attribute: 'max-rendered-runs' }) maxRenderedRuns = 100;
-  private metricsFor?: unknown;
-  private metricsCache: AgentEvaluationMetric[] = [];
-  private runsFor?: unknown;
-  private runsCache: AgentEvaluationDashboardRun[] = [];
   private get normalizedMetrics(): AgentEvaluationMetric[] {
-    if (this.metricsFor !== this.metrics) {
-      this.metricsFor = this.metrics;
-      this.metricsCache = firstByIdentity(Array.isArray(this.metrics) ? this.metrics : [], (metric) => metric.id);
-    }
-    return this.metricsCache;
+    return firstByIdentityMemo(Array.isArray(this.metrics) ? this.metrics : [], metricId);
   }
   private get normalizedRuns(): AgentEvaluationDashboardRun[] {
-    if (this.runsFor !== this.runs) {
-      this.runsFor = this.runs;
-      this.runsCache = firstByIdentity(Array.isArray(this.runs) ? this.runs : [], (run) => run.id);
+    return firstByIdentityMemo(Array.isArray(this.runs) ? this.runs : [], runId);
+  }
+  private readonly localizeBound = this.localize.bind(this);
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (!this.withoutChart && this.activeMetric && this.normalizedRuns.length > 0) {
+      ensureLazyChildren(this, 'agent-eval-dashboard');
     }
-    return this.runsCache;
   }
   private slicedFor?: { source: AgentEvaluationDashboardRun[]; limit: number; runs: AgentEvaluationDashboardRun[] };
   /** Chart labels/datasets, rebuilt only when the rendered runs or the active metric change. */
@@ -197,7 +199,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     return (this.metricId ? metrics.find((metric) => metric.id === this.metricId) : undefined) ?? metrics[0];
   }
   private statusLabel(status: AgentStatusValue): string {
-    return agentStatusLabel(status) ?? agentStatusText(this.localize.bind(this), agentStatusKind(status));
+    return agentStatusLabel(status) ?? agentStatusText(this.localizeBound, agentStatusKind(status));
   }
   private formatMetric(metric: AgentEvaluationMetric, value = metric.value): string {
     // An unmeasured value is no data, never a measured zero.
@@ -214,7 +216,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
           maximumFractionDigits: 1,
         }).format(safe);
       case 'milliseconds':
-        return formatShortDuration(this.localize.bind(this), this.effectiveLocale, safe);
+        return formatShortDuration(this.localizeBound, this.effectiveLocale, safe);
       case 'currency': {
         try {
           return getNumberFormat(this.effectiveLocale, {
@@ -242,7 +244,8 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
     return html`<section part="runs" aria-label=${this.localize('evaluationDashboardRunsLabel')} @keydown=${this.runFocus.onKeyDown}><div part="runs-heading" role=${runsLevel ? 'heading' : nothing} aria-level=${runsLevel || nothing}>${this.localize('evaluationDashboardRunsLabel')}</div>${repeat(runs, (run) => run.id, (run) => {
       const kind = agentStatusKind(run.status);
       const message = agentStatusMessage(run.status);
-      return html`<button part="run" type="button" @click=${() => this.emit('lr-run-activate', { runId: run.id, run })}><span part="run-label">${run.label}</span><span part="run-meta"><lr-badge part="run-status" variant=${agentStatusVariant(run.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusLabel(run.status)}</lr-badge>${message !== undefined ? html`<span part="run-status-message">${message}</span>` : nothing}${active && ownMetricValue(run, active.id) !== undefined ? html`<span>${this.formatMetric(active, ownMetricValue(run, active.id))}</span>` : nothing}</span></button>`;
+      const metricValue = active ? ownMetricValue(run, active.id) : undefined;
+      return html`<button part="run" type="button" @click=${() => this.emit('lr-run-activate', { runId: run.id, run })}><span part="run-label">${run.label}</span><span part="run-meta"><lr-badge part="run-status" variant=${agentStatusVariant(run.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusLabel(run.status)}</lr-badge>${message !== undefined ? html`<span part="run-status-message">${message}</span>` : nothing}${active && metricValue !== undefined ? html`<span>${this.formatMetric(active, metricValue)}</span>` : nothing}</span></button>`;
     })}</section>`;
   }
   override render(): TemplateResult {

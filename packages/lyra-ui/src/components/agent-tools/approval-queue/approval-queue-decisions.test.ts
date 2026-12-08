@@ -1,4 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-approval-queue.js';
 import type { LyraApprovalQueue, ToolApprovalRequest } from './approval-queue.class.js';
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
@@ -69,4 +71,62 @@ it('rejects selection through a retired row before the host update renders', asy
   queue.shadowRoot!.querySelector<HTMLButtonElement>('[part="request"]')!.click();
   expect(selections).to.equal(0);
   expect(queue.selectedInvocationId).to.equal(null);
+});
+
+it('handles an unrecognized runtime status consistently as disabled, neutral, and non-pending', async () => {
+  const queue = await fixture<LyraApprovalQueue>(html`<lr-approval-queue
+    .requests=${[{ id: 'odd', toolName: 'run_cmd', args: {}, status: 'expired' as 'pending' }]}
+  ></lr-approval-queue>`);
+  const row = queue.shadowRoot!.querySelector<HTMLButtonElement>('[part="request"]')!;
+  const badge = row.querySelector<HTMLElement & { variant: string }>('lr-badge')!;
+  expect(row.disabled).to.equal(true);
+  expect(badge.variant).to.equal('neutral');
+  expect(badge.textContent?.trim()).to.equal('Unknown');
+  expect(queue.shadowRoot!.querySelector('[part="count"]')!.textContent).to.equal('0 pending approvals');
+  let selections = 0;
+  queue.addEventListener('lr-approval-select', () => { selections++; });
+  row.click();
+  expect(selections).to.equal(0);
+});
+
+it('moves focus to the adjacent row at the removed index instead of jumping to row zero', async () => {
+  const calls: ToolApprovalRequest[] = [
+    { id: 'c0', toolName: 't0', args: {} },
+    { id: 'c1', toolName: 't1', args: {} },
+    { id: 'c2', toolName: 't2', args: {} },
+    { id: 'c3', toolName: 't3', args: {} },
+  ];
+  const queue = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${calls}></lr-approval-queue>`);
+  const row = (id: string) => queue.shadowRoot!.querySelector<HTMLButtonElement>(`[data-request-id="${id}"]`)!;
+  await focusByKeyboard(row('c2'));
+  queue.requests = [calls[0]!, calls[1]!, calls[3]!];
+  await queue.updateComplete;
+  expect(queue.shadowRoot!.activeElement === row('c3')).to.equal(true);
+
+  queue.requests = [calls[0]!, calls[1]!];
+  await queue.updateComplete;
+  expect(queue.shadowRoot!.activeElement === row('c1')).to.equal(true);
+});
+
+it('retargets arrival announcements to the adopted document and clears cached dialogArgs on disconnect', async () => {
+  const queue = await fixture<LyraApprovalQueue>(html`<lr-approval-queue
+    selected-invocation-id="c1" open
+    .requests=${[{ id: 'c1', toolName: 't1', args: { k: 1 } }]}
+  ></lr-approval-queue>`);
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const owner = frame.contentDocument!;
+  try {
+    owner.body.append(owner.adoptNode(queue));
+    await queue.updateComplete;
+    queue.requests = [
+      { id: 'c1', toolName: 't1', args: { k: 1 } },
+      { id: 'c2', toolName: 't2', args: { k: 2 } },
+    ];
+    await queue.updateComplete;
+    expect(sinkTexts('polite', owner)).to.deep.equal(['2 pending approvals']);
+    expect(sinkTexts()).to.deep.equal([]);
+  } finally {
+    document.adoptNode(queue);
+    queue.remove();
+  }
 });

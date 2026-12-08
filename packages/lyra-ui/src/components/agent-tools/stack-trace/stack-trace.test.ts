@@ -850,3 +850,11 @@ describe('lr-stack-trace style-src CSP', () => {
     expect(base.style.getPropertyValue('--lr-stack-trace-max-height')).to.equal('4rem');
   });
 });
+
+it('keeps the copy button at xs font size and wraps long frame function names', async () => {
+  const el = await fixture<LyraStackTrace>(html`<lr-stack-trace .trace=${trace}></lr-stack-trace>`);
+  const copy = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+  const fn = el.shadowRoot!.querySelector<HTMLElement>('[part="frame-function"]')!;
+  expect(parseFloat(getComputedStyle(copy).fontSize)).to.be.lessThan(parseFloat(getComputedStyle(el).fontSize));
+  expect(getComputedStyle(fn).overflowWrap).to.equal('anywhere');
+});

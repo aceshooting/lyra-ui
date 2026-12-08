@@ -75,10 +75,10 @@ before server rendering.
   fires before a header activation changes `expanded`, never for programmatic writes.
   `preventDefault()` keeps the block as is and no `lr-toggle` fires; a listener may instead resolve
   it by assigning `expanded` itself, which also suppresses the built-in commit
-- `lr-toggle` (`detail: ToolCallBlockToggleDetail = { expanded: boolean; callId: string }`) —
+- `lr-toggle` (`detail: ToolCallBlockToggleDetail = { expanded: boolean; callId: string; invocationId: string }`) —
   after a header activation changes `expanded`; never for programmatic writes. Not cancelable
 - `lr-render-error` (`detail: ToolCallBlockRenderErrorDetail = { toolName: string; error: unknown;
-  callId: string }`) — the composed result view's `lr-render-error`, contained and re-emitted from
+  callId: string; invocationId: string }`) — the composed result view's `lr-render-error`, contained and re-emitted from
   the host with `callId` added. The result view fires it whenever no registered renderer matches
   (not only when one fails), so an expanded block with an unregistered tool name emits it on each
   expand and on each `result`/`args` identity change while expanded. A collapsed block renders no
@@ -114,7 +114,7 @@ set), `duration` (only while finite), `body` (the disclosed region), `args`, `ar
   on error, warning when denied)
 - `--lr-tool-call-block-error-color` (default `var(--lr-color-danger)`) — error section text
 
-The running glyph spins and the pending glyph pulses at `--lr-transition-ambient`; both stop under
+The running glyph spins at `--lr-duration-ambient` and the pending glyph pulses at `--lr-transition-ambient`; both stop under
 `prefers-reduced-motion: reduce`.
 
 **Optional peer deps:** none.

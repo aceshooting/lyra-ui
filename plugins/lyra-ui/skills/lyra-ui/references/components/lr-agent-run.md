@@ -61,8 +61,8 @@ value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: Ba
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s
   `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf.
   A formatter that throws, or returns `null`/`undefined`, falls back to the default
-- `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned labels for
-  _application-defined_ `AgentStatusKind` values; the nine built-in kinds stay localized by Lyra
+- `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned label
+  overrides keyed by `AgentStatusKind` (including built-in and application-defined kinds)
 - `statusVariants: Readonly<Record<string, BadgeVariant>> = {}` (attribute: false) — clone-owned
   badge variants for application-defined kinds; unknown kinds default to `neutral`
 
@@ -88,8 +88,8 @@ assigned array or record has no effect; create and reassign a new value after ch
 
 **Events:** `lr-run-cancel` (`detail: { runId }`, extending `CancelEventDetail` = `{ reason?: string }` from
 `@aceshooting/lyra-ui/ai`; `reason` is `undefined` from the built-in button), `lr-run-retry`
-(`detail: RetryEventDetail` = `{ attempt: number; messageId?: string }`, same module — `attempt` is
-this component's own retry counter, reset when `run.id` changes). A visible action belongs to
+(`detail: AgentRunRetryDetail` = `{ runId: string; attempt: number; messageId?: string }`, extending
+`RetryEventDetail` — `attempt` is this component's own retry counter, reset when `run.id` changes). A visible action belongs to
 the run that rendered it. Replacing the run before the click handler runs discards that action.
 
 **Slots:** `header` and `summary` replace the corresponding built-in chrome; `tasks`, `tools`,

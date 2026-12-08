@@ -104,6 +104,14 @@ describe('prompt preview resource bounds', () => {
     expect(previewTexts(el)).to.deep.equal(['Hello reader {{missing}}', '{{a}}', '{{b}}']);
   });
 
+  it('preserves independent cyclic placeholders within the same message without cache cross-contamination', async () => {
+    const el = await studio(['{{a}} {{b}}'], [
+      { name: 'a', value: '{{b}}' },
+      { name: 'b', value: '{{a}}' },
+    ]);
+    expect(previewTexts(el)).to.deep.equal(['{{a}} {{b}}']);
+  });
+
   it('keeps raw state, run/save payloads and editing usable after a preview limit', async () => {
     const variables = chain(65);
     const el = await studio(['{{v0}}'], variables);

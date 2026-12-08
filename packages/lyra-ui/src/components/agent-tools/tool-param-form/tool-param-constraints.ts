@@ -26,7 +26,7 @@ function computeChoices(property: ToolParamFormProperty): readonly ToolParamChoi
       .map((option) => Object.freeze({ value: option.const, label: option.title })));
   }
   if (Array.isArray(values)) return Object.freeze(values.slice(0, MAX_CHOICES).map((value, index) => Object.freeze({
-    value, label: property.type === 'string' ? property.enumNames?.[index] ?? value : value,
+    value, label: property.type === 'string' && Array.isArray(property.enumNames) ? property.enumNames[index] ?? value : value,
   })));
   return undefined;
 }
@@ -61,7 +61,7 @@ function computeValidConstraints(property: ToolParamFormProperty): boolean {
     if (property[min] !== undefined && property[max] !== undefined && property[min]! > property[max]!) return false;
   }
   if (property.format !== undefined && !FORMATS.has(property.format)) return false;
-  if (['minLength', 'maxLength', 'format', 'oneOf', 'enumNames'].some((key) => own(property, key)) && property.type !== 'string') return false;
+  if (['minLength', 'maxLength', 'format', 'enum', 'oneOf', 'enumNames'].some((key) => own(property, key)) && property.type !== 'string') return false;
   if (['minimum', 'maximum'].some((key) => own(property, key)) && property.type !== 'number' && property.type !== 'integer') return false;
   if (['minItems', 'maxItems', 'items'].some((key) => own(property, key)) && property.type !== 'array') return false;
   if (property.oneOf !== undefined && (!validTitledChoices(property.oneOf) || property.enum !== undefined)) return false;
@@ -97,7 +97,7 @@ function validFormat(value: string, format: ToolParamStringFormat): boolean {
   }
   const match = /^(\d{4}-\d{2}-\d{2})[Tt](\d{2}):(\d{2}):(\d{2})(?:\.\d+)?([Zz]|[+-](\d{2}):(\d{2}))$/.exec(value);
   return !!match && isValidIsoDate(match[1]!) && Number(match[2]) <= 23 && Number(match[3]) <= 59
-    && Number(match[4]) <= 59 && (match[8] === undefined || (Number(match[7]) <= 23 && Number(match[8]) <= 59));
+    && Number(match[4]) <= 59 && (match[6] === undefined || (Number(match[6]) <= 23 && Number(match[7]) <= 59));
 }
 
 export function toolParamConstraintFailure(property: ToolParamFormProperty, value: unknown): ToolParamConstraintFailure | undefined {

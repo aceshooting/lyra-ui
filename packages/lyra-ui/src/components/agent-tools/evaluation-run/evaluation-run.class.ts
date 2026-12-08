@@ -138,6 +138,7 @@ type CountKind = (typeof RUNNING_ERROR_KINDS)[number];
  *  announcements still derive from every example in `examples`, not just the rendered subset --
  *  only the example row DOM is capped. */
 const MAX_RENDERED_EXAMPLES = 500;
+const EMPTY_CITATIONS: readonly Citation[] = Object.freeze([]);
 
 const expandedContentLoaders = {
   markdown: () => import('../../lr-markdown.js'),
@@ -153,7 +154,7 @@ function exampleBranches(example: EvalExampleResult): readonly ExpandedContentBr
     example.output?.format === 'code' ? 'code' : 'markdown',
   ]);
   if (example.grounding) branches.add('grounding');
-  if (example.toolTrace?.length) branches.add('toolTrace');
+  if (Array.isArray(example.toolTrace) && example.toolTrace.length > 0) branches.add('toolTrace');
   return [...branches];
 }
 
@@ -339,7 +340,10 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         this.observedBranches.delete(branch);
         this.failedBranches = new Set([...this.failedBranches, branch]);
         if (this.isConnected && this.expandedExamples().some((example) => exampleBranches(example).includes(branch))) {
-          this.liveRegion?.announce(this.localize('evaluationRunDetailsLoadError'), { force: true });
+          if (this.liveRegion) {
+            this.liveRegion.mode = 'assertive';
+            this.liveRegion.announce(this.localize('evaluationRunDetailsLoadError'), { force: true });
+          }
         }
       },
     );
@@ -386,32 +390,28 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     this.isMounting = false;
     if (changed.has('examples')) this.diffAndAnnounce(wasMounting);
     const truncated = this.normalizedExamples.length > MAX_RENDERED_EXAMPLES;
-    if (!wasMounting && truncated && !this.previouslyTruncated) {
-      this.liveRegion?.announce(this.limitText(), { force: true });
+    if (!wasMounting && truncated && !this.previouslyTruncated && this.liveRegion) {
+      this.liveRegion.mode = 'polite';
+      this.liveRegion.announce(this.limitText(), { force: true });
     }
     this.previouslyTruncated = truncated;
   }
 
   private previouslyTruncated = false;
 
-  private limitText(): string {
+  private limitText(number: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)): string {
     return this.localize('evaluationRunExampleLimit', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_EXAMPLES),
+      count: number.format(MAX_RENDERED_EXAMPLES),
     });
   }
 
-  private statusCounts(): Partial<Record<AgentStatusKind, number>> {
-    const counts: Partial<Record<AgentStatusKind, number>> = {};
-    for (const example of this.normalizedExamples) {
-      const kind = agentStatusKind(example.status);
-      counts[kind] = (counts[kind] ?? 0) + 1;
-    }
-    return counts;
-  }
-
-  private exampleLabel(example: EvalExampleResult, index: number): string {
+  private exampleLabel(
+    example: EvalExampleResult,
+    index: number,
+    number: Intl.NumberFormat = getNumberFormat(this.effectiveLocale),
+  ): string {
     return example.label || this.localize('evaluationRunExampleLabel', undefined, {
-      index: getNumberFormat(this.effectiveLocale).format(index + 1),
+      index: number.format(index + 1),
     });
   }
 
@@ -423,6 +423,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   private diffAndAnnounce(firstSight: boolean): void {
     const region = this.liveRegion;
+    const number = getNumberFormat(this.effectiveLocale);
     const nextStatusById = new Map<string, AgentStatusKind>();
     this.normalizedExamples.forEach((example, index) => {
       const kind = agentStatusKind(example.status);
@@ -430,7 +431,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
       if (firstSight || !region) return;
       const previous = this.previousStatusById.get(example.id);
       if (previous === undefined || previous === kind) return;
-      const label = this.exampleLabel(example, index);
+      const label = this.exampleLabel(example, index, number);
       // Flush discrete lifecycle transitions immediately.
       switch (kind) {
         case 'running':
@@ -503,6 +504,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   private onExampleToggle(id: string, event: CustomEvent<LyraDetailsEventMap['lr-toggle']['detail']>): void {
     event.stopPropagation();
+    if (event.target !== event.currentTarget) return;
     const { expanded } = event.detail;
     if (expanded && !this.expandedIds.has(id) && this.failedBranches.size > 0) {
       const example = this.normalizedExamples.find((candidate) => candidate.id === id);
@@ -535,10 +537,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
 
   private decisionDispatching = false;
   private onToolApprovalDecide(exampleId: string, event: CustomEvent<LyraToolTimelineEventMap['lr-tool-approval-decide-request']['detail']>): void {
-    if (this.decisionDispatching) return;
+    event.stopPropagation();
+    if (this.decisionDispatching) {
+      event.preventDefault();
+      return;
+    }
     this.decisionDispatching = true;
     try {
-      event.stopPropagation();
       const correlatedEvent = this.emitExampleToolApprovalDecideRequest({ exampleId, ...event.detail });
       if (correlatedEvent.defaultPrevented) event.preventDefault();
     } finally {
@@ -603,7 +608,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         <lr-grounding-summary
           part="grounding-summary"
           .assessment=${grounding}
-          .citations=${example.citations ?? []}
+          .citations=${example.citations ?? EMPTY_CITATIONS}
           @lr-citation-open=${(e: CustomEvent<LyraGroundingSummaryEventMap['lr-citation-open']['detail']>) =>
             this.onCitationOpen(example.id, e)}
           @lr-citation-select=${(e: CustomEvent<LyraGroundingSummaryEventMap['lr-citation-select']['detail']>) =>
@@ -638,7 +643,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     `;
   }
 
-  private renderExample(example: EvalExampleResult, index: number): TemplateResult {
+  private renderExample(example: EvalExampleResult, index: number, number: Intl.NumberFormat): TemplateResult {
     const kind = agentStatusKind(example.status);
     const message = agentStatusMessage(example.status);
     const expanded = this.expandedIds.has(example.id);
@@ -654,7 +659,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         @lr-toggle=${(e: LyraDetailsEventMap['lr-toggle']) => this.onExampleToggle(example.id, e)}
       >
         <span slot="summary" part="example-summary">
-          <span part="example-label">${this.exampleLabel(example, index)}</span>
+          <span part="example-label">${this.exampleLabel(example, index, number)}</span>
           <lr-badge part="example-status" variant=${agentStatusVariant(example.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusText(example.status)}</lr-badge>
           ${message !== undefined ? html`<span part="example-status-message">${message}</span>` : nothing}
         </span>
@@ -672,7 +677,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
                 ${this.renderContent(example.output, 'output')}
               </section>
               ${example.grounding ? this.renderGrounding(example, example.grounding) : nothing}
-              ${example.toolTrace && example.toolTrace.length > 0 ? this.renderToolTrace(example, example.toolTrace) : nothing}
+              ${Array.isArray(example.toolTrace) && example.toolTrace.length > 0 ? this.renderToolTrace(example, example.toolTrace) : nothing}
             `
           : nothing}
       </lr-details>
@@ -685,8 +690,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
       ? finiteCount(this.total, examples.length)
       : examples.length;
     const resolvedTotal = Math.max(configuredTotal, examples.length);
-    const counts = this.statusCounts();
-    const completed = examples.filter((example) => isAgentStatusTerminal(example.status)).length;
+    const counts: Partial<Record<AgentStatusKind, number>> = {};
+    let completed = 0;
+    for (const example of examples) {
+      const kind = agentStatusKind(example.status);
+      counts[kind] = (counts[kind] ?? 0) + 1;
+      if (isAgentStatusTerminal(example.status)) completed += 1;
+    }
     const visibleLabel = this.label ?? this.localize('evaluationRunLabel');
     const headerLabel = overallSemanticLabel(this, visibleLabel);
     const number = getNumberFormat(this.effectiveLocale);
@@ -732,10 +742,10 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
           : html`<div part="examples">${repeat(
               examples.slice(0, MAX_RENDERED_EXAMPLES),
               (example) => example.id,
-              (example, index) => this.renderExample(example, index),
+              (example, index) => this.renderExample(example, index, number),
             )}</div>`}
         ${truncated
-          ? html`<p part="limit" role="note">${this.limitText()}</p>`
+          ? html`<p part="limit" role="note">${this.limitText(number)}</p>`
           : nothing}
       </div>
       <lr-live-region part="live-region" mode="polite"></lr-live-region>

@@ -372,4 +372,15 @@ describe('lr-policy-summary', () => {
       expect(getComputedStyle(countOf(el, 'needs-review')).color).to.equal(needsReview);
     });
   });
+
+  it('upgrades lazy detail disclosures added after an initial detail-less render', async () => {
+    const el = await fixture<LyraPolicySummary>(html`<lr-policy-summary .decisions=${[decisions[0]!]}></lr-policy-summary>`);
+    expect(el.shadowRoot!.querySelector('[part="detail"]') === null).to.equal(true);
+    el.decisions = [decisions[1]!];
+    await el.updateComplete;
+    const detail = el.shadowRoot!.querySelector('[part="detail"]') as HTMLElement & { open?: boolean };
+    expect(detail).to.exist;
+    expect(customElements.get('lr-details')).to.exist;
+    expect(detail.open).to.equal(false);
+  });
 });

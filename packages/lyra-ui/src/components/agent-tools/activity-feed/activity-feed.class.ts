@@ -34,7 +34,9 @@ import {
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import { callerFormattedText } from '../../../internal/caller-format.js';
+import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
+import { isDateObject } from '../../../internal/dom-guards.js';
+import { resolveDateSource } from '../../../internal/locale-date.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_activityFeedCompletedSteps, LYRA_DEFAULT_activityFeedInputLimit, LYRA_DEFAULT_activityFeedLabel } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -526,8 +528,15 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
       applyComposedFocusRepair(pending, () => this.headerElement);
     };
     const list = this.virtualListEl;
-    if (list) void list.updateComplete.then(settle);
-    else settle();
+    if (list) {
+      const ready = list.updateComplete
+        ?? (loadLazyChildren('activity-feed', this.renderRoot) ?? Promise.resolve()).then(
+          () => this.virtualListEl?.updateComplete,
+        );
+      void ready.then(settle);
+    } else {
+      settle();
+    }
   }
 
   private scrollToLatest(): void {
@@ -552,7 +561,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
         ) {
           return;
         }
-        if (!list || !this.isVirtualized || !this.shouldFollowLiveTail) {
+        if (!list || typeof list.scrollToIndex !== 'function' || !this.isVirtualized || !this.shouldFollowLiveTail) {
           this.anchoringVirtualTail = false;
           return;
         }
@@ -666,13 +675,13 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   }
 
   private onBodyScroll = (): void => {
-    if (this.isVirtualized || this.mode !== 'live') return;
+    if (!this.expanded || this.isVirtualized || this.mode !== 'live') return;
     this.setFollowFromUser(this.tail.atTail);
   };
 
   private onVirtualListRangeChanged = (e: CustomEvent<LyraVirtualListRange>): void => {
     e.stopPropagation();
-    if (this.mode !== 'live') return;
+    if (!this.expanded || this.mode !== 'live') return;
     if (this.anchoringVirtualTail) return;
     const entries = this.normalizedEntries;
     const atBottom = entries.length > 0 && e.detail.end >= entries.length - 1;
@@ -684,9 +693,8 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
   };
 
   private normalizedTimestamp(value: Date | string | undefined): Date | undefined {
-    if (value === undefined) return undefined;
-    const date = value instanceof Date ? value : new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : date;
+    if (typeof value !== 'string' && !isDateObject(value)) return undefined;
+    return resolveDateSource(value);
   }
 
   private readonly renderEntry = (item: unknown): TemplateResult => this.entryTemplate(item as ActivityEntry, false);
@@ -700,7 +708,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
         <span part="entry-icon" aria-hidden="true"
           >${entry.icon ? entry.icon : html`<span part=${dotPart} data-variant=${variant}></span>`}</span
         >
-        <span part="entry-text" data-lr-virtual-list-link>${this.renderText ? this.renderText(entry) : entry.text}</span>
+        <span part="entry-text" data-lr-virtual-list-link>${callerFormatted(this.renderText, [entry], () => entry.text)}</span>
         ${this.withTimestamps && ts
           ? html`<time part="entry-timestamp" datetime=${ts.toISOString()}>${callerFormattedText(this.formatTimestamp, [ts], () => formatTimeOfDay(ts, this.effectiveLocale))}</time>`
           : nothing}
@@ -732,10 +740,11 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const listAriaLabel = this.hasAttribute('aria-label') ? this.getAttribute('aria-label') ?? '' : fallbackLabel;
     const headerAriaLabel = `${label} ${headerText}`.trim() ? nothing : fallbackLabel;
     const virtualized = entries.length > this.effectiveVirtualizeAt;
+    const inputLimit = this.inputLimitMessage();
 
     return html`
       <div part="base">
-        ${this.inputLimitMessage() ? html`<p part="limit">${this.inputLimitMessage()}</p>` : nothing}
+        ${inputLimit ? html`<p part="limit">${inputLimit}</p>` : nothing}
         <button
           part="header"
           type="button"

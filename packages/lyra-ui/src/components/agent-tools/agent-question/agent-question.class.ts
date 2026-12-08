@@ -144,7 +144,7 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   get status(): AgentQuestionStatus { return this._status; }
   set status(value: AgentQuestionStatus) {
     this.statusAssignedInCommit = true;
-    this.setStatus(QUESTION_STATUS.normalize(value));
+    this.setStatus(QUESTION_STATUS.normalizeReflected(this, 'status', value));
   }
   private _status: AgentQuestionStatus = 'pending';
   private statusAssignedInCommit = false;
@@ -167,7 +167,13 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('requestId') && this.hasUpdated) {
-      this.setDraft(this.valueAssignedInCommit ? (this.assignedValue as ToolParamFormValue) : Object.freeze({}));
+      if (this.valueAssignedInCommit) {
+        this.setDraft(this.assignedValue as ToolParamFormValue);
+      } else {
+        const empty: ToolParamFormValue = Object.freeze({});
+        this.assignedValue = empty;
+        this.setDraft(empty);
+      }
       if (!this.statusAssignedInCommit) this.setStatus('pending');
     }
     this.valueAssignedInCommit = false;
@@ -193,18 +199,35 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     super.connectedCallback();
     this.isMounting = !this.hasUpdated;
   }
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.childRegistration = undefined;
+    this.restoreActionFocus = false;
+    this.submittedFocusAnchor = null;
+  }
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const registration = loadLazyChildren(AGENT_QUESTION_CHILDREN, this.renderRoot);
     if (registration) {
       this.childRegistration = registration;
       void registration.then((loaded) => {
+        if (!this.isConnected || this.childRegistration !== registration) return;
         if (loaded === !this.formLoadFailed) return;
         this.formLoadFailed = !loaded;
-        if (!loaded) this.announcements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
+        if (!loaded && this.schema !== EMPTY_SCHEMA && this.supportedSchema) {
+          this.announcements.announceAssertive(this.localize('agentQuestionFormLoadFailed'));
+        }
       });
-    } else if (this.formLoadFailed && customElements.get(tag('tool-param-form'))) {
-      this.formLoadFailed = false;
+    } else if (this.formLoadFailed) {
+      const form = this.renderRoot.querySelector(tag('tool-param-form'));
+      const ownerRegistry = this.ownerDocument.defaultView?.customElements;
+      if (form?.matches(':defined') || ownerRegistry?.get(tag('tool-param-form'))) {
+        this.formLoadFailed = false;
+      }
     }
     if (this.restoreActionFocus) {
       restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLButtonElement>('button[part="action"]:enabled'));

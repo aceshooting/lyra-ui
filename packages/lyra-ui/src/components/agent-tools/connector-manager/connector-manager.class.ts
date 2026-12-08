@@ -10,7 +10,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraFrame } from '../../../internal/variants.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -182,6 +182,12 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
     this.actedConnectorId = null;
     this.pendingAnnouncement = '';
     this.hostAnnouncements = [];
+    this.focusedRowId = null;
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.sink.adopted();
   }
 
   private rowPart(connectorId: string, part: 'status' | 'action'): HTMLElement | null {
@@ -202,7 +208,8 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
     const current = this.normalizedConnectors.find((item) => item.id === acted);
     if (!current) this.actedConnectorId = null;
     else if (previous?.status !== current.status || previous.error !== current.error) {
-      this.pendingAnnouncement = current.status === 'error' && current.error ? current.error : this.localize(STATUS_LABEL_KEY[current.status]);
+      const errorText = current.status === 'error' ? normalizeLabel(current.error) : undefined;
+      this.pendingAnnouncement = errorText ?? this.localize(STATUS_LABEL_KEY[current.status]);
       if (current.status !== 'connecting') this.actedConnectorId = null;
     }
   }
@@ -217,31 +224,42 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
       if (before.status === current.status && before.error === current.error) continue;
       const lost = current.status === 'error' || (before.status === 'connected' && current.status === 'disconnected');
       if (!lost) continue;
+      const errorText = current.status === 'error' ? normalizeLabel(current.error) : undefined;
       this.hostAnnouncements.push(this.localize('connectorManagerStatusChanged', undefined, {
         name: current.name,
-        status: current.status === 'error' && current.error ? current.error : this.localize(STATUS_LABEL_KEY[current.status]),
+        status: errorText ?? this.localize(STATUS_LABEL_KEY[current.status]),
       }));
     }
   }
 
+  private limitText(): string {
+    return this.normalizedConnectors.length > MAX_RENDERED_CONNECTORS
+      ? this.localize('connectorManagerLimit', undefined, {
+          count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_CONNECTORS),
+        })
+      : '';
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const limit = this.limitText();
+    this.sink.transition('limit', limit ? 'limited' : 'complete', limit, 'polite');
     for (const text of this.hostAnnouncements.splice(0)) this.sink.announcePolite(text);
     const id = this.focusedRowId;
     this.focusedRowId = null;
     if (id !== null) {
       const status = this.rowPart(id, 'status');
-      const active = shadowFocusTarget(this);
       const action = this.rowPart(id, 'action') as (HTMLElement & { disabled: boolean; updateComplete?: Promise<unknown> }) | null;
-      if (!active || active === status) {
+      if (mayRestoreHostFocus(this, status)) {
         const target = action && !action.disabled ? action : status;
         // A just-created `<lr-button>` renders its native control on its own first update, and focus
         // cannot land before that control exists.
         const moveFocus = (): void => {
-          const current = shadowFocusTarget(this);
-          if (this.isConnected && (!current || current === status)) target?.focus();
+          if (this.isConnected && target?.isConnected && !this.disabled && mayRestoreHostFocus(this, status)) {
+            target.focus();
+          }
         };
-        if (target === action && action?.updateComplete) void action.updateComplete.then(moveFocus);
+        if (target === action && action?.updateComplete) void action.updateComplete.then(moveFocus).catch(() => undefined);
         else moveFocus();
       }
     }
@@ -313,6 +331,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
 
   override render(): TemplateResult {
     const connectors = this.normalizedConnectors;
+    const limit = this.limitText();
     const visibleLabel = this.label == null ? this.localize('connectorManagerLabel') : this.label;
     const hostLabel = hostAriaLabel(this);
     // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
@@ -325,10 +344,8 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
           : html`<div part="list" role="list">
               ${repeat(connectors.slice(0, MAX_RENDERED_CONNECTORS), (connector) => connector.id, (connector) => this.renderConnector(connector))}
             </div>`}
-        ${connectors.length > MAX_RENDERED_CONNECTORS
-          ? html`<p part="limit">${this.localize('connectorManagerLimit', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_CONNECTORS),
-            })}</p>`
+        ${limit
+          ? html`<p part="limit" role="note">${limit}</p>`
           : nothing}
       </fieldset>
     `;

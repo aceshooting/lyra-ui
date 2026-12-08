@@ -174,3 +174,9 @@ it('keeps focus on the review when readonly removes a decision button', async ()
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
 });
+
+it('omits the visible heading for a blank label while keeping [part="base"] named', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review label="   " .files=${files}></lr-change-review>`);
+  expect(el.shadowRoot!.querySelector('[part="heading"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Review changes');
+});

@@ -186002,6 +186002,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-overlay-shadow-modal",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-shadow-xl)"
+          },
+          {
             "name": "--lr-overlay-surface",
             "deprecated": null,
             "hasDefault": false

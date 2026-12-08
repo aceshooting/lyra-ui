@@ -35,6 +35,21 @@ it('distinguishes tiny shares and nearly full budgets', async () => {
   el.used = 996;
   await el.updateComplete;
   expect(percent()).to.contain('99.6%');
+  el.limit = 1001;
+  await el.updateComplete;
+  expect(percent()).to.contain('99.5%');
+  expect(percent()).to.not.match(/\d{6,}/);
+  el.used = 99999;
+  el.limit = 100000;
+  await el.updateComplete;
+  expect(percent()).to.contain('99.999%');
+});
+
+it('ignores a non-string runtime unit without throwing', async () => {
+  const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="5" limit="10"></lr-budget-meter>`);
+  el.unit = 42 as unknown as string;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="value"]')!.textContent).to.equal('5 of 10');
 });
 
 it('exposes a quota as a named meter', async () => {

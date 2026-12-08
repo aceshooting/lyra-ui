@@ -67,7 +67,7 @@ current order; the listener may persist `detail.messages` and assign it back whe
 move request is accepted, the general `lr-change-request` follows by design, so a single handler can
 validate every edit including reorders; only its acceptance updates the arrays and emits `lr-change`. Plus `focus` and
 `blur` (no detail), re-dispatched
-from the host — bubbling and composed — whenever a message textarea or a variable input gains or
+from the host — bubbling and composed — whenever a message role selector, a message textarea, or a variable input gains or
 loses focus. They exist because the native `focus`/`blur` events neither bubble nor cross the shadow
 boundary, so without the re-dispatch an
 `editor.addEventListener('focus', …)` would never fire at all. They are re-dispatches of real

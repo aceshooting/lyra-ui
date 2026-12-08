@@ -1,4 +1,5 @@
 import { iconActionStyles } from '../../../internal/icon-action.styles.js';
+import { focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dialogChrome, dialogOpenHost, dialogBackdrop } from '../../../internal/modal-surface.styles.js';
 import { toolStatusKeyframes } from '../tool-status.styles.js';
@@ -12,15 +13,6 @@ export const styles = css`
        rationale as lr-dialog's --lr-dialog-overlay-color and lr-widget's
        --lr-widget-overlay-color. */
     --_lr-tool-result-dialog-overlay-color: var(--lr-color-overlay);
-    /* Inset applied to the panel while [maximized] -- overridable like lr-widget's
-       --lr-widget-fullscreen-inset, e.g. to leave a persistent app rail visible. */
-    --_lr-tool-result-dialog-maximized-inset: max(
-        var(--lr-space-l),
-        var(--lr-safe-area-top)
-      )
-      max(var(--lr-space-l), var(--lr-safe-area-inline-end))
-      max(var(--lr-space-l), var(--lr-safe-area-bottom))
-      max(var(--lr-space-l), var(--lr-safe-area-inline-start));
     --_lr-tool-result-dialog-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
     --_lr-tool-result-dialog-pending-color: var(--lr-color-text-quiet);
     --_lr-tool-result-dialog-pending-bg: transparent;
@@ -53,12 +45,19 @@ export const styles = css`
     transition: inline-size var(--lr-transition-base),
       block-size var(--lr-transition-base);
   }
+  /* Layered logical defaults let the physical shorthand hook replace all four sides while
+     preserving RTL safe-area inset mapping. */
+  @layer tool-result-dialog-inset {
+    :host([maximized]) [part="panel"] {
+      inset-block: max(var(--lr-space-l), var(--lr-safe-area-top))
+        max(var(--lr-space-l), var(--lr-safe-area-bottom));
+      inset-inline: max(var(--lr-space-l), var(--lr-safe-area-inline-start))
+        max(var(--lr-space-l), var(--lr-safe-area-inline-end));
+    }
+  }
   :host([maximized]) [part="panel"] {
     position: fixed;
-    inset: var(
-      --lr-tool-result-dialog-maximized-inset,
-      var(--_lr-tool-result-dialog-maximized-inset)
-    );
+    inset: var(--lr-tool-result-dialog-maximized-inset, revert-layer);
     inline-size: auto;
     max-block-size: none;
   }
@@ -187,6 +186,7 @@ export const styles = css`
   [part="duration"] {
     max-inline-size: 100%;
     font-size: var(--lr-font-size-xs);
+    font-variant-numeric: tabular-nums;
     color: var(--lr-color-text-quiet);
     white-space: nowrap;
   }
@@ -208,6 +208,12 @@ export const styles = css`
     min-block-size: 0;
     padding: var(--lr-space-l);
     overflow: auto;
+  }
+  /* The body receives tabindex="0" while overflowing so keyboard users can scroll it.
+     no-hover-state: the body is a scroll container, not a pointer control -- a pointer user scrolls
+     it directly without needing a hover highlight on the whole content area. */
+  [part="body"]:focus-visible {
+    ${focusRingInset}
   }
   [part="footer"] {
     display: flex;

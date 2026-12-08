@@ -1,10 +1,11 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { html, nothing, type ComplexAttributeConverter, type PropertyValues, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { finiteRange } from '../../../internal/numbers.js';
+import { lengthOrNumberConverter } from '../../../internal/converters.js';
+import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeFrameSrc } from '../../../internal/safe-url.js';
@@ -105,14 +106,8 @@ interface ResolvedMcpAppResource {
   src?: string;
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function resolveResource(resource: McpAppResource | null | undefined): ResolvedMcpAppResource | null {
-  const value = record(resource);
+  const value = mcpRecord(resource);
   if (!value || typeof value['uri'] !== 'string') return null;
   const uri = value['uri'].trim();
   if (!uri) return null;
@@ -146,7 +141,9 @@ function sameAppDocument(a: ResolvedMcpAppResource | null, b: ResolvedMcpAppReso
 const CSP_HOST = /^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])$/i;
 
 function cspSources(values: readonly string[] | undefined): string[] {
-  return (values ?? []).flatMap((value) => {
+  if (!Array.isArray(values)) return [];
+  return values.flatMap((value) => {
+    if (typeof value !== 'string') return [];
     try {
       const url = new URL(value);
       return (url.protocol === 'https:' || url.protocol === 'http:') && CSP_HOST.test(url.hostname)
@@ -194,16 +191,6 @@ function absoluteLinkHref(value: unknown): string | null {
     return null;
   }
 }
-
-/** Parses `height`/`max-height`: a numeric attribute stays the number it always was, and anything
- *  else is kept as a CSS length string for `resolveCssLength()`. */
-const heightAttributeConverter: ComplexAttributeConverter<number | string | null> = {
-  fromAttribute(value: string | null): number | string | null {
-    if (value === null) return null;
-    const numeric = Number(value);
-    return Number.isFinite(numeric) ? numeric : value.trim();
-  },
-};
 
 function permissionPolicy(permissions: McpAppPermissions | undefined): string {
   const enabled = [
@@ -282,11 +269,11 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   /** Initial frame height: a number of pixels, or a CSS length in `px`, `rem`, `em`, `vw` or `vh`
    *  (resolved when set). Clamped to at least 120px and at most `max-height`; an unresolvable value
    *  uses the 320px default. */
-  @property({ converter: heightAttributeConverter }) height: number | string = 320;
+  @property({ converter: lengthOrNumberConverter }) height: number | string = 320;
   /** Upper bound for `height` and for the frame's own resize requests: a number of pixels, or a CSS
    *  length in `px`, `rem`, `em`, `vw` or `vh` (resolved when set). Clamped to 120px-10000px; an
    *  unresolvable value uses the 800px default. */
-  @property({ attribute: 'max-height', converter: heightAttributeConverter }) maxHeight: number | string = 800;
+  @property({ attribute: 'max-height', converter: lengthOrNumberConverter }) maxHeight: number | string = 800;
   /** Purpose-specific iframe title used ahead of the resource title and localized fallback. */
   @property() label = '';
   /** Programmatic iframe title when no authored host `aria-label` attribute is present. An empty
@@ -451,7 +438,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
         request: detail => this.emit('lr-mcp-request', detail),
         initialized: () => this.emit('lr-mcp-initialized', { uri: resource.uri, frameGeneration }),
         resize: requested => {
-          const height = finiteRange(requested, this.heightPx(), 120, this.maxHeightPx());
+          const height = finiteRange(requested, finiteNumber(this.heightPx(), 320), 120, this.maxHeightPx());
           this.frameHeight = height;
           this.emit('lr-mcp-resize', { height });
         },
@@ -484,7 +471,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   }
 
   private handleMessage(data: unknown): void {
-    const message = record(data);
+    const message = mcpRecord(data);
     if (typeof this.frameNonce !== 'string' || message?.['nonce'] !== this.frameNonce) return;
     if (message?.['channel'] !== 'lyra-mcp-app' || message['version'] !== 1 || typeof message['type'] !== 'string') return;
     if (this.protocol === 'mcp-apps') {
@@ -494,8 +481,9 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
     }
     switch (message['type']) {
       case 'resize': {
-        const requested = typeof message['height'] === 'number' ? message['height'] : this.heightPx();
-        const height = finiteRange(requested, this.heightPx(), 120, this.maxHeightPx());
+        const fallback = finiteNumber(this.heightPx(), 320);
+        const requested = typeof message['height'] === 'number' ? message['height'] : fallback;
+        const height = finiteRange(requested, fallback, 120, this.maxHeightPx());
         this.frameHeight = height;
         this.emit('lr-mcp-resize', { height });
         break;
@@ -589,7 +577,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   /** Resolves a prior `lr-mcp-tool-call`. The required frame generation binds the asynchronous
    * reply to the frame that requested it; stale, uncorrelated, and ambiguous replies fail closed. */
   postToolResult(requestId: string, options: McpAppToolResultOptions): void {
-    const value = record(options);
+    const value = mcpRecord(options);
     if (typeof requestId !== 'string' || !requestId.trim() || !value) return;
     const frameGeneration = value['frameGeneration'];
     if (

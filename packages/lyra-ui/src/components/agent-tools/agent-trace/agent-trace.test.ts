@@ -4,6 +4,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-agent-trace.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import type { LyraAgentTrace } from '../../lr-agent-trace.js';
 import type { LyraSpan } from '../trace-tree/span.js';
 import type { LyraTraceTree } from '../trace-tree/trace-tree.class.js';
@@ -798,5 +799,22 @@ it('sizes by its content in a shrink-to-fit context rather than a fixed containm
   const el = wrapper.querySelector('lr-agent-trace') as LyraAgentTrace;
   await el.updateComplete;
   expect(getComputedStyle(el).containerType).to.equal('normal');
+});
+
+it('paints the active handoff entry with a forced-colors outline and hides handoffs when agent kind is hidden', async () => {
+  const el = await fixture<LyraAgentTrace>(html`<lr-agent-trace .spans=${SPANS} active-span-id="root"></lr-agent-trace>`);
+  try {
+    await setForcedColors('active');
+    const active = el.shadowRoot!.querySelector<HTMLElement>('[part="handoff"][data-active]')!;
+    expect(getComputedStyle(active).outlineStyle).to.equal('solid');
+  } finally {
+    await setForcedColors('none');
+  }
+  el.hiddenKinds = ['tool'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="handoff"]').length).to.equal(2);
+  el.hiddenKinds = ['agent'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="handoffs"]') === null).to.equal(true);
 });
 

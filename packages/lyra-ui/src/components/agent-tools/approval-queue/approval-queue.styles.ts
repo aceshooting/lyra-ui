@@ -143,7 +143,7 @@ export const styles = css`
 
   @container ${compactContainerQuery} {
     [part='request'] {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   ${forcedColorsPart('[part="request"][aria-current="true"]')}

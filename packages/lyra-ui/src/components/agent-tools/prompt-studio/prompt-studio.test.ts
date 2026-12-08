@@ -1211,3 +1211,66 @@ it('repairs focus inside the studio when the focused run action becomes disabled
   expect(active !== null).to.equal(true);
   expect(active === run).to.equal(false);
 });
+
+it('restores the soft wrap default when the wrap attribute is removed', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio wrap="hard" .messages=${messages}></lr-prompt-studio>`);
+  expect(el.wrap).to.equal('hard');
+  el.removeAttribute('wrap');
+  await el.updateComplete;
+  expect(el.wrap).to.equal('soft');
+  expect(el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="message-content"]')!.getAttribute('wrap')).to.equal('soft');
+});
+
+it('guards stale save, run, version, and reorder actions and preserves messages identity on variable edits', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio
+    reorderable
+    .messages=${reorderMessages}
+    .variables=${[{ name: 'audience', value: 'team' }]}
+    .versions=${versions}
+  ></lr-prompt-studio>`);
+  let events = 0;
+  for (const name of ['lr-save', 'lr-run', 'lr-version-select']) el.addEventListener(name, () => { events += 1; });
+  const save = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="save"]')!;
+  const run = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="run"]')!;
+  const version = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="version"]')!;
+  el.disabled = true;
+  save.click();
+  run.click();
+  version.click();
+  el.disabled = false;
+  el.running = true;
+  run.click();
+  el.running = false;
+  el.versions = [{ id: 'v2', label: 'Staging', messages }];
+  version.click();
+  expect(events).to.equal(0);
+
+  await el.updateComplete;
+  let reordered = 0;
+  el.addEventListener('lr-message-reorder-request', () => { el.reorderable = false; }, { once: true });
+  el.addEventListener('lr-change', () => { reordered += 1; }, { once: true });
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-message-id="system"] [part="move-message-down"]')!.click();
+  expect(reordered).to.equal(0);
+  expect(el.messages.map((message) => message.id)).to.deep.equal(['system', 'user', 'assistant']);
+
+  const messagesBefore = el.messages;
+  const variableValue = el.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="variable"] input')[1]!;
+  variableValue.value = 'engineers';
+  variableValue.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.messages).to.equal(messagesBefore);
+  expect(el.variables[0]!.value).to.equal('engineers');
+  expect(el.shadowRoot!.querySelector('[part="remove-message"] svg')).to.exist;
+});
+
+it('announces the large-workspace transition once without re-announcing on further row growth', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio></lr-prompt-studio>`);
+  const makeMessages = (count: number): PromptStudioMessage[] =>
+    Array.from({ length: count }, (_, index) => ({ id: `m-${index}`, role: 'user', content: '' }));
+  el.messages = makeMessages(501);
+  await el.updateComplete;
+  await waitUntil(() => sinkTexts().some((text) => text.includes('501')));
+  el.messages = makeMessages(502);
+  await el.updateComplete;
+  expect(sinkTexts().some((text) => text.includes('502'))).to.equal(false);
+});

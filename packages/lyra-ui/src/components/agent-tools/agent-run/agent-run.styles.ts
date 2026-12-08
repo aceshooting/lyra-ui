@@ -53,6 +53,7 @@ export const styles = css`
     align-items: center;
     gap: var(--lr-space-xs);
     min-inline-size: 0;
+    max-inline-size: 100%;
   }
   [part="status-message"] {
     overflow: hidden;
@@ -150,9 +151,12 @@ export const styles = css`
   }
   [part="actions"] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
     flex: 0 0 auto;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     margin-inline-start: auto;
   }
   [part="actions"][hidden] {

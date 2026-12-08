@@ -938,4 +938,27 @@ describe('lr-commit-card remediation (evals batch)', () => {
       expect(getComputedStyle(node).unicodeBidi).to.equal('isolate');
     }
   });
+
+  it('suppresses lr-copy-error when an lr-error listener retargets the hash', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.reject(new DOMException('denied', 'NotAllowedError')) },
+    });
+    try {
+      const el = await fixture<LyraCommitCard>(html`<lr-commit-card hash="1111111"></lr-commit-card>`);
+      const events: string[] = [];
+      el.addEventListener('lr-error', () => {
+        events.push('lr-error');
+        el.hash = '2222222';
+      });
+      el.addEventListener('lr-copy-error', () => events.push('lr-copy-error'));
+      (el.shadowRoot!.querySelector('[part="copy-button"]') as HTMLButtonElement).click();
+      await settleClipboard(el);
+      expect(events).to.deep.equal(['lr-error']);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
 });

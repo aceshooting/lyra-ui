@@ -70,7 +70,7 @@ directly on one chip; either public value remains authoritative in every status.
 referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-brand`/`-brand-quiet`, `--lr-color-success`/`-success-quiet`,
 `--lr-color-danger`/`-danger-quiet`, `--lr-color-warning`/`-warning-quiet`, `--lr-color-text`,
-`--lr-space-xs/-s/-m`, `--lr-radius`, `--lr-shadow`, `--lr-focus-ring-*`,
+`--lr-space-xs/-s/-m`, `--lr-radius-pill`, `--lr-shadow-m`, `--lr-focus-ring-*`,
 `--lr-transition-fast`.
 
 > Retheming a group of chips from outside `<lr-tool-call-chip>` (e.g. per-tool or per-status
@@ -78,7 +78,7 @@ referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 > when changing a shared semantic palette input for the entire subtree.
 
 The anchored detail tooltip is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -100,7 +100,6 @@ ancestor to change every unset chip beneath it.
   duration-ms="820"
   call-id="call_123"
 >
-  <pre slot="status-icon" style="display:none"></pre>
   <code>{"query": "lyra ui components"}</code>
 </lr-tool-call-chip>
 <script type="module">
@@ -454,7 +453,7 @@ panel clears a notch or home indicator; overridable e.g. to leave a persistent a
 `--lr-tool-result-dialog-spin` (default `var(--lr-duration-ambient) linear`, i.e. `1.8s linear`,
 and effectively stopped under reduced motion because that duration collapses to `0.001ms`), plus shared
 tokens `--lr-color-surface/-border/-text-quiet/-brand/-brand-quiet/-success/-success-quiet/
--danger/-danger-quiet/-warning/-warning-quiet`, `--lr-space-*`, `--lr-radius`, `--lr-shadow`,
+-danger/-danger-quiet/-warning/-warning-quiet`, `--lr-space-*`, `--lr-radius`, `--lr-shadow-xl`,
 `--lr-icon-button-size`, `--lr-focus-ring-*`, `--lr-transition-base`.
 
 **Optional peer deps:** none.
@@ -1196,7 +1195,8 @@ shared composed-tree focus traversal used by the other modal families.
 
 **Known gotchas:**
 
-- `lr-deny-request` has no detail payload: its `event.detail` is `null`, not `undefined`.
+- `lr-deny-request` carries `{ waitUntil }` (and `lr-approve-request` carries `{ args, waitUntil }`),
+  allowing listeners to register an async settlement promise during dispatch.
 - a consumer turning `readonly` on while an edit is already in progress automatically exits edit mode
   and discards the draft, so an unreachable "Cancel" affordance is never left stranded on screen.
 - reconnecting the element while still `open` (e.g. a drag-and-drop reparent that keeps the same
@@ -1249,8 +1249,8 @@ Renders one form control per top-level property of a JSON Schema object, for ad 
 approval-editing UIs (e.g. "the agent wants to call `create_event(title, attendees, allDay)` — let the
 user tweak the arguments before running it"). First-party invention (no Web Awesome equivalent).
 With no host name, the `base` part is the accessible `role="group"`; a native external `<label for>`
-can name the form-associated host. A non-empty host `aria-label` remains on the host as the sole
-aggregate semantic owner, so `base` omits its duplicate role/name. The individual generated fields
+can name the form-associated host. A non-empty host `aria-label` is forwarded onto the `base`
+`role="group"` so the fieldset group carries the author's name. The individual generated fields
 keep their own purpose-specific names in every case.
 
 Choosing Boolean Unset keeps an explicit `undefined` value when a schema default exists; deleting
@@ -1379,12 +1379,12 @@ current value snapshot, every property with defaults resolved, not just the fiel
 `detail: { valid: boolean; errors: Readonly<Record<string, string>> }` — deduplicated on
 effective native validity, including consumer custom errors and own/fieldset validation barring;
 fired once up front at connect time and after every effective change; serialization-only failures
-publish their root message as `errors.base` and `formError`), and no-detail `focus`/`blur` events for
-generated native text/number inputs. The composed
-`<lr-select>` controls already bubble their own focus/blur bridges through the host.
-Nested control events (`input`, `change`, `lr-change`, the selects' `lr-show`/`lr-after-show`/
-`lr-hide`/`lr-after-hide`, and option mutation) are contained at the form boundary; consumers receive
-the single form-level `lr-input` contract.
+publish their root message as `errors.base` and `formError`), `lr-change` (same deeply frozen
+`detail: { value: ToolParamFormValue }` on committed field changes), native `input`/`change`
+re-dispatches, and no-detail `focus`/`blur` events for generated text inputs. The composed
+`<lr-select>` and `<lr-number-input>` controls already bubble their own focus/blur bridges through the host.
+Nested control events (`lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide`, and option mutation) are
+contained at the form boundary; consumers receive the form-level `lr-input`/`lr-change` contract.
 `lr-invalid` (no detail) is the bubbling/composed, cancelable alias emitted when the complete
 parameter form fails a native validity check; preventing it also prevents the native `invalid`
 event's default validation UI.
@@ -1410,22 +1410,23 @@ validate JSON Schema property presence. A blank field title falls back to its pr
 
 **CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
 `error`, `unsupported`, `empty`.
-`control` is the native `<input>` for a `'string'` (non-enum) or `'number'`/`'integer'` field — one
-shared part name across both the text and number inputs, and deliberately _not_ present on the
-`'boolean'`/enum (`<lr-select>`), or unsupported-type fallback branches, which are
-composed components with their own part surfaces rather than raw natives. It is purely an additive
-external theming hook: the internal `.control` class the stylesheet targets is unchanged.
+`control` is the native `<input>` for a `'string'` (non-enum) field or the composed `<lr-number-input>`
+for a `'number'`/`'integer'` field — one shared part name across both text and number inputs, and
+deliberately _not_ present on the `'boolean'`/enum (`<lr-select>`), or unsupported-type fallback
+branches, which are composed components with their own part surfaces rather than raw natives. It is
+purely an additive external theming hook: the internal `.control` class the stylesheet targets is unchanged.
 
 **Themeable custom properties:** `--lr-tool-param-form-invalid-border-color` (default
-`var(--lr-color-danger)`) — border color of an invalid generated native text or number input.
+`var(--lr-color-danger)`) — border color of an invalid generated native text input (number fields
+inherit `--lr-input-*` / `--lr-color-danger` through `<lr-number-input>`).
 This component-scoped indirection retints invalid borders without changing error text, required
 markers, or other danger-coloured surfaces. Shared tokens remain available for the rest of the
 form: `--lr-space-l/-xs/-s`, `--lr-color-border`, `--lr-radius`, `--lr-color-surface`,
 `--lr-color-danger`, `--lr-color-text-quiet`, `--lr-focus-ring-width/-color/-offset`,
 `--lr-opacity-disabled`.
 
-**Optional peer deps:** none — internally renders `<lr-select>` and `<lr-option>`, both bundled
-dependencies of this package imported directly, not optional peers.
+**Optional peer deps:** none — internally renders `<lr-select>`, `<lr-option>`, and `<lr-number-input>`,
+all bundled dependencies of this package imported directly, not optional peers.
 
 ```html
 <lr-tool-param-form></lr-tool-param-form>
@@ -1450,8 +1451,8 @@ This component owns no Submit/Cancel/Approve chrome — a consumer composes it i
 (e.g. `<lr-tool-approval-dialog>`) and reads `.value`/`.errors`/`checkValidity()` (or calls
 `reportValidity()` right before acting). Fields render in `Object.keys(schema.properties)` order
 (insertion order). A `'string'` property with a non-empty `enum` renders as a `<lr-select>` of
-`<lr-option>`s; a plain `'string'` renders a text `<input>`; `'number'`/`'integer'` render a numeric
-`<input type="number">` (`step="1"` for integer, `step="any"` for number); `'boolean'` renders a
+`<lr-option>`s; a plain `'string'` renders a text `<input>`; `'number'`/`'integer'` render a localized
+`<lr-number-input>` (`step="1"` for integer, `step="any"` for number); `'boolean'` renders a
 tri-state `<lr-select>` with localized Unset/True/False choices. This preserves the semantic
 difference between an absent optional property and an explicit `false`. Enum and boolean
 descriptions/errors flow through `<lr-select>`'s `.hint`/`.errorText` control chrome. The outer
@@ -1479,7 +1480,7 @@ a JSON object, falls back to `{}` for malformed/non-object state, and does not e
 
 **Known gotchas:**
 
-- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'` renders an inline
+- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'`/`'array'` renders an inline
   "Unsupported field type" message exposed as `[part="unsupported"]` and fails closed with custom
   validity instead of throwing or being silently dropped.
 - inline per-field errors only render once a field has been visited (`focusout`) at least once, or
@@ -1570,12 +1571,12 @@ whenever the slot has no assigned content), `body`.
 than the regular `--lr-space-xs`. The two gap knobs mean the dense tier tightens interior spacing,
 not only the padding box — a dense card no longer keeps full-size gaps inside a shrunken frame.
 `--lr-result-card-bg` (default `var(--lr-color-surface)`), `--lr-result-card-border-color`
-(default `var(--lr-color-border-subtle)`) and `--lr-result-card-radius` (default `var(--lr-radius)`) retune
+(default `var(--lr-color-border-subtle)`) and `--lr-result-card-radius` (default `var(--lr-radius-container)`) retune
 the card chrome without a `::part(base)` override. The border-color hook also colors
 `[part="header"]`'s divider, so a retuned card doesn't strand a mismatched interior rule;
 `frame="plain"` still drops the outer chrome and that divider.
 Plus shared tokens — `--lr-space-2xs`/`-xs`/`-s`, `--lr-color-border-subtle`,
-`--lr-color-surface`/`-text`, `--lr-radius`.
+`--lr-color-surface`/`-text`, `--lr-radius-container`.
 
 ### `lr-result-field`
 
@@ -1599,7 +1600,7 @@ non-whitespace text node — both a rich slotted badge and a plain-text override
 around either the slotted content or the plain `value` text).
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
-`-text-quiet`, `--lr-font`.
+`-text-quiet`, `--lr-font`, `--lr-font-size-sm`, `--lr-line-height-1-4`.
 
 **Optional peer deps:** none (either component).
 
@@ -2555,7 +2556,7 @@ badge in both components at once.
 
 **Themeable custom properties:** `--lr-commit-card-compact-padding` (default `var(--lr-space-s)`) —
 `[part="base"]` padding while `size` is `s` or smaller. `--lr-commit-card-border-color` (default
-`var(--lr-color-border-subtle)`) and `--lr-commit-card-radius` (default `var(--lr-radius)`) retune the
+`var(--lr-color-border-subtle)`) and `--lr-commit-card-radius` (default `var(--lr-radius-container)`) retune the
 card's border and corner radius, and `--lr-commit-card-bg` (default `transparent`) gives it
 a fill of its own — this card has never painted one, so it still takes the surface it sits on unless
 you opt in. `frame="plain"` still removes the border and radius.
@@ -2780,8 +2781,8 @@ needs no `preventDefault()`: the bar sets `pendingAction` itself, and the promis
 finalizes `decision` or clears `pendingAction` and returns focus to the control that can retry.
 `disabled: boolean = false` (reflected) — disables both Deny and Approve and makes activating either
 a no-op, without discarding any in-flight `decision`/`pendingAction` state. Distinct from
-`pendingAction`, which marks one specific action as awaiting the host while the other stays
-interactive; `disabled` blocks both regardless of `pendingAction`. `autofocus: boolean = false` (reflected) — opt-in
+`pendingAction`, which marks the chosen action as awaiting the host (putting a loading spinner on
+that button while both buttons are disabled); `disabled` blocks both regardless of `pendingAction`. `autofocus: boolean = false` (reflected) — opt-in
 focus-on-mount: moves focus into the bar after its own first render, once this element and (when
 present) the Deny `<lr-button>` have both completed it. Named after the native global attribute it
 stands in for, since the platform's own `autofocus` algorithm only fires for an element already in
@@ -2844,8 +2845,8 @@ awaiting a single `updateComplete` after your own promise resolves is not enough
 promise chain and Lit's update queue interleave. A `decision` present in the initial markup
 announces and settles nothing — it never transitioned.
 
-`lr-deny`'s detail is `{ waitUntil }` and `lr-approve`'s is `{ args, waitUntil }`; the canonical
-request events use the same shapes. Read the fields rather than comparing the whole detail object.
+`lr-deny-request`'s detail is `{ waitUntil }` and `lr-approve-request`'s is `{ args, waitUntil }`.
+Read the fields rather than comparing the whole detail object.
 
 
 **CSS parts:** `base` (`role="group"`), `heading`/`tool-name`, `body`, `args` (the
@@ -3045,7 +3046,8 @@ entry is the latest version. Empty/blank ids and later duplicate ids are omitted
 position counts, and restore events. The active entry's optional `label` renders beside its localized
 position. `activeVersionId: string | null = null` (attribute `active-version-id`) — the currently
 viewed version's id, or `null` for "the latest version." Removing the named version reconciles the
-property to `null` without a user-action event, so reinserting that id cannot unexpectedly repin it.
+property to `null` (and emits `lr-version-change` with the latest version id unless empty or
+disabled), so reinserting that id cannot unexpectedly repin it.
 `hideRestore: boolean = false` (attribute `hide-restore`, reflected) — omit the built-in Restore
 action while keeping version navigation, labels, and announcements available. Toggling it preserves
 the selected version and history. The host still authorizes restoration.
@@ -3087,9 +3089,9 @@ non-cancelable `lr-download` (`detail: { filename, src }`, with the required san
 
 **CSS parts:** `base`, `header`, `label`, `kind`, `view-toggle` (rendered only once the `code` slot
 has content), `view-button` (carries `data-view="preview"` or `data-view="code"`), `version-nav`
-(rendered only once `versions` is non-empty), `version-previous`, `version-previous-glyph` (the `‹`
+(rendered only once `versions` is non-empty), `version-previous`, `version-previous-glyph` (the SVG
 chevron inside `version-previous`, mirrored via `scaleX(-1)` under `:dir(rtl)`), `version-next`,
-`version-next-glyph` (the `›` chevron inside `version-next`, mirrored the same way), `version-position`
+`version-next-glyph` (the SVG chevron inside `version-next`, mirrored the same way), `version-position`
 (the "Version N of M" text), `version-label` (the active version's optional caller-supplied label),
 `restore-button` (rendered only while the active version isn't the latest and `hideRestore` is false),
 `actions`, `copy-button`
@@ -3165,8 +3167,8 @@ value: string | number | bigint; format?: Intl.NumberFormatOptions; variant?: Ba
   `Intl.NumberFormat` rendering of `run.costEstimate` fed to the composed `lr-usage-badge`'s
   `cost-text`; use it to add a currency symbol, which this library never assumes on a host's behalf.
   A formatter that throws, or returns `null`/`undefined`, falls back to the default
-- `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned labels for
-  _application-defined_ `AgentStatusKind` values; the nine built-in kinds stay localized by Lyra
+- `statusLabels: Readonly<Record<string, string>> = {}` (attribute: false) — clone-owned label
+  overrides keyed by `AgentStatusKind` (including built-in and application-defined kinds)
 - `statusVariants: Readonly<Record<string, BadgeVariant>> = {}` (attribute: false) — clone-owned
   badge variants for application-defined kinds; unknown kinds default to `neutral`
 
@@ -3192,8 +3194,8 @@ assigned array or record has no effect; create and reassign a new value after ch
 
 **Events:** `lr-run-cancel` (`detail: { runId }`, extending `CancelEventDetail` = `{ reason?: string }` from
 `@aceshooting/lyra-ui/ai`; `reason` is `undefined` from the built-in button), `lr-run-retry`
-(`detail: RetryEventDetail` = `{ attempt: number; messageId?: string }`, same module — `attempt` is
-this component's own retry counter, reset when `run.id` changes). A visible action belongs to
+(`detail: AgentRunRetryDetail` = `{ runId: string; attempt: number; messageId?: string }`, extending
+`RetryEventDetail` — `attempt` is this component's own retry counter, reset when `run.id` changes). A visible action belongs to
 the run that rendered it. Replacing the run before the click handler runs discards that action.
 
 **Slots:** `header` and `summary` replace the corresponding built-in chrome; `tasks`, `tools`,
@@ -3514,7 +3516,8 @@ For a table-only state, import `components/agent-tools/eval-result/eval-result-r
 set `selectedRunId` to an unmatched id. It registers the table; import `lr-rubric-form.js` and
 `lr-diff-view.js` before allowing a run to become selected. A null selection automatically selects
 the first run, so a normal populated evaluation needs both children. The default entry registers
-all three.
+`lr-table` eagerly and lazily registers `lr-rubric-form` and `lr-diff-view` on first selection
+(awaited by `updateComplete`).
 
 Composes `lr-table` (the comparison table), `lr-rubric-form` (the review surface), and
 `lr-diff-view` (baseline↔selected output diff) rather than re-deriving any of their behavior.
@@ -3925,12 +3928,12 @@ AgentEvaluationDashboardRun[] = []` (attribute: false), where each run is `{ id,
 AgentStatusValue, metrics?: Record<string, number> }`. `AgentStatusValue` accepts either a compact
 `AgentStatusKind` string or an `AgentStatusPresentation` object (`{ kind, message?, label?,
 variant?, terminal?, active? }`), preserving explicit caller labels/messages and badge variants.
-`metricId: string | null = null` — `null`, `''` and an unmatched id select the first valid metric.
+`metricId: string | null = null` (attribute `metric-id`) — `null`, `''` and an unmatched id select the first valid metric.
 A non-empty unmatched id also shows the localized `metric-unavailable` note until the id matches
 or is cleared. `label?: string` — omission localizes the heading while an
 explicit empty string renders no heading/name; `withoutChart: boolean = false` (attribute
 `without-chart`, reflected) suppresses the metric trend chart; `chartHeight: string =
-'220px'`; `maxRenderedRuns: number = 100` (attribute `max-rendered-runs`, clamped to 1–500) bounds
+'220px'` (attribute `chart-height`); `maxRenderedRuns: number = 100` (attribute `max-rendered-runs`, clamped to 1–500) bounds
 both the run list and the chart projection.
 Supply runs newest-first: when the list exceeds that window, `[part="limit"]` explains that the
 displayed rows and chart show only the most recent runs.
@@ -3970,12 +3973,13 @@ The host executes tools and persists decisions. The queue reports the outcome th
 `selectedInvocationId: string | null = null` (attribute `selected-invocation-id`);
 `open: boolean = false`; `readonly: boolean = false` withholds argument editing in the nested
 approval dialog; `label?: string` — omission localizes the
-heading while an explicit empty string renders no heading/name. Later duplicate request
+heading while an explicit empty string hides the visible heading (the `<section>` keeps the localized
+accessible name unless host `aria-label=""` is set). Later duplicate request
 ids and empty/blank ids are omitted before count, selection, dialog lookup, or decision events are
 derived.
 
 **Events:** `lr-approval-select` and `lr-approval-open` (each `{ invocationId }`),
-`lr-approval-decision-request` (`{ invocationId, approved, args? }`), and `lr-approval-close`
+`lr-approval-decision-request` (`{ invocationId, approved, args?, waitUntil? }`), and `lr-approval-close`
 (`{ invocationId, reason }`).
 `lr-approval-decision-request` is cancelable; calling `preventDefault()` vetoes the nested approve/deny
 request and keeps the decision dialog pending.
@@ -4243,7 +4247,7 @@ current order; the listener may persist `detail.messages` and assign it back whe
 move request is accepted, the general `lr-change-request` follows by design, so a single handler can
 validate every edit including reorders; only its acceptance updates the arrays and emits `lr-change`. Plus `focus` and
 `blur` (no detail), re-dispatched
-from the host — bubbling and composed — whenever a message textarea or a variable input gains or
+from the host — bubbling and composed — whenever a message role selector, a message textarea, or a variable input gains or
 loses focus. They exist because the native `focus`/`blur` events neither bubble nor cross the shadow
 boundary, so without the re-dispatch an
 `editor.addEventListener('focus', …)` would never fire at all. They are re-dispatches of real
@@ -4323,8 +4327,8 @@ invalid CSS, so this is the only way to recolor one severity without touching th
 
 **Themeable custom properties:** `--lr-json-schema-viewer-max-indent` (default
 `var(--lr-size-12rem)`) caps visual nesting indentation while preserving complete JSON Pointer paths;
-`--lr-json-schema-viewer-info-border-color`, `--lr-json-schema-viewer-info-bg` (see above); otherwise shared
-tokens only.
+`--lr-json-schema-viewer-info-border-color`, `--lr-json-schema-viewer-info-bg` (see above), and the
+selected/error/warning hooks listed under Additional API surface below; otherwise shared tokens only.
 
 Rendering is capped independently at 500 schema nodes and 500 validation issues; `limit` and
 `issue-limit` show their respective truncation as ordinary, non-live status text. When `selectedPath`
@@ -5162,10 +5166,10 @@ before server rendering.
   fires before a header activation changes `expanded`, never for programmatic writes.
   `preventDefault()` keeps the block as is and no `lr-toggle` fires; a listener may instead resolve
   it by assigning `expanded` itself, which also suppresses the built-in commit
-- `lr-toggle` (`detail: ToolCallBlockToggleDetail = { expanded: boolean; callId: string }`) —
+- `lr-toggle` (`detail: ToolCallBlockToggleDetail = { expanded: boolean; callId: string; invocationId: string }`) —
   after a header activation changes `expanded`; never for programmatic writes. Not cancelable
 - `lr-render-error` (`detail: ToolCallBlockRenderErrorDetail = { toolName: string; error: unknown;
-  callId: string }`) — the composed result view's `lr-render-error`, contained and re-emitted from
+  callId: string; invocationId: string }`) — the composed result view's `lr-render-error`, contained and re-emitted from
   the host with `callId` added. The result view fires it whenever no registered renderer matches
   (not only when one fails), so an expanded block with an unregistered tool name emits it on each
   expand and on each `result`/`args` identity change while expanded. A collapsed block renders no
@@ -5201,7 +5205,7 @@ set), `duration` (only while finite), `body` (the disclosed region), `args`, `ar
   on error, warning when denied)
 - `--lr-tool-call-block-error-color` (default `var(--lr-color-danger)`) — error section text
 
-The running glyph spins and the pending glyph pulses at `--lr-transition-ambient`; both stop under
+The running glyph spins at `--lr-duration-ambient` and the pending glyph pulses at `--lr-transition-ambient`; both stop under
 `prefers-reduced-motion: reduce`.
 
 **Optional peer deps:** none.
@@ -5323,7 +5327,7 @@ the composed parameter form owns field validation. Collection values and emitted
 | `actions` | Response controls. |
 | `action` | One response button. |
 | `status` | Submitted-state message. |
-| `error` | Unsupported-schema explanation. |
+| `error` | Unsupported-schema explanation, or the notice that the response form could not load. |
 
 
 The nested parameter form exposes `lr-validity-change` for synchronous validation observers. A blank heading preserves the localized group name.
@@ -5381,7 +5385,7 @@ text (no select, so nothing reads as operable), and refuses every change. A blan
 | `rule-copy` | Rule label and description text. |
 | `description` | Optional host-supplied description. |
 | `scope` | Localized scope label and supplied scope. |
-| `decision` | Native decision select. |
+| `decision` | Native decision select, or plain text while `readonly`. |
 | `empty` | Empty state. |
 | `limit` | Notice that more than 100 valid rules were supplied. |
 
@@ -5444,7 +5448,7 @@ overrides the internal fieldset name.
 | `scope-row` | Scope label and value row. |
 | `status` | Localized controlled request status (`tabindex="-1"`). |
 | `actions` | Decision buttons, shown only while pending. |
-| `decision` | One native decision button, themed through the shared `--lr-button-*` tokens. |
+| `decision` | One `<lr-button>` decision control, themed through the shared `--lr-button-*` tokens. |
 | `decision-base` | A decision button's internal control (forwarded from `<lr-button>`). |
 | `decision-label` | A decision button's label wrapper (forwarded from `<lr-button>`). |
 
@@ -5504,7 +5508,7 @@ remains empty visually, but the fieldset keeps the localized accessible name whe
 | `description` | Optional host-supplied description. |
 | `status` | Localized controlled connection status (`tabindex="-1"`). |
 | `error` | Optional host-localized error text. |
-| `action` | Native action button, themed through the shared `--lr-button-*` tokens. |
+| `action` | The action `<lr-button>`, themed through the shared `--lr-button-*` tokens. |
 | `action-base` | The action button's internal control (forwarded from `<lr-button>`). |
 | `action-label` | The action button's label wrapper (forwarded from `<lr-button>`). |
 | `empty` | Empty state. |
@@ -5576,7 +5580,7 @@ spelling included, the same shape `lr-subagent-panel` emits.
 | `limit` | Notice that more than 100 valid runs were supplied. |
 
 
-**Events:** non-cancelable `lr-run-activate` (`detail: { runId }`) requests opening a run. Non-cancelable `lr-run-cancel` (`detail: { runId }`) requests cancellation and is emitted only for active runs; terminal runs cannot emit it. The host performs the operation and publishes updated state.
+**Events:** non-cancelable `lr-run-activate` (`detail: { runId, run }`) requests opening a run. Non-cancelable `lr-run-cancel` (`detail: { runId }`) requests cancellation and is emitted only for active runs; terminal runs cannot emit it. The host performs the operation and publishes updated state.
 ```ts
 import '@aceshooting/lyra-ui/components/lr-background-runs.js';
 import type { BackgroundRun } from '@aceshooting/lyra-ui/components/agent-tools/background-runs/background-runs.class.js';
@@ -5645,7 +5649,7 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | --- | --- |
 | `base` | Component wrapper and semantic group. |
 | `label` | Visible meter label. |
-| `meter` | Progressbar, present only for a positive finite limit. |
+| `meter` | Budget meter (`role="meter"`), present only for a positive finite limit. |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
 | `percent` | Localized percentage text. |

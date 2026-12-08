@@ -60,7 +60,7 @@ remains empty visually, but the fieldset keeps the localized accessible name whe
 | `description` | Optional host-supplied description. |
 | `status` | Localized controlled connection status (`tabindex="-1"`). |
 | `error` | Optional host-localized error text. |
-| `action` | Native action button, themed through the shared `--lr-button-*` tokens. |
+| `action` | The action `<lr-button>`, themed through the shared `--lr-button-*` tokens. |
 | `action-base` | The action button's internal control (forwarded from `<lr-button>`). |
 | `action-label` | The action button's label wrapper (forwarded from `<lr-button>`). |
 | `empty` | Empty state. |

@@ -228,3 +228,29 @@ it('admits only rows with a label, scope and known decision before deduplicating
   expect(el.shadowRoot!.querySelectorAll('[part="rule"]').length).to.equal(1);
   expect(el.shadowRoot!.querySelector('select')!.value).to.equal(row.decision);
 });
+
+it('suppresses lr-permission-rule-change if a request listener disables, makes readonly, or replaces the rule', async () => {
+  for (const mutate of [
+    (el: LyraPermissionRules) => { el.disabled = true; },
+    (el: LyraPermissionRules) => { el.readonly = true; },
+    (el: LyraPermissionRules) => { el.rules = []; },
+  ]) {
+    const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+    let emitted = 0;
+    el.addEventListener('lr-permission-rule-change-request', () => mutate(el), { once: true });
+    el.addEventListener('lr-permission-rule-change', () => { emitted += 1; });
+    const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="decision"]')!;
+    select.value = 'allow';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(emitted).to.equal(0);
+  }
+});
+
+it('resyncs a mutated select option back to the controlled decision on update', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="decision"]')!;
+  select.value = 'allow';
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(select.value).to.equal('ask');
+});

@@ -50,7 +50,7 @@ overrides the internal fieldset name.
 | `scope-row` | Scope label and value row. |
 | `status` | Localized controlled request status (`tabindex="-1"`). |
 | `actions` | Decision buttons, shown only while pending. |
-| `decision` | One native decision button, themed through the shared `--lr-button-*` tokens. |
+| `decision` | One `<lr-button>` decision control, themed through the shared `--lr-button-*` tokens. |
 | `decision-base` | A decision button's internal control (forwarded from `<lr-button>`). |
 | `decision-label` | A decision button's label wrapper (forwarded from `<lr-button>`). |
 

@@ -15,7 +15,8 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { styles } from './artifact-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -34,6 +35,9 @@ export interface ArtifactVersion {
 
 /** Which slot is currently visible in `<lr-artifact-panel>`. */
 export type ArtifactPanelView = 'preview' | 'code';
+
+const ARTIFACT_PANEL_VIEW = literalSetConverter<ArtifactPanelView>(['preview', 'code'], 'preview');
+const versionId = (version: ArtifactVersion): unknown => version.id;
 
 export interface LyraArtifactPanelEventMap {
   'lr-artifact-view-change-request': CustomEvent<{ view: ArtifactPanelView; previousView: ArtifactPanelView }>;
@@ -145,8 +149,20 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   /** Tracks listener writes that supersede a preview/code request. */
   private readonly viewGuard = new VetoWriteGuard();
+  private _view: ArtifactPanelView = 'preview';
   /** Which slot is currently visible. */
-  @property({ reflect: true }) view: ArtifactPanelView = 'preview';
+  @property({ reflect: true, converter: ARTIFACT_PANEL_VIEW })
+  get view(): ArtifactPanelView {
+    return this._view;
+  }
+  set view(next: ArtifactPanelView) {
+    markVetoGuardWrite(this.viewGuard);
+    const normalized = ARTIFACT_PANEL_VIEW.normalizeReflected(this, 'view', next);
+    const old = this._view;
+    if (old === normalized) return;
+    this._view = normalized;
+    this.requestUpdate('view', old);
+  }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === 'view' || args[0] === 'disabled') markVetoGuardWrite(this.viewGuard);
@@ -192,23 +208,18 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
           else if (name === 'lr-error') this.emit('lr-error');
           else this.emit('lr-copy-error', detail as LyraClipboardWriteFailure);
         },
-        announce: (ok) => liveRegion?.announce(this.localize(ok ? 'copied' : 'copyFailed')),
+        announce: (ok) => liveRegion?.announce(this.localize(ok ? 'copied' : 'copyFailed'), { force: true }),
       },
       outcome,
       () => !this.disabled && this.isConnected && this.copyText === outcome.text && this.copyFeedback.status !== 'rest',
     );
   });
 
-  private versionsCache?: { source: unknown; versions: ArtifactVersion[] };
   private viewCoerced = false;
   private versionCoerced = false;
 
   private get normalizedVersions(): ArtifactVersion[] {
-    const source = this.versions;
-    if (this.versionsCache?.source === source) return this.versionsCache.versions;
-    const versions = firstByIdentity(Array.isArray(source) ? source : [], (version) => version.id);
-    this.versionsCache = { source, versions };
-    return versions;
+    return firstByIdentityMemo(Array.isArray(this.versions) ? this.versions : [], versionId);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -233,11 +244,13 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private onCodeSlotChange = (): void => {
-    this.hasCodeSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'code');
-    if (!this.hasCodeSlot && this.view === 'code') {
-      this.view = 'preview';
-      this.emit('lr-artifact-view-change', { view: 'preview' });
-    }
+    this.updateBrowserDerivedState(() => {
+      this.hasCodeSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'code');
+      if (!this.hasCodeSlot && this.view === 'code') {
+        this.view = 'preview';
+        this.emit('lr-artifact-view-change', { view: 'preview' });
+      }
+    });
   };
 
   protected override updated(changed: PropertyValues): void {
@@ -298,12 +311,13 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
           index: this.formatLocaleNumber(liveIndex + 1),
           count: this.formatLocaleNumber(this.normalizedVersions.length),
         }),
+        { force: true },
       );
     }
     if (hadFocus) {
       const counterpart = offset < 0 ? 'version-next' : 'version-previous';
       void this.updateComplete.then(() => {
-        if (!this.disabled)
+        if (this.isConnected && !this.disabled)
           restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>(`[part="${counterpart}"]`));
       });
     }

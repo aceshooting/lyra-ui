@@ -86,7 +86,7 @@ directly on one chip; either public value remains authoritative in every status.
 referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 `--lr-color-brand`/`-brand-quiet`, `--lr-color-success`/`-success-quiet`,
 `--lr-color-danger`/`-danger-quiet`, `--lr-color-warning`/`-warning-quiet`, `--lr-color-text`,
-`--lr-space-xs/-s/-m`, `--lr-radius`, `--lr-shadow`, `--lr-focus-ring-*`,
+`--lr-space-xs/-s/-m`, `--lr-radius-pill`, `--lr-shadow-m`, `--lr-focus-ring-*`,
 `--lr-transition-fast`.
 
 > Retheming a group of chips from outside `<lr-tool-call-chip>` (e.g. per-tool or per-status
@@ -94,7 +94,7 @@ referenced: `--lr-color-text-quiet`, `--lr-color-surface`, `--lr-color-border`,
 > when changing a shared semantic palette input for the entire subtree.
 
 The anchored detail tooltip is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
-`--lr-overlay-surface` (default `var(--lr-color-surface-overlay)`), `--lr-overlay-border` (default
+`--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`), `--lr-overlay-border` (default
 `var(--lr-color-border-subtle)`) and `--lr-overlay-shadow-anchored` (default `var(--lr-shadow-m)`). None is
 declared on `:host`, so one declaration on `:root` — or on any ancestor, to scope it — retints this
 surface together with every other floating surface in the library. `--lr-overlay-radius` (default `var(--lr-radius-container)`) is the matching corner radius.
@@ -116,7 +116,6 @@ ancestor to change every unset chip beneath it.
   duration-ms="820"
   call-id="call_123"
 >
-  <pre slot="status-icon" style="display:none"></pre>
   <code>{"query": "lyra ui components"}</code>
 </lr-tool-call-chip>
 <script type="module">

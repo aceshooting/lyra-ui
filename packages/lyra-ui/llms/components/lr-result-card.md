@@ -80,12 +80,12 @@ whenever the slot has no assigned content), `body`.
 than the regular `--lr-space-xs`. The two gap knobs mean the dense tier tightens interior spacing,
 not only the padding box — a dense card no longer keeps full-size gaps inside a shrunken frame.
 `--lr-result-card-bg` (default `var(--lr-color-surface)`), `--lr-result-card-border-color`
-(default `var(--lr-color-border-subtle)`) and `--lr-result-card-radius` (default `var(--lr-radius)`) retune
+(default `var(--lr-color-border-subtle)`) and `--lr-result-card-radius` (default `var(--lr-radius-container)`) retune
 the card chrome without a `::part(base)` override. The border-color hook also colors
 `[part="header"]`'s divider, so a retuned card doesn't strand a mismatched interior rule;
 `frame="plain"` still drops the outer chrome and that divider.
 Plus shared tokens — `--lr-space-2xs`/`-xs`/`-s`, `--lr-color-border-subtle`,
-`--lr-color-surface`/`-text`, `--lr-radius`.
+`--lr-color-surface`/`-text`, `--lr-radius-container`.
 
 ### `lr-result-field`
 
@@ -109,7 +109,7 @@ non-whitespace text node — both a rich slotted badge and a plain-text override
 around either the slotted content or the plain `value` text).
 
 **Themeable custom properties:** shared tokens only — `--lr-space-xs`, `--lr-color-text`/
-`-text-quiet`, `--lr-font`.
+`-text-quiet`, `--lr-font`, `--lr-font-size-sm`, `--lr-line-height-1-4`.
 
 **Optional peer deps:** none (either component).
 

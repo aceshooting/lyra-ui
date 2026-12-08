@@ -3,10 +3,12 @@ export type {} from '../../layout/details/details.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import { styles } from './policy-summary.styles.js';
@@ -172,8 +174,20 @@ export class LyraPolicySummary extends LyraElement {
   }
 
 
-  private stopNestedLifecycle(event: Event): void {
-    event.stopPropagation();
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const decisions = this.normalizedDecisions;
+    const limit = Math.min(decisions.length, MAX_RENDERED_DECISIONS);
+    for (let index = 0; index < limit; index += 1) {
+      if (decisions[index]?.detail) {
+        ensureLazyChildren(this, 'policy-summary');
+        break;
+      }
+    }
   }
 
   private renderDecision(decision: PolicyDecision): TemplateResult {
@@ -188,11 +202,11 @@ export class LyraPolicySummary extends LyraElement {
         <div part="explanation" data-state=${decision.state}>${decision.explanation}</div>
         ${decision.detail
           ? html`<lr-details part="detail" summary=${this.localize('policySummaryDetailLabel')}
-              @lr-toggle=${this.stopNestedLifecycle}
-              @lr-show=${this.stopNestedLifecycle}
-              @lr-after-show=${this.stopNestedLifecycle}
-              @lr-hide=${this.stopNestedLifecycle}
-              @lr-after-hide=${this.stopNestedLifecycle}
+              @lr-toggle=${stopChildEvent}
+              @lr-show=${stopChildEvent}
+              @lr-after-show=${stopChildEvent}
+              @lr-hide=${stopChildEvent}
+              @lr-after-hide=${stopChildEvent}
               >${decision.detail}</lr-details
             >`
           : nothing}
@@ -206,6 +220,8 @@ export class LyraPolicySummary extends LyraElement {
       return html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`;
     }
     const truncated = decisions.length > MAX_RENDERED_DECISIONS;
+    const visibleDecisions = truncated ? decisions.slice(0, MAX_RENDERED_DECISIONS) : decisions;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     const counts: Record<PolicyDecisionState, number> = { allow: 0, deny: 0, 'needs-review': 0 };
     for (const decision of decisions) counts[decision.state] += 1;
     return html`
@@ -213,7 +229,7 @@ export class LyraPolicySummary extends LyraElement {
         <div part="summary">
           ${STATES.map((state) => {
             const count = counts[state];
-            const formattedCount = getNumberFormat(this.effectiveLocale).format(count);
+            const formattedCount = numberFormat.format(count);
             return html`<span part="count" data-state=${state}
               >${this.localize(STATE_COUNT_KEY[state], undefined, { count: formattedCount })}</span
             >`;
@@ -224,11 +240,11 @@ export class LyraPolicySummary extends LyraElement {
           role="list"
           aria-label=${resolveAccessibleName(this, this.localize('policySummaryLabel'))}
         >
-          ${repeat(decisions.slice(0, MAX_RENDERED_DECISIONS), (decision) => decision.id, (decision) => this.renderDecision(decision))}
+          ${repeat(visibleDecisions, (decision) => decision.id, (decision) => this.renderDecision(decision))}
         </div>
         ${truncated
           ? html`<p part="limit">${this.localize('policySummaryLimit', undefined, {
-                count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_DECISIONS),
+                count: numberFormat.format(MAX_RENDERED_DECISIONS),
               })}</p>`
           : nothing}
       </div>

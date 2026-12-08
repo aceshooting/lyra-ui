@@ -20,6 +20,10 @@ export const styles = css`
     gap: var(--lr-space-m);
     color: var(--lr-color-text);
   }
+  /* no-hover-state: programmatic focus-repair target */
+  [part="base"]:focus-visible {
+    ${focusRing}
+  }
 
   [part="prompt"] {
     padding: var(--lr-space-s) var(--lr-space-m);

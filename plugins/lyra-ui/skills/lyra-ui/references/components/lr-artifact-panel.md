@@ -34,7 +34,8 @@ entry is the latest version. Empty/blank ids and later duplicate ids are omitted
 position counts, and restore events. The active entry's optional `label` renders beside its localized
 position. `activeVersionId: string | null = null` (attribute `active-version-id`) — the currently
 viewed version's id, or `null` for "the latest version." Removing the named version reconciles the
-property to `null` without a user-action event, so reinserting that id cannot unexpectedly repin it.
+property to `null` (and emits `lr-version-change` with the latest version id unless empty or
+disabled), so reinserting that id cannot unexpectedly repin it.
 `hideRestore: boolean = false` (attribute `hide-restore`, reflected) — omit the built-in Restore
 action while keeping version navigation, labels, and announcements available. Toggling it preserves
 the selected version and history. The host still authorizes restoration.
@@ -76,9 +77,9 @@ non-cancelable `lr-download` (`detail: { filename, src }`, with the required san
 
 **CSS parts:** `base`, `header`, `label`, `kind`, `view-toggle` (rendered only once the `code` slot
 has content), `view-button` (carries `data-view="preview"` or `data-view="code"`), `version-nav`
-(rendered only once `versions` is non-empty), `version-previous`, `version-previous-glyph` (the `‹`
+(rendered only once `versions` is non-empty), `version-previous`, `version-previous-glyph` (the SVG
 chevron inside `version-previous`, mirrored via `scaleX(-1)` under `:dir(rtl)`), `version-next`,
-`version-next-glyph` (the `›` chevron inside `version-next`, mirrored the same way), `version-position`
+`version-next-glyph` (the SVG chevron inside `version-next`, mirrored the same way), `version-position`
 (the "Version N of M" text), `version-label` (the active version's optional caller-supplied label),
 `restore-button` (rendered only while the active version isn't the latest and `hideRestore` is false),
 `actions`, `copy-button`

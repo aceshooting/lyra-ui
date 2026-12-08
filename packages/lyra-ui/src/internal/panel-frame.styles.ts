@@ -30,3 +30,14 @@ export const panelFramePlain = css`
     background: transparent;
   }
 `;
+
+/** Shared `[part='legend']` styling for decision/fieldset panels using {@link panelFrame}. */
+export const panelFrameLegend = css`
+  [part='legend'] {
+    max-inline-size: 100%;
+    padding-inline: var(--lr-space-2xs);
+    font-size: var(--lr-decision-legend-font-size, var(--lr-font-size-lg));
+    font-weight: var(--lr-font-weight-semibold);
+    overflow-wrap: anywhere;
+  }
+`;

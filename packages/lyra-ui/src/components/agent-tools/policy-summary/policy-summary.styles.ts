@@ -1,9 +1,9 @@
-import { limitNote } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
   }
   [part='summary'] {
     display: flex;
@@ -15,13 +15,13 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
     font-weight: var(--lr-font-weight-medium);
   }
-  [part='count'][data-state='allow'] {
+  [part='count']:where([data-state='allow']) {
     color: var(--lr-policy-summary-count-allow-color, var(--lr-color-success));
   }
-  [part='count'][data-state='deny'] {
+  [part='count']:where([data-state='deny']) {
     color: var(--lr-policy-summary-count-deny-color, var(--lr-color-danger));
   }
-  [part='count'][data-state='needs-review'] {
+  [part='count']:where([data-state='needs-review']) {
     color: var(--lr-policy-summary-count-needs-review-color, var(--lr-color-warning));
   }
   [part='list'] {

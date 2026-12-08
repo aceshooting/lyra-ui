@@ -293,3 +293,29 @@ it('falls back to the property key when a schema title is blank', async () => {
   expect(el.shadowRoot!.querySelector('[data-key="city"] [part="label"]')!.textContent!.trim()).to.equal('city');
   expect((el.shadowRoot!.querySelector('[data-key="mode"] lr-select') as HTMLElement & { label: string }).label).to.equal('mode');
 });
+
+it('does not auto-populate boolean or choice const values and tolerates non-JSON-serializable schema defaults', async () => {
+  const el = await fixture<LyraToolParamForm>(html`<lr-tool-param-form .schema=${{
+    type: 'object',
+    properties: {
+      confirm: { type: 'boolean', const: true },
+      mode: { type: 'string', enum: ['safe', 'fast'], const: 'safe' },
+      fixed: { type: 'string', const: 'locked' },
+    },
+    required: ['confirm', 'mode'],
+  }}></lr-tool-param-form>`);
+  expect(el.effectiveValue).to.deep.equal({ fixed: 'locked' });
+  expect(el.checkValidity()).to.equal(false);
+
+  const circular: Record<string, unknown> = {};
+  circular['self'] = circular;
+  expect(() => {
+    el.schema = {
+      type: 'object',
+      properties: {
+        big: { type: 'integer', default: 1n as unknown as number },
+        loop: { type: 'string', default: circular as unknown as string },
+      },
+    };
+  }).not.to.throw();
+});

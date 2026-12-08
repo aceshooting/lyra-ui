@@ -2,15 +2,15 @@ import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repa
 import { tag } from '../../../internal/prefix.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { styles } from './compare-panel.styles.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
-import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_compareResponseA, LYRA_DEFAULT_compareResponseB, LYRA_DEFAULT_compareVoteBetter, LYRA_DEFAULT_compareVoteBothBad, LYRA_DEFAULT_compareVoteLabel, LYRA_DEFAULT_compareVoteRecorded, LYRA_DEFAULT_compareVoteTie } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -86,6 +86,10 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
       ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
       this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
     ]);
+    trackScrollRegions(this, () => [
+      this.paneAEl ? { el: this.paneAEl, role: false } : null,
+      this.paneBEl ? { el: this.paneBEl, role: false } : null,
+    ]);
   }
 
   private emitVoteRequest(detail: LyraComparePanelEventMap['lr-vote-request']['detail']): CustomEvent {
@@ -107,9 +111,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     disabled: { type: Boolean, reflect: true, noAccessor: true },
   };
 
-  @state() private hasPromptSlot = false;
-
-  @query('slot[name="prompt"]') private promptSlot?: HTMLSlotElement;
+  private readonly slotPresence = new SlotPresenceController(this);
 
   @query('[part="pane-a"]') private paneAEl?: HTMLElement;
   @query('[part="pane-b"]') private paneBEl?: HTMLElement;
@@ -152,13 +154,14 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
   }
   private voteWriteVersion = 0;
   set vote(next: CompareVote | null) {
-    this.voteWriteVersion++;
+    const version = ++this.voteWriteVersion;
     this.voteAssignedInCommit = true;
     const old = this._vote;
     this._vote = next ?? null;
-    if (this._vote) this.setAttribute('vote', this._vote);
-    else this.removeAttribute('vote');
     this.requestUpdate('vote', old);
+    queueMicrotask(() => {
+      if (this.voteWriteVersion === version && !this.isUpdatePending) this.voteAssignedInCommit = false;
+    });
   }
 
   /** Identifier of the item under comparison. Changing it resets both panes to the top. */
@@ -196,37 +199,11 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
   set disabled(next: boolean) {
     const old = this._disabled;
     this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
     this.requestUpdate('disabled', old);
-  }
-
-  private onPromptSlotChange = (e: Event): void => {
-    this.collectPromptSlotContent(e.target as HTMLSlotElement);
-  };
-
-  private collectPromptSlotContent(slot: HTMLSlotElement): void {
-    this.hasPromptSlot = slot.assignedNodes({ flatten: true }).length > 0;
-  }
-
-  private paneFocusDisposers: (() => void)[] = [];
-
-  private syncPaneFocusability(): void {
-    for (const dispose of this.paneFocusDisposers) dispose();
-    this.paneFocusDisposers = this.isConnected
-      ? [...this.renderRoot.querySelectorAll<HTMLElement>('[part="pane-a"], [part="pane-b"]')].map((pane) =>
-          makeScrollRegionFocusable(pane, undefined),
-        )
-      : [];
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) this.syncPaneFocusability();
   }
 
   override disconnectedCallback(): void {
     this.resetScrollSyncFrame();
-    this.syncPaneFocusability();
     super.disconnectedCallback();
   }
 
@@ -245,7 +222,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     if (this.voteDispatching) return;
     this.voteDispatching = true;
     try {
-      if (this.disabled || choice === this.vote) return;
+      if (this.disabled || choice === this.vote || !Array.isArray(this.allowedVotes) || !this.allowedVotes.includes(choice)) return;
       const itemId = this.itemId;
       const voteVersion = this.voteWriteVersion;
       const labelAText = normalizeLabel(this.labelA) ?? this.localize('compareResponseA');
@@ -286,28 +263,29 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     </button>`;
   }
 
-  private onPaneScroll = (source: 'a' | 'b'): (() => void) => {
-    return () => {
-      if (!this.syncScroll || this.suppressSync) return;
-      const from = source === 'a' ? this.paneAEl : this.paneBEl;
-      const to = source === 'a' ? this.paneBEl : this.paneAEl;
-      if (!from || !to) return;
-      const fromMax = from.scrollHeight - from.clientHeight;
-      const toMax = to.scrollHeight - to.clientHeight;
-      if (fromMax <= 0) return;
-      if (!this.isConnected || !this.ownerDocument.defaultView) return;
-      const fraction = from.scrollTop / fromMax;
-      const position = fraction * toMax;
-      // A rounded native scroll event can arrive after frame suppression ends. Avoid feeding
-      // its subpixel difference back into the other pane and drifting on every subsequent frame.
-      if (Math.abs(to.scrollTop - position) <= 1) return;
-      this.suppressSync = true;
-      to.scrollTop = position;
-      this.syncFrame.schedule(() => {
-        this.suppressSync = false;
-      });
-    };
-  };
+  private readonly onPaneAScroll = (): void => this.syncPaneScroll('a');
+  private readonly onPaneBScroll = (): void => this.syncPaneScroll('b');
+
+  private syncPaneScroll(source: 'a' | 'b'): void {
+    if (!this.syncScroll || this.suppressSync) return;
+    const from = source === 'a' ? this.paneAEl : this.paneBEl;
+    const to = source === 'a' ? this.paneBEl : this.paneAEl;
+    if (!from || !to) return;
+    const fromMax = from.scrollHeight - from.clientHeight;
+    const toMax = to.scrollHeight - to.clientHeight;
+    if (fromMax <= 0) return;
+    if (!this.isConnected || !this.ownerDocument.defaultView) return;
+    const fraction = from.scrollTop / fromMax;
+    const position = fraction * toMax;
+    // A rounded native scroll event can arrive after frame suppression ends. Avoid feeding
+    // its subpixel difference back into the other pane and drifting on every subsequent frame.
+    if (Math.abs(to.scrollTop - position) <= 1) return;
+    this.suppressSync = true;
+    to.scrollTop = position;
+    this.syncFrame.schedule(() => {
+      this.suppressSync = false;
+    });
+  }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
@@ -325,16 +303,6 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     }
   }
 
-  protected override firstUpdated(changed: PropertyValues): void {
-    super.firstUpdated(changed);
-    this.syncPaneFocusability();
-    // The initial slotchange may be absent. Seed outside Lit's update cycle.
-    const slot = this.promptSlot;
-    queueMicrotask(() => {
-      collectInitialSlotAssignment(slot, (s) => this.collectPromptSlotContent(s));
-    });
-  }
-
   override render(): TemplateResult {
     const labelAText = normalizeLabel(this.labelA) ?? this.localize('compareResponseA');
     const labelBText = normalizeLabel(this.labelB) ?? this.localize('compareResponseB');
@@ -344,15 +312,15 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
         role=${overallSemanticRole(this, 'group') ?? nothing}
         aria-label=${overallSemanticLabel(this, this.localize('comparePanel')) ?? nothing}
       >
-        <div part="prompt" ?hidden=${!this.hasPromptSlot}>
-          <slot name="prompt" @slotchange=${this.onPromptSlotChange}></slot>
+        <div part="prompt" ?hidden=${!this.slotPresence.has('prompt')}>
+          <slot name="prompt"></slot>
         </div>
         <div part="panes">
-          <div part="pane-a" role="region" aria-label=${labelAText} @scroll=${this.onPaneScroll('a')}>
+          <div part="pane-a" role="region" aria-label=${labelAText} @scroll=${this.onPaneAScroll}>
             <div part="pane-header">${labelAText}</div>
             <slot name="a"></slot>
           </div>
-          <div part="pane-b" role="region" aria-label=${labelBText} @scroll=${this.onPaneScroll('b')}>
+          <div part="pane-b" role="region" aria-label=${labelBText} @scroll=${this.onPaneBScroll}>
             <div part="pane-header">${labelBText}</div>
             <slot name="b"></slot>
           </div>

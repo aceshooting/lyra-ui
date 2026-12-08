@@ -32,12 +32,13 @@ The host executes tools and persists decisions. The queue reports the outcome th
 `selectedInvocationId: string | null = null` (attribute `selected-invocation-id`);
 `open: boolean = false`; `readonly: boolean = false` withholds argument editing in the nested
 approval dialog; `label?: string` — omission localizes the
-heading while an explicit empty string renders no heading/name. Later duplicate request
+heading while an explicit empty string hides the visible heading (the `<section>` keeps the localized
+accessible name unless host `aria-label=""` is set). Later duplicate request
 ids and empty/blank ids are omitted before count, selection, dialog lookup, or decision events are
 derived.
 
 **Events:** `lr-approval-select` and `lr-approval-open` (each `{ invocationId }`),
-`lr-approval-decision-request` (`{ invocationId, approved, args? }`), and `lr-approval-close`
+`lr-approval-decision-request` (`{ invocationId, approved, args?, waitUntil? }`), and `lr-approval-close`
 (`{ invocationId, reason }`).
 `lr-approval-decision-request` is cancelable; calling `preventDefault()` vetoes the nested approve/deny
 request and keeps the decision dialog pending.

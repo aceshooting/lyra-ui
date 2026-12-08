@@ -11,7 +11,6 @@ import { property, state, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
-import { srOnly } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -247,7 +246,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
    *  read. */
   protected static override readonly identityCollectionProperties = Object.freeze(['suites']);
 
-  static override styles = [LyraElement.styles, styles, srOnly, agentActionButtonStyles];
+  static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
 
   protected static override readonly immutableEventDetails = Object.freeze([
     'lr-filter-request',
@@ -411,6 +410,8 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   private legacyDone: Promise<void> = Promise.resolve();
   private settleLegacy?: () => void;
   private legacyTimer?: number;
+  private legacyTimerHost?: Window;
+  private legacyFilterAnnouncement = false;
   private legacyRows: { suiteId: string; suiteName: string; test: TestCaseResult; key: string; order: number }[] = [];
   private pendingCompletionRun: { id: string; source: TestResultsSource | undefined } | undefined;
   private normalizedSuitesCache: TestSuiteResult[] = [];
@@ -438,6 +439,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
 
   override adoptedCallback(): void {
     this.cancelLegacy(); this.pendingCompletionRun = undefined;
+    this.legacyFilterAnnouncement = false;
     this.statusAnnouncementInitialized = false; this.previousStatusAnnouncement = '';
     super.adoptedCallback();
     this.announcements.adopted();
@@ -454,7 +456,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       this.sourceInputs = this.sourceInputs ? [...this.sourceInputs.slice(0, -1), this.sourcePage] : undefined;
     }
     if (!this.sourceMode && (changed.has('suites') || changed.has('dataSource') || this.legacyNeedsNormalization)) this.rebuildNormalizedSuites();
-    if (!this.sourceMode && (changed.has('suites') || changed.has('statusFilter'))) this.rebuildProjection();
+    else if (!this.sourceMode && !this.legacyPending && changed.has('statusFilter')) this.rebuildProjection();
     if (this.detailSlotsDirty) {
       this.rebuildDetailSlotNames();
       this.detailSlotsDirty = false;
@@ -475,8 +477,9 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
 
   private cancelLegacy(): void {
     this.legacyGeneration++;
-    if (this.legacyTimer !== undefined) this.ownerDocument.defaultView?.clearTimeout(this.legacyTimer);
-    this.legacyTimer = undefined; this.settleLegacy?.(); this.settleLegacy = undefined;
+    if (this.legacyTimer !== undefined) this.legacyTimerHost?.clearTimeout(this.legacyTimer);
+    this.legacyTimer = undefined; this.legacyTimerHost = undefined;
+    this.settleLegacy?.(); this.settleLegacy = undefined;
     this.legacyPending = false;
   }
 
@@ -545,6 +548,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     }
     const iterator = normalize();
     const step = () => {
+      this.legacyTimer = undefined; this.legacyTimerHost = undefined;
       if (!current()) return;
       try {
         for (let position = 0; position < 500; position++) {
@@ -558,7 +562,9 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
             this.requestUpdate('legacyPending'); return;
           }
         }
-        this.legacyTimer = owner?.defaultView?.setTimeout(step, 0);
+        const view = owner?.defaultView;
+        this.legacyTimerHost = view ?? undefined;
+        this.legacyTimer = view?.setTimeout(step, 0);
       } catch {
         if (!current()) return;
         this.legacyPending = false; this.legacyError = true;
@@ -571,7 +577,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     let result = await super.getUpdateComplete();
-    while (!this.sourceMode && (this.legacyPending || this.legacyNeedsNormalization) && this.isConnected) {
+    while (!this.sourceMode && (this.legacyPending || this.legacyNeedsNormalization) && this.isConnected && Boolean(this.ownerDocument?.defaultView)) {
       const done = this.legacyDone;
       await done;
       result = await super.getUpdateComplete();
@@ -584,6 +590,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
 
   override disconnectedCallback(): void {
     this.cancelLegacy(); this.pendingCompletionRun = undefined;
+    this.legacyFilterAnnouncement = false;
     this.statusAnnouncementInitialized = false; this.previousStatusAnnouncement = '';
     this.sourceInputs = undefined; this.sourceExpanded.clear();
     super.disconnectedCallback();
@@ -656,12 +663,18 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       const number = getNumberFormat(this.effectiveLocale);
       if (page) this.announcements.announcePolite(this.localize('testResultsShownAnnounce', undefined, { shown: number.format(page.total), total: number.format(page.summary!.total) }));
     }
-    if (!this.sourceMode && changed.has('statusFilter') && changed.get('statusFilter') !== undefined) {
-      const counts = this.completeStatusCounts;
-      const total = STATUSES.reduce((sum, key) => sum + counts[key], 0);
-      const shown = this.statusFilter.length === 0 ? total : this.statusFilter.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
-      const number = getNumberFormat(this.effectiveLocale);
-      this.announcements.announcePolite(this.localize('testResultsShownAnnounce', undefined, { shown: number.format(shown), total: number.format(total) }));
+    if (this.sourceMode) this.legacyFilterAnnouncement = false;
+    if (!this.sourceMode && changed.has('statusFilter') && changed.get('statusFilter') !== undefined) this.legacyFilterAnnouncement = true;
+    if (!this.sourceMode && this.legacyFilterAnnouncement && !this.legacyPending) {
+      this.legacyFilterAnnouncement = false;
+      if (!this.legacyError) {
+        const counts = this.completeStatusCounts;
+        const total = STATUSES.reduce((sum, key) => sum + counts[key], 0);
+        const uniqueStatuses = [...new Set(this.statusFilter)];
+        const shown = uniqueStatuses.length === 0 ? total : uniqueStatuses.reduce((sum, key) => sum + (counts[key] ?? 0), 0);
+        const number = getNumberFormat(this.effectiveLocale);
+        this.announcements.announcePolite(this.localize('testResultsShownAnnounce', undefined, { shown: number.format(shown), total: number.format(total) }));
+      }
     }
     this.limitAnnouncementInitialized = true;
     this.previouslyTruncated = this.projectionTruncated;
@@ -827,15 +840,12 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
   }
 
   private renderSuite(suite: TestSuiteResult, suiteIndex: number): TemplateResult | typeof nothing {
-    const visibleTests = suite.tests
-      .map((test, testIndex) => ({ test, testIndex }))
-      .filter(({ test }) => this.statusFilter.length === 0 || this.statusFilter.includes(test.status));
-    if (visibleTests.length === 0) return nothing;
+    if (suite.tests.length === 0) return nothing;
     return html`
       <div part="suite">
         <div part="suite-header">${suite.name}</div>
         <div role="list" aria-label=${normalizeLabel(suite.name) ?? nothing}
-          >${repeat(visibleTests, ({ test }) => test.id, ({ test, testIndex }) =>
+          >${repeat(suite.tests, (test) => test.id, (test, testIndex) =>
             this.renderTest(suite.id, suite.name, test, suiteIndex, testIndex))}</div
         >
       </div>
@@ -854,10 +864,10 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
       ${failed ? html`<button part="source-retry" data-agent-action="neutral" type="button" @click=${() => {
         if (this.isConnected && this.dataSource === source && this.sourcePages.state === state) { this.sourceInputs = undefined; this.syncSource(); this.sourceVersion++; }
       }}>${this.localize('retry')}</button>` : nothing}
-      ${sourceSuiteRuns(rows).map((run) => html`<div part="suite-header">${run.suiteName}</div>
+      ${sourceSuiteRuns(rows).map((run) => html`<div part="suite"><div part="suite-header">${run.suiteName}</div>
         <div role="list" aria-label=${normalizeLabel(run.suiteName) ?? nothing}
           >${run.rows.map(({ value, index }) => this.renderTest(value.suiteId, value.suiteName, value.test, index, 0))}</div
-        >`)}
+        ></div>`)}
       ${result && !rows.length ? html`<lr-empty part="empty" heading=${this.localize(result.summary!.total ? 'noMatches' : 'noData')}></lr-empty>` : nothing}
       <lr-pagination part="source-pagination" format="compact" with-edges .page=${displayedSourcePage(this.sourcePage)}
         .pageSize=${normalizeSourcePageSize(this.sourcePageSize)} .total=${this.sourceTotal ?? -1} .disabled=${!result}
@@ -871,8 +881,6 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
     if (this.sourceMode) return this.renderSource();
     if (this.legacyPending || this.legacyError) return html`<div part=${this.legacyError ? 'input-error' : 'source-status'} aria-busy=${this.legacyPending ? 'true' : 'false'}>${this.localize(this.legacyError ? 'testResultsInputTooLarge' : 'loading')}</div><lr-live-region mode="polite"></lr-live-region>`;
     const ariaLabel = overallSemanticLabel(this, this.localize('testResultsLabel'));
-    const visibleSuites = this.projectedSuitesCache.filter((suite) =>
-      suite.tests.some((test) => this.statusFilter.length === 0 || this.statusFilter.includes(test.status)));
     return html`
       ${this.normalizedSuitesCache.length === 0
         ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
@@ -884,7 +892,7 @@ export class LyraTestResults extends LyraElement<LyraTestResultsEventMap> {
               @keydown=${this.testNameFocus.onKeyDown}
             >
               ${this.renderSummary(this.completeStatusCounts)}
-              ${visibleSuites.length === 0
+              ${this.projectedSuitesCache.length === 0
                 ? html`<lr-empty part="empty" heading=${this.localize('noMatches')}></lr-empty>`
                 : repeat(this.projectedSuitesCache, (suite) => suite.id, (suite, index) => this.renderSuite(suite, index))}
               ${this.projectionTruncated

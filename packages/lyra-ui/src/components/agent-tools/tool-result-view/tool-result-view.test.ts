@@ -664,3 +664,44 @@ it('announces loading in the destination document after adoption', async () => {
     view.remove();
   }
 });
+
+it('repairs a foreign fallback attribute immediately even when fallback is already json', async () => {
+  const el = await fixture<LyraToolResultView>(html`<lr-tool-result-view tool-name="unregistered" .result=${'ok'}></lr-tool-result-view>`);
+  expect(el.fallback).to.equal('json');
+  el.setAttribute('fallback', 'bogus');
+  await el.updateComplete;
+  expect(el.fallback).to.equal('json');
+  expect(el.getAttribute('fallback')).to.equal('json');
+});
+
+it('resets status and fallback state before emitting lr-render-error so listeners observe clean state and can recover', async () => {
+  registerToolRenderer('throw_after_status', {
+    render: (_result, _args, context) => {
+      context?.reportStatus('error');
+      throw new Error('boom');
+    },
+  });
+  registerToolRenderer('failing_lazy_tool', {
+    load: () => Promise.reject(new Error('load boom')),
+  });
+  registerToolRenderer('recovery_tool', {
+    render: () => litHtml`<span class="recovered">Recovered</span>`,
+  });
+  const el = await fixture<LyraToolResultView>(html`<lr-tool-result-view></lr-tool-result-view>`);
+  let statusDuringError = '';
+  el.addEventListener('lr-render-error', () => {
+    statusDuringError = el.status;
+    el.status = 'error';
+  }, { once: true });
+  el.toolName = 'throw_after_status';
+  await el.updateComplete;
+  expect(statusDuringError).to.equal('success');
+  expect(el.status).to.equal('error');
+
+  el.addEventListener('lr-render-error', () => {
+    el.toolName = 'recovery_tool';
+  }, { once: true });
+  el.toolName = 'failing_lazy_tool';
+  await waitUntil(() => base(el).querySelector('.recovered') !== null, 'listener recovery preserved');
+  expect(base(el).querySelector('.recovered')?.textContent).to.equal('Recovered');
+});

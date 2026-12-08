@@ -23,6 +23,17 @@ it('retains a selected leaf through every composition and item kind after the or
   expect(Object.isFrozen(event.detail.schema)).to.equal(true);
 });
 
+it('does not double-count a reserved selected child against the 500-node render budget', async () => {
+  const schema: JsonSchemaNode = {
+    properties: Object.fromEntries(Array.from({ length: 499 }, (_, i) => [`p-${i}`, { type: 'string' }])),
+  };
+  const element = await fixture<LyraJsonSchemaViewer>(
+    html`<lr-json-schema-viewer .schema=${schema} selected-path="/properties/p-0"></lr-json-schema-viewer>`,
+  );
+  expect(element.shadowRoot!.querySelectorAll('[part~="node"]').length).to.equal(500);
+  expect(element.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});
+
 it('does not manufacture selection for missing composition entries, tuple holes, cycles or a depth-limited descendant', async () => {
   const cyclic: { type: string; items?: JsonSchemaNode } = { type: 'array' };
   cyclic.items = cyclic;

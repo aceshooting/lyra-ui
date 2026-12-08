@@ -107,3 +107,22 @@ for (const selected of [false, true]) {
     expect(table.rows.map(row => row.id)).to.deep.equal(selected ? ['a', 'b'] : ['a']);
   });
 }
+
+it('vetoes cancelable table proposals and suppresses lr-sort while disabled, and drops non-string tags', async () => {
+  const { host, table } = await setup();
+  host.examples = [{ id: 'a', input: 'First', tags: ['valid', 42, null] as unknown as string[] }];
+  await host.updateComplete;
+  expect([...host.shadowRoot!.querySelectorAll<LyraChip>('lr-chip')].map((chip) => chip.value)).to.deep.equal(['valid']);
+
+  host.disabled = true;
+  await host.updateComplete;
+  let leakedSort = 0;
+  host.addEventListener('lr-sort', () => leakedSort++);
+  for (const type of ['lr-sort-request', 'lr-before-page-change', 'lr-retry-request']) {
+    const proposal = new CustomEvent(type, { bubbles: true, composed: true, cancelable: true, detail: {} });
+    table.dispatchEvent(proposal);
+    expect(proposal.defaultPrevented, `${type} should be vetoed while disabled`).to.equal(true);
+  }
+  table.dispatchEvent(new CustomEvent('lr-sort', { bubbles: true, composed: true, detail: { phase: 'commit', sortKey: 'input', sortDir: 'asc' } }));
+  expect(leakedSort).to.equal(0);
+});

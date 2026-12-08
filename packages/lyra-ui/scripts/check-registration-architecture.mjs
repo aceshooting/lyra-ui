@@ -870,8 +870,6 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   // Questions with a supplied, supported schema load the parameter form on demand.
   'src/components/agent-tools/agent-question/agent-question.class.ts -> src/components/agent-tools/agent-question/agent-question-children.ts -> src/components/lr-tool-param-form.ts',
   // A connected confirmation bar loads argument disclosure and JSON rendering when it receives args.
-  'src/components/agent-tools/confirm-bar/confirm-bar.class.ts -> src/components/lr-details.ts',
-  'src/components/agent-tools/confirm-bar/confirm-bar.class.ts -> src/components/lr-json-viewer.ts',
   // The expanded evaluation-run detail and the tool-timeline result view register on first use.
   'src/components/agent-tools/evaluation-run/evaluation-run.class.ts -> src/components/lr-code-block.ts',
   'src/components/agent-tools/evaluation-run/evaluation-run.class.ts -> src/components/lr-grounding-summary.ts',

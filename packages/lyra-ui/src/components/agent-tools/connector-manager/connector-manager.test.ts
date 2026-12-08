@@ -257,3 +257,32 @@ it('reuses admitted connector rows until the assigned collection changes', async
   expect(model.normalizedConnectors === initial).to.equal(false);
   expect(model.normalizedConnectors.map(row => row.id)).to.deep.equal(connectors.slice(1).map(row => row.id));
 });
+
+it('does not steal external focus when a previously focused row regains an action, and announces limit and blank-error fallbacks', async () => {
+  const outside = await fixture<HTMLButtonElement>(html`<button type="button">Outside</button>`);
+  const el = await fixture<LyraConnectorManager>(html`<lr-connector-manager .connectors=${connectors}></lr-connector-manager>`);
+  const connect = rowPart(el, 'files', 'action')!;
+  await focusByKeyboard(connect);
+  el.connectors = connectors.map((item) => (item.id === 'files' ? { ...item, status: 'connecting' as const } : item));
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === rowPart(el, 'files', 'status')).to.equal(true);
+
+  outside.focus();
+  el.connectors = connectors.map((item) => (item.id === 'files' ? { ...item, status: 'connected' as const } : item));
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+
+  const before = politeAnnouncements().length;
+  el.connectors = el.connectors.map((item) => (item.id === 'calendar' ? { ...item, status: 'error' as const, error: '   ' } : item));
+  await el.updateComplete;
+  expect(politeAnnouncements().slice(before)).to.deep.equal(['Calendar: Error']);
+
+  const beforeLimit = politeAnnouncements().length;
+  el.connectors = Array.from({ length: 101 }, (_, index) => ({
+    id: `c-${index}`, name: `Connector ${index}`, kind: 'connector' as const, status: 'disconnected' as const,
+  }));
+  await el.updateComplete;
+  const note = el.shadowRoot!.querySelector('[part="limit"]');
+  expect(note?.getAttribute('role')).to.equal('note');
+  expect(politeAnnouncements().slice(beforeLimit)).to.deep.equal([note!.textContent!]);
+});

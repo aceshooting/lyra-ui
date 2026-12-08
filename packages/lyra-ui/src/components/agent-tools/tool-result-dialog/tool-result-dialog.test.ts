@@ -1029,3 +1029,26 @@ it('names the maximize action by what it does without a contradictory pressed st
   expect(button.getAttribute('aria-label')).to.equal('Restore');
   expect(button.hasAttribute('aria-pressed')).to.equal(false);
 });
+
+it('maps maximized safe-area inline insets logically under RTL and renders tabular duration numerals', async () => {
+  const el = await fixture<LyraToolResultDialog>(html`
+    <lr-tool-result-dialog
+      dir="rtl"
+      open
+      maximized
+      tool-name="search"
+      duration-ms="1250"
+      style="--lr-safe-area-inline-start: 40px; --lr-safe-area-inline-end: 12px; --lr-space-l: 16px;"
+    ></lr-tool-result-dialog>
+  `);
+  await el.updateComplete;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  const panelStyle = getComputedStyle(panel);
+  expect(panelStyle.right).to.equal('40px');
+  expect(panelStyle.left).to.equal('16px');
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="duration"]')!).fontVariantNumeric).to.contain('tabular-nums');
+
+  el.style.setProperty('--lr-tool-result-dialog-maximized-inset', '10px 20px 30px 40px');
+  const overridden = getComputedStyle(panel);
+  expect([overridden.top, overridden.right, overridden.bottom, overridden.left]).to.deep.equal(['10px', '20px', '30px', '40px']);
+});

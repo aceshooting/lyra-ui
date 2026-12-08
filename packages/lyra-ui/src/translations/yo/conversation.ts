@@ -98,7 +98,6 @@ const strings: LyraLocaleStrings = {
   feedbackCommentTooLong: 'Lo lẹ́tà tí kò ju {max} lọ.',
   feedbackSingleReasonDescription: 'O lè yan ìdí kan tàbí má yan èyíkéyìí.',
   suggestionsLabel: 'Àwọn prompt àbá',
-  model: 'Àwòṣe',
   selectModel: 'Yan àwòṣe…',
   modelSelectNoModels: 'Kò sí àwòṣe',
   modelSelectRequired: 'Jọ̀wọ́ yan àwòṣe kan.',

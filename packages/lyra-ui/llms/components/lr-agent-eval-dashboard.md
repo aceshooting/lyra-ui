@@ -29,12 +29,12 @@ AgentEvaluationDashboardRun[] = []` (attribute: false), where each run is `{ id,
 AgentStatusValue, metrics?: Record<string, number> }`. `AgentStatusValue` accepts either a compact
 `AgentStatusKind` string or an `AgentStatusPresentation` object (`{ kind, message?, label?,
 variant?, terminal?, active? }`), preserving explicit caller labels/messages and badge variants.
-`metricId: string | null = null` — `null`, `''` and an unmatched id select the first valid metric.
+`metricId: string | null = null` (attribute `metric-id`) — `null`, `''` and an unmatched id select the first valid metric.
 A non-empty unmatched id also shows the localized `metric-unavailable` note until the id matches
 or is cleared. `label?: string` — omission localizes the heading while an
 explicit empty string renders no heading/name; `withoutChart: boolean = false` (attribute
 `without-chart`, reflected) suppresses the metric trend chart; `chartHeight: string =
-'220px'`; `maxRenderedRuns: number = 100` (attribute `max-rendered-runs`, clamped to 1–500) bounds
+'220px'` (attribute `chart-height`); `maxRenderedRuns: number = 100` (attribute `max-rendered-runs`, clamped to 1–500) bounds
 both the run list and the chart projection.
 Supply runs newest-first: when the list exceeds that window, `[part="limit"]` explains that the
 displayed rows and chart show only the most recent runs.

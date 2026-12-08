@@ -30,17 +30,13 @@ import {
   type ApprovalDecision,
 } from '../approval-state.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_approve, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmApprovedAnnounce, LYRA_DEFAULT_confirmDenied, LYRA_DEFAULT_confirmDeniedAnnounce, LYRA_DEFAULT_deny, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
-
-// Supplied arguments register their disclosure and JSON view the first time they render.
-const CONFIRM_BAR_CHILDREN = {
-  details: () => import('../../lr-details.js'),
-  'json-viewer': () => import('../../lr-json-viewer.js'),
-};
 
 export type ConfirmBarDecision = ApprovalDecision | null;
 
@@ -84,7 +80,7 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  * `<lr-confirm-bar>` — an inline, non-modal approve/deny block for one proposed action: the
  * in-flow sibling of `<lr-tool-approval-dialog>` for confirmations that should sit in the
  * transcript instead of hijacking focus. It raises the dialog's `lr-approve-request`/`lr-deny-request`
- * events, but only the bar's details carry `waitUntil()`, and it shares the dialog's
+ * events (both carrying `waitUntil()`) and shares the dialog's
  * `toolApprovalHeading`/`toolApprovalArgsLabel`/`deny`/`approve` localization keys.
  *
  * Non-modal by contract: no focus trap, no scroll lock, no Escape/backdrop semantics, and it never
@@ -171,7 +167,7 @@ const CONFIRM_BAR_PENDING_ACTION = optionalLiteralSetConverter<ApprovalAction>([
  *   does the same thing declaratively and needs no `preventDefault()`: the bar stays pending until
  *   the promise settles, then finalizes on resolution or bounces back on rejection.
  * @event lr-deny-request - `detail: { waitUntil }`, the same resolver `lr-approve-request` carries and no other data,
- *   matching the dialog's detail-free `lr-deny-request`. Cancelable, same `pendingAction` mechanism as `lr-approve-request`.
+ *   matching `<lr-tool-approval-dialog>`'s `lr-deny-request`. Cancelable, same `pendingAction` mechanism as `lr-approve-request`.
  * @event lr-decision-settled - `detail: { decision }`. Emitted after the decided `[part="status"]`
  *   has rendered and its live-region announcement has been made, on every path that reaches a
  *   decision, including a host writing `.decision` directly. Non-cancelable: the decision is already
@@ -307,8 +303,8 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   /** Disables both Deny and Approve and makes `decide()` a no-op, without discarding any
    *  in-flight `decision`/`pendingAction` state. Distinct from `pendingAction`, which marks one
-   *  specific action as awaiting the host while the other stays interactive, while `disabled`
-   *  blocks both regardless of `pendingAction`. Reflects as an attribute. */
+   *  specific action as awaiting the host (`loading` on the activated button and `disabled` on
+   *  the other), while `disabled` blocks both regardless of `pendingAction`. Reflects as an attribute. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Fill treatment of the Deny button. */
@@ -386,17 +382,17 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   private readonly headingId = nextId('confirm-bar-heading');
 
-  private argsRegistration?: Promise<unknown>;
-
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.loadChildren();
+    if (this.hasUpdated && this.args !== undefined) {
+      const hasUndefined = this.renderRoot.querySelector(':not(:defined)') !== null;
+      this.loadChildren();
+      if (hasUndefined) this.requestUpdate();
+    }
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const settled = await super.getUpdateComplete();
-    await this.argsRegistration;
-    return settled;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override willUpdate(changed: PropertyValues): void {
@@ -407,11 +403,12 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     if (
       changed.has('decision') &&
       changed.get('decision') !== undefined &&
-      this.decision != null &&
-      this.pendingAction != null
+      this.decision != null
     ) {
-      this.handOffDecidedFocus();
-      this.pendingAction = null;
+      if (this.pendingAction != null || shadowFocusTarget(this) !== null) {
+        this.handOffDecidedFocus();
+      }
+      if (this.pendingAction != null) this.pendingAction = null;
     }
     // A replacement proposal must acquire its own approval.
     if (
@@ -444,15 +441,19 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    */
   private focusInitial(): void {
     void this.updateComplete.then(async () => {
-      if (!this.isConnected) return;
+      if (!this.isConnected || !this.autofocus) return;
       const deny = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
         '[part="deny-button"]',
       );
-      await deny?.updateComplete;
-      if (!this.isConnected) return;
+      try {
+        await deny?.updateComplete;
+      } catch {
+        // Fall through to focusability check and status fallback.
+      }
+      if (!this.isConnected || !this.autofocus) return;
       const target = deny && isComposedFocusAvailable(deny) ? deny : this.statusEl;
       target?.focus();
-    });
+    }, () => undefined);
   }
 
   /** `escape-denies`'s implementation, bound to `[part="base"]` -- see the class doc for why this
@@ -464,7 +465,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     if (!this.escapeDenies || event.key !== 'Escape') return;
     // An open popup inside the bar (or IME composition) owns this Escape.
     const path = event.composedPath();
-    const inOpenPopup = path.slice(0, path.indexOf(this)).some((node) => node instanceof Element && node.hasAttribute('open'));
+    const inOpenPopup = path.slice(0, path.indexOf(this)).some((node) => isElementNode(node) && node.hasAttribute('open'));
     if (event.defaultPrevented || event.isComposing || inOpenPopup) return;
     const decisionBefore = this.decision;
     const pendingBefore = this.pendingAction;
@@ -500,7 +501,12 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   /** Resolves `returnFocusTo`, which may be a thunk, at the moment focus is actually handed over. */
   private resolvedReturnFocusTarget(): HTMLElement | null {
     const target = this.returnFocusTo;
-    return typeof target === 'function' ? target() : target;
+    if (typeof target !== 'function') return target;
+    try {
+      return target();
+    } catch {
+      return null;
+    }
   }
 
   // Focus the status when the opener is unavailable. A callback can find an opener
@@ -515,7 +521,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   }
 
   private loadChildren(): void {
-    if (this.isConnected) this.argsRegistration = loadLazyChildren(CONFIRM_BAR_CHILDREN, this.renderRoot) ?? this.argsRegistration;
+    if (this.isConnected && this.args !== undefined) ensureLazyChildren(this, 'confirm-bar');
   }
 
   protected override updated(changed: PropertyValues): void {

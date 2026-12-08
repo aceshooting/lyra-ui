@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { toolParamChoices, validToolParamConstraints } from './tool-param-constraints.js';
+import { toolParamChoices, toolParamConstraintFailure, validToolParamConstraints } from './tool-param-constraints.js';
 import type { ToolParamFormProperty } from './tool-param-types.js';
 
 describe('tool param schema memoization', () => {
@@ -24,5 +24,19 @@ describe('tool param schema memoization', () => {
     const plain = { type: 'string' } as unknown as ToolParamFormProperty;
     expect(toolParamChoices(plain)).to.equal(undefined);
     expect(toolParamChoices(plain)).to.equal(undefined);
+  });
+
+  it('validates date-time timezone offsets, rejects non-string enum constraints, and ignores non-array enumNames', () => {
+    const dt: ToolParamFormProperty = { type: 'string', format: 'date-time' };
+    expect(toolParamConstraintFailure(dt, '2026-01-02T03:04:05Z')).to.equal(undefined);
+    expect(toolParamConstraintFailure(dt, '2026-01-02T03:04:05+23:59')).to.equal(undefined);
+    expect(toolParamConstraintFailure(dt, '2026-01-02T03:04:05+24:00')).to.equal('format');
+    expect(toolParamConstraintFailure(dt, '2026-01-02T03:04:05-12:60')).to.equal('format');
+
+    const numericEnum = { type: 'number', enum: ['1', '2'] } as unknown as ToolParamFormProperty;
+    expect(validToolParamConstraints(numericEnum)).to.equal(false);
+
+    const badEnumNames = { type: 'string', enum: ['a', 'b'], enumNames: 'AB' } as unknown as ToolParamFormProperty;
+    expect(toolParamChoices(badEnumNames)!.map((choice) => choice.label)).to.deep.equal(['a', 'b']);
   });
 });

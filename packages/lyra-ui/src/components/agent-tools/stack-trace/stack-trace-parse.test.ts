@@ -401,6 +401,17 @@ describe('parseStackTrace', () => {
     );
     expect(groups[0]!.frames[2]).to.deep.include({ functionName: 'other', file: 'https://example.com/other.js' });
   });
+
+  it('parses Firefox/Safari frames with trailing whitespace', () => {
+    const groups = parseStackTrace('run@https://example.com/app.js:12:3   ', []);
+    expect(groups).to.have.lengthOf(1);
+    expect(groups[0]!.frames[0]).to.deep.include({
+      functionName: 'run',
+      file: 'https://example.com/app.js',
+      line: 12,
+      column: 3,
+    });
+  });
 });
 
 describe('malformed frame tokens degrade to raw trace text', () => {

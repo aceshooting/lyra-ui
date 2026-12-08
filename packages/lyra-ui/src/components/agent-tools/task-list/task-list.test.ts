@@ -1069,3 +1069,39 @@ it('ignores a queued disclosure activation after the host switches to a static h
   el.shadowRoot!.querySelector<HTMLButtonElement>('[part="header"]')!.click();
   expect(events).to.deep.equal(['request', 'toggle']);
 });
+
+it('re-seeds legacy status tracking silently when treeSource is cleared', async () => {
+  const source = {
+    revision: 1,
+    total: 1,
+    rowAt: () => ({ id: 'src-1', depth: 0, value: { id: 'src-1', label: 'Source step', status: 'running' as const } }),
+    summary: () => ({ total: 1, completed: 0 }),
+  };
+  const el = await fixture<LyraTaskList>(html`
+    <lr-task-list
+      .items=${[{ id: 'step-1', label: 'Build', status: 'pending' }]}
+      .treeSource=${source}
+    ></lr-task-list>
+  `);
+  const region = el.shadowRoot!.querySelector('lr-live-region') as HTMLElement & {
+    announce(text: string, options?: unknown): void;
+  };
+  const announced: string[] = [];
+  const originalAnnounce = region.announce.bind(region);
+  region.announce = (message: string, options?: unknown) => {
+    announced.push(message);
+    originalAnnounce(message, options);
+  };
+  try {
+    el.treeSource = undefined;
+    await el.updateComplete;
+    expect(announced).to.deep.equal([]);
+
+    el.items = [{ id: 'step-1', label: 'Build', status: 'success' }];
+    await el.updateComplete;
+    expect(announced.length).to.equal(1);
+    expect(announced[0]).to.include('Build');
+  } finally {
+    region.announce = originalAnnounce;
+  }
+});

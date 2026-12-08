@@ -17044,6 +17044,7 @@ export interface LyraComponentTypeMap {
       | '--lr-icon-button-radius'
       | '--lr-overlay-border'
       | '--lr-overlay-radius'
+      | '--lr-overlay-shadow-modal'
       | '--lr-overlay-surface'
       | '--lr-tool-result-dialog-denied-bg'
       | '--lr-tool-result-dialog-denied-color'

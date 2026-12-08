@@ -3,6 +3,7 @@ import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { hasSlotContent } from '../../../internal/slot-content.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { styles } from './result-card.styles.js';
@@ -95,38 +96,27 @@ export class LyraResultCard extends LyraElement {
   @state() private hasActionsSlot = false;
   @state() private hasBodySlot = false;
 
-  private hasDefaultSlotContent(): boolean {
-    for (const node of this.childNodes) {
-      if (node.nodeType === 1) {
-        if (!(node as Element).getAttribute('slot')) return true;
-      } else if (node.nodeType === 3 && (node.textContent ?? '').trim() !== '') {
-        return true;
-      }
-    }
-    return false;
-  }
-
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.hasUpdated) {
       this.seedFirstRenderState(() => {
-        this.hasActionsSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'actions');
-        this.hasBodySlot = this.hasDefaultSlotContent();
+        this.hasActionsSlot = hasSlotContent(this, 'actions');
+        this.hasBodySlot = hasSlotContent(this);
       });
     }
   }
 
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private onActionsSlotChange = (): void => {
-    this.hasActionsSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'actions');
+    this.updateBrowserDerivedState(() => {
+      this.hasActionsSlot = hasSlotContent(this, 'actions');
+    });
   };
 
-  private onBodySlotChange = (event: Event): void => {
-    const slot = event.target as HTMLSlotElement;
-    const assigned = slot.assignedNodes({ flatten: true });
-    this.hasBodySlot = assigned.some((node) =>
-      node.nodeType === 1 || (node.nodeType === 3 && (node.textContent ?? '').trim() !== ''),
-    ) || this.hasDefaultSlotContent();
+  private onBodySlotChange = (): void => {
+    this.updateBrowserDerivedState(() => {
+      this.hasBodySlot = hasSlotContent(this);
+    });
   };
 
   override render(): TemplateResult {
@@ -150,7 +140,7 @@ export class LyraResultCard extends LyraElement {
             <slot name="actions" @slotchange=${this.onActionsSlotChange}></slot>
           </div>
         </div>
-        <div part="body" ?hidden=${!this.hasBodySlot}><slot @slotchange=${this.onBodySlotChange}></slot></div>
+        <div part="body" ?hidden=${!this.renderSlotPresence(this.hasBodySlot)}><slot @slotchange=${this.onBodySlotChange}></slot></div>
       </div>
     `;
   }

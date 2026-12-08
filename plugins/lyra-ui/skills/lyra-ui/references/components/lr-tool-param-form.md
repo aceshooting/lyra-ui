@@ -34,8 +34,8 @@ Renders one form control per top-level property of a JSON Schema object, for ad 
 approval-editing UIs (e.g. "the agent wants to call `create_event(title, attendees, allDay)` — let the
 user tweak the arguments before running it"). First-party invention (no Web Awesome equivalent).
 With no host name, the `base` part is the accessible `role="group"`; a native external `<label for>`
-can name the form-associated host. A non-empty host `aria-label` remains on the host as the sole
-aggregate semantic owner, so `base` omits its duplicate role/name. The individual generated fields
+can name the form-associated host. A non-empty host `aria-label` is forwarded onto the `base`
+`role="group"` so the fieldset group carries the author's name. The individual generated fields
 keep their own purpose-specific names in every case.
 
 Choosing Boolean Unset keeps an explicit `undefined` value when a schema default exists; deleting
@@ -164,12 +164,12 @@ current value snapshot, every property with defaults resolved, not just the fiel
 `detail: { valid: boolean; errors: Readonly<Record<string, string>> }` — deduplicated on
 effective native validity, including consumer custom errors and own/fieldset validation barring;
 fired once up front at connect time and after every effective change; serialization-only failures
-publish their root message as `errors.base` and `formError`), and no-detail `focus`/`blur` events for
-generated native text/number inputs. The composed
-`<lr-select>` controls already bubble their own focus/blur bridges through the host.
-Nested control events (`input`, `change`, `lr-change`, the selects' `lr-show`/`lr-after-show`/
-`lr-hide`/`lr-after-hide`, and option mutation) are contained at the form boundary; consumers receive
-the single form-level `lr-input` contract.
+publish their root message as `errors.base` and `formError`), `lr-change` (same deeply frozen
+`detail: { value: ToolParamFormValue }` on committed field changes), native `input`/`change`
+re-dispatches, and no-detail `focus`/`blur` events for generated text inputs. The composed
+`<lr-select>` and `<lr-number-input>` controls already bubble their own focus/blur bridges through the host.
+Nested control events (`lr-show`/`lr-after-show`/`lr-hide`/`lr-after-hide`, and option mutation) are
+contained at the form boundary; consumers receive the form-level `lr-input`/`lr-change` contract.
 `lr-invalid` (no detail) is the bubbling/composed, cancelable alias emitted when the complete
 parameter form fails a native validity check; preventing it also prevents the native `invalid`
 event's default validation UI.
@@ -195,22 +195,23 @@ validate JSON Schema property presence. A blank field title falls back to its pr
 
 **CSS parts:** `base` (the aggregate `role="group"`), `field`, `label`, `control`, `description`,
 `error`, `unsupported`, `empty`.
-`control` is the native `<input>` for a `'string'` (non-enum) or `'number'`/`'integer'` field — one
-shared part name across both the text and number inputs, and deliberately _not_ present on the
-`'boolean'`/enum (`<lr-select>`), or unsupported-type fallback branches, which are
-composed components with their own part surfaces rather than raw natives. It is purely an additive
-external theming hook: the internal `.control` class the stylesheet targets is unchanged.
+`control` is the native `<input>` for a `'string'` (non-enum) field or the composed `<lr-number-input>`
+for a `'number'`/`'integer'` field — one shared part name across both text and number inputs, and
+deliberately _not_ present on the `'boolean'`/enum (`<lr-select>`), or unsupported-type fallback
+branches, which are composed components with their own part surfaces rather than raw natives. It is
+purely an additive external theming hook: the internal `.control` class the stylesheet targets is unchanged.
 
 **Themeable custom properties:** `--lr-tool-param-form-invalid-border-color` (default
-`var(--lr-color-danger)`) — border color of an invalid generated native text or number input.
+`var(--lr-color-danger)`) — border color of an invalid generated native text input (number fields
+inherit `--lr-input-*` / `--lr-color-danger` through `<lr-number-input>`).
 This component-scoped indirection retints invalid borders without changing error text, required
 markers, or other danger-coloured surfaces. Shared tokens remain available for the rest of the
 form: `--lr-space-l/-xs/-s`, `--lr-color-border`, `--lr-radius`, `--lr-color-surface`,
 `--lr-color-danger`, `--lr-color-text-quiet`, `--lr-focus-ring-width/-color/-offset`,
 `--lr-opacity-disabled`.
 
-**Optional peer deps:** none — internally renders `<lr-select>` and `<lr-option>`, both bundled
-dependencies of this package imported directly, not optional peers.
+**Optional peer deps:** none — internally renders `<lr-select>`, `<lr-option>`, and `<lr-number-input>`,
+all bundled dependencies of this package imported directly, not optional peers.
 
 ```html
 <lr-tool-param-form></lr-tool-param-form>
@@ -235,8 +236,8 @@ This component owns no Submit/Cancel/Approve chrome — a consumer composes it i
 (e.g. `<lr-tool-approval-dialog>`) and reads `.value`/`.errors`/`checkValidity()` (or calls
 `reportValidity()` right before acting). Fields render in `Object.keys(schema.properties)` order
 (insertion order). A `'string'` property with a non-empty `enum` renders as a `<lr-select>` of
-`<lr-option>`s; a plain `'string'` renders a text `<input>`; `'number'`/`'integer'` render a numeric
-`<input type="number">` (`step="1"` for integer, `step="any"` for number); `'boolean'` renders a
+`<lr-option>`s; a plain `'string'` renders a text `<input>`; `'number'`/`'integer'` render a localized
+`<lr-number-input>` (`step="1"` for integer, `step="any"` for number); `'boolean'` renders a
 tri-state `<lr-select>` with localized Unset/True/False choices. This preserves the semantic
 difference between an absent optional property and an explicit `false`. Enum and boolean
 descriptions/errors flow through `<lr-select>`'s `.hint`/`.errorText` control chrome. The outer
@@ -264,7 +265,7 @@ a JSON object, falls back to `{}` for malformed/non-object state, and does not e
 
 **Known gotchas:**
 
-- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'` renders an inline
+- a schema property whose `type` isn't `'string'`/`'number'`/`'integer'`/`'boolean'`/`'array'` renders an inline
   "Unsupported field type" message exposed as `[part="unsupported"]` and fails closed with custom
   validity instead of throwing or being silently dropped.
 - inline per-field errors only render once a field has been visited (`focusout`) at least once, or

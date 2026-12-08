@@ -87,3 +87,32 @@ it('matches a quoted span id when updating the active bar in a document without 
     expect(bar.tabIndex).to.equal(0);
   } finally { el.remove(); }
 });
+
+it('syncs roving tabindex on bar focus/click, ignores repeated Enter/Space activation, and refits a remounted axis', async () => {
+  const el = await fixture<LyraSpanWaterfall>(html`<lr-span-waterfall style="inline-size: 160px" .spans=${SPANS}></lr-span-waterfall>`);
+  const [early, late] = bars(el);
+  expect(early!.tabIndex).to.equal(0);
+  expect(late!.tabIndex).to.equal(-1);
+
+  late!.click();
+  expect(early!.tabIndex).to.equal(-1);
+  expect(late!.tabIndex).to.equal(0);
+
+  let activations = 0;
+  el.addEventListener('lr-span-select', () => { activations += 1; });
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[role="list"]')!;
+  for (const key of ['Enter', ' ']) {
+    const repeated = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true });
+    list.dispatchEvent(repeated);
+    expect(repeated.defaultPrevented).to.equal(true);
+  }
+  expect(activations).to.equal(0);
+
+  el.withoutAxis = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="axis"]') === null).to.equal(true);
+  el.withoutAxis = false;
+  await el.updateComplete;
+  const ticks = el.shadowRoot!.querySelectorAll('[part="tick"]');
+  expect(ticks.length).to.be.greaterThan(0);
+});

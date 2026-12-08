@@ -574,11 +574,14 @@ describe('template whitespace', () => {
 it('renders a segment whose redactions field is malformed instead of blanking the inspector', async () => {
   const el = await fixture<LyraContextInspector>(html`
     <lr-context-inspector .segments=${[
-      { id: 'a', label: 'A', text: 'abc', tokens: 1, redactions: {} },
+      { id: 'a', label: 'A', text: 'abc', tokens: 1, redactions: { length: 5 } },
       { id: 'b', label: 'B', text: 'def', tokens: 1, redactions: [null, { start: 0, end: 1 }] },
     ] as unknown as ContextInspectorSegment[]}></lr-context-inspector>
   `);
   expect(el.shadowRoot!.querySelectorAll('[part="segment"]').length).to.equal(2);
+  const exporter = el.shadowRoot!.querySelector('lr-export-button') as LyraExportButton;
+  expect(exporter.rows[0]!['redactionCount']).to.equal(0);
+  expect(exporter.rows[1]!['redactionCount']).to.equal(2);
 });
 
 it('exposes a redacted range to assistive technology as text, not only as a highlight', async () => {

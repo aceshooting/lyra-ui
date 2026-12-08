@@ -80,7 +80,7 @@ describe('lr-browser-frame', () => {
   });
 
   it('recreates its viewport observer in the adopted owner realm and disconnects the old one', async () => {
-    const el = (await fixture(html`<lr-browser-frame></lr-browser-frame>`)) as LyraBrowserFrame;
+    const el = (await fixture(html`<lr-browser-frame frame-src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></lr-browser-frame>`)) as LyraBrowserFrame;
     await el.updateComplete;
     el.remove();
     const iframe = document.createElement('iframe');
@@ -231,8 +231,8 @@ describe('lr-browser-frame', () => {
     img.dispatchEvent(new Event('load'));
     await el.updateComplete;
     const ping = el.shadowRoot!.querySelector('[part="ping"]') as HTMLElement;
-    expect(ping.style.left).to.equal('0px');
-    expect(ping.style.top).to.equal('0px');
+    expect(ping.style.left).to.equal('50%');
+    expect(ping.style.top).to.equal('50%');
   });
 
   it('keeps all toolbar controls reachable in a 320px allocation with long localized text', async () => {
@@ -417,7 +417,7 @@ describe('lr-browser-frame', () => {
       const wrapper = (await fixture(html`
         <div style="inline-size: 400px">
           <lr-browser-frame
-            frame-src="https://example.com/shot.png"
+            frame-src="data:image/gif;base64,R0lGODlhAQABAAAAACw="
             .pings=${[{ id: 'p1', x: 50, y: 50, kind: 'click' }]}
           ></lr-browser-frame>
         </div>

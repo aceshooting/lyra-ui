@@ -20,7 +20,33 @@ import { LYRA_DEFAULT_stackTraceInternalFrames, LYRA_DEFAULT_stackTraceLabel, LY
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const regexpSource = Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')!.get!;
+const regexpSource = Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')!.get as (this: unknown) => string;
+const regexpFlagGetters: ReadonlyArray<readonly [(this: unknown) => boolean | undefined, string]> = (
+  [
+    ['hasIndices', 'd'],
+    ['global', 'g'],
+    ['ignoreCase', 'i'],
+    ['multiline', 'm'],
+    ['dotAll', 's'],
+    ['unicode', 'u'],
+    ['unicodeSets', 'v'],
+    ['sticky', 'y'],
+  ] as const
+).flatMap(([property, flag]) => {
+  const getter = Object.getOwnPropertyDescriptor(RegExp.prototype, property)?.get as
+    | ((this: unknown) => boolean | undefined)
+    | undefined;
+  return getter ? [[getter, flag] as const] : [];
+});
+
+function readRegExpFlags(pattern: unknown): string {
+  let flags = '';
+  for (const [getter, flag] of regexpFlagGetters) {
+    if (getter.call(pattern)) flags += flag;
+  }
+  return flags;
+}
+
 const MAX_INTERNAL_PATTERNS = 10_000;
 
 function snapshotInternalPatterns(value: unknown): readonly (string | RegExp)[] {
@@ -49,8 +75,8 @@ function snapshotInternalPatterns(value: unknown): readonly (string | RegExp)[] 
       if (typeof pattern === 'string') {
         if (pattern.trim().length > 0) patterns.push(pattern);
       } else {
-        const source: string = regexpSource.call(pattern);
-        patterns.push(new RegExp(source, pattern.flags));
+        const source = regexpSource.call(pattern);
+        patterns.push(new RegExp(source, readRegExpFlags(pattern)));
       }
     } catch {
       // A malformed entry cannot suppress later valid patterns.
@@ -149,7 +175,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
-  static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
+  static override styles = [LyraElement.styles, agentActionButtonStyles, styles];
 
   /** The raw stack trace text to parse and render. Removing the attribute clears its displayed text. */
   @property() trace = '';
@@ -169,7 +195,7 @@ export class LyraStackTrace extends LyraElement<LyraStackTraceEventMap> {
     return this._internalPatterns;
   }
   set internalPatterns(value: readonly (string | RegExp)[]) {
-    if (value === this.patternsSource) return;
+    if (value === this._internalPatterns || value === this.patternsSource) return;
     this.patternsSource = value;
     const previous = this._internalPatterns;
     this._internalPatterns = snapshotInternalPatterns(value);

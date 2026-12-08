@@ -834,4 +834,47 @@ describe('lr-eval-run remediation (evals batch)', () => {
     ]}></lr-eval-run>`);
     expect(el.shadowRoot!.querySelector('[part="example-status"]')!.getAttribute('variant')).to.equal('neutral');
   });
+
+  it('ignores non-array toolTrace and prevents re-entrant tool approval decisions', async () => {
+    const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${[
+      {
+        id: 'e1',
+        label: 'One',
+        status: { kind: 'done' },
+        input: { text: 'in' },
+        output: { text: 'out' },
+        toolTrace: 'not-an-array',
+      },
+      {
+        id: 'e2',
+        label: 'Two',
+        status: { kind: 'waiting-approval' },
+        input: { text: 'in' },
+        output: { text: 'out' },
+        toolTrace: [{ invocationId: 'inv-1', name: 'run', status: 'waiting-approval' }],
+      },
+    ] as unknown as EvalExampleResult[]}></lr-eval-run>`);
+    const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="example"]')];
+    rows[0]!.dispatchEvent(new CustomEvent('lr-toggle', { bubbles: true, composed: true, detail: { expanded: true } }));
+    rows[1]!.dispatchEvent(new CustomEvent('lr-toggle', { bubbles: true, composed: true, detail: { expanded: true } }));
+    await el.updateComplete;
+    expect(rows[0]!.querySelector('[part="tool-trace"]') === null).to.equal(true);
+
+    const timeline = rows[1]!.querySelector('[part="tool-trace"]')!;
+    let reentrantPrevented = false;
+    let leakedNested = 0;
+    el.addEventListener('lr-tool-approval-decide-request', () => leakedNested++);
+    el.addEventListener('lr-example-tool-approval-decide-request', () => {
+      const nested = new CustomEvent('lr-tool-approval-decide-request', {
+        bubbles: true, composed: true, cancelable: true, detail: { invocationId: 'inv-1', approved: true },
+      });
+      timeline.dispatchEvent(nested);
+      reentrantPrevented = nested.defaultPrevented;
+    }, { once: true });
+    timeline.dispatchEvent(new CustomEvent('lr-tool-approval-decide-request', {
+      bubbles: true, composed: true, cancelable: true, detail: { invocationId: 'inv-1', approved: true },
+    }));
+    expect(reentrantPrevented).to.equal(true);
+    expect(leakedNested).to.equal(0);
+  });
 });

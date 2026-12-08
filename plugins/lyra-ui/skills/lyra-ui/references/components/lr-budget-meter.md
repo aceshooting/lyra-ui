@@ -68,7 +68,7 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | --- | --- |
 | `base` | Component wrapper and semantic group. |
 | `label` | Visible meter label. |
-| `meter` | Progressbar, present only for a positive finite limit. |
+| `meter` | Budget meter (`role="meter"`), present only for a positive finite limit. |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
 | `percent` | Localized percentage text. |

@@ -1,7 +1,7 @@
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
-import { activeFill, disabledControl, focusRing } from '../../../internal/interactive-control.styles.js';
-import { panelFrame, panelFramePlain } from '../../../internal/panel-frame.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { panelFrame, panelFrameLegend, panelFramePlain } from '../../../internal/panel-frame.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -13,13 +13,7 @@ export const styles = css`
     ${panelFrame}
   }
 
-  [part='legend'] {
-    max-inline-size: 100%;
-    padding-inline: var(--lr-space-2xs);
-    font-size: var(--lr-decision-legend-font-size, var(--lr-font-size-lg));
-    font-weight: var(--lr-font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
+  ${panelFrameLegend}
 
   [part='list'] {
     display: flex;
@@ -66,13 +60,14 @@ export const styles = css`
     ${nativeControlSurface}
     border-radius: var(--lr-form-control-radius);
     color-scheme: inherit;
+    ${interactiveTransition}
   }
 
-  [part='decision']:where(:not(:disabled)):hover {
+  [part='decision']:where(:not(:disabled):not([data-readonly])):hover {
     background: var(--lr-color-surface-raised);
   }
 
-  [part='decision']:where(:not(:disabled)):active {
+  [part='decision']:where(:not(:disabled):not([data-readonly])):active {
     background: ${activeFill('var(--lr-color-surface-raised)')};
   }
 
@@ -80,7 +75,7 @@ export const styles = css`
     ${focusRing}
   }
 
-  [part='decision'][data-readonly] {
+  [part='decision']:where([data-readonly]) {
     display: inline-block;
     min-inline-size: 0;
     padding-block: var(--lr-space-2xs);

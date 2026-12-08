@@ -226,7 +226,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   private focusStopPath: string | null = null;
 
   /** Clone-owned recursive schema snapshot. Reassign a new record after changing any branch.
-   *  Bounded and depth-clamped by {@link snapshotSchemaNode}; a malformed branch is omitted
+   *  Bounded and depth-clamped by {@link snapshotSchema}; a malformed branch is omitted
    *  without discarding admitted siblings. A runtime non-array `required` keyword is absent. */
   @property({ attribute: false })
   get schema(): JsonSchemaNode | null {
@@ -487,8 +487,8 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     }
     const selected = path === this.selectedPath;
     if (ancestors.has(schema)) {
-      return html`<li part="node">
-        <span part="description">${this.localize('schemaViewerCircular')}</span>
+      return html`<li part="node" style=${styleMap({ '--_lr-schema-depth': `${depth}` })}>
+        <p part="description">${this.localize('schemaViewerCircular')}</p>
       </li>`;
     }
     const nextAncestors = new Set(ancestors).add(schema);
@@ -507,6 +507,7 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     }> = [];
     // Keep scanning for the reserved child after the shared budget runs out.
     let pendingReservedChild = budget.reservedPaths.has(path) && path !== this.selectedPath;
+    let unreservedChildren = 0;
     const requiredKeys = Array.isArray(schema.required) ? schema.required : undefined;
     let requiredLookups = 0;
     let requiredMembership: ReadonlySet<string> | undefined;
@@ -518,9 +519,11 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
     }, requiredKey?: string): boolean => {
       if (pendingReservedChild && budget.reservedPaths.has(child.path)) {
         pendingReservedChild = false;
-      } else if (children.length >= budget.remaining) {
+      } else if (unreservedChildren >= budget.remaining) {
         budget.truncated = true;
         return pendingReservedChild;
+      } else {
+        unreservedChildren += 1;
       }
       // Resolve membership only for admitted properties; a lone child needs no full index.
       if (requiredKey !== undefined && requiredKeys) {

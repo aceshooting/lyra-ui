@@ -76,3 +76,20 @@ it('folds internal frames with a regular expression from another document', asyn
   expect(el.shadowRoot!.querySelectorAll('[part="frame"]').length).to.equal(1);
   expect(pattern.lastIndex).to.equal(0);
 });
+
+it('reads RegExp flags from internal slots without invoking shadowed getters and ignores self-reassignment', async () => {
+  let flagReads = 0;
+  const pattern = /\/vendor\//i;
+  Object.defineProperty(pattern, 'flags', { get() { flagReads += 1; return ''; } });
+  Object.defineProperty(pattern, 'ignoreCase', { get() { flagReads += 1; return false; } });
+  const el = await fixture<LyraStackTrace>(html`<lr-stack-trace .trace=${trace} .internalPatterns=${[pattern]}></lr-stack-trace>`);
+  expect(flagReads).to.equal(0);
+  expect((el.internalPatterns[0] as RegExp).ignoreCase).to.equal(true);
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="internal-toggle"]')!;
+  toggle.click();
+  await el.updateComplete;
+  expect(toggle.getAttribute('aria-expanded')).to.equal('true');
+  el.internalPatterns = el.internalPatterns;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[part="internal-toggle"]')!.getAttribute('aria-expanded')).to.equal('true');
+});

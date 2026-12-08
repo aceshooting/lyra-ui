@@ -3,6 +3,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import type { LyraToolCallBlock } from './tool-call-block.class.js';
 import '../../lr-tool-call-block.js';
 import { registerToolRenderer } from '../tool-result-view/registry.js';
+import { redactField, redactToolDetail } from '../tool-redaction.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -835,4 +836,15 @@ it('spins the running glyph at a constant rate over the ambient duration', async
   expect(computed.animationName).to.equal('lr-tool-status-spin');
   expect(computed.animationDuration).to.equal('1.8s');
   expect(computed.animationTimingFunction).to.equal('linear');
+});
+
+it('fails closed on revoked Proxy payloads and hits the redaction cache for NaN values', () => {
+  const revoked = Proxy.revocable({ secret: 'token' }, {});
+  revoked.revoke();
+  expect(redactField(revoked.proxy, 'args', ['args.secret'], '[redacted]')).to.equal('[redacted]');
+
+  const paths = Object.freeze(['args.secret']);
+  const first = redactToolDetail({ args: Number.NaN, result: Number.NaN, error: Number.NaN }, paths, '[redacted]');
+  const second = redactToolDetail({ args: Number.NaN, result: Number.NaN, error: Number.NaN }, paths, '[redacted]', first);
+  expect(second).to.equal(first);
 });

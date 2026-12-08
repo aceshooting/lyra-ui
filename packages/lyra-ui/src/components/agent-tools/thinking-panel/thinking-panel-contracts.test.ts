@@ -90,3 +90,15 @@ it('uses the host accessible name on its inner region', async () => {
   const el = await fixture(html`<lr-thinking-panel aria-label="Run history" label="Visible" expanded></lr-thinking-panel>`);
   expect(el.shadowRoot!.querySelector('[part="body"]')!.getAttribute('aria-label')).to.equal('Run history');
 });
+
+it('honors explicit follow="false" when mounted expanded in live mode', async () => {
+  const el = await fixture<LyraThinkingPanel>(html`
+    <lr-thinking-panel expanded follow="false" style="--lr-thinking-panel-max-block-size: 4rem">
+      ${'Reasoning line. '.repeat(200)}
+    </lr-thinking-panel>
+  `);
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  expect(el.follow).to.equal(false);
+  expect(el.getAttribute('follow')).to.equal('false');
+  expect(body.scrollTop).to.equal(0);
+});

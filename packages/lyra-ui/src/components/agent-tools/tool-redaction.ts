@@ -92,12 +92,18 @@ function redactBranch(
   if (depth >= MAX_REDACTION_DEPTH || budget.nodes >= MAX_REDACTION_NODES) return placeholder;
   budget.nodes++;
   if (!paths.some((p) => p.startsWith(`${currentPath}.`))) return value;
-  if (Array.isArray(value)) {
+  let array: unknown[] | null = null;
+  try {
+    if (Array.isArray(value)) array = value;
+  } catch {
+    return placeholder;
+  }
+  if (array) {
     try {
       const result: unknown[] = [];
-      for (let index = 0; index < value.length; index++) {
+      for (let index = 0; index < array.length; index++) {
         if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
-        result.push(redactBranch(value[index], `${currentPath}.${index}`, paths, placeholder, budget, depth + 1));
+        result.push(redactBranch(array[index], `${currentPath}.${index}`, paths, placeholder, budget, depth + 1));
       }
       return result;
     } catch {
@@ -188,9 +194,9 @@ export function redactToolDetail(
   const { args, result, error } = source;
   if (
     previous
-    && previous.sourceArgs === args
-    && previous.sourceResult === result
-    && previous.sourceError === error
+    && Object.is(previous.sourceArgs, args)
+    && Object.is(previous.sourceResult, result)
+    && Object.is(previous.sourceError, error)
     && previous.sourcePaths === paths
     && previous.placeholder === placeholder
   ) {

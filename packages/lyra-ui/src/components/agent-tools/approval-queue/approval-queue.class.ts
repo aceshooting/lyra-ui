@@ -1,5 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
@@ -26,6 +26,7 @@ import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_approvalQueueEmpty, LYRA_DEFAULT_approvalQueueLabel, LYRA_DEFAULT_approvalQueueLimit, LYRA_DEFAULT_approvalQueueOpen, LYRA_DEFAULT_approvalQueuePending, LYRA_DEFAULT_approvalQueuePendingCount, LYRA_DEFAULT_confirmApproved, LYRA_DEFAULT_confirmDenied } from '../../../internal/default-strings/agent-tools.generated.js';
+import { LYRA_DEFAULT_statusUnknown } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type ApprovalRequestStatus = 'pending' | ApprovalDecision;
@@ -135,6 +136,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     approvalQueuePendingCount: LYRA_DEFAULT_approvalQueuePendingCount,
     confirmApproved: LYRA_DEFAULT_confirmApproved,
     confirmDenied: LYRA_DEFAULT_confirmDenied,
+    statusUnknown: LYRA_DEFAULT_statusUnknown,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -166,7 +168,8 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   /** Withholds argument editing in the nested approval dialog. */
   @property({ type: Boolean }) readonly = false;
   /** Accessible name and visible heading. Optional. Omitting it localizes the default
-   *  `approvalQueueLabel` message; an explicit empty string renders no visible/accessible label. */
+   *  `approvalQueueLabel` message; an explicit empty string omits the visible heading text and
+   *  heading semantics while keeping the localized accessible name unless overridden on the host. */
   @property() label?: string;
 
   // A nested dialog close may accompany a host request replacement in the
@@ -181,12 +184,20 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   private readonly decidedInvocationIds = new Set<string>();
   private settledAnnouncements: string[] = [];
   private focusAnchorId: string | null = null;
+  private focusAnchorIndex = -1;
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.sink.adopted();
+  }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.decidedInvocationIds.clear();
     this.settledAnnouncements = [];
+    this.dialogArgs = undefined;
+    this.focusAnchorId = null;
+    this.focusAnchorIndex = -1;
   }
 
   /** The decision a vetoed `lr-approval-decision-request` holds in the open dialog, or `null`. */
@@ -239,7 +250,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     if (!changed.has('requests') && !changed.has('selectedInvocationId')) return;
     const selectedInvocationId = this.selectedInvocationId;
     const selected = this.selectedRequest;
-    if (selected && (selected.status ?? 'pending') === 'pending') return;
+    if (selected && this.normalizedStatus(selected.status) === 'pending') return;
     const previousSelected = selectedInvocationId !== null && changed.has('requests')
       ? this.normalizedRequestsFor(changed.get('requests')).find(
           (request) => request.id === selectedInvocationId,
@@ -250,7 +261,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
       !changed.has('selectedInvocationId') &&
       selectedInvocationId !== null &&
       previousSelected !== undefined &&
-      (previousSelected.status ?? 'pending') === 'pending';
+      this.normalizedStatus(previousSelected.status) === 'pending';
     const nestedCloseInSameCycle =
       this.nestedCloseInvocationId === selectedInvocationId;
     this.selectedInvocationId = null;
@@ -263,25 +274,30 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     }
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('approval-queue', this.renderRoot) ?? this.childRegistration;
+    if (this.selectedRequest) ensureLazyChildren(this, 'approval-queue');
     this.nestedCloseInvocationId = null;
     const anchorId = this.focusAnchorId;
+    const anchorIndex = this.focusAnchorIndex;
     this.focusAnchorId = null;
-    const active = deepActiveElementIn(this.ownerDocument) as HTMLButtonElement | null;
-    if (anchorId !== null && (!active || active === this.ownerDocument.body || active.disabled)) {
+    this.focusAnchorIndex = -1;
+    const active = deepActiveElementIn(this.ownerDocument);
+    if (
+      anchorId !== null &&
+      (!active || active === this.ownerDocument.body || active === this.ownerDocument.documentElement || active.matches(':disabled'))
+    ) {
       const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="request"]')];
-      const index = rows.findIndex((row) => row.dataset['requestId'] === anchorId);
-      focusFirstAvailable([...rows.slice(index + 1), ...rows.slice(0, Math.max(index, 0)).reverse(), this.countEl]);
+      const currentIndex = rows.findIndex((row) => row.dataset['requestId'] === anchorId);
+      const startAfter = currentIndex >= 0
+        ? currentIndex + 1
+        : Math.min(Math.max(anchorIndex, 0), rows.length);
+      const beforeCount = currentIndex >= 0 ? currentIndex : startAfter;
+      focusFirstAvailable([...rows.slice(startAfter), ...rows.slice(0, beforeCount).reverse(), this.countEl]);
     }
     for (const text of this.settledAnnouncements.splice(0)) this.sink.announcePolite(text);
   }
@@ -290,12 +306,18 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   private prepareRequestsUpdate(): void {
     const active = shadowFocusTarget(this) as HTMLElement | null | undefined;
     this.focusAnchorId = active && active === this.dialogEl ? this.selectedInvocationId : active?.dataset['requestId'] ?? null;
+    if (this.focusAnchorId !== null) {
+      const currentRows = [...this.renderRoot.querySelectorAll<HTMLElement>('[part~="request"]')];
+      this.focusAnchorIndex = currentRows.findIndex((row) => row.dataset['requestId'] === this.focusAnchorId);
+    } else {
+      this.focusAnchorIndex = -1;
+    }
     for (const id of this.decidedInvocationIds) {
       const request = this.normalizedRequests.find((candidate) => candidate.id === id);
-      const status = request && (request.status ?? 'pending');
+      const status = request ? this.normalizedStatus(request.status) : undefined;
       if (status === 'pending') continue;
       this.decidedInvocationIds.delete(id);
-      if (status) this.settledAnnouncements.push(this.statusLabel(status));
+      if (status === 'approved' || status === 'denied') this.settledAnnouncements.push(this.statusLabel(status));
     }
   }
 
@@ -303,7 +325,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   private queueArrivalAnnouncement(previous: readonly ToolApprovalRequest[] | undefined): void {
     const known = new Set(this.normalizedRequestsFor(previous ?? []).map((request) => request.id));
     const arrived = this.normalizedRequests.some(
-      (request) => !known.has(request.id) && (request.status ?? 'pending') === 'pending',
+      (request) => !known.has(request.id) && this.normalizedStatus(request.status) === 'pending',
     );
     if (!arrived) return;
     this.settledAnnouncements.push(this.localize('approvalQueuePendingCount', undefined, {
@@ -311,23 +333,30 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     }));
   }
 
-  private pendingCount(): number {
-    return this.normalizedRequests.filter((request) => (request.status ?? 'pending') === 'pending').length;
+  private normalizedStatus(status: ToolApprovalRequest['status']): ApprovalRequestStatus | 'unknown' {
+    if (status == null || status === 'pending') return 'pending';
+    if (status === 'approved' || status === 'denied') return status;
+    return 'unknown';
   }
 
-  private statusLabel(status: ApprovalRequestStatus): string {
+  private pendingCount(): number {
+    return this.normalizedRequests.filter((request) => this.normalizedStatus(request.status) === 'pending').length;
+  }
+
+  private statusLabel(status: ApprovalRequestStatus | 'unknown'): string {
     if (status === 'approved') return this.localize('confirmApproved');
     if (status === 'denied') return this.localize('confirmDenied');
-    return this.localize('approvalQueuePending');
+    if (status === 'pending') return this.localize('approvalQueuePending');
+    return this.localize('statusUnknown');
   }
 
-  private statusVariant(status: ApprovalRequestStatus): string {
-    return status === 'approved' ? 'success' : status === 'denied' ? 'danger' : 'warning';
+  private statusVariant(status: ApprovalRequestStatus | 'unknown'): string {
+    return status === 'approved' ? 'success' : status === 'denied' ? 'danger' : status === 'pending' ? 'warning' : 'neutral';
   }
 
   private select(request: ToolApprovalRequest): void {
     const current = this.normalizedRequests.find(item => item.id === request.id);
-    if (this.disabled || !current || (current.status ?? 'pending') !== 'pending') return;
+    if (this.disabled || !current || this.normalizedStatus(current.status) !== 'pending') return;
     this.selectedInvocationId = request.id;
     this.open = true;
     this.emit('lr-approval-open', { invocationId: request.id });
@@ -339,7 +368,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
     event.stopPropagation();
     if (this.decisionDispatching) return;
     const current = this.selectedRequest;
-    if (this.disabled || !this.open || !current || current.id !== request.id || (current.status ?? 'pending') !== 'pending' ||
+    if (this.disabled || !this.open || !current || current.id !== request.id || this.normalizedStatus(current.status) !== 'pending' ||
         current.toolName !== request.toolName || (current !== request && !sameApprovalArgs(current.args, request.args))) {
       event.preventDefault();
       return;
@@ -381,7 +410,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   }
 
   private renderRequest(request: ToolApprovalRequest, index: number): TemplateResult {
-    const status = request.status ?? 'pending';
+    const status = this.normalizedStatus(request.status);
     // The badge is the only place the resolved decision (approved/denied) is rendered, but the
     // button already carries an explicit `aria-label`, which -- per the accessible-name
     // computation -- excludes the badge's own text from the name. `aria-describedby` back onto

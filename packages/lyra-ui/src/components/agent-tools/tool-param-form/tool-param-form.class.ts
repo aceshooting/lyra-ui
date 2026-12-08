@@ -57,6 +57,14 @@ function sameErrors(left: Record<string, string>, right: Record<string, string>)
   return keys.length === Object.keys(right).length && keys.every((key) => left[key] === right[key]);
 }
 
+function sameSchema(left: FlatToolParamSchema, right: FlatToolParamSchema): boolean {
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
+}
+
 export interface LyraToolParamFormEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-validity-change': CustomEvent<LyraEventDetailSnapshot<{
@@ -182,7 +190,7 @@ export interface LyraToolParamFormEventMap {
  * @cssprop [--lr-form-control-required-offset=0] - Inline space between the label text and the
  * marker.
  * @cssprop [--lr-tool-param-form-invalid-border-color=var(--lr-color-danger)] - Border color of
- * an invalid generated native text or number input.
+ * an invalid generated native text input (number and integer fields compose `<lr-number-input>`).
  * @cssstate required - The schema declares at least one required property. Requiredness is
  * per-property here (the value is an object), so this is the whole-control reading: "this form
  * demands something of the user".
@@ -463,9 +471,14 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       // snapping back to its default just because its current value also
       // happens to be `undefined`. Only a key genuinely absent from `value`
       // (never touched, or reset back to `{}`) falls back to a default --
-      // `const` wins over `default` when both are present, since `const` is
-      // the value the schema requires rather than merely suggests.
-      const fallback = prop.const !== undefined ? prop.const : prop.default;
+      // `const` wins over `default` only for controls rendered read-only
+      // (non-enum string text inputs and number/integer fields), so a boolean
+      // or choice `const` still requires explicit confirmation.
+      const supportsConstFallback =
+        (prop.type === 'string' && !toolParamChoices(prop)?.length) ||
+        prop.type === 'number' ||
+        prop.type === 'integer';
+      const fallback = supportsConstFallback && prop.const !== undefined ? prop.const : prop.default;
       if (!Object.prototype.hasOwnProperty.call(this.value, key) && fallback !== undefined) {
         Object.defineProperty(out, key, {
           configurable: true,
@@ -498,7 +511,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     // about a same-named field of the new one, so its errors stay hidden until touched again. A
     // structurally identical re-assignment (a template literal rebuilt every host render) keeps
     // the interaction state. Cleared before syncFormState() so user-invalid drops with it.
-    if (JSON.stringify(snapshot.schema) !== JSON.stringify(old)) this.clearInteraction();
+    if (!sameSchema(snapshot.schema, old)) this.clearInteraction();
     this.syncFormState();
     this.requestUpdate('schema', old);
   }
@@ -900,7 +913,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.hasUpdated) this.defaultValueSnapshot = this._value;
-    const locale = this.effectiveMessageLocale;
+    const locale = this.renderMessageLocale;
     const catalog = lyraLocaleCatalogVersion(locale);
     if (locale !== this.validationLocale || catalog !== this.validationCatalog || changed.has('strings')) {
       this.validationLocale = locale;
@@ -983,7 +996,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     e.stopPropagation();
     const raw = e.target as LyraNumberInput;
     const n = raw.valueAsNumber;
-    this.setFieldValue(key, Number.isNaN(n) ? undefined : n);
+    this.setFieldValue(key, Number.isFinite(n) ? n : undefined);
   }
 
   private onSelectChange(key: string, e: Event): void {
@@ -1091,7 +1104,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
       />`;
     }
     if (prop.type === 'number' || prop.type === 'integer') {
-      const numValue = typeof effective === 'number' && !Number.isNaN(effective) ? String(effective) : '';
+      const numValue = typeof effective === 'number' && Number.isFinite(effective) ? String(effective) : '';
       return html`<lr-number-input localized
         .strings=${this.strings}
         part="control"

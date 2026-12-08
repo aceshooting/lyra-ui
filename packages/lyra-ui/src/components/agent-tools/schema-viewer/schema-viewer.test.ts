@@ -112,6 +112,9 @@ it('fails closed for malformed/circular input and is accessible', async () => {
     html`<lr-json-schema-viewer .schema=${circular}></lr-json-schema-viewer>`
   )) as LyraJsonSchemaViewer;
   expect(el.shadowRoot!.textContent).to.contain('Circular');
+  const circularDesc = el.shadowRoot!.querySelector('p[part="description"]') as HTMLElement | null;
+  expect(circularDesc?.textContent).to.contain('Circular');
+  expect(circularDesc?.closest<HTMLElement>('[part="node"]')?.style.getPropertyValue('--_lr-schema-depth')).to.equal('1');
   await expect(el).shadowDom.to.be.accessible();
 });
 

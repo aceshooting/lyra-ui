@@ -6,9 +6,10 @@ import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { styleMap } from '../../../internal/style-map.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteCount, finiteNumber, finiteRatio, finiteRange } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -345,7 +346,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
    * Retains the first 10,000 source entries by identity; the closed span projection avoids the
    * shared 50,000-value deep-copy budget. The default rendered window remains 500 spans.
    *  The controlled `activeSpanId` reserves a position inside the projected window. Foreign
-   *  runtime `kind`/`status` values normalize to `'other'`/`'pending'` before rendering. Assign a new array to update: mutating an array and assigning it again does not. */
+   *  runtime `kind` values normalize to `'other'`; unrecognized `status` values normalize to
+   *  `'unknown'`, while absent `status` values normalize to `'pending'`. Assign a new array to update: mutating an array and assigning it again does not. */
   @property({ attribute: false }) spans: readonly LyraSpan[] = [];
   /** Controlled id of the active span; `null` means none. */
   @property({ attribute: 'active-span-id' }) activeSpanId: string | null = null;
@@ -403,6 +405,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     this.axisObserver = undefined;
     this.observedAxis = undefined;
     this.observedAxisLabels.clear();
+    this.axisSignature = '';
     super.disconnectedCallback();
   }
 
@@ -490,9 +493,11 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return this.legacyProjection;
   }
 
+  private readonly localizeBound = this.localize.bind(this);
+
   private formatDuration(ms: number | undefined): string {
     if (ms == null || !Number.isFinite(ms)) return '';
-    return formatShortDuration(this.localize.bind(this), this.effectiveLocale, ms);
+    return formatShortDuration(this.localizeBound, this.effectiveLocale, ms);
   }
 
   private projectionLimitText(): string {
@@ -503,19 +508,25 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     });
   }
 
+  private syncTabStop(id: string): HTMLElement | null {
+    this.focusedId = id;
+    const next = this.renderedBarById(id);
+    if (!next || next.hidden) return null;
+    for (const bar of this.renderRoot.querySelectorAll<HTMLElement>('[part="bar"][tabindex="0"]')) {
+      if (bar !== next) bar.setAttribute('tabindex', '-1');
+    }
+    next.setAttribute('tabindex', '0');
+    return next;
+  }
+
   private focusRow(span: LyraSpan | undefined): void {
     if (!span) return;
-    const previous = this.renderRoot.querySelector<HTMLElement>('[part="bar"][tabindex="0"]');
-    this.focusedId = span.id;
-    previous?.setAttribute('tabindex', '-1');
-    const next = this.renderedBarById(span.id);
-    next?.setAttribute('tabindex', '0');
-    next?.focus();
+    this.syncTabStop(span.id)?.focus();
   }
 
   private selectRow(id: string): void {
     if (this.treeSource !== undefined || !this.isConnected) return;
-    this.focusedId = id;
+    this.syncTabStop(id);
     this.emit('lr-span-select', { spanId: id });
   }
 
@@ -537,6 +548,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
+        if (isRepeatedActivationKey(e)) return;
         // safe: rows is non-empty (guarded above) and idx is clamped to [0, rows.length-1].
         this.selectRow(rows[idx]!.id);
         break;
@@ -641,6 +653,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       this.axisObserver = undefined;
       this.observedAxis = axis;
       this.observedAxisLabels.clear();
+      this.axisSignature = '';
       const owner = this.ownerDocument.defaultView;
       const ResizeObserverCtor = owner?.ResizeObserver;
       if (axis && ResizeObserverCtor) {
@@ -724,6 +737,21 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     `;
   }
 
+  private spanAccessibleLabel(
+    span: LyraSpan,
+    durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs) : '',
+  ): string {
+    return [
+      span.name,
+      this.localize(KIND_LABEL_KEY[span.kind]),
+      this.localize(STATUS_LABEL_KEY[span.status]),
+      this.localize('spanStartedAtOffset', undefined, {
+        value: this.formatDuration(span.startMs) || this.localize('durationMilliseconds', undefined, { value: 0 }),
+      }),
+      durationLabel,
+    ].filter(Boolean).join(this.localize('accessibleLabelSeparator'));
+  }
+
   private renderRow(
     span: LyraSpan,
     { startPct, widthPct, visible }: BarGeometry,
@@ -737,15 +765,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     const isActive = this.activeSpanId === span.id;
     const tabbable = visible && (this.focusedId === span.id || (this.focusedId == null && firstId === span.id));
     const durationLabel = span.endMs != null ? this.formatDuration(span.endMs - span.startMs) : '';
-    const fragments = [
-      span.name,
-      this.localize(KIND_LABEL_KEY[span.kind]),
-      this.localize(STATUS_LABEL_KEY[span.status]),
-      this.localize('spanStartedAtOffset', undefined, {
-        value: this.formatDuration(span.startMs) || this.localize('durationMilliseconds', undefined, { value: 0 }),
-      }),
-      durationLabel,
-    ].filter(Boolean);
     return html`
       <div part="row" role="listitem" aria-posinset=${posInSet} aria-setsize=${setSize} ?data-active=${isActive}>
         <span part="name">${span.name}</span>
@@ -758,13 +777,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
             data-tone=${STATUS_TONE[span.status]}
             data-status=${span.status}
             ?hidden=${!visible}
-            tabindex=${tabbable ? '0' : '-1'}
+            tabindex=${live(tabbable ? '0' : '-1')}
             aria-current=${isActive ? 'true' : 'false'}
-            aria-label=${fragments.join(this.localize('accessibleLabelSeparator'))}
+            aria-label=${this.spanAccessibleLabel(span, durationLabel)}
             style=${styleMap({ '--_lr-span-waterfall-start': `${startPct}%`, '--_lr-span-waterfall-width': `${widthPct}%` })}
             @click=${() => { if (current()) this.selectRow(span.id); }}
             @focus=${() => {
-              if (current()) this.focusedId = span.id;
+              if (current()) this.syncTabStop(span.id);
             }}
           ></button>
         </span>
@@ -774,14 +793,6 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
         </span>
       </div>
     `;
-  }
-
-  private sourceSpanLabel(span: LyraSpan): string {
-    return [span.name, this.localize(KIND_LABEL_KEY[span.kind]), this.localize(STATUS_LABEL_KEY[span.status]),
-      this.localize('spanStartedAtOffset', undefined, {
-        value: this.formatDuration(span.startMs) || this.localize('durationMilliseconds', undefined, { value: 0 }),
-      }), span.endMs === undefined ? '' : this.formatDuration(span.endMs - span.startMs),
-    ].filter(Boolean).join(this.localize('accessibleLabelSeparator'));
   }
 
   private renderSourceSpan(span: LyraSpan, view: ViewWindow): TemplateResult {
@@ -808,7 +819,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
           label: hostAriaLabel(this) ?? this.label ?? this.localize('spanWaterfall'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
           loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
           retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
-          summary: this.sourceSummary(), content: span => this.renderSourceSpan(span, view), name: span => this.sourceSpanLabel(span),
+          summary: this.sourceSummary(), content: span => this.renderSourceSpan(span, view), name: span => this.spanAccessibleLabel(span),
           select: row => { void control.project({ type: 'select', key: row.key, selected: true, scope: 'item' }, true, row); },
         })}
       </div>`;

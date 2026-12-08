@@ -156,7 +156,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   @property() message: string | null = '';
   /** Commit author name, shown in the meta row when non-empty. */
   @property() author = '';
-  /** Commit time as epoch milliseconds. Unset, negative or non-finite values hide the time. */
+  /** Commit time as epoch milliseconds. Unset, non-finite, or out-of-range values hide the time; negative finite values clamp to `0`. */
   @property({ type: Number, attribute: false }) timestamp?: number;
   /** File changes keyed by path. Empty/blank paths are omitted and duplicates normalize
    *  first-wins before diffstat and events. */
@@ -205,14 +205,15 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
           this.limitAnnouncements.announce(this.localize(ok ? 'copied' : 'copyFailed'), ok ? 'polite' : 'assertive'),
       },
       outcome,
+      () => this.isConnected && this.hash === outcome.text,
     );
   });
 
-  private normalizedCache?: { source: unknown; files: CommitFileChange[] };
+  private normalizedCache?: { source: unknown; files: CommitFileChange[]; additions: number; deletions: number };
 
-  private get normalizedFiles(): CommitFileChange[] {
+  private get normalizedData(): { files: CommitFileChange[]; additions: number; deletions: number } {
     const source = this.files;
-    if (this.normalizedCache?.source === source) return this.normalizedCache.files;
+    if (this.normalizedCache?.source === source) return this.normalizedCache;
     const files = firstByIdentity(Array.isArray(source) ? source : [], (file) => file.path)
       .map((file) => {
         if (file.status === undefined || GIT_STATUSES.has(file.status)) return file;
@@ -220,8 +221,18 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
         delete retained.status;
         return retained;
       });
-    this.normalizedCache = { source, files };
-    return files;
+    let additions = 0;
+    let deletions = 0;
+    for (const file of files) {
+      additions = finiteCount(additions + finiteCount(file.additions));
+      deletions = finiteCount(deletions + finiteCount(file.deletions));
+    }
+    this.normalizedCache = { source, files, additions, deletions };
+    return this.normalizedCache;
+  }
+
+  private get normalizedFiles(): CommitFileChange[] {
+    return this.normalizedData.files;
   }
 
   override adoptedCallback(): void {
@@ -255,16 +266,6 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     return finiteRange(this.timestamp, this.timestamp, 0);
   }
 
-  private get totals(): { additions: number; deletions: number } {
-    return this.normalizedFiles.reduce(
-      (acc, file) => ({
-        additions: finiteCount(acc.additions + finiteCount(file.additions)),
-        deletions: finiteCount(acc.deletions + finiteCount(file.deletions)),
-      }),
-      { additions: 0, deletions: 0 },
-    );
-  }
-
   private onCopy = (): void => {
     void this.copyFeedback.write(this.hash);
   };
@@ -283,8 +284,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   };
 
   override render(): TemplateResult {
-    const files = this.normalizedFiles;
-    const { additions, deletions } = this.totals;
+    const { files, additions, deletions } = this.normalizedData;
     const timestamp = this.validTimestamp;
     return html`
       <div

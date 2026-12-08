@@ -8,7 +8,7 @@ import { literalSetConverter, blankNumberConverter } from '../../../internal/con
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
@@ -304,17 +304,13 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
     }
   }
 
-  private childRegistration?: Promise<boolean>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    this.childRegistration = this.expanded ? loadLazyChildren('tool-call-block', this.renderRoot) : undefined;
+    if (this.expanded) ensureLazyChildren(this, 'tool-call-block');
     const view = this.renderRoot.querySelector(tag('tool-result-view'));
     if (view) this.resultOverflow.observeExtra([view]);
     this.syncResultScrollStop();

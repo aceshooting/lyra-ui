@@ -5,6 +5,8 @@ import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.j
 export const styles = css`
   :host {
     display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     /* Makes the host a query container so the @container rule below reacts to the frame's own
        allocated width -- a sidebar, a split pane, a dialog -- instead of the viewport's. */
     ${inlineSizeContainer}
@@ -70,7 +72,7 @@ export const styles = css`
     block-size: 100%;
     object-fit: contain;
   }
-  ::slotted(*) {
+  [part='viewport'] ::slotted(*) {
     display: block;
     inline-size: 100%;
     block-size: 100%;
@@ -84,7 +86,7 @@ export const styles = css`
      '[hidden] { display: none }', so a consumer-supplied viewport surface (a live canvas or iframe
      swapped out while the session is idle) would still paint over the frame. The find-in-page
      carve-out matches the library's other ::slotted([hidden]) overrides. */
-  ::slotted([hidden]:not([hidden='until-found' i])) {
+  [part='viewport'] ::slotted([hidden]:not([hidden='until-found' i])) {
     display: none;
   }
   [part='ping'] {

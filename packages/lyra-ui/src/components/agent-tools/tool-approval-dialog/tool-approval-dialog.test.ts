@@ -6,7 +6,8 @@ import type { LyraToolApprovalDialog } from '../../lr-tool-approval-dialog.js';
 import type { LyraJsonViewer } from '../../lr-json-viewer.js';
 import type { LyraButton } from '../../forms/button/button.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { resetMouse, sendMouse, hoverUntilMatched } from '../../../../test/wtr-mouse.js';
+import { sendKeys } from '@web/test-runner-commands';
 
 const ARGS = { query: 'solar inverters', max_results: 5 };
 
@@ -1640,4 +1641,48 @@ it('keeps the JSON args editor left-to-right inside a right-to-left dialog', asy
   editButton(el).click();
   await el.updateComplete;
   expect(getComputedStyle(textarea(el)).direction).to.equal('ltr');
+});
+
+it('keeps focus inside the dialog panel when leaving edit mode while disabled, and suppresses editor hover while disabled', async () => {
+  const el = await fixture<LyraToolApprovalDialog>(html`
+    <lr-tool-approval-dialog
+      open
+      data-lr-theme-scope
+      tool-name="web_search"
+      .args=${ARGS}
+      style="--lr-tool-approval-dialog-hover-border-color: rgb(1, 2, 3); --lr-color-border: rgb(40, 50, 60)"
+    ></lr-tool-approval-dialog>
+  `);
+  editButton(el).click();
+  await el.updateComplete;
+  el.disabled = true;
+  await el.updateComplete;
+
+  const ta = textarea(el);
+  try {
+    await hoverUntilMatched(ta, 'disabled editor hover check');
+    expect(getComputedStyle(ta).borderTopColor).to.equal('rgb(40, 50, 60)');
+  } finally {
+    await resetMouse();
+  }
+
+  ta.focus();
+  el.readonly = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector('[part="panel"]')).to.equal(true);
+});
+
+it('paints a focus ring on an overflowing body when focused by keyboard', async () => {
+  const manyArgs = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`k${i}`, 'value'.repeat(10)]));
+  const el = await fixture<LyraToolApprovalDialog>(html`
+    <lr-tool-approval-dialog open tool-name="write" .args=${manyArgs}></lr-tool-approval-dialog>
+  `);
+  const body = el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+  await waitUntil(() => body.getAttribute('tabindex') === '0', 'overflowing body becomes focusable');
+  for (let step = 0; step < 6 && el.shadowRoot!.activeElement !== body; step++) {
+    await sendKeys({ press: 'Tab' });
+  }
+  expect(el.shadowRoot!.activeElement === body).to.equal(true);
+  expect(body.matches(':focus-visible')).to.equal(true);
+  expect(getComputedStyle(body).outlineStyle).to.equal('solid');
 });

@@ -14708,7 +14708,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "b0750bba869c202e9666",
+      "fingerprint": "3af8b44cc40c448976cf",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16390,7 +16390,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "f75b574189f1e0347153",
+      "fingerprint": "8c2889d55970847616c1",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16406,7 +16406,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "0764dbc62440f6e9a1ac",
+      "fingerprint": "93a581ea8ad1b26331b0",
       "routes": [
         "src/svelte.ts"
       ],
@@ -17031,7 +17031,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "33a7ffc1ce5708ae0835",
+      "fingerprint": "342057d2e944fbc182e1",
       "routes": [
         "src/vue.ts"
       ],
@@ -17423,7 +17423,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "b655a53f6a0d3ca9befd",
+      "fingerprint": "b506f1b3d7ceddf7a950",
       "routes": [
         "src/framework-types.ts"
       ],

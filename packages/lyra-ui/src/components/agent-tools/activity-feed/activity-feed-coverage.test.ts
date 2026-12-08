@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { nextFrame, twoFrames } from '../../../../test/frames.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-activity-feed.js';
 import type { ActivityEntry, LyraActivityFeed } from '../../lr-activity-feed.js';
 import type { LyraVirtualList } from '../../lr-virtual-list.js';
@@ -197,6 +198,89 @@ describe('activity feed adoption', () => {
       if (wrapper && wrapper.ownerDocument !== document) document.adoptNode(wrapper);
       wrapper?.remove();
       frame?.remove();
+    }
+  });
+});
+
+describe('activity feed runtime guards and formatting', () => {
+  it('ignores body scroll and virtual range reports while collapsed', async () => {
+    const feed = await fixture<LyraActivityFeed>(html`<lr-activity-feed
+      virtualize-at="1"
+      .entries=${makeEntries(20)}
+    ></lr-activity-feed>`);
+    const changes: boolean[] = [];
+    feed.addEventListener('lr-follow-change', (event) => changes.push((event as CustomEvent<{ following: boolean }>).detail.following));
+    const list = feed.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    reportRange(list, 0, 2);
+    expect(feed.follow).to.equal(true);
+    expect(changes).to.deep.equal([]);
+
+    const plain = await fixture<LyraActivityFeed>(html`<lr-activity-feed .entries=${makeEntries(3)}></lr-activity-feed>`);
+    plain.addEventListener('lr-follow-change', (event) => changes.push((event as CustomEvent<{ following: boolean }>).detail.following));
+    plain.shadowRoot!.querySelector('[part="body"]')!.dispatchEvent(new Event('scroll'));
+    expect(plain.follow).to.equal(true);
+    expect(changes).to.deep.equal([]);
+  });
+
+  it('guards un-upgraded virtual-list methods in scrollToLatest and settleEntryFocusRepair', async () => {
+    const { feed, list } = await virtualFeed();
+    const originalScroll = Object.getOwnPropertyDescriptor(list, 'scrollToIndex');
+    const originalUpdate = Object.getOwnPropertyDescriptor(list, 'updateComplete');
+    try {
+      Object.defineProperty(list, 'scrollToIndex', { value: undefined, configurable: true });
+      feed.entries = [...feed.entries, { id: 'extra', text: 'Extra' }];
+      await feed.updateComplete;
+      await nextFrame();
+      // Clearing anchoringVirtualTail allows subsequent range updates to take effect.
+      reportRange(list, 0, 2);
+      expect(feed.follow).to.equal(false);
+
+      feed.renderText = (entry) => html`<button type="button" data-entry=${entry.id}>${entry.text}</button>`;
+      await feed.updateComplete;
+      await list.updateComplete;
+      const button = list.shadowRoot!.querySelector<HTMLButtonElement>('button[data-entry]')!;
+      await focusByKeyboard(button);
+      Object.defineProperty(list, 'updateComplete', { value: undefined, configurable: true });
+      feed.entries = [{ id: 'r1', text: 'Replacement 1' }, { id: 'r2', text: 'Replacement 2' }];
+      await feed.updateComplete;
+      await nextFrame();
+      expect(feed.shadowRoot!.activeElement === feed.shadowRoot!.querySelector('[part="header"]')).to.equal(true);
+    } finally {
+      if (originalScroll) Object.defineProperty(list, 'scrollToIndex', originalScroll);
+      else delete (list as unknown as Record<string, unknown>)['scrollToIndex'];
+      if (originalUpdate) Object.defineProperty(list, 'updateComplete', originalUpdate);
+      else delete (list as unknown as Record<string, unknown>)['updateComplete'];
+    }
+  });
+
+  it('rejects null timestamps, accepts cross-realm Date instances, and falls back when renderText throws', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const FrameDate = (frame.contentWindow as Window & typeof globalThis).Date;
+      const crossRealmDate = new FrameDate('2026-05-01T12:34:00Z');
+      const invalidCrossRealmDate = new FrameDate('invalid');
+      const feed = await fixture<LyraActivityFeed>(html`<lr-activity-feed
+        expanded
+        with-timestamps
+        .entries=${[
+          { id: 'null-ts', text: 'Null time', timestamp: null as unknown as Date },
+          { id: 'foreign-ts', text: 'Foreign date', timestamp: crossRealmDate },
+          { id: 'invalid-foreign', text: 'Invalid foreign', timestamp: invalidCrossRealmDate },
+        ]}
+        .renderText=${(entry: ActivityEntry) => {
+          if (entry.id === 'null-ts') throw new Error('boom');
+          return html`<strong>${entry.text}</strong>`;
+        }}
+      ></lr-activity-feed>`);
+      const rows = [...feed.shadowRoot!.querySelectorAll('[part="entry"]')];
+      expect(rows[0]!.querySelector('[part="entry-timestamp"]') === null).to.equal(true);
+      expect(rows[0]!.querySelector('[part="entry-text"]')!.textContent).to.equal('Null time');
+      expect(rows[1]!.querySelector('[part="entry-timestamp"]')?.getAttribute('datetime')).to.equal('2026-05-01T12:34:00.000Z');
+      expect(rows[1]!.querySelector('[part="entry-text"] strong')?.textContent).to.equal('Foreign date');
+      expect(rows[2]!.querySelector('[part="entry-timestamp"]') === null).to.equal(true);
+    } finally {
+      frame.remove();
     }
   });
 });

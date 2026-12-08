@@ -229,6 +229,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   private clearSourceLifecycle(): void {
     this.sourceEpoch++; this.sourceVersion++; this.pairVersion++;
     this.sourceTableShown = false; this.failureInitialized = false; this.previousFailure = false;
+    this.sourcePriming = false; this.sortRequest = undefined;
     this.sourceInputs = undefined; this.sourceOrderInputs = undefined; this.pairInputs = undefined; this.acceptedSourceRevision = undefined;
     this.sourceRows = []; this.sourcePair = []; this.sourceResult = undefined; this.fallbackId = undefined;
     this.sourceReviewMemo = undefined; this.sourceColumnsMemo = undefined; this.sourcePages.bind(undefined);
@@ -307,6 +308,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     } catch (error) {
       if (current()) {
         this.sourceVersion++; this.pairVersion++; this.sourceRows = []; this.sourceResult = undefined; this.sourcePair = [];
+        this.sourcePriming = false; this.sortRequest = undefined;
         this.sourceFailure = error; this.sourcePages.bind(undefined);
       }
     } finally {
@@ -357,24 +359,25 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   private sourceColumns(): TableColumn<EvalRunResult>[] {
     const columns = this.normalizedColumns;
     if (this.sourceColumnsMemo?.columns === columns && this.sourceColumnsMemo.rows === this.sourceRows) return this.sourceColumnsMemo.value;
-    const rows = this.sourceRows; const version = this.sourceVersion;
+    const rows = this.sourceRows; const rowSet = new Set(rows); const version = this.sourceVersion;
     const current = () => this.isConnected && this.sourceMode && this.sourceVersion === version && this.sourceRows === rows;
     const value = columns.map(column => {
       const wrapped = { ...column };
-      for (const name of ['cell', 'cellStyle', 'cellTitle', 'heatValue', 'editValue', 'editLabel'] as const) {
+      for (const name of ['cell', 'cellStyle', 'cellTitle', 'cellPart', 'href', 'barValue', 'heatValue', 'editValue', 'editLabel', 'editInvalid'] as const) {
         const callback = column[name];
         if (typeof callback !== 'function') continue;
         Object.assign(wrapped, { [name]: (row: EvalRunResult) => {
-          if (!current() || !rows.includes(row)) return undefined;
+          if (!current() || !rowSet.has(row)) return undefined;
           const result = callback.call(column, this.sourceOriginals.get(row)!);
           return current() ? result : undefined;
         } });
       }
-      if (column.footer) wrapped.footer = pageRows => {
+      if (typeof column.footer === 'function') wrapped.footer = pageRows => {
         if (!current()) return undefined;
         const result = column.footer!(pageRows.map(row => this.sourceOriginals.get(row)!));
         return current() ? result : undefined;
       };
+      else if (column.footer !== undefined) delete wrapped.footer;
       return wrapped;
     });
     this.sourceColumnsMemo = { columns, rows, value }; return value;
@@ -445,13 +448,22 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     event.stopPropagation();
   }
 
-  private reviewBinding?: { id: string; json: string; value: RubricValue };
+  private reviewBinding?: { id: string; json: string | null; review: unknown; value: RubricValue };
 
   /** One value object per run and stored review, so a re-render never re-seeds the form's draft. */
   private reviewValue(run: EvalRunResult): RubricValue {
-    const json = JSON.stringify(run.review ?? null);
-    if (this.reviewBinding?.id !== run.id || this.reviewBinding.json !== json)
-      this.reviewBinding = { id: run.id, json, value: run.review ?? {} };
+    let json: string | null;
+    try {
+      json = JSON.stringify(run.review ?? null);
+    } catch {
+      json = null;
+    }
+    if (
+      this.reviewBinding?.id !== run.id ||
+      (json !== null ? this.reviewBinding.json !== json : this.reviewBinding.json !== null || this.reviewBinding.review !== run.review)
+    ) {
+      this.reviewBinding = { id: run.id, json, review: run.review, value: run.review ?? {} };
+    }
     return this.reviewBinding.value;
   }
 
@@ -593,7 +605,11 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           @lr-selection-change=${this.stopOwnedEvent}
           @lr-filter-change=${this.stopOwnedEvent}
           @lr-page-change=${(e: CustomEvent<{ page: number }>) => { e.stopPropagation(); if (source && current()) this.sourcePage = e.detail.page - 1; }}
-          @lr-retry-request=${(e: Event) => { e.stopPropagation(); if (source && current()) this.requestUpdate(); }}
+          @lr-retry-request=${(e: Event) => {
+            e.stopPropagation();
+            if (!source || !current()) { e.preventDefault(); return; }
+            this.requestUpdate();
+          }}
           @lr-cell-edit=${this.stopOwnedEvent}
           @lr-column-resize=${this.stopOwnedEvent}
           @lr-row-activate=${(e: CustomEvent<{ row: EvalRunResult }>) => {

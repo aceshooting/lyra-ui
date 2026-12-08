@@ -138,7 +138,7 @@ export const styles = css`
   /* A wide registered renderer scrolls inside its own section instead of being clipped. */
   [part='args'],
   [part='result'] {
-    overflow-x: auto;
+    overflow-inline: auto;
   }
 
   [part='args-label'],

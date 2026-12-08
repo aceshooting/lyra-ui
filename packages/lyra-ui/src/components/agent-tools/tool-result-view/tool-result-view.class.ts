@@ -1,4 +1,4 @@
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { TOOL_CALL_STATUSES } from '../tool-status.js';
 import { literalSetConverter } from '../../../internal/converters.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -39,6 +39,8 @@ const FALLBACK_STATE: RenderState = { kind: 'fallback' };
 
 /** The two supported built-in fallback presentations. Invalid runtime values normalize to `json`. */
 export type ToolResultFallback = 'json' | 'text';
+
+const RESULT_FALLBACK = literalSetConverter<ToolResultFallback>(['json', 'text'], 'json');
 
 export interface LyraToolResultViewEventMap {
   'lr-status-change': CustomEvent<{status: ToolStatus}>;
@@ -114,7 +116,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   static override styles = [LyraElement.styles, styles, srOnly];
 
   static override properties = {
-    fallback: { reflect: true, noAccessor: true },
+    fallback: { reflect: true, noAccessor: true, converter: RESULT_FALLBACK },
   };
 
   /** Custom registry to dispatch against instead of the module-level default one (see `registry.ts`). */
@@ -137,7 +139,7 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   }
   set fallback(next: ToolResultFallback) {
     const old = this._fallback;
-    this._fallback = next === 'text' ? 'text' : 'json';
+    this._fallback = RESULT_FALLBACK.normalizeReflected(this, 'fallback', next);
     this.requestUpdate('fallback', old);
   }
 
@@ -201,20 +203,14 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
     this.announcements.adopted();
   }
 
-  private childRegistration?: Promise<boolean>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.renderState.kind !== 'rendered') {
-      this.childRegistration = loadLazyChildren('tool-result-view', this.renderRoot);
-    } else {
-      this.childRegistration = undefined;
+      ensureLazyChildren(this, 'tool-result-view');
     }
     if (changed.has('status') && changed.get('status') !== undefined && changed.get('status') !== this.status) {
       this.emit('lr-status-change', {status: this.status});
@@ -307,9 +303,9 @@ export class LyraToolResultView extends LyraElement<LyraToolResultViewEventMap> 
   }
 
   private fail(error: unknown): void {
-    this.emit('lr-render-error', { toolName: this.toolName, error });
     this.status = 'success';
     this.renderState = FALLBACK_STATE;
+    this.emit('lr-render-error', { toolName: this.toolName, error });
   }
 
   override render(): TemplateResult {

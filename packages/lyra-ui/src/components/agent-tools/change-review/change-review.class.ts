@@ -123,6 +123,11 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
   }
   private readonly limitAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.limitAnnouncements.adopted();
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const text = this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
@@ -185,9 +190,10 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
       return { file, hunks: retained };
     });
     const label = this.label ?? this.localize('changeReviewLabel');
+    const heading = normalizeLabel(label);
     const level = resolveHeadingLevel(this.headingLevel, '2');
-    return html`<div part="base" tabindex="-1" role="group" aria-label=${ifDefined(resolveAccessibleName(this, label))}>
-      ${label === '' ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${label}</div>`}
+    return html`<div part="base" tabindex="-1" role="group" aria-label=${ifDefined(resolveAccessibleName(this, this.label, this.localize('changeReviewLabel')))}>
+      ${heading === undefined ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${heading}</div>`}
       ${visible.length === 0 ? html`<p part="empty">${this.localize('changeReviewEmpty')}</p>` : repeat(visible, ({ file }) => file.id, ({ file, hunks }) => html`
         <details part="file" open>
           <summary part="file-header">${bdi(file.path)}${file.previousPath ? html`<span part="previous-path">${bdi(file.previousPath)}</span>` : nothing}</summary>

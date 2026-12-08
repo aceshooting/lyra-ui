@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-test-results.js';
 import type { LyraTestResults, TestResultsSource } from './test-results.class.js';
 
@@ -38,6 +39,7 @@ describe('lr-test-results remediation', () => {
     const lists = [...el.shadowRoot!.querySelectorAll('[role="list"]')];
     expect(lists.map((list) => [list.getAttribute('aria-label'), list.querySelectorAll('[role="listitem"]').length]))
       .to.deep.equal([['Suite a', 2], ['Suite b', 1], [null, 1]]);
+    expect(el.shadowRoot!.querySelectorAll('[part="suite"]').length).to.equal(3);
     expect(el.shadowRoot!.querySelectorAll('[part="suite-header"]').length).to.equal(3);
     const buttons = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="test-name"]')];
     expect(buttons.map(button => button.tabIndex)).to.deep.equal([0, -1, -1, -1]);
@@ -45,5 +47,29 @@ describe('lr-test-results remediation', () => {
     await sendKeys({ press: 'End' });
     expect(el.shadowRoot!.activeElement === buttons[3]).to.equal(true);
     expect(buttons.map(button => button.tabIndex)).to.deep.equal([-1, -1, -1, 0]);
+  });
+
+  it('deduplicates repeated statusFilter entries in legacy announcements and settles viewless documents', async () => {
+    const el = await fixture<LyraTestResults>(html`<lr-test-results .suites=${[
+      { id: 's', name: 'Suite', tests: [
+        { id: 'a', name: 'Pass', status: 'passed' },
+        { id: 'b', name: 'Fail', status: 'failed' },
+      ] },
+    ]}></lr-test-results>`);
+    el.statusFilter = ['failed', 'failed'];
+    await el.updateComplete;
+    await waitUntil(() => sinkTexts('polite').includes('Showing 1 of 2 tests.'), 'deduplicated count announced');
+
+    const viewless = document.implementation.createHTMLDocument('');
+    const detached = document.createElement('lr-test-results') as LyraTestResults;
+    detached.suites = [{
+      id: 'big',
+      name: 'Big',
+      tests: Array.from({ length: 505 }, (_, i) => ({ id: `t-${i}`, name: `Test ${i}`, status: 'passed' as const })),
+    }];
+    viewless.body.append(viewless.adoptNode(detached));
+    await detached.updateComplete;
+    expect(detached.isConnected).to.equal(true);
+    detached.remove();
   });
 });

@@ -175,6 +175,7 @@ describe('lr-permission-grant', () => {
     `);
     await expect(el).to.be.accessible();
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="scope"]')!).overflowWrap).to.equal('anywhere');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="scope-label"]')!).overflowWrap).to.equal('anywhere');
     const hostWidth = el.getBoundingClientRect().width;
     const fieldset = el.shadowRoot!.querySelector('[part="base"]')!;
     expect(fieldset.getBoundingClientRect().width).to.be.at.most(hostWidth);

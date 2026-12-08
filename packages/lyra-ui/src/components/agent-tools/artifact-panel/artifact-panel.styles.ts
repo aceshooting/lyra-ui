@@ -48,6 +48,8 @@ export const styles = css`
   }
   [part='view-toggle'] {
     display: flex;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
     gap: var(--lr-border-width-thin);
   }
   [part='view-button'] {
@@ -90,8 +92,11 @@ export const styles = css`
   }
   [part='version-nav'] {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--lr-space-xs);
+    min-inline-size: 0;
+    max-inline-size: 100%;
     font-size: var(--lr-font-size-xs);
     margin-inline-start: auto;
   }

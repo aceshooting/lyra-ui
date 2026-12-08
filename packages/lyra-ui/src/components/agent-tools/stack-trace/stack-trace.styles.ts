@@ -101,6 +101,7 @@ export const styles = css`
   }
   [part="frame-function"] {
     font-weight: var(--lr-font-weight-semibold);
+    overflow-wrap: anywhere;
   }
   [part="frame-location"] {
     color: var(--lr-color-text-quiet);
@@ -143,18 +144,18 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);
   }
-  [part="copy-button"] {
+  button[part="copy-button"] {
     font-size: var(--lr-font-size-xs);
     --_lr-agent-action-radius: var(--lr-radius);
     margin-block-end: var(--lr-space-s);
   }
-  [part="copy-button"]:hover {
+  button[part="copy-button"]:hover {
     border-color: var(
       --lr-stack-trace-interactive-color,
       var(--lr-color-brand)
     );
   }
-  [part="copy-button"]:active {
+  button[part="copy-button"]:active {
     border-color: ${activeFill('var(--lr-stack-trace-interactive-color, var(--lr-color-brand))')};
   }
 `;

@@ -5,7 +5,7 @@ import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-ch
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -352,6 +352,22 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   private readonly titleId = nextId('tool-approval-dialog-title');
   private readonly errorId = nextId('tool-approval-dialog-error');
 
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const body = this.open ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
+      if (!body) return [];
+      const name = resolveAccessibleName(
+        this,
+        this.accessibleLabel,
+        this.renderRoot.querySelector(`[id="${this.titleId}"]`)?.textContent,
+        this.toolName,
+        this.localize('toolApprovalGenericTool'),
+      );
+      return [{ el: body, name }];
+    });
+  }
+
   private resetProposalState(): void {
     this.editing = false;
     this.draftText = '';
@@ -410,7 +426,6 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     ensureLazyChildren(this, 'tool-approval-dialog');
-    this.syncBodyRegion();
     if (this.open) this.modalSurface.show();
     this.suppressNextErrorAnnouncement = false;
     if (changed.has('open') && this.open) {
@@ -423,6 +438,8 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
       } else if (this.open && !shadowFocusTarget(this)) {
         // Removing the focused editor can leave focus outside the trap.
         this.shadowRoot?.querySelector<HTMLElement>('[part="deny-button"]')?.focus();
+        if (!shadowFocusTarget(this)) this.overlay?.focusInitial();
+        if (!shadowFocusTarget(this)) this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]')?.focus();
       }
     }
   }
@@ -448,35 +465,9 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = null;
     this.modalSurface.disconnect();
     this.overlay?.suspend();
     this.suppressNextErrorAnnouncement = true;
-  }
-
-  private disposeBodyRegion?: () => void;
-  private bodyRegionEl: HTMLElement | null = null;
-  private bodyRegionName?: string;
-
-  /** Keeps the capped, scrolling body keyboard-scrollable (and named) only while it overflows. */
-  private syncBodyRegion(): void {
-    const body = this.open && this.isConnected
-      ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
-    const name = body ? resolveAccessibleName(
-      this,
-      this.accessibleLabel,
-      this.renderRoot.querySelector(`[id="${this.titleId}"]`)!.textContent,
-      this.toolName,
-      this.localize('toolApprovalGenericTool'),
-    ) : undefined;
-    if (body === this.bodyRegionEl && name === this.bodyRegionName) return;
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = body;
-    this.bodyRegionName = name;
-    if (body) this.disposeBodyRegion = makeScrollRegionFocusable(body, name);
   }
 
   private activateOverlay(): void {

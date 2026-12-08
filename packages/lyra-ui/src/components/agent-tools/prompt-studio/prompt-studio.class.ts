@@ -7,8 +7,8 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
-import { trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
-import { chevronIcon } from '../../../internal/icons.js';
+import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
+import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -113,7 +113,7 @@ const WORKSPACE_SIZE_NOTICE_THRESHOLD = 500;
  * @event lr-version-select - A complete saved version was activated.
  * @event {FocusEvent} focus - Re-dispatched when the message role selector, textarea, or a variable input receives focus,
  *   since native focus neither bubbles nor crosses the shadow boundary.
- * @event {FocusEvent} blur - Re-dispatched when the message textarea or a variable input loses focus.
+ * @event {FocusEvent} blur - Re-dispatched when the message role selector, textarea, or a variable input loses focus.
  * @csspart base - The named studio region.
  * @csspart toolbar - Save/run controls.
  * @csspart editor - Messages and variables workspace.
@@ -218,9 +218,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
    * preserving the native lowercase `autocorrect` attribute. */
   @property({ attribute: 'autocorrect' }) autoCorrect = '';
   /** Native `<textarea>` wrapping mode. Variable `<input>` controls do not support `wrap`. */
-  @property() wrap: PromptStudioWrap = 'soft';
+  @property({ converter: declaredDefaultConverter<PromptStudioWrap>('soft') }) wrap: PromptStudioWrap = 'soft';
   private normalizedMessageSource?: readonly PromptStudioMessage[];
   private normalizedMessageCache: PromptStudioMessage[] = [];
+  private normalizedVariableSource?: unknown;
+  private normalizedVariableCache: PromptStudioVariable[] = [];
   private previewMessageSource?: readonly PromptStudioMessage[];
   private previewVariableSource?: readonly PromptStudioVariable[];
   private previewResult?: string[] | null;
@@ -274,7 +276,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       ]);
     }
     const notice = this.renderRoot.querySelector('[part="size-notice"]')?.textContent ?? '';
-    this.announcements.transition('workspace-size', notice ? 'large' : 'normal', notice, 'polite');
+    this.announcements.transition('workspace-size', notice ? 'large' : 'normal', notice, 'polite', true);
   }
 
   private roleLabel(role: PromptStudioRole): string {
@@ -302,9 +304,15 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   }
 
   private variableItems(source: unknown = this.variables): readonly PromptStudioVariable[] {
-    return Array.isArray(source)
+    if (source === this.variables && this.normalizedVariableSource === this.variables) return this.normalizedVariableCache;
+    const variables = Array.isArray(source)
       ? source.filter((variable) => typeof variable?.name === 'string' && typeof variable.value === 'string')
       : [];
+    if (source === this.variables) {
+      this.normalizedVariableSource = this.variables;
+      this.normalizedVariableCache = variables;
+    }
+    return variables;
   }
 
   private uniqueMessages(source: unknown = this.messages): PromptStudioMessage[] {
@@ -345,15 +353,12 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     return normalized;
   }
 
-  private emitChange(messages = this.messages, variables = this.variables): void {
-    this.emitNormalizedChange(this.uniqueMessages(messages), variables);
-  }
-
   private changeRequestPending = false;
 
   private emitNormalizedChange(
     messages: readonly PromptStudioMessage[],
     variables = this.variables,
+    messagesChanged = true,
   ): boolean {
     if (this.changeRequestPending || this.disabled) return false;
     const previousMessages = this.messages;
@@ -372,7 +377,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         this.requestUpdate();
         return false;
       }
-      this.messages = proposal.messages;
+      if (messagesChanged) this.messages = proposal.messages;
       if (variables !== previousVariables) this.variables = proposal.variables;
     } finally {
       this.changeRequestPending = false;
@@ -382,32 +387,25 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   }
 
   private updateMessage(id: string, patch: Partial<PromptStudioMessage>): void {
-    let found = false;
-    this.emitNormalizedChange(this.uniqueMessages().map((message) => {
-      if (!found && message.id === id) {
-        found = true;
-        return { ...message, ...patch };
-      }
-      return message;
-    }));
+    const messages = this.uniqueMessages();
+    const index = messages.findIndex((message) => message.id === id);
+    if (index < 0) return;
+    const next = [...messages];
+    next[index] = { ...messages[index]!, ...patch };
+    this.emitNormalizedChange(next);
   }
 
   private removeMessage(id: string): void {
-    let removed = false;
     const messages = this.uniqueMessages();
     const index = messages.findIndex((message) => message.id === id);
+    if (index < 0) return;
     const active = deepActiveElementIn(this.ownerDocument);
     const hadFocus = active !== null && composedContains(this, active);
-    const accepted = this.emitNormalizedChange(messages.filter((message) => {
-      if (!removed && message.id === id) {
-        removed = true;
-        return false;
-      }
-      return true;
-    }));
-    if (!accepted || !hadFocus || index < 0) return;
+    const accepted = this.emitNormalizedChange(messages.filter((_, candidateIndex) => candidateIndex !== index));
+    if (!accepted || !hadFocus) return;
     this.pendingMessageRemoveFocus = true;
     this.scheduleAfterUpdate(() => {
+      if (!this.pendingMessageRemoveFocus) return;
       this.pendingMessageRemoveFocus = false;
       const rows = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])];
       const row = rows[Math.min(index, rows.length - 1)];
@@ -429,10 +427,13 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
   }
 
   private updateVariable(index: number, patch: Partial<PromptStudioVariable>): void {
-    this.emitChange(
-      this.messages,
-      this.variableItems().map((variable, candidateIndex) =>
+    const variables = this.variableItems();
+    if (index < 0 || index >= variables.length) return;
+    this.emitNormalizedChange(
+      this.uniqueMessages(),
+      variables.map((variable, candidateIndex) =>
         candidateIndex === index ? { ...variable, ...patch } : variable),
+      false,
     );
   }
 
@@ -466,7 +467,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     this.changeRequestPending = true;
     try {
       const request = this.emit('lr-message-reorder-request', proposal(), { cancelable: true });
-      if (request.defaultPrevented || this.disabled ||
+      if (request.defaultPrevented || this.disabled || !this.reorderable ||
         this.messages !== previousMessages || this.variables !== previousVariables) return;
     } finally {
       this.changeRequestPending = false;
@@ -549,6 +550,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       // when different messages enter the same cycle through different variable names.
       const resolved = new Map<string, string>();
       const visiting = new Set<string>();
+      let cycleHit = false;
       const resolveText = (content: string, remaining: () => number): string | null => {
         const parts: string[] = [];
         let length = 0;
@@ -580,14 +582,22 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         const cached = resolved.get(name);
         if (cached !== undefined) return cached;
         const value = variables.get(name);
-        if (value === undefined || visiting.has(name)) return literal;
+        if (value === undefined) return literal;
+        if (visiting.has(name)) {
+          cycleHit = true;
+          return literal;
+        }
         if (visiting.size >= PREVIEW_MAX_DEPTH) return null;
+        const parentCycleHit = cycleHit;
+        cycleHit = false;
         visiting.add(name);
         const next = resolveText(value, () => PREVIEW_MAX_TEXT_LENGTH - memoLength);
         visiting.delete(name);
+        const localCycleHit = cycleHit;
+        cycleHit = parentCycleHit || localCycleHit;
         if (next === null) return null;
         memoLength += next.length;
-        resolved.set(name, next);
+        if (!localCycleHit) resolved.set(name, next);
         return next;
       };
       const preview = resolveText(message.content, () => PREVIEW_MAX_TEXT_LENGTH - outputLength);
@@ -611,8 +621,9 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     message: PromptStudioMessage,
     index: number,
     messageCount: number,
+    numberFormat: Intl.NumberFormat,
   ): TemplateResult => {
-    const displayIndex = getNumberFormat(this.effectiveLocale).format(index + 1);
+    const displayIndex = numberFormat.format(index + 1);
     const role = this.roleLabel(message.role);
     // Not `.value` on the <select>: it would be assigned before the options render, and dropped.
     return html`<li part="message" data-message-id=${message.id}>
@@ -690,7 +701,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         : this.localize('promptStudioRemoveMessage')}
       @click=${() => this.removeMessage(id)}
     >
-      ×
+      ${closeIcon()}
     </button>`;
   }
 
@@ -729,11 +740,18 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const versions = this.uniqueVersions();
     const size = messages.length + variables.length + versions.length;
     const previews = this.resolvePreviews(messages, variables);
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     return html`
       <section part="base" aria-label=${overallSemanticLabel(this, label) ?? nothing}>
         <header part="toolbar">
           ${this.renderHeading(heading)}
-          <button part="save" data-agent-action="neutral" type="button" ?disabled=${this.disabled} @click=${() => this.emit('lr-save', this.state())}>
+          <button
+            part="save"
+            data-agent-action="neutral"
+            type="button"
+            ?disabled=${this.disabled}
+            @click=${() => { if (!this.disabled) this.emit('lr-save', this.state()); }}
+          >
             ${this.localize('promptStudioSave')}
           </button>
           <button
@@ -741,20 +759,20 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
             data-agent-action="brand"
             type="button"
             ?disabled=${this.disabled || this.running}
-            @click=${() => this.emit('lr-run', this.state())}
+            @click=${() => { if (!this.disabled && !this.running) this.emit('lr-run', this.state()); }}
           >
             ${this.localize('promptStudioRun')}
           </button>
         </header>
         ${size > WORKSPACE_SIZE_NOTICE_THRESHOLD ? html`<p part="size-notice" role="note">${this.localize('promptStudioLargeWorkspace', undefined, {
-          count: this.formatLocaleNumber(size),
+          count: numberFormat.format(size),
         })}</p>` : nothing}
         <div part="editor">
           <section aria-label=${this.localize('promptStudioMessages')}>
             <ol part="messages">${repeat(
               messages,
               (message) => message.id,
-              (message, index) => this.renderMessage(message, index, messages.length),
+              (message, index) => this.renderMessage(message, index, messages.length, numberFormat),
             )}</ol>
             <button part="add-message" data-agent-action="neutral" type="button" ?disabled=${this.disabled} @click=${this.addMessage}>
               ${this.localize('promptStudioAddMessage')}
@@ -765,7 +783,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                 <section part="variables" aria-label=${this.localize('promptStudioVariables')}>
                   ${this.renderSubheading(this.localize('promptStudioVariables'))}
                   ${variables.map((variable, index) => {
-                    const displayIndex = getNumberFormat(this.effectiveLocale).format(index + 1);
+                    const displayIndex = numberFormat.format(index + 1);
                     return html`
                       <div part="variable">
                         <input
@@ -809,7 +827,11 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
                         data-version-id=${version.id}
                         aria-pressed=${version.id === this.selectedVersionId ? 'true' : 'false'}
                         ?disabled=${this.disabled}
-                        @click=${() => this.emit('lr-version-select', { version })}
+                        @click=${() => {
+                          if (!this.disabled && this.uniqueVersions().includes(version)) {
+                            this.emit('lr-version-select', { version });
+                          }
+                        }}
                       >
                         ${version.label}
                       </button>

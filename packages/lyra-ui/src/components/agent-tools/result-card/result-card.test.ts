@@ -401,3 +401,22 @@ describe('lr-result-card heading-level', () => {
     expect(heading(el).hasAttribute('aria-level')).to.be.false;
   });
 });
+
+it('hides the body wrapper when empty and reveals it when default-slot content arrives', async () => {
+  const el = await fixture<LyraResultCard>(html`<lr-result-card heading="Empty"></lr-result-card>`);
+  const body = el.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
+  const slot = body.querySelector('slot') as HTMLSlotElement;
+  expect(body.hasAttribute('hidden')).to.be.true;
+
+  const content = document.createElement('span');
+  content.textContent = 'Body';
+  el.appendChild(content);
+  slot.dispatchEvent(new Event('slotchange'));
+  await el.updateComplete;
+  expect(body.hasAttribute('hidden')).to.be.false;
+
+  el.removeChild(content);
+  slot.dispatchEvent(new Event('slotchange'));
+  await el.updateComplete;
+  expect(body.hasAttribute('hidden')).to.be.true;
+});

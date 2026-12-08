@@ -3,6 +3,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { srOnly } from '../../../internal/a11y.js';
 import type { Citation } from '../../../ai/types.js';
@@ -192,9 +193,22 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
 
   private readonly limitAnnouncements = new AnnouncementSinkController(this, { eager: ['polite'] });
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.limitAnnouncements.adopted();
+  }
+
+  private limitText(numberFormat: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)): string {
+    return this.normalizedSegments.length > MAX_RENDERED_SEGMENTS
+      ? this.localize('contextInspectorLimit', undefined, {
+          count: numberFormat.format(MAX_RENDERED_SEGMENTS),
+        })
+      : '';
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const text = this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
+    const text = this.limitText();
     this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
   }
 
@@ -238,10 +252,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     if (this.normalizedFor !== this.segments) {
       this.normalizedFor = this.segments;
       this.normalizedCache = firstByIdentity(Array.isArray(this.segments) ? this.segments : [], (segment) => segment.id)
-        .map((segment) => ({
-          ...segment,
-          text: typeof segment.text === 'string' ? segment.text : '',
-        }));
+        .map((segment) => (typeof segment.text === 'string' ? segment : { ...segment, text: '' }));
     }
     return this.normalizedCache;
   }
@@ -266,7 +277,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
           truncated: !!s.truncated,
           omittedTokens: s.omittedTokens ?? null,
           sourceId: s.citation?.sourceId ?? null,
-          redactionCount: s.redactions?.length ?? 0,
+          redactionCount: Array.isArray(s.redactions) ? s.redactions.length : 0,
           text: s.text,
         })),
       };
@@ -302,21 +313,29 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
     return html`${nodes}`;
   }
 
-  private renderTruncationBoundary(segment: ContextInspectorSegment): TemplateResult {
-    const text =
-      segment.omittedTokens != null
-        ? this.localize('contextInspectorTruncatedCount', undefined, {
-            count: this.formatLocaleNumber(finiteCount(segment.omittedTokens), { maximumFractionDigits: 0 }),
-            pluralCount: finiteCount(segment.omittedTokens),
-          })
-        : this.localize('contextInspectorTruncated');
+  private renderTruncationBoundary(segment: ContextInspectorSegment, numberFormat: Intl.NumberFormat): TemplateResult {
+    let text: string;
+    if (segment.omittedTokens != null) {
+      const count = finiteCount(segment.omittedTokens);
+      text = this.localize('contextInspectorTruncatedCount', undefined, {
+        count: numberFormat.format(count),
+        pluralCount: count,
+      });
+    } else {
+      text = this.localize('contextInspectorTruncated');
+    }
     return html`<div part="truncation-boundary" role="note">${text}</div>`;
   }
 
-  private renderSegment(segment: ContextInspectorSegment, citationIndex: number): TemplateResult {
+  private renderSegment(
+    segment: ContextInspectorSegment,
+    citationIndex: number,
+    numberFormat: Intl.NumberFormat,
+  ): TemplateResult {
+    const tokens = finiteCount(segment.tokens);
     const tokensText = this.localize('contextInspectorSegmentTokens', undefined, {
-      tokens: this.formatLocaleNumber(finiteCount(segment.tokens), { maximumFractionDigits: 0 }),
-      pluralCount: finiteCount(segment.tokens),
+      tokens: numberFormat.format(tokens),
+      pluralCount: tokens,
     });
     return html`
       <div part="segment" role="listitem">
@@ -330,7 +349,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
             : nothing}
         </div>
         <div part="segment-text"
-          >${this.renderSegmentText(segment)}${segment.truncated ? this.renderTruncationBoundary(segment) : nothing}</div
+          >${this.renderSegmentText(segment)}${segment.truncated ? this.renderTruncationBoundary(segment, numberFormat) : nothing}</div
         >
       </div>
     `;
@@ -352,8 +371,9 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
       `;
     }
 
+    const numberFormat = getNumberFormat(this.effectiveLocale);
     let citationIndex = 0;
-    const truncated = segments.length > MAX_RENDERED_SEGMENTS;
+    const limit = this.limitText(numberFormat);
     return html`
       <div part="base" role=${groupRole ?? nothing} aria-label=${groupLabel ?? nothing}>
         <lr-context-meter part="meter" .segments=${this.derivedViews.meter} .total=${this.safeTotal} label=${this.label ?? ''}></lr-context-meter>
@@ -376,13 +396,11 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
         <div part="segments" role="list">
           ${segments.slice(0, MAX_RENDERED_SEGMENTS).map((segment) => {
             if (segment.citation) citationIndex += 1;
-            return this.renderSegment(segment, citationIndex);
+            return this.renderSegment(segment, citationIndex, numberFormat);
           })}
         </div>
-        ${truncated
-          ? html`<p part="limit" role="note">${this.localize('contextInspectorLimit', undefined, {
-                count: this.formatLocaleNumber(MAX_RENDERED_SEGMENTS),
-              })}</p>`
+        ${limit
+          ? html`<p part="limit" role="note">${limit}</p>`
           : nothing}
       </div>
     `;

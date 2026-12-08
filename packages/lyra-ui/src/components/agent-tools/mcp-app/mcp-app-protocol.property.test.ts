@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { boundedMcpValue } from './mcp-app-protocol.js';
+import { boundedMcpValue, mcpRecord } from './mcp-app-protocol.js';
 
 it('accepts small JSON message trees without changing their contents', () => {
   fc.assert(fc.property(fc.jsonValue({ maxDepth: 4 }), value => {
@@ -36,4 +36,21 @@ it('accepts optional undefined object members but rejects undefined array values
   expect(boundedMcpValue({ method: 'resources/list', params: undefined })).to.equal(true);
   expect(boundedMcpValue([undefined])).to.equal(false);
   expect(boundedMcpValue(Array(3))).to.equal(false);
+});
+
+it('accepts cross-realm plain objects and fails closed on revoked proxies', () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const foreign = (frame.contentWindow as unknown as { Object: () => Record<string, unknown> }).Object();
+    foreign['jsonrpc'] = '2.0';
+    expect(boundedMcpValue(foreign)).to.equal(true);
+    expect(mcpRecord(foreign)).to.equal(foreign);
+  } finally {
+    frame.remove();
+  }
+  const revoked = Proxy.revocable({}, {});
+  revoked.revoke();
+  expect(mcpRecord(revoked.proxy)).to.equal(null);
+  expect(boundedMcpValue(revoked.proxy)).to.equal(false);
 });

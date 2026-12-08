@@ -180,15 +180,24 @@ function unwrapLoadedRenderer(mod: unknown): unknown {
 export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToolRendererDefinition> {
   assertRendererDefinition(def);
   if (!def.load) return Promise.resolve(def);
-  const cached = toolRendererState.loadCache.get(def);
+  const cache = toolRendererState.loadCache;
+  const cached = cache.get(def);
   if (cached) return cached;
-  const promise = def.load().then((mod): DirectToolRendererDefinition => {
+  let loaded: Promise<DirectToolRendererDefinition | { default: DirectToolRendererDefinition }>;
+  try {
+    loaded = Promise.resolve(def.load());
+  } catch (error) {
+    return Promise.reject(error);
+  }
+  const promise = loaded.then((mod): DirectToolRendererDefinition => {
     const resolved = unwrapLoadedRenderer(mod);
     assertDirectRendererDefinition(resolved);
     return resolved;
   });
-  toolRendererState.loadCache.set(def, promise);
-  promise.catch(() => toolRendererState.loadCache.delete(def));
+  cache.set(def, promise);
+  void promise.catch(() => {
+    if (cache.get(def) === promise) cache.delete(def);
+  });
   return promise;
 }
 

@@ -207,4 +207,43 @@ describe('loadToolRenderer', () => {
     }
     expect(error).to.be.instanceOf(TypeError);
   });
+
+  it('turns a synchronous throw inside load() into a rejection without caching it', async () => {
+    let calls = 0;
+    const def: ToolRendererDefinition = {
+      load: () => {
+        calls++;
+        if (calls === 1) throw new Error('sync load failure');
+        return Promise.resolve({ render: () => 'ok' });
+      },
+    };
+    let caught: unknown;
+    try {
+      await loadToolRenderer(def);
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).to.be.instanceOf(Error);
+    expect((await loadToolRenderer(def)).render({}, undefined)).to.equal('ok');
+    expect(calls).to.equal(2);
+  });
+
+  it('prevents a stale rejection from before clearToolRenderers() from evicting a newer load', async () => {
+    let rejectFirst!: (reason?: unknown) => void;
+    let calls = 0;
+    const def: ToolRendererDefinition = {
+      load: () => {
+        calls++;
+        if (calls === 1) return new Promise((_, reject) => { rejectFirst = reject; });
+        return Promise.resolve({ render: () => 'fresh' });
+      },
+    };
+    const first = loadToolRenderer(def);
+    clearToolRenderers();
+    const second = loadToolRenderer(def);
+    rejectFirst(new Error('stale'));
+    await first.catch(() => {});
+    expect(await second).to.equal(await loadToolRenderer(def));
+    expect(calls).to.equal(2);
+  });
 });

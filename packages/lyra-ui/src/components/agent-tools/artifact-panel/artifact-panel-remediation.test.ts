@@ -3,6 +3,8 @@ import '../../lr-artifact-panel.js';
 import type { LyraArtifactPanel } from '../../lr-artifact-panel.js';
 import { SLOT_PRESENCE_UNRESOLVED } from '../../../internal/lyra-element.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 
 describe('lr-artifact-panel remediation', () => {
   it('gives the selected view button its own hover step mixed from the selected fill', async () => {
@@ -86,5 +88,54 @@ describe('lr-artifact-panel view request', () => {
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part="view-button"][data-view="preview"]')!.click();
     expect(el.view).to.equal('preview');
     expect(changes).to.deep.equal(['preview']);
+  });
+
+  it('normalizes and reflects foreign view values to preview', async () => {
+    const el = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel view="bogus">preview<pre slot="code">code</pre></lr-artifact-panel>`);
+    expect(el.view).to.equal('preview');
+    expect(el.getAttribute('view')).to.equal('preview');
+    el.view = 'invalid' as 'preview';
+    await el.updateComplete;
+    expect(el.view).to.equal('preview');
+    expect(el.getAttribute('view')).to.equal('preview');
+  });
+
+  it('forces live-region announcements on version navigation and skips focus repair if detached', async () => {
+    const el = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel
+      .versions=${[{ id: 'v1', label: 'First' }, { id: 'v2', label: 'Second' }]}
+    ></lr-artifact-panel>`);
+    const liveRegion = el.shadowRoot!.querySelector<LyraLiveRegion>('lr-live-region')!;
+    const calls: Array<{ text: string; force?: boolean }> = [];
+    const originalAnnounce = liveRegion.announce.bind(liveRegion);
+    liveRegion.announce = (text: string, options?: { force?: boolean }) => {
+      calls.push({ text, force: options?.force });
+      originalAnnounce(text, options);
+    };
+    const prev = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="version-previous"]')!;
+    await focusByKeyboard(prev);
+    prev.click();
+    await el.updateComplete;
+    expect(calls[0]?.force).to.equal(true);
+    const next = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="version-next"]')!;
+    await focusByKeyboard(next);
+    next.click();
+    el.remove();
+    await el.updateComplete;
+    expect(el.isConnected).to.equal(false);
+  });
+
+  it('wraps view-toggle and version-nav cleanly inside a narrow container', async () => {
+    const wrap = await fixture<HTMLElement>(html`
+      <div style="inline-size: 240px">
+        <lr-artifact-panel .versions=${[{ id: 'v1', label: 'VeryLongVersionLabel'.repeat(4) }, { id: 'v2', label: 'Latest' }]}>
+          preview
+          <pre slot="code">code</pre>
+        </lr-artifact-panel>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraArtifactPanel>('lr-artifact-panel')!;
+    await el.updateComplete;
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="view-toggle"]')!).flexWrap).to.equal('wrap');
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="version-nav"]')!).flexWrap).to.equal('wrap');
   });
 });

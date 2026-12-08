@@ -52,8 +52,8 @@ invalid CSS, so this is the only way to recolor one severity without touching th
 
 **Themeable custom properties:** `--lr-json-schema-viewer-max-indent` (default
 `var(--lr-size-12rem)`) caps visual nesting indentation while preserving complete JSON Pointer paths;
-`--lr-json-schema-viewer-info-border-color`, `--lr-json-schema-viewer-info-bg` (see above); otherwise shared
-tokens only.
+`--lr-json-schema-viewer-info-border-color`, `--lr-json-schema-viewer-info-bg` (see above), and the
+selected/error/warning hooks listed under Additional API surface below; otherwise shared tokens only.
 
 Rendering is capped independently at 500 schema nodes and 500 validation issues; `limit` and
 `issue-limit` show their respective truncation as ordinary, non-live status text. When `selectedPath`

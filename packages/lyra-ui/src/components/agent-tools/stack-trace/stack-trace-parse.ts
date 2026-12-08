@@ -157,7 +157,7 @@ function matchFirefoxFrame(line: string): FirefoxFrame | null {
   if (at === -1) return null;
   const fn = line.slice(0, at);
   if (/\s/.test(fn) && !/^(?:global|module) code$/.test(fn)) return null;
-  const rest = line.slice(at + 1);
+  const rest = line.slice(at + 1).trimEnd();
   const lastColon = rest.lastIndexOf(':');
   const secondLastColon = lastColon === -1 ? -1 : rest.lastIndexOf(':', lastColon - 1);
   if (secondLastColon === -1) return null;

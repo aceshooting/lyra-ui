@@ -1,11 +1,10 @@
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
-import { hostAriaLabel } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
-import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -239,6 +238,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
     shouldFollow: () => this.mode === 'live' && this.expanded && this.follow,
   });
   private realmGeneration = 0;
+  private followUpdatedFromScroll = false;
 
   /** Focuses the disclosure button. */
   override focus(options?: FocusOptions): void {
@@ -286,7 +286,8 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
       const body = this.renderRoot.querySelector('[part="body"]');
       if (body) repairComposedFocus(body, () => this.headerButton);
     }
-    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live') {
+    const explicitUnfollow = changed.has('follow') && !this.follow && !this.followUpdatedFromScroll;
+    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live' && !explicitUnfollow) {
       // Re-engagement is part of the update being prepared. Doing it here keeps the reflected
       // property and the rendered scroll behavior in one update instead of scheduling a second
       // reactive update from updated().
@@ -304,14 +305,17 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
 
   private resetOwnerRealmWork(): void {
     this.realmGeneration += 1;
+    this.followUpdatedFromScroll = false;
     this.contentObserver.clear();
     this.tail.cancel();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const explicitUnfollow = changed.has('follow') && !this.follow && !this.followUpdatedFromScroll;
+    this.followUpdatedFromScroll = false;
     if (changed.has('expanded') || changed.has('mode') || changed.has('follow')) this.syncContentObserver();
-    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live') {
+    if ((changed.has('expanded') || changed.has('mode')) && this.expanded && this.mode === 'live' && !explicitUnfollow) {
       // Opening a live panel -- or a still-expanded panel later becoming
       // `'live'` -- always jumps straight to the newest content and resets
       // the sticky-bottom flag, so it starts following again regardless of
@@ -334,6 +338,7 @@ export class LyraThinkingPanel extends LyraElement<LyraThinkingPanelEventMap> {
   private onScroll = (): void => {
     const following = this.tail.atTail;
     if (following === this.follow) return;
+    this.followUpdatedFromScroll = true;
     this.follow = following;
     this.emit('lr-follow-change', { following });
   };

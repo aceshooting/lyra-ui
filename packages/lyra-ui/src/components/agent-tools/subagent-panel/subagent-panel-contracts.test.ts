@@ -138,3 +138,46 @@ it('keeps the selected run visible and tokenized under frame="plain"', async () 
   expect(run('a').borderInlineStartColor).to.equal('rgb(1, 2, 3)');
   expect(run('b').borderInlineStartWidth).to.equal('0px');
 });
+
+it('falls back to plain detail when navigationDetailRenderer is invalid or throws and ignores non-string link attrs', async () => {
+  const navRuns = [
+    { id: 'n1', label: 'Nav 1', href: 'https://example.com', target: 42 as unknown as string, rel: {} as unknown as string, detail: 'Fallback detail' },
+  ];
+  const el = await fixture<LyraSubagentPanel>(html`
+    <lr-subagent-panel
+      .navigationRuns=${navRuns}
+      .navigationDetailRenderer=${'not-a-function' as unknown as LyraSubagentPanel['navigationDetailRenderer']}
+    ></lr-subagent-panel>
+  `);
+  expect(el.shadowRoot!.querySelector('[part="detail"]')?.textContent).to.equal('Fallback detail');
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>('[part="run-link"]')!;
+  expect(link.hasAttribute('target')).to.equal(false);
+  expect(link.hasAttribute('rel')).to.equal(false);
+
+  el.navigationDetailRenderer = () => { throw new Error('boom'); };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="detail"]')?.textContent).to.equal('Fallback detail');
+});
+
+it('ignores repeated Enter/Space activation and stale triggers after switching to navigationRuns', async () => {
+  const el = await fixture<LyraSubagentPanel>(html`<lr-subagent-panel .runs=${RUNS}></lr-subagent-panel>`);
+  let activations = 0;
+  let cancels = 0;
+  el.addEventListener('lr-run-activate', () => { activations += 1; });
+  el.addEventListener('lr-run-cancel', () => { cancels += 1; });
+  const item = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!;
+  for (const key of ['Enter', ' ']) {
+    const repeated = new KeyboardEvent('keydown', { key, repeat: true, bubbles: true, cancelable: true });
+    item.dispatchEvent(repeated);
+    expect(repeated.defaultPrevented).to.equal(true);
+  }
+  expect(activations).to.equal(0);
+
+  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="run-trigger"]')!;
+  const cancel = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+  el.navigationRuns = [{ id: 'n1', label: 'Read-only' }];
+  trigger.click();
+  cancel.click();
+  expect(activations).to.equal(0);
+  expect(cancels).to.equal(0);
+});

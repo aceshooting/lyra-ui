@@ -191,9 +191,11 @@ const coreRawBudget = {
   // Lazy child loaders split 4 on-demand chunks (17 files total), shared runtime hardening and
   // prototype getUpdateComplete settling bring the full graph to 6,477,161 raw bytes; rounding up
   // to the next 64-byte boundary sets the ceiling at 6,477,184 bytes.
-  reviewedCoreMeasurementBytes: 6_477_161,
+  // Agent-tools lifecycle, focus, SSR, RTL, schema/protocol validation, and accessibility hardening
+  // bring the same 17-file graph to 6,481,756 raw bytes; the next 64-byte boundary is 6,481,792.
+  reviewedCoreMeasurementBytes: 6_481_756,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 23,
+  selectedRegressionHeadroomBytes: 36,
 };
 
 /**

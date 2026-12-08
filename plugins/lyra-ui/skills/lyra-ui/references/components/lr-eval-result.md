@@ -22,7 +22,8 @@ For a table-only state, import `components/agent-tools/eval-result/eval-result-r
 set `selectedRunId` to an unmatched id. It registers the table; import `lr-rubric-form.js` and
 `lr-diff-view.js` before allowing a run to become selected. A null selection automatically selects
 the first run, so a normal populated evaluation needs both children. The default entry registers
-all three.
+`lr-table` eagerly and lazily registers `lr-rubric-form` and `lr-diff-view` on first selection
+(awaited by `updateComplete`).
 
 Composes `lr-table` (the comparison table), `lr-rubric-form` (the review surface), and
 `lr-diff-view` (baseline↔selected output diff) rather than re-deriving any of their behavior.

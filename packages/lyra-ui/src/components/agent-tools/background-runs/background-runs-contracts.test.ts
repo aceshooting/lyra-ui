@@ -132,3 +132,21 @@ it('labels the shared active agent states and offers Cancel on each', async () =
     ['Collecting context', 'Waiting for input', 'Waiting for approval']);
   expect(rows.map((row) => Boolean(row.querySelector('[part="cancel"]')))).to.deep.equal([true, true, true]);
 });
+
+it('restores focus into the first run row when transitioning from empty to populated while empty held focus', async () => {
+  const el = await fixture<LyraBackgroundRuns>(html`<lr-background-runs></lr-background-runs>`);
+  const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
+  await focusByKeyboard(empty);
+  expect(el.shadowRoot!.activeElement === empty).to.equal(true);
+  el.runs = runs;
+  await el.updateComplete;
+  expect(activeRunPart(el)).to.equal('a:open');
+});
+
+it('preserves activeRunId when focusin fires inside the list without a run-id ancestor', async () => {
+  const el = await fixture<LyraBackgroundRuns>(html`<lr-background-runs .runs=${runs}></lr-background-runs>`);
+  const list = el.shadowRoot!.querySelector<HTMLElement>('[part="list"]')!;
+  list.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-run-id="a"] [part="open"]')!.tabIndex).to.equal(0);
+});

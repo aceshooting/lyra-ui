@@ -1891,3 +1891,30 @@ it('supports independent button appearances and themed frame and heading styles'
   await bar.updateComplete;
   expect(deny.appearance).to.equal('outlined');
 });
+
+it('hands focus off when the host writes decision directly while a button is focused and handles throwing returnFocusTo thunks', async () => {
+  const bar = await fixture<LyraConfirmBar>(html`<lr-confirm-bar tool-name="run_shell"></lr-confirm-bar>`);
+  const approve = bar.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!;
+  await approve.updateComplete;
+  approve.focus();
+  bar.returnFocusTo = () => { throw new Error('missing target'); };
+  bar.decision = 'approved';
+  await bar.updateComplete;
+  expect(bar.shadowRoot!.activeElement?.getAttribute('part')).to.equal('status');
+});
+
+it('cancels deferred autofocus when autofocus is cleared before the initial focus lands', async () => {
+  const outside = await fixture<HTMLButtonElement>(html`<button type="button">Outside</button>`);
+  outside.focus();
+  const bar = document.createElement('lr-confirm-bar') as LyraConfirmBar;
+  bar.autofocus = true;
+  document.body.append(bar);
+  try {
+    bar.autofocus = false;
+    await bar.updateComplete;
+    await Promise.resolve();
+    expect(document.activeElement === outside).to.equal(true);
+  } finally {
+    bar.remove();
+  }
+});

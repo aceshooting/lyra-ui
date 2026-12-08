@@ -166,4 +166,18 @@ describe('MCP Apps negotiation and request recovery', () => {
     expect(value.session.respond('slow', { frameGeneration: 7, requestToken: next.requestToken, result: { found: true } })).to.equal(true);
     expect(value.messages.at(-1)?.['result']).to.deep.equal({ found: true });
   });
+
+  it('rejects non-string mode and url params and stops teardown if abort closes the session', async () => {
+    const value = setup({ serverTools: {}, openLinks: {} });
+    value.ready();
+    value.send({ id: 'bad-mode', method: 'ui/request-display-mode', params: { mode: ['inline'] } });
+    value.send({ id: 'bad-url', method: 'ui/open-link', params: { url: ['https://example.com'] } });
+    expect(value.messages.map(message => (message['error'] as { code: number }).code)).to.deep.equal([-32602, -32602]);
+
+    value.messages.length = 0;
+    value.send({ id: 'pending', method: 'tools/call', params: { name: 'lookup' } });
+    value.requests[0]!.signal.addEventListener('abort', () => value.session.close(), { once: true });
+    expect(await value.session.teardownResource()).to.equal(false);
+    expect(value.messages).to.deep.equal([]);
+  });
 });

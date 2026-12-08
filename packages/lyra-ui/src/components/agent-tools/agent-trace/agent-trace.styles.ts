@@ -1,4 +1,5 @@
 import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { blockHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 
@@ -89,4 +90,5 @@ export const styles = css`
   [part='tree'] {
     max-inline-size: 100%;
   }
+  ${forcedColorsPart("[part='handoff'][data-active]")}
 `;

@@ -1,6 +1,6 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
 import { readOwnSourceField, SOURCE_TEXT_UNIT_LIMIT, SourcePageController } from '../../../internal/source-page-controller.js';
@@ -243,17 +243,13 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     this.sourcePages.adopted();
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.childRegistration = loadLazyChildren('eval-dataset', this.renderRoot) ?? this.childRegistration;
+    if (this.searchable) ensureLazyChildren(this, 'eval-dataset');
     if (this.limitAnnouncementInitialized && this.examplesTruncated && !this.previouslyTruncated) {
       const truncation = publicCollectionTruncation(this, 'examples');
       if (truncation) this.limitAnnouncements.announcePolite(this.localize('evalDatasetLimit', undefined, {
@@ -354,7 +350,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       if (!this.sourceMode) {
         if (this.sourceInputs) this.sourcePages.bind(undefined);
         this.sourceInputs = undefined; this.sourceQueryInputs.clear();
-        this.sourceResult = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFailure = undefined;
+        this.sourceResult = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels.clear(); this.sourceFailure = undefined;
         return;
       }
       const source = this.dataSource!; const epoch = this.sourceEpoch + this.explicitRefresh;
@@ -365,13 +361,14 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       const revision = source.revision;
       const inputs = [source, revision, epoch, this.effectiveLocale, ...queryInputs, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
-      this.sourceInputs = inputs; this.sourceFailure = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceResult = undefined;
+      this.sourceInputs = inputs; this.sourceFailure = undefined; this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels.clear(); this.sourceResult = undefined;
       if (this.selectedId !== null) this.clearSelection();
       this.sourcePages.bind({ source, revision, epoch, locale: this.effectiveLocale });
       const query: EvalDatasetSourceQuery = Object.freeze({ search: this.searchText, tags: Object.freeze([...this.activeTags]), sortKey: this.sourceSortKey, sortDir: this.sourceSortDir });
       void this.sourcePages.request(query, page, size);
     } catch (error) {
-      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceTags = []; this.sourceResult = undefined; this.sourceFailure = error;
+      this.sourcePages.bind(undefined); this.sourceRows = []; this.sourceTags = []; this.sourceFacetLabels.clear(); this.sourceResult = undefined; this.sourceFailure = error;
+      if (this.selectedId !== null) this.clearSelection();
     } finally { this.sourceSyncing = false; }
   }
 
@@ -391,11 +388,26 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     event.stopPropagation(); if (this.sourceMode && !this.disabled) this.sourcePage = event.detail.page - 1;
   };
   private onSourceSort = (event: LyraTableEventMap<EvalExample>['lr-sort']): void => {
-    if (!this.sourceMode || this.disabled) return;
+    if (this.disabled) {
+      event.stopPropagation();
+      return;
+    }
+    if (!this.sourceMode) return;
     this.sourceSortKey = event.detail.sortKey; this.sourceSortDir = event.detail.sortDir;
     this.syncSource(); this.sourceStateVersion++;
   };
-  private onSourceRetry = (event: Event): void => { event.stopPropagation(); if (this.sourceMode && !this.disabled) this.requestUpdate(); };
+  private onSourceRetry = (event: Event): void => {
+    event.stopPropagation();
+    if (!this.sourceMode || this.disabled) {
+      event.preventDefault();
+      return;
+    }
+    this.requestUpdate();
+  };
+  private vetoTableProposalWhenDisabled = (event: Event): void => {
+    event.stopPropagation();
+    if (this.disabled) event.preventDefault();
+  };
 
   /** Controlled dataset: every example currently known to the host. This component never
    *  mutates its own copy of it -- add/remove/import/export are all *requests*; the host performs
@@ -464,8 +476,21 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     if (this.normalizedFor !== this.examples) {
       this.normalizedFor = this.examples;
       const deduped = firstByIdentity(isRuntimeArray(this.examples) ? this.examples : [], (example) => example.id);
-      // A malformed `tags` value (string, number, object) must not reach the consumers below, which iterate it.
-      this.normalizedCache = deduped.map((example) => (isRuntimeArray(example.tags) ? example : { ...example, tags: undefined }));
+      // A malformed `tags` value (or non-string entry) must not reach the consumers below, which expect strings.
+      this.normalizedCache = deduped.map((example) => {
+        if (example.tags === undefined) return example;
+        if (!isRuntimeArray(example.tags)) return { ...example, tags: undefined };
+        let clean: string[] | undefined;
+        for (let index = 0; index < example.tags.length; index++) {
+          const entry = example.tags[index];
+          if (typeof entry === 'string') {
+            clean?.push(entry);
+          } else if (!clean) {
+            clean = example.tags.slice(0, index) as string[];
+          }
+        }
+        return clean ? { ...example, tags: clean } : example;
+      });
     }
     return this.normalizedCache;
   }
@@ -491,9 +516,6 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     if (this.normalizedRefresh !== this.explicitRefresh) {
       this.normalizedRefresh = this.explicitRefresh;
       this.normalizedFor = undefined;
-    }
-    if (changed.has('searchable') && !this.searchable) {
-      this.searchText = '';
     }
     if (normalizedChanged) {
       // Clear selection and filters whose targets disappeared from the new dataset.
@@ -693,6 +715,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           <span slot="dropzone">${this.localize('evalDatasetImportLabel')}</span>
         </lr-file-input>
         <lr-export-button
+          .strings=${this.strings}
           part="export"
           .formats=${this.exportFormats}
           ?disabled=${this.disabled}
@@ -701,7 +724,6 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           @lr-show=${this.stopOwnedEvent}
           @lr-hide=${this.stopOwnedEvent}
           @lr-export-request=${this.onExportButtonExport}
-          @lr-export=${this.stopOwnedEvent}
         ></lr-export-button>
       </div>
     `;
@@ -713,7 +735,6 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
       event.stopPropagation();
       relayNativeEvent(this, event);
     };
-    const contain = (event: Event): void => event.stopPropagation();
     return html`
       <div part="search">
         <lr-input .strings=${this.strings}
@@ -735,10 +756,10 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
             event.stopPropagation();
             if (!this.disabled) this.searchText = (event.currentTarget as LyraInput).value;
           }}
-          @input=${contain}
-          @change=${contain}
-          @lr-change=${contain}
-          @lr-clear=${contain}
+          @input=${this.stopOwnedEvent}
+          @change=${this.stopOwnedEvent}
+          @lr-change=${this.stopOwnedEvent}
+          @lr-clear=${this.stopOwnedEvent}
           @click=${this.gateDisabledClear}
           @focus=${relayFocus}
           @blur=${relayFocus}
@@ -854,7 +875,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           @lr-change=${this.stopOwnedEvent}
           @focus=${this.stopOwnedEvent}
           @blur=${this.stopOwnedEvent}
-          @lr-sort-request=${this.stopOwnedEvent}
+          @lr-sort-request=${this.vetoTableProposalWhenDisabled}
           @lr-sort=${this.onSourceSort}
           @lr-retry-request=${this.onSourceRetry}
           @lr-priority-columns-visibility-change=${this.stopOwnedEvent}
@@ -867,7 +888,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
           @lr-column-resize=${this.stopOwnedEvent}
           @lr-row-activate=${this.onGridRowActivate}
           @lr-row-expand-request=${this.stopOwnedEvent}
-          @lr-before-page-change=${this.stopOwnedEvent}
+          @lr-before-page-change=${this.vetoTableProposalWhenDisabled}
           @lr-column-resize-request=${this.stopOwnedEvent}
           @lr-row-click=${this.stopOwnedEvent}
         ></lr-table>

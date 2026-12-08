@@ -51,7 +51,7 @@ text (no select, so nothing reads as operable), and refuses every change. A blan
 | `rule-copy` | Rule label and description text. |
 | `description` | Optional host-supplied description. |
 | `scope` | Localized scope label and supplied scope. |
-| `decision` | Native decision select. |
+| `decision` | Native decision select, or plain text while `readonly`. |
 | `empty` | Empty state. |
 | `limit` | Notice that more than 100 valid rules were supplied. |
 

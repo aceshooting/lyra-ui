@@ -26,6 +26,7 @@ describe('lr-agent-eval-dashboard remediation', () => {
     el.runs = runs.slice(0, 2);
     await el.updateComplete;
     expect(tabOrder()).to.deep.equal([-1, 0]);
+    expect(customElements.get('lr-lite-chart') === undefined, 'without-chart does not eagerly register lr-lite-chart').to.equal(true);
   });
 
   it('paints a distinct press step on an unselected metric', async () => {
@@ -116,5 +117,25 @@ describe('lr-agent-eval-dashboard remediation', () => {
     const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard
       .runs=${runs}></lr-agent-eval-dashboard>`);
     expect(el.shadowRoot!.querySelector('lr-badge')?.variant).to.equal('neutral');
+  });
+
+  it('contains long status messages and unavailable/limit notices within a 320px compact container', async () => {
+    const token = 'longunbrokentoken'.repeat(20);
+    const wrap = await fixture<HTMLElement>(html`
+      <div style="inline-size: 320px">
+        <lr-agent-eval-dashboard
+          without-chart
+          metric-id=${token}
+          .metrics=${[{ id: 'm1', label: 'Metric', value: 1 }]}
+          .runs=${[{ id: 'r1', label: 'Run 1', status: { kind: 'running', message: token }, metrics: { m1: 1 } }]}
+        ></lr-agent-eval-dashboard>
+      </div>
+    `);
+    const el = wrap.querySelector<LyraAgentEvalDashboard>('lr-agent-eval-dashboard')!;
+    await el.updateComplete;
+    for (const part of ['run-meta', 'run-status-message', 'metric-unavailable']) {
+      const node = el.shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
+      expect(node.scrollWidth, part).to.be.at.most(Math.ceil(node.getBoundingClientRect().width) + 1);
+    }
   });
 });

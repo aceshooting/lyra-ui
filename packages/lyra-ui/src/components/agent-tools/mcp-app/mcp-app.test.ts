@@ -939,3 +939,35 @@ it('renders a remote resource from its URL, never wrapping it in an inline polic
   expect(frame.getAttribute('src')).to.equal('https://apps.example.test/app');
   expect(frame.hasAttribute('srcdoc')).to.equal(false);
 });
+
+it('keeps defaults for blank height attributes, non-finite resize fallbacks, and malformed CSP lists', async () => {
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    height=""
+    max-height="   "
+    .resource=${{
+      uri: 'ui://csp/malformed',
+      html: '<p>App</p>',
+      csp: {
+        resourceDomains: 'https://not-an-array.example',
+        connectDomains: [{ toString: () => 'https://coerced.example' }, 'https://valid.example'],
+      },
+    } as unknown as McpAppResource}
+  ></lr-mcp-app>`);
+  const frame = el.shadowRoot!.querySelector('iframe')!;
+  expect(getComputedStyle(frame).height).to.equal('320px');
+  const meta = new DOMParser().parseFromString(frame.srcdoc, 'text/html').querySelector('meta[http-equiv]')!;
+  const policy = meta.getAttribute('content')!;
+  expect(policy).to.contain('https://valid.example');
+  expect(policy).not.to.contain('not-an-array.example');
+  expect(policy).not.to.contain('coerced.example');
+
+  el.height = 'calc(1px + 2px)';
+  await el.updateComplete;
+  const resize = oneEvent(el, 'lr-mcp-resize');
+  dispatchFrameMessage(frame.contentWindow, {
+    channel: 'lyra-mcp-app', version: 1, type: 'resize', height: 'automatic',
+  }, 'null');
+  expect((await resize).detail.height).to.equal(320);
+  await el.updateComplete;
+  expect(getComputedStyle(frame).height).to.equal('320px');
+});

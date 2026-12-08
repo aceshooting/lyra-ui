@@ -75,3 +75,44 @@ it('requires the new schema form before accepting an earlier schema-free questio
   el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!.click();
   expect(responses).to.equal(1);
 });
+
+it('normalizes and reflects foreign status values to pending', async () => {
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q" status="bogus"></lr-agent-question>`);
+  expect(el.status).to.equal('pending');
+  expect(el.getAttribute('status')).to.equal('pending');
+  el.status = 'invalid' as 'pending';
+  await el.updateComplete;
+  expect(el.status).to.equal('pending');
+  expect(el.getAttribute('status')).to.equal('pending');
+});
+
+it('reapplies the same value reference when reassigned after a requestId reset', async () => {
+  const draft = { name: 'Ada' };
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="first" .schema=${schema} .value=${draft}></lr-agent-question>`);
+  expect(el.value).to.deep.equal({ name: 'Ada' });
+  el.requestId = 'second';
+  await el.updateComplete;
+  expect(el.value).to.deep.equal({});
+  el.value = draft;
+  await el.updateComplete;
+  expect(el.value).to.deep.equal({ name: 'Ada' });
+});
+
+it('retargets submitted announcements when adopted into another document', async () => {
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q" .schema=${schema}></lr-agent-question>`);
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const foreignDoc = frame.contentDocument!;
+  try {
+    foreignDoc.body.append(foreignDoc.adoptNode(el));
+    await el.updateComplete;
+    el.status = 'submitted';
+    await el.updateComplete;
+    await waitUntil(
+      () => (foreignDoc.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent ?? '').includes('submitted'),
+      'submitted announcement reaches the adopted document',
+    );
+  } finally {
+    document.adoptNode(el);
+    el.remove();
+  }
+});

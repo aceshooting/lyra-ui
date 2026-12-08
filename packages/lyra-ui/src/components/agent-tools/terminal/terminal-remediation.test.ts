@@ -287,3 +287,49 @@ it('keeps a search marker and a separate focus outline in forced colors', async 
     expect(getComputedStyle(line).outlineStyle).to.equal('solid');
   } finally { await setForcedColors('none'); }
 });
+
+it('validates lineSource.indexOfKey bounds and omits keyFunction so virtual-list uses source indexing', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal></lr-terminal>`);
+  const list = el.shadowRoot!.querySelector('lr-virtual-list') as HTMLElement & {
+    keyFunction?: unknown;
+    source?: { indexOfKey?: (key: string | number) => number };
+  };
+  expect(list.keyFunction).to.equal(undefined);
+  expect(list.source!.indexOfKey!(1)).to.equal(-1);
+
+  el.write('alpha\nbeta\ngamma');
+  await el.updateComplete;
+  expect(list.source!.indexOfKey!(1)).to.equal(0);
+  expect(list.source!.indexOfKey!(3)).to.equal(2);
+  expect(list.source!.indexOfKey!(0)).to.equal(-1);
+  expect(list.source!.indexOfKey!(4)).to.equal(-1);
+  expect(list.source!.indexOfKey!(1.5)).to.equal(-1);
+  expect(list.source!.indexOfKey!(Number.NaN)).to.equal(-1);
+  expect(list.source!.indexOfKey!('1')).to.equal(-1);
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="toolbar"]')!).flexWrap).to.equal('wrap');
+});
+
+it('ignores an empty selection with rangeCount === 0 and suppresses disconnected/initial-mount announcements', async () => {
+  const el = await fixture<LyraTerminal>(html`<lr-terminal .content=${'x'.repeat(1_000_001)}></lr-terminal>`);
+  expect(el.shadowRoot!.querySelector('[part="limit"]')).to.exist;
+  const polite = () => document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent ?? '';
+  expect(polite()).not.to.include('truncated');
+
+  const list = el.shadowRoot!.querySelector('lr-virtual-list')!;
+  const shadow = list.shadowRoot as ShadowRoot & { getSelection?: () => Selection | null };
+  Object.defineProperty(shadow, 'getSelection', {
+    configurable: true,
+    value: () => ({ isCollapsed: false, rangeCount: 0, getRangeAt: () => { throw new Error('rangeCount is 0'); } }),
+  });
+  let selections = 0;
+  el.addEventListener('lr-text-select', () => selections++);
+  expect(() => {
+    el.shadowRoot!.querySelector('[part="viewport"]')!.dispatchEvent(new PointerEvent('pointerup'));
+  }).not.to.throw();
+  expect(selections).to.equal(0);
+
+  el.remove();
+  el.write('disconnected-only-output');
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  expect(polite()).not.to.include('disconnected-only-output');
+});

@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow, LyraTaskSourceSummary } from '../../../data-sources.js';
 import { normalizeAgentTerminalStatus } from '../../../internal/shared-unions.js';
@@ -641,8 +642,10 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     const wasMounting = this.isMounting || !this.isConnected;
     this.isMounting = !this.isConnected;
     if (this.treeSource !== undefined) { this.updateSourceEffects(); return; }
+    if (changed.has('items') || changed.has('treeSource')) {
+      this.diffAndAnnounce(wasMounting || changed.has('treeSource'));
+    }
     if (changed.has('items')) {
-      this.diffAndAnnounce(wasMounting);
       this.confirmPendingReorder();
     }
     if (!wasMounting && this.renderedTasksTruncated && !this.previouslyTruncated) {
@@ -814,7 +817,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
     if (!pending) return;
     const active = shadowFocusTarget(this);
     this.pendingFocusId =
-      active instanceof HTMLElement && active.getAttribute('part') === 'item' && active.dataset['id'] === pending.id
+      isHtmlElement(active) && active.getAttribute('part') === 'item' && active.dataset['id'] === pending.id
         ? pending.id
         : null;
   }

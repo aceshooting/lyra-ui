@@ -754,3 +754,20 @@ it('keeps keyboard focus in the panel when the focused vote is removed or disabl
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
 });
+
+it('clears a prior same-value vote write before a later itemId change and ignores disallowed votes', async () => {
+  const el = await fixture<LyraComparePanel>(html`<lr-compare-panel item-id="pair-1" vote="a"></lr-compare-panel>`);
+  el.vote = 'a';
+  await Promise.resolve();
+  el.itemId = 'pair-2';
+  await el.updateComplete;
+  expect(el.vote).to.equal(null);
+
+  const button = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="vote-button"]')!;
+  let requests = 0;
+  el.addEventListener('lr-vote-request', () => requests++);
+  el.addEventListener('click', () => { el.allowedVotes = ['b']; }, { capture: true, once: true });
+  button.click();
+  expect(requests).to.equal(0);
+  expect(el.vote).to.equal(null);
+});

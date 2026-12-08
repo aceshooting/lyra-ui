@@ -411,7 +411,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private lineSeq = 0;
   private column = 0;
   private appliedContent = '';
-  private readonly terminalLineKey = (item: unknown): number => (item as TerminalLine).number;
   private readonly ansiParser = createAnsiParser();
   /** Plain text appended since the last announcer flush -- coalesced so a burst of small
    *  `write()` chunks (a common line-by-line stdout pattern) becomes one throttled announcement
@@ -614,7 +613,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     // A write only edits the cursor line and appends after it; earlier lines stay as they were.
     const startLine = this.buffer[this.buffer.length - 1];
     const startNumber = startLine ? startLine.number : this.lineSeq + 1;
-    const announce = this.hasUpdated && this.announceOutput;
+    const announce = this.isConnected && this.hasUpdated && this.announceOutput;
     const startText = announce && startLine ? plainTextOfLine(startLine) : undefined;
     const boundedRaw = raw.slice(0, MAX_INPUT_CHARACTERS);
     if (boundedRaw !== '') {
@@ -643,7 +642,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
     }
     this.pendingOverflow = undefined;
     if (overflow.inputCharactersDropped || overflow.lineCharactersDropped) {
-      if (!this.outputOmitted) this.sink.announcePolite(this.localize('terminalOutputTruncated'));
+      if (!this.outputOmitted && this.hasUpdated) this.sink.announcePolite(this.localize('terminalOutputTruncated'));
       this.outputOmitted = true;
     }
     if (overflow.inputCharactersDropped || overflow.lineCharactersDropped || overflow.linesDropped) this.emit('lr-overflow', overflow);
@@ -998,7 +997,7 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
         const listShadow = this.renderRoot.querySelector(tag('virtual-list'))?.shadowRoot;
         const selection =
           shadowGetSelection(listShadow) ?? shadowGetSelection(this.shadowRoot) ?? this.ownerDocument.getSelection();
-        return !selection || selection.isCollapsed ? null : selection.getRangeAt(0);
+        return !selection || selection.isCollapsed || selection.rangeCount === 0 ? null : selection.getRangeAt(0);
       },
     }) : undefined;
   }
@@ -1098,7 +1097,21 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
   private sourceMemo?: { lines: TerminalLine[]; source: { count: number; itemAt(index: number): TerminalLine; keyAt(index: number): number; indexOfKey(key: string | number): number } };
   private lineSource(): NonNullable<LyraTerminal['sourceMemo']>['source'] {
     const lines = this.lines;
-    if (this.sourceMemo?.lines !== lines) this.sourceMemo = { lines, source: { count: lines.length, itemAt: index => lines[index]!, keyAt: index => lines[index]!.number, indexOfKey: key => typeof key === 'number' ? key - (lines[0]?.number ?? 1) : -1 } };
+    if (this.sourceMemo?.lines !== lines) {
+      this.sourceMemo = {
+        lines,
+        source: {
+          count: lines.length,
+          itemAt: index => lines[index]!,
+          keyAt: index => lines[index]!.number,
+          indexOfKey: (key) => {
+            if (typeof key !== 'number' || !Number.isInteger(key) || lines.length === 0) return -1;
+            const index = key - lines[0]!.number;
+            return index >= 0 && index < lines.length ? index : -1;
+          },
+        },
+      };
+    }
     return this.sourceMemo.source;
   }
   private rowRenderState?: { highlightByLine: Map<number, LyraHighlight>; highlightOwnerLines: Map<LyraHighlight, number>; matchedLineNumbers: Set<number>; activeMatchLineNumber: number | null };
@@ -1176,7 +1189,6 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
             exportparts="line:line, line-interactive:line-interactive, line-highlight-accent:line-highlight-accent, line-highlight-success:line-highlight-success, line-highlight-warning:line-highlight-warning, line-highlight-danger:line-highlight-danger, line-highlight-neutral:line-highlight-neutral, line-match:line-match, line-active-match:line-active-match"
             .source=${this.lineSource()}
             .renderItem=${this.renderTerminalLine}
-            .keyFunction=${this.terminalLineKey}
             .activeItemId=${this.scrollTargetLineNumber ?? ''}
             row-height=${this.withoutWrap ? '24' : 'auto'}
             @lr-visible-range-change=${this.onVisibleRangeChanged}

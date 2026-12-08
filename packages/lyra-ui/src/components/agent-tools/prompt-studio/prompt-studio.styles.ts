@@ -8,9 +8,9 @@ import { containerHost } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host { ${containerHost} }
   [part='base'] { display: flex; flex-direction: column; gap: var(--lr-space-m); }
-  [part='size-notice'] { margin: 0; color: var(--lr-color-text-quiet); }
+  [part='size-notice'] { margin: 0; color: var(--lr-color-text-quiet); overflow-wrap: anywhere; }
   [part='toolbar'] { display: flex; flex-wrap: wrap; gap: var(--lr-space-s); align-items: center; }
-  [part='toolbar'] :is(h1, h2, h3, h4, h5, h6, .heading) { min-inline-size: 0; flex: 1; margin: 0; font-size: var(--lr-font-size-lg); font-weight: var(--lr-font-weight-bold); }
+  [part='toolbar'] :is(h1, h2, h3, h4, h5, h6, .heading) { min-inline-size: 0; flex: 1; margin: 0; font-size: var(--lr-font-size-lg); font-weight: var(--lr-font-weight-bold); overflow-wrap: anywhere; }
   [part='editor'] { display: grid; grid-template-columns: minmax(0, 2fr) minmax(var(--lr-size-12rem), 1fr); gap: var(--lr-space-m); }
   [part='messages'] { display: flex; flex-direction: column; gap: var(--lr-space-s); margin: 0 0 var(--lr-space-s); padding: 0; list-style: none; }
   [part='message'] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--lr-space-xs); align-items: start; }
@@ -69,7 +69,7 @@ export const styles = css`
     color: var(--lr-color-text);
     font: inherit;
     cursor: pointer;
-    transition: background-color var(--lr-transition-fast), color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part='version']:where(:hover:not(:disabled)) {
     background: var(--lr-color-surface-raised);
@@ -84,7 +84,8 @@ export const styles = css`
   /* Glyph-only reorder actions. The data-agent-action qualifier outranks the shared action chrome,
      whose font: inherit would otherwise restore the line box the centring rule removes. */
   [part='move-message-up'][data-agent-action],
-  [part='move-message-down'][data-agent-action] {
+  [part='move-message-down'][data-agent-action],
+  [part='remove-message'][data-agent-action] {
     display: inline-flex;
     ${iconCentring}
   }
@@ -111,9 +112,9 @@ export const styles = css`
   [part='preview'] { padding: var(--lr-space-m); border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle); border-radius: var(--lr-radius); }
   [part='preview'] article { display: grid; grid-template-columns: var(--lr-size-6rem) minmax(0, 1fr); gap: var(--lr-space-s); padding-block: var(--lr-space-xs); }
   [part='preview'] pre { min-inline-size: 0; margin: 0; color: var(--lr-color-text); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-  @container ${wideContainerQuery} { [part='editor'] { grid-template-columns: 1fr; } }
+  @container ${wideContainerQuery} { [part='editor'] { grid-template-columns: minmax(0, 1fr); } }
   @container ${compactContainerQuery} {
-    [part='message'], [part='variable'], [part='preview'] article { grid-template-columns: 1fr; }
+    [part='message'], [part='variable'], [part='preview'] article { grid-template-columns: minmax(0, 1fr); }
     [part='message-actions'] { flex-direction: row; justify-self: end; }
     [part='remove-message'] { justify-self: end; }
   }

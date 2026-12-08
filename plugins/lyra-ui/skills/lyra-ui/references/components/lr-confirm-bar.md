@@ -76,8 +76,8 @@ needs no `preventDefault()`: the bar sets `pendingAction` itself, and the promis
 finalizes `decision` or clears `pendingAction` and returns focus to the control that can retry.
 `disabled: boolean = false` (reflected) — disables both Deny and Approve and makes activating either
 a no-op, without discarding any in-flight `decision`/`pendingAction` state. Distinct from
-`pendingAction`, which marks one specific action as awaiting the host while the other stays
-interactive; `disabled` blocks both regardless of `pendingAction`. `autofocus: boolean = false` (reflected) — opt-in
+`pendingAction`, which marks the chosen action as awaiting the host (putting a loading spinner on
+that button while both buttons are disabled); `disabled` blocks both regardless of `pendingAction`. `autofocus: boolean = false` (reflected) — opt-in
 focus-on-mount: moves focus into the bar after its own first render, once this element and (when
 present) the Deny `<lr-button>` have both completed it. Named after the native global attribute it
 stands in for, since the platform's own `autofocus` algorithm only fires for an element already in
@@ -140,8 +140,8 @@ awaiting a single `updateComplete` after your own promise resolves is not enough
 promise chain and Lit's update queue interleave. A `decision` present in the initial markup
 announces and settles nothing — it never transitioned.
 
-`lr-deny`'s detail is `{ waitUntil }` and `lr-approve`'s is `{ args, waitUntil }`; the canonical
-request events use the same shapes. Read the fields rather than comparing the whole detail object.
+`lr-deny-request`'s detail is `{ waitUntil }` and `lr-approve-request`'s is `{ args, waitUntil }`.
+Read the fields rather than comparing the whole detail object.
 
 
 **CSS parts:** `base` (`role="group"`), `heading`/`tool-name`, `body`, `args` (the

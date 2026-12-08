@@ -59,4 +59,19 @@ describe('eval run example toggle request', () => {
     expect(nested.defaultPrevented).to.equal(false);
     expect(row.open).to.equal(true);
   });
+
+  it('ignores lr-toggle from a nested disclosure inside an example', async () => {
+    const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${examples}></lr-eval-run>`);
+    const row = el.shadowRoot!.querySelector<LyraDetails>('[part="example"]')!;
+    row.shadowRoot!.querySelector<HTMLElement>('summary')!.click();
+    await waitUntil(() => row.querySelector('[part="input-section"]') !== null, 'the expanded example renders its content');
+    const toggles: unknown[] = [];
+    el.addEventListener('lr-example-toggle', (event) => toggles.push(event.detail));
+    row.querySelector('[part="input-section"]')!.dispatchEvent(
+      new CustomEvent('lr-toggle', { bubbles: true, composed: true, detail: { expanded: false } }),
+    );
+    await el.updateComplete;
+    expect(toggles).to.deep.equal([]);
+    expect(row.open).to.equal(true);
+  });
 });

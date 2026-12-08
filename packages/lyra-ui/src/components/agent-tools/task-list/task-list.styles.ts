@@ -1,11 +1,8 @@
 import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { srOnly } from '../../../internal/a11y.js';
 
-export const styles = [
-  srOnly,
-  css`
+export const styles = css`
     :host {
       display: block;
       --_lr-task-list-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
@@ -211,5 +208,4 @@ export const styles = [
       --_source-row-hover-fill: var(--lr-task-list-item-hover-bg);
       --_source-row-active-fill: var(--lr-task-list-item-active-bg, ${activeFill('var(--lr-task-list-item-hover-bg)')});
     }
-  `,
-];
+  `;

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 12 parts, 28 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 12 parts, 29 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -95,7 +95,7 @@ panel clears a notch or home indicator; overridable e.g. to leave a persistent a
 `--lr-tool-result-dialog-spin` (default `var(--lr-duration-ambient) linear`, i.e. `1.8s linear`,
 and effectively stopped under reduced motion because that duration collapses to `0.001ms`), plus shared
 tokens `--lr-color-surface/-border/-text-quiet/-brand/-brand-quiet/-success/-success-quiet/
--danger/-danger-quiet/-warning/-warning-quiet`, `--lr-space-*`, `--lr-radius`, `--lr-shadow`,
+-danger/-danger-quiet/-warning/-warning-quiet`, `--lr-space-*`, `--lr-radius`, `--lr-shadow-xl`,
 `--lr-icon-button-size`, `--lr-focus-ring-*`, `--lr-transition-base`.
 
 **Optional peer deps:** none.

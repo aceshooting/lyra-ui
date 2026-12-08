@@ -34,6 +34,7 @@ export const styles = css`
   }
   [part='toolbar'] {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--lr-space-xs);
     padding: var(--lr-space-xs) var(--lr-space-s);

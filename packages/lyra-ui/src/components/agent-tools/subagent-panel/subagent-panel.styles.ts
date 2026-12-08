@@ -1,7 +1,7 @@
 import { activeFill, focusRing, focusRingInset, focusRingInsetOffset, focusRingOffsetInset, focusRingOutline } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host { ${containerHost} }
@@ -104,6 +104,9 @@ export const styles = css`
   [part='empty']:focus-visible {
     ${focusRing}
   }
+  [part='limit'] {
+    ${noticeText}
+  }
   /* Density escape -- same convention as lr-task-list/lr-stack-trace/lr-thinking-panel/
      lr-terminal's dense size tier. Values sit behind inline var() fallbacks, not :host declarations that
      every instance re-declares and so shadows an ancestor value, so a transcript can retune every
@@ -112,8 +115,8 @@ export const styles = css`
     [part~='run'] { margin-inline-start: min(calc(var(--lr-subagent-depth, 0) * var(--lr-space-s)), max(0px, calc(100% - var(--lr-size-12rem)))); }
     [part='run-trigger'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     [part='status'] { min-inline-size: 0; max-inline-size: 100%; }
-    [part='run-row'] { grid-template-columns: 1fr; }
-    [part='actions'] { border-block-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border)); }
+    [part='run-row'] { grid-template-columns: minmax(0, 1fr); }
+    [part='actions']:has(> button) { border-block-start: var(--lr-border-width-thin) solid var(--lr-subagent-panel-border-color, var(--lr-color-border)); }
   }
 
   @media (forced-colors: active) {

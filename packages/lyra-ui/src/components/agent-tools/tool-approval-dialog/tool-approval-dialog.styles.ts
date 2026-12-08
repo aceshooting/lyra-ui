@@ -1,6 +1,6 @@
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 import { dialogChrome, dialogOpenHost, dialogBackdrop } from '../../../internal/modal-surface.styles.js';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { focusRing, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { modalHostStyles } from '../../../internal/native-modal-carrier.styles.js';
 
@@ -57,6 +57,13 @@ export const styles = css`
     padding: var(--lr-space-m) var(--lr-space-l) var(--lr-space-l);
     overflow: auto;
   }
+  /* The body receives tabindex="0" while overflowing so keyboard users can scroll it. Inset offset
+     keeps the ring inside the panel edges without clipping.
+     no-hover-state: the body is a scroll container, not a pointer control -- a pointer user scrolls
+     it directly without needing a hover highlight on the whole content area. */
+  [part="body"]:focus-visible {
+    ${focusRingInsetOffset}
+  }
   [part="args-view"] {
     /* lr-json-viewer grows with its content (its own max-height is 'none'); [part='body'] caps and
        scrolls it instead, matching the [part='args-editor'] textarea below, which has no scroll
@@ -90,14 +97,13 @@ export const styles = css`
     ${focusRing}
   }
   /* The mouse-side counterpart of the :focus-visible ring above, mirroring lr-textarea's
-     [part='textarea']:hover. Gated on :host(:not([pending-action])), not :not(:disabled): this raw
-     <textarea> is not form-associated and has no disabled state, and pending freezes it to
-     readonly, so hover shouldn't relight it. */
+     [part='textarea']:hover. Gated on :host(:not([disabled]):not([pending-action])) and
+     :not([readonly]) so disabled or pending-frozen editors do not relight under the pointer. */
   /* no-pressed-state: pressing inside a text surface places a caret, it actuates nothing. The
      mousedown matching :active is the gesture that focuses the field, so a pressed treatment would
      flicker for a frame between hover border and focus ring; focus is the real acting-on-me state,
      as in lr-textarea's [part='textarea']. */
-  :host(:not([pending-action])) [part="args-editor"]:not([aria-invalid="true"]):hover {
+  :host(:not([disabled]):not([pending-action])) [part="args-editor"]:not([readonly]):not([aria-invalid="true"]):hover {
     border-color: var(
       --lr-tool-approval-dialog-hover-border-color,
       var(--lr-color-brand)

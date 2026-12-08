@@ -59,7 +59,9 @@ export class LyraResultField extends LyraElement {
   }
 
   private onSlotChange = (): void => {
-    this.hasValueSlot = hasSlotContent(this);
+    this.updateBrowserDerivedState(() => {
+      this.hasValueSlot = hasSlotContent(this);
+    });
   };
 
   override render(): TemplateResult {
@@ -70,7 +72,7 @@ export class LyraResultField extends LyraElement {
         ${hasLabel
           ? html`<span part="label">${this.localize('resultFieldLabel', undefined, { label })}</span>`
           : nothing}
-        <span part="value"><slot ?hidden=${!this.hasValueSlot} @slotchange=${this.onSlotChange}></slot>${this
+        <span part="value"><slot ?hidden=${!this.renderSlotPresence(this.hasValueSlot)} @slotchange=${this.onSlotChange}></slot>${this
           .hasValueSlot ? nothing : this.value}</span>
       </div>
     `;

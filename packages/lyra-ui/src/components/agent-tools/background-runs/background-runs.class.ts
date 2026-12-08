@@ -8,7 +8,6 @@ import { hostAriaLabel } from '../../../internal/a11y.js';
 import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveListMove } from '../../../internal/list-navigation.js';
 import { styles } from './background-runs.styles.js';
@@ -138,9 +137,16 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
 
   private dispatchingRequest = false;
   private focusedRow?: Element | null;
+  private hadFocus = false;
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   /** The one row whose actions are in the tab sequence; the others are reached with arrow keys. */
   @state() private activeRunId?: string;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusedRow = undefined;
+    this.hadFocus = false;
+  }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
@@ -153,19 +159,25 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
       const rows = this.normalizedRuns.slice(0, MAX_RENDERED_RUNS);
       if (!rows.some(run => run.id === this.activeRunId)) this.activeRunId = rows[0]?.id;
     }
-    this.focusedRow = captureComposedFocusRepair(this, this)?.activeElement.closest('[data-run-id]');
+    const repair = captureComposedFocusRepair(this, this);
+    this.hadFocus = repair !== null;
+    this.focusedRow = repair?.activeElement.closest('[data-run-id]');
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.focusedRow) restoreComposedFocus(this, true, this.focusedRow.querySelector<HTMLElement>('[part="open"]'));
+    const hadFocus = this.hadFocus;
+    const focusedRow = this.focusedRow;
+    this.hadFocus = false;
+    this.focusedRow = undefined;
+    if (hadFocus) restoreComposedFocus(this, true, focusedRow?.querySelector<HTMLElement>('[part="open"]') ?? null);
     const limited = this.normalizedRuns.length > MAX_RENDERED_RUNS;
     this.announcements.transition('limit', limited ? 'limited' : 'complete', limited ? this.limitText() : '', 'polite');
   }
 
   private limitText(): string {
     return this.localize('backgroundRunsLimit', undefined, {
-      count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_RUNS),
+      count: this.formatLocaleNumber(MAX_RENDERED_RUNS),
     });
   }
 
@@ -181,7 +193,8 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
   };
 
   private onListFocusIn = (event: FocusEvent): void => {
-    this.activeRunId = (event.target as HTMLElement).closest<HTMLElement>('[data-run-id]')?.dataset['runId'];
+    const id = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-run-id]')?.dataset['runId'];
+    if (id) this.activeRunId = id;
   };
 
   private normalizedFor?: readonly BackgroundRun[];

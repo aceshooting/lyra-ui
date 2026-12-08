@@ -70,3 +70,50 @@ it('ignores inherited prototype members when looking up status labels, tones and
   expect(badge.textContent?.trim()).to.equal('Custom');
   expect(badge.getAttribute('variant')).to.equal('warning');
 });
+
+it('syncs late light-DOM slots synchronously when run transitions from null to populated', async () => {
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run></lr-agent-run>`);
+  const header = document.createElement('span');
+  header.slot = 'header';
+  header.textContent = 'Custom header';
+  const output = document.createElement('p');
+  output.slot = 'output';
+  output.textContent = 'Result body';
+  el.append(header, output);
+  el.renderRoot.addEventListener('slotchange', (event) => event.stopImmediatePropagation(), { capture: true });
+  el.run = { id: 'r-late', status: { kind: 'done' }, steps: [] };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="status"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!.hidden).to.equal(false);
+});
+
+it('renders localized noData for non-finite metric numbers and empty text for nullish values', async () => {
+  const el = await fixture<LyraAgentRun>(html`<lr-agent-run
+    .run=${{ id: 'r-metrics', status: { kind: 'done' }, steps: [] }}
+    .metrics=${[
+      { id: 'nan', label: 'NaN', value: Number.NaN },
+      { id: 'inf', label: 'Inf', value: Number.POSITIVE_INFINITY },
+      { id: 'nil', label: 'Null', value: null as unknown as string },
+      { id: 'undef', label: 'Undef', value: undefined as unknown as string },
+    ]}
+  ></lr-agent-run>`);
+  const values = [...el.shadowRoot!.querySelectorAll('[part="metric-value"]')].map((node) => node.textContent);
+  expect(values).to.deep.equal(['No data', 'No data', '', '']);
+});
+
+it('wraps header actions and keeps status bounded inside a 320px container', async () => {
+  const wrap = await fixture<HTMLElement>(html`
+    <div style="inline-size: 320px">
+      <lr-agent-run .run=${{ id: 'r-narrow', status: { kind: 'running', message: 'LongStatusMessage'.repeat(10) }, startedAt: 1, steps: [] }}>
+        <button slot="actions" type="button">Secondary action one</button>
+        <button slot="actions" type="button">Secondary action two</button>
+      </lr-agent-run>
+    </div>
+  `);
+  const el = wrap.querySelector<LyraAgentRun>('lr-agent-run')!;
+  await el.updateComplete;
+  const actions = el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+  const status = el.shadowRoot!.querySelector<HTMLElement>('[part="status"]')!;
+  expect(getComputedStyle(actions).flexWrap).to.equal('wrap');
+  expect(status.scrollWidth).to.be.at.most(Math.ceil(status.getBoundingClientRect().width) + 1);
+});

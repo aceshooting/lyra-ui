@@ -3,7 +3,7 @@ export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
-import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -24,7 +24,6 @@ import { AGENT_STATUS_VARIANTS } from '../../../internal/agent-status-variants.j
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { agentStatusKind } from '../agent-status-presentation.js';
-import { isRtl } from '../../../internal/rtl.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { styles } from './subagent-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -32,7 +31,7 @@ import type { AgentRunActivateDetail } from '../run-events.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentRunStatusCancelled, LYRA_DEFAULT_agentRunStatusCollecting, LYRA_DEFAULT_agentRunStatusDone, LYRA_DEFAULT_agentRunStatusIdle, LYRA_DEFAULT_agentRunStatusQueued, LYRA_DEFAULT_agentRunStatusWaitingApproval, LYRA_DEFAULT_agentRunStatusWaitingInput, LYRA_DEFAULT_subagentPanelCancelRun, LYRA_DEFAULT_subagentPanelEmpty, LYRA_DEFAULT_subagentPanelLabel, LYRA_DEFAULT_subagentPanelLimit, LYRA_DEFAULT_subagentPanelRetry, LYRA_DEFAULT_subagentPanelRetryRun } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_progress, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_collapse, LYRA_DEFAULT_copy, LYRA_DEFAULT_date, LYRA_DEFAULT_details, LYRA_DEFAULT_loading, LYRA_DEFAULT_map, LYRA_DEFAULT_model, LYRA_DEFAULT_navigation, LYRA_DEFAULT_open, LYRA_DEFAULT_progress, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_statusError, LYRA_DEFAULT_statusRunning } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface SubagentRun {
@@ -150,7 +149,18 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     agentRunStatusQueued: LYRA_DEFAULT_agentRunStatusQueued,
     agentRunStatusWaitingApproval: LYRA_DEFAULT_agentRunStatusWaitingApproval,
     agentRunStatusWaitingInput: LYRA_DEFAULT_agentRunStatusWaitingInput,
+    collapse: LYRA_DEFAULT_collapse,
+    copy: LYRA_DEFAULT_copy,
+    date: LYRA_DEFAULT_date,
+    details: LYRA_DEFAULT_details,
+    loading: LYRA_DEFAULT_loading,
+    map: LYRA_DEFAULT_map,
+    model: LYRA_DEFAULT_model,
+    navigation: LYRA_DEFAULT_navigation,
+    open: LYRA_DEFAULT_open,
     progress: LYRA_DEFAULT_progress,
+    search: LYRA_DEFAULT_search,
+    select: LYRA_DEFAULT_select,
     statusError: LYRA_DEFAULT_statusError,
     statusRunning: LYRA_DEFAULT_statusRunning,
     subagentPanelCancelRun: LYRA_DEFAULT_subagentPanelCancelRun,
@@ -233,8 +243,10 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     this.announcements.adopted();
   }
 
+  private readonly localizeKey = (key: string): string => this.localize(key);
+
   private statusLabel(status: AgentStatusKind): string {
-    return agentStatusText(this.localize.bind(this), status);
+    return agentStatusText(this.localizeKey, status);
   }
 
   private ordered<T extends SubagentNavigationRun>(source: readonly T[]): OrderedRuns<T> {
@@ -273,19 +285,39 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
     const byParent = new Map<string, T[]>();
     const roots: T[] = [];
+    const cyclicMemo = new Map<string, boolean>();
     const hasCyclicParentChain = (run: T): boolean => {
-      const visited = new Set<string>([run.id]);
+      const cached = cyclicMemo.get(run.id);
+      if (cached !== undefined) return cached;
+      const path: string[] = [run.id];
+      const visiting = new Set<string>([run.id]);
       let parentId = run.parentId;
+      let cyclic = false;
       while (parentId) {
-        if (visited.has(parentId)) return true;
-        visited.add(parentId);
+        const known = cyclicMemo.get(parentId);
+        if (known !== undefined) {
+          cyclic = known;
+          break;
+        }
+        if (visiting.has(parentId)) {
+          cyclic = true;
+          break;
+        }
+        visiting.add(parentId);
+        path.push(parentId);
         parentId = byId.get(parentId)?.parentId;
       }
-      return false;
+      for (const id of path) cyclicMemo.set(id, cyclic);
+      return cyclic;
     };
     for (const run of normalized) {
       const parent = run.parentId && byId.has(run.parentId) && !hasCyclicParentChain(run) ? run.parentId : '';
-      byParent.set(parent, [...(byParent.get(parent) ?? []), run]);
+      let siblings = byParent.get(parent);
+      if (!siblings) {
+        siblings = [];
+        byParent.set(parent, siblings);
+      }
+      siblings.push(run);
       if (!parent) roots.push(run);
     }
 
@@ -382,18 +414,17 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     if (!row) return;
     this.focusedId = row.run.id;
     void this.updateComplete.then(() => {
+      if (!this.isConnected || this.navigationRuns !== null || this.focusedId !== row.run.id) return;
       this.runElement(row.run.id)?.focus();
     });
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
+    if (shouldIgnoreNavigationKey(e)) return;
     if ((e.target as Element).closest('[part="cancel"], [part="retry"]')) return;
     const { rows } = this.orderedRunsCache;
     if (rows.length === 0) return;
     const currentIndex = rows.findIndex((r) => r.run.id === this.focusedId);
-    const depth = rows[currentIndex]?.depth ?? 0;
-    const [childKey, parentKey] = isRtl(this) ? ['ArrowLeft', 'ArrowRight'] : ['ArrowRight', 'ArrowLeft'];
     const next = resolveListMove(e.key, {
       count: rows.length, current: currentIndex, orientation: 'vertical', wrap: false, clamp: true, backwardFromMissing: 'first',
     });
@@ -403,16 +434,25 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       return;
     }
     switch (e.key) {
-      case childKey: {
+      case 'ArrowLeft':
+      case 'ArrowRight': {
         e.preventDefault();
-        const child = rows[currentIndex + 1];
-        if (child && child.depth > depth) this.focusRow(child);
+        const depth = rows[currentIndex]?.depth ?? 0;
+        const childKey = this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+        if (e.key === childKey) {
+          const child = rows[currentIndex + 1];
+          if (child && child.depth > depth) this.focusRow(child);
+        } else {
+          for (let index = currentIndex - 1; index >= 0; index -= 1) {
+            const candidate = rows[index];
+            if (candidate && candidate.depth < depth) {
+              this.focusRow(candidate);
+              break;
+            }
+          }
+        }
         break;
       }
-      case parentKey:
-        e.preventDefault();
-        this.focusRow(rows.slice(0, Math.max(currentIndex, 0)).reverse().find((row) => row.depth < depth));
-        break;
       case 'Enter':
       case ' ': {
         const target = e.target as HTMLElement;
@@ -420,6 +460,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
         const row = rows.find((candidate) => candidate.run.id === target.dataset['runId']);
         if (!row) return;
         e.preventDefault();
+        if (isRepeatedActivationKey(e) || !this.isConnected || this.navigationRuns !== null) return;
         this.emit('lr-run-activate', { runId: row.run.id, run: row.run });
         break;
       }
@@ -442,7 +483,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   private requestRunAction(event: Event, run: SubagentRun, runId: string, retry: boolean): void {
     const runs = this.runs;
-    if (!this.isConnected || !this.shadowRoot?.contains(event.currentTarget as Node) ||
+    if (!this.isConnected || this.navigationRuns !== null || !this.shadowRoot?.contains(event.currentTarget as Node) ||
       !Array.isArray(runs)) return;
     const current: SubagentRun | undefined = runs.find((candidate: SubagentRun) => {
       try { return candidate?.id === runId; } catch { return false; }
@@ -485,13 +526,22 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
       const children = hierarchy.byParent.get(run.id);
       const status = run.status == null ? undefined : agentStatusKind(run.status);
       const label = normalizeLabel(run.label) ?? run.id;
-      const detail = this.navigationDetailRenderer?.(run) ?? run.detail;
+      let detail: TemplateResult | string | undefined = run.detail;
+      if (typeof this.navigationDetailRenderer === 'function') {
+        try {
+          detail = this.navigationDetailRenderer(run) ?? run.detail;
+        } catch {
+          detail = run.detail;
+        }
+      }
+      const target = typeof run.target === 'string' ? run.target : undefined;
+      const rel = typeof run.rel === 'string' ? run.rel : undefined;
       return html`<li aria-current=${selected && !href ? 'true' : nothing}>
         <div part=${selected ? 'run run-selected' : 'run'} data-run-id=${run.id} data-depth=${depth}
           style=${styleMap({ '--lr-subagent-depth': String(Math.min(depth, MAX_VISUAL_INDENT_DEPTH)) })}>
           <div part="run-row" class="navigation-row">
-            ${href ? html`<a part="run-link" href=${href} target=${run.target || nothing}
-              rel=${resolveGuardedRel(run.rel, run.target) ?? nothing}
+            ${href ? html`<a part="run-link" href=${href} target=${target || nothing}
+              rel=${resolveGuardedRel(rel, target) ?? nothing}
               aria-current=${selected ? 'page' : nothing}><span part="label">${label}</span></a>`
               : html`<span part="label">${label}</span>`}
             ${status ? this.renderStatus(status) : nothing}
@@ -532,7 +582,11 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
             part="run-trigger"
             type="button"
             tabindex=${buttonTabindex}
-            @click=${() => this.emit('lr-run-activate', { runId: run.id, run })}
+            @click=${() => {
+              if (this.isConnected && this.navigationRuns === null) {
+                this.emit('lr-run-activate', { runId: run.id, run });
+              }
+            }}
           >
             <span part="label">${run.label}</span>
             ${this.renderStatus(status)}

@@ -4,7 +4,7 @@ import '../../../translations/fr.js';
 import '../../../translations/de.js';
 import type { EvalResultSource, EvalRunResult, LyraEvalResult } from './eval-result.class.js';
 import type { LyraSourceRecord } from '../../../data-sources.js';
-import type { LyraTable } from '../../data/table/table.class.js';
+import type { LyraTable, TableColumn } from '../../data/table/table.class.js';
 import type { LyraRubricForm } from '../../forms/rubric-form/rubric-form.class.js';
 
 const record = (order: number): LyraSourceRecord<EvalRunResult> => ({ key: `r${order}`, order, value: { id: `r${order}`, label: `Run ${order}`, output: `Output ${order}` } });
@@ -445,4 +445,40 @@ it('contains source review events during disable and rebinding and reports the a
   expect(skip.disabled).to.equal(false);
   skip.click();
   expect(skips).to.deep.equal(['r1']);
+});
+
+it('wraps cellPart, href, barValue, and editInvalid against original source records and vetoes stale retries', async () => {
+  const data = provider(1);
+  const original = data.source;
+  const seen: string[] = [];
+  const el = await fixture<LyraEvalResult>(html`
+    <lr-eval-result
+      .dataSource=${original}
+      .columns=${[{
+        key: 'label',
+        label: 'Run',
+        cell: (run: EvalRunResult) => run.label,
+        cellPart: (run: EvalRunResult) => { seen.push(`part:${run.id}`); return 'cell-primary'; },
+        href: (run: EvalRunResult) => { seen.push(`href:${run.id}`); return `#${run.id}`; },
+        barValue: (run: EvalRunResult) => { seen.push(`bar:${run.id}`); return 50; },
+        editInvalid: (run: EvalRunResult) => { seen.push(`invalid:${run.id}`); return undefined; },
+        footer: 'not-a-function',
+      } as unknown as TableColumn<EvalRunResult>]}
+    ></lr-eval-result>
+  `);
+  const grid = await table(el, 'r0');
+  seen.length = 0;
+  const wrapped = grid.columns[0]!;
+  const row = grid.rows[0]!;
+  expect(wrapped.cellPart?.(row)).to.equal('cell-primary');
+  expect(wrapped.href?.(row)).to.equal('#r0');
+  expect(wrapped.barValue?.(row)).to.equal(50);
+  expect(wrapped.editInvalid?.(row)).to.equal(undefined);
+  expect(seen).to.deep.equal(['part:r0', 'href:r0', 'bar:r0', 'invalid:r0']);
+  expect(wrapped.footer).to.equal(undefined);
+
+  el.dataSource = undefined;
+  const staleRetry = new CustomEvent('lr-retry-request', { bubbles: true, composed: true, cancelable: true });
+  grid.dispatchEvent(staleRetry);
+  expect(staleRetry.defaultPrevented).to.equal(true);
 });

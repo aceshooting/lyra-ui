@@ -1,7 +1,7 @@
 import { resolveAccessibleName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
 import {
@@ -168,6 +168,7 @@ const TOOL_RESULT_DIALOG_STATUS = literalSetConverter<ToolStatus>(TOOL_CALL_STAT
  * @cssprop --lr-icon-button-radius - Corner radius of the icon-only action buttons.
  * @cssprop --lr-overlay-border - Shared floating-surface edge colour of the panel.
  * @cssprop --lr-overlay-radius - Shared floating-surface corner radius of the panel.
+ * @cssprop [--lr-overlay-shadow-modal=var(--lr-shadow-xl)] - Shared modal elevation of the panel.
  * @cssprop --lr-overlay-surface - Shared floating-surface fill of the panel.
  * @status stable
  * @since 4.0.0
@@ -254,6 +255,17 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
   private overlay?: OverlayHandle;
   private readonly titleId = nextId('tool-result-dialog-title');
 
+  constructor() {
+    super();
+    trackScrollRegions(this, () => {
+      const body = this.open ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
+      if (!body) return [];
+      // Read the title by part, not by id: a hydrated panel keeps the server-generated id.
+      const title = this.renderRoot.querySelector('[part="tool-name"]')?.textContent ?? null;
+      return [{ el: body, name: resolveAccessibleName(this, this.accessibleLabel, title) }];
+    });
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     // A hydrating first render must reproduce the server markup, which never saw the light DOM;
@@ -273,7 +285,6 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncBodyRegion();
     if (this.open) this.modalSurface.show();
     if (changed.has('open') && this.open) {
       this.overlay?.focusInitial();
@@ -291,9 +302,6 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = null;
     this.modalSurface.disconnect();
     this.overlay?.suspend();
   }
@@ -367,25 +375,6 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
       this.pendingMaximized = undefined;
     }
   };
-
-  private disposeBodyRegion?: () => void;
-  private bodyRegionEl: HTMLElement | null = null;
-  private bodyRegionName?: string;
-
-  /** Keeps the capped, scrolling body keyboard-scrollable (and named) only while it overflows. */
-  private syncBodyRegion(rearm = false): void {
-    const body = this.open && this.isConnected
-      ? this.renderRoot.querySelector<HTMLElement>('[part="body"]') : null;
-    // Read the title by part, not by id: a hydrated panel keeps the server-generated id.
-    const title = this.renderRoot.querySelector('[part="tool-name"]')?.textContent ?? null;
-    const name = body ? resolveAccessibleName(this, this.accessibleLabel, title) : undefined;
-    if (!rearm && body === this.bodyRegionEl && name === this.bodyRegionName) return;
-    this.disposeBodyRegion?.();
-    this.disposeBodyRegion = undefined;
-    this.bodyRegionEl = body;
-    this.bodyRegionName = name;
-    if (body) this.disposeBodyRegion = makeScrollRegionFocusable(body, name);
-  }
 
   private activateOverlay(): void {
     if (this.overlay?.isActive()) return;
@@ -467,7 +456,7 @@ export class LyraToolResultDialog extends LyraElement<LyraToolResultDialogEventM
           </div>
         </div>
         <div part="body">
-          <slot name="body" @slotchange=${() => this.syncBodyRegion(true)}></slot>
+          <slot name="body"></slot>
         </div>
         <div part="footer" ?hidden=${!this.hasFooterSlot}>
           <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>

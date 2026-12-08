@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 // Deliberately minimal -- most visual weight comes from whatever the
 // registered renderer's own template contributes; this wrapper only needs to
@@ -6,7 +7,7 @@ import { css } from 'lit';
 // json-viewer child lays itself out.
 export const styles = css`
   :host {
-    display: block;
+    ${blockHost}
     /* Chains through the shared monospace token, like lr-json-viewer's --lr-json-viewer-font and
        lr-tool-approval-dialog's mono font, so a consumer retheming --lr-theme-font-family-mono
        also repaints the plain-text fallback view instead of leaving it on the hardcoded system
@@ -15,6 +16,7 @@ export const styles = css`
   }
   [part="base"] {
     display: block;
+    min-inline-size: 0;
   }
   [part="fallback-text"] {
     unicode-bidi: plaintext;

@@ -1,6 +1,6 @@
 import { blockHost, panelListItem } from '../../../internal/layout-fragments.styles.js';
 import { focusRing } from '../../../internal/interactive-control.styles.js';
-import { panelFrame, panelFramePlain } from '../../../internal/panel-frame.styles.js';
+import { panelFrame, panelFrameLegend, panelFramePlain } from '../../../internal/panel-frame.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -12,13 +12,7 @@ export const styles = css`
     ${panelFrame}
   }
 
-  [part='legend'] {
-    max-inline-size: 100%;
-    padding-inline: var(--lr-space-2xs);
-    font-size: var(--lr-decision-legend-font-size, var(--lr-font-size-lg));
-    font-weight: var(--lr-font-weight-semibold);
-    overflow-wrap: anywhere;
-  }
+  ${panelFrameLegend}
 
   [part='list'] {
     display: flex;

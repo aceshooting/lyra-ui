@@ -308,9 +308,6 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   private projectionSource?: readonly LyraSpan[];
   private projectionActiveSpanId: string | null = null;
   private projectionCache?: ReturnType<typeof projectLyraSpans>;
-  private filteredSource?: readonly LyraSpan[];
-  private filteredKinds?: readonly LyraSpan['kind'][];
-  private filteredCache: LyraSpan[] = [];
   private presentKindsSource?: readonly LyraSpan[];
   private presentKindsCache: LyraSpan['kind'][] = [];
   private handoffsSource?: readonly LyraSpan[];
@@ -336,16 +333,6 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
       this.presentKindsCache = KIND_ORDER.filter((kind) => present.has(kind));
     }
     return this.presentKindsCache;
-  }
-
-  private filteredSpans(spans: readonly LyraSpan[]): LyraSpan[] {
-    if (this.filteredSource !== spans || this.filteredKinds !== this.hiddenKinds) {
-      this.filteredSource = spans;
-      this.filteredKinds = this.hiddenKinds;
-      const hidden = new Set(this.hiddenKinds);
-      this.filteredCache = hidden.size === 0 ? [...spans] : spans.filter((span) => !hidden.has(span.kind));
-    }
-    return this.filteredCache;
   }
 
   private handoffSpans(spans: readonly LyraSpan[]): LyraSpan[] {
@@ -458,6 +445,7 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   }
 
   private renderHandoffs(spans: readonly LyraSpan[], byId: ReadonlyMap<string, LyraSpan>): TemplateResult | typeof nothing {
+    if (Array.isArray(this.hiddenKinds) && this.hiddenKinds.includes('agent')) return nothing;
     const handoffs = this.handoffSpans(spans);
     if (handoffs.length === 0) return nothing;
     return html`<div part="handoffs">${repeat(handoffs, (span) => span.id, (span) => this.renderHandoff(span, byId))}</div>`;
@@ -466,11 +454,10 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   override render(): TemplateResult {
     const sourceMode = this.treeSource !== undefined;
     const projection = sourceMode ? undefined : this.projectedSpans();
-    const filteredSpans = projection ? this.filteredSpans(projection.spans) : EMPTY_SPANS;
     this.sourceNotice = !!projection && !!publicCollectionTruncation(this, 'spans') && !projection.truncated;
     return html`
       <div part="base">
-        ${this.renderFilter(projection?.spans ?? EMPTY_SPANS)} ${projection ? this.renderHandoffs(filteredSpans, projection.byId) : nothing}
+        ${this.renderFilter(projection?.spans ?? EMPTY_SPANS)} ${projection ? this.renderHandoffs(projection.spans, projection.byId) : nothing}
         <lr-trace-tree
           part="tree"
           .maxNodes=${this.effectiveMaxNodes}

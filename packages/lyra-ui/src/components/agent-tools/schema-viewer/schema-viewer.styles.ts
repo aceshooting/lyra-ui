@@ -1,12 +1,10 @@
 import { css } from 'lit';
-import { srOnly } from '../../../internal/a11y.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { containerHost, noticeText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  ${srOnly}
   :host { ${containerHost} }
   ul { display: flex; flex-direction: column; gap: var(--lr-space-xs); margin: 0; padding-inline-start: 0; list-style: none; }
   [part='tree'] { padding-inline-start: 0; }
@@ -65,6 +63,7 @@ export const styles = css`
     background: var(--lr-json-schema-viewer-info-bg, var(--lr-color-brand-quiet));
   }
   [part='constraints'] { display: flex; flex-flow: row wrap; gap: var(--lr-space-xs); padding: var(--lr-space-xs); color: var(--lr-color-text-quiet); font-family: var(--lr-font-mono); font-size: var(--lr-font-size-xs); }
+  [part='constraints'] > li { min-inline-size: 0; max-inline-size: 100%; overflow-wrap: anywhere; }
   @container ${compactContainerQuery} {
     [part~='node'] {
       --_lr-schema-indent: min(

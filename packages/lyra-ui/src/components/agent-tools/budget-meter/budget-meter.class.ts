@@ -4,7 +4,7 @@ import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessi
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { finiteNumber, finiteRatio } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { formatChartValue } from '../../../internal/chart-number-format.js';
+import { formatChartValue, significantFractionDigits } from '../../../internal/chart-number-format.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -142,18 +142,22 @@ export class LyraBudgetMeter extends LyraElement {
     const coherent = current();
     const finalUsed = coherent ? used : this.safeUsed;
     const finalLimit = coherent ? limit : this.safeLimit;
-    const finalLocale = this.effectiveLocale;
-    const numberFormat = getNumberFormat(finalLocale, { maximumFractionDigits: 2 });
-    const formatQuantity = (value: number): string => value > 0 && value < 0.01
-      ? formatChartValue(value, finalLocale, numberFormat, 2)
-      : numberFormat.format(value);
-    let usedText = formatQuantity(finalUsed);
-    let limitText = formatQuantity(finalLimit);
+    let usedText: string;
+    let limitText: string;
     if (coherent && valid(formattedUsed) && valid(formattedLimit)) {
       usedText = formattedUsed;
       limitText = formattedLimit;
+    } else {
+      const finalLocale = this.effectiveLocale;
+      const numberFormat = getNumberFormat(finalLocale, { maximumFractionDigits: 2 });
+      const formatQuantity = (value: number): string => value > 0 && value < 0.01
+        ? formatChartValue(value, finalLocale, numberFormat, 2)
+        : numberFormat.format(value);
+      usedText = formatQuantity(finalUsed);
+      limitText = formatQuantity(finalLimit);
     }
-    const values = new Map([['{used}', usedText], ['{limit}', limitText], ['{unit}', this.unit ?? '']]);
+    const unitText = typeof this.unit === 'string' ? this.unit : '';
+    const values = new Map([['{used}', usedText], ['{limit}', limitText], ['{unit}', unitText]]);
     const template = this.localize('budgetMeterValue');
     const parts = template.split(/(\{used\}|\{limit\}|\{unit\})/).map(token => ({
       text: values.get(token) ?? token,
@@ -180,7 +184,11 @@ export class LyraBudgetMeter extends LyraElement {
       style: 'percent',
       ...(ratio > 0 && ratio < 0.01
         ? { maximumSignificantDigits: 3 }
-        : { maximumFractionDigits: ratio > 0.99 && ratio < 1 ? 16 : 0 }),
+        : {
+            maximumFractionDigits: ratio > 0.99 && ratio < 1
+              ? Math.min(16, Math.max(1, significantFractionDigits((1 - ratio) * 100, 2)))
+              : 0,
+          }),
     }).format(ratio) : '';
     const ariaValueNow = Math.min(used, limit);
     const level = resolveHeadingLevel(this.headingLevel, '2');

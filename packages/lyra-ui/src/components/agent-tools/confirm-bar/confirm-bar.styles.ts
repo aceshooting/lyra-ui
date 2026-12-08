@@ -26,6 +26,9 @@ export const styles = css`
     cursor: not-allowed;
   }
   [part='base'] {
+    box-sizing: border-box;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     display: flex;
     flex-direction: column;
     gap: var(--lr-space-s);
@@ -42,6 +45,9 @@ export const styles = css`
     border-color: var(--lr-confirm-bar-border-color, var(--lr-color-danger));
   }
   [part='heading'] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     font-size: var(--lr-confirm-bar-heading-font-size, inherit);
     font-weight: var(--lr-confirm-bar-heading-font-weight, var(--lr-font-weight-semibold));
     color: var(--lr-color-text);
@@ -69,6 +75,9 @@ export const styles = css`
      silently dead -- :focus-visible never matches the outer host, focus landing on the native
      <button> in lr-button's shadow root. Only cross-cutting FLEX-ITEM sizing belongs here. */
   [part='status'] {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
     display: flex;
     align-items: center;
     gap: var(--lr-space-xs);

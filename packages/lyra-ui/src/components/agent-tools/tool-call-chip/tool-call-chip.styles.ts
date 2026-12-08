@@ -1,5 +1,5 @@
 import { toolStatusKeyframes } from '../tool-status.styles.js';
-import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
 
@@ -16,24 +16,24 @@ export const styles = css`
     --_lr-tool-call-chip-spin: var(--lr-duration-ambient) var(--lr-easing-linear);
   }
 
-  :host([status="running"]) {
+  :host(:where([status="running"])) {
     --_lr-tool-call-chip-accent: var(--lr-color-brand);
     --_lr-tool-call-chip-bg: var(--lr-color-brand-quiet);
     --_lr-tool-call-chip-border: transparent;
   }
-  :host([status="success"]) {
+  :host(:where([status="success"])) {
     --_lr-tool-call-chip-accent: var(--lr-color-success);
     --_lr-tool-call-chip-bg: var(--lr-color-success-quiet);
     --_lr-tool-call-chip-border: transparent;
   }
-  :host([status="error"]) {
+  :host(:where([status="error"])) {
     --_lr-tool-call-chip-accent: var(--lr-color-danger);
     --_lr-tool-call-chip-bg: var(--lr-color-danger-quiet);
     --_lr-tool-call-chip-border: transparent;
   }
   /* 'denied' is a policy rejection, not a runtime failure -- the warning tint, not danger, keeps
      it distinct from 'error' and matches lr-tool-result-dialog's identical status tones. */
-  :host([status="denied"]) {
+  :host(:where([status="denied"])) {
     --_lr-tool-call-chip-accent: var(--lr-color-warning);
     --_lr-tool-call-chip-bg: var(--lr-color-warning-quiet);
     --_lr-tool-call-chip-border: transparent;
@@ -60,8 +60,7 @@ export const styles = css`
     text-align: start;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    transition: background-color var(--lr-transition-fast),
-      border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   [part="base"]:hover {
     border-color: var(--lr-tool-call-chip-hover-border-color, var(--lr-color-brand));
@@ -89,13 +88,13 @@ export const styles = css`
   }
   /* A three-quarter arc, not a full ring: a full circle looks identical at every rotation
      frame. */
-  :host([status="running"]) [part="icon"] svg {
+  :host(:where([status="running"])) [part="icon"] svg {
     animation: var(--_lr-motion-animation, lr-tool-status-spin
       var(--lr-tool-call-chip-spin, var(--_lr-tool-call-chip-spin)) infinite);
   }
   /* Subtler than the spin: a slow opacity breathe, so several still-queued chips do not compete
      visually with any 'running' ones next to them. */
-  :host([status="pending"]) [part="icon"] svg {
+  :host(:where([status="pending"])) [part="icon"] svg {
     animation: var(--_lr-motion-animation, lr-tool-status-pulse var(--lr-transition-ambient) infinite);
   }
 
@@ -122,9 +121,6 @@ export const styles = css`
     font-weight: var(--lr-font-weight-semibold);
     text-transform: uppercase;
     letter-spacing: var(--lr-size-0-04em);
-  }
-  [part="category"] + [aria-hidden] {
-    margin-inline-start: var(--lr-size-0-3em);
   }
   [part="name"] {
     flex: 0 1 auto;
@@ -213,8 +209,8 @@ export const styles = css`
     [part="base"] {
       transition: none !important;
     }
-    :host([status="running"]) [part="icon"] svg,
-    :host([status="pending"]) [part="icon"] svg {
+    :host(:where([status="running"])) [part="icon"] svg,
+    :host(:where([status="pending"])) [part="icon"] svg {
       animation: none !important;
     }
   }

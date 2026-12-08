@@ -694,7 +694,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/activity-feed/activity-feed.class.ts",
-              "line": 517,
+              "line": 519,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -808,8 +808,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/agent-eval-dashboard/agent-eval-dashboard.test.ts",
-              "test": "contains long public dashboard, metric, and run labels at 320px",
+              "file": "src/components/agent-tools/agent-eval-dashboard/agent-eval-dashboard-remediation.test.ts",
+              "test": "contains long status messages and unavailable/limit notices within a 320px compact container",
               "kind": "320px allocation test signal"
             }
           ]
@@ -1164,8 +1164,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/agent-tools/agent-run/agent-run.test.ts",
-              "test": "contains long public model and metric data inside a 320px allocation",
+              "file": "src/components/agent-tools/agent-run/agent-run-contracts.test.ts",
+              "test": "wraps header actions and keeps status bounded inside a 320px container",
               "kind": "320px allocation test signal"
             }
           ]
@@ -41650,7 +41650,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1052,
+              "line": 1051,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -48149,7 +48149,6 @@
         "evidenceGaps": [
           "scale",
           "rtl",
-          "reducedMotion",
           "narrowAllocation",
           "visual",
           "forcedColors",
@@ -48220,10 +48219,10 @@
           "limitation": "No component-local rendered RTL assertion is recorded."
         },
         "reducedMotion": {
-          "applicability": "applicable",
-          "status": "not-recorded",
+          "applicability": "not-applicable",
+          "status": "not-applicable",
           "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -48308,7 +48307,7 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-local rendered RTL assertion is recorded.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -60642,7 +60641,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 625,
+              "line": 626,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -60937,7 +60936,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 625,
+              "line": 626,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61227,7 +61226,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 625,
+              "line": 626,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62272,7 +62271,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 940,
+              "line": 939,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62463,7 +62462,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/test-results/test-results.class.ts",
-              "line": 489,
+              "line": 492,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -66527,7 +66526,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
           "reducedMotion",
           "visual",
           "forcedColors",
@@ -66575,9 +66573,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/tool-result-dialog/tool-result-dialog.test.ts",
+              "test": "maps maximized safe-area inline insets logically under RTL and renders tabular duration numerals",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "applicable",
@@ -66672,7 +66675,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -66821,7 +66823,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/tool-result-view/tool-result-view.class.ts",
-              "line": 270,
+              "line": 266,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

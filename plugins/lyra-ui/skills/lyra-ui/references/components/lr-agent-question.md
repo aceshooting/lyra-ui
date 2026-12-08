@@ -59,7 +59,7 @@ the composed parameter form owns field validation. Collection values and emitted
 | `actions` | Response controls. |
 | `action` | One response button. |
 | `status` | Submitted-state message. |
-| `error` | Unsupported-schema explanation. |
+| `error` | Unsupported-schema explanation, or the notice that the response form could not load. |
 
 
 The nested parameter form exposes `lr-validity-change` for synchronous validation observers. A blank heading preserves the localized group name.

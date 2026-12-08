@@ -13,7 +13,7 @@ import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { styles } from './section-nav.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 

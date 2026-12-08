@@ -68,4 +68,70 @@ describe('lr-browser-frame remediation', () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelectorAll('[part="ping"]').length).to.equal(2);
   });
+
+  it('scopes viewport slotted sizing away from toolbar actions and guards non-string urls', async () => {
+    const el = await fixture<LyraBrowserFrame>(html`
+      <lr-browser-frame frame-src=${GIF} style="inline-size: 400px">
+        <button slot="actions" type="button" id="act">Inspect</button>
+      </lr-browser-frame>
+    `);
+    const button = el.querySelector<HTMLButtonElement>('#act')!;
+    expect(getComputedStyle(button).objectFit).to.equal('fill');
+    expect(button.getBoundingClientRect().width).to.be.lessThan(200);
+
+    el.url = null as unknown as string;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="url"]')!.textContent).to.equal('');
+    expect(el.shadowRoot!.querySelector('[part="frame"]')!.getAttribute('alt')).to.equal('Browser view');
+  });
+
+  it('clears the viewport ResizeObserver when the image errors or is removed, and preserves ping nodes by id', async () => {
+    const nativeResizeObserver = window.ResizeObserver;
+    let disconnects = 0;
+    let activeCount = 0;
+    class TrackingResizeObserver {
+      constructor(_cb: ResizeObserverCallback) { activeCount += 1; }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void { disconnects += 1; activeCount -= 1; }
+    }
+    window.ResizeObserver = TrackingResizeObserver as unknown as typeof ResizeObserver;
+    try {
+      const el = await fixture<LyraBrowserFrame>(html`
+        <lr-browser-frame frame-src=${GIF}
+          .pings=${[{ id: 'p2', x: 50, y: 50, kind: 'click' }]}></lr-browser-frame>
+      `);
+      const img = el.shadowRoot!.querySelector('[part="frame"]') as HTMLImageElement;
+      Object.defineProperty(img, 'naturalWidth', { value: 800, configurable: true });
+      Object.defineProperty(img, 'naturalHeight', { value: 450, configurable: true });
+      img.dispatchEvent(new Event('load'));
+      expect(activeCount).to.equal(1);
+
+      const originalPing = el.shadowRoot!.querySelector('[part="ping"]')!;
+      el.pings = [{ id: 'p1', x: 10, y: 10, kind: 'move' }, { id: 'p2', x: 50, y: 50, kind: 'click' }];
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelectorAll('[part="ping"]')[1] === originalPing).to.equal(true);
+
+      img.dispatchEvent(new Event('error'));
+      expect(disconnects).to.be.greaterThan(0);
+      expect(activeCount).to.equal(0);
+
+      img.dispatchEvent(new Event('load'));
+      expect(activeCount).to.equal(1);
+      el.frameSrc = '';
+      await el.updateComplete;
+      expect(activeCount).to.equal(0);
+    } finally {
+      window.ResizeObserver = nativeResizeObserver;
+    }
+  });
+
+  it('skips initial slot collection when disconnected before the firstUpdated microtask', async () => {
+    const el = document.createElement('lr-browser-frame') as LyraBrowserFrame;
+    document.body.append(el);
+    await el.updateComplete;
+    el.remove();
+    await Promise.resolve();
+    expect(el.isConnected).to.equal(false);
+  });
 });

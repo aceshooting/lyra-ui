@@ -200,8 +200,9 @@ export interface LyraAgentRunEventMap {
  *   step has `status.kind === 'running'`.
  * @csspart current-step-icon - The spinning current-step icon.
  * @csspart current-step-label - The current step's `label` text.
- * @csspart summary - Wrapper around the model text and the composed `<lr-usage-badge>`. Only
- *   rendered while `run.model` or a valid `run.costEstimate` is present.
+ * @csspart summary - Wrapper around the `summary` slot or the built-in model text, composed
+ *   `<lr-usage-badge>`, and `metrics`. Hidden while `run.model`, a valid `run.costEstimate`,
+ *   `metrics`, and the `summary` slot are all absent.
  * @csspart model - `run.model`, when set.
  * @csspart usage - The composed `<lr-usage-badge>`.
  * @csspart metric - One arbitrary metric in the built-in summary.
@@ -279,8 +280,9 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatCost?: (cost: number) => string;
 
-  /** Clone-owned labels for application-defined lifecycle kinds. Built-in kinds remain localized
-   *  by Lyra. Reassign a new record after changes. */
+  /** Clone-owned label overrides keyed by lifecycle kind (built-in or application-defined);
+   *  omitted or empty entries fall back to Lyra's localized label. Reassign a new record after
+   *  changes. */
   @property({ attribute: false }) statusLabels: Readonly<Record<string, string>> = {};
 
   /** Clone-owned badge variants for application-defined lifecycle kinds. Unknown kinds default to
@@ -324,7 +326,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  either way. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  @state() private retryAttempt = 0;
+  private retryAttempt = 0;
   @state() private hasHeaderSlot = false;
   @state() private hasSummarySlot = false;
   @state() private hasActionsSlot = false;
@@ -339,15 +341,20 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   private previousRunId?: string;
   private previousStatusKind?: AgentStatusKind;
 
+  private syncSlotPresence(): void {
+    this.hasHeaderSlot = hasSlotContent(this, 'header');
+    this.hasSummarySlot = hasSlotContent(this, 'summary');
+    this.hasActionsSlot = hasSlotContent(this, 'actions');
+    this.hasBodySlot = this.computeHasBodySlot();
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     this.seedFirstRenderState(() => {
-      this.hasHeaderSlot = hasSlotContent(this, 'header');
-      this.hasSummarySlot = hasSlotContent(this, 'summary');
-      this.hasActionsSlot = hasSlotContent(this, 'actions');
-      this.hasBodySlot = this.computeHasBodySlot();
+      this.syncSlotPresence();
     });
     if (changed.has('run')) {
+      if (this.hasUpdated && !changed.get('run') && this.run) this.syncSlotPresence();
       if (this.run?.id !== this.previousRunId) this.retryAttempt = 0;
       this.updateTaskItems(runSteps(this.run));
     }
@@ -447,7 +454,9 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   }
 
   private metricText({ value, format }: AgentRunMetric): string {
-    if (typeof value !== 'bigint' && (typeof value !== 'number' || !Number.isFinite(value))) return String(value);
+    if (value == null) return '';
+    if (typeof value === 'number' && !Number.isFinite(value)) return this.localize('noData');
+    if (typeof value !== 'bigint' && typeof value !== 'number') return String(value);
     if (format) {
       try { return getNumberFormat(this.effectiveLocale, format).format(value); }
       catch { /* Invalid caller options use the default locale format. */ }

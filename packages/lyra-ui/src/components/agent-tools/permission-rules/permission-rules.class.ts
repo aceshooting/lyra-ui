@@ -4,9 +4,9 @@ import { ltrIsolate } from '../../../internal/bidi.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './permission-rules.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import type { LyraFrame } from '../../../internal/variants.js';
@@ -129,9 +129,16 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     }
     this.decisionDispatching = true;
     try {
-      const detail = Object.freeze({ruleId: rule.id, decision});
-      const request = this.emit('lr-permission-rule-change-request', detail, {cancelable: true});
-      if (!request.defaultPrevented) this.emit('lr-permission-rule-change', detail);
+      const detail = Object.freeze({ ruleId: rule.id, decision });
+      const request = this.emit('lr-permission-rule-change-request', detail, { cancelable: true });
+      if (
+        !request.defaultPrevented
+        && !this.disabled
+        && !this.readonly
+        && this.normalizedRules.find((candidate) => candidate.id === rule.id) === rule
+      ) {
+        this.emit('lr-permission-rule-change', detail);
+      }
     } finally {
       this.decisionDispatching = false;
       // A host may acknowledge synchronously while the native select still owns its changed value.
@@ -154,10 +161,9 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
               part="decision"
               aria-label=${this.localize('permissionRulesDecisionFor', undefined, { label: normalizeLabel(rule.label) ?? normalizeLabel(rule.scope) ?? rule.id })}
               ?disabled=${this.disabled}
-              .value=${rule.decision}
               @change=${(event: Event) => this.onDecisionChange(rule, event)}
             >
-              ${DECISIONS.map((decision) => html`<option value=${decision} ?selected=${rule.decision === decision}>${this.localize(DECISION_LABEL_KEY[decision])}</option>`)}
+              ${DECISIONS.map((decision) => html`<option value=${decision} .selected=${live(rule.decision === decision)}>${this.localize(DECISION_LABEL_KEY[decision])}</option>`)}
             </select>`}
       </div>
     `;
@@ -169,16 +175,17 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     const hostLabel = hostAriaLabel(this);
     // The legend names the fieldset; a blank legend with no host name falls back to the localized default.
     const groupName = normalizeLabel(hostLabel) ?? (normalizeLabel(visibleLabel) === undefined ? this.localize('permissionRulesLabel') : undefined);
-    const visibleRules = rules.slice(0, MAX_RENDERED_RULES);
+    const truncated = rules.length > MAX_RENDERED_RULES;
+    const visibleRules = truncated ? rules.slice(0, MAX_RENDERED_RULES) : rules;
     return html`
       <fieldset part="base" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
         <legend part="legend">${visibleLabel}</legend>
         ${rules.length === 0
           ? html`<p part="empty">${this.localize('permissionRulesEmpty')}</p>`
           : html`<div part="list">${repeat(visibleRules, (rule) => rule.id, (rule) => this.renderRule(rule))}</div>`}
-        ${rules.length > MAX_RENDERED_RULES
+        ${truncated
           ? html`<p part="limit">${this.localize('permissionRulesLimit', undefined, {
-              count: getNumberFormat(this.effectiveLocale).format(MAX_RENDERED_RULES),
+              count: this.formatLocaleNumber(MAX_RENDERED_RULES),
             })}</p>`
           : nothing}
       </fieldset>

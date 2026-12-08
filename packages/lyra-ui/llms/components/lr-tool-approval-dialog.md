@@ -190,7 +190,8 @@ shared composed-tree focus traversal used by the other modal families.
 
 **Known gotchas:**
 
-- `lr-deny-request` has no detail payload: its `event.detail` is `null`, not `undefined`.
+- `lr-deny-request` carries `{ waitUntil }` (and `lr-approve-request` carries `{ args, waitUntil }`),
+  allowing listeners to register an async settlement promise during dispatch.
 - a consumer turning `readonly` on while an edit is already in progress automatically exits edit mode
   and discards the draft, so an unreachable "Cancel" affordance is never left stranded on screen.
 - reconnecting the element while still `open` (e.g. a drag-and-drop reparent that keeps the same

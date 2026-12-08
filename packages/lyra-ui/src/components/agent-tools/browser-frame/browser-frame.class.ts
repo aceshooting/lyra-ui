@@ -1,6 +1,7 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -10,6 +11,7 @@ import { literalSetConverter } from '../../../internal/converters.js';
 import { styleMap, type StyleInfo } from '../../../internal/style-map.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import type { LyraStreamPhase } from '../../../internal/stream-phase.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
@@ -36,9 +38,6 @@ function containRect(
   naturalW: number,
   naturalH: number,
 ): { left: number; top: number; width: number; height: number } {
-  if (naturalW === 0 || naturalH === 0 || containerW === 0 || containerH === 0) {
-    return { left: 0, top: 0, width: containerW, height: containerH };
-  }
   const containerRatio = containerW / containerH;
   const naturalRatio = naturalW / naturalH;
   if (naturalRatio > containerRatio) {
@@ -152,6 +151,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     this._frameSrc = next ?? '';
     if (old === this._frameSrc) return;
     this.contentRect = null;
+    this.viewportObserver.clear();
     this.requestUpdate('frameSrc', old);
   }
 
@@ -198,10 +198,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
    *  percent-of-viewport when `null`. */
   @state() private contentRect: { left: number; top: number; width: number; height: number } | null = null;
 
-  private viewportResizeObserver?: ResizeObserver;
-  private viewportObserverDocument?: Document;
-  private viewportObserverTarget?: Element;
-  private viewportObserverGeneration = 0;
+  private readonly viewportObserver = new OwnedResizeObserver(this, () => this.recomputeContentRect());
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private suppressNextStatusAnnouncement = true;
 
@@ -219,14 +216,14 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.resetViewportObserver();
+    this.viewportObserver.disconnect();
     this.suppressNextStatusAnnouncement = true;
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     // Adoption can happen while detached, without another disconnectedCallback.
-    this.resetViewportObserver();
+    this.viewportObserver.disconnect();
     this.announcements.adopted();
     this.suppressNextStatusAnnouncement = true;
   }
@@ -246,6 +243,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   protected override updated(_changed: PropertyValues<this>): void {
     super.updated(_changed);
     this.suppressNextStatusAnnouncement = false;
+    if (!this.renderRoot.querySelector('[part="frame"]')) this.viewportObserver.clear();
     const notice = this.renderRoot.querySelector('[part="limit"]')?.textContent ?? '';
     this.announcements.transition('ping-limit', notice ? 'limited' : 'ready', notice, 'polite');
   }
@@ -255,55 +253,25 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     // The initial slotchange may be absent. Seed outside Lit's update cycle.
     const slot = this.defaultSlot;
     queueMicrotask(() => {
+      if (!this.isConnected) return;
       collectInitialSlotAssignment(slot, () => this.collectDefaultSlotContent());
     });
   }
 
   private observeViewport(): void {
     const viewport = this.renderRoot.querySelector('[part="viewport"]');
-    const ownerDocument = this.ownerDocument;
-    if (!this.isConnected || !viewport) return;
-    if (
-      this.viewportResizeObserver &&
-      this.viewportObserverDocument === ownerDocument &&
-      this.viewportObserverTarget === viewport
-    ) {
+    const img = this.renderRoot.querySelector('[part="frame"]');
+    if (!this.isConnected || !viewport || !img) {
+      this.viewportObserver.clear();
       return;
     }
-    this.resetViewportObserver();
-    const ResizeObserverCtor = ownerDocument.defaultView?.ResizeObserver;
-    if (!ResizeObserverCtor) return;
-    const generation = this.viewportObserverGeneration;
-    const observer = new ResizeObserverCtor(() => {
-      if (
-        this.viewportResizeObserver !== observer ||
-        this.viewportObserverGeneration !== generation ||
-        !this.isConnected ||
-        this.ownerDocument !== ownerDocument ||
-        this.viewportObserverTarget !== viewport
-      ) {
-        return;
-      }
-      this.recomputeContentRect();
-    });
-    this.viewportResizeObserver = observer;
-    this.viewportObserverDocument = ownerDocument;
-    this.viewportObserverTarget = viewport;
-    observer.observe(viewport);
-  }
-
-  private resetViewportObserver(): void {
-    this.viewportObserverGeneration += 1;
-    this.viewportResizeObserver?.disconnect();
-    this.viewportResizeObserver = undefined;
-    this.viewportObserverDocument = undefined;
-    this.viewportObserverTarget = undefined;
+    this.viewportObserver.observe(viewport);
   }
 
   private recomputeContentRect(): void {
     const viewport = this.renderRoot.querySelector('[part="viewport"]') as HTMLElement | null;
     const img = this.renderRoot.querySelector('[part="frame"]') as HTMLImageElement | null;
-    if (!viewport || !img || !img.naturalWidth || !img.naturalHeight) {
+    if (!viewport || !img || !img.naturalWidth || !img.naturalHeight || !viewport.clientWidth || !viewport.clientHeight) {
       this.contentRect = null;
       return;
     }
@@ -332,14 +300,17 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private collectDefaultSlotContent(): void {
-    const next = Array.from(this.children).some((el) => !el.getAttribute('slot'));
-    if (next !== this.hasDefaultSlotContent) {
-      this.hasDefaultSlotContent = next;
-      this.contentRect = null;
-    } else {
-      this.recomputeContentRect();
-    }
-    this.requestUpdate();
+    this.updateBrowserDerivedState(() => {
+      const next = Array.from(this.children).some((el) => !el.getAttribute('slot'));
+      if (next !== this.hasDefaultSlotContent) {
+        this.hasDefaultSlotContent = next;
+        this.contentRect = null;
+        if (next) this.viewportObserver.clear();
+        this.requestUpdate();
+      } else {
+        this.recomputeContentRect();
+      }
+    });
   }
 
   private onFrameLoad = (): void => {
@@ -349,6 +320,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   private onFrameError = (): void => {
     this.contentRect = null;
+    this.viewportObserver.clear();
   };
 
   private onTakeOver = (): void => {
@@ -358,6 +330,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
 
   override render(): TemplateResult {
     const safeSrc = safeMediaSrc(this.frameSrc);
+    const url = typeof this.url === 'string' ? this.url : '';
     const pings = firstByIdentityMemo(this.pings, pingIdentity);
     return html`
       <div
@@ -367,7 +340,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
       >
         <div part="toolbar">
           <span class="sr-only">${this.localize('browserFrameUrlLabel')}</span>
-          <span part="url" dir="ltr" title=${this.url}>${this.url}</span>
+          <span part="url" dir="ltr" title=${url}>${url}</span>
           <span part="status">${this.localize(STATUS_KEY[this.phase])}</span>
           <span part="controller-badge">
             ${this.localize(
@@ -394,14 +367,16 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
             ? html`<img
                 part="frame"
                 src=${safeSrc}
-                alt=${this.url.trim()
-                  ? this.localize('browserFrameViewOf', undefined, { url: this.url })
+                alt=${url.trim()
+                  ? this.localize('browserFrameViewOf', undefined, { url })
                   : this.localize('browserFrameLabel')}
                 @load=${this.onFrameLoad}
                 @error=${this.onFrameError}
               />`
             : nothing}
-          ${pings.slice(-MAX_RENDERED_PINGS).map(
+          ${repeat(
+            pings.slice(-MAX_RENDERED_PINGS),
+            (ping) => ping.id,
             (ping) => html`<span
               part="ping"
               data-kind=${ping.kind}

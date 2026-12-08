@@ -410,3 +410,15 @@ it('normalizes duplicate run, column, and rubric identities first-wins before co
   expect(rubric.keys).to.have.length(1);
   expect(rubric.keys[0]!.label).to.equal('First rubric');
 });
+
+it('handles a non-serializable review object without throwing during render', async () => {
+  const circular: Record<string, unknown> = { notes: 'ok' };
+  circular['self'] = circular;
+  const el = await fixture<LyraEvalResult>(html`
+    <lr-eval-result
+      .runs=${[{ id: 'r1', label: 'Run 1', output: 'out', review: circular } as unknown as EvalRunResult]}
+      .rubricKeys=${[{ key: 'notes', type: 'comment', label: 'Notes' }]}
+    ></lr-eval-result>
+  `);
+  expect(el.shadowRoot!.querySelector('lr-rubric-form') !== null).to.equal(true);
+});
