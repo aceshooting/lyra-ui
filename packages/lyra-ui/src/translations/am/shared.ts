@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'መልስ',
   calendarWeekLabel: 'ሳምንት {number}፣ {range}',
   fileTypeAudio: 'ድምጽ',
+  navigation: 'ዳሰሳ',
   attachmentUntitledFile: 'ርዕስ የሌለው ፋይል',
   chartTrendIncreasing: 'እየጨመረ',
   chartTrendDecreasing: 'እየቀነሰ',

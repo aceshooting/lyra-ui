@@ -104,6 +104,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Vrati',
   calendarWeekLabel: '{number}. nedelja, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Navigacija',
   attachmentUntitledFile: 'Datoteka bez naslova',
   chartTrendIncreasing: 'rastući',
   chartTrendDecreasing: 'opadajući',

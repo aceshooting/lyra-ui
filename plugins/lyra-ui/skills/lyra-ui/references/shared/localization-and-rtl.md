@@ -82,7 +82,7 @@ and its dependencies on the same public UI package resolution in development and
 Shared workspace build roots can use the owning application's resolver described in
 [One runtime per document](./imports-and-registration.md#one-runtime-per-document).
 
-**Which locale a component ends up using.** Four sources, first answer wins:
+**Which locale a component ends up using.** Four sources, then English; first answer wins:
 
 1. **The component's own `locale`, then its own `lang`.**
 2. **The nearest ancestor declaring `locale` or `lang`** (crossing shadow boundaries), except that
@@ -466,8 +466,8 @@ and no component forces its own. Pair an RTL locale with `dir="rtl"` — ask
 applying it is `document.documentElement.dir = event.detail.direction`. Layout mirrors through CSS
 logical properties. Where physical math is unavoidable — drag ratios, arrow-key direction, anchored
 placement — components share one internal direction helper: `isRtl(el)` (used by `lr-multi-split`,
-`lr-time-range`, `lr-dock-panel`), plus `rtlAwareSide(side, el)` and `rtlAwarePlacement(placement,
-el)`, which swap the `left`/`right` component of a value under RTL and pass it through unchanged
+`lr-time-range`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
+`left`/`right` component of a placement under RTL and passes it through unchanged
 under LTR (`lr-menu` resolves its `placement` this way). These are implementation detail, not a
 published subpath — resolve direction in your own code with `getComputedStyle(el).direction`, which
 is the same answer through the same inheritance. Test both directions for anything with horizontal

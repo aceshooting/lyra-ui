@@ -173,8 +173,8 @@ stylesheet.
 **Exports:** `DatasetTable` is `{ fields: string[]; rows: Record<string, string>[] }`;
 `DatasetViewerScrollMode` is `'self' | 'page'`.
 
-**Themeable custom properties:** `--lr-dataset-viewer-max-height` (default `none`) — maximum block
-size of `[part="body"]`; while the token is unset the body caps at `var(--lr-size-20rem)`; also settable via the `max-height` property, which writes this token inline.
+**Themeable custom properties:** `--lr-dataset-viewer-max-height` (default `var(--lr-size-20rem)`) — maximum block
+size of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
 Page scroll mode deliberately ignores this cap.
 `--lr-dataset-viewer-sticky-header-offset` (default `0`) — distance the sticky header row pins below the
 top edge of the page scrollport under `scroll-mode="page"`, such as the height of an app shell's own sticky

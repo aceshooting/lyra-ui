@@ -113,7 +113,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!changed.has('items')) return;
+    if (!changed.has('items') || !this.renderRoot) return;
     const heading = this.renderRoot.querySelector<HTMLElement>('[part="label"]');
     const active = shadowFocusTarget(this);
     if (!active) {

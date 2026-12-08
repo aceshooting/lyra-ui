@@ -19,7 +19,10 @@
 
 Controlled RAG evaluation overview with latest metric cards, per-metric trends, evaluation slices,
 and run history. The host computes metrics and owns evaluation execution. Metric cards show
-localized no-data text if no run in the current slice provides a finite measurement.
+localized no-data text if no run in the current slice provides a finite measurement. The default
+entry registers `lr-lite-chart`, `lr-stat`, and `lr-empty` lazily on first render of the state that
+uses them; `updateComplete` waits for that registration and each child's first render. For
+server-rendered child markup, import those child entries before rendering.
 
 **Properties:** `metrics: LyraRagEvaluationMetric[] = []` and
 `runs: LyraRagEvaluationRun[] = []`
@@ -57,7 +60,7 @@ updates; localized formatting remains live. Initial and reconnect omission notes
 later changed omissions are politely announced.
 
 **Events:** `lr-metric-change-request` (`{ metricId }`), `lr-slice-change-request` (`{ slice }`) and
-`lr-run-activate` (`{ runId, run }`). All are controlled intents; the component does not mutate the
+`lr-run-activate` (frozen `{ runId, run }`). All are controlled intents; the component does not mutate the
 corresponding selection properties.
 
 **CSS parts:** `base`, `heading`, `slices`, `slice`, `slice-selected`, `metrics`, `metric`,

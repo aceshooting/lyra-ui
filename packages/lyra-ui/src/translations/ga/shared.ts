@@ -116,6 +116,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Athchóirigh',
   calendarWeekLabel: 'Seachtain {number}, {range}',
   fileTypeAudio: 'Fuaim',
+  navigation: 'Nascleanúint',
   attachmentUntitledFile: 'Comhad gan teideal',
   chartTrendIncreasing: 'ag méadú',
   chartTrendDecreasing: 'ag laghdú',

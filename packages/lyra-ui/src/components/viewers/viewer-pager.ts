@@ -4,7 +4,7 @@ import { chevronIcon } from '../../internal/icons.js';
 import { activeFill, disabledControl, focusRingShorthand, interactiveTransition } from '../../internal/interactive-control.styles.js';
 
 /** Default paired pager buttons that inherit focus when their counterpart disables itself. */
-export const PAGER_FOCUS_TWINS: ReadonlyMap<string, string> = new Map([
+const PAGER_FOCUS_TWINS: ReadonlyMap<string, string> = new Map([
   ['previous-button', 'next-button'],
   ['next-button', 'previous-button'],
 ]);

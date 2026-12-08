@@ -104,6 +104,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Restaura',
   calendarWeekLabel: 'Setmana {number}, {range}',
   fileTypeAudio: 'Àudio',
+  navigation: 'Navegació',
   attachmentUntitledFile: 'Fitxer sense títol',
   chartTrendIncreasing: 'creixent',
   chartTrendDecreasing: 'decreixent',

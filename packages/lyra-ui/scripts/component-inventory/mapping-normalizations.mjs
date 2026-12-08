@@ -2798,7 +2798,7 @@ const REVIEWED_CSS_DEFAULT_EQUIVALENCE_GROUPS = new Map([
       ['--show-duration', 'var(--wa-transition-normal)', null],
     ],
   ],
-  ['wa-card', [['--spacing', 'var(--wa-space-l)', 'var(--lr-space-m)']]],
+  ['wa-card', [['--spacing', 'var(--wa-space-l)', 'var(--padding,var(--lr-space-m))']]],
   ['wa-carousel', [['--slide-gap', 'var(--wa-space-m)', 'var(--lr-space-m)']]],
   [
     'wa-checkbox-group',
@@ -3141,7 +3141,7 @@ const REVIEWED_TARGET_CSS_DEFAULT_ADDITION_GROUPS = [
       // The optional container hook falls back to the existing generic radius when unset.
       ['--border-radius', 'var(--lr-radius-container)'],
       ['--border-width', 'var(--lr-border-width-thin)'],
-      ['--padding', 'var(--spacing,var(--lr-space-m))'],
+      ['--padding', 'var(--lr-space-m)'],
     ],
   ],
   [['sl-carousel'], [['--slide-gap', 'var(--lr-space-m)']]],

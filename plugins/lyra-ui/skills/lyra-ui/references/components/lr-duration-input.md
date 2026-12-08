@@ -42,12 +42,10 @@ Use the `label`, `hint` and `error` slots or the `label`, `hint` and `errorText`
 (attribute `error-text`) for field chrome. Set `accessibleLabel` (attribute `aria-label`) to
 name the native editor. Set `labelPlacement` to `start` (attribute `label-placement="start"`)
 for an inline caption; a whitespace-only `label` counts as no caption, so the editor keeps its
-localized `Duration` name. The field supports `readonly`, `disabled`, `size` and `placeholder`. Unlike `lr-input`,
-`lr-duration-input` intentionally keeps a single outlined field frame and omits `appearance`,
-`pill` and `labelDisplay`: tune its fill, border and radius through `--lr-input-fill`,
-`--lr-input-border-color` and `--lr-input-radius`, and omit `label` (with `aria-label`) when no
-visible caption is wanted.
-Once the user has interacted, an invalid field shows its localized validation message in the
+localized `Duration` name. The field supports `readonly`, `disabled`, `size`, `appearance` (`LyraAppearance = 'outlined'`, reflected),
+`pill` (`boolean = false`, reflected), `labelDisplay` (`LyraLabelDisplay = 'visible'`, attribute `label-display`, reflected), and `placeholder` —
+the same field-frame vocabulary as `lr-input` and `lr-number-input`. Unsupported `appearance` and `label-display` values fall back to `'outlined'` and `'visible'`.
+Once the user has interacted, an invalid field reflects `data-invalid` and shows its localized validation message in the
 `error` part, unless `errorText` or slotted `error` content replaces it.
 
 The duration text renders left to right in every layout, so hours, separators and minutes keep their
@@ -56,7 +54,7 @@ direction, as on `lr-input`. A locale whose time separator is a word (`fr-CA` wr
 a colon between three fields. A typed draft that parsed is re-formatted when the effective locale
 changes, including an inherited `lang`.
 
-**Custom states:** the shared `:state(required)`, `:state(optional)`, `:state(valid)`,
+**Custom states:** `:state(blank)` (matches while `value` is `null` and no draft text is present) plus the shared `:state(required)`, `:state(optional)`, `:state(valid)`,
 `:state(invalid)`, `:state(user-valid)` and `:state(user-invalid)`, with their `lr-input` meanings.
 
 The native `input` is available after rendering. Host `focus()`, `blur()` and `click()`

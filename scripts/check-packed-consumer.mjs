@@ -193,9 +193,12 @@ const coreRawBudget = {
   // to the next 64-byte boundary sets the ceiling at 6,477,184 bytes.
   // Agent-tools lifecycle, focus, SSR, RTL, schema/protocol validation, and accessibility hardening
   // bring the same 17-file graph to 6,481,756 raw bytes; the next 64-byte boundary is 6,481,792.
-  reviewedCoreMeasurementBytes: 6_481_756,
+  // Library-wide component, viewer, form-association, security and internal-runtime hardening plus
+  // the Vite 8.4.2 / dependency refresh bring the 18-file graph to 6,623,821 raw bytes; the next
+  // 64-byte boundary is 6,623,872.
+  reviewedCoreMeasurementBytes: 6_623_821,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 36,
+  selectedRegressionHeadroomBytes: 51,
 };
 
 /**
@@ -428,7 +431,9 @@ const bundleEntries = {
     // is 578,688.
     // Shared browser-registry, focus, and lazy-child helpers bring the same 15-file graph to
     // 579,372 raw bytes; the next 64-byte boundary is 579,392.
-    maxRawBytes: 579_392,
+    // Graph throwing-revision and iframe-adoption hardening plus shared form/internal updates
+    // bring the same 15-file graph to 588,826 raw bytes; the next 64-byte boundary is 588,864.
+    maxRawBytes: 588_864,
   },
 };
 

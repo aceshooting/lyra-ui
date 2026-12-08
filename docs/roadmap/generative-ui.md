@@ -1,13 +1,14 @@
 # Generative UI: Lyra Gen
 
-Status: **`@aceshooting/lyra-gen` 1.0.0 is the stable release**; see its
-[compatibility profile](../../packages/lyra-gen/docs/compatibility.md#criteria-for-10). Its numerical
-timing and memory campaign follows the release, and opt-in region error isolation is not part of
-1.0. The experimental [0.1.0 release](https://github.com/aceshooting/lyra-ui/releases/tag/lyra-gen%400.1.0)
-preceded it. This roadmap preserves the complete program and
-its acceptance criteria, including remaining work; original stage-version targets remain as
-planning history. The website publishes a recorded guided demo; hosted live generation remains pending and is
-sequenced last, after the library work.
+Status: **`@aceshooting/lyra-gen` 1.9.x is the current stable runtime** (see its
+[compatibility profile](../../packages/lyra-gen/docs/compatibility.md#criteria-for-10)); it ships
+the ~70-role `dashboardCatalog`, opt-in region error isolation (`recovery: 'isolate'`), progressive
+streaming, `dataQuery`/`liveData`/`repeat`/`visible`/`checks`/`computes`, cross-filtering,
+`planDashboard`/`dryRunDashboard`, `lr-gen-devtools`, A2UI v0.9.1 and v1.0 candidate adapters,
+AG-UI, AI SDK, MCP Apps, and `scripted-conversation`. The website already publishes the live
+`lyra-gen` demo and interactive generation experience; the highest-priority open work is
+**adoption evidence and ecosystem tooling**: live-LLM evaluation campaigns across frontier models,
+versioned Python agent schema/host artifacts, and graduating A2UI v1.0 once upstream stabilizes.
 
 The objective is to make Lyra a leading foundation for interactive generated answers and persistent
 application dashboards: useful earlier in a stream, responsive during interaction, reliable under

@@ -10,7 +10,7 @@
 - **Deprecations** none
 - **Optional peers** none
 - **Themeable via** 28 parts, 17 custom properties — see this component's own `@csspart`/`@cssprop` list below
-- **Tokens by part** (prefer these over a `::part()` rule) `attribute`: `--lr-xml-viewer-active-attribute-color`; `attribute-value`: `--lr-xml-viewer-match-bg`; `node`: `--lr-xml-viewer-active-match-color`, `--lr-xml-viewer-match-color`; `tag`: `--lr-xml-viewer-tag-color`, `--lr-xml-viewer-match-bg`; `text`: `--lr-xml-viewer-match-color`
+- **Tokens by part** (prefer these over a `::part()` rule) `attribute`: `--lr-xml-viewer-active-attribute-color`; `attribute-value`: `--lr-xml-viewer-match-bg`; `node`: `--lr-xml-viewer-active-attribute-color`, `--lr-xml-viewer-active-match-color`, `--lr-xml-viewer-match-color`; `tag`: `--lr-xml-viewer-tag-color`, `--lr-xml-viewer-match-bg`; `text`: `--lr-xml-viewer-match-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -31,8 +31,8 @@ matching. Every document type declaration is rejected before `DOMParser`, preven
 entity access and browser-specific internal-entity expansion. Not `lr-json-viewer` (JS values); not `lr-html-viewer`
 (sanitized _rendered_ HTML). No XPath/XSLT evaluation, no editing, no schema validation.
 
-The registration entry also matches extensionless `application/*+xml` MIME essences, ignoring
-parameters, case and outer whitespace. Exact registered MIME keys retain precedence over this
+The registration entry also matches any extensionless MIME essence ending in `+xml` (for example
+`application/atom+xml` or `image/svg+xml`), ignoring parameters, case and outer whitespace. Exact registered MIME keys retain precedence over this
 fallback matcher.
 
 Importing `components/lr-xml-viewer.js` (this component's own registration entry) loads `<lr-xml-viewer>`'s class
@@ -128,7 +128,17 @@ one per element. `maxHeight: string = ''` (attribute `max-height`). `anchorKinds
 LyraAnchorKind[] = ['node-path']` (this viewer's supported `LyraAnchor.kind` values for the shared anchor-target
 contract) — each numeric path segment is the 0-based index within the parent's _element_ children,
 and an optional trailing string segment `'@attrName'` addresses one existing, nonempty-named
-attribute. Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored.
+attribute. Invalid CSS `max-height` values, declaration breaks, and `url()` are ignored. The shared
+anchor-target inputs `anchor: LyraAnchor | null`, `highlights: LyraHighlight[]` and
+`activeHighlightId: string | null` are inherited from `DocumentAnchorTarget`; replacing `xml`, `src`
+or `treeSource` drops the previously resolved anchor target. Engine parse-error documents are
+recognized by their engine namespace, so an author's own `<parsererror>` element renders as content.
+Nesting deeper than 32 levels keeps the 32-level indent so deep rows stay in narrow containers.
+
+**Methods:** `scrollToAnchor(target): Promise<boolean>` resolves a `node-path` anchor or a
+`highlights` entry by id, expands its ancestors and scrolls the resolved row into view (in legacy
+and provider modes alike); it resolves `false` when the document is replaced or the viewer
+disconnects before the row renders.
 
 Configurable limits:
 
@@ -158,7 +168,9 @@ active match's row has been scrolled into view (`block: 'center'`, `behavior: 'a
 `prefers-reduced-motion`) — before 9.0.0 they moved `data-active-match` without ever scrolling, so
 on a document taller than the viewport the reader never saw the match they had stepped to. Replacing
 the XML source clears document-relative matches and emits the canonical empty `lr-search-change`;
-changing the effective locale re-evaluates and emits the retained query.
+a `search()` started right after a synchronous `xml` assignment keeps its results, and writing
+`src` while `xml` has authority leaves search untouched. Changing the effective locale re-evaluates
+and emits the retained query.
 
 **Highlights:** host-supplied `highlights` are first-class here, not carried and ignored. Every entry
 whose anchor is a `node-path` this document resolves tints its element row — `[part='node']` gains
@@ -177,6 +189,9 @@ anywhere in the bounded 10,000-record host snapshot is placed first inside both 
 `detail: { ok: true, text }`. Clipboard absence, synchronous throws, and rejected writes instead
 show the localized `copyFailed` label and emit generic `lr-error` plus `lr-copy-error` with
 `detail: { ok: false, text, reason, error }`; `reason` is `'unsupported'`, `'denied'`, or `'failed'`.
+Both outcomes are also announced through the shared document-level polite sink in every mode.
+Fetched markup the bounded preflight rejects reports the same localized `xmlViewerParseError` as
+inline input.
 `lr-search-change` — `detail: { query, matchCount, matchCountExact, activeIndex }`.
 `lr-render-error` — `detail: { error }`, fetching or parsing failed, including a
 parse error or exceeding the node cap. `lr-anchor-result` — non-cancelable; `detail: { found:

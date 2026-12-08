@@ -59,8 +59,9 @@ metadata search does not traverse the full spatial service. This composition pre
 geometry and text guards above.
 
 The root owns the named `region` landmark while loading, in fallback/error/idle states, and while a
-lazy map initializes. After `lr-map-load`, landmark ownership transfers to the map canvas so there
-is exactly one named region. Serialized metadata is locally inline-scrollable, preventing long
+lazy map initializes. As soon as the map constructs its canvas (before its style loads and before
+`lr-map-load`), landmark ownership transfers to that canvas so there is exactly one named region; a
+same-task DOM move keeps the existing canvas as the owner. Serialized metadata is locally inline-scrollable, preventing long
 unbroken values from widening a 320px allocation.
 
 **Plain data:** `data: unknown = null` (property only) accepts an already-parsed GeoJSON
@@ -69,8 +70,8 @@ the same shape validation and the same graph-unit, nesting, text, serialized-siz
 ceilings, with the localized `geojsonViewInvalid` or `documentPreviewResourceTooLarge` message and
 `lr-render-error` on failure. The value must be JSON-compatible plain data: `undefined`, functions,
 non-finite numbers, cycles and an object reused at two places in the graph are rejected as invalid.
-The viewer renders a private copy taken at assignment and never mutates the host object; reassign
-a new object to change the view. Whenever `data` is non-null it takes precedence over `src`, which
+The viewer synchronously snapshots each own data property once at assignment (rejecting own getters without invoking them), never calls `toJSON()`, and never mutates the host object; reassign a new object to change
+the view. Whenever `data` is non-null it takes precedence over `src`, which
 is not fetched (an in-flight load is superseded); `null` restores `src`. Supplied data survives
 disconnect/reconnect.
 

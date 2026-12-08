@@ -16,7 +16,7 @@ function sourceParent(node: Node): Element | null {
  * closed `<details>` body. `cache` memoizes each composed ancestor's answer for one extraction, so
  * sibling nodes sharing ancestors read each computed style once.
  */
-export function isLabelSourceAvailable(node: Node, cache?: Map<Element, boolean>): boolean {
+function isLabelSourceAvailable(node: Node, cache?: Map<Element, boolean>): boolean {
   const target = node.nodeType === 1 ? (node as Element) : sourceParent(node);
   if (!target?.isConnected) return false;
   const visited: Element[] = [];

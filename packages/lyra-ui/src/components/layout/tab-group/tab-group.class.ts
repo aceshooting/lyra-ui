@@ -36,7 +36,8 @@ import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_navigation, LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious, LYRA_DEFAULT_tabCloseAction, LYRA_DEFAULT_tabGroupMore } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious, LYRA_DEFAULT_tabCloseAction, LYRA_DEFAULT_tabGroupMore } from '../../../internal/default-strings/layout.generated.js';
+import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** One canonical tab descriptor derived from a direct `<lr-tab>` child. */

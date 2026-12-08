@@ -3174,7 +3174,6 @@
         "src/components/overlays/badge/badge.styles.ts",
         "src/components/overlays/spinner/spinner.class.ts",
         "src/components/overlays/spinner/spinner.styles.ts",
-        "src/components/retrieval/neighbor-list/neighbor-list.styles.ts",
         "src/components/utility/json-viewer/json-viewer.styles.ts",
         "src/components/viewers/xml-viewer/xml-viewer.styles.ts",
         "src/internal/size-tiers.styles.ts"
@@ -3932,7 +3931,6 @@
         "src/components/media/file-icon/file-icon.styles.ts",
         "src/components/overlays/chip/chip.styles.ts",
         "src/components/viewers/document-preview/document-preview.styles.ts",
-        "src/components/viewers/document-viewer/document-viewer.styles.ts",
         "src/internal/size-tiers.styles.ts"
       ]
     },

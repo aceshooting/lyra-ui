@@ -60,7 +60,8 @@ browser-bundle argument for excluding them does not apply to a server render. Us
 **Link the token layer in `<head>`.** Declarative shadow roots do not carry the
 shared `--lr-*` layer (one server-rendered `lr-button` is about 34 KB smaller). `theme.css` carries
 it, so for a correct first paint before hydration link `theme.css` after the no-flash bootstrap (a
-page that does not use `theme.css` links `styles/tokens-root.css`, the layer alone, instead):
+page that does not use `theme.css` links `dist/styles/tokens-root.css`, exported as
+`@aceshooting/lyra-ui/tokens-root.css`, the layer alone, instead):
 
 ```html
 <link rel="stylesheet" href="/node_modules/@aceshooting/lyra-ui/dist/theme.css" />

@@ -196,7 +196,7 @@ it('paints [part="remove-button"] with full-strength text color on tinted status
 it('derives default action hover fill from the theme hover-mix knob', async () => {
   const wrapper = await fixture<HTMLDivElement>(html`<div>
     <div id="probe" style="background: color-mix(in srgb, rgb(100, 0, 0) 50%, transparent)"></div>
-    <lr-attachment-chip name="a.txt"
+    <lr-attachment-chip data-lr-theme-scope name="a.txt"
       style="--lr-transition-interactive: none; --lr-color-text: rgb(100, 0, 0); --lr-color-mix-hover: 50%"></lr-attachment-chip>
   </div>`);
   const expected = getComputedStyle(wrapper.querySelector<HTMLElement>('#probe')!).backgroundColor;

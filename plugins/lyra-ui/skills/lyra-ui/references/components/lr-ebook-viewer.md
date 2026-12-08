@@ -81,15 +81,15 @@ non-live shadow content and later loading transitions use the shared document-le
 `mount`, `spinner` (the shared loading treatment), and `error` (ordinary visible text; later error transitions use the shared document-level
 assertive sink), plus `anchor-live-region` (an aria-hidden, non-live shadow mirror of the latest
 anchor-jump message; the spoken copy is appended to the shared document-level polite sink only
-while the viewer and its composed ancestors are exposed to the accessibility tree). Search results
-are appended to the shared document-level polite sink, which lives in the host's light DOM.
+while the viewer and its composed ancestors are exposed to the accessibility tree). Search state is
+exposed through `lr-search-change`; search results are not announced.
 
 **Themeable custom properties:** `--lr-ebook-viewer-max-height` (default `none`) — maximum block
 size of `[part="mount"]` before it scrolls internally; also settable via the `max-height` property,
 which writes this token inline. Painted highlights read `--lr-ebook-viewer-highlight-accent-bg`,
 `--lr-ebook-viewer-highlight-success-bg`, `--lr-ebook-viewer-highlight-warning-bg`,
 `--lr-ebook-viewer-highlight-danger-bg` and `--lr-ebook-viewer-highlight-neutral-bg` (each falling back to the matching
-shared quiet token), `--lr-ebook-viewer-highlight-active-outline` (the active highlight's stroke)
+shared quiet token, and neutral to `--lr-color-surface-raised`), `--lr-ebook-viewer-highlight-active-outline` (the active highlight's stroke)
 and `--lr-ebook-viewer-search-match-bg`. A host with a definite height gives the reading area the
 remaining height; an auto-height host keeps the `10rem` minimum. The chapter iframes epub.js creates
 carry a `title` taken from `name` (or the localized region name). Changing `src` clears `location`
@@ -115,7 +115,7 @@ this registration; without it `<lr-document-viewer>` never recognizes `.epub` fi
 exports `EBOOK_VIEWER_TAG` (`'lr-ebook-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the ebook.
 
 Adopts the shared anchor-target contract (`highlights`, `activeHighlightId`, `scrollToAnchor()`,

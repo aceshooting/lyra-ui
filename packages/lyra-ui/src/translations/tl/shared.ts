@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Ibalik',
   calendarWeekLabel: 'Linggo {number}, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Pag-navigate',
   attachmentUntitledFile: 'File na walang pamagat',
   chartTrendIncreasing: 'tumataas',
   chartTrendDecreasing: 'bumababa',

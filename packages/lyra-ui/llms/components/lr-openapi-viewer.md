@@ -21,7 +21,16 @@ requires `connect-src blob:`.
 
 The `hashPrefix` property (`hash-prefix` attribute) namespaces operation fragments.
 
-**CSS parts:** `base` wraps the reference, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+**Properties:** `spec: unknown` (property only; takes precedence over `src`, and a `src` change is
+ignored while it is set), `src: string = ''`, `hashPrefix: string = ''` (attribute `hash-prefix`),
+`operationFetcher?: OpenapiOperationFetcher` (property only) and `clients?: readonly string[]`
+(property only; a non-array value is ignored). Experimental.
+
+**CSS parts:** `base` wraps the reference, `error` shows the localized load error, `spinner` exposes the loading indicator, and `operation` contains the selected endpoint.
+
+A host `aria-label` names the viewer, which is then exposed as a region; without one, `[part="base"]` exposes a region named by the document title or the localized viewer fallback. Composed events from the
+embedded schema and code-block views stay inside the viewer. Local JSON pointers may address array
+items by index.
 
 The optional request handler uses `OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Response | Promise<Response>`.
 Its request is `OpenapiOperationRequest { readonly method: string; readonly path: string; readonly operationId: string;

@@ -137,13 +137,14 @@ export default {
     'packages/lyra-3d/src/points/xr-label-layout.ts': ['types'],
     'packages/lyra-3d/src/model/model-prepared-types.ts': ['types'],
     // Georeferenced model placement for map scenes has no public lyra-3d entry yet; its tests own it.
+    'packages/lyra-3d/src/core/typed-arrays.ts': ['exports'],
     'packages/lyra-3d/src/map/*.ts': ['files', 'types'],
     'packages/lyra-3d/src/model/model-asset.ts': ['files', 'types'],
     // The browser harness copies these suites beside the fixture before serving it.
     'packages/lyra-3d/test/browser/fixture.mjs': ['unresolved'],
     // The scene entry's native frame and terrain authorities are reached through the renderer source
     // registry the build patches into MapLibre, and its declaration file documents the full contract.
-    'packages/lyra-map/src/scene/{completion-observation,geographic,native-frame-authority,native-terrain-authority,projection,resource-ledger}.mjs': ['exports'],
+    'packages/lyra-map/src/scene/{completion,completion-observation,geographic,native-frame-authority,native-terrain-authority,projection,resource-ledger}.mjs': ['exports'],
     'packages/lyra-map/src/scene/geometry-chart.mjs': ['files'],
     'packages/lyra-map/types/scene.d.ts': ['exports', 'types'],
   },

@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Återställ',
   calendarWeekLabel: 'Vecka {number}, {range}',
   fileTypeAudio: 'Ljud',
+  navigation: 'Navigering',
   attachmentUntitledFile: 'Namnlös fil',
   chartTrendIncreasing: 'stigande',
   chartTrendDecreasing: 'fallande',

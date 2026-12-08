@@ -103,7 +103,8 @@ Escape leaves inline content in place. The body becomes a separately named tab s
   when fetching, parsing, sanitizing, or rendering fails; the composed event reaches the document
   viewer unchanged. The shell also emits it when a renderer fails to load or throws.
 - Composed through from the active renderer and typed on `LyraDocumentViewerEventMap`: `lr-load`
-  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook),
+  (`{ pageCount }` PDF, `{ slideCount }` PPTX, `{ cellCount, language }` notebook; the email,
+  calendar and archive renderers emit it with a `null` detail),
   `lr-text-select`, `lr-highlight-activate`, `lr-search-change`, `lr-page-change`/`lr-zoom-change`
   (PDF), `lr-page-viewer-state-change` (PDF/PPTX), `lr-slide-change` (PPTX), `lr-location-change`
   (EPUB), and `lr-viewer-diagnostic`.

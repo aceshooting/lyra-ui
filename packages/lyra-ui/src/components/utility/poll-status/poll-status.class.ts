@@ -100,7 +100,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
 
   /** Milliseconds until the next scheduled action, as of whenever this was last set -- setting it
    *  (re)starts the countdown from "now." Unset (the default) shows no countdown. */
-  @property({ converter: blankNumberConverter(undefined), attribute: 'next-in-ms' }) nextInMs?: number;
+  @property({ converter: blankNumberConverter(undefined), attribute: 'next-in-ms' }) nextInMs?: number | undefined;
 
   /** Whether the poll cycle is running at all. While false, the component
    *  clears due/countdown semantics and disables its pause and refresh actions. */

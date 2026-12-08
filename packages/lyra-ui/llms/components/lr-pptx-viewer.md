@@ -120,8 +120,9 @@ wants that deferred too can instead import
 same registration lazily and exports `PPTX_VIEWER_TAG` (`'lr-pptx-viewer'`) as a stable reference to
 the tag it eventually registers.
 
-Before the renderer opens an archive, remote resources are capped at 25 MB and measured ZIP
-expansion at 256 MB. Exceeding either replaces the presentation with the localized
+Before the renderer opens an archive, remote resources are capped at 25 MiB, the archive at 4,000
+ZIP entries, measured ZIP expansion at 256 MiB, and the parsed XML parts at 1,000,000 nodes.
+Exceeding any of them replaces the presentation with the localized
 `documentPreviewResourceTooLarge` message. The optional peer must expose complete recommended
 ZIP limits within Lyra's safety ceilings; missing, malformed, or more-permissive limits make it
 unavailable and the viewer fails closed.

@@ -30,7 +30,9 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 **Properties:**
 
 - `zoom: number = 1` (reflected), `minZoom: number = 0.5`, `maxZoom: number = 4`, and
-  `zoomStep: number = 0.25` — bounded, finite zoom configuration. Lyra anchored overlays opened in
+  `zoomStep: number = 0.25` — bounded, finite zoom configuration. Out-of-range and non-finite `zoom`
+  writes clamp into `[minZoom, maxZoom]` on update, so both the property and reflected attribute
+  read back the active bounded scale. Lyra anchored overlays opened in
   zoomed content (dropdowns, tooltips, popovers, selects) align with their trigger at any zoom, with
   either strategy, and render at UI scale rather than at the content's zoom
 - `src: string = ''` and `alt: string = ''` — optional safe image source. A rejected URL is treated

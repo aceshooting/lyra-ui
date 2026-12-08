@@ -10692,7 +10692,7 @@
             "name": "--lr-attachment-chip-action-hover-bg",
             "deprecated": null,
             "hasDefault": true,
-            "default": "color-mix(in srgb, var(--lr-color-text) 8%, transparent)"
+            "default": "color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)"
           },
           {
             "name": "--lr-attachment-chip-bg",
@@ -22034,13 +22034,13 @@
             "name": "--padding",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--spacing,var(--lr-space-m))"
+            "default": "var(--lr-space-m)"
           },
           {
             "name": "--spacing",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-space-m)"
+            "default": "var(--padding,var(--lr-space-m))"
           }
         ],
         "cssStates": [],
@@ -49974,7 +49974,7 @@
             "name": "--lr-dataset-viewer-max-height",
             "deprecated": null,
             "hasDefault": true,
-            "default": "none"
+            "default": "var(--lr-size-20rem)"
           },
           {
             "name": "--lr-dataset-viewer-radius",
@@ -59122,7 +59122,7 @@
           },
           {
             "name": "lr-load",
-            "type": "CustomEvent< | LyraPdfViewerEventMap['lr-load']['detail'] | LyraPptxViewerEventMap['lr-load']['detail'] | LyraNotebookViewerEventMap['lr-load']['detail'] >",
+            "type": "CustomEvent< | LyraPdfViewerEventMap['lr-load']['detail'] | LyraPptxViewerEventMap['lr-load']['detail'] | LyraNotebookViewerEventMap['lr-load']['detail'] | null >",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -64297,6 +64297,16 @@
       "surface": {
         "attributes": [
           {
+            "name": "appearance",
+            "property": "appearance",
+            "type": "LyraAppearance",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "outlined"
+          },
+          {
             "name": "aria-label",
             "property": "accessibleLabel",
             "type": "string | null",
@@ -64427,6 +64437,16 @@
             "default": ""
           },
           {
+            "name": "label-display",
+            "property": "labelDisplay",
+            "type": "LyraLabelDisplay",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
             "name": "label-placement",
             "property": "labelPlacement",
             "type": "LyraLabelPlacement",
@@ -64475,6 +64495,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "pill",
+            "property": "pill",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "placeholder",
@@ -64567,6 +64597,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "appearance",
+            "attribute": "appearance",
+            "type": "LyraAppearance",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "outlined"
           },
           {
             "name": "autocapitalize",
@@ -64708,6 +64748,16 @@
             "default": ""
           },
           {
+            "name": "labelDisplay",
+            "attribute": "label-display",
+            "type": "LyraLabelDisplay",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
             "name": "labelPlacement",
             "attribute": "label-placement",
             "type": "LyraLabelPlacement",
@@ -64765,6 +64815,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "pill",
+            "attribute": "pill",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "placeholder",
@@ -65144,6 +65204,10 @@
           }
         ],
         "cssStates": [
+          {
+            "name": "blank",
+            "deprecated": null
+          },
           {
             "name": "invalid",
             "deprecated": null
@@ -92202,17 +92266,20 @@
           {
             "name": "--lr-kbd-key-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
           },
           {
             "name": "--lr-kbd-key-border-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
           },
           {
             "name": "--lr-kbd-key-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
           }
         ],
         "cssStates": [],
@@ -98979,7 +99046,7 @@
             "name": "--lr-lite-chart-selected-outline-width",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-size-2px)"
+            "default": "var(--lr-border-width-medium)"
           },
           {
             "name": "--lr-lite-chart-zoom-selection-border-color",
@@ -112575,12 +112642,14 @@
           {
             "name": "--lr-model-settings-panel-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
           },
           {
             "name": "--lr-model-settings-panel-border-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
           },
           {
             "name": "--lr-model-settings-panel-max-inline-size",
@@ -112591,12 +112660,14 @@
           {
             "name": "--lr-model-settings-panel-padding",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-space-l)"
           },
           {
             "name": "--lr-model-settings-panel-radius",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
           }
         ],
         "cssStates": [],
@@ -134836,7 +134907,7 @@
             "name": "--lr-prompt-input-control-width",
             "deprecated": null,
             "hasDefault": true,
-            "default": "--lr-size-12rem"
+            "default": "var(--lr-size-12rem)"
           }
         ],
         "cssStates": [],
@@ -135269,22 +135340,26 @@
           {
             "name": "--lr-prompt-queue-bg",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
           },
           {
             "name": "--lr-prompt-queue-border-color",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
           },
           {
             "name": "--lr-prompt-queue-padding",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-prompt-queue-radius",
             "deprecated": null,
-            "hasDefault": false
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
           }
         ],
         "cssStates": [],
@@ -141698,7 +141773,7 @@
           },
           {
             "name": "lr-run-activate",
-            "type": "CustomEvent<{ runId: string; run: LyraRagEvaluationRun }>",
+            "type": "CustomEvent<LyraEventDetailSnapshot<{ runId: string; run: LyraRagEvaluationRun }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -147367,7 +147442,7 @@
         "events": [
           {
             "name": "lr-chunk-select",
-            "type": "CustomEvent<LyraEventDetailSnapshot<{ setId: string; chunk: RetrievalChunk; chunkId?: string; sourceId?: string }>>",
+            "type": "CustomEvent<LyraEventDetailSnapshot<{ setId: string; chunk: RetrievalChunk; chunkId: string; sourceId: string }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           }
@@ -148714,6 +148789,10 @@
           },
           {
             "name": "evidence-toggle-icon",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
             "deprecated": null
           },
           {
@@ -182299,7 +182378,7 @@
         "events": [
           {
             "name": "lr-change",
-            "type": "CustomEvent<Readonly<{ value: readonly string[]; previousValue?: readonly string[]; option?: LyraToggle }>>",
+            "type": "CustomEvent<Readonly<{ value: readonly string[]; previousValue: readonly string[]; option: LyraToggle }>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
           },
@@ -253402,7 +253481,7 @@
             "member": "--padding",
             "upstreamHasDefault": false,
             "targetHasDefault": true,
-            "target": "var(--spacing,var(--lr-space-m))"
+            "target": "var(--lr-space-m)"
           }
         ],
         "deprecationEquivalences": []
@@ -259618,7 +259697,7 @@
             "upstreamHasDefault": true,
             "upstream": "var(--wa-space-l)",
             "targetHasDefault": true,
-            "target": "var(--lr-space-m)"
+            "target": "var(--padding,var(--lr-space-m))"
           }
         ],
         "deprecationEquivalences": []

@@ -104,6 +104,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Atjaunot',
   calendarWeekLabel: '{number}. nedēļa, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Navigācija',
   attachmentUntitledFile: 'Nenosaukts fails',
   chartTrendIncreasing: 'augoša',
   chartTrendDecreasing: 'dilstoša',

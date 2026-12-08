@@ -26,7 +26,7 @@ Fetches a vCard document and renders one accessible card per contact. The docume
 but never rendered — the card's heading uses `FN` (falling back to a localized "unnamed contact"
 label when `FN` is absent).
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the contacts. The viewer applies `max-contacts` and a 2 MiB ceiling on rendered contact text. Search and text-quote anchors cover every accepted contact.
 
 **Properties:** `src: string = ''`, `name: string = ''`,

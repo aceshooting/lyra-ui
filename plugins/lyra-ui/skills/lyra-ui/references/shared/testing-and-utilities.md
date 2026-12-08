@@ -518,17 +518,18 @@ readonly LyraAnchorKind[]; scrollToAnchor(target: LyraAnchor | string): Promise<
   work.
 - **`positioner` → `place(anchor, popup, opts?): () => void`, `trackRect(target, onUpdate(rect)): () =>
 void`, and `virtualAnchorFromRect()`** — thin wrapper over `@floating-ui/dom`'s
-  `computePosition` + `autoUpdate`. Forces `strategy: 'fixed'` (matching the
-  popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll), middleware
+  `computePosition` + `autoUpdate`. Defaults to `strategy: 'fixed'` (matching the
+  popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll) and honors an
+  explicit `strategy: 'absolute'` for a popup that scrolls with a positioned ancestor, middleware
   `offset(opts.offset ?? 4)`, `flip()`, `shift({ padding: 8 })`, default `placement: 'bottom-start'`.
   Returns a cleanup function that stops observation and queued updates — call it in `disconnectedCallback()`.
-  For `place()`, element-resize notifications coalesce into the next animation frame; initial
-  computation, scrolling and layout-shift updates begin immediately. Cleanup cancels a pending
-  resize frame.
+  For `place()`, element-resize notifications and ancestor or visual-viewport scrolling coalesce
+  into the next animation frame; initial computation, viewport resizes and layout-shift updates
+  begin immediately. Cleanup cancels a pending scroll or resize frame.
   `trackRect()` reports the target's initial viewport rect exactly once before returning, follows
   later layout/viewport changes, and returns the same cleanup shape.
-  `virtualAnchorFromRect()` adapts a live rectangle provider to the exported `VirtualAnchor`
-  contract; `PlaceOptions` and its closed-set placement/sizing types are exported for typed wrappers.
+  `virtualAnchorFromRect()` snapshots static `{ x, y, width?, height? }` values into a fixed rectangle
+  behind the exported `VirtualAnchor` contract (build a new anchor when the point moves); `PlaceOptions` and its closed-set placement/sizing types are exported for typed wrappers.
   The structural result is `PlacementResult { placement: Placement; arrow?: { x?: number;
 y?: number } }`, where `arrow`
   contains its resolved coordinates when supplied. `VirtualAnchor` exposes
@@ -632,12 +633,17 @@ formStateRestoreCallback(state: FormSubmissionValue, reason:
   `FormAssociatedSubclassInterface<TValue> { protected captureLiveValueCheckpoint(): { readonly
 value: TValue; readonly dirty: boolean }; protected restoreLiveValueCheckpoint(checkpoint: {
 readonly value: TValue; readonly dirty: boolean }): void; protected commitFormValue(value: TValue):
-void; protected isMissingValue(): boolean }`.
-  `CheckedFormAssociated(Base)` is the checkbox-, switch- and radio-shaped variant of that mixin: the
-  string `value` (default `'on'`) is submitted only while `checked`, `checked` has native
-  dirty/default semantics, reset and state restore round-trip it, and `required` means "must be
-  checked". It adds `CheckedFormAssociatedInterface { checked: boolean; get defaultChecked():
-boolean; set defaultChecked(next: boolean) }`.
+void; protected isMissingValue(): boolean; protected get hasInteracted(): boolean; protected
+setInteracted(next: boolean): void; protected interactionChanged(): void; protected
+publishCustomStates(): void }`. `hasInteracted` gates the `user-*` states, `setInteracted()`
+  records or clears it, `interactionChanged()` is the hook a subclass that renders from the flag
+  overrides, and an override of `publishCustomStates()` calls `super`.
+  This utility does not export the checkbox-, switch- and radio-shaped variant Lyra's own toggles
+  use: there the string `value` (default `'on'`) is submitted only while `checked`, `checked` has
+  native dirty/default semantics, reset and state restore round-trip it, and `required` means
+  "must be checked". Its type, `CheckedFormAssociatedInterface { checked: boolean; get
+defaultChecked(): boolean; set defaultChecked(next: boolean) }`, is exported from the package
+  root for typing those controls.
 - **`group-by-recency` → `groupByRecency(items, options?)`** — buckets dated items into
   Today / Yesterday / Previous 7 Days / Older, on **local calendar-day boundaries** ("yesterday" is
   the previous calendar date, not 24–48 hours ago). Plain data in, plain data out — no DOM.

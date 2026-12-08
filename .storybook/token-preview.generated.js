@@ -794,7 +794,8 @@ export const LYRA_TOKEN_PREVIEW_GROUPS = Object.freeze([
         "scope": "shared",
         "values": {
           "light": "var(--lr-theme-color-surface-overlay, #ffffff)",
-          "dark": "var(--lr-theme-color-surface-overlay, #171717)"
+          "dark": "var(--lr-theme-color-surface-overlay, #171717)",
+          "forcedColors": "Canvas"
         }
       },
       {

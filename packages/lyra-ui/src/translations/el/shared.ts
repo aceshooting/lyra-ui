@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Επαναφορά',
   calendarWeekLabel: 'Εβδομάδα {number}, {range}',
   fileTypeAudio: 'Ήχος',
+  navigation: 'Πλοήγηση',
   attachmentUntitledFile: 'Αρχείο χωρίς τίτλο',
   chartTrendIncreasing: 'αυξητική',
   chartTrendDecreasing: 'φθίνουσα',

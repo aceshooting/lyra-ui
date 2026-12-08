@@ -104,5 +104,5 @@ through to the generic download fallback described above. That entry also export
 `ARCHIVE_VIEWER_TAG` (`'lr-archive-viewer'`) as a stable reference to the tag it eventually
 registers.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the entry listing.

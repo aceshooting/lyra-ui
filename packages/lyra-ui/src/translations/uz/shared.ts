@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Tiklash',
   calendarWeekLabel: '{number}-hafta, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Navigatsiya',
   attachmentUntitledFile: 'Nomsiz fayl',
   chartTrendIncreasing: 'oʻsuvchi',
   chartTrendDecreasing: 'pasayuvchi',

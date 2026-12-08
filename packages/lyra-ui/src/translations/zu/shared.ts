@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Buyisela',
   calendarWeekLabel: 'Iviki {number}, {range}',
   fileTypeAudio: 'Umsindo',
+  navigation: 'Ukuzulazula',
   attachmentUntitledFile: 'Ifayela elingenasihloko',
   chartTrendIncreasing: 'iyakhula',
   chartTrendDecreasing: 'iyehla',

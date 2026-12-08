@@ -23,7 +23,11 @@ component. Pure projection + event conduit: no fetching, no graph/viewer imports
 
 Malformed type rows are ignored during lookup, preserving valid later matching records and the
 existing immutable collection ownership.
-When relationship rows are reordered, focus follows the same surviving relationship path.
+When relationship rows are reordered, focus follows the same surviving relationship path. The
+default entry registers `lr-entity-chip`, `lr-path-strip`, `lr-community-card`,
+`lr-chunk-inspector`, and `lr-empty` lazily on first render of the section or empty state that uses
+them; `updateComplete` waits for that registration and each child's first render. For
+server-rendered child markup, import those child entries before rendering.
 
 **Properties:**
 

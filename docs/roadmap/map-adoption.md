@@ -1,12 +1,11 @@
-# Map adoption (`lr-map`, `@aceshooting/lyra-map` 1.3.1)
+# Map adoption (`lr-map`, `@aceshooting/lyra-map` 2.x)
 
-Status (2026-10-25): the camera, overlays, composition, ordering, controls, labels and lazy
-construction APIs and their migration documentation shipped in
-[lyra-ui 30.0.0](https://github.com/aceshooting/lyra-ui/releases/tag/lyra-ui%4030.0.0) with
-lyra-map 1.3.0. The published source is `578919f6a61a31612a0382c02cbae84202466837`.
-Installed-package font and label rendering, selected application prototypes, visual review and
-the release's request acceptance are complete within the archived scope. Versioned release
-qualification and publication are complete; complete application migration remains separate.
+Status: `@aceshooting/lyra-map` 2.1.x ships the modular MapLibre GL JS 6.20 renderer,
+`@aceshooting/lyra-map/scene` custom 3D layer support, and `@aceshooting/lyra-map/testing`, in
+addition to the camera, overlays, composition, ordering, controls, labels and lazy construction
+APIs from 1.x. Installed-package font and label rendering, selected application prototypes, visual
+review and release request acceptance are complete within the archived scope; complete consumer
+application migration and non-Vite bundler worker guides remain open.
 
 The completed camera, overlay, raw-engine, documentation and release-gate checklists (30.0.0 to
 30.2.0) are [archived](../archive/roadmap/map-adoption.md). Caller responsibilities remain
@@ -24,6 +23,8 @@ timers and engine CSS overrides):
 - [ ] World site application.
 - [ ] Regional site application (a separate fork of the main site's map package; re-sync first).
 - [ ] Applications already on `lr-map` drop the workarounds listed in the archived checklists.
+- [ ] Publish concise non-Vite bundler worker setup guides (webpack, esbuild, Rspack) alongside
+  the Vite plugin guide.
 
 ## Exit
 

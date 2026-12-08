@@ -110,6 +110,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Obnoviť',
   calendarWeekLabel: 'Týždeň {number}, {range}',
   fileTypeAudio: 'Zvuk',
+  navigation: 'Navigácia',
   attachmentUntitledFile: 'Súbor bez názvu',
   chartTrendIncreasing: 'rastúci',
   chartTrendDecreasing: 'klesajúci',

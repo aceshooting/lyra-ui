@@ -2,6 +2,15 @@ import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
 
+const svgRegionHighlights = regionHighlightStyles('svg-viewer', {
+  action: css`
+    box-sizing: border-box;
+    padding: var(--lr-space-2xs) var(--lr-space-xs);
+    overflow-wrap: anywhere;
+    text-align: start;
+  `,
+});
+
 export const styles = css`
   :host {
     display: block;
@@ -41,13 +50,6 @@ export const styles = css`
   [part="error"] {
     color: var(--lr-color-danger);
   }
-  ${regionHighlightStyles('svg-viewer', {
-    action: css`
-      box-sizing: border-box;
-      padding: var(--lr-space-2xs) var(--lr-space-xs);
-      overflow-wrap: anywhere;
-      text-align: start;
-    `,
-  })}
+  ${svgRegionHighlights}
   ${viewerFillStyles('[part="body"]')}
 `;

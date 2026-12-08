@@ -71,7 +71,7 @@ export function isDetachedArrayBuffer(buffer: ArrayBuffer): boolean {
   return Boolean(arrayBufferDetachedGetter.call(buffer));
 }
 
-export function isFixedArrayBuffer(value: unknown): value is ArrayBuffer {
+function isFixedArrayBuffer(value: unknown): value is ArrayBuffer {
   return isArrayBuffer(value) && !isResizableArrayBuffer(value) && !isDetachedArrayBuffer(value);
 }
 

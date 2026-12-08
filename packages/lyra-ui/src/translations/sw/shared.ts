@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Rejesha',
   calendarWeekLabel: 'Wiki ya {number}, {range}',
   fileTypeAudio: 'Sauti',
+  navigation: 'Urambazaji',
   attachmentUntitledFile: 'Faili lisilo na jina',
   chartTrendIncreasing: 'inaongezeka',
   chartTrendDecreasing: 'inapungua',

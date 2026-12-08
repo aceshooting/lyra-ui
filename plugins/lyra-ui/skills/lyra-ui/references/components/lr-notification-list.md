@@ -18,7 +18,9 @@
 
 Displays a persistent inbox with readable unread markers, actor and excerpt text, localized
 relative timestamps, and individual and bulk read actions. Rows follow caller order. The first
-occurrence of each nonblank ID wins.
+occurrence of each nonblank ID wins. Its entry point registers `lr-badge`, `lr-button`, and
+`lr-relative-time` lazily once items render (import those entries alongside `lr-notification-list`
+when server-rendering populated lists).
 
 - `items: readonly NotificationListItem[] = []` (property only) holds a snapshot of
   `NotificationListItem { readonly id: string; readonly title: string; readonly actor?: string;

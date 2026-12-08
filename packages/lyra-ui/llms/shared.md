@@ -3645,7 +3645,7 @@ and its dependencies on the same public UI package resolution in development and
 Shared workspace build roots can use the owning application's resolver described in
 [One runtime per document](./shared/imports-and-registration.md#one-runtime-per-document).
 
-**Which locale a component ends up using.** Four sources, first answer wins:
+**Which locale a component ends up using.** Four sources, then English; first answer wins:
 
 1. **The component's own `locale`, then its own `lang`.**
 2. **The nearest ancestor declaring `locale` or `lang`** (crossing shadow boundaries), except that
@@ -4029,8 +4029,8 @@ and no component forces its own. Pair an RTL locale with `dir="rtl"` — ask
 applying it is `document.documentElement.dir = event.detail.direction`. Layout mirrors through CSS
 logical properties. Where physical math is unavoidable — drag ratios, arrow-key direction, anchored
 placement — components share one internal direction helper: `isRtl(el)` (used by `lr-multi-split`,
-`lr-time-range`, `lr-dock-panel`), plus `rtlAwareSide(side, el)` and `rtlAwarePlacement(placement,
-el)`, which swap the `left`/`right` component of a value under RTL and pass it through unchanged
+`lr-time-range`, `lr-dock-panel`), plus `rtlAwarePlacement(placement, el)`, which swaps the
+`left`/`right` component of a placement under RTL and passes it through unchanged
 under LTR (`lr-menu` resolves its `placement` this way). These are implementation detail, not a
 published subpath — resolve direction in your own code with `getComputedStyle(el).direction`, which
 is the same answer through the same inheritance. Test both directions for anything with horizontal
@@ -4417,7 +4417,8 @@ browser-bundle argument for excluding them does not apply to a server render. Us
 **Link the token layer in `<head>`.** Declarative shadow roots do not carry the
 shared `--lr-*` layer (one server-rendered `lr-button` is about 34 KB smaller). `theme.css` carries
 it, so for a correct first paint before hydration link `theme.css` after the no-flash bootstrap (a
-page that does not use `theme.css` links `styles/tokens-root.css`, the layer alone, instead):
+page that does not use `theme.css` links `dist/styles/tokens-root.css`, exported as
+`@aceshooting/lyra-ui/tokens-root.css`, the layer alone, instead):
 
 ```html
 <link rel="stylesheet" href="/node_modules/@aceshooting/lyra-ui/dist/theme.css" />
@@ -5098,17 +5099,18 @@ readonly LyraAnchorKind[]; scrollToAnchor(target: LyraAnchor | string): Promise<
   work.
 - **`positioner` → `place(anchor, popup, opts?): () => void`, `trackRect(target, onUpdate(rect)): () =>
 void`, and `virtualAnchorFromRect()`** — thin wrapper over `@floating-ui/dom`'s
-  `computePosition` + `autoUpdate`. Forces `strategy: 'fixed'` (matching the
-  popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll), middleware
+  `computePosition` + `autoUpdate`. Defaults to `strategy: 'fixed'` (matching the
+  popup's own `position: fixed` CSS — otherwise it lands offset by the page scroll) and honors an
+  explicit `strategy: 'absolute'` for a popup that scrolls with a positioned ancestor, middleware
   `offset(opts.offset ?? 4)`, `flip()`, `shift({ padding: 8 })`, default `placement: 'bottom-start'`.
   Returns a cleanup function that stops observation and queued updates — call it in `disconnectedCallback()`.
-  For `place()`, element-resize notifications coalesce into the next animation frame; initial
-  computation, scrolling and layout-shift updates begin immediately. Cleanup cancels a pending
-  resize frame.
+  For `place()`, element-resize notifications and ancestor or visual-viewport scrolling coalesce
+  into the next animation frame; initial computation, viewport resizes and layout-shift updates
+  begin immediately. Cleanup cancels a pending scroll or resize frame.
   `trackRect()` reports the target's initial viewport rect exactly once before returning, follows
   later layout/viewport changes, and returns the same cleanup shape.
-  `virtualAnchorFromRect()` adapts a live rectangle provider to the exported `VirtualAnchor`
-  contract; `PlaceOptions` and its closed-set placement/sizing types are exported for typed wrappers.
+  `virtualAnchorFromRect()` snapshots static `{ x, y, width?, height? }` values into a fixed rectangle
+  behind the exported `VirtualAnchor` contract (build a new anchor when the point moves); `PlaceOptions` and its closed-set placement/sizing types are exported for typed wrappers.
   The structural result is `PlacementResult { placement: Placement; arrow?: { x?: number;
 y?: number } }`, where `arrow`
   contains its resolved coordinates when supplied. `VirtualAnchor` exposes
@@ -5212,12 +5214,17 @@ formStateRestoreCallback(state: FormSubmissionValue, reason:
   `FormAssociatedSubclassInterface<TValue> { protected captureLiveValueCheckpoint(): { readonly
 value: TValue; readonly dirty: boolean }; protected restoreLiveValueCheckpoint(checkpoint: {
 readonly value: TValue; readonly dirty: boolean }): void; protected commitFormValue(value: TValue):
-void; protected isMissingValue(): boolean }`.
-  `CheckedFormAssociated(Base)` is the checkbox-, switch- and radio-shaped variant of that mixin: the
-  string `value` (default `'on'`) is submitted only while `checked`, `checked` has native
-  dirty/default semantics, reset and state restore round-trip it, and `required` means "must be
-  checked". It adds `CheckedFormAssociatedInterface { checked: boolean; get defaultChecked():
-boolean; set defaultChecked(next: boolean) }`.
+void; protected isMissingValue(): boolean; protected get hasInteracted(): boolean; protected
+setInteracted(next: boolean): void; protected interactionChanged(): void; protected
+publishCustomStates(): void }`. `hasInteracted` gates the `user-*` states, `setInteracted()`
+  records or clears it, `interactionChanged()` is the hook a subclass that renders from the flag
+  overrides, and an override of `publishCustomStates()` calls `super`.
+  This utility does not export the checkbox-, switch- and radio-shaped variant Lyra's own toggles
+  use: there the string `value` (default `'on'`) is submitted only while `checked`, `checked` has
+  native dirty/default semantics, reset and state restore round-trip it, and `required` means
+  "must be checked". Its type, `CheckedFormAssociatedInterface { checked: boolean; get
+defaultChecked(): boolean; set defaultChecked(next: boolean) }`, is exported from the package
+  root for typing those controls.
 - **`group-by-recency` → `groupByRecency(items, options?)`** — buckets dated items into
   Today / Yesterday / Previous 7 Days / Older, on **local calendar-day boundaries** ("yesterday" is
   the previous calendar date, not 24–48 hours ago). Plain data in, plain data out — no DOM.

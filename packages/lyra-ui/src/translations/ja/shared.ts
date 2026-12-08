@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   restore: '元に戻す',
   calendarWeekLabel: '第{number}週、{range}',
   fileTypeAudio: '音声',
+  navigation: 'ナビゲーション',
   attachmentUntitledFile: '無題のファイル',
   chartTrendIncreasing: '上昇',
   chartTrendDecreasing: '下降',

@@ -11,29 +11,30 @@ The [implementation and qualification record](document-editing-feasibility.md) r
 browser behavior, the bounded admission policy, asset measurements, and remaining qualification.
 Passing browser checks establish only the specific behaviors and corpus cases they exercise.
 
-[lyra-docs 0.6.4](https://github.com/aceshooting/lyra-ui/releases/tag/lyra-docs%400.6.4), published on 2026-10-25,
-adds image-navigation maintenance recorded in the [qualification record](document-editing-feasibility.md);
-it does not complete any broader editor phase or change the experimental status.
+Recent 0.7.x–0.9.x releases added bounded URL loading (`openUrl`/`fetchDocxBytes`), `exportBytes()`,
+agent fragment reads (`readFragment()`) and atomic edit batches (`applyEdits()` with formatting
+and `move-blocks`), `selectionBlock()`, `lr-paint`/`data-lr-block-index` CSS Highlight annotations,
+responsive `toolbar-placement="layout"` / `file-actions`, and the 80-locale `docx-editor`
+translation family; full `1.0.0` qualification remains in progress.
 
-## Current state (lyra-docs 0.6.4)
+## Current state (lyra-docs 0.9.x)
 
-Historical 0.6.3 evidence: `packages/lyra-docs` (published as `@aceshooting/lyra-docs@0.6.3`): 56 colocated Node
-test files in `src/docx/`, per-area three-engine browser scripts in `scripts/*-browser.mjs`
-(`browser-test.mjs`, formatting, tables, images, review, commands, inspection, layout), synthetic
-fixtures in `test/corpus.ts`, a Storybook story in `test/editor.stories.js`, and the package README.
-Passing checks qualify only the cases they exercise.
+`packages/lyra-docs` wraps the pinned `@docx-editor.dev/core@2.43.0` engine with colocated Node
+suites, per-area three-engine browser scripts (`scripts/*-browser.mjs`), synthetic fixtures in
+`test/corpus.ts`, Storybook stories, and the package README. Passing checks qualify only the cases
+they exercise.
 
 | Phase | State |
 |---|---|
-| 0 Feasibility | Engine decision done. Corpus, IME and full measurement remain open; the corpus is synthetic |
-| 1 Lifecycle contract | Implemented and tested, except retained-memory qualification |
-| 2 Basic rich text | Implemented and tested for exercised cases; keyboard shortcuts, clipboard, IME and assistive-technology qualification open |
-| 3 DOCX load/edit/save | Local open, save receipts, simple tables and table formatting, narrow image tools done; URL loading, broad image/table fidelity and Word/LibreOffice round trips open |
-| 4 Pagination, fidelity | Mostly not started; engine paginates, page-break action, embedded fonts and cached-value chart painting exist, with no qualification |
-| 5 Agent operations | Partial: outline, document checks, revision-scoped queries; no edit batches or fragment reads |
-| 6 Review | Partial: comments, replies, resolve/delete, tracking mode, bounded accept/reject; not qualified for Word interoperability |
-| 7 Collaboration | Not implemented |
-| 8 Export, final qualification | Not implemented |
+| 0 Feasibility | Engine decision done. Real-world DOCX corpus, IME and memory qualification remain open; current corpus is synthetic |
+| 1 Lifecycle contract | Implemented and tested, except retained-memory qualification across open/save/destroy cycles |
+| 2 Basic rich text | Implemented and tested for exercised cases; broader keyboard shortcuts, clipboard, IME and assistive-technology qualification open |
+| 3 DOCX load/edit/save | Local open, bounded `openUrl`/`fetchDocxBytes`, `exportBytes()`, save receipts, simple tables/table formatting, narrow image tools and Word cached-value charts done; broad image/table fidelity, native gesture policy alignment and Word/LibreOffice round trips open |
+| 4 Pagination, fidelity | Engine paginates and supports page-break, embedded fonts and cached-value charts; page-setup API (size/margins/orientation), headers/footers and qualification open |
+| 5 Agent operations | Outline, document checks, revision-scoped queries, `readFragment()`, `selectionBlock()`, `lr-paint` annotations and atomic `applyEdits()` (formatting + `move-blocks`) shipped; prose insert/replace edit steps and agent workflow benchmarks open |
+| 6 Review | Comments, replies, resolve/delete, tracking mode and bounded accept/reject shipped; accepted/original/markup view toggles and Word interoperability qualification open |
+| 7 Collaboration | Post-1.0 (not implemented) |
+| 8 Export, final qualification | Post-1.0 for server PDF/HTML/Markdown export; `1.0.0` release focuses on qualified single-user + agent DOCX editing |
 
 ## Objective and boundaries
 
@@ -106,8 +107,6 @@ interactive increment. Later phases do not postpone those requirements.
 
 ### 0. Feasibility and engine decision
 
-- [x] Compare a public optional engine behind native Lyra controls, a cohesive reusable engine
-  subset, and an independently maintained editor. Record ownership, licenses and maintenance cost.
 - [ ] (Partial: browser-tested; IME and assistive technology unqualified.) Qualify mounting, selection, caret, native IME/composition and toolbar focus in a Lit
   composition. The implemented light-DOM surface passes browser checks for typing, selection,
   toolbar focus and formatting. Shadow-DOM mounts are explicitly refused; this does not qualify
@@ -128,19 +127,9 @@ Stop or narrow the proposal if supported integration or preservation cannot be d
 
 ### 1. Shared document and lifecycle contract
 
-- [x] Define loading, readiness, dirty state, revisions, selection, command availability, normalized
-  error codes, fixed per-session read-only behavior and explicit save/acknowledgement. Keep engine
-  types private.
-- [x] Keep the engine mount stable during Lit, theme and locale updates. Specify terminal disconnect,
-  reconnect, and dirty-document replacement behavior; undo history and selection do not survive
-  destruction.
-- [x] Bound DOCX archive admission, support cancellation and stale-result guards, release mount
-  ownership and observers, and support independent editor instances.
 - [ ] (Not implemented as a measurement.) Qualify release of all retained resources and memory across repeated open/save/destroy cycles.
   No dedicated engine worker or font assets are configured, and retained-memory results remain
   inconclusive.
-- [x] Use existing Lyra controls and event conventions. The selected public surface is the
-  `<lr-docx-editor>` component plus the `@aceshooting/lyra-docs/docx` session entry.
 
 Exit: lifecycle and public API tests pass, with no engine import or initialization for non-users.
 
@@ -168,10 +157,6 @@ the phase remains open for broader inputs, interoperability and user qualificati
   unavailable values, stale match refusal, result/context bounds, and that typing does not trigger
   catalog reads or searches. Color reads as `null`; see the
   [formatting-values note](../../packages/lyra-docs/README.md#custom-element).
-- [x] Provide undo/redo and localized status messages; add Alt+F10 toolbar entry with arrow,
-  Home/End and Escape navigation.
-- [x] Compose the initial five-command toolbar from Lyra controls, retaining selection for toolbar
-  actions and exposing command availability and active formatting state.
 - [ ] (Partial: Alt+F10, Ctrl/Command+K and Ctrl/Command+F exist; clipboard handling is the engine's native behavior and unqualified.) Add editing shortcuts beyond toolbar access and clipboard handling; qualify the implemented
   find/replace controls, localized feedback across input methods, and authored document styling
   independently from the surrounding Lyra look.
@@ -183,15 +168,7 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
 
 ### 3. DOCX loading, editing and saving
 
-- [x] Open blank documents, caller-provided bytes and local files; report normalized refusals. The
-  component does not fetch URLs.
 - [ ] (Not implemented; the component does not fetch URLs.) Evaluate optional bounded URL loading with the same external-resource and cancellation rules.
-- [x] Qualify bounded simple-table actions through the Lyra API and toolbar: insert a rectangular
-  table and insert/delete rows and columns or delete the table, including history and save/reopen.
-  These controls require a collapsed body caret and operate only on simple rectangular, unnested
-  tables; API/toolbar growth is limited to 20 rows, 20 columns and 400 cells. Stale selection or
-  revision intent is refused. These guards do not constrain or veto native engine insertion/resize
-  gestures, so their policy remains a production gate.
 - [ ] (Partial: styles, links, lists, narrow image tools and table formatting such as header row, shading, borders and width are implemented and tested; bookmarks, broad images and broad tables are not.) Support and qualify common paragraph/run styles, hyperlinks/bookmarks, numbered lists, and
   embedded images for rendering and editing, along with broader table behavior. Paragraph style,
   alignment/list, font, color and link actions plus bounded find/replace-one have focused browser
@@ -206,8 +183,6 @@ DOCX work; do not create a second rich-text engine solely to discard it in the n
 - [ ] (Partial: `inspectDocument()` reports counts per capability with preserve/render/edit marked unverified; no matrix.) Establish a preservation/rendering/editing capability matrix for relationships, media,
   extensions and unknown OOXML parts. Selected opaque parts survive the current synthetic edit,
   save and reopen fixture; this does not prove general part preservation or usability.
-- [x] Save on demand, expose dirty/revision/change events and require a host persistence receipt
-  acknowledgement. No document bytes are emitted per keystroke.
 - [ ] (Not implemented; save/reopen is tested in-engine only.) Verify representative save/reopen and external application round trips through Word and
   LibreOffice.
 

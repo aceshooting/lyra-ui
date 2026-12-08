@@ -110,6 +110,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Przywróć',
   calendarWeekLabel: 'Tydzień {number}, {range}',
   fileTypeAudio: 'Dźwięk',
+  navigation: 'Nawigacja',
   attachmentUntitledFile: 'Plik bez tytułu',
   chartTrendIncreasing: 'rosnący',
   chartTrendDecreasing: 'malejący',

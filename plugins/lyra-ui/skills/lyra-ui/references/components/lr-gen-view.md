@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 9 parts, 6 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 9 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -17,5 +17,3 @@
 ## `lr-gen-view`
 
 Companion element from `@aceshooting/lyra-gen`: renders a generated, catalog-validated view and reports validation, loading and action failures through `lr-gen-error`. The package root registers nothing; import `@aceshooting/lyra-gen/gen-view.js`. Its attributes, events, parts and custom properties are in `packages/lyra-gen/custom-elements.json` and the generated per-tag page.
-
-In `lr-tool-param-form`, JSON Schema numeric editors use the effective locale for digit and decimal entry and apply finite `minimum` and `maximum` to the edited field. Integer bounds are rounded inward to the nearest admissible integer.

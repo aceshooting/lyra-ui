@@ -24,7 +24,6 @@ earlier baselines and the 30.1.0 and 30.2.0 qualification records are
   misses and partials.
 - [ ] Remove code that is provably unreachable instead of testing around it; document any genuine
   exclusion.
-- [x] Raise the stored raw line and statement coverage floors to 99.75%; keep them unchanged.
 
 ### Speed (target: CI wall-clock under 15 minutes)
 

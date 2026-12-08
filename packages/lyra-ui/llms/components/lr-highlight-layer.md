@@ -29,7 +29,8 @@ same units relative to the rendered page.
 
 **Properties:** `items: HighlightLayerItem[] = []` (attribute: false), with IDs trimmed and required
 to be nonempty and the first item retained when IDs repeat; at most the first 10,000 items and, per
-item, the first 1,000 `rects` positions are read; `activeHighlightId: string | null = null`
+item, the first 1,000 `rects` positions are read, all within the shared 50,000-value deep snapshot
+budget of one assignment; `activeHighlightId: string | null = null`
 (attribute `active-highlight-id`), and `withoutInteraction: boolean = false` (attribute
 `without-interaction`, reflected) — turns off click/keyboard activation. A rectangle is eligible
 only when `x`/`y`/`width`/`height` are finite numbers and both dimensions are nonnegative; an item
@@ -49,8 +50,10 @@ rectangle; carries `data-tone`/`data-active`/`data-flash` state attributes), and
 (transparent activation geometry with a minimum pointer/focus area independent of the visual
 rectangle). When more than one logical highlight would create overlapping minimum hit areas, the
 individual targets are replaced by `highlight-actions` (a non-overlapping action list, at most half
-the box tall and scrolling) containing one `highlight-action` button per rendered highlight;
-highlights whose hit areas do not overlap keep their in-place targets. Keyboard focus and the roving
+the box tall and scrolling) containing one `highlight-action` button per rendered highlight. The
+switch is layer-wide: while no two highlights' hit areas overlap, every highlight keeps its in-place
+target, and once any pair overlaps, every highlight in the layer moves to the action list. The
+action matching `activeHighlightId` carries `aria-current="true"` and a thick outline. Keyboard focus and the roving
 tab stop follow a highlight's `id` when `items` is re-sorted or prepended.
 
 Enter/Space activation ignores Alt/Ctrl/Meta-modified, IME-composing and auto-repeating keys, and

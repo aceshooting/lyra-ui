@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Zongisa',
   calendarWeekLabel: 'Pɔsɔ ya {number}, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Nzela ya kotambola',
   attachmentUntitledFile: 'Fichier ezangi titre',
   chartTrendIncreasing: 'Emati',
   chartTrendDecreasing: 'Ekiti',

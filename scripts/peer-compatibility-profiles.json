@@ -23,7 +23,7 @@
     "dompurify": "3.5.1",
     "katex": "0.19.1",
     "mammoth": "1.13.1",
-    "marked": "18.4.0",
+    "marked": "18.4.1",
     "pdfjs-dist": "6.5.438"
   },
   "toolchain": {
@@ -33,7 +33,7 @@
     "react": "19.3.1",
     "svelte": "5.60.2",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.2",
     "vue": "3.5.47"
   },
   "packageManagers": {

@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'بېرته راګرځول',
   calendarWeekLabel: '{number}مه اوونۍ، {range}',
   fileTypeAudio: 'غږ',
+  navigation: 'لارموندنه',
   attachmentUntitledFile: 'بې‌سرلیکه دوتنه',
   chartTrendIncreasing: 'مخ پر زیاتېدونکی',
   chartTrendDecreasing: 'مخ پر کمېدونکی',

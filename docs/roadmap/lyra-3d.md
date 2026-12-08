@@ -13,9 +13,9 @@ measurements exclude worker, native and GPU allocations. Version 1.0.0 was publi
 changes need their own qualification. The optional WebGL views retain their documented built-in
 or text alternatives.
 
-Current [lyra-3d 1.1.0](https://github.com/aceshooting/lyra-ui/releases/tag/lyra-3d%401.1.0) was published on 2026-10-25.
-Its maintenance measurements and the completed 1.0.0 delivery phases are
-[archived](../archive/roadmap/lyra-3d.md).
+Curved edges, DAG layouts, custom node bodies, optional glow, map placement and initial
+`@aceshooting/lyra-3d/xr` support (`prepareXrPresentation()`) shipped in `lyra-3d` 1.2.x; earlier
+1.0.0–1.1.0 delivery records are [archived](../archive/roadmap/lyra-3d.md).
 
 ## Objective and boundaries
 
@@ -126,9 +126,9 @@ qualification) are complete; their checklists are [archived](../archive/roadmap/
 
 ### Later (lyra-3d 1.x)
 
-- [ ] Curved edges, DAG layouts, a custom node renderer and optional glow.
-- [ ] 100k graph nodes with progressive layout and a performance gate.
-- [ ] Optional WebXR presentation, only on demand and separately qualified.
+- [ ] 100k graph nodes with progressive layout and a real-GPU performance gate.
+- [ ] Expand optional WebXR presentation beyond unlabeled 3D points, only on demand and separately
+  qualified.
 
 ## Risks
 

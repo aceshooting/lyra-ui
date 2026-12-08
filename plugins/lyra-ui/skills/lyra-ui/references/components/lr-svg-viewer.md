@@ -111,10 +111,15 @@ exactly the tokens the rule used before. The tone-specific resting border and ho
 `--lr-svg-viewer-highlight-accent-color`, `--lr-svg-viewer-highlight-success-color`,
 `--lr-svg-viewer-highlight-warning-color`, `--lr-svg-viewer-highlight-danger-color`, and
 `--lr-svg-viewer-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
-neutral).
+brand/success/warning/danger/neutral color tokens). When overlapping hit areas switch to the
+`region-highlight-action` list, those actions use the native control surface and inherited font,
+wrap long labels, and outline the action matching `activeHighlightId` (which carries
+`aria-current="true"`) in `--lr-svg-viewer-active-border-color`.
 
 **Optional peer dependency:** `dompurify`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
-`documentPreviewResourceTooLarge` message instead of the graphic.
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
+`documentPreviewResourceTooLarge` message instead of the graphic. Presentation attributes keep
+only a single local-fragment `url(#id)`; external URLs, CSS comments and image functions such as
+`image-set()` are removed. A `<use>` chain nested more than 256 references deep is refused as too
+large.

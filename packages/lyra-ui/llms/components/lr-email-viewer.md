@@ -52,7 +52,7 @@ unwrapped to ordinary text/children where safe, remote navigation/resource attri
 and an `<a>` itself never remains. Images render only inline base64 GIF, JPEG, PNG, or WebP data;
 same-document SVG fragment references may remain.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the message.
 
 **Properties:** `src: string = ''`, `name: string = ''`, and `maxHeight: string = ''` (attribute
@@ -108,6 +108,15 @@ composed ancestors are exposed to the accessibility tree).
 
 **Themeable custom properties:** `--lr-email-viewer-max-height` (default `none`) — maximum block size
 of `[part="body"]`; also settable via the `max-height` property, which writes this token inline.
+`--lr-email-viewer-action-bg`, `--lr-email-viewer-action-hover-bg` and
+`--lr-email-viewer-action-active-bg` are the resting, hover and pressed backgrounds of the viewer's
+actions (attachment buttons and quote toggles).
+
+**Granular registration:** `lr-email-viewer.js` registers the element and its document-viewer
+renderer. To let `<lr-document-viewer>` open `.eml` files without loading this element eagerly,
+import `@aceshooting/lyra-ui/components/viewers/email-viewer/email-viewer-register.js` once; it
+installs the registration lazily and exports `EMAIL_VIEWER_TAG` (`'lr-email-viewer'`) as a stable
+reference to the tag it eventually registers.
 
 **Optional peer dependencies:** install `postal-mime` and `dompurify` with
 `pnpm add postal-mime dompurify`. The component registers `message/rfc822` and falls back to

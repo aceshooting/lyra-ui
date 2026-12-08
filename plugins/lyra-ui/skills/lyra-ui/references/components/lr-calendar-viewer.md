@@ -93,6 +93,6 @@ size of `[part="body"]`; also settable via the `max-height` property, which writ
 **Optional peer dependency:** install `ical.js` with `pnpm add ical.js`. The component registers
 `text/calendar` and falls back to matching `.ics` filenames in `<lr-document-viewer>`.
 
-Remote resources are capped at 25 MB; exceeding it surfaces the localized
+Remote resources are capped at 25 MiB; exceeding it surfaces the localized
 `documentPreviewResourceTooLarge` message instead of the calendar. The accepted model is further
 bounded by `max-events` and 2 MiB of rendered event text. Search, selection and text-quote anchors cover every accepted event.

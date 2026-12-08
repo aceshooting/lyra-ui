@@ -1,14 +1,14 @@
 # Lyra UI roadmap
 
-This roadmap plans the library and its companion packages from 32.0 onwards. Version targets
+This roadmap plans open work for the library and its companion packages. Version targets
 express delivery order and scope, not dates; conditional work remains subject to its stated demand
 and qualification. What has shipped is recorded in the changelogs
 ([`packages/lyra-ui/CHANGELOG.md`](../packages/lyra-ui/CHANGELOG.md), older majors in
 [`changelog/`](changelog/)), the GitHub releases and the published packages, not on this page.
 
-The `fixed` release group (`lyra-ui`, `lyra-ide`, `lyra-translations`) shares one version. Companions
-version independently: lyra-map 2.x, lyra-3d 1.x, lyra-gen 1.x, lyra-docs 0.x (experimental) and
-lyra-flags 2.x.
+The `fixed` release group (`lyra-ui`, `lyra-ide`, `lyra-translations`, `lyra-cdn`) shares one
+version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 1.x, `lyra-gen` 1.x,
+`lyra-docs` 0.x (experimental) and `lyra-flags` 2.x.
 
 ## Principles
 
@@ -30,117 +30,83 @@ lyra-flags 2.x.
 
 ## Version plan
 
-| Version | Kind | Scope |
+| Target | Kind | Open scope |
 |---|---|---|
-| **32.0.0** | major | Library-wide corrections and consolidation, direct contract corrections, removal of every remaining deprecated API, the consumer-study capabilities and the `lyra-v31` migration profile. Ships with **no deprecated API**. |
-| **32.1.0** | minor (next) | Consumer-application gap fixes (form, overlay, map, chart, table and layout tokens, `prompt()`, chip-group selection, label placement) and `lr-table` stacked headers, row headers and row attributes; upstream parity with Web Awesome 3.15 and Shoelace 2.20.1, a single-script-tag CDN distribution, upstream drift detection, runtime event classes and codemod rewrites; hydrated SSR fixture tests and the hydration fixes they found. |
-| **32.2.0** | minor | Footprint and robustness: per-component gzip audit and core form-control budgets, sanitized combobox option HTML, follow-ups for the new components, per-role accents, a Font Awesome preset, server-rendered test fixtures and the Node toolchain refresh. |
-| **32.3.0** | minor | Onboarding: a curated core-components guide, starter templates, a component picker and a design kit. |
-| **32.x** | minors | Geospatial scenes P2, lyra-3d visuals and scale, on-demand look, additional catalogs; Lyra Gen interoperability hooks. |
-| **33.0.0** | major | Removal of anything deprecated during 32.x once its window has passed; the contract and default corrections held back from 32.x; conditional removal of the lyra-ui document viewers once lyra-docs 1.0.0 has shipped. |
+| **Next major** | major | Library-wide contract, security, lifecycle, accessibility, viewer, internal-runtime and companion hardening (zero deprecated APIs; breaking changes documented in pending changesets). |
+| **Following minors** | minor | Graduating mature experimental primitives; editable `lr-data-grid` and npm-native `.xlsx` reader; high-demand new components (`lr-rich-text-editor`/`lr-markdown-editor`, `lr-kanban`, `lr-scheduler`/`lr-gantt`, interactive `lr-pdf-viewer`, `lr-code-editor` highlighting); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
-### 32.0.0 — corrections, consolidation and removals (major)
+### Open library work (prioritized)
 
-- Corrections across all eleven component families (keyboard and focus, accessible names, live
-  announcements, lifecycles, stale asynchronous results, numeric guards, RTL, localization,
-  forced colors, hover and focus parity) and shared internal helpers replacing per-component copies.
-- Direct contract corrections whose old behaviour cannot coexist with the correct one, each with a
-  migration note and, where mechanical, a rewrite in the `lyra-v31` migration profile; older
-  profiles stay for consumers skipping majors.
-- Every deprecated component event, detail field, alias and implicit default is removed; the
-  deprecation inventory in `component-metadata.json` is empty at release. Consumers run
-  `npx lyra-ui-migrate --origin=lyra-v31 --check src` after upgrading.
-- Capabilities and theming hooks found by studying applications built on the library
-  (see [continuous improvement](#continuous-improvement-from-consumer-applications)).
+Work below is sequenced for the releases immediately following the next major.
 
-### 32.x — features (minors, additive)
+1. **`@aceshooting/lyra-docs` → `1.0.0` qualification** ([document-editing.md](roadmap/document-editing.md)):
+   complete the real-world DOCX corpus and Word/LibreOffice round-trip matrix, retained-memory
+   verification across open/save/destroy cycles, IME/touch/screen-reader audit, native gesture
+   policy alignment, page-setup API (size/margins/orientation + headers/footers), accepted/original/
+   markup tracked-changes views, and prose insert/replace steps in `applyEdits()`. Keep Phase 7
+   real-time collaboration and read-only viewer consolidation post-`1.0.0`.
+2. **`@aceshooting/lyra-gen` adoption proof** ([generative-ui.md](roadmap/generative-ui.md)):
+   run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
+   Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); publish
+   versioned JSON prompt/schema artifacts plus a minimal Python agent host and saved-dashboard
+   template; graduate A2UI v1.0 once upstream stabilizes.
+3. **Graduating mature experimental primitives:**
+   graduate proven core controls currently marked `experimental` (`lr-data-grid`, `lr-date-picker`,
+   `lr-date-input`, `lr-toggle`, `lr-toggle-group`, `lr-menubar`, `lr-navigation-menu`,
+   `lr-context-menu`) once their remaining contracts and qualification criteria are met.
+4. **Editable `lr-data-grid` and npm-native `.xlsx` reader:**
+   add inline cell editing, cell-range selection, Excel-compatible clipboard copy/paste, and
+   undo/redo to `lr-data-grid` (covering most application spreadsheet workflows without GPLv3
+   formula-engine constraints); add an optional npm-native `fflate`+`saxes` `.xlsx` reader path
+   for `lr-spreadsheet-viewer` so consumers in strict registries are not blocked on non-npm
+   SheetJS tarballs.
+5. **Planned new components and high-value extensions:**
+   - **`lr-rich-text-editor` / `lr-markdown-editor`:** lightweight, form-associated WYSIWYG /
+     Markdown editor bridging plain `lr-textarea` and `lr-docx-editor`, composable with
+     `lr-mention-popover`, `lr-selection-toolbar`, and `DOMPurify`.
+   - **`lr-kanban`:** accessible multi-column board with swimlanes, keyboard and pointer card
+     movement, WIP limits, and virtualization hooks (extending beyond single-column
+     `lr-reorder-list`).
+   - **`lr-scheduler` (week/day calendar views) and `lr-gantt` (resource timeline):** extending
+     beyond month/agenda-only `lr-calendar` and read-only `lr-time-strip`.
+   - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
+     `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
+   - **`lr-code-editor` optional syntax highlighting:** reusing the existing `shiki` optional peer
+     for SQL/JSON/YAML/code editing.
+   - **`lr-pptx-viewer` viewer polish:** `data: Blob | ArrayBuffer` parity with `lr-pdf-viewer`,
+     speaker notes readout, zoom/fit, and presenter fullscreen mode.
+   - **Specialist follow-ups (after the above):** `lr-pivot-table` / BI cross-tab builder and
+     `lr-audio-waveform` trimmer/player.
+6. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and non-Vite map bundling:**
+   ship the reusable generic network-monitoring showcase, finish maintained consumer-app
+   migrations off raw-engine workarounds ([map-adoption.md](roadmap/map-adoption.md)), and
+   publish concise worker guides for webpack, esbuild, and Rspack.
+7. **[Test health](roadmap/test-health.md):**
+   progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
+   under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
 
-- [Geospatial scenes P2](roadmap/geospatial-scenes.md#p2): custom 3D layers, camera tours and
-  tracking, and a network-monitoring showcase.
-- [lyra-3d 1.x](roadmap/lyra-3d.md#later-lyra-3d-1x): curved edges, DAG layouts, a custom node
-  renderer and optional glow, then 100k graph nodes behind a performance gate; WebXR only on demand.
-- Library hooks required by [Lyra Gen interoperability](roadmap/generative-ui.md#delivery-sequence)
-  (A2UI, MCP Apps, transport adapters, structured streaming) and persistent dashboards.
-- Conditional: once `@aceshooting/lyra-docs` qualifies its viewer parity, lyra-ui's document viewers
-  are deprecated in favour of the lyra-docs entry points.
-- A restrained Fluent-informed look, only on consumer demand.
-- Additional full catalogs, last: `sk`, `bg`, `lt`, `lv`, `et`, `ca`, `ga`, `mt` and Serbian Cyrillic
-  and Latin, about 1,600 messages each; Luxembourgish only when a reviewer and application demand exist.
-- [Test health](roadmap/test-health.md): the Codecov full-hit goal, CI wall-clock under 15 minutes,
-  and the remaining WebKit and Firefox lane hot spots.
-- **32.1.0 (next minor):** upstream parity with Web Awesome 3.15 and Shoelace 2.20.1, plus onboarding:
-  - the consumer-application gap fixes already on main, and the `lr-table` follow-up: stacked-mode
-    header modes (`stack-header`), row headers, a header-less mode, a row-attributes callback,
-    per-column wrapping and caption fixes, plus about 60 further opt-in form, layout, overlay, data,
-    media, chart and markdown tokens;
-  - a hydrated server-rendered fixture mode for a curated cross-family subset of the browser suite
-    on all three engines (brought forward from 32.2.0), and the hydration fixes it found:
-    checked-control labels, the selected tab, server-locale formatting and the copy-button role;
-  - child-element `lr-step` and `lr-lightbox-item`, timeline, tag-input and async combobox parity,
-    new `lr-counter` and `lr-number-ticker`, divider labels, video aspect ratio, component-named
-    part aliases, the extended spacing and type scale, native element styles, layout and utility
-    classes, an opt-in hue palette, and the matching migration mappings;
-  - a single-script-tag CDN distribution as the new `@aceshooting/lyra-cdn` companion package
-    (bundled dependencies, self-starting autoloader, jsDelivr/unpkg entry);
-  - `lr-popover` and `lr-dropdown` keep the published `anchor`; virtual anchors use the new
-    `virtualElement` property;
-  - scheduled upstream drift detection against the pinned upstream manifests;
-  - runtime event classes: what `emit()` dispatches is `instanceof` its `Lyra*Event` class;
-  - codemod rewrites, not only warnings, for upstream utility classes, theme classes and
-    stylesheet imports.
-- **32.2.0 and 32.3.0**, in order (items 1–8 in 32.2.0, items 9–10 in 32.3.0; item 6 shipped early
-  in 32.1.0):
-  1. Per-component gzip audit against the upstream equivalents, with budgets for the core form
-     controls (button, select, input) and shared-helper consolidation to recover size.
-  2. Sanitized option HTML from a `lr-combobox` data source, failing closed.
-  3. Follow-ups for the new components: `lr-lightbox` drag-following swipe, `<template>` slides,
-     thumbnails in `imageSource` mode and `lr-item-change` on a programmatic `index`; `lr-step`
-     custom states; `lr-number-ticker` early settle.
-  4. Declarative accent remapping for every semantic role, not only through `setLyraStyle()`.
-  5. A Font Awesome resolver preset using the default icon family and variant.
-  6. ~~A server-rendered fixture mode for a subset of the browser suite~~ (shipped in 32.1.0);
-     32.2.0 widens it to translated `localize()` text under an ancestor `lang`.
-  7. Editor data discoverable from the main package (a slim `customElements` manifest) without
-     `lyra-ide`.
-  8. A Node patch-release refresh of the pinned toolchain and the evidence recorded against it.
-  9. A curated core-components guide, starter templates and a component picker on the website.
-  10. A design kit for the components and tokens.
+#### Explicitly demand-gated / deferred items
 
-### 33.0.0 — deprecation removals (major)
-
-- Removal of the APIs and behaviours deprecated during 32.x whose window has passed. Old usage is run
-  through the migration tool and the migrated fixture compiled and rendered before removal; dead
-  code, types, CSS, manifest and editor entries and docs go in the same change.
-- Conditional: removal of the deprecated lyra-ui document viewers once lyra-docs 1.0.0 has shipped.
-- Corrections held back from 32.x because they change a published contract or default:
-  - `lr-table` `lr-page-change` detail: `pageSize` and `offset` become required (32.x sends both
-    but types them optional), matching `lr-before-page-change` and `lr-pagination`;
-  - `lr-slider` label size follows the form-control ladder (`--lr-font-size-md-sm`) instead of
-    `inherit`;
-  - `--lr-overlay-radius` is documented library-wide as `var(--lr-radius-container)`, which the
-    shared overlay surface already resolves (including the `lr-drawer` floating fallback);
-  - `lr-token-input`: a multi-character `delimiter` becomes a set of single-character delimiters,
-    matching the upstream semantics;
-  - `lr-lightbox`: `lr-after-show` / `lr-after-hide` fire after the animation finishes;
-  - form labels: `--lr-form-control-label-gap` also applies in top placement (folding in
-    `--lr-form-control-label-block-gap`), and a content-sized label column for
-    `label-placement="start"`.
-
-### 34.0.0 — held-back corrections (major)
-
-- Corrections held back from 33.x because they change a published default:
-  - neutral colour defaults: `--lr-gauge-neutral-fill`, `--lr-document-preview-highlight-neutral-color`
-    and `--lr-svg-viewer-highlight-neutral-color` default to `var(--lr-color-text-quiet)` instead of
-    `var(--lr-color-neutral)`, which follows the brand in the default look.
+- **Full formula XLSX editor (`lyra-docs/xlsx`):** deferred until after `lyra-docs` DOCX reaches
+  `1.0.0` and explicit enterprise demand plus a permissively licensed formula engine are
+  validated (avoiding GPLv3 formula engines and style-stripping CE writers).
+- **Full PPTX slide editor:** out of scope absent a clean permissively licensed OOXML engine;
+  revisit only as bounded template-placeholder patching if concrete consumer demand emerges.
+- **Demand-gated additions:** a restrained Fluent-informed look, additional full catalogs (such
+  as Luxembourgish), `lyra-3d` 100k-node progressive layout behind a real-GPU gate, broader
+  WebXR scenes beyond unlabeled 3D points, and conditional deprecation of `lyra-ui`'s read-only
+  document viewers only if `@aceshooting/lyra-docs` 1.0.0 qualifies an equivalently small
+  read-only viewer path.
 
 ### Independent companion programs
 
-| Program | Plan |
+| Program | Open plan |
 |---|---|
-| [Lyra Gen](roadmap/generative-ui.md) | 1.x minors: interoperability, then [persistent dashboards](roadmap/generative-ui.md#saved-document-and-sharing-contract) and the tiered [live dashboard catalog expansion](roadmap/generative-ui-backlog.md#live-dashboard-catalog-expansion) (KPI roles first, then structure and charts, then `lr-map` and adapter-backed data roles); [evaluation campaigns](roadmap/generative-ui-evaluation.md); [website and live generation](roadmap/generative-ui-website.md) last. Advanced capabilities after feasibility ([backlog](roadmap/generative-ui-backlog.md)). |
-| [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity, agent operations, review and tracked changes, collaboration and history, export and final qualification) toward 1.0.0, which also consolidates document viewers and editors ([qualification record](roadmap/document-editing-feasibility.md)). |
-| [lyra-map](roadmap/map-adoption.md) | 2.x minors for geospatial scenes and open map requests. |
-| [lyra-3d](roadmap/lyra-3d.md) | 1.x minors as above. |
+| [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), Python agent starter/schema artifacts, A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
+| [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
+| [lyra-map](roadmap/map-adoption.md) | Maintained consumer-application migration off raw-engine workarounds and open geospatial showcase work. |
+| [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-1x) | 100k-node progressive graph layout behind a real-GPU performance gate, and optional WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and
 maintained consumers are upgraded afterwards as described in

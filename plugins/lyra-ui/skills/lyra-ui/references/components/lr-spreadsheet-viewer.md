@@ -20,7 +20,7 @@
 For fetched `src` URLs, allow the source origin in CSP `connect-src`. An app-created object URL
 requires `connect-src blob:`.
 
-Replacing a workbook or switching data sources opens the first sheet. A cell range without a sheet name uses the active sheet.
+Replacing a workbook or switching data sources opens the first sheet. Writing `src` while `workbook` or `dataSource` supersedes it neither reloads nor changes the open sheet. A cell range without a sheet name uses the active sheet. A sheet with a blank name is labelled by its position on its tab and by the localized viewer name on its table.
 
 Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spreadsheet-viewer-radius` on the frame. `--lr-spreadsheet-viewer-header-row-bg` sets the column heading background.
 
@@ -43,14 +43,17 @@ matching `lr-csv-viewer`/`lr-dataset-viewer` (it wrongly reported `found: true` 
 ignored. `fill: boolean = false` (reflected) fills a parent with a definite block size, such as a
 dialog body or a sized flex column: the host takes `block-size: 100%`, the other rows keep their
 own height, and `[part="body"]` takes the rest and becomes the single scroller, replacing the
-`max-height` cap while set (ignored under `scroll-mode="page"`); give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
-`LyraAnchor.kind` values for the shared anchor-target contract).
+`max-height` cap while set (ignored under `scroll-mode="page"`); both single-sheet and tabbed workbooks grow their virtualized row list into that allocation without mounting every row. Give an auto-height parent a height, as with `lr-pdf-viewer`'s `fill`. `anchorKinds: readonly LyraAnchorKind[] = ['cell-range']` (this viewer's supported
+`LyraAnchor.kind` values for the shared anchor-target contract). The shared anchor-target inputs
+`anchor: LyraAnchor | null`, `highlights: LyraHighlight[]` and `activeHighlightId: string | null`
+are inherited from `DocumentAnchorTarget`.
 
 Input properties and legacy limits:
 
 - `maxRows: number = 10000` (attribute `max-rows`) — rows per sheet, including its header;
   effective range 1–100,000. For fetched ZIP workbooks, this also bounds the total row elements
-  encountered across inspected archive parts before SheetJS parsing.
+  encountered across inspected archive parts before SheetJS parsing; a part encoded as UTF-16 is
+  refused because it cannot be measured that way.
 - `maxColumns: number = 1000` (attribute `max-columns`) — columns per sheet;
   effective range 1–10,000.
 - `maxBytes: number = 26214400` (attribute `max-bytes`) — source bytes, default 25 MiB;
@@ -139,7 +142,10 @@ sheet's stringified cell values,
 ordered sheet then row then column, switching tabs as navigation crosses sheets (empty/whitespace
 query behaves like `clearSearch()`); `searchNext()`/`searchPrevious()` advance/step back through
 matches (wrapping, resolving `false` when there are none); `clearSearch()` clears the query,
-matches, and painted marks.
+matches, and active match index (this grid paints no search marks). A newer jump from search
+navigation, `scrollToAnchor()`, or a sheet tab supersedes one still resolving, which then resolves
+`false`. `scrollToAnchor(target): Promise<boolean>` jumps to a `cell-range` anchor or a
+`highlights` entry by id.
 
 **Events:** `lr-load` carries a `null` detail and bubbles across shadow roots after the parsed document renders;
 `lr-render-error` with `detail.error` when fetching, parsing, in-memory admission, or
@@ -161,8 +167,9 @@ polite sink only while the viewer and its composed ancestors are exposed to the 
 `data-row`, `cell`, `cell-highlight`, and `cell-highlight-action` are rendered inside the internal
 `<lr-virtual-list>` and forwarded via
 `exportparts`, so `lr-spreadsheet-viewer::part(cell)` reaches them from a consumer stylesheet.
-The spinner always includes visible localized loading text alongside its decorative ring; the text
-remains understandable without CSS or animation and the ring stops under reduced motion.
+For file and workbook input the spinner always includes visible localized loading text alongside
+its decorative ring; the text remains understandable without CSS or animation and the ring stops
+under reduced motion. A `dataSource` loading notice is the same localized text without a ring.
 
 **Themeable custom properties:** `--lr-spreadsheet-viewer-highlight-color` (default
 `var(--lr-color-brand)`) — the outline color of a `cell-highlight` cell. The cell matching

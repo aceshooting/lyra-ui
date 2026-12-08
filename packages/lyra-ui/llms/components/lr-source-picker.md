@@ -24,7 +24,10 @@ stance `lr-tool-select-dialog` already takes.
 
 Toggling search retains the query and selected source IDs. Re-enabling a retained filter repairs the
 active tree row so one visible usable Tab stop remains whenever rows are visible; focus already in
-the tree follows that repair, while focus outside is preserved.
+the tree follows that repair, while focus outside is preserved. The default entry registers
+`lr-input`, `lr-checkbox`, and `lr-empty` lazily on first render of the state that uses them;
+`updateComplete` waits for that registration and each child's first render. For server-rendered
+child markup, import those child entries before rendering.
 
 **Properties:**
 

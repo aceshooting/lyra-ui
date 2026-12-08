@@ -122,6 +122,7 @@ const strings: LyraLocaleStrings = {
   restore: 'استعادة',
   calendarWeekLabel: 'الأسبوع {number}، {range}',
   fileTypeAudio: 'صوت',
+  navigation: 'التنقل',
   attachmentUntitledFile: 'ملف بلا عنوان',
   chartTrendIncreasing: 'متزايد',
   chartTrendDecreasing: 'متناقص',

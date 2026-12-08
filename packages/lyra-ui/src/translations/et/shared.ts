@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Taasta',
   calendarWeekLabel: 'Nädal {number}, {range}',
   fileTypeAudio: 'Heli',
+  navigation: 'Navigeerimine',
   attachmentUntitledFile: 'Nimetu fail',
   chartTrendIncreasing: 'tõusev',
   chartTrendDecreasing: 'langev',

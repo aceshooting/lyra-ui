@@ -13,7 +13,7 @@ function admissionLimits() {
     .match(/GRAPH_COLUMN_LIMITS[^=]*=\s*Object\.freeze\(\{\s*nodes:\s*([\d_]+),\s*edges:\s*([\d_]+)\s*\}\)/);
   const layout = source('packages/lyra-3d/src/graph/layout-admission.ts');
   const layoutNodes = layout.match(/count > ([\d_]+)\) throw new RangeError\('Invalid graph node count'\)/);
-  const layoutEdges = layout.match(/input\.source\.length > ([\d_]+)\)/);
+  const layoutEdges = layout.match(/checkedSource\.length > ([\d_]+)\)/);
   assert.ok(columns && layoutNodes && layoutEdges, 'admission limits are no longer where this test reads them');
   return { columns: { nodes: integer(columns[1]), edges: integer(columns[2]) }, layout: { nodes: integer(layoutNodes[1]), edges: integer(layoutEdges[1]) } };
 }

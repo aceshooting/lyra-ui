@@ -22,7 +22,8 @@ requires `connect-src blob:`.
 Loads an HTML fragment from `src` and transcludes it as sanitized **light-DOM** content, so the
 fragment participates in the surrounding page's CSS cascade like a native server-side include —
 unlike `<lr-html-viewer>`, which renders a foreign document inside an isolated preview card. The
-markup always passes through the shared DOMPurify-backed sanitizer before it reaches `innerHTML`;
+markup always passes through the shared DOMPurify-backed sanitizer before any of it is inserted into
+the light DOM;
 there is deliberately no `allow-scripts`-style escape hatch (the Web Awesome/Shoelace equivalents'
 raw injection option is omitted, not shipped as a no-op).
 The post-sanitization transclusion profile is network-silent and non-interactive: anchors are

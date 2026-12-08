@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Deebisi',
   calendarWeekLabel: 'Torban {number}, {range}',
   fileTypeAudio: 'Sagalee',
+  navigation: 'Sochii',
   attachmentUntitledFile: 'Faayila maqaa hin qabne',
   chartTrendIncreasing: 'dabalaa jira',
   chartTrendDecreasing: 'hir\'achaa jira',

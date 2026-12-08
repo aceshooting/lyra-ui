@@ -403,7 +403,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   private prepareLocalSource(): void {
     this.releaseLocalSource();
     if (this.data == null || !this.isConnected || this.status === 'converting' || this.status === 'error') return;
-    const view = this.ownerDocument.defaultView;
+    const view = this.ownerDocument?.defaultView;
     if (!view) return;
     try {
       const blob = getLocalSourceBlob(this.data);
@@ -528,7 +528,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   /** `safeFetchUrl()` against the owner document's realm, which can differ after adoption. */
   private ownerSafeFetchUrl(url: string): string | null {
-    const view = this.ownerDocument.defaultView;
+    const view = this.ownerDocument?.defaultView;
     return view ? safeFetchUrl(url, view.URL, view.location) : safeFetchUrl(url);
   }
 
@@ -672,7 +672,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
   };
 
   private ownerSafeMediaSrc(url: string): string | null {
-    const view = this.ownerDocument.defaultView;
+    const view = this.ownerDocument?.defaultView;
     return view ? safeMediaSrc(url, view.URL, view.location) : safeMediaSrc(url);
   }
 
@@ -767,7 +767,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
 
   private renderDownloadFallback(): TemplateResult {
     const label = this.displayName || this.localize('documentPreviewGenericFile');
-    const href = safeDownloadHref(this.sourceUrl, this.ownerDocument.defaultView?.URL ?? URL);
+    const href = safeDownloadHref(this.sourceUrl, this.ownerDocument?.defaultView?.URL ?? URL);
     return html`
       <div class="fallback">
         <span class="fallback-icon" aria-hidden="true">${fileIcon()}</span>

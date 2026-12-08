@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Visszaállítás',
   calendarWeekLabel: '{number}. hét, {range}',
   fileTypeAudio: 'Hang',
+  navigation: 'Navigáció',
   attachmentUntitledFile: 'Névtelen fájl',
   chartTrendIncreasing: 'növekvő',
   chartTrendDecreasing: 'csökkenő',

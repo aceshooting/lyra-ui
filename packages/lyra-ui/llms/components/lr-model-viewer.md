@@ -64,9 +64,9 @@ before a fetch or the companion import; `alt: string = ''` — the text alternat
 state (a built-in sentence is used when empty); `target: string = '_blank'` and `rel: string = ''`
 — download link behavior; `camera?: LyraModelCamera` (attribute: false).
 
-Writing `src`, `name`, `mimeType` or `format` invalidates the current load synchronously: the
-in-flight request is aborted and the engine is disposed before Lit updates, so a stale response can
-never publish. A nonempty host `aria-label` makes the host the named `region` (through `ElementInternals`) and
+Writing `src`, `mimeType` or `format`, or a `name` that changes the detected format, invalidates the
+current load synchronously: the in-flight request is aborted and the engine is disposed before Lit
+updates, so a stale response can never publish. A display-only rename keeps the loaded model. A nonempty host `aria-label` makes the host the named `region` (through `ElementInternals`) and
 the shadow region drops its role and name; an explicitly empty host label keeps the shadow region
 with an empty name; otherwise `name`, then the localized `3D model` label, names the shadow region.
 
@@ -75,7 +75,10 @@ with an empty name; otherwise `name`, then the localized `3D model` label, names
 numbers (a `TypeError` leaves the previous camera untouched) and clamps them to the engine's orbit
 ranges, so a stored camera is always safe to hand back. Assigning a camera is silent; `undefined`
 or `null` removes it and the current model returns to its automatic fit. Reading `camera` returns the
-current value, including the automatic fit and every user movement.
+current value, including the automatic fit and every user movement. An assigned camera carries over
+to a replaced source; the automatic fit and user movement belong to the model they were made for, so
+a new source (or a reload) fits again, and until then `camera` reads the assigned camera or
+`undefined`.
 
 **Methods:** `fit(): void` — refits the current model without emitting an event; it does nothing
 until a model is ready. `retry(): void` — abandons the current attempt and reloads the same source,
@@ -161,7 +164,8 @@ size ceilings or claims of complete format support; a file outside them shows th
 **Localization.** Visible text uses `modelViewerLabel`, `modelViewerAlternative`,
 `modelViewerInstructions`, `modelViewerReady`, `modelViewerEmpty`, `modelViewerProgress`
 (`{loaded}` and `{total}` byte counts formatted for the active locale), `modelViewerInvalid`,
-`modelViewerUnsupportedFormat`, the toolbar labels `modelViewerRotateLeft`, `modelViewerRotateRight`,
+`modelViewerUnsupportedFormat`, the viewport name `modelViewerViewport`, the toolbar labels
+`modelViewerRotateLeft`, `modelViewerRotateRight`,
 `modelViewerRotateUp`, `modelViewerRotateDown` and `modelViewerFit`, plus the shared `zoomIn`,
 `zoomOut`, `retry`, `download`, `loadingDocument`, `documentPreviewEmpty`,
 `documentPreviewResourceTooLarge`, `documentPreviewUrlNotAllowed` and `engine3d*` messages, all

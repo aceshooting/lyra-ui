@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'بحال کرو',
   calendarWeekLabel: 'ہفتہ {number}، {range}',
   fileTypeAudio: 'آڈیو',
+  navigation: 'راہنمائی',
   attachmentUntitledFile: 'بے ناں فائل',
   chartTrendIncreasing: 'ودھدا ہویا',
   chartTrendDecreasing: 'گھٹدا ہویا',

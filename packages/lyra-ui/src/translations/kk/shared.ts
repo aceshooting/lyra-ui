@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Қалпына келтіру',
   calendarWeekLabel: '{number}-апта, {range}',
   fileTypeAudio: 'Аудио',
+  navigation: 'Навигация',
   attachmentUntitledFile: 'Атаусыз файл',
   chartTrendIncreasing: 'өсу',
   chartTrendDecreasing: 'төмендеу',

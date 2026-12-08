@@ -23,7 +23,8 @@ Retrieved chunks (`lr-chunk-inspector`, the supporting chunks), and Grounding
 
 Relationships is the initial tab. Retrieved chunks and Grounding register and mount their content
 on the first selection of each tab. Their tab-panel shells exist from the start. Once mounted, the
-contents stay in place across tab switches so disclosure and component state are retained.
+contents stay in place across tab switches so disclosure and component state are retained. When
+`confidence` is set, `lr-stat` registers lazily on first render.
 
 **Properties:**
 

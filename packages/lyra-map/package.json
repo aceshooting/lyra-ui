@@ -150,6 +150,6 @@
     "playwright": "^1.65.2",
     "rolldown": "1.4.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   }
 }

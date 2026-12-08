@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Mú padà',
   calendarWeekLabel: 'Ọ̀sẹ̀ {number}, {range}',
   fileTypeAudio: 'Ohùn',
+  navigation: 'Ìtọ́sọ́nà',
   attachmentUntitledFile: 'Fáìlì tí kò ní àkọlé',
   chartTrendIncreasing: 'Ń pọ̀ sí i',
   chartTrendDecreasing: 'Ń dín kù',

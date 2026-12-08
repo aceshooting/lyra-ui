@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Gendan',
   calendarWeekLabel: 'Uge {number}, {range}',
   fileTypeAudio: 'Lyd',
+  navigation: 'Navigation',
   attachmentUntitledFile: 'Unavngiven fil',
   chartTrendIncreasing: 'stigende',
   chartTrendDecreasing: 'faldende',

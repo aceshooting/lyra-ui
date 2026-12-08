@@ -286,7 +286,7 @@ export function colorChoropleth(
 }
 
 /** Fit projected polygons into SVG coordinates with one scale for both projected axes. */
-export function fitChoropleth(
+function fitChoropleth(
   projected: ChoroplethProjection, width = 1, height = 1,
   palette: LyraChoroplethPalette = 'sequential',
 ): ChoroplethLayoutResult {

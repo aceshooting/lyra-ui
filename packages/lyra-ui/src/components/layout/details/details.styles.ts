@@ -230,6 +230,10 @@ export const styles = css`
   [part='content']:focus-visible {
     ${focusRingInset}
   }
+  [part='content'] ::slotted(*) {
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
   @media (prefers-reduced-motion: reduce) {
     .icon-fallback {
       transition: none;

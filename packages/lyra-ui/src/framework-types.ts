@@ -6063,6 +6063,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraDurationInput,
       | 'accessibleLabel'
+      | 'appearance'
       | 'autocapitalize'
       | 'autocomplete'
       | 'autocorrect'
@@ -6076,11 +6077,13 @@ export interface LyraComponentTypeMap {
       | 'hint'
       | 'inputMode'
       | 'label'
+      | 'labelDisplay'
       | 'labelPlacement'
       | 'locale'
       | 'max'
       | 'min'
       | 'name'
+      | 'pill'
       | 'placeholder'
       | 'readonly'
       | 'required'
@@ -6143,6 +6146,7 @@ export interface LyraComponentTypeMap {
       'enterkeyhint'?: LyraDurationInput['enterKeyHint'];
       'error-text'?: LyraDurationInput['errorText'];
       'inputmode'?: LyraDurationInput['inputMode'];
+      'label-display'?: LyraDurationInput['labelDisplay'];
       'label-placement'?: LyraDurationInput['labelPlacement'];
       'value'?: LyraDurationInput['defaultValue'];
     };

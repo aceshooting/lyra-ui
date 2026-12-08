@@ -154,7 +154,7 @@ specifically while the compact density and `thumbnail-only` together actually hi
 for an image-mime attachment — reduced from the compact padding above, since the lone thumbnail no
 longer needs inline padding sized for a text row that isn't rendering. It has no effect for a
 non-image chip, where `[part='meta']` stays visible and the ordinary compact padding still applies.
-Plus shared tokens `--lr-space-xs`, `--lr-space-s`,
+Plus `--lr-attachment-chip-action-hover-bg` (default `color-mix(in srgb, var(--lr-color-text) var(--lr-color-mix-hover), transparent)`), `--lr-attachment-chip-action-active-bg` (default `color-mix(in oklab, transparent, var(--lr-color-mix-partner) var(--lr-color-mix-active))`), and shared tokens `--lr-space-xs`, `--lr-space-s`,
 `--lr-radius`, `--lr-color-text`, `--lr-color-danger`, `--lr-icon-button-size`,
 `--lr-transition-fast`, `--lr-transition-base`, `--lr-focus-ring-width`,
 `--lr-focus-ring-color`, `--lr-focus-ring-offset`.

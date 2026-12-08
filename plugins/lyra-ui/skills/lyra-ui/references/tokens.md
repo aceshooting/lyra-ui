@@ -125,7 +125,7 @@ These work on any element, theme scope or not. Every other `--lr-theme-*` input 
 | `--lr-color-surface-container-highest` | `--lr-theme-color-surface-container-highest` | `var(--lr-color-surface-overlay)` | forcedColors: `Canvas` |
 | `--lr-color-surface-container-low` | `--lr-theme-color-surface-container-low` | `var(--lr-color-surface)` | forcedColors: `Canvas` |
 | `--lr-color-surface-container-lowest` | `--lr-theme-color-surface-container-lowest` | `var(--lr-color-surface)` | forcedColors: `Canvas` |
-| `--lr-color-surface-overlay` | `--lr-theme-color-surface-overlay` | `#ffffff` | dark: `var(--lr-theme-color-surface-overlay, #171717)` |
+| `--lr-color-surface-overlay` | `--lr-theme-color-surface-overlay` | `#ffffff` | dark: `var(--lr-theme-color-surface-overlay, #171717)`<br>forcedColors: `Canvas` |
 | `--lr-color-surface-raised` | `--lr-theme-color-surface-raised` | `#fafafa` | dark: `var(--lr-theme-color-surface-raised, #171717)`<br>forcedColors: `Canvas` |
 | `--lr-color-text` | `--lr-theme-color-text-normal` | `#0a0a0a` | dark: `var(--lr-theme-color-text-normal, #fafafa)`<br>forcedColors: `CanvasText` |
 | `--lr-color-text-quiet` | `--lr-theme-color-text-quiet` | `#737373` | dark: `var(--_lr-glass-qualified-text-quiet, var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, #a1a1a1)))`<br>forcedColors: `CanvasText` |

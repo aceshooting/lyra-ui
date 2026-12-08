@@ -107,6 +107,7 @@ export const LYRA_DEFAULT_mediaCardOpenName: LyraMessage = 'Open {name}';
 export const LYRA_DEFAULT_menuLabel: LyraMessage = 'Menu';
 export const LYRA_DEFAULT_moveDown: LyraMessage = 'Move down';
 export const LYRA_DEFAULT_moveUp: LyraMessage = 'Move up';
+export const LYRA_DEFAULT_navigation: LyraMessage = 'Navigation';
 export const LYRA_DEFAULT_neighborDirectionBoth: LyraMessage = 'Bidirectional';
 export const LYRA_DEFAULT_neighborDirectionIn: LyraMessage = 'Incoming';
 export const LYRA_DEFAULT_neighborDirectionOut: LyraMessage = 'Outgoing';

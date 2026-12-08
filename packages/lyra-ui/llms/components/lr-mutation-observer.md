@@ -36,10 +36,10 @@ The browser capability is optional. A missing or throwing owner-window lookup, o
 throwing constructor, leaves that rebuild inert rather than leaking an exception. Individual
 `observe` and `disconnect` failures are contained, so later valid targets and later rebuilds can still observe.
 Callbacks from a retired document are ignored after disconnect or adoption. `attributeFilter` is
-likewise a bounded own-data snapshot (examining at most its first 10,000 direct data entries);
-malformed or accessor-backed entries are skipped, a valid prefix remains active, and an entirely
-unusable value falls back to an empty filter. A new array with the same names does not rebuild the
-observer.
+snapshotted into a bounded own-data copy when configuring the observer (examining at most its first
+10,000 direct data entries; assign a new array to re-snapshot); malformed or accessor-backed entries
+are skipped, a valid prefix remains active, and an entirely unusable value falls back to an empty
+filter. A new array with the same names does not rebuild the observer.
 
 **Events:** `lr-mutation`; its detail and bounded readonly record sequence are frozen. Changing the observed options delivers any records already queued under the old options first.
 `detail.records` and mapped `detail.mutationList` reference the same sequence, while each native

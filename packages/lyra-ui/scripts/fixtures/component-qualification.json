@@ -64,6 +64,7 @@
     "Review on 2026-11-23 under maintainer authorization covered ONLY the three slider--default light/dark/RTL captures. The candidate and diff images were inspected. The change is intended: the slider label follows the form-control size ladder, which moves the label and track by about 0.2% of the pixels. The promoted files are the unmodified candidates from the pinned Linux Playwright image, bound to their report hashes: slider--default/light.png dda909a929c0f78fd2de2141a48488680efc84429bd45167a51c610755f7bd71; slider--default/dark.png cb1e633ebc58eac78417d159794be0659538171dda46214f770ab3d77f09b0dc; slider--default/rtl.png 87e82ba4e57fda106a97126b216f2b9111e6af8d4b828474c933b86fd0d8b8b5. No other retained baseline or evidence-only capture was approved.",
     "On 2026-12-03 the maintainer approved the graph--default light, dark and RTL captures. Each label clears its node by two CSS pixels in both directions. The approved light and RTL captures share SHA-256 5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d. The approved dark capture has SHA-256 af7a1ea7d59b1650628c98ffc25788a6352f1150c6694daa30ac0e8c3c8dcaa4.",
     "On 2026-12-08 the maintainer approved the media-pan-zoom--slotted-content light, dark and RTL captures. The zoom controls take token padding instead of the reverted native padding, so the minus and plus buttons are 2px narrower; the candidate and diff images showed no other change. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light 417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545; dark 9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce; RTL 3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e. No other retained baseline or evidence-only capture was approved.",
+    "Review on 2026-12-08 under maintainer authorization covered ONLY the three overlay-popover--default light/dark/RTL captures. The popover arrow now points upward toward the trigger instead of inward into the popover panel; the candidate, baseline and diff images showed no other change (0.005-0.007% of pixels). The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light c5556f65ebe7fc22189842e8c4d5a99aa602309f8d69789ce2d23bc8a0bb6e0e; dark 142e8a4f99ee7ecbbd26b2fde33529d482998c92eb7483619e92196e4f3db2d6; RTL 5e405cc45891d907a1ecd8c8090c410dc9a18e6041d74cc85811def7571249c1. No other retained baseline or evidence-only capture was approved.",
     "No assistive technology pairing has been manually verified.",
     "Firefox and WebKit run a per-commit contract subset; their complete suites are weekly/manual.",
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
@@ -16512,7 +16513,7 @@
           "evidence": [
             {
               "file": "src/components/utility/copy-button/copy-button.class.ts",
-              "line": 605,
+              "line": 299,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20073,7 +20074,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-compare/document-compare.class.ts",
-              "line": 516,
+              "line": 518,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20661,7 +20662,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/document-viewer/document-viewer.class.ts",
-              "line": 443,
+              "line": 457,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -20704,6 +20705,7 @@
           "src/components/viewers/document-viewer/document-viewer-data.test.ts",
           "src/components/viewers/document-viewer/document-viewer-inline.test.ts",
           "src/components/viewers/document-viewer/document-viewer-kinds.test.ts",
+          "src/components/viewers/document-viewer/document-viewer-remediation.test.ts",
           "src/components/viewers/document-viewer/document-viewer.test.ts",
           "src/components/viewers/document-viewer/msg-fallback.test.ts",
           "src/components/viewers/document-viewer/ooxml-part-guard.property.test.ts",
@@ -20899,6 +20901,7 @@
           "src/components/viewers/docx-viewer/docx-resource-guard.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-load-lifecycle.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-register.test.ts",
+          "src/components/viewers/docx-viewer/docx-viewer-remediation.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer-transport-ownership.test.ts",
           "src/components/viewers/docx-viewer/docx-viewer.test.ts"
         ],
@@ -22687,7 +22690,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/ebook-viewer/ebook-viewer.class.ts",
-              "line": 748,
+              "line": 766,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -25102,7 +25105,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 952,
+              "line": 948,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30317,7 +30320,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/highlight-layer/highlight-layer.class.ts",
-              "line": 259,
+              "line": 268,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -33410,7 +33413,7 @@
           "evidence": [
             {
               "file": "src/components/utility/json-viewer/json-viewer.class.ts",
-              "line": 747,
+              "line": 784,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -34367,7 +34370,7 @@
           "evidence": [
             {
               "file": "src/components/utility/known-date/known-date.class.ts",
-              "line": 399,
+              "line": 412,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38205,7 +38208,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1107,
+              "line": 1109,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -41733,7 +41736,7 @@
           "evidence": [
             {
               "file": "src/components/layout/navigation-menu/navigation-menu.class.ts",
-              "line": 1040,
+              "line": 1039,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -42362,10 +42365,16 @@
           "limitation": "The component declares no optional peer dependencies."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/retrieval/node-palette/node-palette.class.ts",
+              "line": 588,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -42391,7 +42400,7 @@
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
         "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
@@ -42558,7 +42567,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/notebook-viewer/notebook-viewer.class.ts",
-              "line": 462,
+              "line": 15,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -42596,6 +42605,7 @@
         "tests": [
           "src/components/viewers/notebook-viewer/dompurify-loader.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-ansi-styles.test.ts",
+          "src/components/viewers/notebook-viewer/notebook-viewer-content.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-fallbacks.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-markup.property.test.ts",
           "src/components/viewers/notebook-viewer/notebook-viewer-output.test.ts",
@@ -43201,7 +43211,6 @@
         "evidenceGaps": [
           "scale",
           "keyboard",
-          "rtl",
           "narrowAllocation",
           "visual",
           "peerFailure",
@@ -43223,6 +43232,24 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
+              "test": "exposes a labelled host as a region and gives unlabelled references a default region name",
+              "target": "host",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
+              "test": "exposes a labelled host as a region and gives unlabelled references a default region name",
+              "target": "unlabelled",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
+              "test": "exposes a labelled host as a region and gives unlabelled references a default region name",
+              "target": "suppressed",
+              "state": "populated"
+            },
+            {
               "file": "src/components/viewers/openapi-viewer/openapi-viewer.test.ts",
               "test": "opens a tagged operation inside a shadow root and renders its schema and example",
               "target": "host",
@@ -43239,9 +43266,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
+              "test": "styles disabled actions, errors and isolates code direction",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -43338,7 +43370,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
@@ -43354,6 +43385,7 @@
         "tests": [
           "src/components/viewers/openapi-viewer/openapi-reference-behavior.test.ts",
           "src/components/viewers/openapi-viewer/openapi-reference.property.test.ts",
+          "src/components/viewers/openapi-viewer/openapi-viewer-remediation.test.ts",
           "src/components/viewers/openapi-viewer/openapi-viewer.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -44173,7 +44205,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/page-rail/page-rail.class.ts",
-              "line": 514,
+              "line": 525,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -44876,8 +44908,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
-              "line": 5649,
+              "file": "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",
+              "test": "repositions highlight layers when the direction changes at runtime after sizing settles",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -44974,7 +45006,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
-              "line": 1807,
+              "line": 1823,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -45014,6 +45046,7 @@
           "src/components/viewers/pdf-viewer/pdf-viewer-accessible-text.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-outline.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-register.test.ts",
+          "src/components/viewers/pdf-viewer/pdf-viewer-remediation.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-text-cache.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer-transport-ownership.test.ts",
           "src/components/viewers/pdf-viewer/pdf-viewer.test.ts",
@@ -47339,7 +47372,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -47397,9 +47429,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
+              "test": "lets the host shrink and wraps a long deck name",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -47465,7 +47502,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 212,
+              "line": 219,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47490,7 +47527,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -47506,6 +47542,7 @@
           "src/components/viewers/pptx-viewer/pptx-resource-guard.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-register.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-transport-ownership.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer.test.ts"
         ],
@@ -48606,6 +48643,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/provenance-panel/provenance-panel-registration.test.ts",
           "src/components/retrieval/provenance-panel/provenance-panel-remediation.test.ts",
           "src/components/retrieval/provenance-panel/provenance-panel.test.ts"
         ],
@@ -50464,6 +50502,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-keyed-rows.test.ts",
+          "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-registration.test.ts",
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard-scale.test.ts",
           "src/components/retrieval/rag-eval-dashboard/rag-eval-dashboard.test.ts"
         ],
@@ -56953,7 +56992,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/source-picker/source-picker.class.ts",
-              "line": 631,
+              "line": 645,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -56990,6 +57029,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/retrieval/source-picker/source-picker-filter-cost.test.ts",
+          "src/components/retrieval/source-picker/source-picker-registration.test.ts",
           "src/components/retrieval/source-picker/source-picker-remediation.test.ts",
           "src/components/retrieval/source-picker/source-picker-search-sizing.test.ts",
           "src/components/retrieval/source-picker/source-picker-selection-request.test.ts",
@@ -57931,7 +57971,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.ts",
-              "line": 21,
+              "line": 22,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -57973,6 +58013,7 @@
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-load-lifecycle.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-public-admission.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-remediation.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-scale.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-yield.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.test.ts",
@@ -60777,7 +60818,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 640,
+              "line": 641,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61074,7 +61115,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 640,
+              "line": 641,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -61366,7 +61407,7 @@
           "evidence": [
             {
               "file": "src/components/layout/tab-group/tab-group.class.ts",
-              "line": 640,
+              "line": 641,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -62420,7 +62461,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/terminal/terminal.class.ts",
-              "line": 939,
+              "line": 938,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -71530,8 +71571,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/xml-viewer/xml-viewer-source-scale.test.ts",
-              "test": "reaches first middle and actual millionth XML source rows without traversing legacy data",
+              "file": "src/components/viewers/xml-viewer/xml-viewer-remediation.test.ts",
+              "test": "caps legacy indentation and transitions the toggle and copy-button repaints",
               "kind": "320px allocation test signal"
             }
           ]

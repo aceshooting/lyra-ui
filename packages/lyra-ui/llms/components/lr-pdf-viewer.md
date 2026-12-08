@@ -26,7 +26,7 @@ validation and parsing as a URL source. Clear it with `null` to resume the curre
 The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
 to capture the bytes before then. A replacement source supersedes the pending load.
 
-Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of icon buttons with localized names and tooltips. The default `toolbar="standard"` shows text buttons.
+Set `fit="width"` to scale the current PDF page to the scroll viewport, or `fit="page"` to fit both dimensions including page padding. Both track allocation changes within the supported zoom range and emit `lr-zoom-change` when the applied zoom changes. Manual zoom exits fit mode. The default `fit="none"` uses the numeric zoom. Set `toolbar="compact"` for one row of centered SVG icon buttons with localized accessible names. The default `toolbar="standard"` shows text buttons.
 
 Reads a PDF from `src` or local `data` and renders its pages with the optional `pdfjs-dist` peer. Pages are virtualized through
 `lr-virtual-list`, and PDF.js's selectable text layer is positioned over each rendered canvas.
@@ -56,7 +56,9 @@ a definite block size, such as a dialog body or a sized flex column: the host ta
 `block-size: 100%`, the toolbar keeps its row, and the page list takes the rest and becomes the
 single scroller, replacing the fixed `--lr-pdf-viewer-height` / `max-height` size while set.
 Against an auto-height parent `100%` resolves to `auto`, so give the parent a height.
-`workerSrc: string = ''` (attribute `worker-src`) is the
+`fit: LyraPdfViewerFit = 'none'` (reflected; `'none' | 'width' | 'page'`) and
+`toolbar: LyraPdfViewerToolbar = 'standard'` (reflected; `'standard' | 'compact'`) are described
+above. `workerSrc: string = ''` (attribute `worker-src`) is the
 URL of the PDF.js web worker chunk — see **Configuring the PDF.js worker** below.
 `anchorKinds: readonly LyraAnchorKind[] = ['page',
 'text-quote', 'region']` (this viewer's supported `LyraAnchor.kind` values for the shared
@@ -166,8 +168,8 @@ cMap-encoded fonts get no special handling beyond whatever the `pdfjs-dist` peer
 own — no `cMapUrl`/`cMapPacked` is configured. A scanned or image-only PDF has no text layer at
 all, so it has nothing to select, search or anchor into; it still renders and paginates normally.
 
-`page`, `page-canvas`, `text-layer`, `text-span`, `search-match` and `search-match-active` are
-rendered inside the virtualizing `lr-virtual-list`'s own shadow root and forwarded out through
+`page`, `page-canvas`, `page-error`, `page-error-visible`, `text-layer`, `text-span`,
+`search-match` and `search-match-active` are rendered inside the virtualizing `lr-virtual-list`'s own shadow root and forwarded out through
 `exportparts`, so `lr-pdf-viewer::part(page)` (and each of the others) works from a consumer
 stylesheet exactly like the parts in this viewer's own shadow root. The selection tint over a page's
 text is styled on `text-span` rather than on `text-layer`, because a highlight pseudo-element is

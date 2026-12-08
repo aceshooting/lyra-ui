@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   restore: 'ပြန်လည်ရယူရန်',
   calendarWeekLabel: 'ရက်သတ္တပတ် {number}၊ {range}',
   fileTypeAudio: 'အသံ',
+  navigation: 'လမ်းညွှန်မှု',
   attachmentUntitledFile: 'ခေါင်းစဉ်မရှိသော ဖိုင်',
   chartTrendIncreasing: 'တိုးလာနေသည်',
   chartTrendDecreasing: 'လျော့လာနေသည်',

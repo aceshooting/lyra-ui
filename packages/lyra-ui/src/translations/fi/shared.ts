@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Palauta',
   calendarWeekLabel: 'Viikko {number}, {range}',
   fileTypeAudio: 'Ääni',
+  navigation: 'Navigointi',
   attachmentUntitledFile: 'Nimetön tiedosto',
   chartTrendIncreasing: 'nouseva',
   chartTrendDecreasing: 'laskeva',

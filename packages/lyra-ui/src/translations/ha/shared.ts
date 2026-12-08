@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Mayar',
   calendarWeekLabel: 'Mako na {number}, {range}',
   fileTypeAudio: 'Sauti',
+  navigation: 'Kewayawa',
   attachmentUntitledFile: 'Fayil marar suna',
   chartTrendIncreasing: 'ƙaruwa',
   chartTrendDecreasing: 'raguwa',

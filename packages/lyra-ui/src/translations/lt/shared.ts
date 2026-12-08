@@ -110,6 +110,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Atkurti',
   calendarWeekLabel: '{number}-oji savaitė, {range}',
   fileTypeAudio: 'Garsas',
+  navigation: 'Naršymas',
   attachmentUntitledFile: 'Failas be pavadinimo',
   chartTrendIncreasing: 'didėjanti',
   chartTrendDecreasing: 'mažėjanti',

@@ -92,6 +92,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Pulihkan',
   calendarWeekLabel: 'Minggu ke-{number}, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Navigasi',
   attachmentUntitledFile: 'File tanpa judul',
   chartTrendIncreasing: 'meningkat',
   chartTrendDecreasing: 'menurun',

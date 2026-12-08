@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Herstellen',
   calendarWeekLabel: 'Week {number}, {range}',
   fileTypeAudio: 'Audio',
+  navigation: 'Navigatie',
   attachmentUntitledFile: 'Naamloos bestand',
   chartTrendIncreasing: 'stijgend',
   chartTrendDecreasing: 'dalend',

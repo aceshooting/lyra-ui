@@ -20,8 +20,11 @@ The `empty` CSS part exposes the empty-state container.
 
 Controlled grounded-answer surface combining sanitized Markdown, citation badges, grounding
 assessment, and expandable source previews. It performs no model call, retrieval, citation parsing,
-or source fetching. The default entry registers `lr-grounding-summary` the first time an
-`assessment` is set; `updateComplete` waits for that registration and the child's first render.
+or source fetching. The default entry registers `lr-markdown`, `lr-empty`, `lr-citation-badge`,
+`lr-source-list`, `lr-source-card`, `lr-spinner`, `lr-button`, and `lr-grounding-summary` lazily
+on first render of the state that uses them; `updateComplete` waits for that registration and each
+child's first render. For server-rendered child markup, import those child entries before
+rendering.
 
 **Properties:** `answer: string = ''`; `citations: Citation[] = []` (attribute: false);
 `sources: DocumentRef[] = []` (attribute: false); `assessment: GroundingAssessment | null = null`

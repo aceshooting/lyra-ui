@@ -116,6 +116,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Irrestawra',
   calendarWeekLabel: 'Ġimgħa {number}, {range}',
   fileTypeAudio: 'Awdjo',
+  navigation: 'Navigazzjoni',
   attachmentUntitledFile: 'Fajl bla titlu',
   chartTrendIncreasing: 'qed tiżdied',
   chartTrendDecreasing: 'qed tonqos',

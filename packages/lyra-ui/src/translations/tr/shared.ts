@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Geri yükle',
   calendarWeekLabel: '{number}. hafta, {range}',
   fileTypeAudio: 'Ses',
+  navigation: 'Gezinme',
   attachmentUntitledFile: 'Adsız dosya',
   chartTrendIncreasing: 'yükseliyor',
   chartTrendDecreasing: 'düşüyor',

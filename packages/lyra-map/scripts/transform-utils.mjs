@@ -1,7 +1,7 @@
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const upstreamRoot = dirname(fileURLToPath(import.meta.resolve('maplibre-gl/package.json')));
+const upstreamRoot = dirname(fileURLToPath(import.meta.resolve('maplibre-gl/package.json')));
 export const upstreamSrc = resolve(upstreamRoot, 'src');
 
 /** Returns a POSIX path relative to `root` when `id` is strictly inside `root`, or undefined. */

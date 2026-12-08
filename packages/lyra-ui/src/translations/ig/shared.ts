@@ -94,6 +94,7 @@ const strings: LyraLocaleStrings = {
   restore: 'Weghachite',
   calendarWeekLabel: 'Izu nke {number}, {range}',
   fileTypeAudio: 'Ọdịyo',
+  navigation: 'Nnyagharị',
   attachmentUntitledFile: 'Faịlụ enweghị aha',
   chartTrendIncreasing: 'na-abawanye',
   chartTrendDecreasing: 'na-ebelata',

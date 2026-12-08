@@ -98,6 +98,7 @@ const strings: LyraLocaleStrings = {
   restore: 'மீட்டமை',
   calendarWeekLabel: 'வாரம் {number}, {range}',
   fileTypeAudio: 'ஒலி',
+  navigation: 'வழிசெலுத்தல்',
   attachmentUntitledFile: 'பெயரிடப்படாத கோப்பு',
   chartTrendIncreasing: 'அதிகரிக்கிறது',
   chartTrendDecreasing: 'குறைகிறது',

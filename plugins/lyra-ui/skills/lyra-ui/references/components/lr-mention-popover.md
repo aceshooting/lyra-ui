@@ -148,8 +148,8 @@ renders `open="false"` on first paint)
 
 **CSS parts:** `listbox`, `option`, `option-icon` (when `icon` is set), `option-label`,
 `option-description` (when `description` is set), `empty`, `more-results` (the localized count
-shown when more suggestions match than the list renders), and `limit` (localized notice when
-source admission omits candidates).
+shown when more suggestions match than the list renders), and `limit` (localized disabled option
+row rendered inside the open listbox when source admission omits candidates).
 
 **Themeable custom properties:** `--lr-mention-popover-option-active-bg` (default
 `var(--lr-color-brand-quiet)`) — background of the hovered or `[data-active]`

@@ -2,6 +2,24 @@ import { css } from 'lit';
 import { regionHighlightStyles } from '../region-highlight.styles.js';
 import { viewerDownloadLinkStyles, viewerEmptyNoteStyles } from '../viewer-frame.js';
 
+const previewRegionHighlights = regionHighlightStyles('document-preview', {
+  actions: css`
+    box-sizing: border-box;
+    padding: var(--lr-space-xs);
+  `,
+});
+
+const previewDownloadLink = viewerDownloadLinkStyles(
+  'document-preview',
+  css`
+    gap: var(--lr-space-xs);
+    padding: var(--lr-space-xs) var(--lr-space-m);
+    box-sizing: border-box;
+    font-size: var(--lr-font-size-sm);
+    cursor: pointer;
+  `,
+);
+
 export const styles = css`
   :host {
     display: block;
@@ -68,12 +86,7 @@ export const styles = css`
     max-block-size: 100%;
     object-fit: contain;
   }
-  ${regionHighlightStyles('document-preview', {
-    actions: css`
-      box-sizing: border-box;
-      padding: var(--lr-space-xs);
-    `,
-  })}
+  ${previewRegionHighlights}
 
   ${viewerEmptyNoteStyles}
 
@@ -99,13 +112,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-md-sm);
   }
-  ${viewerDownloadLinkStyles('document-preview', css`
-    gap: var(--lr-space-xs);
-    padding: var(--lr-space-xs) var(--lr-space-m);
-    box-sizing: border-box;
-    font-size: var(--lr-font-size-sm);
-    cursor: pointer;
-  `)}
+  ${previewDownloadLink}
   [part="download-link"] svg {
     display: block;
   }

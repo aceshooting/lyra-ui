@@ -132,8 +132,9 @@ matches, the anchor isn't `region`, or the format isn't currently `image`.
   activated. The browser download itself needs no JS (a plain `<a download>` handles it); this is
   purely for a host that wants to observe/log the download.
 - `lr-render-error` — `detail: { error }` — fired when this component rejects an unsafe text/JSON
-  URL or when its own `text/*`/`application/json` `fetch(src)` fails (network error or non-2xx
-  response). Distinct from `status="error"`, which is entirely host-driven.
+  URL, when its own `text/*`/`application/json` `fetch(src)` fails (network error or non-2xx
+  response), when an image preview fails to load, or when local `data` is unreadable or exceeds
+  the 25 MiB local ceiling. Distinct from `status="error"`, which is entirely host-driven.
 - `lr-highlight-activate` — `detail: { highlightId }` — a region highlight was clicked or activated via
   Enter/Space (image format only).
 
@@ -179,7 +180,7 @@ every other element that read them. The tone-specific resting border and hover t
 `--lr-document-preview-highlight-accent-color`, `--lr-document-preview-highlight-success-color`,
 `--lr-document-preview-highlight-warning-color`, `--lr-document-preview-highlight-danger-color`,
 and `--lr-document-preview-highlight-neutral-color` (defaulting respectively to the matching
-brand/success/warning/danger color tokens, and to the quiet text grey `--lr-color-text-quiet` for
+brand/success/warning/danger color tokens, and to `--lr-color-neutral` for
 neutral). `--lr-document-preview-download-link-hover-bg`
 defaults to `color-mix(in oklab, var(--lr-color-brand), var(--lr-color-mix-partner)
 var(--lr-color-mix-hover))`; `--lr-document-preview-download-link-active-bg` uses the same mix with
