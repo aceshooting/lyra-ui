@@ -211,6 +211,11 @@ export const styles = css`
   lr-virtual-list::part(group-icon-collapsed) {
     transform: none;
   }
+  /* A long unbroken group name wraps inside the toggle instead of overflowing a narrow list. */
+  lr-virtual-list::part(group-label) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
   lr-virtual-list::part(group-icon) {
     align-items: center;
     justify-content: center;
@@ -240,7 +245,7 @@ export const styles = css`
     /* Compact glyph in an interactive box at the shared minimum target size. */
     ${iconHitTarget}
     padding: 0;
-    border: 0;
+    border: var(--lr-icon-button-border, 0);
     border-radius: var(--lr-icon-button-radius, var(--lr-radius-xs));
     background: var(--lr-icon-button-bg, transparent);
     color: var(--lr-icon-button-color, var(--lr-color-text-quiet));
@@ -250,6 +255,7 @@ export const styles = css`
     ${iconCentring}
   }
   lr-virtual-list::part(row-action):hover {
+    border: var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0));
     background: var(
       --lr-thread-list-row-action-hover-bg,
       var(--lr-icon-button-hover-bg, var(--lr-color-surface-raised))
@@ -260,6 +266,7 @@ export const styles = css`
     );
   }
   lr-virtual-list::part(row-action):active {
+    border: var(--lr-icon-button-active-border, var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0)));
     background: var(
       --lr-thread-list-row-action-active-bg,
       var(
@@ -277,6 +284,18 @@ export const styles = css`
   }
   lr-virtual-list::part(row-action):focus-visible {
     ${focusRing}
+  }
+  /* Forced colors replace the tinted pointer fills with the canvas; system colours keep the
+     hovered and pressed action distinguishable, as the search clear button already is. */
+  @media (forced-colors: active) {
+    lr-virtual-list::part(row-action):hover {
+      background: Highlight;
+      color: HighlightText;
+    }
+    lr-virtual-list::part(row-action):active {
+      background: Highlight;
+      color: HighlightText;
+    }
   }
   lr-virtual-list::part(pin-icon) {
     display: inline-flex;

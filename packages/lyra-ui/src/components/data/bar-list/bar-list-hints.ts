@@ -22,9 +22,14 @@ export class BarListHints {
   }
 
   private clearDescription(): void {
-    this.description?.lease.release();
-    this.description?.proxy.remove();
+    const description = this.description;
     this.description = undefined;
+    if (!description) return;
+    description.lease.release();
+    // Focus can leave because an author is replacing or moving the described control, and some
+    // engines report that blur from inside the author's own DOM operation, where the proxy may be
+    // its reference node. The proxy leaves the host once that operation has completed.
+    queueMicrotask(() => description.proxy.remove());
   }
 
   private paint(): void {
@@ -82,10 +87,21 @@ export class BarListHints {
   }
 
   syncSlot(slot: HTMLSlotElement): void {
-    const label = slot.parentElement;
-    if (!label?.hasAttribute('data-tooltip')) return;
+    const label = slot.parentNode;
+    if (!isHtmlElement(label) || !label.hasAttribute('data-tooltip')) return;
     if (slot.assignedElements().length && collectComposedFocusTargets(slot).elements.length) label.removeAttribute('tabindex');
     else label.tabIndex = 0;
+    // Removing a focused slotted control raises no blur in every engine, so the swap itself
+    // releases what that focus held: the description proxy and the keyboard-opened hint.
+    const anchor = label.parentNode;
+    if (
+      isHtmlElement(anchor) && (this.description?.anchor === anchor || this.keyboard === anchor) &&
+      !composedContains(anchor, deepActiveElementIn(this.host.ownerDocument))
+    ) {
+      this.clearDescription();
+      if (this.keyboard === anchor) this.keyboard = undefined;
+      this.paint();
+    }
   }
 
   sync(root: ParentNode, initial: boolean): void {

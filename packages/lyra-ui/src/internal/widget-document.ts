@@ -88,6 +88,37 @@ function readDocumentField(
   }
 }
 
+/** A `{ $bind, fallback? }` record is document structure rather than an opaque leaf: it is read
+ * once, bounded like any other string prop and frozen, so later caller mutation or a throwing
+ * accessor cannot reach past the snapshot. Other values keep their identity. */
+function snapshotDocumentPropValue(value: unknown): unknown {
+  if (typeof value === 'string') return truncateWidgetString(value);
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, '$bind')
+  ) {
+    return value;
+  }
+  const path = readDocumentField(value, '$bind');
+  if (path === DOCUMENT_INVALID) return DOCUMENT_INVALID;
+  if (typeof path !== 'string') return value;
+  const fallback = readDocumentField(value, 'fallback');
+  if (fallback === DOCUMENT_INVALID) return DOCUMENT_INVALID;
+  return Object.freeze({
+    $bind: path,
+    ...(fallback === DOCUMENT_MISSING
+      ? {}
+      : {
+          fallback:
+            typeof fallback === 'string'
+              ? truncateWidgetString(fallback)
+              : fallback,
+        }),
+  });
+}
+
 function snapshotDocumentProps(
   input: object
 ): Readonly<Record<string, unknown>> | typeof DOCUMENT_INVALID {
@@ -97,10 +128,10 @@ function snapshotDocumentProps(
     for (const key in input) {
       if (!Object.hasOwn(input, key)) continue;
       if (admitted >= WIDGET_MAX_PROPS_PER_NODE) break;
-      const value = Reflect.get(input, key);
+      const value = snapshotDocumentPropValue(Reflect.get(input, key));
+      if (value === DOCUMENT_INVALID) return DOCUMENT_INVALID;
       admitted += 1;
-      output[key] =
-        typeof value === 'string' ? truncateWidgetString(value) : value;
+      output[key] = value;
     }
   } catch {
     return DOCUMENT_INVALID;
@@ -229,10 +260,11 @@ function snapshotDocumentNode(
 }
 
 /**
- * Creates an immediate, bounded, frozen version-two document snapshot. Widget-owned structure and
- * prop records are copied; opaque prop values and action payloads intentionally retain identity.
- * String children and string prop values are truncated to `WIDGET_MAX_STRING_LENGTH`, the same
- * silent admission ceiling the depth/node/prop budgets apply here.
+ * Creates an immediate, bounded, frozen version-two document snapshot. Widget-owned structure,
+ * prop records and `{ $bind, fallback }` binding records are copied; opaque prop values and action
+ * payloads intentionally retain identity. String children, string prop values and string binding
+ * fallbacks are truncated to `WIDGET_MAX_STRING_LENGTH`, the same silent admission ceiling the
+ * depth/node/prop budgets apply here.
  * Malformed, cyclic, duplicate-id, or hostile input throws `TypeError` before a document escapes.
  */
 export function createWidgetDocument(root: LyraWidgetNode): LyraWidgetDocument {
@@ -330,24 +362,23 @@ function capResolvedString(
   return capped;
 }
 
-function isBinding(value: unknown): value is LyraWidgetBinding {
-  return Boolean(
-    value &&
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      typeof (value as LyraWidgetBinding).$bind === 'string'
-  );
+/** The binding path, read exactly once, or `undefined` for a value that is not a binding. */
+function bindingPath(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const path: unknown = (value as LyraWidgetBinding).$bind;
+  return typeof path === 'string' ? path : undefined;
 }
 
 function resolveValue(
   value: unknown,
   ctx: ResolveContext
 ): { value: unknown; path?: string } {
-  if (!isBinding(value)) return { value };
-  const resolved = readWidgetPointer(ctx.bindingState, value.$bind);
+  const path = bindingPath(value);
+  if (path === undefined) return { value };
+  const resolved = readWidgetPointer(ctx.bindingState, path);
   return {
-    value: resolved === undefined ? value.fallback : resolved,
-    path: value.$bind,
+    value: resolved === undefined ? (value as LyraWidgetBinding).fallback : resolved,
+    path,
   };
 }
 

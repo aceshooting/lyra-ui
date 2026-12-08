@@ -16,6 +16,7 @@ import {
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { RovingToolbarController } from '../../../internal/roving-toolbar.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -150,10 +151,13 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   private pendingFocus?: PendingSuggestionFocus;
   private focusRepairGeneration = 0;
 
-  private normalizeSuggestions(items: readonly LyraChatSuggestion[] | undefined): LyraChatSuggestion[] {
+  private suggestionsMemo?: { readonly source: unknown; readonly value: readonly LyraChatSuggestion[] };
+
+  private normalizeSuggestions(items: unknown): readonly LyraChatSuggestion[] {
+    if (!Array.isArray(items)) return [];
     const seen = new Set<string>();
     const normalized: LyraChatSuggestion[] = [];
-    for (const suggestion of items ?? []) {
+    for (const suggestion of items as readonly LyraChatSuggestion[]) {
       let suggestionId: unknown;
       let label: unknown;
       try {
@@ -175,8 +179,17 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     return normalized;
   }
 
-  private get effectiveSuggestions(): LyraChatSuggestion[] {
-    return this.normalizeSuggestions(this.suggestions);
+  /** The normalized list for one assigned snapshot, reused until a new array is assigned. */
+  private normalizedSuggestions(items: unknown): readonly LyraChatSuggestion[] {
+    const memo = this.suggestionsMemo;
+    if (memo && memo.source === items) return memo.value;
+    const value = this.normalizeSuggestions(items);
+    this.suggestionsMemo = { source: items, value };
+    return value;
+  }
+
+  private get effectiveSuggestions(): readonly LyraChatSuggestion[] {
+    return this.normalizedSuggestions(this.suggestions);
   }
 
   override disconnectedCallback(): void {
@@ -205,9 +218,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
         : undefined;
     }
     if (changed.has('suggestions')) {
-      const previous = this.normalizeSuggestions(
-        changed.get('suggestions') as readonly LyraChatSuggestion[] | undefined,
-      );
+      const previous = this.normalizedSuggestions(changed.get('suggestions'));
       const current = this.effectiveSuggestions;
       const activeId = this.pendingFocus?.suggestionId ?? previous[this.activeIndex]?.suggestionId;
       const remapped = activeId
@@ -301,7 +312,12 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     );
     if (target === null) {
       const navigationKey = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End';
-      if (navigationKey && suggestions.length > 0 && suggestions.every((item) => this.isSuggestionDisabled(item))) {
+      if (
+        navigationKey &&
+        !shouldIgnoreNavigationKey(e) &&
+        suggestions.length > 0 &&
+        suggestions.every((item) => this.isSuggestionDisabled(item))
+      ) {
         e.preventDefault();
       }
       return;

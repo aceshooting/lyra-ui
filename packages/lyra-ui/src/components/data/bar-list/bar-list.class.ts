@@ -82,8 +82,10 @@ function validRows(value: unknown): ResolvedRow[] {
     const { label, value: rowValue, variant, key, color, secondary, hint, markerValue } = entry as Partial<Record<keyof LyraBarListItem, unknown>>;
     if (typeof label !== 'string') continue;
     const rowKey = typeof key === 'string' && key.trim() ? key : '';
-    if (keys.has(rowKey)) duplicates.add(rowKey);
-    keys.add(rowKey);
+    if (rowKey) {
+      if (keys.has(rowKey)) duplicates.add(rowKey);
+      keys.add(rowKey);
+    }
     rows.push({
       label,
       index: rows.length,
@@ -102,20 +104,18 @@ function validRows(value: unknown): ResolvedRow[] {
   return rows;
 }
 
-/** Stable value ordering; rows without a value always sort last. */
+/** Stable value ordering (`index` is each row's source position); rows without a value always
+ *  sort last. */
 function sortRows(rows: ResolvedRow[], sort: LyraBarListSort): ResolvedRow[] {
   if (sort === 'none') return rows;
   const direction = sort === 'ascending' ? 1 : -1;
-  return rows
-    .map((row, index) => ({ row, index }))
-    .sort((a, b) => {
-      if (a.row.value === null || b.row.value === null) {
-        if (a.row.value === b.row.value) return a.index - b.index;
-        return a.row.value === null ? 1 : -1;
-      }
-      return (a.row.value - b.row.value) * direction || a.index - b.index;
-    })
-    .map(({ row }) => row);
+  return [...rows].sort((a, b) => {
+    if (a.value === null || b.value === null) {
+      if (a.value === b.value) return a.index - b.index;
+      return a.value === null ? 1 : -1;
+    }
+    return (a.value - b.value) * direction || a.index - b.index;
+  });
 }
 
 /**
@@ -277,9 +277,18 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     }
   }
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.loadingHints;
+  // Idle reads return Lit's own promise; while the hint module loads, settle after it and after
+  // the fallback render a failed load schedules.
+  protected override getUpdateComplete(): Promise<boolean> {
+    return this.loadingHints ? this.waitForHints() : super.getUpdateComplete();
+  }
+
+  private async waitForHints(): Promise<boolean> {
+    let complete = await super.getUpdateComplete();
+    while (this.loadingHints) {
+      await this.loadingHints;
+      complete = await super.getUpdateComplete();
+    }
     return complete;
   }
 

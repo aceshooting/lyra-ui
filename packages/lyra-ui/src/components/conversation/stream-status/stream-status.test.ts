@@ -113,6 +113,19 @@ it('normalizes invalid connection-state writes and exposes phase as getter-only'
   expect(Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'phase')?.set).to.be.undefined;
 });
 
+it('repairs a foreign connection-state attribute written after mount', async () => {
+  const el = await renderFixture<LyraStreamStatus>(html`<lr-stream-status></lr-stream-status>`);
+  el.setAttribute('connection-state', 'invalid');
+  await el.updateComplete;
+  expect([el.connectionState, el.getAttribute('connection-state')]).to.deep.equal(['idle', 'idle']);
+
+  el.connectionState = 'streaming';
+  await el.updateComplete;
+  el.setAttribute('connection-state', 'also-invalid');
+  await el.updateComplete;
+  expect([el.connectionState, el.getAttribute('connection-state')]).to.deep.equal(['idle', 'idle']);
+});
+
 it('renders persistent localized text for every phase without making it a live region', async () => {
   const el = (await fixture(html`
     <lr-stream-status
@@ -454,6 +467,8 @@ it('shows the actions slot once something is slotted, detected on first paint an
 
   other.appendChild(button);
   otherSlot.dispatchEvent(new Event('slotchange'));
+  // Slot presence reconciles one microtask after slotchange and only then schedules its update.
+  await waitUntil(() => !otherActions.hasAttribute('hidden'), 'slotchange reveals the actions wrapper');
   await other.updateComplete;
   expect(otherActions.hasAttribute('hidden')).to.be.false;
 });

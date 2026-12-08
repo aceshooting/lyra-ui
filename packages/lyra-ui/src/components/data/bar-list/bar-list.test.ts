@@ -190,3 +190,9 @@ it('reports the selection that the activation listener retained', async () => {
   part(el, 'toggle')!.click();
   expect(selected).to.equal('');
 });
+
+it('keeps one settled updateComplete promise while idle in tooltip mode', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list hint-mode="tooltip" .items=${[{ label: 'Alpha', value: 1, hint: 'Note' }]}></lr-bar-list>`);
+  await el.updateComplete;
+  expect(el.updateComplete === el.updateComplete).to.equal(true);
+});

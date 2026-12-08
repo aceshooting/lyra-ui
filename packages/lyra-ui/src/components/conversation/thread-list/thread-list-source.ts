@@ -98,7 +98,11 @@ function projectThread(value: unknown): LyraChatThread | undefined {
   return thread;
 }
 
-export function canonicalThreads(values: readonly unknown[]): readonly LyraChatThread[] {
+const NO_THREADS: readonly LyraChatThread[] = Object.freeze([]);
+
+export function canonicalThreads(values: unknown): readonly LyraChatThread[] {
+  // `threads` keeps a caller's non-array assignment (null, a number, a plain object) as is.
+  if (!Array.isArray(values)) return NO_THREADS;
   const cached = canonicalThreadSnapshots.get(values);
   if (cached) return cached;
   const projected: LyraChatThread[] = [];

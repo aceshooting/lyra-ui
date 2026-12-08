@@ -13,3 +13,10 @@ it('recovers the local month of older threads, including years before 100', () =
   expect(bucketFor({ id: 'a', title: 'Thread', timestamp: localDate(2025, 1, 1) }, localDate(2025, 2, 3).getTime())).to.equal('previous30');
   expect(dateForBucket('today')).to.equal(undefined);
 });
+
+it('resolves the earliest representable month to a valid date in that month', () => {
+  const earliest = new Date(-8.64e15);
+  const bucket = dateForBucket(bucketFor({ id: 'a', title: 'Thread', timestamp: earliest }, localDate(2500).getTime()));
+  expect(Number.isFinite(bucket?.getTime())).to.equal(true);
+  expect([bucket?.getFullYear(), bucket?.getMonth()]).to.deep.equal([earliest.getFullYear(), earliest.getMonth()]);
+});

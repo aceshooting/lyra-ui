@@ -4,6 +4,7 @@ import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { directive, type ElementPart } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 import { property, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
@@ -44,26 +45,30 @@ const JUSTIFY_VALUE: Record<string, string> = {
   end: 'flex-end',
   between: 'space-between',
 };
+// A built-in text node takes no layout props.
+const NO_BUILTIN_STYLE: Readonly<Record<string, string>> = Object.freeze({});
+// The resolver admits exactly these `align` values for row/col nodes.
 const ALIGN_VALUE: Record<string, string> = {
   start: 'flex-start',
-  'flex-start': 'flex-start',
   center: 'center',
   end: 'flex-end',
-  'flex-end': 'flex-end',
   stretch: 'stretch',
-  baseline: 'baseline',
-  'self-start': 'self-start',
-  'self-end': 'self-end',
-  'first baseline': 'first baseline',
-  'last baseline': 'last baseline',
-  normal: 'normal',
 };
 
-function sanitizeAlignValue(value: string): string | undefined {
-  return ALIGN_VALUE[value.trim().toLowerCase()];
-}
-
 type WidgetEventHandler = (event: Event, node: ResolvedElement, current: () => boolean) => void;
+
+// Class-field defaults are observable only on an upgraded instance. A prop first assigned before
+// its element was defined has no captured default, so it is read from one pristine,
+// never-connected instance per constructor instead.
+const pristineMappedElements = new WeakMap<object, Record<string, unknown>>();
+function pristineDefault(element: HTMLElement, key: string): unknown {
+  let pristine = pristineMappedElements.get(element.constructor);
+  if (!pristine) {
+    pristine = element.ownerDocument.createElement(element.localName) as unknown as Record<string, unknown>;
+    pristineMappedElements.set(element.constructor, pristine);
+  }
+  return pristine[key];
+}
 
 function mappedEvents(node: ResolvedElement): Set<string> {
   const events = new Set<string>();
@@ -80,6 +85,7 @@ class MappedWidget extends AsyncDirective {
   private current!: () => boolean;
   private events = new Set<string>();
   private readonly defaults = new Map<string, unknown>();
+  private readonly assigned = new Set<string>();
 
   override render(_node: ResolvedElement, _handle: WidgetEventHandler, _current: () => boolean): typeof nothing {
     return nothing;
@@ -101,16 +107,27 @@ class MappedWidget extends AsyncDirective {
     const previous = this.synced?.props;
     this.synced = node;
     for (const key of Object.keys(previous ?? {})) {
-      if (!Object.hasOwn(node.props, key)) target[key] = this.defaults.get(key);
+      if (!Object.hasOwn(node.props, key)) this.restoreDefault(target, key);
     }
     for (const [key, value] of Object.entries(node.props)) {
-      if (!this.defaults.has(key)) this.defaults.set(key, target[key]);
+      if (!this.assigned.has(key)) {
+        this.assigned.add(key);
+        // An undefined element still lacks its class defaults; its later upgrade supplies them.
+        if (element.matches(':defined')) this.defaults.set(key, target[key]);
+      }
       if (!previous || !Object.hasOwn(previous, key) || !Object.is(previous[key], value)) target[key] = value;
     }
     const next = mappedEvents(node);
     for (const event of this.events) if (!next.has(event)) element.removeEventListener(event, this.onEvent);
     for (const event of next) if (!this.events.has(event)) element.addEventListener(event, this.onEvent);
     this.events = next;
+  }
+
+  private restoreDefault(target: Record<string, unknown>, key: string): void {
+    if (this.defaults.has(key)) target[key] = this.defaults.get(key);
+    else if (this.element.matches(':defined')) target[key] = pristineDefault(this.element, key);
+    // Still undefined: dropping the pending own property lets the upgrade apply its default.
+    else delete target[key];
   }
 
   private readonly onEvent = (event: Event): void => this.handle(event, this.node, this.current);
@@ -199,8 +216,12 @@ export interface LyraWidgetRendererEventMap {
  * generation. Binding-state-only re-resolution remains quiet, while replacing the document root
  * or registry releases its prior warning keys before resolving the new generation.
  * A malformed root or nested node fails closed: the prior rendered tree is cleared and exactly one
- * `lr-render-error` describes the rejected update.
- * The normal `lr-widget-renderer.js` registration entry installs the eight mapped custom elements.
+ * `lr-render-error` describes the rejected update. A renderer detached when that happens reports
+ * the failure on reconnect only if its current document is still the rejected one.
+ * A bound control's requested value is read from the event detail's own field named after the
+ * bound prop, then from a `value` detail field, then from the control's own property.
+ * The normal `lr-widget-renderer.js` registration entry installs seven of the eight mapped custom
+ * elements and loads `lr-markdown` the first time a rendered document contains a `markdown` node.
  * Every renderer owns an explicit immutable registry value, defaulting to the frozen built-in
  * registry. A lean consumer imports this side-effect-free class module, defines the renderer,
  * imports only its mapped registrations, and assigns a registry made by
@@ -247,6 +268,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
     registry: LyraWidgetTypeRegistry;
   };
   private failedDocument?: LyraWidgetDocument | null;
+  private pendingRenderError?: { readonly document: LyraWidgetDocument | null; readonly error: Error };
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
@@ -296,16 +318,27 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
         }
         this.resolved = next;
         this.failedDocument = undefined;
+        this.pendingRenderError = undefined;
       } catch (error) {
         this.resolved = null;
         if (this.failedDocument !== this.document) {
           this.failedDocument = this.document;
-          const detail = { error: normalizedRenderError(error) };
-          this.scheduleAfterUpdate(() => this.emit('lr-render-error', detail), 'render-error');
+          // Read when the callback runs: a detached renderer replays it on reconnect, by which time
+          // a newer failure may have replaced this one or a valid document may have cleared it.
+          this.pendingRenderError = { document: this.document, error: normalizedRenderError(error) };
+          this.scheduleAfterUpdate(this.emitPendingRenderError, 'render-error');
         }
       }
     }
   }
+
+  private readonly emitPendingRenderError = (): void => {
+    const pending = this.pendingRenderError;
+    this.pendingRenderError = undefined;
+    if (pending && pending.document === this.failedDocument) {
+      this.emit('lr-render-error', { error: pending.error });
+    }
+  };
 
   private builtinStyle(node: ResolvedElement): Record<string, string> {
     const gap =
@@ -314,7 +347,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
         : undefined;
     const align =
       typeof node.props['align'] === 'string'
-        ? sanitizeAlignValue(node.props['align'])
+        ? ALIGN_VALUE[node.props['align']]
         : undefined;
     const justifyRaw =
       typeof node.props['justify'] === 'string'
@@ -343,8 +376,12 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
     for (const binding of node.bindings) {
       if (binding.event !== event.type || !current()) continue;
       const detail = (event as CustomEvent<unknown>).detail;
-      const value = detail !== null && typeof detail === 'object' && Object.hasOwn(detail, 'value')
-        ? (detail as { value: unknown }).value
+      // A control reporting several fields (`{ checked, value }`) names the bound prop's own one.
+      const field = detail !== null && typeof detail === 'object'
+        ? [binding.prop, 'value'].find((key) => Object.hasOwn(detail, key))
+        : undefined;
+      const value = field !== undefined
+        ? (detail as Record<string, unknown>)[field]
         : (event.currentTarget as unknown as Record<string, unknown>)[binding.prop];
       if (!current()) return;
       this.emit('lr-widget-state-change', {
@@ -393,7 +430,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
         : 'text';
     return html`<div
       part=${part}
-      style=${styleMap(this.builtinStyle(node))}
+      style=${styleMap(node.kind === 'builtin-text' ? NO_BUILTIN_STYLE : this.builtinStyle(node))}
       slot=${node.slot ?? nothing}
     >
       ${node.kind === 'builtin-text' ? node.props['value'] ?? nothing : nothing}
@@ -415,8 +452,9 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
   }
 
   override render(): TemplateResult {
+    // Keyed like every nested node, so a root with a different identity gets a fresh element.
     return html`<div part="base">
-      ${this.resolved ? this.renderChildValue(this.resolved) : nothing}
+      ${this.resolved ? keyed(this.resolved.nodeKey, this.renderChildValue(this.resolved)) : nothing}
     </div>`;
   }
 }

@@ -837,3 +837,43 @@ it('delivers an initial host focus request after its first enabled chip renders'
   await waitUntil(() => chips.shadowRoot?.activeElement?.getAttribute('data-suggestion-id') === 'b');
   expect(chips.shadowRoot?.querySelector('[data-suggestion-id="b"]')?.getAttribute('tabindex')).to.equal('0');
 });
+
+it('renders no chips for a non-array suggestions assignment and recovers on the next array', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`<lr-suggestion-chips .suggestions=${suggestions}></lr-suggestion-chips>`);
+  const chipCount = (): number => el.shadowRoot!.querySelectorAll('[part~="chip"]').length;
+  for (const value of [42, {}, null, undefined]) {
+    el.suggestions = value as unknown as LyraSuggestionChips['suggestions'];
+    await el.updateComplete;
+    expect(chipCount(), String(value)).to.equal(0);
+    el.suggestions = suggestions;
+    await el.updateComplete;
+    expect(chipCount(), String(value)).to.equal(3);
+  }
+});
+
+it('leaves modified and composing navigation chords to the browser when every suggestion is disabled', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips .suggestions=${suggestions.map((suggestion) => ({ ...suggestion, disabled: true }))}></lr-suggestion-chips>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const chords: KeyboardEventInit[] = [
+    { key: 'ArrowLeft', altKey: true },
+    { key: 'ArrowRight', altKey: true },
+    { key: 'Home', ctrlKey: true },
+    { key: 'End', metaKey: true },
+    { key: 'ArrowRight', isComposing: true },
+  ];
+  for (const chord of chords) {
+    const event = new KeyboardEvent('keydown', { ...chord, bubbles: true, composed: true, cancelable: true });
+    base.dispatchEvent(event);
+    expect(event.defaultPrevented, JSON.stringify(chord)).to.equal(false);
+  }
+});
+
+it('wraps a single unbreakable detail token instead of clipping it', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`<lr-suggestion-chips style="inline-size:140px" .suggestions=${[
+    { suggestionId: 'a', label: 'Short', detail: 'UnbrokenDetail'.repeat(10) },
+  ]}></lr-suggestion-chips>`);
+  const detail = el.shadowRoot!.querySelector<HTMLElement>('[part="chip-detail"]')!;
+  expect(detail.scrollWidth).to.be.at.most(detail.clientWidth + 1);
+});

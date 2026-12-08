@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { newestCollectionWindow } from '../../../internal/collection-window.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
-import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, getCollectionDateTime, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -9,11 +9,11 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
-import { srOnly } from '../../../internal/a11y.js';
 import { captureComposedFocusRepair, applyComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { styles } from './transcript-feed.styles.js';
 import { presenceTrueDefaultBooleanConverter as trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { normalizeLyraTimestamp, type LyraTimestamp } from '../timestamp.js';
+import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_transcriptFeedEmpty, LYRA_DEFAULT_transcriptFeedInputLimit, LYRA_DEFAULT_transcriptFeedInterim, LYRA_DEFAULT_transcriptFeedLabel, LYRA_DEFAULT_transcriptFeedRegion, LYRA_DEFAULT_transcriptFeedWindowNotice } from '../../../internal/default-strings/conversation.generated.js';
@@ -113,7 +113,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   protected static override readonly ownedCollectionProperties = Object.freeze(['entries']);
   protected static readonly appendOrderedCollectionProperties = Object.freeze(['entries']);
 
-  static override styles = [LyraElement.styles, srOnly, styles];
+  static override styles = [LyraElement.styles, styles];
 
   /** Transcript entries to render, in order. */
   @property({ attribute: false }) entries: readonly LyraTranscriptEntry[] = [];
@@ -123,7 +123,8 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   /** Shows each entry's timestamp. */
   @property({ type: Boolean, attribute: 'with-timestamps' }) withTimestamps = false;
 
-  /** Overrides the default `Intl.DateTimeFormat` short-time rendering. */
+  /** Overrides the default `Intl.DateTimeFormat` short-time rendering. A formatter that throws, or
+   *  returns `null`/`undefined`, falls back to the default. */
   @property({ attribute: false }) formatTimestamp?: (date: Date) => string;
   /** `> 0` renders only the newest N rows (host `entries` data is untouched); `0` explicitly
    *  opts into rendering the full history. */
@@ -154,13 +155,13 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return finiteCount(this.maxRenderedEntries, 500);
   }
 
-  private normalizedMemo?: { source: readonly LyraTranscriptEntry[]; entries: LyraTranscriptEntry[] };
+  private normalizedMemo?: { source: unknown; entries: LyraTranscriptEntry[] };
 
   private get normalizedEntries(): LyraTranscriptEntry[] {
-    const source = this.entries;
-    if (this.normalizedMemo?.source === source) return this.normalizedMemo.entries;
+    const source: unknown = this.entries;
+    if (this.normalizedMemo && this.normalizedMemo.source === source) return this.normalizedMemo.entries;
     const seen = new Set<string>();
-    const entries = source.filter((entry) => {
+    const entries = !Array.isArray(source) ? [] : (source as readonly LyraTranscriptEntry[]).filter((entry) => {
       if (entry === null || typeof entry !== 'object') return false;
       if (
         typeof entry.id !== 'string' ||
@@ -298,6 +299,12 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return !prev || prev.speaker !== current.speaker;
   }
 
+  /** An entry's timestamp as a valid date. A `Date` arrives as the readonly snapshot the entries
+   *  boundary made of it, whose time is read without calling the caller's own methods. */
+  private entryDate(timestamp: LyraTimestamp): Date | undefined {
+    return normalizeLyraTimestamp(typeof timestamp === 'object' ? getCollectionDateTime(timestamp) : timestamp);
+  }
+
   private renderEntry(
     entry: LyraTranscriptEntry,
     showSpeaker: boolean,
@@ -306,7 +313,7 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
   ): TemplateResult {
     const parts = ['entry'];
     if (interim) parts.push('interim');
-    const date = format && entry.timestamp != null ? normalizeLyraTimestamp(entry.timestamp) : null;
+    const date = format && entry.timestamp != null ? this.entryDate(entry.timestamp) : null;
     return html`
       <div part=${parts.join(' ')} ?data-interim=${interim}>
         ${showSpeaker && typeof entry.speaker === 'string' && entry.speaker
@@ -336,10 +343,9 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     const inputLimit = this.inputLimitMessage();
     const finals = entries.filter((entry) => !entry.interim);
     const interims = entries.filter((entry) => entry.interim);
-    const format = !this.withTimestamps
-      ? undefined
-      : this.formatTimestamp ??
-        getDateTimeFormat(this.effectiveLocale, { hour: 'numeric', minute: '2-digit' }).format;
+    const format = !this.withTimestamps ? undefined : (date: Date): string =>
+      callerFormattedText(this.formatTimestamp, [date], () =>
+        getDateTimeFormat(this.effectiveLocale, { hour: 'numeric', minute: '2-digit' }).format(date));
     const empty = entries.length === 0;
     return html`
       <div

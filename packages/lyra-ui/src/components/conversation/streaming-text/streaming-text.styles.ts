@@ -1,6 +1,7 @@
 import { css } from 'lit';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 
-export const styles = css`
+export const styles = [css`
   :host {
     display: block;
     overflow-wrap: break-word;
@@ -53,4 +54,7 @@ export const styles = css`
       opacity: 1;
     }
   }
-`;
+`,
+  // The bar is painted only by its background, which forced colors replace with the page canvas.
+  forcedColorsDivider("[part='cursor']"),
+];

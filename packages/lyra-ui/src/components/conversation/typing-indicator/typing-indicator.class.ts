@@ -137,12 +137,19 @@ export class LyraTypingIndicator extends LyraElement {
   private explicitAriaLabel: string | null = null;
   private readonly sink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcedLabel?: string;
+  private serverRendered = false;
 
   override connectedCallback(): void {
+    // Only parsed server markup can supply a shadow root before the first update.
+    this.serverRendered ||= !this.hasUpdated && this.shadowRoot !== null;
     super.connectedCallback();
     if (this.hasUpdated) this.announce();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.sink.adopted();
+  }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
@@ -150,6 +157,8 @@ export class LyraTypingIndicator extends LyraElement {
   }
 
   private announce(): void {
+    // A detached update cannot reach the sink; leave the label unannounced so reconnecting says it.
+    if (!this.isConnected) return;
     const label = this.accessibleLabel;
     if (label === this.announcedLabel) return;
     this.announcedLabel = label;
@@ -165,6 +174,11 @@ export class LyraTypingIndicator extends LyraElement {
     super.willUpdate(changed);
     this.setAttribute('role', 'status');
     const currentAriaLabel = this.getAttribute('aria-label');
+    // A server-rendered name equal to the generated one is this component's own output.
+    if (!this.hasUpdated && this.serverRendered &&
+      currentAriaLabel === (normalizeLabel(this.label) ?? this.localize('thinking'))) {
+      this.appliedAriaLabel = currentAriaLabel;
+    }
     if (currentAriaLabel !== this.appliedAriaLabel) {
       this.explicitAriaLabel = currentAriaLabel;
     }

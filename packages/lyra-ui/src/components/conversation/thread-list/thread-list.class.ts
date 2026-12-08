@@ -1,4 +1,3 @@
-import { srOnly } from '../../../internal/a11y.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -55,9 +54,10 @@ import {
 } from '../../../internal/intl-cache.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import type { LyraChatThread, ThreadBucketKey, ThreadListGrouping } from './thread-list-types.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
-import { callerFormattedText } from '../../../internal/caller-format.js';
+import { callerFormatted, callerFormattedText } from '../../../internal/caller-format.js';
+import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_archiveConversation, LYRA_DEFAULT_conversationActionWithTitle, LYRA_DEFAULT_deleteConversation, LYRA_DEFAULT_pinConversation, LYRA_DEFAULT_searchThreads, LYRA_DEFAULT_threadGroupArchived, LYRA_DEFAULT_threadGroupPinned, LYRA_DEFAULT_threadGroupPrevious30Days, LYRA_DEFAULT_threadGroupPrevious7Days, LYRA_DEFAULT_threadGroupToday, LYRA_DEFAULT_threadGroupYesterday, LYRA_DEFAULT_threadListEmpty, LYRA_DEFAULT_threadListInputLimit, LYRA_DEFAULT_threadListLabel, LYRA_DEFAULT_threadListMatchAnnounce, LYRA_DEFAULT_unarchiveConversation, LYRA_DEFAULT_unpinConversation } from '../../../internal/default-strings/conversation.generated.js';
@@ -72,6 +72,10 @@ const THREAD_LIST_CHILDREN = {
 
 export type { LyraChatThread, ThreadBucketKey, ThreadListGrouping } from './thread-list-types.js';
 export type ThreadRowAction = 'pin' | 'archive' | 'delete';
+
+type ThreadListGroupItem = Extract<ThreadListItem, { kind: 'group' }>;
+const NO_STRINGS: readonly string[] = Object.freeze([]);
+const NO_ROW_ACTIONS: readonly ThreadRowAction[] = Object.freeze([]);
 
 /** Global provider query; callbacks are applied by the provider, never to a partial page. */
 export interface ThreadListSourceQuery {
@@ -186,6 +190,8 @@ function hasRenderedContent(value: unknown): boolean {
  * `actions` surface itself — beyond `rowActions`'s closed `pin | archive | delete` set, e.g. a
  * `<lr-dropdown>` + `<lr-menu>` with Rename/Delete — sets `renderActions` instead; its content is appended after any
  * built-in `rowActions` output in the same slot, and `wrapRow` continues to compose around the result.
+ * A row hook that throws omits only its own output for that row; a throwing `wrapRow` leaves that
+ * row unwrapped inside its `row-wrapper`.
  *
  * Public collection properties take bounded, detached readonly sequences. Thread display fields
  * are projected from own data descriptors once per assignment; callbacks retain the caller's
@@ -380,9 +386,9 @@ function hasRenderedContent(value: unknown): boolean {
  * @cssprop --lr-icon-button-bg - Resting background of the search clear button.
  * @cssprop --lr-icon-button-active-bg - Pressed background of the search clear button.
  * @cssprop --lr-icon-button-hover-bg - Hover background of the search clear button.
- * @cssprop --lr-icon-button-border - Resting border of the search clear button.
- * @cssprop --lr-icon-button-active-border - Pressed border of the search clear button.
- * @cssprop --lr-icon-button-hover-border - Hover border of the search clear button.
+ * @cssprop --lr-icon-button-border - Resting border of the row actions and the search clear button.
+ * @cssprop --lr-icon-button-active-border - Pressed border of the row actions and the search clear button.
+ * @cssprop --lr-icon-button-hover-border - Hover border of the row actions and the search clear button.
  * @cssprop --lr-icon-button-color - Resting foreground of the search clear button.
  * @cssprop --lr-icon-button-active-color - Pressed foreground of the search clear button.
  * @cssprop --lr-icon-button-hover-color - Hover foreground of the search clear button.
@@ -425,7 +431,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   protected static override readonly ownedCollectionProperties = Object.freeze(['threads', 'groupOrder', 'collapsedGroupIds', 'rowActions']);
   protected static override readonly identityCollectionProperties = Object.freeze(['threads']);
 
-  static override styles = [LyraElement.styles, contextualSizes, srOnly, styles];
+  static override styles = [LyraElement.styles, contextualSizes, styles];
   private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
   private get inputLimitMessage(): string {
     if (this.sourceMode) return '';
@@ -502,14 +508,14 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         page = 0; this.sourcePage = 0;
       }
       const revision = source.revision;
-      const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, ...queryInputs, this.collapsedGroupIds, page];
+      const inputs = [source, revision, this.sourceEpoch, this.effectiveLocale, ...queryInputs, this.safeCollapsedGroupIds, page];
       if (this.sourceInputs && inputs.every((value, index) => value === this.sourceInputs![index])) return;
       this.sourceInputs = inputs; this.sourceRequestVersion++; this.focusTaskGeneration++;
       this.sourcePages.clearPage();
       this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined;
       this.sourcePages.bind({ source, revision, epoch: this.sourceEpoch, locale: this.effectiveLocale });
       const query: ThreadListSourceQuery = Object.freeze({ search: this.searchText, withArchived: this.withArchived,
-        grouping: this.grouping, collapsedGroupIds: this.collapsedGroupIds, filter: this.filter, groupBy: this.groupBy,
+        grouping: this.grouping, collapsedGroupIds: this.safeCollapsedGroupIds, filter: this.filter, groupBy: this.groupBy,
         getGroupLabel: this.getGroupLabel, groupOrder: this.groupOrder });
       void this.sourcePages.request(query, page, size);
     } catch {
@@ -556,7 +562,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     void this.sourcePages.locate(id).then(index => {
       if (index === null || !this.isConnected || this.ownerDocument !== owner || !this.sourceMode || this.dataSource !== source || this.activeConversationId !== id || this.sourceRequestVersion !== version) return;
       const page = sourcePageOfRecord(index, this.sourcePageSize);
-      if (page === this.sourcePage) { this.revealSourceActive(id, version); return; }
+      // Compare the page actually loaded: an unnormalized host value (-1, NaN) already resolves to it.
+      if (page === this.sourcePages.state.page) { this.revealSourceActive(id, version); return; }
       this.sourcePage = page; this.sourcePageChangePending = true;
       this.sourceActiveReveal = { id, version: this.sourceRequestVersion };
     });
@@ -793,12 +800,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     row: TemplateResult
   ) => TemplateResult;
 
-  /** Group header items by id, refreshed whenever the item list is rebuilt, so the sticky callback
-   *  can render the same header the anchor points at. */
-  private readonly stickyGroupItems = new Map<
-    string,
-    Extract<ThreadListItem, { kind: 'group' }>
-  >();
+  /** Group header items by id for each built set of sticky anchors, so the sticky callback renders
+   *  the header of the model actually displayed -- a cached array model and a provider page model
+   *  each keep their own. */
+  private readonly stickyGroupItemsByAnchors = new WeakMap<readonly LyraVirtualListGroup[], ReadonlyMap<string, ThreadListGroupItem>>();
+  private stickyGroupItems?: ReadonlyMap<string, ThreadListGroupItem>;
 
   private dataModel?: ThreadListModel;
 
@@ -894,12 +900,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   private sourceStatusInitialized = false;
   private previousSourceStatus = '';
-  private childRegistration?: Promise<unknown>;
 
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -908,7 +911,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       this.sourcePageChangePending = false;
       if (this.sourceMode) this.emit('lr-source-page-change', { page: this.sourcePage });
     }
-    this.childRegistration = loadLazyChildren(THREAD_LIST_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    ensureLazyChildren(this, THREAD_LIST_CHILDREN);
     this.syncInputLimitAnnouncement();
     const status = this.sourceMode && this.sourcePages.state.pending ? this.localize('loading')
       : this.sourceMode && this.sourceFailed ? this.localize('tableLoadFailed') : '';
@@ -999,6 +1002,23 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     return canonicalThreads(this.threads);
   }
 
+  /** `collapsedGroupIds`, or none when a non-array was assigned. */
+  private get safeCollapsedGroupIds(): readonly string[] {
+    return Array.isArray(this.collapsedGroupIds) ? this.collapsedGroupIds : NO_STRINGS;
+  }
+
+  /** `rowActions`, or none when a non-array was assigned. */
+  private get safeRowActions(): readonly ThreadRowAction[] {
+    return Array.isArray(this.rowActions) ? this.rowActions : NO_ROW_ACTIONS;
+  }
+
+  /** The message locale and its registered catalogs: a catalog registered or loaded later, or a
+   *  synthetic locale sharing the same formatting locale, changes the localized model text. */
+  private messageCatalogInputs(): readonly [string, string] {
+    const locale = this.renderMessageLocale;
+    return [locale, lyraLocaleCatalogVersion(locale)];
+  }
+
   private sourceThreads(threads: readonly LyraChatThread[]): readonly LyraChatThread[] {
     return Object.freeze(threads.map(sourceThread));
   }
@@ -1064,8 +1084,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         return firstSeen;
       }
     }
-    if (!this.groupOrder) return firstSeen;
-    const ordered = [...new Set(this.groupOrder)].filter((id) =>
+    if (!Array.isArray(this.groupOrder)) return firstSeen;
+    const ordered = [...new Set(this.groupOrder as readonly string[])].filter((id) =>
       grouped.has(id)
     );
     const listed = new Set(ordered);
@@ -1078,7 +1098,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     contextFor: (id: string, threads: LyraChatThread[]) => ThreadGroupContext,
     defaultLabel: (context: ThreadGroupContext) => string
   ): ThreadListItem[] {
-    const collapsedIds = new Set(this.collapsedGroupIds);
+    const collapsedIds = new Set(this.safeCollapsedGroupIds);
     const items: ThreadListItem[] = [];
     for (const id of order) {
       const groupedThreads = grouped.get(id);
@@ -1232,7 +1252,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.stopPendingFocus?.();
     const rows = this.navigableRows();
     const list = this.virtualListEl;
-    const items = (list?.items ?? []) as ThreadListItem[];
+    // The complete item model: a large list hands the virtual list an indexed source, not items.
+    const items = this.dataMode ? this.model().items : [];
     const first = items[items.findIndex((item) => item.kind === 'thread')];
     const firstId = first?.kind === 'thread' ? first.thread.id : undefined;
     // The first rendered row can be an overscan row above the viewport; target the first match.
@@ -1425,7 +1446,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       (e.key === 'Home' || e.key === 'End') &&
       list?.scrollContainer
     ) {
-      const items = list.items as ThreadListItem[];
+      const items = this.model().items;
       e.preventDefault();
       this.focusVirtualThreadFromItemIndex(
         list,
@@ -1458,8 +1479,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     // browsers that apply that focus scroll later in the frame.
     if (!list?.scrollContainer) return;
     const currentRow = rows[currentIndex];
-    if (!currentRow) return;
-    const items = list.items as ThreadListItem[];
+    if (!currentRow || !this.dataMode) return;
+    const items = this.model().items;
     const currentItemIndex = items.findIndex(
       (item) =>
         item.kind === 'thread' && item.thread.id === currentRow.conversationId
@@ -1484,10 +1505,11 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   private renderRowActions(thread: LyraChatThread): TemplateResult | typeof nothing {
     const source = sourceThread(thread);
-    const hasPin = this.rowActions.includes('pin');
-    const hasArchive = this.rowActions.includes('archive');
-    const hasDelete = this.rowActions.includes('delete');
-    const customActions = this.renderActions ? this.renderActions(source) : nothing;
+    const rowActions = this.safeRowActions;
+    const hasPin = rowActions.includes('pin');
+    const hasArchive = rowActions.includes('archive');
+    const hasDelete = rowActions.includes('delete');
+    const customActions = callerFormatted(this.renderActions, [source], () => nothing);
     const hasCustom = hasRenderedContent(customActions);
     if (!hasPin && !hasArchive && !hasDelete && !hasCustom) return nothing;
     return html`
@@ -1546,7 +1568,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         this.emit('lr-group-toggle-request', requestDetail, init),
       commit: () => {
         if (!this.canUseGroup(item)) return;
-        const next = new Set(this.collapsedGroupIds);
+        const next = new Set(this.safeCollapsedGroupIds);
         if (collapsed) next.add(groupId);
         else next.delete(groupId);
         this.collapsedGroupIds = [...next];
@@ -1636,29 +1658,31 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     }));
   };
 
+  // Row render hooks run inside the virtual list's own render: a failing hook omits only its own
+  // output for that row instead of breaking every row.
   private renderRowStart(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = this.renderStart?.(thread);
+    const content = callerFormatted(this.renderStart, [thread], () => nothing);
     return hasRenderedContent(content)
       ? html`<span slot="start" part="row-start" inert>${content}</span>`
       : nothing;
   }
 
   private renderRowMeta(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = this.renderMeta?.(thread);
+    const content = callerFormatted(this.renderMeta, [thread], () => nothing);
     return hasRenderedContent(content)
       ? html`<span slot="meta" part="row-meta">${content}</span>`
       : nothing;
   }
 
   private renderRowExcerpt(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = this.renderExcerpt?.(thread);
+    const content = callerFormatted(this.renderExcerpt, [thread], () => nothing);
     return hasRenderedContent(content)
       ? html`<span slot="excerpt" part="row-excerpt" data-lr-virtual-list-mark>${content}</span>`
       : nothing;
   }
 
   private renderRowBodyContent(thread: LyraChatThread): TemplateResult | typeof nothing {
-    const content = this.renderRowContent?.(thread);
+    const content = callerFormatted(this.renderRowContent, [thread], () => nothing);
     return hasRenderedContent(content)
       ? html`<span slot="content" part="row-content">${content}</span>`
       : nothing;
@@ -1676,6 +1700,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         .timestamp=${thread.timestamp}
         ?active=${thread.id === this.activeConversationId}
         size=${this.size ?? 'm'}
+        .strings=${this.strings}
         .withoutRename=${this.withoutRename}
         draggable=${this.rowsDraggable ? 'true' : nothing}
         @dragstart=${this.rowsDraggable ? (event: DragEvent) => this.startRowDrag(event, thread) : nothing}
@@ -1708,13 +1733,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               ><span role="img" aria-label=${this.localize('threadGroupPinned')}>${pinIcon()}</span> </span
             >`}
         ${this.renderRowMeta(source)}
-        ${this.rowActions.length > 0 || this.renderActions
+        ${this.safeRowActions.length > 0 || this.renderActions
           ? this.renderRowActions(thread)
           : nothing}
       </lr-conversation-item>
     `;
     return this.wrapRow
-      ? html`<div part="row-wrapper">${this.wrapRow(source, row)}</div>`
+      ? html`<div part="row-wrapper">${callerFormatted(this.wrapRow, [source, row], () => row)}</div>`
       : row;
   };
 
@@ -1730,18 +1755,19 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
    *  `[part="group"]` marker would be a second, duplicate header stacked on top of it. */
   private stickyAnchors(items: ThreadListItem[]): LyraVirtualListGroup[] {
     const anchors: LyraVirtualListGroup[] = [];
-    this.stickyGroupItems.clear();
+    const groupItems = new Map<string, ThreadListGroupItem>();
     items.forEach((item, index) => {
       if (item.kind !== 'group') return;
-      this.stickyGroupItems.set(item.id, item);
+      groupItems.set(item.id, item);
       anchors.push({ key: item.id, label: '', startIndex: index });
     });
+    this.stickyGroupItemsByAnchors.set(anchors, groupItems);
     return anchors;
   }
 
   // Stable identity: a fresh arrow per render would invalidate the child's property on every update.
   private renderStickyGroup = (group: LyraVirtualListGroup): unknown => {
-    const item = this.stickyGroupItems.get(String(group.key));
+    const item = this.stickyGroupItems?.get(String(group.key));
     return item ? this.renderGroupHeader(item, { sticky: true }) : nothing;
   };
 
@@ -1856,13 +1882,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   /** The visible threads and item model, rebuilt only when one of their inputs changes. */
   private model(): ThreadListModel {
-    if (this.sourceMode) return this.sourcePages.model(this.collapsedGroupIds, this.stickyGroups, items => this.stickyAnchors(items));
+    if (this.sourceMode) return this.sourcePages.model(this.safeCollapsedGroupIds, this.stickyGroups, items => this.stickyAnchors(items));
     const today = startOfLocalDay(new Date());
     const key = [
       this.normalizedThreads, this.searchText, this.filter, this.withArchived, this.grouping,
-      this.groupBy, this.groupOrder, this.collapsedGroupIds, this.getGroupLabel,
+      this.groupBy, this.groupOrder, this.safeCollapsedGroupIds, this.getGroupLabel,
       this.renderGroupAdornment, this.formatDate, this.stickyGroups, this.effectiveLocale,
-      this.strings, today,
+      this.strings, today, ...this.messageCatalogInputs(),
     ];
     const previous = this.dataModel;
     if (previous && key.every((value, index) => Object.is(value, previous.key[index]))) return previous;
@@ -1888,6 +1914,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
 
   private renderDataList(): TemplateResult {
     const { visible, items, source, groups } = this.model();
+    this.stickyGroupItems = groups ? this.stickyGroupItemsByAnchors.get(groups) : undefined;
     const showEmpty = visible.length === 0 && !this.hasEmptySlot;
     const provider = this.sourceMode;
     const retrySource = this.dataSource;
@@ -1923,7 +1950,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
                 : this.localize('threadListEmpty')}
             </div>`
           : html`<lr-virtual-list
-              exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
+              exportparts="base:viewport, sticky-group:group-sticky, row:row, row-wrapper:row-wrapper, group-header:group-header, group-toggle:group-toggle, group-label:group-label, group-adornment:group-adornment, group-icon:group-icon, group-icon-collapsed:group-icon-collapsed, row-start:row-start, row-excerpt:row-excerpt, row-content:row-content, row-meta:row-meta, row-actions:row-actions, row-action:row-action, pin-icon:pin-icon, row-item-base:row-item-base, row-item-base-menu-open:row-item-base-menu-open, row-item-active-indicator:row-item-active-indicator, row-item-select-button:row-item-select-button, row-item-start:row-item-start, row-item-content:row-item-content, row-item-label:row-item-label, row-item-label-input:row-item-label-input, row-item-rename-button:row-item-rename-button, row-item-excerpt:row-item-excerpt, row-item-meta:row-item-meta, row-item-timestamp:row-item-timestamp, row-item-actions:row-item-actions"
               row-height="auto"
               .items=${guard([items, source], () => source ? [] : items)}
               .source=${source}
@@ -1934,7 +1961,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               .renderItem=${guard([
                 this.activeConversationId, this.size, this.withoutRename, this.withoutPinIcon, this.withoutGroupIcon, this.rowActions, this.rowsDraggable,
                 this.renderStart, this.renderRowContent, this.renderExcerpt, this.renderMeta,
-                this.renderActions, this.wrapRow, this.strings, this.effectiveLocale,
+                this.renderActions, this.wrapRow, this.strings, this.effectiveLocale, ...this.messageCatalogInputs(),
               ], () => (item: unknown) => this.renderItem(item))}
               .keyFunction=${source ? undefined : this.itemKey}
               .activeItemId=${this.activeConversationId

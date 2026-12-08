@@ -1,13 +1,12 @@
 import { css } from 'lit';
 import { overlaySurface } from '../../../internal/overlay-surface.styles.js';
-import { focusRing } from '../../../internal/interactive-control.styles.js';
+import { focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    font-family: var(--lr-font);
-    color: var(--lr-color-text);
+    ${blockHost}
   }
 
   [part='base'] {
@@ -154,10 +153,9 @@ export const styles = css`
 
   [part='toggle'], [part='hint-trigger'] {
     box-sizing: border-box;
-    min-block-size: var(--lr-icon-button-size);
-    min-inline-size: var(--lr-icon-button-size);
+    ${iconHitTarget}
     cursor: pointer;
-    transition: var(--lr-transition-interactive);
+    ${interactiveTransition}
   }
   [part='toggle'] {
     grid-column: 1 / -1;
@@ -168,8 +166,9 @@ export const styles = css`
     border: var(--lr-border-width-medium) solid transparent;
     border-radius: var(--lr-radius-xs);
   }
-  [part='toggle']:hover { border-color: var(--lr-color-border); }
-  [part='toggle']:active { border-color: var(--lr-color-text); }
+  /* A selected row keeps its selection edge under the pointer. */
+  [part='toggle']:where(:not([aria-pressed='true'])):hover { border-color: var(--lr-color-border); }
+  [part='toggle']:where(:not([aria-pressed='true'])):active { border-color: var(--lr-color-text); }
   [part='toggle']:where([aria-pressed='true']) {
     border-color: var(--lr-color-brand);
     border-inline-start-width: var(--lr-border-width-thick);

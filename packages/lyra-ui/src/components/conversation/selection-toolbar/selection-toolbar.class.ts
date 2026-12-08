@@ -10,9 +10,8 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentLocator } from '../../../ai/types.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
-import { composedParentElement } from '../../../internal/active-element.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { RovingToolbarController, leaseTabIndex, observeStopChanges, type TabIndexLease } from '../../../internal/roving-toolbar.js';
 import {
@@ -45,6 +44,7 @@ import {
   isLibraryPromotedAndShowing,
   needsTopLayerEscape,
   promoteToTopLayer,
+  releaseTopLayer,
   stripStaleTopLayer,
 } from '../../../internal/top-layer-escape.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -256,6 +256,9 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.actionObserver = undefined;
     this.releaseManagedActionStops();
     this.retirePositioning();
+    // Removal already hid a promoted toolbar; drop the leftover manual-popover attributes, whose
+    // UA rule would otherwise keep a reconnected toolbar hidden.
+    if (this.toolbar) releaseTopLayer(this.toolbar);
     this.overlay?.suspend();
     super.disconnectedCallback();
   }
@@ -302,14 +305,12 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.open && this.text) this.escapeTrappingAncestor();
-    if (changed.has('open') || changed.has('text')) this.syncOpenLifecycle();
-    if (
-      this.open &&
-      this.text &&
-      (changed.has('rect') || changed.has('actions'))
-    ) {
-      this.updateToolbarPosition();
+    // Opening, retexting or reconnecting re-runs the escape and placement in syncOpenLifecycle().
+    if (changed.has('open') || changed.has('text')) {
+      this.syncOpenLifecycle();
+    } else if (this.open && this.text) {
+      this.escapeTrappingAncestor();
+      if (changed.has('rect') || changed.has('actions')) this.updateToolbarPosition();
     }
     if (
       this.open &&
@@ -353,6 +354,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         onEscape: () => this.dismiss(),
       });
     }
+    this.escapeTrappingAncestor();
     this.startPositioning();
   }
 
@@ -462,11 +464,10 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     const request = ++this.rovingGeneration;
     if (!owner || !this.isConnected) return undefined;
     const roots = this.actionRoots();
-    // An action root that is not upgraded yet has no `updateComplete`; Promise.resolve() settles it at once.
-    await Promise.all(
-      roots.map((root) =>
-        Promise.resolve((root as Element & { updateComplete?: Promise<unknown> }).updateComplete)
-      )
+    // An action root that is not upgraded yet has no `updateComplete` and settles at once. A slotted
+    // root whose update failed (or whose getter throws) settles as rejected and never aborts repair.
+    await Promise.allSettled(
+      roots.map(async (root) => (root as Element & { updateComplete?: Promise<unknown> }).updateComplete)
     );
     await Promise.resolve();
     const buttons = this.actionButtons();
@@ -898,16 +899,19 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     };
     const observer = new OwnedResizeObserver(this, scheduleResizeUpdate);
     observer.observe(toolbar);
+    // The getter returns null once the document stops being fully active, so detach from the
+    // exact object that was subscribed.
+    const visualViewport = view.visualViewport;
     view.addEventListener('resize', scheduleResizeUpdate);
-    view.visualViewport?.addEventListener('resize', scheduleResizeUpdate);
-    view.visualViewport?.addEventListener('scroll', scheduleResizeUpdate);
+    visualViewport?.addEventListener('resize', scheduleResizeUpdate);
+    visualViewport?.addEventListener('scroll', scheduleResizeUpdate);
     this.updateToolbarPosition();
     this.stopPositioning = () => {
       observer.disconnect();
       resizeFrame.cancel();
       view.removeEventListener('resize', scheduleResizeUpdate);
-      view.visualViewport?.removeEventListener('resize', scheduleResizeUpdate);
-      view.visualViewport?.removeEventListener('scroll', scheduleResizeUpdate);
+      visualViewport?.removeEventListener('resize', scheduleResizeUpdate);
+      visualViewport?.removeEventListener('scroll', scheduleResizeUpdate);
     };
   }
 
@@ -921,8 +925,8 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
    * The toolbar is `position: fixed` with viewport-pixel insets, so a transformed, filtered or
    * contained ancestor (a per-message toolbar inside a virtualized transcript row) would re-base
    * and clip it. Where the native Popover API exists it is shown in the browser top layer instead.
-   * Re-tested on every render while open; the closed toolbar is removed from the template, which
-   * releases the promotion.
+   * Re-tested on every render and reconnect while open; the closed toolbar is removed from the
+   * template, which releases the promotion.
    */
   private escapeTrappingAncestor(): void {
     const toolbar = this.toolbar;

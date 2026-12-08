@@ -2527,17 +2527,25 @@ it("clamps an oversized max-duration-ms to the browser timer ceiling instead of 
 
 it("never schedules a max-duration-ms auto-stop for a NaN value", async () => {
   const restore = stubSuccessfulCapture();
+  const originalSetTimeout = window.setTimeout;
+  const delays: number[] = [];
+  window.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+    delays.push(delay ?? 0);
+    return originalSetTimeout(handler, delay, ...args);
+  }) as typeof window.setTimeout;
   try {
     const nan = (await fixture(
-      html`<lr-push-to-talk></lr-push-to-talk>`
+      html`<lr-push-to-talk max-duration-ms="not a number"></lr-push-to-talk>`
     )) as LyraPushToTalk;
-    nan.maxDurationMs = NaN;
+    expect(Number.isNaN(nan.maxDurationMs)).to.equal(true);
     await nan.start();
     // wait-reason: asserts a NaN max duration never auto-stops
     await aTimeout(30);
     expect(nan.state).to.equal("recording"); // never auto-stopped
+    expect(delays.includes(MAX_TIMEOUT_MS), "no clamped auto-stop deadline was armed").to.equal(false);
     nan.cancel();
   } finally {
+    window.setTimeout = originalSetTimeout;
     restore();
   }
 });

@@ -146,6 +146,37 @@ it('normalizes invalid connection and voice states from attributes and direct pr
   expect(el.voiceState).to.equal('idle');
 });
 
+it('repairs a foreign state attribute written after mount', async () => {
+  const el = (await fixture(html`<lr-realtime-session></lr-realtime-session>`)) as LyraRealtimeSession;
+  el.setAttribute('state', 'invalid');
+  await el.updateComplete;
+  expect([el.state, el.getAttribute('state')]).to.deep.equal(['disconnected', 'disconnected']);
+
+  el.state = 'connected';
+  await el.updateComplete;
+  el.setAttribute('state', 'also-invalid');
+  await el.updateComplete;
+  expect([el.state, el.getAttribute('state')]).to.deep.equal(['disconnected', 'disconnected']);
+});
+
+it('keeps long unbroken localized controls and errors inside a narrow session', async () => {
+  for (const width of ['22rem', '18rem']) {
+    const wrapper = await fixture<HTMLElement>(html`<div style=${`inline-size: ${width}`}>
+      <lr-realtime-session state="error" .strings=${{
+        realtimeSessionConnect: 'C'.repeat(60),
+        realtimeSessionConnectionFailed: 'F'.repeat(120),
+      }}></lr-realtime-session>
+    </div>`);
+    const el = wrapper.querySelector('lr-realtime-session') as LyraRealtimeSession;
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector('[part="base"]')!.getBoundingClientRect();
+    const connect = el.shadowRoot!.querySelector('[part="connect"]')!.getBoundingClientRect();
+    const error = el.shadowRoot!.querySelector('[part="error"]') as HTMLElement;
+    expect(connect.right, `${width}: the connect action stays inside the session`).to.be.at.most(base.right + 0.5);
+    expect(error.scrollWidth, `${width}: the error wraps inside its box`).to.be.at.most(error.clientWidth);
+  }
+});
+
 it('preserves an explicitly empty host aria-label instead of replacing it with fallback prose', async () => {
   const el = (await fixture(html`<lr-realtime-session aria-label=""></lr-realtime-session>`)) as LyraRealtimeSession;
   expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('');

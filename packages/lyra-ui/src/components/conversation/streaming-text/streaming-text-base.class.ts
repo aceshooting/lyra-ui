@@ -187,12 +187,18 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     });
   }
 
+  /** `content` as text: removing the attribute (Lit's `null`) or assigning a non-string renders
+   *  empty text, while the property itself keeps the value it was given. */
+  private get contentText(): string {
+    return typeof this.content === 'string' ? this.content : '';
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     const ownerWindow = this.ownerDocument.defaultView;
     if (ownerWindow) this.coalescer.setTimerHost(ownerWindow);
-    if (this.hasUpdated && this.displayedContent !== this.content) {
-      this.coalescer.announce(this.content, { force: true });
+    if (this.hasUpdated && this.displayedContent !== this.contentText) {
+      this.coalescer.announce(this.contentText, { force: true });
     }
   }
 
@@ -200,13 +206,6 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     super.willUpdate(changed);
     if (changed.has('coalesceMs')) {
       this.coalescer.throttleMs = this.safeCoalesceMs;
-    }
-    if (changed.has('content')) {
-      // The very first content assignment after mount always flushes
-      // immediately -- an already-complete message (or the first chunk of a
-      // new one) shouldn't show an artificial startup delay just because a
-      // coalescing window technically applies to it.
-      this.coalescer.announce(this.content, { force: !this.hasUpdated });
     }
     // Neither a stream finishing nor a stream (re)starting on a reused
     // element may leave stale content stranded inside an in-progress
@@ -217,12 +216,18 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
     // already begun. `changed.get('streaming')` is only defined for a real
     // transition (never the initial mount value, per Lit's documented
     // first-change semantics), so this can't misfire on connect.
-    if (
+    const streamingTransition =
       changed.has('streaming') &&
       changed.get('streaming') !== undefined &&
-      changed.get('streaming') !== this.streaming
-    ) {
-      this.coalescer.announce(this.content, { force: true });
+      changed.get('streaming') !== this.streaming;
+    // A detached element keeps no coalescing timer: `disconnectedCallback()` has already cancelled
+    // the window, and reconnecting force-flushes whatever `content` holds by then.
+    if ((changed.has('content') || streamingTransition) && (this.isConnected || !this.hasUpdated)) {
+      // The very first content assignment after mount always flushes
+      // immediately -- an already-complete message (or the first chunk of a
+      // new one) shouldn't show an artificial startup delay just because a
+      // coalescing window technically applies to it.
+      this.coalescer.announce(this.contentText, { force: !this.hasUpdated || streamingTransition });
     }
     if (this.contentMode !== 'plain' && this.contentMode !== 'markdown' && this.displayedContent !== this.lastScannedContent) {
       this.lastScannedContent = this.displayedContent;
@@ -246,7 +251,9 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   override adoptedCallback(): void {
     super.adoptedCallback();
     const ownerWindow = this.ownerDocument.defaultView;
+    // A window-less document has no timer host to move a pending window to.
     if (ownerWindow) this.coalescer.setTimerHost(ownerWindow);
+    else this.coalescer.cancel();
   }
 
   /** Whether Markdown mode is actually in effect right now, resolving the

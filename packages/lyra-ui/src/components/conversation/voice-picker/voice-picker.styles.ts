@@ -1,3 +1,4 @@
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
@@ -59,6 +60,9 @@ export const styles = css`
     color: var(--lr-voice-picker-preview-active-color, var(--lr-color-brand));
   }
 
+  [part='option-icon'] {
+    flex: 0 0 auto;
+  }
   [part='option-label'] {
     flex: 1 1 auto;
     min-inline-size: 0;
@@ -87,8 +91,7 @@ export const styles = css`
   [part='option-preview'] {
     flex: 0 0 auto;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    ${iconCentring}
     ${iconHitTarget}
     border-radius: var(--lr-voice-picker-radius, var(--_lr-voice-picker-radius-default));
     color: var(--lr-color-text-quiet);
@@ -111,4 +114,8 @@ export const styles = css`
   [part='error'] {
     overflow-wrap: anywhere;
   }
+
+  /* Forced colors replace the keyboard-active row's tinted fill with the page background; the
+     system selection colours keep it visible, at the specificity of the rule that tints it. */
+  ${forcedColorsPart("[part='option'][data-active]")}
 `;

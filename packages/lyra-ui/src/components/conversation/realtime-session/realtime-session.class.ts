@@ -125,7 +125,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     return this._state;
   }
   set state(next: RealtimeConnectionState) {
-    const normalized = CONNECTION_STATE.normalize(next);
+    const normalized = CONNECTION_STATE.normalizeReflected(this, 'state', next);
     const old = this._state;
     if (old === normalized) return;
     this._state = normalized;
@@ -216,6 +216,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    this.inputNotice = this.inputLimitMessage();
     const stateChanged = changed.has('state');
     const captureHidden =
       changed.has('withoutCapture') && changed.get('withoutCapture') === false && this.withoutCapture;
@@ -241,18 +242,21 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
   }
 
   private lastInputNotice = '';
+  /** The admission-loss notice resolved once per update for both the render and its announcement. */
+  private inputNotice = '';
   private inputNoticeMounted = false;
   private inputLimitMessage(): string {
     const loss = publicCollectionTruncation(this, 'entries');
+    if (!loss) return '';
     const format = getNumberFormat(this.effectiveLocale);
-    return loss ? this.localize('transcriptFeedInputLimit', undefined, {
+    return this.localize('transcriptFeedInputLimit', undefined, {
       count: format.format(loss.retained), total: format.format(loss.source),
-    }) : '';
+    });
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    const notice = this.inputLimitMessage();
+    const notice = this.inputNotice;
     if (this.inputNoticeMounted && notice && notice !== this.lastInputNotice) this.announcements.announcePolite(notice);
     this.lastInputNotice = notice;
     this.inputNoticeMounted = true;
@@ -361,7 +365,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
           .withoutTimer=${this.captureOptions?.withoutTimer ?? false}
           .audioConstraints=${this.captureOptions?.audioConstraints}
         ></lr-push-to-talk>
-        ${this.inputLimitMessage() ? html`<p part="input-limit" role="note">${this.inputLimitMessage()}</p>` : nothing}
+        ${this.inputNotice ? html`<p part="input-limit" role="note">${this.inputNotice}</p>` : nothing}
         <lr-transcript-feed
           part="transcript"
           .follow=${this.transcriptOptions?.follow ?? true}

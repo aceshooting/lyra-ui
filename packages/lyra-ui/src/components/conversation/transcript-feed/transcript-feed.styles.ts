@@ -119,11 +119,13 @@ export const styles = [
     @media (prefers-reduced-motion: reduce) {
       [part='jump-button'] { transition: none; }
     }
+    [part='window-notice'],
     [part='limit'] {
       margin: 0;
       padding: var(--lr-space-s);
       color: var(--lr-color-text-quiet);
       font-size: var(--lr-font-size-sm);
+      overflow-wrap: anywhere;
     }
   `,
   srOnly,

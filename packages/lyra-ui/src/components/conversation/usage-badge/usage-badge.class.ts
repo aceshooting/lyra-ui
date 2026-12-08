@@ -4,13 +4,15 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hasSlotContent } from '../../../internal/slot-content.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
+import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
+import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { reserveOverlayOrder, type OverlayOrderReservation } from '../../../internal/overlay-order.js';
 import type { UsageBadgeOverlayHandle } from './usage-badge-overlay-runtime.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { styles } from './usage-badge.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { resolveIdReferencesIn, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
+import { hostDescriptionReferences, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
@@ -162,6 +164,11 @@ export class LyraUsageBadge extends LyraElement {
   private tooltipOpening?: { readonly ready: Promise<void>; readonly cancel: () => void };
   private hovering = false;
   private focused = false;
+  // Slotted detail rows sit in an inert, usually hidden wrapper, so their accessible text is
+  // projected explicitly and refreshed on in-place edits that raise no slotchange.
+  private readonly detailsTextObserver = new AccessibleTextController(
+    this, ['details'], () => this.syncDetailsText(), [], true, false, false,
+  );
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
@@ -186,18 +193,19 @@ export class LyraUsageBadge extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    const describedBy = this.getAttribute('aria-describedby');
+    // Host references (attribute or element reflection) describe only the focusable group.
+    const references = this.hasInteractiveTooltip ? hostDescriptionReferences(this) : [];
     const base = this.renderRoot.querySelector<HTMLElement & { ariaDescribedByElements?: Element[] | null }>(
       '[part="base"]',
     );
-    if (base && 'ariaDescribedByElements' in base && (describedBy || this.hostDescribed)) {
+    if (base && 'ariaDescribedByElements' in base && (references.length > 0 || this.hostDescribed)) {
       const tooltip = this.describesTooltip ? this.renderRoot.querySelector('[part="tooltip"]') : null;
-      const elements = resolveIdReferencesIn(this.getRootNode(), describedBy);
+      const elements = [...references];
       if (tooltip) elements.push(tooltip);
       updateDescriptionBaseline(base, () => {
         base.ariaDescribedByElements = elements.length ? elements : null;
       });
-      this.hostDescribed = !!describedBy;
+      this.hostDescribed = references.length > 0;
     }
     if (changed.has('tooltipOpen')) {
       this.tooltipOverlay?.deactivate({ restoreFocus: false });
@@ -224,26 +232,33 @@ export class LyraUsageBadge extends LyraElement {
     this.closeTooltipLifecycle();
   }
 
-  private onDetailsSlotChange = (e: Event): void => {
-    const assigned = (e.target as HTMLSlotElement).assignedElements({ flatten: true });
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.detailsTextObserver.adopted();
+  }
+
+  private onDetailsSlotChange = (): void => {
     // Presence comes from the light DOM (stable across WebKit's transiently empty assignment
-    // snapshots); `detailsText` needs the rendered elements' text, so it reads `assigned`.
+    // snapshots); `detailsText` needs the assigned elements' accessible text.
     this.hasDetailsSlot = hasSlotContent(this, 'details');
-    // `innerText` mirrors the rendered detail rows (omitting display:none descendants) even though
-    // their wrapper is deliberately inert. Bound both breadth and output so arbitrary light-DOM
-    // content cannot turn a compact badge update into unbounded accessibility work.
-    this.detailsText = assigned
-      .slice(0, 64)
-      .map((element) => {
-        const renderedText = (element as Element & { innerText?: unknown }).innerText;
-        return typeof renderedText === 'string' ? renderedText : (element.textContent ?? '');
-      })
-      .join(' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 4096);
+    this.syncDetailsText();
     if (!this.hasInteractiveTooltip) this.closeTooltipLifecycle();
   };
+
+  /** Projects the assigned rows' accessible text (hidden descendants excluded, `aria-label` and
+   *  `alt` honored) independently of the closed tooltip around them. Breadth and output are bounded
+   *  so arbitrary light-DOM content cannot turn a compact badge update into unbounded work. */
+  private syncDetailsText(): void {
+    const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot[name="details"]');
+    const assigned = slot ? slot.assignedElements({ flatten: true }).slice(0, 64) : [];
+    this.detailsText = composedAccessibilityText(assigned, {
+      skipRootAncestorValidation: true,
+      requireRendered: false,
+      maxCharacters: 4096,
+    })
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   private onSummarySlotChange = (): void => {
     this.hasSummarySlot = hasSlotContent(this, 'summary');
@@ -272,7 +287,7 @@ export class LyraUsageBadge extends LyraElement {
     return this.hasTokensIn || this.hasTokensOut || this.hasCost || this.hasLatency;
   }
   private get hasVisibleSummary(): boolean {
-    return (this.summary ?? '').length > 0 || this.hasSummarySlot;
+    return (this.summary ?? '').trim().length > 0 || this.hasSummarySlot;
   }
   private get hasDisplayContent(): boolean {
     return this.hasVisibleContent || this.hasVisibleSummary;
@@ -410,7 +425,7 @@ export class LyraUsageBadge extends LyraElement {
         tabindex=${interactive ? '0' : nothing}
         aria-label=${!interactive
           ? nothing
-          : this.getAttribute('aria-label') ?? this.localize('usageBadgeLabel')}
+          : hostAriaLabel(this) ?? this.localize('usageBadgeLabel')}
         aria-describedby=${this.describesTooltip ? this.tooltipId : nothing}
         @mouseenter=${this.onMouseEnter}
         @mouseleave=${this.onMouseLeave}
@@ -428,6 +443,8 @@ export class LyraUsageBadge extends LyraElement {
     tokensOut: number | undefined,
     hasBoth: boolean,
   ): TemplateResult {
+    // One formatter call serves both the strip and the tooltip row.
+    const latency = this.hasLatency ? this.localizedDuration(this.validLatencyMs!) : undefined;
     return html`
         ${tokensIn !== undefined
           ? html`<span part="tokens-in">${this.localize('usageBadgeTokensIn', undefined, { count: this.formatTokenCount(tokensIn) })}</span>`
@@ -436,7 +453,7 @@ export class LyraUsageBadge extends LyraElement {
           ? html`<span part="tokens-out">${this.localize('usageBadgeTokensOut', undefined, { count: this.formatTokenCount(tokensOut) })}</span>`
           : nothing}
         ${this.hasCost ? html`<span part="cost">${this.costText}</span>` : nothing}
-        ${this.hasLatency ? html`<span part="latency">${this.localizedDuration(this.validLatencyMs!)}</span>` : nothing}
+        ${latency !== undefined ? html`<span part="latency">${latency}</span>` : nothing}
         <span part="summary" ?hidden=${this.hasVisibleContent}>
           <slot name="summary" @slotchange=${this.onSummarySlotChange}>${this.summary}</slot>
         </span>
@@ -454,8 +471,8 @@ export class LyraUsageBadge extends LyraElement {
           ${this.hasCost
             ? html`<div class="row"><span>${this.localize('usageBadgeCostLabel')}</span><span>${this.costText}</span></div>`
             : nothing}
-          ${this.hasLatency
-            ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${this.localizedDuration(this.validLatencyMs!)}</span></div>`
+          ${latency !== undefined
+            ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${latency}</span></div>`
             : nothing}
           <span class="slot-content" inert>
             <slot name="details" @slotchange=${this.onDetailsSlotChange}></slot>

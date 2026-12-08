@@ -57,3 +57,45 @@ it('does not format timestamps it does not show', async () => {
   await feed.updateComplete;
   expect(calls).to.equal(0);
 });
+
+it('renders Date timestamps held in its readonly entry snapshot', async () => {
+  const at = new Date(Date.UTC(2026, 0, 1, 12, 34));
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed with-timestamps
+    .formatTimestamp=${(date: Date) => `t=${date.getTime()}`}
+    .entries=${[{ id: 'a', text: 'Hi', timestamp: at }]}
+  ></lr-transcript-feed>`);
+  expect(feed.shadowRoot!.querySelector('[part="timestamp"]')?.textContent).to.equal(`t=${at.getTime()}`);
+});
+
+it('renders the empty state for a non-array entries assignment and recovers on the next array', async () => {
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed .entries=${[{ id: 'a', text: 'Hi' }]}></lr-transcript-feed>`);
+  for (const value of [null, undefined, 42, {}]) {
+    feed.entries = value as unknown as LyraTranscriptFeed['entries'];
+    await feed.updateComplete;
+    expect([feed.shadowRoot!.querySelectorAll('[part~="entry"]').length, feed.shadowRoot!.querySelectorAll('[part="empty"]').length], String(value)).to.deep.equal([0, 1]);
+    feed.entries = [{ id: 'a', text: 'Hi' }];
+    await feed.updateComplete;
+    expect(feed.shadowRoot!.querySelectorAll('[part~="entry"]').length, String(value)).to.equal(1);
+  }
+});
+
+it('falls back to the built-in time format when formatTimestamp throws or is not a function', async () => {
+  const at = Date.UTC(2026, 0, 1, 12, 34);
+  const expected = new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(new Date(at));
+  const formatters: unknown[] = [() => { throw new Error('format failed'); }, 'not a function', () => null];
+  for (const formatter of formatters) {
+    const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed with-timestamps locale="en"
+      .formatTimestamp=${formatter}
+      .entries=${[{ id: 'a', text: 'Hi', timestamp: at }]}
+    ></lr-transcript-feed>`);
+    expect(feed.shadowRoot!.querySelector('[part="timestamp"]')?.textContent).to.equal(expected);
+  }
+});
+
+it('lays out the render-window notice like the input-limit notice', async () => {
+  const feed = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed max-rendered-entries="1"
+    .entries=${[{ id: 'a', text: 'One' }, { id: 'b', text: 'Two' }]}
+  ></lr-transcript-feed>`);
+  const notice = getComputedStyle(feed.shadowRoot!.querySelector('[part="window-notice"]')!);
+  expect([notice.marginBlockStart, notice.marginBlockEnd, notice.overflowWrap]).to.deep.equal(['0px', '0px', 'anywhere']);
+});

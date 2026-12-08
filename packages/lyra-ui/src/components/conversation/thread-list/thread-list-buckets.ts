@@ -24,5 +24,10 @@ export function bucketFor(thread: LyraChatThread, today: number): ThreadBucketKe
 export function dateForBucket(key: ThreadBucketKey): Date | undefined {
   if (!key.startsWith('month:')) return undefined;
   const separator = key.lastIndexOf('-');
-  return localDate(Number(key.slice(6, separator)), Number(key.slice(separator + 1)) - 1);
+  const year = Number(key.slice(6, separator));
+  const month = Number(key.slice(separator + 1)) - 1;
+  const first = localDate(year, month);
+  // The earliest representable instant falls on 20 April -271821, so that month's first day is
+  // outside the Date range; a later day of the same month stands in for it.
+  return Number.isNaN(first.getTime()) ? localDate(year, month, 28) : first;
 }

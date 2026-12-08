@@ -192,7 +192,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     return this._mode;
   }
   set mode(next: PushToTalkMode) {
-    const normalized = PUSH_TO_TALK_MODE.normalize(next);
+    const normalized = PUSH_TO_TALK_MODE.normalizeReflected(this, 'mode', next);
     const old = this._mode;
     if (old === normalized) return;
     this._mode = normalized;
@@ -277,6 +277,8 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   private analyser?: AnalyserNode;
   private levelData?: Uint8Array<ArrayBuffer>;
   private readonly levelFrame = new OwnedFrame(this);
+  /** Pending for the rest of the task in which a hold gesture's keyup released the trigger. */
+  private readonly keyboardClickSuppression = new OwnedTimeout(this);
 
   /** Lit's server DOM intentionally gives custom elements no browser-owned document. */
   private get ownerWindow(): Window | null {
@@ -462,6 +464,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   override disconnectedCallback(): void {
     const previousOwner = this.activeCapture?.owner ?? this.pendingRequest?.owner;
     this.invalidateLifecycle(false, !!previousOwner && !this.isCurrentRealm(previousOwner));
+    this.keyboardClickSuppression.cancel();
     super.disconnectedCallback();
   }
 
@@ -736,25 +739,43 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     this.recorderStopRequested = true;
     this.stopRuntimeLoops();
     const recorder = this.recorder;
-    if (recorder && recorder.state !== 'inactive') recorder.stop();
+    if (!recorder || recorder.state === 'inactive') return;
+    try {
+      recorder.stop();
+    } catch (error) {
+      // A stop() that throws never delivers its stop event. Settle the take here so the tracks are
+      // released and a lifecycle callback that requested the stop still reaches its super call.
+      if (this.recorder !== recorder || this.activeCapture !== active || this.recorderFailed) return;
+      if (this.cancelRequested) this.settleCancelledTake(active);
+      else this.failRecorder(recorder, active, error as DOMException | Error);
+    }
   }
 
   private finalizeStop(recorder: MediaRecorder, active: ActiveCapture): void {
     if (this.recorder !== recorder || this.activeCapture !== active || this.recorderFailed) return;
+    if (this.cancelRequested) {
+      this.settleCancelledTake(active);
+      return;
+    }
     const owner = active.owner.window;
-    const cancelled = this.cancelRequested;
     const durationMs = Math.round(owner.performance.now() - this.recordingStartedAt);
     const mimeType = recorder.mimeType || this.resolveMimeType(owner) || 'audio/webm';
     const blob = new owner.Blob(this.chunks, { type: mimeType });
     this.teardownStream(active);
     this.clearIntent(active.intent);
     this.setState('idle');
-    if (cancelled) {
-      if (active.notifyCancellation) this.notifyCancellation();
-    } else {
-      this.emit('lr-record-stop', { blob, durationMs });
-      this.announce(this.localize('pushToTalkStopped'));
-    }
+    this.emit('lr-record-stop', { blob, durationMs });
+    this.announce(this.localize('pushToTalkStopped'));
+    this.cancelRequested = false;
+    this.resumeQueuedIntent();
+  }
+
+  /** Discards a take whose cancellation was requested; no recording is assembled. */
+  private settleCancelledTake(active: ActiveCapture): void {
+    this.teardownStream(active);
+    this.clearIntent(active.intent);
+    this.setState('idle');
+    if (active.notifyCancellation) this.notifyCancellation();
     this.cancelRequested = false;
     this.resumeQueuedIntent();
   }
@@ -831,7 +852,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     this.maxDurationTimer.cancel();
     const active = this.activeCapture;
     if (
-      this.maxDurationMs <= 0 ||
+      !(this.maxDurationMs > 0) ||
       this._state !== 'recording' ||
       !active ||
       active.owner.window !== owner ||
@@ -1001,11 +1022,9 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     // that click belongs to the hold gesture being released, so cancel it and ignore any that
     // arrives in the same task.
     e.preventDefault();
-    this.suppressKeyboardClick = true;
-    setTimeout(() => { this.suppressKeyboardClick = false; }, 0);
+    this.keyboardClickSuppression.schedule(0, () => {});
     this.releaseHoldGesture();
   };
-  private suppressKeyboardClick = false;
   private onBlur = (): void => {
     this.releaseHoldGesture();
   };
@@ -1013,7 +1032,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   // -- Toggle mode ----------------------------------------------------------
   private onClick = (event: MouseEvent): void => {
     if (this.disabled || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (this.mode === 'hold' && (event.detail !== 0 || this.holdGesture || this.suppressKeyboardClick)) return;
+    if (this.mode === 'hold' && (event.detail !== 0 || this.holdGesture || this.keyboardClickSuppression.pending)) return;
     if (this._state === 'recording') this.stop();
     else void this.start();
   };

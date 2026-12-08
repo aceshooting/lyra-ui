@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
 
 // `--lr-typing-indicator-duration` is this component's own dedicated animation-cycle
 // token. It defaults to (aliases) `--lr-transition-ambient` rather than
@@ -18,6 +19,7 @@ export const styles = css`
     display: inline-flex;
     align-items: center;
     vertical-align: middle;
+    max-inline-size: 100%;
     line-height: var(--lr-line-height-none);
     --_lr-typing-dot-size-default: var(--lr-space-s);
     --_lr-typing-gap-default: var(--lr-space-xs);
@@ -54,6 +56,7 @@ export const styles = css`
   }
 
   [part='base'] {
+    flex: none;
     display: inline-flex;
     align-items: center;
     gap: var(--lr-typing-indicator-gap, var(--_lr-typing-gap-default));
@@ -63,19 +66,25 @@ export const styles = css`
      <lr-spinner>'s own [part='label'] treatment. The default ("none") never renders this part at
      all -- see render() -- so this rule has nothing to match there. */
   [part='label'] {
+    min-inline-size: 0;
     color: var(--lr-color-text);
     font-size: var(--lr-font-size-sm);
+    line-height: var(--lr-line-height-snug);
+    overflow-wrap: anywhere;
     margin-inline-start: var(--lr-space-2xs);
   }
 
-  /* -- dots -------------------------------------------------------------- */
+  /* -- dots --------------------------------------------------------------
+     The dots rest fully visible, so every path that removes the animation (the reduced-motion
+     query or an application motion preference) leaves them legible. While animating, the
+     backwards fill holds each staggered dot on its dimmed first keyframe during its delay. */
   [part='dot'] {
     inline-size: var(--lr-typing-indicator-dot-size, var(--_lr-typing-dot-size-default));
     block-size: var(--lr-typing-indicator-dot-size, var(--_lr-typing-dot-size-default));
     border-radius: 50%;
     background: currentColor;
-    opacity: 0.5;
-    animation: var(--_lr-motion-animation, lr-typing-dot-bounce var(--lr-typing-indicator-duration, var(--_lr-typing-duration-default)) infinite);
+    opacity: 1;
+    animation: var(--_lr-motion-animation, lr-typing-dot-bounce var(--lr-typing-indicator-duration, var(--_lr-typing-duration-default)) backwards infinite);
   }
   [part='dot']:nth-child(2) {
     animation-delay: var(--lr-typing-indicator-dot-stagger-1, var(--_lr-typing-dot-stagger-1-default));
@@ -154,4 +163,8 @@ export const styles = css`
       transform: none;
     }
   }
+
+  /* Forced colors replace the currentColor fill with the page background; a system colour keeps
+     every shape visible. */
+  ${forcedColorsDivider("[part='dot'], [part='pulse'], [part='cursor']")}
 `;

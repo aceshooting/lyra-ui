@@ -25,53 +25,89 @@ export const BOUNDARY_SENSITIVE_MARKDOWN_PATTERNS: readonly RegExp[] = [
   /(?:^|[^\w])_[^_\n]+_(?:[^\w]|$)/, // _italic_
 ];
 
+const MARKDOWN_PATTERNS: readonly RegExp[] = [
+  ...APPEND_MONOTONIC_MARKDOWN_PATTERNS,
+  ...BOUNDARY_SENSITIVE_MARKDOWN_PATTERNS,
+];
+
 /** Runs {@link APPEND_MONOTONIC_MARKDOWN_PATTERNS}/{@link BOUNDARY_SENSITIVE_MARKDOWN_PATTERNS}
  *  against `text`, used whenever `contentMode` is left unset (auto-detect). Exported so the
  *  heuristic is directly testable without going through either variant's render cycle. */
 export function looksLikeMarkdown(text: string): boolean {
   if (!text) return false;
-  return [...APPEND_MONOTONIC_MARKDOWN_PATTERNS, ...BOUNDARY_SENSITIVE_MARKDOWN_PATTERNS].some((pattern) =>
-    pattern.test(text),
-  );
+  return MARKDOWN_PATTERNS.some((pattern) => pattern.test(text));
 }
 
 type CharacterTest = (character: string) => boolean;
 type Atom = readonly [CharacterTest, number, number];
-interface DetectionState { edges: Array<readonly [CharacterTest, number]>; epsilon: number[] }
+type SignalStart = 'any' | 'line' | 'boundary';
 const character = (value: string): CharacterTest => input => input === value;
 const space: CharacterTest = input => /\s/.test(input);
 const nonspace: CharacterTest = input => !space(input);
 const atom = (test: CharacterTest, min = 1, max = min): Atom => [test, min, max];
+const LINE_BREAK = /[\n\r\u2028\u2029]/;
+const WORD = /\w/;
 
-/** Small finite-state matchers retain delimiter state without retaining or rescanning a suffix. */
+/**
+ * Small finite-state matchers retain delimiter state without retaining or rescanning a suffix.
+ * Every signal has at most a dozen states, so its active set is a bitmask and each state's
+ * epsilon closure is precomputed: stepping one character allocates nothing.
+ */
 class MarkdownSignal {
-  private states: DetectionState[] = [{ edges: [], epsilon: [] }];
-  private active = new Set<number>();
-  constructor(atoms: readonly Atom[], readonly start: 'any' | 'line' | 'boundary' = 'any') {
+  private readonly edges: Array<Array<readonly [CharacterTest, number]>> = [[]];
+  private readonly closures: readonly number[];
+  private readonly accepting: number;
+  private active = 0;
+  constructor(atoms: readonly Atom[], readonly start: SignalStart = 'any') {
+    const epsilon: number[][] = [[]];
+    const addState = (): number => {
+      this.edges.push([]);
+      epsilon.push([]);
+      return this.edges.length - 1;
+    };
     let current = 0;
     for (const [test, min, max] of atoms) {
       for (let index = 0; index < min; index++) {
-        const next = this.states.length; this.states.push({ edges: [], epsilon: [] });
-        this.states[current]!.edges.push([test, next]); current = next;
+        const next = addState();
+        this.edges[current]!.push([test, next]);
+        current = next;
       }
-      if (max === Infinity) this.states[current]!.edges.push([test, current]);
+      if (max === Infinity) this.edges[current]!.push([test, current]);
       else for (let index = min; index < max; index++) {
-        const next = this.states.length; this.states.push({ edges: [], epsilon: [] });
-        this.states[current]!.edges.push([test, next]); this.states[current]!.epsilon.push(next); current = next;
+        const next = addState();
+        this.edges[current]!.push([test, next]);
+        epsilon[current]!.push(next);
+        current = next;
       }
     }
+    this.closures = epsilon.map((_, state) => {
+      let mask = 0;
+      const pending = [state];
+      while (pending.length > 0) {
+        const next = pending.pop()!;
+        if (mask & (1 << next)) continue;
+        mask |= 1 << next;
+        pending.push(...epsilon[next]!);
+      }
+      return mask;
+    });
+    this.accepting = 1 << (this.edges.length - 1);
   }
-  private expand(states: Set<number>): Set<number> {
-    for (const state of states) for (const next of this.states[state]!.epsilon) states.add(next);
-    return states;
+  reset(): void {
+    this.active = 0;
   }
-  step(input: string, previous: string | undefined): boolean {
-    if (this.start === 'any' || this.start === 'line' && (previous === undefined || /[\n\r\u2028\u2029]/.test(previous)) ||
-      this.start === 'boundary' && (previous === undefined || !/\w/.test(previous))) this.active.add(0);
-    const next = new Set<number>();
-    for (const state of this.expand(this.active)) for (const [test, target] of this.states[state]!.edges) if (test(input)) next.add(target);
-    this.active = this.expand(next);
-    return this.active.has(this.states.length - 1);
+  step(input: string, lineStart: boolean, wordBoundary: boolean): boolean {
+    let current = this.active;
+    if (this.start === 'any' || (this.start === 'line' ? lineStart : wordBoundary)) current |= this.closures[0]!;
+    let next = 0;
+    for (let state = 0; current !== 0; state++, current >>>= 1) {
+      if ((current & 1) === 0) continue;
+      for (const [test, target] of this.edges[state]!) {
+        if ((next & (1 << target)) === 0 && test(input)) next |= this.closures[target]!;
+      }
+    }
+    this.active = next;
+    return (next & this.accepting) !== 0;
   }
 }
 function markdownSignals(): MarkdownSignal[] {
@@ -93,22 +129,29 @@ function markdownSignals(): MarkdownSignal[] {
 /** Append-only equivalent of looksLikeMarkdown; arbitrary replacements reset the finite state. */
 export class IncrementalMarkdownDetector {
   private source = '';
-  private signals = markdownSignals();
+  private readonly signals = markdownSignals();
   private permanent = false;
   private boundaryPending = false;
   private previous?: string;
   scannedCodeUnits = 0;
-  update(source: string): boolean {
+  update(value: string): boolean {
+    const source = typeof value === 'string' ? value : '';
     if (!source.startsWith(this.source)) {
-      this.source = ''; this.signals = markdownSignals(); this.permanent = false;
-      this.boundaryPending = false; this.previous = undefined;
+      this.source = '';
+      for (const signal of this.signals) signal.reset();
+      this.permanent = false;
+      this.boundaryPending = false;
+      this.previous = undefined;
     }
     if (!this.permanent) for (let index = this.source.length; index < source.length; index++) {
       const input = source[index]!; this.scannedCodeUnits++;
-      if (this.boundaryPending && !/\w/.test(input)) this.permanent = true;
+      if (this.boundaryPending && !WORD.test(input)) this.permanent = true;
       this.boundaryPending = false;
+      const previous = this.previous;
+      const lineStart = previous === undefined || LINE_BREAK.test(previous);
+      const wordBoundary = previous === undefined || !WORD.test(previous);
       for (let signal = 0; signal < this.signals.length; signal++) {
-        if (!this.signals[signal]!.step(input, this.previous)) continue;
+        if (!this.signals[signal]!.step(input, lineStart, wordBoundary)) continue;
         if (signal === this.signals.length - 1) this.boundaryPending = true;
         else this.permanent = true;
       }

@@ -121,3 +121,27 @@ it('merges a host aria-describedby with its tooltip description', async () => {
   await badge.updateComplete;
   expect(ids()).to.deep.equal(['usage-help', 'tooltip']);
 });
+
+it('mirrors only exposed details text and follows in-place edits', async () => {
+  const badge = await fixture<LyraUsageBadge>(html`<lr-usage-badge tokens-in="12"><span slot="details">Visible <span hidden>Secret</span> <span role="img" aria-label="Cached"></span></span><div slot="details">Writes: 4</div></lr-usage-badge>`);
+  const mirror = (): string => badge.shadowRoot!.querySelector('[part="tooltip"] .sr-only')?.textContent ?? '';
+  await waitUntil(() => mirror() !== '', 'the details description is mirrored');
+  expect(mirror()).to.equal('Visible Cached Writes: 4');
+  badge.querySelector('div[slot="details"]')!.firstChild!.textContent = 'Writes: 5';
+  await waitUntil(() => mirror().endsWith('Writes: 5'), 'an in-place text edit refreshes the description');
+});
+
+it('names, describes and admits its trigger only from meaningful host input', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div><p id="usage-note">Billed monthly</p>
+    <lr-usage-badge tokens-in="12" aria-label="   "></lr-usage-badge>
+    <lr-usage-badge summary="   "><span slot="details">Cache-read: 500</span></lr-usage-badge></div>`);
+  const [named, blankSummary] = [...wrapper.querySelectorAll<LyraUsageBadge>('lr-usage-badge')];
+  const base = named!.shadowRoot!.querySelector('[part="base"]') as HTMLElement & { ariaDescribedByElements?: Element[] | null };
+  expect(base.getAttribute('aria-label')).to.equal('Usage');
+  expect(blankSummary!.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('tabindex')).to.equal(false);
+  if (!('ariaDescribedByElements' in base)) return;
+  (named as unknown as { ariaDescribedByElements: Element[] }).ariaDescribedByElements = [wrapper.querySelector('#usage-note')!];
+  named!.tokensIn = 13;
+  await named!.updateComplete;
+  expect((base.ariaDescribedByElements ?? []).map((node) => node.id)).to.deep.equal(['usage-note']);
+});

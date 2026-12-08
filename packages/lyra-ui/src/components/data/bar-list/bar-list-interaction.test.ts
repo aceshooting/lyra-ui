@@ -222,3 +222,40 @@ it('backs plain and slotted labels over every bar fill in static and selectable 
     await setForcedColors('none');
   }
 });
+
+it('releases the description and tooltip when a focused slotted label control is removed', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list hint-mode="tooltip" .items=${rows}>
+    <button slot="label-a">First category</button></lr-bar-list>`);
+  await el.updateComplete;
+  const control = el.querySelector('button')!;
+  const tooltip = el.shadowRoot!.querySelector<HTMLElement>('[role="tooltip"]')!;
+  await focusByKeyboard(control);
+  await waitUntil(() => !tooltip.hidden, 'keyboard focus opens the hint');
+  expect(el.querySelectorAll(':scope > span[hidden]').length).to.equal(1);
+  const staticLabel = document.createElement('em');
+  staticLabel.slot = control.slot;
+  staticLabel.textContent = 'First category';
+  control.replaceWith(staticLabel);
+  await waitUntil(() => tooltip.hidden, 'the hint of the removed control closes');
+  expect(el.querySelectorAll(':scope > span[hidden]').length).to.equal(0);
+});
+
+it('keeps the selected border on a hovered selected row, including under forced colors', async () => {
+  const el = await fixture<LyraBarList>(html`<lr-bar-list selectable selected="a" style="--lr-transition-interactive: none" .items=${rows}></lr-bar-list>`);
+  const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"][aria-pressed="true"]')!;
+  const resting = getComputedStyle(toggle).borderBlockStartColor;
+  try {
+    await hoverUntilMatched(toggle, 'hovered the selected row');
+    expect(getComputedStyle(toggle).borderBlockStartColor).to.equal(resting);
+    await setForcedColors('active');
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probe = document.createElement('span');
+    probe.style.color = 'Highlight';
+    el.parentElement!.append(probe);
+    expect(toggle.matches(':hover')).to.equal(true);
+    expect(getComputedStyle(toggle).borderBlockStartColor).to.equal(getComputedStyle(probe).color);
+  } finally {
+    await setForcedColors('none');
+    await resetMouse();
+  }
+});

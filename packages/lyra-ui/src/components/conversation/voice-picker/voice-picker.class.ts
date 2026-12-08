@@ -52,6 +52,11 @@ export type LyraVoicePickerSelectionDirection = LyraSelectionDirection;
 /** A catalog row plus whether it's the synthetic "stale value" row — see `effectiveEntries`. */
 type DisplayEntry = DisplayCatalogEntry<LyraVoiceCatalogEntry>;
 
+/** Optional row fields are caller data copied verbatim; only a string is usable text or a URL. */
+function optionalText(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
 export interface LyraVoicePickerEventMap {
   'lr-invalid': CustomEvent<null>;
   'lr-input': CustomEvent<{ value: string; inCatalog: boolean; query?: string }>;
@@ -271,7 +276,6 @@ export interface LyraVoicePickerEventMap {
  * @cssprop --lr-form-control-radius - Default corner radius of the trigger and option rows.
  * @cssprop --lr-positioner-available-block-size - Available block size published by the positioner to cap the popup height.
  * @cssprop --lr-positioner-available-inline-size - Available inline size published by the positioner to constrain the popup width.
- * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
  * @status stable
  * @since 4.0.0
  */
@@ -365,8 +369,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     searchableFields: (entry) => [
       entry.id,
       entry.label,
-      entry.language ?? '',
-      entry.description ?? '',
+      optionalText(entry.language),
+      optionalText(entry.description),
     ],
     emitInput: (detail) => this.emit('lr-input', detail),
     emitChange: (detail) => this.emit('lr-change', detail),
@@ -445,6 +449,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   override adoptedCallback(): void {
     this.previewRequestGeneration++;
     super.adoptedCallback();
+    this.announcements.adopted();
     this.stopInternalPreview();
     this.clearModeFocus();
     this.catalogPicker.adopted();
@@ -468,6 +473,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   }
 
   protected override releaseOnDisable(): void {
+    // Also retires a preview request whose listener disabled the control.
+    this.previewRequestGeneration++;
     super.releaseOnDisable();
     this.stopInternalPreview();
   }
@@ -560,7 +567,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     const standaloneCandidate =
       open && this.activeIndex >= 0 ? rows[this.activeIndex]?.id ?? this.value : this.value;
     const hasVisibleRow =
-      open && rows.some((entry) => entry.id === target && Boolean(entry.previewUrl));
+      open && rows.some((entry) => entry.id === target && optionalText(entry.previewUrl) !== '');
     if (target !== standaloneCandidate && !hasVisibleRow) this.stopInternalPreview();
   }
 
@@ -585,27 +592,40 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     return this.value;
   }
 
+  /** Whether a preview may start now: connected, enabled and with previews rendered. */
+  private get previewAvailable(): boolean {
+    return this.isConnected && !this.effectiveDisabled && !this.withoutPreview;
+  }
+
   private requestPreview(voiceId: string): void {
-    if (!voiceId || !this.isConnected) return;
+    if (!voiceId || !this.previewAvailable) return;
     // Both the previous preview stop and the new request can call back into the picker.
     const generation = ++this.previewRequestGeneration;
     const currentTarget = this.internalPreviewTargetId;
     if (currentTarget !== null && currentTarget !== voiceId) this.stopInternalPreview();
     if (generation !== this.previewRequestGeneration) return;
-    const entry = this.catalogPicker.entryFor(voiceId);
-    const previewUrl = entry?.previewUrl;
+    const catalog = this.catalog;
+    const candidateUrl: unknown = this.catalogPicker.entryFor(voiceId)?.previewUrl;
+    const previewUrl = typeof candidateUrl === 'string' ? candidateUrl : undefined;
     const event = this.emit(
       'lr-preview-request',
       { voiceId, previewUrl },
       { cancelable: true },
     );
-    if (!event.defaultPrevented && previewUrl && generation === this.previewRequestGeneration) {
+    // A listener may disable the picker, turn previews off or replace the catalog; each retires
+    // the request just as it retires a playing preview.
+    if (
+      !event.defaultPrevented && previewUrl && generation === this.previewRequestGeneration &&
+      this.previewAvailable && this.catalog === catalog
+    ) {
       this.playInternal(voiceId, previewUrl);
     }
   }
 
   private playInternal(voiceId: string, url: string): void {
-    const safe = safeMediaSrc(url);
+    // Validate against the realm and location of the document the picker lives in.
+    const ownerDocument = this.ownerDocument;
+    const safe = safeMediaSrc(url, ownerDocument.defaultView?.URL ?? URL, ownerDocument.location);
     if (!safe) {
       this.announcements.announcePolite(this.localize('voicePickerPreviewFailed'));
       return;
@@ -702,6 +722,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
 
   private onOptionPreviewClick = (e: MouseEvent, entry: DisplayEntry): void => {
     e.stopPropagation(); // don't also select the row -- see onListboxClick
+    if (this.effectiveDisabled) return;
     if (this.internalPreviewTargetId === entry.id) this.stopInternalPreview();
     else this.requestPreview(entry.id);
   };
@@ -717,7 +738,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     return rows.map((entry, i) => {
       const id = `${this.listId}-opt-${i}`;
       const selected = entry.id === this.value;
-      const meta = [entry.language, entry.description].filter(Boolean).join(' · ');
+      const meta = [optionalText(entry.language), optionalText(entry.description)].filter(Boolean).join(' · ');
+      const icon = optionalText(entry.icon);
       return html`<div
         part="option"
         id=${id}
@@ -728,13 +750,13 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
         aria-disabled=${entry.disabled === true ? 'true' : nothing}
         ?data-active=${id === activeId}
       >
-        ${entry.icon ? html`<span part="option-icon" aria-hidden="true" inert>${entry.icon}</span>` : nothing}
+        ${icon ? html`<span part="option-icon" aria-hidden="true" inert>${icon}</span>` : nothing}
         <span part="option-label">
           <span>${entry.label}</span>
           ${meta ? html`<span part="option-meta">${meta}</span>` : nothing}
         </span>
         ${entry.synthetic ? html`<span part="option-badge">${this.localize('notInCatalog')}</span>` : nothing}
-        ${!this.withoutPreview && entry.previewUrl
+        ${!this.withoutPreview && optionalText(entry.previewUrl)
           ? html`<span
               part="option-preview"
               tabindex="-1"

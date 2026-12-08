@@ -73,6 +73,13 @@ class ErrorThenThrowRecorder extends CoverageRecorder {
   }
 }
 
+/** Rejects every stop request synchronously and never delivers a stop event. */
+class ThrowingStopRecorder extends CoverageRecorder {
+  override stop(): void {
+    throw new DOMException('recorder unavailable', 'InvalidStateError');
+  }
+}
+
 interface Capture {
   restore: () => void;
   requestCount: () => number;
@@ -226,5 +233,54 @@ describe('push-to-talk coverage', () => {
       HungRecorder.last = undefined;
       capture.restore();
     }
+  });
+
+  it('settles every take and releases its tracks when the recorder throws from stop()', async () => {
+    const capture = stubCaptures(ThrowingStopRecorder);
+    let el: LyraPushToTalk | undefined;
+    try {
+      el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+      const host = el;
+      const record = async (index: number): Promise<void> => {
+        const started = oneEvent(host, 'lr-record-start');
+        void host.start();
+        capture.resolve(index);
+        await started;
+      };
+      const outcomes: string[] = [];
+      for (const name of ['lr-record-stop', 'lr-record-cancel', 'lr-record-error'])
+        el.addEventListener(name, () => outcomes.push(name));
+
+      await record(0);
+      el.cancel();
+      expect([el.state, capture.streamAt(0).track.stopCalls > 0]).to.deep.equal(['idle', true]);
+
+      await record(1);
+      el.stop();
+      expect([el.state, capture.streamAt(1).track.stopCalls > 0]).to.deep.equal(['error', true]);
+
+      // An involuntary teardown is silent, but must still reach the base lifecycle and free the mic.
+      await record(2);
+      el.remove();
+      expect([el.state, el.stream === null, capture.streamAt(2).track.stopCalls > 0])
+        .to.deep.equal(['idle', true, true]);
+      expect(outcomes).to.deep.equal(['lr-record-cancel', 'lr-record-error']);
+    } finally {
+      el?.remove();
+      capture.restore();
+    }
+  });
+
+  it('repairs a foreign mode attribute written after mount', async () => {
+    const el = await fixture<LyraPushToTalk>(html`<lr-push-to-talk></lr-push-to-talk>`);
+    el.setAttribute('mode', 'invalid');
+    await el.updateComplete;
+    expect([el.mode, el.getAttribute('mode')]).to.deep.equal(['hold', 'hold']);
+
+    el.mode = 'toggle';
+    await el.updateComplete;
+    el.setAttribute('mode', 'also-invalid');
+    await el.updateComplete;
+    expect([el.mode, el.getAttribute('mode')]).to.deep.equal(['hold', 'hold']);
   });
 });

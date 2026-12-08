@@ -105,6 +105,7 @@ export const styles = css`
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
+    overflow-wrap: anywhere;
     inline-size: 100%;
     color: var(--lr-color-text-quiet);
     font-size: var(--lr-font-size-xs);

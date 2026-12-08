@@ -11,7 +11,7 @@ import { literalSetConverter, blankNumberConverter } from '../../../internal/con
 import type { LyraStreamPhase } from '../../../internal/stream-phase.js';
 import { styles } from './stream-status.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import { loadLazyChildren } from '../../../internal/lazy-children.js';
+import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_streamInterrupted, LYRA_DEFAULT_streamRecoverAnnounce, LYRA_DEFAULT_streamResume, LYRA_DEFAULT_streamStallAnnounce, LYRA_DEFAULT_streamStallClearedAnnounce, LYRA_DEFAULT_streamStalled, LYRA_DEFAULT_streamStatusConnecting, LYRA_DEFAULT_streamStatusIdle, LYRA_DEFAULT_streamStatusStalled } from '../../../internal/default-strings/conversation.generated.js';
@@ -87,7 +87,7 @@ export interface LyraStreamStatusEventMap {
  * (good news doesn't need to interrupt), but the *wording* depends on where
  * it lands: `"Connection restored."` only when the destination is
  * `'streaming'` (a genuine recovery), or a neutral `"No longer stalled."`
- * when the destination is `'idle'`/`'connecting'` instead — that's the host
+ * when the destination is `'idle'`/`'connecting'`/`'interrupted'` instead — that's the host
  * giving up on the stream, not the stream recovering, and a screen-reader
  * user must never be told the opposite of what a sighted user sees on
  * screen. The decorative indicator dot is `aria-hidden` — it's a
@@ -165,7 +165,7 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
     return this._connectionState;
   }
   set connectionState(next: StreamConnectionState) {
-    const normalized = STREAM_CONNECTION_STATE.normalize(next);
+    const normalized = STREAM_CONNECTION_STATE.normalizeReflected(this, 'connection-state', next);
     const old = this._connectionState;
     if (old === normalized) return;
     // A host-owned transport transition starts a fresh effective phase. Clear any prior
@@ -219,19 +219,15 @@ export class LyraStreamStatus extends LyraElement<LyraStreamStatusEventMap> {
     this.resumeFocused = shadowFocusTarget(this)?.getAttribute('part') === 'resume';
   }
 
-  private childRegistration?: Promise<unknown>;
-
-  protected override async getUpdateComplete(): Promise<boolean> {
-    const complete = await super.getUpdateComplete();
-    await this.childRegistration;
-    return complete;
+  protected override getUpdateComplete(): Promise<boolean> {
+    return awaitLazyChildren(this, super.getUpdateComplete());
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const previous = this.lastRenderedPhase;
     const current = this.phase;
-    this.childRegistration = loadLazyChildren(STREAM_STATUS_CHILDREN, this.renderRoot) ?? this.childRegistration;
+    if (current === 'interrupted' && this.resumable) ensureLazyChildren(this, STREAM_STATUS_CHILDREN);
     this.lastRenderedPhase = current;
     this.toggleAttribute('data-stalled', current === 'stalled');
 

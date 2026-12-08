@@ -1883,6 +1883,72 @@ describe("top-layer escape", () => {
     expect(el.shadowRoot!.querySelector('[part="toolbar"]') === null, "closing removes the toolbar").to.equal(true);
     expect(toolbar.matches(":popover-open"), "removal releases the top layer").to.equal(false);
   });
+
+  it("re-promotes or releases an open promoted toolbar on a same-task reconnect", async () => {
+    const { wrapper, el, toolbar } = await toolbarIn("transform: translateY(0); overflow: hidden; block-size: 20px; margin-block-start: 300px");
+    await waitUntil(() => toolbar.matches(":popover-open"), "the trapped toolbar is promoted");
+
+    // Detaching auto-hides the popover; no Lit update runs before the synchronous reconnect.
+    el.remove();
+    wrapper.append(el);
+    expect(toolbar.matches(":popover-open"), "still trapped, so it is shown in the top layer again").to.equal(true);
+    expect(toolbar.getBoundingClientRect().width).to.be.greaterThan(0);
+
+    el.remove();
+    wrapper.parentElement!.append(el);
+    expect(toolbar.hasAttribute("popover"), "no longer trapped, so no stale manual popover remains").to.equal(false);
+    expect(toolbar.getBoundingClientRect().width).to.be.greaterThan(0);
+    el.remove();
+  });
+});
+
+it("repairs roving stops when a slotted action's update has failed", async () => {
+  const rejected = document.createElement("span");
+  rejected.slot = "actions";
+  Object.defineProperty(rejected, "updateComplete", { get: () => Promise.reject(new Error("update failed")) });
+  const throwing = document.createElement("span");
+  throwing.slot = "actions";
+  Object.defineProperty(throwing, "updateComplete", { get: () => { throw new Error("getter failed"); } });
+  const el = (await fixture(html`
+    <lr-selection-toolbar open text="selected">${rejected}${throwing}
+      <button slot="actions" id="after-failed-update" type="button">After</button>
+    </lr-selection-toolbar>
+  `)) as LyraSelectionToolbar;
+  const extra = el.querySelector<HTMLButtonElement>("#after-failed-update")!;
+  await waitUntil(() => extra.tabIndex === -1, "the slotted action joins the roving group");
+  const actions = [...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>("lr-button[data-action]")];
+  await Promise.all(actions.map((action) => action.updateComplete));
+  const stops = actions.map((action) => action.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.tabIndex);
+  expect([...stops, extra.tabIndex]).to.deep.equal([0, -1, -1, -1, -1]);
+});
+
+it("detaches positioning from the visual viewport it subscribed to", async () => {
+  const original = Object.getOwnPropertyDescriptor(window, "visualViewport");
+  const subscribed: Array<[string, unknown]> = [];
+  const viewport = {
+    ...visualViewportStub(0),
+    width: window.innerWidth,
+    height: window.innerHeight,
+    addEventListener(type: string, listener: unknown): void { subscribed.push([type, listener]); },
+    removeEventListener(type: string, listener: unknown): void {
+      const index = subscribed.findIndex(([t, l]) => t === type && l === listener);
+      if (index >= 0) subscribed.splice(index, 1);
+    },
+  };
+  let current: typeof viewport | null = viewport;
+  Object.defineProperty(window, "visualViewport", { configurable: true, get: () => current });
+  try {
+    const el = (await fixture(html`<lr-selection-toolbar open text="selected"></lr-selection-toolbar>`)) as LyraSelectionToolbar;
+    expect(subscribed.map(([type]) => type).sort()).to.deep.equal(["resize", "scroll"]);
+    // The getter reports null once a document stops being fully active.
+    current = null;
+    el.open = false;
+    await el.updateComplete;
+    expect(subscribed).to.have.lengthOf(0);
+  } finally {
+    if (original) Object.defineProperty(window, "visualViewport", original);
+    else Reflect.deleteProperty(window, "visualViewport");
+  }
 });
 
 it("ignores keys a slotted control already handled or that come from a text field", async () => {

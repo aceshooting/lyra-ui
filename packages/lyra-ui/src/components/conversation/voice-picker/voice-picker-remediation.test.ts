@@ -1,4 +1,5 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import '../../lr-voice-picker.js';
 import type { LyraVoicePicker } from '../../lr-voice-picker.js';
 
@@ -135,4 +136,79 @@ it('omits blank-id catalog rows', async () => {
   await el.updateComplete;
   const values = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')].map((row) => row.dataset['value']);
   expect(values).to.deep.equal(['aria']);
+});
+
+for (const mutation of ['disabled', 'withoutPreview', 'catalog'] as const) {
+  it(`starts no internal preview when a preview request listener changes ${mutation}`, async () => {
+    const proto = HTMLMediaElement.prototype;
+    const play = proto.play;
+    let playCalls = 0;
+    proto.play = () => {
+      playCalls++;
+      return Promise.resolve();
+    };
+    try {
+      const catalog = [{ id: 'aria', label: 'Aria', previewUrl: 'data:audio/wav;base64,UklGRiQAAABXQVZF' }];
+      const el = await fixture<LyraVoicePicker>(html`<lr-voice-picker .catalog=${catalog} value="aria"></lr-voice-picker>`);
+      const changes: unknown[] = [];
+      el.addEventListener('lr-preview-change', (event) => changes.push(event.detail));
+      el.addEventListener('lr-preview-request', () => {
+        if (mutation === 'disabled') el.disabled = true;
+        else if (mutation === 'withoutPreview') el.withoutPreview = true;
+        else el.catalog = [{ id: 'aria', label: 'Aria', previewUrl: 'data:audio/wav;base64,UklGRiQAAABXQVZF' }];
+      }, { once: true });
+      el.shadowRoot!.querySelector<HTMLButtonElement>('[part="preview-button"]')!.click();
+      await el.updateComplete;
+      expect([playCalls, changes.length]).to.deep.equal([0, 0]);
+    } finally {
+      proto.play = play;
+    }
+  });
+}
+
+it('filters and renders rows whose optional catalog fields are not strings', async () => {
+  const catalog = [
+    { id: 'aria', label: 'Aria', language: 42, description: { text: 'Calm' }, icon: 7, previewUrl: 9 },
+    { id: 'sage', label: 'Sage', language: 'en-GB' },
+  ] as never;
+  const el = await fixture<LyraVoicePicker>(html`<lr-voice-picker allow-custom .catalog=${catalog}></lr-voice-picker>`);
+  const field = el.shadowRoot!.querySelector<HTMLInputElement>('[part="combobox-input"]')!;
+  field.value = 'a';
+  field.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')];
+  expect(rows.map((row) => row.dataset['value'])).to.deep.equal(['aria', 'sage']);
+  const aria = rows[0]!;
+  expect(aria.querySelectorAll('[part="option-meta"], [part="option-icon"], [part="option-preview"]').length).to.equal(0);
+  field.value = 'en-gb';
+  field.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  expect([...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="option"]')].map((row) => row.dataset['value'])).to.deep.equal(['sage']);
+});
+
+it('keeps the keyboard-active row distinct under forced colors and its adornments unshrunk', async () => {
+  const catalog = [
+    { id: 'aria', label: 'Aria with a deliberately long label for a narrow listbox', icon: '🎙 EN', previewUrl: 'data:audio/wav;base64,UklGRiQAAABXQVZF' },
+    { id: 'sage', label: 'Sage' },
+  ];
+  const el = await fixture<LyraVoicePicker>(html`<lr-voice-picker style="inline-size: 180px" .catalog=${catalog}></lr-voice-picker>`);
+  const trigger = el.shadowRoot!.querySelector('[part="trigger"]')!;
+  for (let step = 0; step < 2; step++) {
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await el.updateComplete;
+  }
+  const active = el.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-active]')!;
+  const icon = active.querySelector<HTMLElement>('[part="option-icon"]')!;
+  const preview = active.querySelector<HTMLElement>('[part="option-preview"]')!;
+  expect([getComputedStyle(icon).flexShrink, getComputedStyle(preview).lineHeight]).to.deep.equal(['0', '0px']);
+  await setForcedColors('active');
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'Highlight';
+    el.parentElement!.append(probe);
+    expect(getComputedStyle(active).backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
+  } finally {
+    await setForcedColors('none');
+  }
 });

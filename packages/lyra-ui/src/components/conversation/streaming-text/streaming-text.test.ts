@@ -4,7 +4,7 @@ import "../../lr-streaming-text.js";
 import "../../lr-markdown.js";
 import { looksLikeMarkdown } from "../../lr-streaming-text.js";
 import type { LyraStreamingText } from "../../lr-streaming-text.js";
-import { setReducedMotion } from "../../../../test/wtr-media.js";
+import { setForcedColors, setReducedMotion } from "../../../../test/wtr-media.js";
 
 // The browser runner has no compatible fake-timer harness; use short real timers with generous
 // margins, matching lr-stream-status's timer-driven tests.
@@ -1152,4 +1152,63 @@ it("keeps the composed markdown's generic lr-error inside while copy results sti
   md.dispatchEvent(new CustomEvent("lr-copy-error", { bubbles: true, composed: true, detail: {} }));
   expect(errors).to.equal(0);
   expect(copyErrors).to.equal(1);
+});
+
+describe('content robustness', () => {
+  it('renders removed or nullish content as empty text in both detection paths', async () => {
+    for (const mode of ['auto', 'plain'] as const) {
+      const el = await fixture<LyraStreamingText>(
+        html`<lr-streaming-text content-mode=${mode} coalesce-ms="0" content="hello"></lr-streaming-text>`
+      );
+      const internals = el as unknown as Internals;
+      el.removeAttribute('content');
+      await waitUntil(() => internals.displayedContent !== 'hello', `${mode}: the removal flushed`);
+      await el.updateComplete;
+      expect([internals.displayedContent, plainText(el)], mode).to.deep.equal(['', '']);
+      el.content = 'again';
+      await waitUntil(() => plainText(el) === 'again', `${mode}: later content still renders`);
+      el.content = undefined as unknown as string;
+      await waitUntil(() => internals.displayedContent === '', `${mode}: undefined content clears the text`);
+      await el.updateComplete;
+      expect(plainText(el), mode).to.equal('');
+    }
+  });
+
+  it('keeps content assigned while detached out of the DOM and settle events until reconnect', async () => {
+    const el = await fixture<LyraStreamingText>(
+      html`<lr-streaming-text coalesce-ms="20" content="first"></lr-streaming-text>`
+    );
+    const parent = el.parentNode!;
+    let settled = 0;
+    el.addEventListener('lr-content-settled', () => settled++);
+    el.remove();
+    el.content = 'while detached';
+    await el.updateComplete;
+    // wait-reason: proves the 20ms coalesce window does not flush while the element is detached
+    await aTimeout(80);
+    expect([(el as unknown as Internals).displayedContent, settled]).to.deep.equal(['first', 0]);
+    parent.appendChild(el);
+    await el.updateComplete;
+    expect(plainText(el)).to.equal('while detached');
+  });
+
+  it('keeps the streaming cursor visible under forced colors', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-streaming-text streaming content="hi"></lr-streaming-text>
+      <div style="background-color: Canvas"></div>
+    </div>`);
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const canvas = getComputedStyle(wrapper.lastElementChild!).backgroundColor;
+      const cursor = wrapper.querySelector('lr-streaming-text')!.shadowRoot!.querySelector('[part="cursor"]')!;
+      expect(getComputedStyle(cursor).backgroundColor).not.to.equal(canvas);
+    } finally {
+      await setForcedColors('none');
+    }
+  });
 });
