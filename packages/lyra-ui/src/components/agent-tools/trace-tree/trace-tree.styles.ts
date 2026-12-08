@@ -3,7 +3,7 @@ import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { mediumContainerQuery, tightContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, limitNote } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   /* Provider rows answer the same hover and press tokens as the built-in rows. */
@@ -347,9 +347,7 @@ export const styles = css`
   }
 
   [part='limit'] {
-    margin: var(--lr-space-s);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-xs);
+    ${limitNote}
   }
 
   @container ${mediumContainerQuery} {

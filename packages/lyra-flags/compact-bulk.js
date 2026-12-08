@@ -5,6 +5,16 @@ export async function flagUrls() {
 
 /** Create a resolver committed to the compact tier, sharing one URL table across requests. */
 export function createFlagUrlResolver() {
-  const urls = flagUrls();
-  return async code => (await urls)[code];
+  let pending;
+  const load = () => {
+    if (!pending) {
+      const attempt = flagUrls();
+      pending = attempt;
+      void attempt.catch(() => {
+        if (pending === attempt) pending = undefined;
+      });
+    }
+    return pending;
+  };
+  return async code => (await load())[code];
 }

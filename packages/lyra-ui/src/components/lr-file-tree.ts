@@ -1,4 +1,4 @@
-import './lr-virtual-list.js';
+export type {} from './lr-virtual-list.js';
 export * from './data/file-tree/file-tree.class.js';
 import './lr-tree.js';
 import './lr-file-icon.js';

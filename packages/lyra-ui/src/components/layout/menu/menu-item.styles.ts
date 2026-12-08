@@ -1,6 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   /* Inline var() fallbacks for the row-chrome hooks, not :host declarations, so an application can
@@ -88,6 +89,7 @@ export const styles = css`
      then follow. */
   [part='base']:hover {
     background: var(--lr-menu-item-hover-bg, var(--lr-color-brand-quiet));
+    ${tintedQuietText}
   }
   /* The public arm the hover hook's sibling never had: for parity with --lr-option-active-bg /
      --lr-select-option-active-bg / --lr-combobox-option-active-bg / --lr-locale-picker-option-
@@ -100,6 +102,7 @@ export const styles = css`
       --lr-menu-item-active-bg,
       ${activeFill('var(--lr-menu-item-hover-bg, var(--lr-color-brand-quiet))')}
     );
+    ${tintedQuietText}
   }
   :host([disabled]) [part='base'],
   :host([loading]) [part='base'] {

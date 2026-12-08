@@ -120271,6 +120271,10 @@
             "deprecated": null
           },
           {
+            "name": "error",
+            "deprecated": null
+          },
+          {
             "name": "operation",
             "deprecated": null
           },

@@ -1,3 +1,4 @@
+import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -23,9 +24,7 @@ export const styles = css`
      divider stays as interior structure, as in task-list's and thinking-panel's header/body
      divider, and the toolbar buttons' own border/hover/focus never depended on it. */
   :host([frame='plain']) [part='base'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   [part='limit'] {
     margin: 0;

@@ -87,7 +87,10 @@ function retryingResolver(
       if (pending === current) pending = undefined;
       throw error;
     });
-    if (!resolver) throw new Error('@aceshooting/lyra-flags does not provide a flag resolver');
+    if (!resolver) {
+      if (pending === current) pending = undefined;
+      throw new Error('@aceshooting/lyra-flags does not provide a flag resolver');
+    }
     return resolver(code, options);
   };
 }

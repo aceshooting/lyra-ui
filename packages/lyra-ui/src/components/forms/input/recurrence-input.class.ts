@@ -96,12 +96,51 @@ export class LyraRecurrenceInput extends LyraInput {
     this.emit('lr-change', detail);
   };
 
+  private recurrenceMemo?: {
+    value: string;
+    timeZone: string;
+    locale: string;
+    count: number;
+    description: string | null;
+    valid: boolean;
+    times: readonly Date[];
+  };
+  private weekdayPresetMemo?: { locale: string; label: string | null };
+
+  private weekdayPresetLabel(locale: string): string | null {
+    if (this.weekdayPresetMemo?.locale !== locale) {
+      this.weekdayPresetMemo = { locale, label: describeRecurrence('0 0 * * MON-FRI', locale) };
+    }
+    return this.weekdayPresetMemo.label;
+  }
+
+  private resolvedRecurrence(locale: string): { description: string | null; valid: boolean; times: readonly Date[] } {
+    const count = finiteCount(this.previewCount, 0, MAX_PREVIEW_COUNT);
+    const memo = this.recurrenceMemo;
+    if (
+      memo &&
+      memo.value === this.value &&
+      memo.timeZone === this.timeZone &&
+      memo.locale === locale &&
+      memo.count === count
+    ) {
+      return memo;
+    }
+    const description = describeRecurrence(this.value, locale);
+    const valid = Boolean(description && recurrenceZone(this.timeZone));
+    const times =
+      memo && memo.value === this.value && memo.timeZone === this.timeZone && memo.count === count
+        ? memo.times
+        : valid && count
+          ? nextRecurrences(this.value, this.timeZone, new Date(), count)
+          : [];
+    this.recurrenceMemo = { value: this.value, timeZone: this.timeZone, locale, count, description, valid, times };
+    return this.recurrenceMemo;
+  }
+
   override render(): TemplateResult {
     const locale = this.effectiveLocale;
-    const description = describeRecurrence(this.value, locale);
-    const valid = description && recurrenceZone(this.timeZone);
-    const count = finiteCount(this.previewCount, 0, MAX_PREVIEW_COUNT);
-    const times = valid && count ? nextRecurrences(this.value, this.timeZone, new Date(), count) : [];
+    const { description, valid, times } = this.resolvedRecurrence(locale);
     const presetLabel = this.withPresets ? this.localize('periodPickerPlaceholder') : '';
     return html`${super.render()}
       ${this.withPresets ? html`<select part="presets" aria-label=${presetLabel}
@@ -111,7 +150,7 @@ export class LyraRecurrenceInput extends LyraInput {
         ${presets.map((value, index) => html`<option value=${value} .selected=${live(this.value === value)}>
           ${index === 0 ? getNumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(1)
             : index === 1 ? this.localize('periodPickerDay') : index === 3 ? this.localize('periodPickerWeek')
-            : index === 4 ? this.localize('periodPickerMonth') : describeRecurrence(value, locale)}
+            : index === 4 ? this.localize('periodPickerMonth') : this.weekdayPresetLabel(locale)}
         </option>`)}
       </select>` : nothing}
       ${this.value ? html`<div id="recurrence-description" part="description">${valid ? description : this.localize('valueInvalid')}</div>` : nothing}

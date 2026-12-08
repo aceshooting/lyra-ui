@@ -642,7 +642,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
    */
   private measureRuns(): void {
     const toggles = this.toggles();
-    const positions = this.orientation === 'horizontal'
+    const positions = this.orientation === 'horizontal' && toggles.length >= 2
       ? measureAdjacentRuns(toggles, {
         direction: this.effectiveDirection,
         joinable: () => true,

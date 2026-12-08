@@ -1,0 +1,59 @@
+import { failure } from './json-bytes.js';
+import { parsePointer } from './references.js';
+import { snapshotJson } from './schema.js';
+import type { JsonValue, LyraGenLimits, LyraGenResult } from './types.js';
+import type { LyraGenSurfaceState } from './runtime.js';
+
+/** Apply several pointer writes on one copy-on-write draft, freezing each copied container once; the result preserves write order. */
+export function writePointers(root: JsonValue, writes: readonly (readonly [string, JsonValue])[]): JsonValue {
+  const copies = new Set<object>();
+  const draftOf = (current: JsonValue | undefined): Record<string, JsonValue> | JsonValue[] => {
+    if (current !== null && typeof current === 'object' && copies.has(current)) return current as Record<string, JsonValue> | JsonValue[];
+    const copy = Array.isArray(current) ? [...current] : current !== null && typeof current === 'object' ? { ...(current as Record<string, JsonValue>) } : {};
+    copies.add(copy);
+    return copy;
+  };
+  let result: JsonValue = root;
+  for (const [pointer, value] of writes) {
+    const parsed = parsePointer(pointer);
+    if (!parsed.ok) throw new TypeError('Invalid state pointer.');
+    if (parsed.value.length === 0) { result = value; continue; }
+    const top = draftOf(result);
+    result = top;
+    let container = top;
+    parsed.value.forEach((key, index) => {
+      let slot: string | number = key;
+      if (Array.isArray(container)) {
+        slot = Number(key);
+        if (!/^(0|[1-9][0-9]*)$/u.test(key) || slot > container.length) throw new TypeError('Invalid array state pointer.');
+      }
+      if (index === parsed.value.length - 1) { (container as Record<string | number, JsonValue>)[slot] = value; return; }
+      const child = draftOf((container as Record<string | number, JsonValue>)[slot]);
+      (container as Record<string | number, JsonValue>)[slot] = child;
+      container = child;
+    });
+  }
+  for (const copy of copies) Object.freeze(copy);
+  return result;
+}
+
+export const freezeDirtyPaths = (paths: readonly string[]): readonly string[] => Object.freeze([...new Set(paths)]);
+
+export function setSurfaceStateWithLimits(
+  state: LyraGenSurfaceState,
+  pointer: string,
+  value: JsonValue,
+  expectedRevision: number,
+  limits?: Partial<LyraGenLimits>,
+): LyraGenResult<LyraGenSurfaceState> {
+  if (state.revision !== expectedRevision) return failure('revision.conflict', 'The state revision has advanced.');
+  if (!Object.hasOwn(state.owners, pointer)) return failure('state.unauthorized', 'Only bound state paths may be edited.');
+  const admitted = snapshotJson(value, limits);
+  if (!admitted.ok) return admitted;
+  try {
+    const values = writePointers(state.values, [[pointer, admitted.value]]);
+    const checked = snapshotJson(values, limits);
+    if (!checked.ok) return checked;
+    return { ok: true, value: Object.freeze({ ...state, values, dirty: freezeDirtyPaths([...state.dirty, pointer]) }), diagnostics: [] };
+  } catch { return failure('state.pointer', 'State path cannot be materialized.'); }
+}

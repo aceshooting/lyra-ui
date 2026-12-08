@@ -1,3 +1,7 @@
+export type {} from '../../overlays/skeleton/skeleton.class.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { preparedDataChanged } from '../../../internal/chart-prepared-property.js';
 import { isSafeNonArrayObject as isChartRecord } from '../../../internal/object-guards.js';
 import {
@@ -74,7 +78,6 @@ import {
 } from './chart-feature-loader.js';
 import { styles } from './chart.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
-import '../../overlays/skeleton/skeleton.class.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
@@ -2295,8 +2298,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   @state() private zoomed = false;
 
   @state() private visible = true;
-  private intersectionObserver?: IntersectionObserver;
-  private intersectionGeneration = 0;
+  private readonly intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
+    const wasVisible = this.visible;
+    this.visible = entries.at(-1)?.isIntersecting ?? true;
+    if (this.visible && !wasVisible) this.drawIfVisible();
+  });
   private readonly reducedMotionWatch = createReducedMotionWatch(this, () => this.drawIfVisible());
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
@@ -2405,7 +2411,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const ResizeObserverCtor = ownerWindow?.ResizeObserver;
     if (ResizeObserverCtor) {
       this.resizeObserver = new ResizeObserverCtor((entries) => {
-        const width = entries[0]?.contentRect.width ?? this.getBoundingClientRect().width;
+        const width = entries[entries.length - 1]?.contentRect.width ?? this.getBoundingClientRect().width;
         if (
           Number.isFinite(width) &&
           this.lastObservedInlineSize !== undefined &&
@@ -2432,25 +2438,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     this.updateAutoLegendPosition();
     this.syncRenderer();
-    const IntersectionObserverCtor = ownerWindow?.IntersectionObserver;
-    if (IntersectionObserverCtor) {
-      const observerGeneration = ++this.intersectionGeneration;
-      const observer = new IntersectionObserverCtor((entries) => {
-        if (
-          observerGeneration !== this.intersectionGeneration ||
-          this.intersectionObserver !== observer ||
-          !this.isConnected ||
-          this.ownerWindow !== ownerWindow
-        ) {
-          return;
-        }
-        const wasVisible = this.visible;
-        this.visible = entries.at(-1)?.isIntersecting ?? true;
-        if (this.visible && !wasVisible) this.drawIfVisible();
-      });
-      this.intersectionObserver = observer;
-      observer.observe(this);
-    }
+    this.intersectionObserver.observe(this);
+    if (!this.intersectionObserver.active) this.visible = true;
   }
 
   /** A specialized chart may supply its own renderer without requesting canvas peers. */
@@ -2548,9 +2537,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.annotationLoadGeneration += 1;
     this.discardChart(false);
     this.builtPlugins = [];
-    this.intersectionObserver?.disconnect();
-    this.intersectionObserver = undefined;
-    this.intersectionGeneration += 1;
+    this.intersectionObserver.clear();
     this.visible = true;
     this.reducedMotionWatch.disarm();
   }
@@ -2801,6 +2788,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loading) ensureLazyChildren(this, 'chart');
     // Disconnected between the property change that scheduled this update
     // and Lit's (microtask-deferred) processing of it — e.g. a property
     // changes and the element is removed in the same synchronous tick, so
@@ -2914,6 +2902,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     // `effectiveLocale()` (which `buildScales()`/`buildConfig()` read directly) without touching
     // any tracked property here, so it has to be detected by comparing against what was actually
     // last drawn instead.
+    if (!this.visible) return;
     const effectiveDirection = this.effectiveDirection;
     const effectiveLocale = this.effectiveLocale;
     const contextChanged =
@@ -5385,7 +5374,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Reset any active zoom/pan back to the original view. */
   resetZoom(): void {
     // The reset button unmounts once `zoomed` clears; keep keyboard focus on the chart instead of body.
-    const hadFocus = (this.renderRoot as ShadowRoot).activeElement?.matches?.('[part="reset-zoom-button"]') === true;
+    const hadFocus = shadowFocusTarget(this)?.matches?.('[part="reset-zoom-button"]') === true;
     this.setCategoryWindow();
     if (this.spatialActive) this.viewport = null;
     this.suppressZoomComplete = true;

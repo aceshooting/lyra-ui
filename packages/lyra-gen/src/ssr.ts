@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from 'lit';
-import { formatTableValue, tableFormatProblem, type TableValueFormat } from './catalogs/formatting.js';
-import { initialCatalog } from './catalog.js';
+import { tableFormatProblem, tableValueFormatter, type TableValueFormat } from './catalogs/formatting.js';
+import { initialCatalog } from './catalogs/examples.js';
 import { restoreSnapshot, type LyraGenSnapshot } from './runtime.js';
 import { readPointer } from './references.js';
 import { resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -142,7 +142,11 @@ export function renderGenSnapshot(input: unknown, catalog: LyraGenCatalog, optio
       case 'table': {
         const columns = props['columns'] as readonly { readonly key: string; readonly label: string; readonly format?: TableValueFormat }[];
         const rows = props['rows'] as readonly Readonly<Record<string, JsonValue>>[];
-        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map(column => html`<td>${column.format === undefined && envelope.locale === undefined ? plainText(row[column.key]) : formatTableValue(row[column.key], column.format, envelope.locale ?? 'und', column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined)}</td>`)}</tr>`)}</tbody></table>`;
+        const formatters = columns.map(column => column.format === undefined && envelope.locale === undefined ? undefined : tableValueFormatter(column.format, envelope.locale ?? 'und'));
+        return html`<table data-gen-id=${node.id}><caption>${props['caption']}</caption><thead><tr>${columns.map(column => html`<th scope="col">${column.label}</th>`)}</tr></thead><tbody>${rows.map(row => html`<tr>${columns.map((column, index) => {
+          const formatter = formatters[index];
+          return html`<td>${formatter ? formatter(row[column.key], column.format?.kind === 'number' && column.format.currencyKey !== undefined ? row[column.format.currencyKey] : undefined) : plainText(row[column.key])}</td>`;
+        })}</tr>`)}</tbody></table>`;
       }
       default: return field(node);
     }
@@ -199,7 +203,8 @@ export async function restoreGenSnapshotElement(container: HTMLElement, catalog:
       view.addEventListener('lr-gen-ready', () => resolve(true), { once: true });
       view.addEventListener('lr-gen-error', () => resolve(false), { once: true });
       controller.signal.addEventListener('abort', () => resolve(false), { once: true });
-      observer = new MutationObserver(() => { if (!container.isConnected || !view.isConnected || !container.contains(view)) controller.abort(); });
+      const Observer = ownerDocument.defaultView?.MutationObserver ?? MutationObserver;
+      observer = new Observer(() => { if (!container.isConnected || !view.isConnected || !container.contains(view)) controller.abort(); });
       // Removal of the container or any ancestor is a childList change on the node's own parent, so
       // watch the ancestor chain shallowly instead of every mutation anywhere in the document.
       observer.observe(container, { childList: true });

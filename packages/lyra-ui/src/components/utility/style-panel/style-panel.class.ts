@@ -579,7 +579,7 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       }
       case 'look':
         return html`<lr-select .strings=${this.strings} part="look" .label=${this.localize('stylePanelLook')} .value=${live(style.look)}
-          .disabled=${this.disabled} @lr-change=${this.onLookChange}
+          ?top-layer=${topLayer} .disabled=${this.disabled} @lr-change=${this.onLookChange}
           @lr-activate=${(event: CustomEvent<{ value: string }>) => this.onAxisActivate('look', this.current.look, event)}>
           ${(Array.isArray(this.looks) ? this.looks : LYRA_LOOKS).map((entry) => html`<lr-option value=${entry.id}>${this.lookLabel(entry)}</lr-option>`)}
         </lr-select>`;

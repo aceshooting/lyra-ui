@@ -21,9 +21,10 @@ import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { composedContains, deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { finiteDuration, finiteRange } from '../../../internal/numbers.js';
-import { collectFocusableElements } from '../../../internal/overlay-stack.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { tag } from '../../../internal/prefix.js';
 import {
   bindNavigationMenuItem,
@@ -543,9 +544,12 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       this.lastMeasurementLocale = this.effectiveLocale;
       this.queueAutoAllocation();
     }
-    const direction = this.effectiveDirection;
-    const directionChanged = this.lastDirection !== undefined && direction !== this.lastDirection;
-    this.lastDirection = direction;
+    let directionChanged = false;
+    if (this.openItem !== undefined || this.indicator) {
+      const direction = this.effectiveDirection;
+      directionChanged = this.lastDirection !== undefined && direction !== this.lastDirection;
+      this.lastDirection = direction;
+    }
     if (
       changed.has('distance') ||
       changed.has('topLayer') ||

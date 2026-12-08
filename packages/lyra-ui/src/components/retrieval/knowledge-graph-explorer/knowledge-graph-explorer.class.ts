@@ -1,3 +1,8 @@
+export type {} from '../graph/graph.class.js';
+export type {} from '../graph-legend/graph-legend.class.js';
+export type {} from '../../overlays/overlay/popover.class.js';
+export type {} from '../../forms/input/input.class.js';
+export type {} from '../../forms/button/button.class.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -56,11 +61,6 @@ import type { LyraNeighborRow, LyraNeighborList } from '../neighbor-list/neighbo
 import type { LyraPathElement } from '../path-strip/path-strip.class.js';
 export type { LyraPathElement } from '../path-strip/path-strip.class.js';
 import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
-import '../graph/graph.class.js';
-import '../graph-legend/graph-legend.class.js';
-import '../../overlays/overlay/popover.class.js';
-import '../../forms/input/input.class.js';
-import '../../forms/button/button.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
@@ -68,7 +68,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_graphDataListLimit, LYRA_DEFAULT_graphEdgeLimit, LYRA_DEFAULT_graphExplorerAllTypesHidden, LYRA_DEFAULT_graphExplorerClearTypes, LYRA_DEFAULT_graphExplorerFindPath, LYRA_DEFAULT_graphExplorerLabel, LYRA_DEFAULT_graphExplorerPin, LYRA_DEFAULT_graphExplorerPinned, LYRA_DEFAULT_graphExplorerPinnedHeading, LYRA_DEFAULT_graphExplorerSearchLimit, LYRA_DEFAULT_graphExplorerSearchPlaceholder, LYRA_DEFAULT_graphExplorerSearchResultsLabel, LYRA_DEFAULT_graphExplorerUnpin, LYRA_DEFAULT_graphExplorerUnpinned, LYRA_DEFAULT_graphNodeLimit } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_graphSourceCoverageAggregate, LYRA_DEFAULT_graphSourceCoverageComplete, LYRA_DEFAULT_graphSourceCoverageNeighborhood, LYRA_DEFAULT_graphSourceEdgeCount, LYRA_DEFAULT_graphSourceNodeCount, LYRA_DEFAULT_graphSourceShownEdges, LYRA_DEFAULT_graphSourceShownNodes, LYRA_DEFAULT_graphSourceTotals, LYRA_DEFAULT_loading, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_loading, LYRA_DEFAULT_statusError, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Search results rendered at once; the match count still covers every match. */
@@ -320,7 +320,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    fieldRequired: LYRA_DEFAULT_fieldRequired,
     graphDataListLimit: LYRA_DEFAULT_graphDataListLimit,
     graphEdgeLimit: LYRA_DEFAULT_graphEdgeLimit,
     graphExplorerAllTypesHidden: LYRA_DEFAULT_graphExplorerAllTypesHidden,
@@ -336,14 +335,6 @@ export class LyraKnowledgeGraphExplorer extends LyraElement<LyraKnowledgeGraphEx
     graphExplorerUnpin: LYRA_DEFAULT_graphExplorerUnpin,
     graphExplorerUnpinned: LYRA_DEFAULT_graphExplorerUnpinned,
     graphNodeLimit: LYRA_DEFAULT_graphNodeLimit,
-    graphSourceCoverageAggregate: LYRA_DEFAULT_graphSourceCoverageAggregate,
-    graphSourceCoverageComplete: LYRA_DEFAULT_graphSourceCoverageComplete,
-    graphSourceCoverageNeighborhood: LYRA_DEFAULT_graphSourceCoverageNeighborhood,
-    graphSourceEdgeCount: LYRA_DEFAULT_graphSourceEdgeCount,
-    graphSourceNodeCount: LYRA_DEFAULT_graphSourceNodeCount,
-    graphSourceShownEdges: LYRA_DEFAULT_graphSourceShownEdges,
-    graphSourceShownNodes: LYRA_DEFAULT_graphSourceShownNodes,
-    graphSourceTotals: LYRA_DEFAULT_graphSourceTotals,
     loading: LYRA_DEFAULT_loading,
     statusError: LYRA_DEFAULT_statusError,
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,

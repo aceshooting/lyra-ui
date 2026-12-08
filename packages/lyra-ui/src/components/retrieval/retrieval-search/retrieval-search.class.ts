@@ -1,3 +1,9 @@
+export type {} from '../../forms/input/input.class.js';
+export type {} from '../../layout/segmented/segmented.class.js';
+export type {} from '../../overlays/chip/chip.class.js';
+export type {} from '../../overlays/chip/chip-group.class.js';
+export type {} from '../../overlays/spinner/spinner.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -8,12 +14,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
-import '../../forms/input/input.class.js';
-import '../../layout/segmented/segmented.class.js';
-import '../../overlays/chip/chip.class.js';
-import '../../overlays/chip/chip-group.class.js';
-import '../../overlays/spinner/spinner.class.js';
-import '../../overlays/empty/empty.class.js';
 import type { RetrievalQuery, CancelEventDetail } from '../../../ai/types.js';
 import { styles } from './retrieval-search.styles.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
@@ -37,7 +37,7 @@ import { canonicalIdentityList, isRecord } from '../retrieval-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalFilterChipLabel, LYRA_DEFAULT_retrievalFiltersLabel, LYRA_DEFAULT_retrievalModeHybrid, LYRA_DEFAULT_retrievalModeKeyword, LYRA_DEFAULT_retrievalModeLabel, LYRA_DEFAULT_retrievalModeVector, LYRA_DEFAULT_retrievalSearchEmptyDescription, LYRA_DEFAULT_retrievalSearchLabel } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** The three retrieval modes `RetrievalQuery.mode` supports, reused verbatim rather than
@@ -139,7 +139,6 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     cancel: LYRA_DEFAULT_cancel,
-    fieldRequired: LYRA_DEFAULT_fieldRequired,
     noMatches: LYRA_DEFAULT_noMatches,
     retrievalFilterChipLabel: LYRA_DEFAULT_retrievalFilterChipLabel,
     retrievalFiltersLabel: LYRA_DEFAULT_retrievalFiltersLabel,
@@ -342,12 +341,28 @@ export class LyraRetrievalSearch extends LyraElement<LyraRetrievalSearchEventMap
       this.announcements.announcePolite(this.localize('noMatches'));
   }
 
+  private modeItemsMemo?: {
+    vector: string;
+    keyword: string;
+    hybrid: string;
+    items: LyraSegmentedItem[];
+  };
+
   private modeItems(): LyraSegmentedItem[] {
-    return [
-      { value: 'vector', label: this.localize('retrievalModeVector') },
-      { value: 'keyword', label: this.localize('retrievalModeKeyword') },
-      { value: 'hybrid', label: this.localize('retrievalModeHybrid') },
+    const vector = this.localize('retrievalModeVector');
+    const keyword = this.localize('retrievalModeKeyword');
+    const hybrid = this.localize('retrievalModeHybrid');
+    const memo = this.modeItemsMemo;
+    if (memo && memo.vector === vector && memo.keyword === keyword && memo.hybrid === hybrid) {
+      return memo.items;
+    }
+    const items: LyraSegmentedItem[] = [
+      { value: 'vector', label: vector },
+      { value: 'keyword', label: keyword },
+      { value: 'hybrid', label: hybrid },
     ];
+    this.modeItemsMemo = { vector, keyword, hybrid, items };
+    return items;
   }
 
   private formatFilterValue(value: unknown): string {

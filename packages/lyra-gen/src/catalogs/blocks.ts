@@ -1,6 +1,6 @@
 import type { JsonObject, JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { array, choice, count, deltaPercent, documentation, goodDirection, label, number, object, scalar, string } from './shared.js';
-import { numberFormat } from './number-format.js';
+import { numberFormat, numberFormatProblems } from './number-format.js';
 
 /** Primitive roles a base catalog must already define before composite answer blocks can expand into them. */
 const expandsInto = Object.freeze(['row', 'stat', 'table'] as const);
@@ -21,6 +21,12 @@ const stepItem = object({ label, description: string(256) }, ['label']);
 const record = (value: JsonValue | undefined): JsonObject => (value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as JsonObject) : {});
 const list = (value: JsonValue | undefined): readonly JsonValue[] => (Array.isArray(value) ? value : []);
 const carry = (node: LyraGenNode): { readonly slot?: string } => (node.slot === undefined ? {} : { slot: node.slot });
+
+function kpiRowProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
+  return list(props['items']).flatMap((entry, index) =>
+    numberFormatProblems(record(entry)).map(problem => ({ ...problem, path: `/items/${index}${problem.path}` })),
+  );
+}
 
 /** Expand `kpi-row` into a `row` of `stat` nodes with ids `<id>--<index>`. */
 export function expandKpiRow(node: LyraGenNode): LyraGenNode {
@@ -111,6 +117,7 @@ const blocks: Readonly<Record<string, LyraGenComponent>> = {
     tag: 'div',
     properties: { items: { ...array(kpiItem, 6), minItems: 1 } as LyraGenSchema },
     required: ['items'],
+    validateProperties: kpiRowProblems,
     expand: expandKpiRow,
     description: 'Composite block: one row of 1-6 labelled metrics. Always expanded into a row of stat roles.',
     useWhen: 'Summarise 1-6 headline metrics, optionally with a percentage change and whether up or down is good. Give each value as a number with an optional format, never pre-formatted text.',

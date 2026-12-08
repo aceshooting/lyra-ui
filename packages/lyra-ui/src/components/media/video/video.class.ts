@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { PanoramaPropertyState } from '../../../internal/media-panorama-host.js';
@@ -583,7 +584,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
 
     if (changed.has('isPlaying')) this.toggleAttribute('playing', this.isPlaying);
     if (changed.has('posterVisible') && !this.posterVisible) {
-      this.posterHadFocus = this.renderRoot.querySelector('[part="poster-play-button"]') === this.shadowRoot?.activeElement;
+      this.posterHadFocus = this.renderRoot.querySelector('[part="poster-play-button"]') === shadowFocusTarget(this);
     }
     if (changed.has('muted')) this.mediaController.muted = this.muted;
     if (changed.has('autoplayMuted') && this.autoplayMuted) this.forceAutoplayMuted();

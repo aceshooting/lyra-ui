@@ -1,3 +1,4 @@
+export type {} from '../live-region/live-region.class.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -7,7 +8,6 @@ import { finiteDuration } from '../../../internal/numbers.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { formatMediaTime } from '../../../internal/media-time.js';
 import type { LyraLiveRegion } from '../live-region/live-region.class.js';
-import '../live-region/live-region.class.js';
 import { styles } from './poll-status.styles.js';
 import { trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

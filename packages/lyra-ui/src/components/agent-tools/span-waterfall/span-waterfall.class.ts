@@ -624,11 +624,13 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
 
   /** Remeasure content changes immediately. The observer handles later layout and font changes. */
   private fitAxisLabelsWhenStale(): void {
+    if (!this.observedAxis) return;
     const view = this.viewWindow();
-    const axisSignature = `${view.start}|${view.end}|${this.effectiveLocale}|${this.effectiveDirection}`;
+    const rtl = this.effectiveDirection === 'rtl';
+    const axisSignature = `${view.start}|${view.end}|${this.effectiveLocale}|${rtl ? 'rtl' : 'ltr'}`;
     if (axisSignature === this.axisSignature) return;
     this.axisSignature = axisSignature;
-    this.fitAxisLabels();
+    this.fitAxisLabels(rtl);
   }
 
   private observeAxis(): void {
@@ -661,7 +663,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
   /** Re-anchors a tick label that would leave the axis at its inline-end edge and hides any label
    *  that would overprint its neighbour; the terminal label wins over the interior label it collides
    *  with. */
-  private fitAxisLabels(): void {
+  private fitAxisLabels(knownRtl?: boolean): void {
     if (!this.isConnected) return;
     const axis = this.renderRoot.querySelector<HTMLElement>('[part="axis"]');
     if (!axis) return;
@@ -671,17 +673,21 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     for (const label of labels) label.removeAttribute('data-collapsed');
     const axisRect = axis.getBoundingClientRect();
     if (axisRect.width <= 0) return;
-    const rtl = this.ownerDocument.defaultView?.getComputedStyle(axis).direction === 'rtl';
+    const rtl = knownRtl ?? (this.effectiveDirection === 'rtl');
     // Inline position runs right-to-left under rtl; normalise so start <= end along the inline axis.
     const span = (rect: DOMRect) => (rtl ? { start: -rect.right, end: -rect.left } : { start: rect.left, end: rect.right });
     const axisSpan = span(axisRect);
     const rects = labels.map((label) => label.getBoundingClientRect());
+    let movedAny = false;
     ticks.forEach((tick, index) => {
-      if (span(rects[index]!).end > axisSpan.end + 0.5) tick.setAttribute('data-fit', 'end');
+      if (span(rects[index]!).end > axisSpan.end + 0.5) {
+        tick.setAttribute('data-fit', 'end');
+        movedAny = true;
+      }
     });
     const placed = labels
-      .map((label) => {
-        const { start, end } = span(label.getBoundingClientRect());
+      .map((label, index) => {
+        const { start, end } = span(movedAny ? label.getBoundingClientRect() : rects[index]!);
         return { label, start, end };
       })
       .sort((a, b) => a.start - b.start);
@@ -799,7 +805,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
       return html`<div class="source-waterfall">
         ${!this.withoutAxis && control.projection?.rows.count ? this.renderAxis(view) : nothing}
         ${this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
-          label: hostAriaLabel(this) ?? this.label ?? this.localize('spanWaterfall'), rtl: this.effectiveDirection === 'rtl', multiple: false,
+          label: hostAriaLabel(this) ?? this.label ?? this.localize('spanWaterfall'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
           loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
           retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
           summary: this.sourceSummary(), content: span => this.renderSourceSpan(span, view), name: span => this.sourceSpanLabel(span),

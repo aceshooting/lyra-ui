@@ -2725,3 +2725,15 @@ it('derives the accent select pressed fallback from its configured hover fill', 
     await resetMouse();
   }
 });
+
+it('treats unmatched empty string value as blank and failing required validation', async () => {
+  const el = await fixture<LyraSelect>(html`
+    <lr-select required value="">
+      <lr-option value="a">Apple</lr-option>
+    </lr-select>
+  `);
+  await el.updateComplete;
+  expect(el.matches(':state(blank)')).to.equal(true);
+  expect(el.checkValidity()).to.equal(false);
+  expect(el.validity.valueMissing).to.equal(true);
+});

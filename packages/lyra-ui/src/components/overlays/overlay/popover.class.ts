@@ -1060,6 +1060,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
   private syncInteractionTrigger(slotChanged = false): void {
     if (!this.isConnected) return;
     const next = this.resolveInteractionTrigger();
+    setCustomState(
+      this.popoverInternals,
+      'external-trigger',
+      Boolean(!this.slottedTrigger && (this.for || this.forElement)),
+    );
     if (next === this.triggerElement && !slotChanged) {
       // Re-resolve a custom trigger's real focus target after late upgrade without interpreting an
       // unrelated root mutation as the loss of an initially undistributed declarative trigger.

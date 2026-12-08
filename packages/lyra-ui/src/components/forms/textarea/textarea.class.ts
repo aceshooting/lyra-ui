@@ -633,7 +633,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native textarea only on this render, so validity has to be recomputed after it.
     if (

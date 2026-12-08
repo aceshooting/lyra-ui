@@ -1,3 +1,4 @@
+import { afterFrameOrHidden } from './owner-animation-frame.js';
 import type {
   AnchoredSurfaceSession,
   PlaceStrategy,
@@ -271,8 +272,7 @@ export async function awaitPopupAnimations(
   const ownerDocument = host.ownerDocument;
   if (!isCurrent()) return false;
   if (!host.isConnected) return true;
-  const view = ownerDocument.defaultView;
-  if (view) await new Promise<void>(resolve => view.requestAnimationFrame(() => resolve()));
+  if (ownerDocument.defaultView) await afterFrameOrHidden(ownerDocument);
   if (host.ownerDocument !== ownerDocument || !isCurrent()) return false;
   const animations = popup()?.getAnimations({ subtree: true }) ?? [];
   await Promise.all(animations.map(animation => animation.finished.catch(() => undefined)));

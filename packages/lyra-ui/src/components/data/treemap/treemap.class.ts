@@ -1,13 +1,14 @@
-import { nothing, svg, type TemplateResult } from 'lit';
+import { nothing, svg, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatCallerChartValue } from '../../../internal/chart-number-format.js';
 import { FORCED_COLOR_ENCODINGS, forcedColorEncoding, renderForcedColorPattern } from '../../../internal/forced-color-chart.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { SvgChartInteraction, svgChartColor } from '../../../internal/svg-chart.js';
+import { SvgChartInteraction, svgChartColor, type SvgChartOptions } from '../../../internal/svg-chart.js';
 import { svgChartStyles } from '../../../internal/svg-chart.styles.js';
 import { layoutTreemap, type LyraTreemapNode, type TreemapRect } from './treemap-layout.js';
 import { styles } from './treemap.styles.js';
@@ -162,7 +163,10 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
   /** Formats numeric values in the table and tile details. Defaults to locale-aware formatting. */
   @property({ attribute: false }) valueFormatter?: (value: number) => string;
 
-  private readonly chart = new SvgChartInteraction(this, { measure: { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT } });
+  private readonly chart = new SvgChartInteraction(this, {
+    measure: { width: FALLBACK_WIDTH, height: FALLBACK_HEIGHT },
+    announcer: new AnnouncementSinkController(this, { eager: ['assertive'] }),
+  });
   private memo?: TreemapView;
   private readonly textureId = nextId('treemap-pattern');
 
@@ -260,7 +264,16 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
     `;
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    this.chart.prepareProjection(changed);
+  }
+
   override render(): TemplateResult {
+    return this.chart.renderProjection(() => this.projectChart());
+  }
+
+  private projectChart(): SvgChartOptions {
     const view = this.loading ? undefined : this.resolveView();
     const tiles = view?.tiles ?? [];
     const rows = view?.rows ?? [];
@@ -273,7 +286,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
         label: path.at(-1)!, level: path.length, parent: path.slice(0, -1).join(separator),
       })
       : path[0]!);
-    return this.chart.render({
+    return {
       name: hostAriaLabel(this) ?? normalizeLabel(this.label) ?? this.localize('chart'),
       description: normalizeLabel(this.description) ?? '',
       status: this.loading
@@ -315,7 +328,7 @@ export class LyraTreemap extends LyraElement<LyraTreemapEventMap> {
           this.emit('lr-datum-activate', { id, label, value });
         }
       },
-    });
+    };
   }
 }
 

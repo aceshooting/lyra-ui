@@ -514,9 +514,30 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     return field.operators && field.operators.length > 0 ? field.operators : defaultOperatorsForType(field.type);
   }
 
+  private fieldsMapMemo?: {
+    source: readonly ConditionBuilderField[];
+    byName: ReadonlyMap<string, ConditionBuilderField>;
+  };
+  private validationIssuesMemo?: {
+    fields: readonly ConditionBuilderField[];
+    value: ConditionBuilderValue;
+    issues: readonly ConditionBuilderValidationIssue[];
+  };
+
+  private fieldByName(name: string): ConditionBuilderField | undefined {
+    if (this.fieldsMapMemo?.source !== this._fields) {
+      const byName = new Map<string, ConditionBuilderField>();
+      for (const candidate of this._fields) {
+        if (!byName.has(candidate.name)) byName.set(candidate.name, candidate);
+      }
+      this.fieldsMapMemo = { source: this._fields, byName };
+    }
+    return this.fieldsMapMemo.byName.get(name);
+  }
+
   private validationIssueFor(condition: ConditionBuilderCondition): ConditionBuilderValidationIssueCode | undefined {
     if (condition.field === '' && condition.operator === '' && condition.value === undefined) return undefined;
-    const field = this._fields.find((candidate) => candidate.name === condition.field);
+    const field = this.fieldByName(condition.field);
     if (!field) return 'field-unavailable';
     if (condition.operator === '') return condition.value === undefined ? undefined : 'operator-arity';
     if (!this.operatorsFor(field).includes(condition.operator)) return 'operator-not-allowed';
@@ -547,12 +568,18 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
   /** Live, frozen validation results for controlled conditions that disagree with the current
    * field/operator/arity/type vocabulary. Reading this never mutates `value`. */
   get validationIssues(): readonly ConditionBuilderValidationIssue[] {
+    const memo = this.validationIssuesMemo;
+    if (memo && memo.fields === this._fields && memo.value === this._value) {
+      return memo.issues;
+    }
     const issues: ConditionBuilderValidationIssue[] = [];
     for (const condition of this._value.conditions) {
       const code = this.validationIssueFor(condition);
       if (code) issues.push(Object.freeze({ conditionId: condition.id, code }));
     }
-    return Object.freeze(issues);
+    const frozen = Object.freeze(issues);
+    this.validationIssuesMemo = { fields: this._fields, value: this._value, issues: frozen };
+    return frozen;
   }
 
   /** Condition ids currently represented in `validationIssues`, in model order. */
@@ -833,14 +860,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           size="s"
           aria-label=${valueLabel}
           error-text=${valueError}
-          ${ref(element => {
-            if (!element) return;
-            const field = element as LyraInput;
-            // Keep the user's localized draft whenever it already represents this model value.
-            if (field.value !== current && !(field.value && current && Number(field.value) === Number(current))) {
-              field.value = current;
-            }
-          })}
+          .value=${current}
           .min=${typeof field.min === 'string' ? field.min : ''}
           .max=${typeof field.max === 'string' ? field.max : ''}
           ?disabled=${this.disabled}
@@ -881,7 +901,14 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
           size="s"
           aria-label=${valueLabel}
           error-text=${valueError}
-          .value=${current}
+          ${ref(element => {
+            if (!element) return;
+            const input = element as LyraInput;
+            // Keep the user's localized draft whenever it already represents this model value.
+            if (input.value !== current && !(input.value && current && Number(input.value) === Number(current))) {
+              input.value = current;
+            }
+          })}
           .min=${typeof field.min === 'number' ? field.min : undefined}
           .max=${typeof field.max === 'number' ? field.max : undefined}
           .step=${field.step}
@@ -923,7 +950,7 @@ export class LyraConditionBuilder extends LyraElement<LyraConditionBuilderEventM
     index: number,
     validationCode: ConditionBuilderValidationIssueCode | undefined,
   ): TemplateResult {
-    const field = this._fields.find((f) => f.name === condition.field);
+    const field = this.fieldByName(condition.field);
     const operators = this.operatorsFor(field);
     return html`
       <div

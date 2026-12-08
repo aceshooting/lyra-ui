@@ -393,9 +393,12 @@ export interface PrintableHtmlOptions {
 const ALLOWED_TAGS = new Set(['section', 'div', 'span', 'p', 'h1', 'h2', 'h3', 'small', 'pre', 'form', 'fieldset', 'label', 'input', 'select', 'option', 'button', 'table', 'caption', 'thead', 'tbody', 'tr', 'th', 'td']);
 const VOID_TAGS = new Set(['input']);
 const DROPPED_CONTENT = new Set(['script', 'style', 'template', 'iframe', 'object', 'embed', 'noscript', 'svg', 'math', 'title', 'textarea', 'head']);
+const VOID_DROPPED = new Set(['embed']);
 const ALLOWED_ATTRIBUTES = /^(?:data-gen-id|data-gen-type|data-surface-id|data-revision|lang|dir|type|name|value|disabled|readonly|checked|selected|required|role|scope|for|id|colspan|rowspan|aria-[a-z]+)$/u;
 const escapeText = (value: string): string => value.replace(/&(?!(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);)/giu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
 const escapeAttribute = (value: string): string => escapeText(value).replace(/"/gu, '&quot;');
+const escapeRawText = (value: string): string => value.replace(/&/gu, '&amp;').replace(/</gu, '&lt;').replace(/>/gu, '&gt;');
+const escapeRawAttribute = (value: string): string => escapeRawText(value).replace(/"/gu, '&quot;');
 const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:\s+[^\s"'<>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*)\s*\/?>/yu;
 const ATTRIBUTE = /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/gu;
 const PRINT_STYLES = '@page{margin:16mm}*{box-sizing:border-box}body{font:11pt/1.4 system-ui,sans-serif;color:#000;background:#fff;margin:0}[data-gen-type=row]{display:flex;flex-wrap:wrap;gap:1rem}section,table,figure{break-inside:avoid}table{border-collapse:collapse;width:100%;margin:.5rem 0}caption{text-align:start;font-weight:600}th,td{border:1px solid #666;padding:.25rem .5rem;text-align:start}input,select,button,pre{font:inherit;max-width:100%}pre{white-space:pre-wrap}';
@@ -424,7 +427,7 @@ function reduceMarkup(markup: string): string {
       if (name === skipping) { if (closing) { if (--skipDepth === 0) skipping = undefined; } else skipDepth++; }
       continue;
     }
-    if (DROPPED_CONTENT.has(name)) { if (!closing) { skipping = name; skipDepth = 1; } continue; }
+    if (DROPPED_CONTENT.has(name)) { if (!closing && !VOID_DROPPED.has(name) && !/\/\s*>$/u.test(match[0])) { skipping = name; skipDepth = 1; } continue; }
     if (!ALLOWED_TAGS.has(name)) continue;
     if (closing) {
       const position = open.lastIndexOf(name);
@@ -447,7 +450,6 @@ function reduceMarkup(markup: string): string {
 }
 
 const CONTROL_ROLES = new Set(['input', 'textarea', 'select', 'checkbox', 'switch', 'slider', 'number-input', 'date-input', 'radio-group', 'segmented', 'toggle', 'toggle-group', 'checkbox-group']);
-const display = (value: unknown): string => Array.isArray(value) ? value.map(display).join(', ') : typeof value === 'string' ? value : typeof value === 'number' && Number.isFinite(value) ? String(value) : typeof value === 'boolean' ? (value ? '✓' : '✗') : '';
 
 /**
  * Printable markup for a live view: its displayed snapshot (resolved state, live data, expanded repeats,
@@ -455,33 +457,46 @@ const display = (value: unknown): string => Array.isArray(value) ? value.map(dis
  * print as their data tables, so the page needs no images or scripts. The result still passes through
  * the same allowlist reduction as server markup.
  */
-function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions): LyraGenResult<string> {
+function markupFromView(element: ExportableViewElement, options: PrintableHtmlOptions, locale?: string): LyraGenResult<string> {
   const view = element.exportSnapshot();
   if (!view) return failure('print.empty', 'The view has nothing to print.');
   const tables = exportViewData(element, undefined, options.headings ? { headings: options.headings } : {});
   if (!tables.ok) return tables as LyraGenResult<never>;
   const byNode = new Map(tables.value.map(table => [table.nodeId, table] as const));
+  let numberFormatter: Intl.NumberFormat | undefined;
+  if (locale) {
+    try { numberFormatter = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }); } catch { numberFormatter = undefined; }
+  }
+  const formatDisplay = (value: unknown): string => Array.isArray(value)
+    ? value.map(formatDisplay).join(', ')
+    : typeof value === 'string'
+      ? value
+      : typeof value === 'number' && Number.isFinite(value)
+        ? (numberFormatter ? numberFormatter.format(value) : String(value))
+        : typeof value === 'boolean'
+          ? (value ? '✓' : '✗')
+          : '';
   let visited = 0;
-  const attributes = (node: LyraGenNode): string => ` data-gen-id="${escapeAttribute(node.id)}" data-gen-type="${escapeAttribute(node.type)}"`;
+  const attributes = (node: LyraGenNode): string => ` data-gen-id="${escapeRawAttribute(node.id)}" data-gen-type="${escapeRawAttribute(node.type)}"`;
   const render = (node: LyraGenNode, depth: number): string => {
     if (++visited > MAX_NODES || depth > MAX_DEPTH) throw new RangeError('limit');
     const props = node.props ?? {};
     const table = byNode.get(node.id);
     if (table && table.rows.length) {
-      const head = table.columns.map(column => `<th scope="col">${escapeText(column)}</th>`).join('');
-      const body = table.rows.map(row => `<tr>${row.map(value => `<td>${escapeText(display(value))}</td>`).join('')}</tr>`).join('');
-      return `<table${attributes(node)}><caption>${escapeText(table.title)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+      const head = table.columns.map(column => `<th scope="col">${escapeRawText(column)}</th>`).join('');
+      const body = table.rows.map(row => `<tr>${row.map(value => `<td>${escapeRawText(formatDisplay(value))}</td>`).join('')}</tr>`).join('');
+      return `<table${attributes(node)}><caption>${escapeRawText(table.title)}</caption><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
     }
-    if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeText(node.text)}</h2>` : '';
+    if (node.type === 'heading') return node.text ? `<h2${attributes(node)}>${escapeRawText(node.text)}</h2>` : '';
     if (CONTROL_ROLES.has(node.type)) {
-      const label = display(props['label']) || display(props['accessibleLabel']);
-      const value = display(props['value']) || display(props['checked']);
-      return label || value ? `<p${attributes(node)}><span>${escapeText(label)}</span>${label && value ? ': ' : ''}<span>${escapeText(value)}</span></p>` : '';
+      const label = formatDisplay(props['label']) || formatDisplay(props['accessibleLabel']);
+      const value = formatDisplay(props['value']) || formatDisplay(props['checked']);
+      return label || value ? `<p${attributes(node)}><span>${escapeRawText(label)}</span>${label && value ? ': ' : ''}<span>${escapeRawText(value)}</span></p>` : '';
     }
-    const inner = (node.text ? `<p>${escapeText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');
-    const title = display(props['label']) || display(props['heading']);
+    const inner = (node.text ? `<p>${escapeRawText(node.text)}</p>` : '') + (node.children ?? []).map(child => render(child, depth + 1)).join('');
+    const title = formatDisplay(props['label']) || formatDisplay(props['heading']);
     if (!inner && !title) return '';
-    return node.children?.length || title ? `<section${attributes(node)}>${title ? `<h3>${escapeText(title)}</h3>` : ''}${inner}</section>` : inner.replace(/^<p>/u, `<p${attributes(node)}>`);
+    return node.children?.length || title ? `<section${attributes(node)}>${title ? `<h3>${escapeRawText(title)}</h3>` : ''}${inner}</section>` : inner.replace(/^<p>/u, `<p${attributes(node)}>`);
   };
   try { return { ok: true, value: render(view.root, 0), diagnostics: [] }; }
   catch { return failure('print.limit', 'The view exceeds the printable node or depth bounds.'); }
@@ -496,10 +511,15 @@ function markupFromView(element: ExportableViewElement, options: PrintableHtmlOp
  * `options.render`.
  */
 export async function exportPrintableHtml(input: string | GenRenderedSnapshot | ExportableViewElement, options: PrintableHtmlOptions = {}): Promise<LyraGenResult<string>> {
+  let locale: string | undefined;
+  if (options.locale !== undefined) {
+    try { locale = Intl.getCanonicalLocales(options.locale)[0]; } catch { locale = undefined; }
+    if (!locale) return failure('print.locale', 'Invalid locale.');
+  }
   let markup: string;
   if (typeof input === 'string') markup = input;
   else if (isElement(input as ExportSource)) {
-    const built = markupFromView(input as ExportableViewElement, options);
+    const built = markupFromView(input as ExportableViewElement, options, locale);
     if (!built.ok) return built;
     markup = built.value;
   }
@@ -509,14 +529,9 @@ export async function exportPrintableHtml(input: string | GenRenderedSnapshot | 
     catch { return failure('print.render', 'The snapshot could not be rendered.'); }
   }
   if (typeof markup !== 'string') return failure('print.render', 'The renderer must return a string.');
-  let locale: string | undefined;
-  if (options.locale !== undefined) {
-    try { locale = Intl.getCanonicalLocales(options.locale)[0]; } catch { locale = undefined; }
-    if (!locale) return failure('print.locale', 'Invalid locale.');
-  }
   const direction = options.direction === 'rtl' ? 'rtl' : options.direction === 'ltr' ? 'ltr' : undefined;
   const body = reduceMarkup(markup);
-  const document = `<!doctype html>\n<html${locale ? ` lang="${escapeAttribute(locale)}"` : ''}${direction ? ` dir="${direction}"` : ''}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeText(options.title ?? '')}</title><style>${PRINT_STYLES}</style></head><body>${body}</body></html>\n`;
+  const document = `<!doctype html>\n<html${locale ? ` lang="${escapeAttribute(locale)}"` : ''}${direction ? ` dir="${direction}"` : ''}><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeRawText(options.title ?? '')}</title><style>${PRINT_STYLES}</style></head><body>${body}</body></html>\n`;
   if (new TextEncoder().encode(document).byteLength > (options.maxBytes ?? 10_000_000)) return failure('print.limit', 'The document exceeds the size limit.');
   return { ok: true, value: document, diagnostics: [] };
 }

@@ -1,7 +1,8 @@
 import { failure } from './json-bytes.js';
 import { escapePointerSegment, isSafeKey, snapshotJson, validateSchema, resolveLimits } from './schema.js';
 import { REPAIRABLE_DIAGNOSTIC_CODES as repairableCodes, isNodeMember, isValidatedView, object, validateCanonicalView, validatePatchedView } from './isolation.js';
-import { parsePointer, readPointer } from './references.js';
+import { readPointer } from './references.js';
+import { freezeDirtyPaths, setSurfaceStateWithLimits, writePointers } from './surface-state.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { repairSeriesKey, seriesKeyWarnings } from './series-key.js';
 import type { JsonObject, JsonValue, LyraGenAction, LyraGenCatalog, LyraGenDiagnostic, LyraGenLimits, LyraGenNode, LyraGenRecoveryMode, LyraGenResult, LyraGenValidationResult, LyraGenView } from './types.js';
@@ -370,38 +371,6 @@ const indexView = (view: LyraGenView): { readonly owners: Readonly<Record<string
   visit(view.root);
   return { owners: Object.freeze(owners), nodes };
 };
-/** Apply several pointer writes on one copy-on-write draft, freezing each copied container once; the result preserves write order. */
-function writePointers(root: JsonValue, writes: readonly (readonly [string, JsonValue])[]): JsonValue {
-  const copies = new Set<object>();
-  const draftOf = (current: JsonValue | undefined): Record<string, JsonValue> | JsonValue[] => {
-    if (current !== null && typeof current === 'object' && copies.has(current)) return current as Record<string, JsonValue> | JsonValue[];
-    const copy = Array.isArray(current) ? [...current] : current !== null && typeof current === 'object' ? { ...(current as Record<string, JsonValue>) } : {};
-    copies.add(copy);
-    return copy;
-  };
-  let result: JsonValue = root;
-  for (const [pointer, value] of writes) {
-    const parsed = parsePointer(pointer);
-    if (!parsed.ok) throw new TypeError('Invalid state pointer.');
-    if (parsed.value.length === 0) { result = value; continue; }
-    const top = draftOf(result);
-    result = top;
-    let container = top;
-    parsed.value.forEach((key, index) => {
-      let slot: string | number = key;
-      if (Array.isArray(container)) {
-        slot = Number(key);
-        if (!/^(0|[1-9][0-9]*)$/u.test(key) || slot > container.length) throw new TypeError('Invalid array state pointer.');
-      }
-      if (index === parsed.value.length - 1) { (container as Record<string | number, JsonValue>)[slot] = value; return; }
-      const child = draftOf((container as Record<string | number, JsonValue>)[slot]);
-      (container as Record<string | number, JsonValue>)[slot] = child;
-      container = child;
-    });
-  }
-  for (const copy of copies) Object.freeze(copy);
-  return result;
-}
 /** Create state from a validated view, retaining only explicitly bound initial values. */
 export function createSurfaceState(view: LyraGenView, initialValues: JsonValue = {}): LyraGenSurfaceState {
   const initial = snapshotJson(initialValues);
@@ -417,19 +386,8 @@ export function createSurfaceState(view: LyraGenView, initialValues: JsonValue =
   return Object.freeze({ surfaceId: view.surfaceId, revision: view.revision, values, dirty: Object.freeze([]), owners });
 }
 
-const freezeDirtyPaths = (paths: readonly string[]): readonly string[] => Object.freeze([...new Set(paths)]);
-
 export function setSurfaceState(state: LyraGenSurfaceState, pointer: string, value: JsonValue, expectedRevision = state.revision): LyraGenResult<LyraGenSurfaceState> {
-  if (state.revision !== expectedRevision) return failure('revision.conflict', 'The state revision has advanced.');
-  if (!Object.hasOwn(state.owners, pointer)) return failure('state.unauthorized', 'Only bound state paths may be edited.');
-  const admitted = snapshotJson(value);
-  if (!admitted.ok) return admitted;
-  try {
-    const values = writePointers(state.values, [[pointer, admitted.value]]);
-    const checked = snapshotJson(values);
-    if (!checked.ok) return checked;
-    return { ok: true, value: Object.freeze({ ...state, values, dirty: freezeDirtyPaths([...state.dirty, pointer]) }), diagnostics: [] };
-  } catch { return failure('state.pointer', 'State path cannot be materialized.'); }
+  return setSurfaceStateWithLimits(state, pointer, value, expectedRevision);
 }
 
 export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: LyraGenView, next: LyraGenView): LyraGenResult<LyraGenSurfaceState> {
@@ -437,13 +395,14 @@ export function reconcileSurfaceState(state: LyraGenSurfaceState, previous: Lyra
   const fresh = createSurfaceState(next);
   const previousNodes = indexView(previous).nodes;
   const nextNodes = indexView(next).nodes;
+  const dirtySet = new Set(state.dirty);
   const writes: (readonly [string, JsonValue])[] = [];
   const dirty: string[] = [];
   for (const [pointer, owner] of Object.entries(fresh.owners)) {
     const old = state.owners[pointer];
     if (!old || old.nodeId !== owner.nodeId || old.property !== owner.property || old.type !== owner.type) continue;
     const retained = readPointer(state.values, pointer);
-    const edited = state.dirty.includes(pointer);
+    const edited = dirtySet.has(pointer);
     const oldDefault = previousNodes.get(owner.nodeId)?.props?.[owner.property];
     const newDefault = nextNodes.get(owner.nodeId)?.props?.[owner.property];
     if (retained.ok && (edited || JSON.stringify(oldDefault) === JSON.stringify(newDefault))) {

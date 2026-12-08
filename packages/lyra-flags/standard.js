@@ -50,9 +50,19 @@ export async function flagUrls() {
  *   resolver, suitable for `<lr-flag>`'s `setFlagUrlResolver()`.
  */
 export function createFlagUrlResolver() {
-  const urlsPromise = flagUrls();
+  let pending;
+  const load = () => {
+    if (!pending) {
+      const attempt = flagUrls();
+      pending = attempt;
+      void attempt.catch(() => {
+        if (pending === attempt) pending = undefined;
+      });
+    }
+    return pending;
+  };
   return async function resolveFlagUrl(code) {
-    return (await urlsPromise)[code];
+    return (await load())[code];
   };
 }
 

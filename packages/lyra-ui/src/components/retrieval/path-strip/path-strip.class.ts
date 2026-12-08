@@ -1,3 +1,4 @@
+export type {} from '../../layout/scroller/scroller.class.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -10,7 +11,6 @@ import { srOnly } from '../../../internal/a11y.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
-import '../../layout/scroller/scroller.class.js';
 import { styles } from './path-strip.styles.js';
 import {
   retrievalSemanticLabel,

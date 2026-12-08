@@ -1,3 +1,6 @@
+export type {} from '../../layout/segmented/segmented.class.js';
+export type {} from '../slider/slider.class.js';
+export type {} from '../textarea/textarea.class.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
@@ -14,7 +17,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraFormControlElement } from '../../../internal/form-control-element.js';
 import { tag } from '../../../internal/prefix.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
@@ -23,9 +26,6 @@ import { styles } from './rubric-form.styles.js';
 import { agentActionButtonStyles } from '../../agent-tools/agent-action-button.styles.js';
 import type { LyraSegmentedItem } from '../../layout/segmented/segmented.class.js';
 import type { LyraSelect } from '../select/select.class.js';
-import '../../layout/segmented/segmented.class.js';
-import '../slider/slider.class.js';
-import '../textarea/textarea.class.js';
 import {
   getFormOwner,
   isBarredFromValidation,
@@ -1289,7 +1289,8 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
       withHint: this.withHint,
       helpTextSlot: false,
     });
-    const hostLabel = this.getAttribute('aria-label');
+    const hostLabel = hostAriaLabel(this);
+    const barred = isBarredFromValidation(this, this.internals);
     const describedBy = [
       hasError ? this.aggregateErrorId : '',
       hasHint ? this.aggregateHintId : '',
@@ -1302,7 +1303,7 @@ export class LyraRubricForm extends LyraFormControlElement<LyraRubricFormEventMa
         aria-labelledby=${hostLabel === null && hasLabel ? this.aggregateLabelId : nothing}
         aria-describedby=${describedBy || nothing}
         aria-disabled=${this.effectiveDisabled ? 'true' : 'false'}
-        aria-invalid=${this.internals.validity.valid ? 'false' : 'true'}
+        aria-invalid=${hasError || (!barred && this.touchedFields.size > 0 && !this.internals.validity.valid) ? 'true' : 'false'}
       >
         <div part="form-control">
           <div

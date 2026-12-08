@@ -1,3 +1,5 @@
+export type {} from '../model-select/model-select.class.js';
+export type {} from '../../forms/slider/slider.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -12,8 +14,6 @@ import { clampSteppedValue } from '../../../internal/step-value.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { styles } from './model-settings-panel.styles.js';
 import type { LyraCatalog, LyraModelCatalogEntry } from '../model-select/model-select.class.js';
-import '../model-select/model-select.class.js';
-import '../../forms/slider/slider.class.js';
 import { CATALOG_PICKER_CHILD_EVENTS, containShadowChildEvents } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

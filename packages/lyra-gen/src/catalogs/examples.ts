@@ -1,13 +1,12 @@
 import type { LyraGenCatalog, LyraGenComponent, LyraGenSchema } from '../types.js';
-import { assertComponentContentPolicy, isContentUrlProperty, snapshotFieldPolicy } from '../content-policy.js';
+import { freeze } from '../catalog-core.js';
 import { formComponents } from './forms.js';
 import { conversationComponents } from './conversation.js';
 import { dataComponents } from './data.js';
 import { retrievalComponents } from './retrieval.js';
 import { appearance, boolean, choice, deltaPercent, documentation, frame, goodDirection, label, number, size, string, variant } from './shared.js';
-import { numberFormat, statFormatProperties } from './number-format.js';
+import { numberFormat, numberFormatProblems, statFormatProperties } from './number-format.js';
 import type { LyraGenNode } from '../types.js';
-import { validateSchema } from '../schema.js';
 import { withRoleIndex } from './role-index.js';
 import { markCreatedCatalog } from '../catalog-trust.js';
 import { hasFieldBindings } from '../binding-kinds.js';
@@ -44,129 +43,6 @@ export const reviewedExamples: Readonly<Record<string, { readonly useWhen: strin
   search: { useWhen: 'Collect a host-approved query for a declared retrieval action.', example: { id: 'search', type: 'search', props: { accessibleLabel: 'Search sources', query: '' } } },
 };
 
-function freeze<T>(value: T): T {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    for (const child of Object.values(value)) freeze(child);
-    Object.freeze(value);
-  }
-  return value;
-}
-
-/** Deep-freeze plain schema data, including parts below an already frozen object, so its admission is reusable. */
-function freezeSchema(value: unknown, seen: WeakSet<object>): void {
-  if (value === null || typeof value !== 'object' || seen.has(value)) return;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== Array.prototype && prototype !== null) return;
-  seen.add(value);
-  for (const key of Reflect.ownKeys(value)) {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (descriptor && 'value' in descriptor) freezeSchema(descriptor.value, seen);
-  }
-  Object.freeze(value);
-}
-
-/** Defaults and host-owned keys must name declared properties, satisfy their schemas and stay out of required and bindings. */
-function admitDefaults(role: string, component: LyraGenComponent): void {
-  if (component.defaults === undefined && component.hostOwned === undefined) return;
-  const defaults = component.defaults ?? {};
-  if (component.defaults !== undefined && (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults))) throw new TypeError(`Invalid defaults for ${role}`);
-  for (const [key, value] of Object.entries(defaults)) {
-    const schema = Object.hasOwn(component.properties, key) ? component.properties[key] : undefined;
-    if (!schema || !validateSchema(value, schema).ok || isContentUrlProperty(key, component)) throw new TypeError(`Invalid default ${role}.${key}`);
-  }
-  const owned = component.hostOwned ?? [];
-  if (!Array.isArray(owned) || new Set(owned).size !== owned.length) throw new TypeError(`Invalid host-owned properties for ${role}`);
-  for (const key of owned) if (typeof key !== 'string' || !Object.hasOwn(defaults, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key)) throw new TypeError(`Host-owned property ${role}.${String(key)} needs a default and must not be required or bound`);
-}
-
-/** Host-state keys name distinct declared properties that are neither required, bound nor host-owned. */
-function admitHostState(role: string, component: LyraGenComponent): void {
-  const state = component.hostState;
-  if (state === undefined) return;
-  if (!Array.isArray(state) || state.length > 64 || new Set(state).size !== state.length) throw new TypeError(`Invalid host-state properties for ${role}`);
-  for (const key of state) {
-    if (typeof key !== 'string' || !Object.hasOwn(component.properties, key) || component.required?.includes(key) || Object.hasOwn(component.bindings ?? {}, key) || component.hostOwned?.includes(key)) throw new TypeError(`Host-state property ${role}.${String(key)} must be declared and not required, bound or host-owned`);
-  }
-}
-
-/** Index metadata is plain single-line text within its length ceiling. */
-function admitIndexText(role: string, component: LyraGenComponent): void {
-  const text = (value: unknown, max: number): boolean => value === undefined || (typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\r\n]/u.test(value));
-  if (!text(component.summary, 120) || !text(component.family, 32) || !text(component.indexHint, 48)) throw new TypeError(`Invalid index summary, family or hint for ${role}`);
-}
-
-/** Child-count bounds are non-negative safe integers with `min <= max`, need `children` and name allowed child roles. */
-function admitChildBounds(role: string, component: LyraGenComponent): void {
-  const { minChildren, maxChildren, childLimits } = component;
-  if (minChildren === undefined && maxChildren === undefined && childLimits === undefined) return;
-  const count = (value: unknown): boolean => value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0);
-  const reject = (): never => { throw new TypeError(`Invalid child bounds for ${role}`); };
-  if (!component.children || !count(minChildren) || !count(maxChildren) || (minChildren ?? 0) > (maxChildren ?? Infinity)) reject();
-  if (childLimits !== undefined) {
-    if (typeof childLimits !== 'object' || childLimits === null || Array.isArray(childLimits)) reject();
-    for (const [child, limit] of Object.entries(childLimits)) {
-      if ((Array.isArray(component.children) && !component.children.includes(child)) || !limit || typeof limit !== 'object' || !count(limit.min) || !count(limit.max) || (limit.min ?? 0) > (limit.max ?? Infinity) || (limit.min === undefined && limit.max === undefined)) reject();
-    }
-  }
-}
-
-/** Create a trusted host catalog. Generated content must never construct this definition. */
-export function createCatalog(definition: LyraGenCatalog): LyraGenCatalog {
-  if (!definition.id.trim() || !definition.version.trim()) throw new TypeError('Catalog id and version are required.');
-  if (Object.keys(definition.components).length === 0) throw new TypeError('A catalog must contain at least one reviewed role.');
-  const fieldPolicy = snapshotFieldPolicy(definition);
-  const components: Record<string, LyraGenComponent> = Object.create(null) as Record<string, LyraGenComponent>;
-  for (const [role, component] of Object.entries(definition.components)) {
-    assertComponentContentPolicy(component);
-    if (!/^[a-z][a-z0-9-]*$/.test(role)) throw new TypeError(`Invalid catalog role: ${role}`);
-    if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(component.tag)) throw new TypeError(`Invalid trusted tag: ${component.tag}`);
-    for (const key of Object.keys(component.properties)) {
-      if (/^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe catalog property: ${key}`);
-    }
-    if (component.accessibleName?.required && !(component.accessibleName.text && component.text) && !component.accessibleName.properties?.some(key => Object.hasOwn(component.properties, key))) throw new TypeError(`Missing accessible name source for ${role}`);
-    for (const key of component.required ?? []) if (!(key in component.properties)) throw new TypeError(`Unknown required property ${role}.${key}`);
-    if (component.hostProperties !== undefined) {
-      const host = component.hostProperties;
-      if (!Array.isArray(host) || host.length > 64 || new Set(host).size !== host.length || !component.prepareProperties) throw new TypeError(`Invalid host properties for ${role}`);
-      for (const key of host) {
-        if (typeof key !== 'string' || !/^[A-Za-z_$][\w$]{0,127}$/.test(key) || /^(?:on|innerHTML$|outerHTML$|srcdoc$|style$|className$|constructor$|prototype$|__proto__$)/i.test(key)) throw new TypeError(`Unsafe host property: ${key}`);
-        if (Object.hasOwn(component.properties, key) || Object.hasOwn(component.bindings ?? {}, key) || (isContentUrlProperty(key, component) && !component.urlSinks?.[key]?.urls)) throw new TypeError(`Host property ${role}.${key} must not be a generated, bound or URL property`);
-      }
-    }
-    admitDefaults(role, component);
-    admitHostState(role, component);
-    admitIndexText(role, component);
-    admitChildBounds(role, component);
-    const from = component.accessibleName?.fromAncestor;
-    if (from !== undefined && (!component.accessibleName?.required || !Array.isArray(from) || from.length === 0 || from.length > 16 || from.some(name => typeof name !== 'string' || !/^[a-z][a-z0-9-]*$/.test(name)))) throw new TypeError(`Invalid ancestor accessible name for ${role}`);
-    if (component.seriesKey !== undefined) {
-      const { property, keep, collection } = component.seriesKey;
-      if (typeof property !== 'string' || typeof collection !== 'string' || typeof keep !== 'boolean' || (component.properties[property] as { type?: string } | undefined)?.type !== 'boolean' || (component.properties[collection] as { type?: string } | undefined)?.type !== 'array') throw new TypeError(`Invalid series key for ${role}`);
-    }
-    if (component.initialProperties !== undefined) {
-      const initial = component.initialProperties;
-      if (!Array.isArray(initial) || initial.length > 16 || new Set(initial).size !== initial.length) throw new TypeError(`Invalid initial properties for ${role}`);
-      for (const key of initial) if (!Object.hasOwn(component.properties, key) && !component.hostProperties?.includes(key)) throw new TypeError(`Initial property ${role}.${String(key)} must be a generated or host property`);
-    }
-    for (const [key, binding] of Object.entries(component.bindings ?? {})) {
-      if (!(key in component.properties) || !(binding.property in component.properties)) throw new TypeError(`Unknown binding property ${role}.${key}`);
-      if ((binding.kind !== undefined && binding.kind !== 'value' && binding.kind !== 'selection') || (binding.fromEvent !== undefined && typeof binding.fromEvent !== 'function')) throw new TypeError(`Invalid binding ${role}.${key}`);
-    }
-    components[role] = component;
-  }
-  for (const [role, component] of Object.entries(components)) {
-    if (Array.isArray(component.children)) for (const child of component.children) {
-      if (!Object.hasOwn(components, child)) throw new TypeError(`Missing child role ${role}.${child}`);
-    }
-    for (const child of component.optionalChildren ?? []) if (!Array.isArray(component.children) || !component.children.includes(child)) throw new TypeError(`Optional child ${role}.${child} must also be listed in children`);
-  }
-  const schemas = new WeakSet<object>();
-  for (const component of Object.values(components)) for (const schema of Object.values(component.properties)) freezeSchema(schema, schemas);
-  for (const action of Object.values(definition.actions ?? {})) freezeSchema(action.payload, schemas);
-  for (const query of Object.values(definition.queries ?? {})) { freezeSchema(query.params, schemas); freezeSchema(query.result, schemas); }
-  return markCreatedCatalog(freeze({ ...definition, components, ...(fieldPolicy ? { fieldPolicy } : {}) }));
-}
-
 const structuralComponents: Readonly<Record<string, LyraGenComponent>> = {
   stack: { tag: 'div', properties: {}, children: true, description: 'Group related content vertically.' },
   row: { tag: 'div', properties: {}, children: true, description: 'Group a short row of related content; the renderer controls responsive wrapping.' },
@@ -177,7 +53,7 @@ const structuralComponents: Readonly<Record<string, LyraGenComponent>> = {
   alert: { tag: 'lr-alert', properties: { variant, open: boolean, closable: boolean }, prepareProperties: props => ({ open: true, ...props }), text: true, children: ['text', 'button'], optionalChildren: ['text', 'button'], slots: [''], load: () => import('@aceshooting/lyra-ui/components/lr-alert.js'), documentation: documentation('lr-alert') },
   empty: { tag: 'lr-empty', properties: { heading: label, description: string(1024), size }, required: ['heading'], children: ['button'], optionalChildren: ['button'], slots: ['actions'], load: () => import('@aceshooting/lyra-ui/components/lr-empty.js'), documentation: documentation('lr-empty') },
   skeleton: { tag: 'lr-skeleton', properties: { label, shape: choice('rect', 'circle', 'text'), effect: choice('none', 'pulse', 'sheen') }, load: () => import('@aceshooting/lyra-ui/components/lr-skeleton.js'), documentation: documentation('lr-skeleton') },
-  stat: { tag: 'lr-stat', hostProperties: ['exactValue'], prepareProperties: statFormatProperties, properties: { label, value: { anyOf: [string(256), number] } as LyraGenSchema, format: numberFormat, unit: string(64), caption: string(512), variant, frame, deltaPercent, goodDirection }, required: ['label', 'value'], load: () => import('@aceshooting/lyra-ui/components/lr-stat.js'), documentation: documentation('lr-stat') },
+  stat: { tag: 'lr-stat', hostProperties: ['exactValue'], prepareProperties: statFormatProperties, validateProperties: numberFormatProblems, properties: { label, value: { anyOf: [string(256), number] } as LyraGenSchema, format: numberFormat, unit: string(64), caption: string(512), variant, frame, deltaPercent, goodDirection }, required: ['label', 'value'], load: () => import('@aceshooting/lyra-ui/components/lr-stat.js'), documentation: documentation('lr-stat') },
 };
 
 const builtInRoles: Record<string, LyraGenComponent> = Object.create(null) as Record<string, LyraGenComponent>;

@@ -38,7 +38,7 @@ import {
   literalSetConverter,
   trueDefaultSpellcheckConverter as spellcheckConverter,
 } from '../../../internal/converters.js';
-import { captureFocusContinuity, activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
@@ -1424,6 +1424,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       minWidth,
       maxWidth: this.maximumResizeWidth(column, minWidth),
       handle,
+      rtl: isRtl(this),
       previousWidth: this.resizedColumnWidths.get(key),
     };
     // Firefox drops :active once pointer capture begins. Keep the rendered drag state explicit so
@@ -1437,7 +1438,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   private onResizePointerMove = (event: PointerEvent): void => {
     const state = this.resizeState;
     if (!state || event.pointerId !== state.pointerId) return;
-    const width = columnResizePointerWidth(state.startWidth, state.startX, event.clientX, isRtl(this), state.minWidth, state.maxWidth);
+    const width = columnResizePointerWidth(state.startWidth, state.startX, event.clientX, state.rtl, state.minWidth, state.maxWidth);
     if (this.resizedColumnWidths.get(state.key) === width) return;
     this._resizedColumnWidths = new Map(this.resizedColumnWidths).set(state.key, width);
     markVetoGuardWrite(this.resizeWriteGuard);
@@ -2789,12 +2790,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.rovingFocusSnapshot = null;
     if (snapshot === null) return;
 
-    const internalActive = shadowFocusTarget(this);
-    if (internalActive !== null && internalActive !== snapshot.element) return;
-    const documentActive = activeElementIn(this.ownerDocument);
-    if (documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body) {
-      return;
-    }
+    if (!mayRestoreHostFocus(this, snapshot.element)) return;
 
     const candidates =
       snapshot.kind === 'header'

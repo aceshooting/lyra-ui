@@ -1,5 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
@@ -1495,11 +1495,13 @@ export class LyraCombobox<
   private requestedValues: string[] = [];
   /** Keep an empty binding available to options arriving after the property was assigned. */
   private get _selected(): readonly string[] {
-    if (this.multiple || this.requestedValues[0] !== '') return this.requestedValues;
+    if (!this.requestedValues.includes('')) return this.requestedValues;
     const matched = this.source
       ? this.asyncIndex.has('') || this._selectedRowCache.has('')
       : this.optionIndex.values.has('');
-    return matched ? this.requestedValues : NO_SELECTION;
+    if (matched) return this.requestedValues;
+    if (!this.multiple) return NO_SELECTION;
+    return this.requestedValues.filter((value) => value !== '');
   }
   private multiplePreferences: readonly (ComboboxOccurrence | undefined)[] = [];
   private singleSelectedOption?: LyraOption;
@@ -2763,7 +2765,7 @@ export class LyraCombobox<
    * one, so it must never show this badge.
    */
   private isUnknownValue(value: string): boolean {
-    if (this.commitsText || (!this.multiple && value === '') || (!this.source && !this.optionsObserved)) return false;
+    if (this.commitsText || value === '' || (!this.source && !this.optionsObserved)) return false;
     if (this.loading || (this.source && !this.sourceEverSettled)) return false;
     return !(
       (!this.source && !this.multiple && this.singleSelectedOption?.value === value) ||
@@ -3286,18 +3288,10 @@ export class LyraCombobox<
       this.updateValidity();
       this.syncValidatorAttributeObserver();
     }
-    if (
-      changed.has('touched') ||
-      changed.has('required') ||
-      changed.has('value') ||
-      changed.has('validators') ||
-      changed.has('validityRevision')
-    ) {
-      this.toggleAttribute(
-        'data-invalid',
-        this.touched && !this.internals.validity.valid
-      );
-    }
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
     if (changed.has('activeIndex') || changed.has('listboxPositioned')) {
       const listbox = this.renderRoot.querySelector<HTMLElement>('[part="listbox"]');
       const row = listbox?.querySelector<HTMLElement>('[part="option"][data-active]');
@@ -3884,7 +3878,7 @@ export class LyraCombobox<
     // `internal/catalog-picker.ts`'s `handleComboMouseDown`.
     if (e.composedPath()[0] === this.inputEl) {
       // A press on the already-focused input gets no new focus event, so reopen here.
-      if ((this.renderRoot as ShadowRoot).activeElement === this.inputEl && !this.open && !this.readonly) void this.show();
+      if (shadowFocusTarget(this) === this.inputEl && !this.open && !this.readonly) void this.show();
       return;
     }
     if ((e.target as HTMLElement).closest('button')) return;

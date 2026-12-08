@@ -987,7 +987,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   private renderSource(ariaLabel: string): TemplateResult | typeof nothing {
     const control = this.sourceControl;
     return control ? this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
-        label: ariaLabel, rtl: this.effectiveDirection === 'rtl', multiple: false,
+        label: ariaLabel, rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
         summary: this.sourceSummary(), name: () => '', select: () => {},

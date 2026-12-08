@@ -5,7 +5,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
-import { callerFormatterText, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterText, chartPaletteColor, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { finiteNumber } from '../../../internal/numbers.js';
@@ -38,8 +38,6 @@ const OUTER_EDGE = 48;
 const INNER_EDGE = 12;
 /** Share of each ring's band covered by its stroke; the rest is the gap to the next ring. */
 const STROKE_SHARE = 0.72;
-/** Categorical chart colors available before the palette repeats. */
-const PALETTE_SIZE = 8;
 
 interface ResolvedSegment {
   readonly label: string;
@@ -160,7 +158,7 @@ export class LyraRadialBar extends LyraElement {
         ratio,
         color: entry.variant
           ? `var(--lr-color-${entry.variant}-fill-loud)`
-          : `var(--lr-color-chart-${(index % PALETTE_SIZE) + 1})`,
+          : chartPaletteColor(index),
       };
     });
   }

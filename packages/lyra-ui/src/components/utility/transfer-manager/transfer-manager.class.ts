@@ -3,7 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { byteFormat, formatByteSize } from '../../../internal/bytes.js';
+import { byteFormat, formatByteAmount, formatByteSize } from '../../../internal/bytes.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -265,8 +265,8 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   }
 
   private rate(bytesPerSecond: number): string {
-    const { amount, options } = byteFormat(bytesPerSecond, 'byte', 'short', 1000, 1);
-    return getNumberFormat(this.effectiveLocale, { ...options, unit: `${options.unit}-per-second` }).format(amount);
+    const result = byteFormat(bytesPerSecond, 'byte', 'short', 1000, 1, 'second');
+    return formatByteAmount(this.effectiveLocale, result.amount, result);
   }
 
   private metrics(value: TransferMetrics): TemplateResult {

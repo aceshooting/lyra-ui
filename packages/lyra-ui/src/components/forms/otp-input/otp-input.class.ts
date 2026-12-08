@@ -735,7 +735,10 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
   }
 
   private readonly hostDescription = new HostDescriptionController(this, () => this.control ?? null);

@@ -709,3 +709,38 @@ describe("setLyraLocale() versus the document lang", () => {
     });
   });
 });
+
+class UpdatedDirectionProbe extends LyraElement {
+  observedDirections: string[] = [];
+
+  protected override render() {
+    return html`<span>probe</span>`;
+  }
+
+  protected override updated(): void {
+    this.observedDirections.push(this.effectiveDirection);
+  }
+}
+
+if (!customElements.get('x-updated-direction-probe')) {
+  customElements.define('x-updated-direction-probe', UpdatedDirectionProbe);
+}
+
+it('tracks effectiveDirection reads made only in updated() across LTR-RTL-LTR transitions', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div dir="ltr"><x-updated-direction-probe></x-updated-direction-probe></div>
+  `);
+  const probe = wrapper.querySelector('x-updated-direction-probe') as UpdatedDirectionProbe;
+  await probe.updateComplete;
+  expect(probe.observedDirections).to.deep.equal(['ltr']);
+
+  wrapper.dir = 'rtl';
+  await new Promise((resolve) => queueMicrotask(() => resolve(undefined)));
+  await probe.updateComplete;
+  expect(probe.observedDirections).to.deep.equal(['ltr', 'rtl']);
+
+  wrapper.dir = 'ltr';
+  await new Promise((resolve) => queueMicrotask(() => resolve(undefined)));
+  await probe.updateComplete;
+  expect(probe.observedDirections).to.deep.equal(['ltr', 'rtl', 'ltr']);
+});

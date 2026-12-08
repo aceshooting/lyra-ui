@@ -16,6 +16,7 @@ export {
 
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { CustomElementUpgradeObserver } from './custom-element-upgrade-observer.js';
+import { afterFrameOrHidden } from './owner-animation-frame.js';
 
 /** Collects announcement text and follows definitions that can introduce new shadow roots. */
 class AnnouncementUpgradeObserver extends CustomElementUpgradeObserver {
@@ -108,9 +109,8 @@ export class SlottedAnnouncementController implements ReactiveController {
     const live = (): boolean => this.connected && this.host.isConnected && generation === this.generation;
     void this.host.updateComplete
       .then(() => {
-        const view = this.host.ownerDocument?.defaultView;
-        return this.options.waitForFrame && typeof view?.requestAnimationFrame === 'function'
-          ? new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()))
+        return this.options.waitForFrame && this.host.ownerDocument?.defaultView
+          ? afterFrameOrHidden(this.host.ownerDocument)
           : undefined;
       })
       .then(() => this.host.updateComplete)

@@ -1,3 +1,4 @@
+import { sharedBrowserRegistry } from './browser-registry.js';
 import { MODEL_FORMATS, snapshotModelCamera, type LyraModelCamera, type LyraModelFormat } from './model-viewer-contract.js';
 import { rememberDocumentRendererRegistry } from './document-renderer-registry-ownership.js';
 import type { AnchorTargetCapabilities, LyraAnchor, LyraHighlight } from './document-anchors.js';
@@ -225,9 +226,21 @@ export interface LyraAdaptedDocumentRenderer {
 /** Immutable MIME/key-to-renderer registry accepted by `<lr-document-viewer>`. */
 export type DocumentRendererRegistry = ReadonlyMap<string, LyraDocumentRendererDefinition>;
 
-const builtInDefinitions = new Map<string, LyraDocumentRendererDefinition>();
-let loadCache = new WeakMap<LyraDocumentRendererDefinition, Promise<LyraResolvedDocumentRendererDefinition>>();
-let validatedDefinitionCache = new WeakMap<object, LyraDocumentRendererDefinition>();
+const documentRendererRegistryKey = Symbol.for('@aceshooting/lyra-ui.document-renderer-registry.v1');
+interface DocumentRendererRegistryState {
+  readonly builtInDefinitions: Map<string, LyraDocumentRendererDefinition>;
+  loadCache: WeakMap<LyraDocumentRendererDefinition, Promise<LyraResolvedDocumentRendererDefinition>>;
+  validatedDefinitionCache: WeakMap<object, LyraDocumentRendererDefinition>;
+}
+const documentRendererState = sharedBrowserRegistry<DocumentRendererRegistryState>(
+  documentRendererRegistryKey,
+  () => ({
+    builtInDefinitions: new Map<string, LyraDocumentRendererDefinition>(),
+    loadCache: new WeakMap<LyraDocumentRendererDefinition, Promise<LyraResolvedDocumentRendererDefinition>>(),
+    validatedDefinitionCache: new WeakMap<object, LyraDocumentRendererDefinition>(),
+  }),
+);
+const builtInDefinitions = documentRendererState.builtInDefinitions;
 
 function registryKeyEssence(normalized: string): string {
   return normalized.includes('/') ? normalized.split(';', 1)[0]!.trim() : normalized;
@@ -333,7 +346,7 @@ function validateDefinition(value: unknown): LyraDocumentRendererDefinition {
   if (typeof value !== 'object' || value === null) {
     throw new TypeError('A document renderer definition must be an object.');
   }
-  const cached = validatedDefinitionCache.get(value);
+  const cached = documentRendererState.validatedDefinitionCache.get(value);
   if (cached) return cached;
   const candidate = value as Partial<LyraDocumentRendererDefinition> & {
     render?: unknown;
@@ -395,8 +408,8 @@ function validateDefinition(value: unknown): LyraDocumentRendererDefinition {
           ...(capabilities ? { capabilities } : {}),
           load: candidate.load as LazyDocumentRendererDefinition['load'],
         });
-  validatedDefinitionCache.set(value, validated);
-  validatedDefinitionCache.set(validated, validated);
+  documentRendererState.validatedDefinitionCache.set(value, validated);
+  documentRendererState.validatedDefinitionCache.set(validated, validated);
   return validated;
 }
 
@@ -558,7 +571,7 @@ export function loadDocumentRenderer(
 ): Promise<LyraResolvedDocumentRendererDefinition> {
   const definition = validateDefinition(candidate);
   if (!('load' in definition) || !definition.load) return Promise.resolve(definition);
-  const cached = loadCache.get(definition);
+  const cached = documentRendererState.loadCache.get(definition);
   if (cached) return cached;
 
   const promise = definition.load().then((value) => {
@@ -568,14 +581,14 @@ export function loadDocumentRenderer(
     }
     return resolved;
   });
-  loadCache.set(definition, promise);
-  promise.catch(() => loadCache.delete(definition));
+  documentRendererState.loadCache.set(definition, promise);
+  promise.catch(() => documentRendererState.loadCache.delete(definition));
   return promise;
 }
 
 /** Clears built-in registrations and the lazy-load cache for isolated tests. */
 export function clearDocumentRenderers(): void {
   builtInDefinitions.clear();
-  loadCache = new WeakMap();
-  validatedDefinitionCache = new WeakMap();
+  documentRendererState.loadCache = new WeakMap();
+  documentRendererState.validatedDefinitionCache = new WeakMap();
 }

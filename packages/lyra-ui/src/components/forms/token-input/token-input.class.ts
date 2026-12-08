@@ -961,9 +961,9 @@ export class LyraTokenInput extends LyraFormControlElement<LyraTokenInputEventMa
       missing
         ? () => this.localize('tokenInputRequired')
         : under
-          ? () => this.localize('tokenInputTooFew', undefined, { count: min! })
+          ? () => this.localize('tokenInputTooFew', undefined, { count: this.formatLocaleNumber(min!) })
           : over
-            ? () => this.localize('tokenInputTooMany', undefined, { count: max! })
+            ? () => this.localize('tokenInputTooMany', undefined, { count: this.formatLocaleNumber(max!) })
             : ''
     );
     setCustomState(this.internals, 'blank', count === 0);

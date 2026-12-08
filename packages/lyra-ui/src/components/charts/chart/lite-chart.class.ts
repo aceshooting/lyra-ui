@@ -1,3 +1,5 @@
+export type {} from '../../utility/live-region/live-region.class.js';
+import { guard } from 'lit/directives/guard.js';
 import { nearestTimeSample, timeBandPath, type LyraLiteChartTimeComparison } from './lite-chart-time-comparison.js';
 export type { LyraLiteChartTimeComparison, LyraLiteChartTimeReading } from './lite-chart-time-comparison.js';
 import { calendarTicks, resolveChartTimeZone, type LyraChartTimeUnit } from './lite-chart-calendar-ticks.js';
@@ -54,7 +56,6 @@ import { callerFormatterCell, callerFormatterText, formatChartValue } from '../.
 import { decimalPlaces, finiteAdd, finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
 import {
@@ -1973,6 +1974,17 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (this.overviewDrag?.pointerId === event.pointerId) this.overviewDrag = undefined;
   }
 
+  private overviewPathsMemo?: {
+    datasets: readonly unknown[];
+    seriesIndexes: readonly number[];
+    count: number;
+    paths: readonly string[];
+  };
+  private readonly onZoomClickCaptureListener = {
+    handleEvent: (event: MouseEvent) => this.onZoomClickCapture(event),
+    capture: true,
+  };
+
   /** The overview strip: a whole-range sparkline, the shown window and its three sliders. */
   private renderOverview(count: number, plotX: number, plotW: number): TemplateResult | typeof nothing {
     if (!this.withOverview || !this.zoomSupported) return nothing;
@@ -1986,37 +1998,46 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const middle = percent((shown.start + shown.end + 1) / 2);
     const startLeft = `clamp(0%, min(${percent(shown.start)}, ${middle} - var(--lr-icon-button-size) * 0.75), 100% - var(--lr-icon-button-size) * 1.5)`;
     const endLeft = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(shown.end + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
-    const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
-    const series = this.recordSample().seriesIndexes.map(index => this.displayDatasets[index]?.data ?? []);
-    let lo = Number.POSITIVE_INFINITY;
-    let hi = Number.NEGATIVE_INFINITY;
-    for (const data of series) {
-      for (const value of data) {
-        if (typeof value === 'number' && Number.isFinite(value)) { lo = Math.min(lo, value); hi = Math.max(hi, value); }
-      }
-    }
-    // A 10% inset keeps the extremes' strokes inside the strip.
-    const y = (value: number) => hi > lo ? Number((90 - ((value - lo) / (hi - lo)) * 80).toFixed(2)) : 50;
-    const paths = Number.isFinite(lo) ? series.map(data => {
-      let d = '';
-      let pen = false;
-      for (let first = 0; first < count; first += bucket) {
-        let min: number | undefined;
-        let max: number | undefined;
-        for (let i = first; i < Math.min(count, first + bucket); i++) {
-          const value = data[i];
-          if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-          min = min === undefined ? value : Math.min(min, value);
-          max = max === undefined ? value : Math.max(max, value);
+    const sample = this.recordSample();
+    const displayDatasets = this.displayDatasets;
+    let paths: readonly string[];
+    const memo = this.overviewPathsMemo;
+    if (memo && memo.datasets === displayDatasets && memo.seriesIndexes === sample.seriesIndexes && memo.count === count) {
+      paths = memo.paths;
+    } else {
+      const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
+      const series = sample.seriesIndexes.map(index => displayDatasets[index]?.data ?? []);
+      let lo = Number.POSITIVE_INFINITY;
+      let hi = Number.NEGATIVE_INFINITY;
+      for (const data of series) {
+        for (const value of data) {
+          if (typeof value === 'number' && Number.isFinite(value)) { lo = Math.min(lo, value); hi = Math.max(hi, value); }
         }
-        if (min === undefined || max === undefined) { pen = false; continue; }
-        const x = first + Math.min(bucket, count - first) / 2;
-        d += `${pen ? 'L' : 'M'}${x} ${y(min)}`;
-        if (max !== min) d += `L${x} ${y(max)}`;
-        pen = true;
       }
-      return d;
-    }).filter(Boolean) : [];
+      // A 10% inset keeps the extremes' strokes inside the strip.
+      const y = (value: number) => hi > lo ? Number((90 - ((value - lo) / (hi - lo)) * 80).toFixed(2)) : 50;
+      paths = Number.isFinite(lo) ? series.map(data => {
+        let d = '';
+        let pen = false;
+        for (let first = 0; first < count; first += bucket) {
+          let min: number | undefined;
+          let max: number | undefined;
+          for (let i = first; i < Math.min(count, first + bucket); i++) {
+            const value = data[i];
+            if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+            min = min === undefined ? value : Math.min(min, value);
+            max = max === undefined ? value : Math.max(max, value);
+          }
+          if (min === undefined || max === undefined) { pen = false; continue; }
+          const x = first + Math.min(bucket, count - first) / 2;
+          d += `${pen ? 'L' : 'M'}${x} ${y(min)}`;
+          if (max !== min) d += `L${x} ${y(max)}`;
+          pen = true;
+        }
+        return d;
+      }).filter(Boolean) : [];
+      this.overviewPathsMemo = { datasets: displayDatasets, seriesIndexes: sample.seriesIndexes, count, paths };
+    }
     return html`<div
       part="overview"
       ?data-forced-colors=${this.forcedColors()}
@@ -2027,7 +2048,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       @pointercancel=${this.onOverviewPointerEnd}
     >
       <svg part="overview-track" aria-hidden="true" viewBox="0 0 ${count} 100" preserveAspectRatio="none">
-        ${paths.map(d => svg`<path part="overview-line" d=${d}></path>`)}
+        ${guard([paths], () => paths.map(d => svg`<path part="overview-line" d=${d}></path>`))}
       </svg>
       <div
         part="overview-handle overview-handle-start"
@@ -2329,7 +2350,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ) {
         return;
       }
-      const svgEntry = entries.find((entry) => entry.target === target);
+      let svgEntry: ResizeObserverEntry | undefined;
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i]!.target === target) { svgEntry = entries[i]; break; }
+      }
       if (svgEntry) {
         const box = svgEntry.contentBoxSize?.[0];
         const { width, height } = box
@@ -4904,7 +4928,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
           @pointermove=${this.comparisonBounds ? this.comparisonPointer : zoomEnabled ? this.onZoomPointerMove : nothing}
           @pointerup=${zoomEnabled ? this.onZoomPointerUp : nothing}
           @pointercancel=${zoomEnabled ? this.onZoomPointerCancel : nothing}
-          @click=${zoomEnabled ? { handleEvent: (event: MouseEvent) => this.onZoomClickCapture(event), capture: true } : nothing}
+          @click=${zoomEnabled ? this.onZoomClickCaptureListener : nothing}
           @dblclick=${zoomEnabled ? this.onZoomDoubleClick : nothing}
           @pointerleave=${this.comparisonBounds ? () => this.showTimeReading() : nothing}
           @focusout=${this.comparisonBounds ? () => this.showTimeReading() : nothing}

@@ -1,5 +1,5 @@
 import { activeFill, disclosureChevron, focusRingInsetOffset, focusRingOffsetFrom } from '../../../internal/interactive-control.styles.js';
-import { disclosureHeader } from '../../../internal/layout-fragments.styles.js';
+import { disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -42,9 +42,7 @@ export const styles = css`
   /* Removes only the outer card. The header/body divider stays: it explains the expanded
      disclosure structure even when a surrounding message supplies the frame. */
   :host([frame="plain"]) [part="base"] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   [part="header"] {
     ${disclosureHeader}

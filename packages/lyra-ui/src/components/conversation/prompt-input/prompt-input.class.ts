@@ -833,14 +833,12 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     this.emit('lr-attachments-add', event.detail);
   }
 
+  private static attachmentIdentity(attachment: LyraPromptInputAttachment | null | undefined): string {
+    return typeof attachment?.attachmentId === 'string' ? attachment.attachmentId : '';
+  }
+
   private get effectiveAttachments(): readonly LyraPromptInputAttachment[] {
-    const seen = new Set<string>();
-    return this.attachments.filter((attachment) => {
-      const id = attachment?.attachmentId;
-      if (typeof id !== 'string' || id.trim() === '' || seen.has(id)) return false;
-      seen.add(id);
-      return true;
-    });
+    return firstByIdentityMemo(this.attachments, LyraPromptInput.attachmentIdentity);
   }
 
   private get effectiveSources(): readonly LyraSourceEntry[] {

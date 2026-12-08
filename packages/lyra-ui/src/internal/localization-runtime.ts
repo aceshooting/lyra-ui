@@ -1058,7 +1058,7 @@ function inheritedDirection(host: Element): 'ltr' | 'rtl' {
   const explicit = host.getAttribute('dir')?.toLowerCase();
   if (explicit === 'rtl' || explicit === 'ltr') return explicit;
   const view = ownerView(host);
-  if (view) {
+  if (view && host.isConnected) {
     try {
       const getComputedStyle = view.getComputedStyle;
       if (typeof getComputedStyle === 'function') {

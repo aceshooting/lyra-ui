@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -38,10 +38,7 @@ export const styles = css`
      statement ("no chrome at all") and goes last. The header's focus button and type badge draw
      their own chrome and stay visible either way. */
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part='header'] {
     display: flex;

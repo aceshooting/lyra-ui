@@ -25,7 +25,7 @@ import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { checkIcon, chevronIcon, copyIcon, errorCircleIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -149,13 +149,7 @@ export function restoreCodeBlockLineFocus(
   if (shadowActive)
     return shadowActive.matches('[data-line][part~="line-button"]');
 
-  const documentActive = activeElementIn(host.ownerDocument);
-  if (
-    documentActive &&
-    documentActive !== host.ownerDocument.body &&
-    documentActive !== host
-  )
-    return false;
+  if (!mayRestoreHostFocus(host)) return false;
 
   const target = host.renderRoot.querySelector<HTMLElement>(
     `[data-line="${line}"][part~="line-button"]`

@@ -1,3 +1,5 @@
+export type {} from '../../forms/checkbox/checkbox.class.js';
+export type {} from '../../forms/switch/switch.class.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -26,15 +28,13 @@ import {
   isPlainDataRecord,
 } from '../../../internal/data-descriptors.js';
 import { styles } from './tool-select-dialog.styles.js';
-import '../../forms/checkbox/checkbox.class.js';
-import '../../forms/switch/switch.class.js';
 import { trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { closeIcon } from '../../../internal/icons.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_noMatchesQuery, LYRA_DEFAULT_searchToolsPlaceholder, LYRA_DEFAULT_selectTools, LYRA_DEFAULT_toolCount, LYRA_DEFAULT_toolSelectCustomizeHint, LYRA_DEFAULT_toolSelectLimit, LYRA_DEFAULT_toolSelectNoneAvailable, LYRA_DEFAULT_toolSelectSummary, LYRA_DEFAULT_useDefaultTools } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_loadMore, LYRA_DEFAULT_otherCategory, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 
@@ -329,7 +329,6 @@ export class LyraToolSelectDialog extends LyraElement<LyraToolSelectDialogEventM
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
     clear: LYRA_DEFAULT_clear,
-    fieldRequired: LYRA_DEFAULT_fieldRequired,
     loadMore: LYRA_DEFAULT_loadMore,
     noMatchesQuery: LYRA_DEFAULT_noMatchesQuery,
     otherCategory: LYRA_DEFAULT_otherCategory,

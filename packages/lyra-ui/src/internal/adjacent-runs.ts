@@ -18,9 +18,7 @@ export interface AdjacentRunOptions {
  * rounding plus the one collapsed border a joined item already carries on a later measurement.
  * An item with no box (hidden, `display: none`) is never adjacent to anything.
  */
-function areActuallyAdjacent(first: Element, second: Element, direction: 'ltr' | 'rtl'): boolean {
-  const firstRect = first.getBoundingClientRect();
-  const secondRect = second.getBoundingClientRect();
+function rectsAreActuallyAdjacent(firstRect: DOMRect, secondRect: DOMRect, direction: 'ltr' | 'rtl'): boolean {
   if (firstRect.width <= 0 || firstRect.height <= 0 || secondRect.width <= 0 || secondRect.height <= 0) {
     return false;
   }
@@ -47,10 +45,13 @@ export function measureAdjacentRuns(
 ): AdjacentRunPosition[] {
   const { direction, joinable } = options;
   const eligible = items.map((item, index) => joinable(item, index));
+  const rects = items.map((item, index) => (eligible[index] ? item.getBoundingClientRect() : null));
   const joinsPrevious = items.map(() => false);
   for (let index = 1; index < items.length; index += 1) {
-    joinsPrevious[index] = eligible[index - 1]! && eligible[index]! &&
-      areActuallyAdjacent(items[index - 1]!, items[index]!, direction);
+    const prev = rects[index - 1];
+    const next = rects[index];
+    joinsPrevious[index] = prev !== null && next !== null &&
+      rectsAreActuallyAdjacent(prev!, next!, direction);
   }
   return items.map((_, index) => {
     const joinsBefore = joinsPrevious[index] ?? false;

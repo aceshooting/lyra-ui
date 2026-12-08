@@ -18,7 +18,7 @@ import { isPopupOpenShortcut, shouldIgnoreNavigationKey } from '../../../interna
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
 import { SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR, type IntrinsicValidityMessage } from '../../../internal/anchored-validity.js';
-import { nextId, srOnly } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { closeIcon, chevronIcon } from '../../../internal/icons.js';
@@ -1460,7 +1460,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.updateValidity();
     }
     this.syncComponentStates();
-    this.toggleAttribute('data-invalid', this.touched && !this.validity.valid);
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid
+    );
     const pendingSegmentFocus = this.pendingSegmentFocus;
     this.pendingSegmentFocus = undefined;
     if (pendingSegmentFocus && !this.effectiveDisabled) {
@@ -1698,9 +1701,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       withHint: this.withHint,
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const invalid = hasError || (this.touched && !this.validity.valid);
-    const authored = this.getAttribute('aria-label');
-    const hostAccessibleName = authored === '' ? '' : normalizeLabel(authored);
+    const invalid = hasError || (!isBarredFromValidation(this, this.internals) && this.touched && !this.validity.valid);
+    const hostAccessibleName = hostAriaLabel(this);
     const accessibleName = hostAccessibleName ?? visibleName ?? this.localize('timeInputLabel');
     const showClear = (this.clearable || this.withClear) && (this.value !== '' || this.draftHasAny);
     const nativeStep = this.step === 'any' ? 'any' : String(this.step);
@@ -1718,8 +1720,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
             id=${this.inputId}
             part="input"
             role="group"
-            aria-label=${hostAccessibleName !== undefined || !hasNamedLabel ? accessibleName : nothing}
-            aria-labelledby=${hostAccessibleName === undefined && hasNamedLabel ? this.labelId : nothing}
+            aria-label=${hostAccessibleName !== null || !hasNamedLabel ? accessibleName : nothing}
+            aria-labelledby=${hostAccessibleName === null && hasNamedLabel ? this.labelId : nothing}
             aria-describedby=${describedBy || nothing}
             aria-invalid=${String(invalid)}
           >${this.pattern.map((part) => this.renderPatternPart(part, invalid))}</div>

@@ -20,6 +20,7 @@ import {
 } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
+import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
@@ -410,8 +411,10 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     }
   }
 
-  private onBaseClick = (): void => {
-    if (!this.disabled) this.emit('lr-activate', { item: this });
+  private onBaseClick = (event: MouseEvent): void => {
+    if (this.disabled) return;
+    if (safeLinkHref(this.href) && isModifiedLinkClick(event)) return;
+    this.emit('lr-activate', { item: this });
   };
 
   private onToggleClick = (event: Event): void => {

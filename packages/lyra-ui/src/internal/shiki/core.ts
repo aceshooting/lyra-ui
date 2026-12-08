@@ -1,3 +1,4 @@
+import { sharedBrowserRegistry } from '../browser-registry.js';
 import { devWarnOnce } from '../dev-mode-attribute-warning.js';
 import { hasPeerMethods, unwrapOptionalPeerDefault } from '../optional-peer-capabilities.js';
 
@@ -141,44 +142,47 @@ function javascriptEngineFactory(): Promise<ShikiRegexEngine> {
   );
 }
 
-let engineFactory: ShikiRegexEngineFactory = javascriptEngineFactory;
+const shikiCoreRegistryKey = Symbol.for('@aceshooting/lyra-ui.shiki-core.v1');
+type ShikiHighlighterCoreLoader = (
+  languages: Record<string, ShikiLanguageInput>
+) => Promise<ShikiHighlighterCore | null>;
+interface ShikiCoreState {
+  engineFactory: ShikiRegexEngineFactory;
+  readonly highlighterCores: WeakMap<
+    Record<string, ShikiLanguageInput>,
+    Map<ShikiRegexEngineFactory, Promise<ShikiHighlighterCore | null>>
+  >;
+  readonly recentHighlighterCores: {
+    languages: WeakRef<Record<string, ShikiLanguageInput>>;
+    engine: ShikiRegexEngineFactory;
+    promise: WeakRef<Promise<ShikiHighlighterCore | null>>;
+  }[];
+  readonly coreLangAliases: WeakMap<ShikiHighlighterCore, Record<string, string>>;
+  highlighterCoreLoaderForTesting: ShikiHighlighterCoreLoader | undefined;
+}
+const shikiCoreState = sharedBrowserRegistry<ShikiCoreState>(
+  shikiCoreRegistryKey,
+  () => ({
+    engineFactory: javascriptEngineFactory,
+    highlighterCores: new WeakMap(),
+    recentHighlighterCores: [],
+    coreLangAliases: new WeakMap(),
+    highlighterCoreLoaderForTesting: undefined,
+  }),
+);
+const { highlighterCores, recentHighlighterCores, coreLangAliases } = shikiCoreState;
 
-/**
- * Selects the regex-scanning engine every subsequent `loadShikiHighlighterCore()` call builds its
- * `HighlighterCore` with. `'javascript'` (the default) selects the pure-JavaScript engine. A function value is called on first use per distinct
- * `languages` object and may return a {@link ShikiRegexEngine} synchronously or via a promise, for
- * a consumer supplying its own pre-instantiated engine or a WASM asset served from a different URL.
- * Every distinct engine gets its own cached `HighlighterCore` per `languages` object -- two engines
- * never share one, so switching engines mid-session cannot return a highlighter built for the
- * previous one.
- */
 export function setShikiCoreEngine(engine: ShikiEngineOption): void {
   if (engine !== 'javascript' && typeof engine !== 'function') {
     throw new TypeError('Expected the javascript preset or a regex engine factory.');
   }
-  engineFactory = engine === 'javascript' ? javascriptEngineFactory : engine;
+  shikiCoreState.engineFactory = engine === 'javascript' ? javascriptEngineFactory : engine;
 }
 
 /** @internal Test-only reset back to the built-in JavaScript default. */
 export function __resetShikiCoreEngineForTesting(): void {
-  engineFactory = javascriptEngineFactory;
+  shikiCoreState.engineFactory = javascriptEngineFactory;
 }
-
-/** One cached fine-grained highlighter promise per distinct `languages` object identity, further
- *  keyed by the engine factory active when it was built -- see `setShikiCoreEngine()`. */
-const highlighterCores = new WeakMap<
-  Record<string, ShikiLanguageInput>,
-  Map<ShikiRegexEngineFactory, Promise<ShikiHighlighterCore | null>>
->();
-
-// Owned component assignments detach equal grammar maps. Keep a small, weak recent index so
-// those snapshots can reuse a core without retaining application grammars or changing the public
-// identity cache. Eviction only loses reuse; it never disposes a highlighter a caller still owns.
-const recentHighlighterCores: {
-  languages: WeakRef<Record<string, ShikiLanguageInput>>;
-  engine: ShikiRegexEngineFactory;
-  promise: WeakRef<Promise<ShikiHighlighterCore | null>>;
-}[] = [];
 
 /** Exact, bounded comparison of immutable grammar data; unusual inputs keep identity-only reuse. */
 function equalFrozenGrammars(left: unknown, right: unknown): boolean {
@@ -299,14 +303,6 @@ function buildShikiLangAlias(
   return aliases;
 }
 
-/** Shiki reads a core's `langAlias` object on every lookup, so a lazy grammar's key can be added later. */
-const coreLangAliases = new WeakMap<ShikiHighlighterCore, Record<string, string>>();
-
-type ShikiHighlighterCoreLoader = (
-  languages: Record<string, ShikiLanguageInput>
-) => Promise<ShikiHighlighterCore | null>;
-let highlighterCoreLoaderForTesting: ShikiHighlighterCoreLoader | undefined;
-
 const FINE_GRAINED_SHIKI_WARNING_KEY = 'lyra-fine-grained-shiki-highlighter-unavailable';
 const FINE_GRAINED_SHIKI_WARNING =
   'Lyra syntax highlighting failed to build a fine-grained shiki highlighter from the supplied grammars. Code is rendered as plain text.';
@@ -315,7 +311,7 @@ const FINE_GRAINED_SHIKI_WARNING =
 export function __setShikiHighlighterCoreLoaderForTesting(
   loader: ShikiHighlighterCoreLoader | undefined
 ): void {
-  highlighterCoreLoaderForTesting = loader;
+  shikiCoreState.highlighterCoreLoaderForTesting = loader;
 }
 
 /**
@@ -328,9 +324,9 @@ export function __setShikiHighlighterCoreLoaderForTesting(
 export function loadShikiHighlighterCore(
   languages: Record<string, ShikiLanguageInput>
 ): Promise<ShikiHighlighterCore | null> {
-  if (highlighterCoreLoaderForTesting)
-    return highlighterCoreLoaderForTesting(languages);
-  const engine = engineFactory;
+  if (shikiCoreState.highlighterCoreLoaderForTesting)
+    return shikiCoreState.highlighterCoreLoaderForTesting(languages);
+  const engine = shikiCoreState.engineFactory;
   let perEngine = highlighterCores.get(languages);
   let cached = perEngine?.get(engine);
   let frozen = false;

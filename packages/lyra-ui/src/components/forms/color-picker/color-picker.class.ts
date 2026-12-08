@@ -1616,7 +1616,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
             aria-checked=${index === selected ? 'true' : 'false'}
             aria-label=${name}
             tabindex=${index === tabbable ? '0' : '-1'}
-            ?disabled=${this.effectiveDisabled || entry.disabled === true}
+            ?disabled=${this.effectiveDisabled || this.readonly || entry.disabled === true}
             style=${styleMap(entry.parsed ? { '--lr-color-picker-swatch-color': entry.css } : {})}
           >${entry.icon == null ? nothing : renderInertPresentation(entry.icon, { part: 'swatch-icon' })}${
             index === selected ? html`<span part="swatch-check" aria-hidden="true">${checkIcon()}</span>` : nothing
@@ -1701,7 +1701,7 @@ export class LyraColorPicker extends FormAssociated(ColorPickerBase) {
               type="button"
               part="eyedropper-button eye-dropper-button eyedropper-button__base eye-dropper-button__base eyedropper-button__button"
               aria-label=${this.localize('colorPickerEyeDropper')}
-              ?disabled=${this.effectiveDisabled}
+              ?disabled=${this.effectiveDisabled || this.readonly}
               @click=${this.onEyeDropperClick}
             ><span part="eyedropper-button__start eye-dropper-button__prefix">${eyeIcon()}</span
               ><span class="sr-only" part="eyedropper-button__label eye-dropper-button__label"

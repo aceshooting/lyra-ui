@@ -398,10 +398,13 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     void this.updateComplete
       .then(() => {
         const view = this.ownerDocument.defaultView;
-        return typeof view?.requestAnimationFrame === 'function'
-          ? new Promise<void>((resolve) =>
-              view.requestAnimationFrame(() => resolve())
-            )
+        if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
+          return new Promise<void>((resolve) =>
+            view.requestAnimationFrame(() => resolve())
+          );
+        }
+        return view
+          ? new Promise<void>((resolve) => view.setTimeout(() => resolve(), 0))
           : Promise.resolve();
       })
       .then(() => this.updateComplete)
@@ -888,7 +891,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
       }),
       detail
     );
-    const hadFocus = this.shadowRoot?.activeElement === input;
+    const hadFocus = shadowFocusTarget(this) === input;
     this.dispatchEvent(event);
     this.emit('lr-input', detail);
     // Auto-advance is purely digit-count-based (length reaches the field's
@@ -897,7 +900,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // The input/lr-input listeners above run first: advance only when they left the component
     // connected and enabled, this field holding the typed digits, and focus where it was.
     if (field !== 'year' && digits.length === maxLength && this.isConnected && !isLiveDisabled(this) &&
-        input.value === digits && (!hadFocus || this.shadowRoot?.activeElement === input))
+        input.value === digits && (!hadFocus || shadowFocusTarget(this) === input))
       this.focusAdjacentField(field, 1);
   };
 

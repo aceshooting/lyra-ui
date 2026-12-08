@@ -10,7 +10,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
   const view = mount.ownerDocument.defaultView!;
   const pending = new Set<Element>();
   const affected = new Set<number>();
-  let frame: number | null = null, active = true;
+  let frame: number | null = null, timer: ReturnType<Window['setTimeout']> | null = null, active = true;
   let indexes: ReadonlyMap<string, number> | null = null, refreshIndexes = true;
   const addIndex = (value: string | null) => {
     if (value === null || value === '') return;
@@ -24,6 +24,7 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
   };
   const flush = () => {
     frame = null;
+    timer = null;
     if (!active || (!pending.size && !affected.size)) return;
     if (refreshIndexes) { indexes = readIndexes(); refreshIndexes = false; }
     for (const page of pending) {
@@ -44,7 +45,9 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
     if (active && pageIndexes.length) notify(Object.freeze({ revision, pageIndexes: Object.freeze(pageIndexes) }));
   };
   const schedule = () => {
-    if ((pending.size || affected.size) && frame === null) frame = view.requestAnimationFrame(flush);
+    if ((!pending.size && !affected.size) || frame !== null || timer !== null) return;
+    if (mount.ownerDocument.visibilityState === 'hidden') timer = view.setTimeout(flush, 0);
+    else frame = view.requestAnimationFrame(flush);
   };
   const collect = (node: Node) => {
     if (!(node instanceof view.Element)) return;
@@ -82,6 +85,9 @@ export function observeParagraphPaint(mount: HTMLElement, revision: DocxRevision
       active = false;
       observer.disconnect();
       if (frame !== null) view.cancelAnimationFrame(frame);
+      if (timer !== null) view.clearTimeout(timer);
+      frame = null;
+      timer = null;
       pending.clear();
       affected.clear();
     },

@@ -666,14 +666,10 @@ export class LyraPhoneInput extends FormAssociated(LyraPhoneInputBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('strings')) this.updateValidity();
-    if (
-      changed.has('touched') ||
-      changed.has('required') ||
-      changed.has('value') ||
-      changed.has('status')
-    ) {
-      this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
-    }
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
   }
 
   private onInput = (event: Event): void => {

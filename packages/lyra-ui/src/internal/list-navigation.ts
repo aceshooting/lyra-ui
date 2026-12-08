@@ -41,6 +41,11 @@ export function isModifiedOrComposingKey(event: KeyboardEvent): boolean {
   return isComposingKey(event) || event.altKey || event.ctrlKey || event.metaKey;
 }
 
+/** True when a click carries a browser-navigation modifier (new tab/window/download) or non-primary button. */
+export function isModifiedLinkClick(event: MouseEvent): boolean {
+  return event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey;
+}
+
 /** Whether a keydown is the browser's auto-repeat of a held key. */
 export function isRepeatedActivationKey(event: KeyboardEvent): boolean {
   return event.repeat === true;

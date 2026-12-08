@@ -776,15 +776,19 @@ export class LyraGeoJsonViewer extends TextViewerTarget(LyraGeoJsonViewerBase) {
     if (this.isConnected && changed.has('loadState') && this.loadState.kind === 'loaded') this.emit('lr-load', null);
   }
 
+  private fitGeneration = 0;
+
   private fitLoadedData(): void {
     const bounds = this.pendingFitBounds;
     const map = this.registeredMap;
     if (!bounds || !map || this.loadState.kind !== 'loaded') return;
     this.pendingFitBounds = null;
+    const generation = ++this.fitGeneration;
     const crosses = crossesAntimeridian(bounds);
     const west = crosses ? bounds.minShiftedLng : bounds.minLng;
     const east = crosses ? bounds.maxShiftedLng : bounds.maxLng;
     const fit = (): void => {
+      if (!this.isConnected || this.registeredMap !== map || this.loadState.kind !== 'loaded' || this.fitGeneration !== generation) return;
       map.fitBounds(
         [
           [west, bounds.minLat],

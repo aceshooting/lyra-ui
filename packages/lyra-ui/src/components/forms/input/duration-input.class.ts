@@ -189,7 +189,15 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
 
   /** Native text field, available after first render. */
   get input(): HTMLInputElement | null { return this.shadowRoot?.querySelector('input') ?? null; }
-  override focus(options?: FocusOptions): void { this.input?.focus(options); }
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (isLiveDisabled(this)) return;
+    this.input?.focus(options);
+  }
   override blur(): void { this.input?.blur(); }
   override click(): void { if (!isLiveDisabled(this)) this.input?.click(); }
 
@@ -282,8 +290,10 @@ export class LyraDurationInput extends FormAssociated(LyraDurationInputBase, ada
 
   override render(): TemplateResult {
     const caption = Boolean(this.label || this.slots.has('label'));
+    const barred = isBarredFromValidation(this, this.internals);
+    const surfacedError = !barred && (this.edited || this.hasInteracted) ? this.validationMessage : '';
     const supporting = { presence: this.slots, idPrefix: 'duration', hint: this.hint, helpTextSlot: false,
-      errorText: this.errorText || (this.edited ? this.validationMessage : '') };
+      errorText: this.errorText || surfacedError };
     const state = formControlSupportingState(supporting);
     const text = this.draft ?? formatDurationDraft(this.value, this.unit, this.format, this.effectiveLocale);
     return html`<div part="form-control">

@@ -118,12 +118,13 @@ export class MapHoverReadout<Detail extends ReadoutPoint> {
     };
   }
 
-  render(container: HTMLElement | undefined, direction: 'ltr' | 'rtl') {
+  render(container: HTMLElement | undefined, direction: 'ltr' | 'rtl' | (() => 'ltr' | 'rtl')) {
     if (!this.reading || !container) return nothing;
+    const resolvedDirection = typeof direction === 'function' ? direction() : direction;
     const { point, text } = this.reading;
     const width = container.clientWidth, height = container.clientHeight;
     const [x, y] = point;
-    const inline = direction === 'rtl' ? width - x : x;
+    const inline = resolvedDirection === 'rtl' ? width - x : x;
     const fromStart = inline <= width / 2;
     const fromTop = y <= height / 2;
     const inlineEdge = Math.max(0, fromStart ? inline : width - inline);

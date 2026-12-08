@@ -596,10 +596,17 @@ export function repairComposedFocus(
  * chance", not "keep asking until you succeed" -- see `deferComposedFocusRepair()`'s own doc
  * comment for the give-up contract that depends on this being a single, bounded wait.
  */
-export function nextHostUpdateOpportunity(): Promise<void> {
+export function nextHostUpdateOpportunity(doc?: Document | null): Promise<void> {
   return new Promise((resolve) => {
     queueMicrotask(() => {
-      requestAnimationFrame(() => resolve());
+      const targetDoc = doc ?? (typeof document !== 'undefined' ? document : null);
+      const view = targetDoc?.defaultView;
+      if (targetDoc?.hidden || typeof view?.requestAnimationFrame !== 'function') {
+        if (view?.setTimeout) view.setTimeout(() => resolve(), 0);
+        else setTimeout(() => resolve(), 0);
+        return;
+      }
+      view.requestAnimationFrame(() => resolve());
     });
   });
 }
@@ -855,8 +862,8 @@ function isOverflowingTabStop(element: HTMLElement): boolean {
   if (!view) return false;
   const { overflowX, overflowY } = view.getComputedStyle(element);
   if (overflowX === 'scroll' || overflowY === 'scroll') return true;
-  if (overflowY === 'auto' && element.scrollHeight > element.clientHeight) return true;
-  return overflowX === 'auto' && element.scrollWidth > element.clientWidth;
+  if (overflowY === 'auto' && element.scrollHeight - element.clientHeight > 1) return true;
+  return overflowX === 'auto' && element.scrollWidth - element.clientWidth > 1;
 }
 
 function isTabbableCandidate(element: BrowserFocusElement): boolean {
@@ -1009,6 +1016,11 @@ export function collectComposedFocusTargets(
     truncationReasons: [...traversed.reasons],
     visitedElements: traversed.visitedElements,
   };
+}
+
+/** Collects rendered focus targets through slots and nested open shadow roots in browser tab order. */
+export function collectFocusableElements(root: Element | ShadowRoot): HTMLElement[] {
+  return collectComposedFocusTargets(root).elements;
 }
 
 /** Internal companion used by overlay autofocus delegation with the same bounded traversal. */

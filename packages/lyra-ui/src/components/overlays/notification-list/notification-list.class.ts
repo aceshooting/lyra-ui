@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -109,7 +110,7 @@ export class LyraNotificationList extends LyraElement<LyraNotificationListEventM
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!changed.has('items')) return;
-    const active = this.shadowRoot?.activeElement;
+    const active = shadowFocusTarget(this);
     if (!active) return;
     const row = active.closest<HTMLElement>('[data-notification-id]');
     const item = row && this.rows.find(({ id }) => id === row.dataset['notificationId']);

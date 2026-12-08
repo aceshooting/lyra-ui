@@ -1,3 +1,4 @@
+export type {} from '../../utility/live-region/live-region.class.js';
 import { tag } from '../../../internal/prefix.js';
 import { shouldIgnoreNavigationKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
@@ -7,7 +8,6 @@ import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { iconFrame } from '../../../internal/icons.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
-import '../../utility/live-region/live-region.class.js';
 import { finiteDuration, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
 import { formatMediaTime } from '../../../internal/media-time.js';
 import { styles } from './push-to-talk.styles.js';

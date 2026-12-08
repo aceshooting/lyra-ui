@@ -1,6 +1,6 @@
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { containerHost, wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { containerHost, wrapGuard, limitNote } from '../../../internal/layout-fragments.styles.js';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 
 export const styles = css`
@@ -122,8 +122,6 @@ export const styles = css`
     }
   }
   [part='limit'] {
-    margin: var(--lr-space-s);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-xs);
+    ${limitNote}
   }
 `;

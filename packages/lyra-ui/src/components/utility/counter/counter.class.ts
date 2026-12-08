@@ -3,8 +3,9 @@ import { property, state } from 'lit/decorators.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { finiteDuration } from '../../../internal/numbers.js';
 import {
   COUNTER_UNIT_MS,
@@ -117,7 +118,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   @state() private hasFinishedContent = false;
 
   private readonly internals = attachInternalsSafely(this);
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly timer = new OwnedTimeout(this);
   private startedAt = 0;
   private pausedAt: number | null = null;
   private shift = 0;
@@ -160,8 +161,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
   }
 
   private stopTimer(): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
+    this.timer.cancel();
   }
 
   private get units(): readonly LyraCounterUnit[] {
@@ -203,7 +203,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     if (Number.isFinite(diff) && !finished && this.pausedAt === null && this.isConnected) {
       // Wake at the next whole step of the difference so the display changes on time.
       const delay = counterTickDelay(target, now, smallest, values, down);
-      this.timer = setTimeout(() => this.tick(), finiteDuration(delay, 1000, 1));
+      this.timer.schedule(finiteDuration(delay, 1000, 1), () => this.tick());
     }
 
     // Only a countdown that reaches zero while running finishes; one that starts at zero does not.
@@ -247,13 +247,14 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
     const firstNonZero = units.findIndex(unit => this.values[unit]);
     // Leading zero units are dropped, but the smallest unit stays when everything is zero.
     const spoken = units.slice(firstNonZero < 0 ? -1 : firstNonZero);
-    const phrase = spoken
-      .map(unit =>
-        getNumberFormat(this.effectiveLocale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' }).format(
-          this.values[unit] ?? 0,
-        ),
-      )
-      .join(' ');
+    const spokenParts = spoken.map(unit =>
+      getNumberFormat(this.effectiveLocale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' }).format(
+        this.values[unit] ?? 0,
+      ),
+    );
+    const phrase = spokenParts.length > 1
+      ? getListFormat(this.effectiveLocale, { style: 'long', type: 'unit' }).format(spokenParts)
+      : (spokenParts[0] ?? '');
     const hasValues = Object.keys(this.values).length > 0;
     const shown = this.withoutLabels || !hasValues ? units : spoken;
     const widest = units.map(unit =>

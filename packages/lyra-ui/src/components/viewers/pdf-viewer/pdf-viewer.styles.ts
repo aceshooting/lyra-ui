@@ -161,6 +161,9 @@ export const styles = css`
        creates here, parted or not; the runs and search marks re-declare it and are unaffected. */
     color: transparent;
   }
+  :host(:dir(rtl)) {
+    --_lr-pdf-highlight-transform: translateX(50%);
+  }
   :host(:dir(rtl)) lr-virtual-list::part(text-layer) {
     transform: translateX(50%);
   }

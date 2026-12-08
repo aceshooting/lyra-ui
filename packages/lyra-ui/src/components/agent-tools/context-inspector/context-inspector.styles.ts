@@ -1,3 +1,4 @@
+import { limitNote } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -98,8 +99,6 @@ export const styles = css`
   }
 
   [part='limit'] {
-    margin: var(--lr-space-s);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-xs);
+    ${limitNote}
   }
 `;

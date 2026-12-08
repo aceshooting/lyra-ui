@@ -103,7 +103,7 @@ export function renderRegionHighlightActions<T extends RegionHighlightItem & { r
   activeHighlightId: string | null,
   label: (highlight: T, index: number, total: number) => string,
   root: ParentNode,
-  rtl: boolean,
+  rtl: boolean | (() => boolean),
   activate: (id: string) => void,
   showActions = highlights.length >= 2,
 ): TemplateResult | typeof nothing {
@@ -119,7 +119,7 @@ export function renderRegionHighlightActions<T extends RegionHighlightItem & { r
         aria-current=${highlight.id === activeHighlightId ? 'true' : 'false'}
         aria-label=${name}
         @click=${() => activate(highlight.id)}
-        @keydown=${(e: KeyboardEvent) => moveHighlightActionFocus(root, rtl, e, index, highlights.length)}
+        @keydown=${(e: KeyboardEvent) => moveHighlightActionFocus(root, typeof rtl === 'function' ? rtl() : rtl, e, index, highlights.length)}
       >
         ${normalizeLabel(highlight.label) ?? name}
       </button>

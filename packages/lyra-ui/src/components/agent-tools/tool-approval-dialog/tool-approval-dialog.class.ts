@@ -1,4 +1,7 @@
+export type {} from '../../utility/json-viewer/json-viewer.class.js';
+export type {} from '../../forms/button/button.class.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -22,8 +25,6 @@ import {
   type ApprovalDecision,
 } from '../approval-state.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
-import '../../utility/json-viewer/json-viewer.class.js';
-import '../../forms/button/button.class.js';
 import { optionalLiteralSetConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -31,7 +32,7 @@ import { ApprovalRequestController } from '../../../internal/approval-request-co
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_approve, LYRA_DEFAULT_deny, LYRA_DEFAULT_edit, LYRA_DEFAULT_invalidJson, LYRA_DEFAULT_toolApprovalArgsLabel, LYRA_DEFAULT_toolApprovalGenericTool, LYRA_DEFAULT_toolApprovalHeading } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_cancel, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_cancel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** Retained name for the shared native `<textarea wrap>` vocabulary. */
@@ -237,9 +238,6 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
     toolApprovalArgsLabel: LYRA_DEFAULT_toolApprovalArgsLabel,
     toolApprovalGenericTool: LYRA_DEFAULT_toolApprovalGenericTool,
     toolApprovalHeading: LYRA_DEFAULT_toolApprovalHeading,
-    viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
-    viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
-    viewerSearchNoMatches: LYRA_DEFAULT_viewerSearchNoMatches,
   };
   // GENERATED DEFAULT-STRING SLICE: END
 
@@ -407,6 +405,7 @@ export class LyraToolApprovalDialog extends LyraElement<LyraToolApprovalDialogEv
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'tool-approval-dialog');
     this.syncBodyRegion();
     if (this.open) this.modalSurface.show();
     this.suppressNextErrorAnnouncement = false;

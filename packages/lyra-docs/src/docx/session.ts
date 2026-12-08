@@ -69,20 +69,31 @@ interface RetainedSelection {
 
 /** Internal constructor; neither the port nor this factory is a package export. */
 export function createInternalDocxSession(options: DocxSessionOptions, port: DocxSessionPort): DocxResult<DocxSession> {
-  if (!options || typeof options.mount !== 'object' || options.mount === null ||
-      (options.readOnly !== undefined && typeof options.readOnly !== 'boolean')) return refused('invalid-option');
+  let mount: HTMLElement;
+  let readOnly: boolean;
+  try {
+    if (!options || typeof options !== 'object') return refused('invalid-option');
+    const rawMount = options.mount;
+    const rawReadOnly = options.readOnly;
+    if (typeof rawMount !== 'object' || rawMount === null ||
+        (rawReadOnly !== undefined && typeof rawReadOnly !== 'boolean')) return refused('invalid-option');
+    mount = rawMount;
+    readOnly = rawReadOnly ?? false;
+  } catch {
+    return refused('invalid-option');
+  }
   let session: InternalDocxSession | null = null;
   let lost = false;
   let claimed: DocxMountOwnership | null = null;
   try {
-    const claim = port.claimMount(options.mount, () => { lost = true; session?.destroy(); });
+    const claim = port.claimMount(mount, () => { lost = true; session?.destroy(); });
     if (!claim.ok) return claim;
     claimed = claim.value;
     if (lost || !claim.value.valid()) {
       safely(() => claim.value.release());
       return refused('invalid-mount');
     }
-    session = new InternalDocxSession(options.readOnly ?? false, port, claim.value);
+    session = new InternalDocxSession(readOnly, port, claim.value);
     return ok(session);
   } catch { safely(() => claimed?.release()); return refused('invalid-mount'); }
 }

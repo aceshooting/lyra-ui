@@ -1,4 +1,4 @@
-import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -528,13 +528,19 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private buckets?: [readonly CanonicalCalendarEvent[], Map<string, CanonicalCalendarEvent[]>];
   private cachedBuckets(events: readonly CanonicalCalendarEvent[]): Map<string, CanonicalCalendarEvent[]> { if (this.buckets?.[0] !== events) this.buckets = [events, this.bucketEventsByDate(events)]; return this.buckets[1]; }
   private bucketEventsByDate(events: readonly CanonicalCalendarEvent[]): Map<string, CanonicalCalendarEvent[]> { const buckets = new Map<string, CanonicalCalendarEvent[]>(); for (const event of events) { const bucket = buckets.get(event.date); if (bucket) bucket.push(event); else buckets.set(event.date, [event]); } return buckets; }
+  private monthEventsMemo?: { events: readonly CanonicalCalendarEvent[]; year: number; months: CalendarEvent[][] };
   /** The caller's events of `year`, grouped by month index (input order, original identities). */
   private eventsByMonth(year: number): CalendarEvent[][] {
+    const events = this.effectiveEvents;
+    if (this.monthEventsMemo?.events === events && this.monthEventsMemo.year === year) {
+      return this.monthEventsMemo.months;
+    }
     const months: CalendarEvent[][] = Array.from({ length: 12 }, () => []);
     const prefix = `${formatISO(localDate(year)).slice(0, 4)}-`;
-    for (const event of this.effectiveEvents) {
+    for (const event of events) {
       if (event.date.startsWith(prefix)) months[Number(event.date.slice(5, 7)) - 1]?.push(event.source);
     }
+    this.monthEventsMemo = { events, year, months };
     return months;
   }
   private agendaMemo?: { events: readonly CanonicalCalendarEvent[]; month: string; rows: readonly CanonicalCalendarEvent[] };
@@ -622,7 +628,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (this.view === 'year' && (changed.has('view') || changed.has('viewDate')) &&
-      this.shadowRoot?.activeElement?.matches('[data-date]')) {
+      shadowFocusTarget(this)?.matches('[data-date]')) {
       const retainsFocus = captureFocusContinuity(this);
       this.scheduleAfterUpdate(() => {
         if (retainsFocus() && this.view === 'year') {
@@ -630,7 +636,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
         }
       }, 'calendar-year-focus');
     }
-    if (changed.has('withoutHeader') && this.withoutHeader && this.shadowRoot?.activeElement?.closest('[part~="header"]')) {
+    if (changed.has('withoutHeader') && this.withoutHeader && shadowFocusTarget(this)?.closest('[part~="header"]')) {
       // The focused header control is about to unmount; keep focus inside the calendar.
       const retainsFocus = captureFocusContinuity(this);
       this.scheduleAfterUpdate(() => {
@@ -639,8 +645,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
           this.renderRoot.querySelector<HTMLElement>('[part="month-select"], [part="agenda-event"]');
         target?.focus({ preventScroll: true });
       }, 'calendar-header-removal');
-    } else if (changed.has('withoutNavigation') && this.withoutNavigation && this.shadowRoot?.activeElement?.matches('[part~="nav"]')) {
-      this.shadowRoot.querySelector<HTMLElement>('[part="title"]')?.focus({ preventScroll: true });
+    } else if (changed.has('withoutNavigation') && this.withoutNavigation && shadowFocusTarget(this)?.matches('[part~="nav"]')) {
+      this.shadowRoot?.querySelector<HTMLElement>('[part="title"]')?.focus({ preventScroll: true });
     }
   }
   protected override updated(changed: PropertyValues): void {

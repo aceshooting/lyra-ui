@@ -114,6 +114,7 @@ function durationFormatter(format: Readonly<Record<string, JsonValue>>, locale: 
   const native = DurationFormat ? new DurationFormat(locale, { style: display }) : undefined;
   const list = new Intl.ListFormat(locale, { type: 'unit', style: display });
   const minus = new Intl.NumberFormat(locale).formatToParts(-1).find(part => part.type === 'minusSign')?.value ?? '-';
+  const fieldFormatters = new Map<string, Intl.NumberFormat>();
   return value => {
     if (!Number.isFinite(value)) return String(value);
     let remainder = Math.round(Math.abs(value) * unitMilliseconds[unit]! / step) * step;
@@ -123,7 +124,14 @@ function durationFormatter(format: Readonly<Record<string, JsonValue>>, locale: 
     const shown = present.length ? present : [spans[spans.length - 1]!];
     const sign = value < 0 && present.length ? minus : '';
     if (native && present.length) return sign + native.format(parts);
-    const unitFormats = shown.map(({ field }) => new Intl.NumberFormat(locale, { style: 'unit', unit: field, unitDisplay: display }).format(parts[`${field}s`] as number));
+    const unitFormats = shown.map(({ field }) => {
+      let formatter = fieldFormatters.get(field);
+      if (!formatter) {
+        formatter = new Intl.NumberFormat(locale, { style: 'unit', unit: field, unitDisplay: display });
+        fieldFormatters.set(field, formatter);
+      }
+      return formatter.format(parts[`${field}s`] as number);
+    });
     return sign + list.format(unitFormats);
   };
 }

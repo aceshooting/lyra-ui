@@ -89,8 +89,9 @@ export class ScrollOverflowController implements ReactiveController {
   #observed?: Element;
   #ownerWindow?: Window;
   #scrollTarget?: Element;
+  #rtl?: boolean;
   #extras = new Map<Element, ResizeObserverBoxOptions>();
-  #onScroll = (): void => this.measure();
+  #onScroll = (): void => this.measureEdges(false);
 
   /**
    * @param host The component; registers itself so `hostUpdated`/`hostDisconnected` fire.
@@ -169,6 +170,7 @@ export class ScrollOverflowController implements ReactiveController {
     this.#observer = undefined;
     this.#observed = undefined;
     this.#ownerWindow = undefined;
+    this.#rtl = undefined;
     this.#scrollTarget?.removeEventListener('scroll', this.#onScroll);
     this.#scrollTarget = undefined;
   }
@@ -176,19 +178,42 @@ export class ScrollOverflowController implements ReactiveController {
   /** Re-measure now. Public so a component that changes its own track's content outside Lit's
    *  update cycle can resync without waiting for the `ResizeObserver`'s async callback. */
   measure(): void {
+    this.measureEdges(true);
+  }
+
+  private measureEdges(refreshRtl: boolean): void {
     const element = this.#observed;
     if (!element) return;
+    // Read all layout geometry before mutating attributes so a single pass never triggers a
+    // forced synchronous style/layout flush mid-scroll.
     const extent = Math.max(0, element.scrollWidth - element.clientWidth);
     const overflows = extent > TOLERANCE_PX;
-    element.toggleAttribute(SCROLL_OVERFLOW_ATTRIBUTE, overflows);
-    if (!overflows) {
-      element.toggleAttribute(SCROLL_START_ATTRIBUTE, false);
-      element.toggleAttribute(SCROLL_END_ATTRIBUTE, false);
-      return;
+    let hasStart = false;
+    let hasEnd = false;
+    if (overflows) {
+      const scrollLeft = (element as HTMLElement).scrollLeft;
+      let raw = 0;
+      if (scrollLeft !== 0) {
+        if (refreshRtl || this.#rtl === undefined) this.#rtl = isRtl(element);
+        raw = this.#rtl ? -scrollLeft : scrollLeft;
+      } else if (refreshRtl) {
+        this.#rtl = undefined;
+      }
+      const position = Math.max(0, Math.min(extent, raw));
+      hasStart = position > TOLERANCE_PX;
+      hasEnd = position < extent - TOLERANCE_PX;
+    } else if (refreshRtl) {
+      this.#rtl = undefined;
     }
-    const { atStart, atEnd } = scrollEdgePosition(element as HTMLElement, true, isRtl(element));
-    element.toggleAttribute(SCROLL_START_ATTRIBUTE, !atStart);
-    element.toggleAttribute(SCROLL_END_ATTRIBUTE, !atEnd);
+    if (element.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE) !== overflows) {
+      element.toggleAttribute(SCROLL_OVERFLOW_ATTRIBUTE, overflows);
+    }
+    if (element.hasAttribute(SCROLL_START_ATTRIBUTE) !== hasStart) {
+      element.toggleAttribute(SCROLL_START_ATTRIBUTE, hasStart);
+    }
+    if (element.hasAttribute(SCROLL_END_ATTRIBUTE) !== hasEnd) {
+      element.toggleAttribute(SCROLL_END_ATTRIBUTE, hasEnd);
+    }
   }
 
   /**

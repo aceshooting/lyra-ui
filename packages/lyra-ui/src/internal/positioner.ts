@@ -412,7 +412,7 @@ async function correctedGetOffsetParent(
   polyfill?: (element: HTMLElement) => Element | null,
 ): Promise<Element | Window> {
   const defaultOffsetParent = await platform.getOffsetParent(element, polyfill);
-  if (!(element instanceof HTMLElement)) return defaultOffsetParent;
+  if (!isHtmlElement(element)) return defaultOffsetParent;
   const view = element.ownerDocument.defaultView;
   if (!view) return defaultOffsetParent;
   // Native top-layer elements are positioned against the viewport even though their DOM ancestor
@@ -434,7 +434,7 @@ async function correctedGetOffsetParent(
   const nearestContainingBlock = findFixedContainingBlockAncestor(element);
   if (nearestContainingBlock) return nearestContainingBlock;
   // Retain a valid platform fallback outside the ancestry walk, such as the document body.
-  if (defaultOffsetParent instanceof Element && establishesFixedContainingBlock(defaultOffsetParent)) {
+  if (isElementNode(defaultOffsetParent) && establishesFixedContainingBlock(defaultOffsetParent)) {
     return defaultOffsetParent;
   }
   return view;
@@ -821,11 +821,12 @@ function placeImpl(
         const parent = resolvedOffsetParent;
         // Inline font-box metrics can invent scale, including under ancestor zoom. Measure
         // their actual fixed origin and scale before dimension-dependent middleware.
-        const calibrate = strategy === 'fixed' && parent instanceof HTMLElement &&
-          !(parent instanceof HTMLSlotElement) &&
-          getComputedStyle(parent).display === 'inline' &&
+        const view = popup.ownerDocument.defaultView;
+        const calibrate = strategy === 'fixed' && view !== null && isHtmlElement(parent) &&
+          parent.localName !== 'slot' &&
+          view.getComputedStyle(parent).display === 'inline' &&
           // A popup's own zoom also scales its insets; it is outside this parent-coordinate fix.
-          ['', 'normal', '1'].includes(getComputedStyle(popup).zoom || '');
+          ['', 'normal', '1'].includes(view.getComputedStyle(popup).zoom || '');
         inlineCoordinates = calibrate ? fixedInlineCoordinates(parent) : undefined;
         inlineOffsetParent = inlineCoordinates ? parent as HTMLElement : undefined;
         if (!inlineCoordinates || !inlineOffsetParent) return rects;
@@ -1001,8 +1002,16 @@ function placeImpl(
   return session;
 }
 
+function isElementNode(value: unknown): value is Element {
+  return value !== null && typeof value === 'object' && (value as Node).nodeType === 1;
+}
+
+function isHtmlElement(value: unknown): value is HTMLElement {
+  return isElementNode(value) && 'style' in value;
+}
+
 function isWindowLike(value: Element | Window): value is Window {
-  return !(value instanceof Element);
+  return !isElementNode(value);
 }
 
 /** {@link placeAnchoredSurface} options: the public `PlaceOptions` plus the library-internal
@@ -1057,7 +1066,7 @@ export function placeAnchoredSurfaceSession(
   };
   const referenceHidden = hide({ strategy: 'referenceHidden' });
   const referenceElement =
-    anchor instanceof Element
+    isElementNode(anchor)
       ? anchor
       : ((anchor as { contextElement?: Element }).contextElement ?? null);
   // Only a reference whose clipping ancestors Floating UI can measure truthfully: one inside

@@ -1,4 +1,4 @@
-import type { LyraGenCatalog, LyraGenComponent, LyraGenNode } from './types.js';
+import type { JsonValue, LyraGenComponent, LyraGenNode } from './types.js';
 
 const filled = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 
@@ -16,20 +16,24 @@ export function ownAccessibleName(component: LyraGenComponent | undefined, node:
   return undefined;
 }
 
-/** The name the nearest ancestor of one of `roles` supplies for node `id`, or undefined when there is none or it is unnamed. */
-export function ancestorAccessibleName(root: LyraGenNode, id: string, roles: readonly string[], catalog: LyraGenCatalog): string | undefined {
-  const lineage: LyraGenNode[] = [];
-  const find = (node: LyraGenNode): boolean => {
-    if (node.id === id) return true;
-    lineage.push(node);
-    for (const child of node.children ?? []) if (find(child)) return true;
-    lineage.pop();
-    return false;
-  };
-  if (!find(root)) return undefined;
-  for (let index = lineage.length - 1; index >= 0; index--) {
-    const ancestor = lineage[index]!;
-    if (roles.includes(ancestor.type)) return ownAccessibleName(catalog.components[ancestor.type], ancestor);
+/** Walk a prepared ancestor chain to find the nearest listed ancestor's accessible name in O(depth). */
+export function inheritedAccessibleName(
+  parent: {
+    readonly parent?: unknown;
+    readonly next: {
+      readonly node: Pick<LyraGenNode, 'type' | 'props' | 'text' | 'a11y'>;
+      readonly definition: LyraGenComponent | undefined;
+      readonly preparedInputs?: { readonly values: Readonly<Record<string, JsonValue>> };
+    };
+  } | undefined,
+  roles: readonly string[],
+): string | undefined {
+  for (let current = parent; current; current = current.parent as typeof parent) {
+    const ancestor = current.next;
+    if (roles.includes(ancestor.node.type)) {
+      const props = ancestor.preparedInputs?.values ?? ancestor.node.props;
+      return ownAccessibleName(ancestor.definition, { props, text: ancestor.node.text, a11y: ancestor.node.a11y });
+    }
   }
   return undefined;
 }

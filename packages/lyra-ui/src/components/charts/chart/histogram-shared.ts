@@ -193,7 +193,7 @@ export interface HistogramDistributionProjection {
 }
 
 /** @internal Throws for an invalid distribution. */
-export function projectHistogramDistribution(
+function projectHistogramDistribution(
   distribution: LyraHistogramDistribution, locale: string, seriesLabel: string,
   formatter: LyraHistogramBinLabelFormatter | undefined,
 ): HistogramDistributionProjection {
@@ -519,4 +519,79 @@ export function renderHistogramPlot(o: HistogramPlotOptions): TemplateResult {
       ><slot name="data-table" slot="data-table"
         @slotchange=${() => o.host.renderRoot.querySelector<LyraLiteChart>(tag('lite-chart'))?.requestUpdate()}
       ></slot></lr-lite-chart>`;
+}
+
+/** @internal Cached projection of a prepared histogram distribution shared by full and core histograms. */
+export class HistogramDistributionCache {
+  private dirty = true;
+  private locale?: string;
+  private label?: string;
+  private cached?: HistogramDistributionProjection;
+
+  invalidate(): void {
+    this.dirty = true;
+  }
+
+  /** Marks dirty when locale or series label changed; returns true when dirty was set. */
+  syncContext(locale: string, label: string): boolean {
+    if (locale === this.locale && label === this.label) return false;
+    this.locale = locale;
+    this.label = label;
+    this.dirty = true;
+    return true;
+  }
+
+  resolve(
+    distribution: LyraHistogramDistribution | null,
+    locale: string,
+    seriesLabel: string,
+    binLabelFormatter?: LyraHistogramBinLabelFormatter,
+  ): HistogramDistributionProjection | undefined {
+    if (this.dirty) {
+      this.dirty = false;
+      this.cached = undefined;
+      if (distribution != null) {
+        try {
+          this.cached = projectHistogramDistribution(distribution, locale, seriesLabel, binLabelFormatter);
+        } catch {
+          // Rendered as the localized unavailable state.
+        }
+      }
+    }
+    return distribution == null ? undefined : this.cached;
+  }
+}
+
+/** @internal Shared legend-visibility request forwarding for both histogram variants. */
+export function forwardHistogramLegendRequest(
+  event: CustomEvent<LyraChartLegendVisibilityChangeDetail>,
+  host: {
+    readonly isConnected: boolean;
+    readonly hiddenDatasets: readonly number[] | undefined;
+    readonly datasets: readonly LyraChartSeries[];
+    readonly datasetKeys: readonly unknown[] | undefined;
+    readonly hiddenDatasetKeys: readonly unknown[] | undefined;
+    readonly proposal: (detail: LyraChartLegendVisibilityChangeDetail) => LyraChartLegendVisibilityChangeDetail;
+    readonly emit: (detail: LyraChartLegendVisibilityChangeDetail) => CustomEvent;
+    readonly active?: () => boolean;
+  },
+): void {
+  event.stopPropagation();
+  const previous = host.hiddenDatasets;
+  const datasets = host.datasets;
+  const keys = host.datasetKeys;
+  const hiddenKeys = host.hiddenDatasetKeys;
+  const detail = host.proposal(event.detail);
+  const proposal = host.emit(detail);
+  if (
+    proposal.defaultPrevented ||
+    host.hiddenDatasets !== previous ||
+    host.datasets !== datasets ||
+    host.datasetKeys !== keys ||
+    host.hiddenDatasetKeys !== hiddenKeys ||
+    (host.active && !host.active()) ||
+    !host.isConnected
+  ) {
+    event.preventDefault();
+  }
 }

@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { activeFill, focusRingInwardOffset, hoverFill, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
+import { inlineSizeContainer, tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 export const styles = css`
   :host {
     display: block;
@@ -42,6 +42,7 @@ export const styles = css`
   [part~='day'][data-today='true'] { outline: var(--lr-border-width-medium) solid var(--lr-calendar-day-today-outline-color, var(--lr-color-brand)); outline-offset: calc(var(--lr-border-width-medium) * -1); }
   [part~='day'][data-selected='true'] {
     background: var(--lr-calendar-day-selected-bg, var(--lr-color-brand-quiet));
+    ${tintedQuietText}
   }
   /* An unselected day hovers with a neutral step off the surface, never the selected fill, so the
      day under the pointer cannot pass for the selection. */

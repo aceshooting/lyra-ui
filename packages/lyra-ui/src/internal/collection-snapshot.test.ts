@@ -137,3 +137,10 @@ it('uses subclass limits for inherited accessors without changing base admission
   expect(child.rows).to.deep.equal([1]);
   expect(child.items).to.deep.equal([3]);
 });
+
+it('fails closed on a revoked Proxy without throwing', () => {
+  const { proxy, revoke } = Proxy.revocable({ a: 1 }, {});
+  revoke();
+  expect(() => snapshotPublicCollection([proxy])).not.to.throw();
+  expect(snapshotPublicCollection([proxy])).to.deep.equal([undefined]);
+});

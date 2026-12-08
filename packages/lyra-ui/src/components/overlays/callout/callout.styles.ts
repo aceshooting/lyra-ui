@@ -1,5 +1,6 @@
 import { css } from 'lit';
 import { activeFill, hoverFill } from '../../../internal/interactive-control.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -55,6 +56,15 @@ export const styles = css`
     background: var(--lr-callout-bg, var(--_lr-callout-background));
     color: var(--lr-callout-color, var(--_lr-callout-color));
     font-size: var(--lr-callout-font-size, var(--_lr-callout-font-size));
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  :host(:not([appearance='outlined']):not([appearance='plain']):not([appearance='accent'])) [part='base'] {
+    ${tintedQuietText}
+  }
+  :host([appearance='accent']) [part='base'] {
+    --lr-color-text-quiet: var(--_lr-callout-on-solid);
   }
   [part='base'] {
     display: grid;

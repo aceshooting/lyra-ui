@@ -2,6 +2,7 @@ import { iconAction, iconActionHover, iconActionActive } from '../../../internal
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -20,6 +21,9 @@ export const styles = css`
     /* How far the close control is pulled into the gutter; see the close-button rule. Declared here
        so the icon and message bands can match the close control's laid-out height. */
     --_lr-alert-close-pull: min(var(--lr-space-xs), var(--_lr-alert-padding));
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
   }
 
   /* The neutral row's loud tier follows the brand in the default look (it is the primary-action
@@ -65,6 +69,12 @@ export const styles = css`
     --_lr-alert-fill: var(--_lr-alert-solid);
     --_lr-alert-text: var(--_lr-alert-on-solid);
     --_lr-alert-border: var(--_lr-alert-solid);
+  }
+  :host(:not([appearance='outlined']):not([appearance='plain']):not([appearance='accent'])) [part='base'] {
+    ${tintedQuietText}
+  }
+  :host([appearance='accent']) [part='base'] {
+    --lr-color-text-quiet: var(--_lr-alert-on-solid);
   }
   :host(:is([appearance='filled'], [appearance='plain'])) {
     --_lr-alert-border: transparent;

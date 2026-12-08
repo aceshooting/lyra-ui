@@ -27,7 +27,7 @@ import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   linearAlpha,
   linearBucket,
@@ -2335,18 +2335,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
       try {
         if (generation !== this.accessibleFocusGeneration || !this.isConnected)
           return;
-        if (origin) {
-          const internalActive = shadowFocusTarget(this);
-          const documentActive = activeElementIn(this.ownerDocument);
-          const focusStayedAtOrigin = internalActive === origin;
-          const originWasRemovedWithoutReplacement =
-            internalActive === null &&
-            (documentActive === null ||
-              documentActive === this ||
-              documentActive === this.ownerDocument.body);
-          if (!focusStayedAtOrigin && !originWasRemovedWithoutReplacement)
-            return;
-        }
+        if (origin && !mayRestoreHostFocus(this, origin)) return;
         if (pending === 'base') {
           this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')?.focus();
           return;
@@ -5278,7 +5267,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     return html`<div
       part="tooltip"
       class=${anchor?.below ? 'tooltip-below' : nothing}
-      dir=${this.effectiveDirection}
+      dir=${pos ? this.effectiveDirection : nothing}
       ?hidden=${!pos}
       style=${styleMap(anchor?.style ?? {})}
       >${pos ? this.resolveCellText(pos) : ''}</div

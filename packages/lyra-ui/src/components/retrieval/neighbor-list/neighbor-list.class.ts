@@ -1,3 +1,4 @@
+export type {} from '../../overlays/empty/empty.class.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { GraphSource } from '../graph/graph.class.js';
 import type { LyraGraphNode } from '../graph/graph-model.js';
@@ -64,7 +65,6 @@ import type { LyraEntity } from '../entity-card/entity-card.class.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraVirtualList, LyraVirtualListGroup } from '../../layout/virtual-list/virtual-list.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './neighbor-list.styles.js';
 import {
   retrievalSemanticLabel,

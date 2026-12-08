@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -106,12 +106,7 @@ export class LyraBreadcrumbItem extends LyraElement {
     this.semanticFocusOrigin = undefined;
     if (!focusOrigin) return;
     this.scheduleAfterUpdate(() => {
-      const internalActive = shadowFocusTarget(this);
-      const documentActive = activeElementIn(this.ownerDocument);
-      if (
-        (internalActive !== null && internalActive !== focusOrigin) ||
-        (documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body)
-      ) return;
+      if (!mayRestoreHostFocus(this, focusOrigin)) return;
       this.renderRoot.querySelector<HTMLElement>('[part="base"]')?.focus();
     }, 'breadcrumb-item-owner-focus');
   }

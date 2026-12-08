@@ -352,6 +352,8 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   }): void;
   protected commitFormValue(value: TValue): void;
   protected isMissingValue(): boolean;
+  protected get hasInteracted(): boolean;
+  protected interactionChanged(): void;
 }
 
 /**
@@ -1151,7 +1153,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
       void previous;
     }
 
-    protected interactionChanged(): void {
+    protected override interactionChanged(): void {
       this.requestUpdate();
     }
 

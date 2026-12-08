@@ -4,7 +4,8 @@ import { LyraElement } from '@aceshooting/lyra-ui/utilities/lyra-element.js';
 import { acquireAnnouncementSink, type AnnouncementSink } from '@aceshooting/lyra-ui/utilities/announcer.js';
 import { initialCatalog } from './catalogs/examples.js';
 import { validateContentProperties } from './content-policy.js';
-import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, setSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
+import { createAction, createSurfaceState, diffViews, reconcileSurfaceState, restoreSnapshot as validateSnapshot, validateView, type LyraGenSnapshot, type LyraGenSurfaceState, type LyraGenViewChanges } from './runtime.js';
+import { setSurfaceStateWithLimits } from './surface-state.js';
 import { propertyProblems, validateCanonicalView } from './isolation.js';
 import { readPointer } from './references.js';
 import { escapePointerSegment, resolveLimits, snapshotJson, validateSchema } from './schema.js';
@@ -13,7 +14,7 @@ import { EXPORT_HEADING_KEYS, LYRA_GEN_STRINGS } from './localization.js';
 import type { DataExportHeadings } from './data-export.js';
 import { LYRA_GEN_ISOLATED_TYPE } from './isolation.js';
 import { loadCatalogComponent } from './preload.js';
-import { ancestorAccessibleName, ownAccessibleName } from './accessible-name.js';
+import { inheritedAccessibleName, ownAccessibleName } from './accessible-name.js';
 import { styles } from './gen-view.styles.js';
 import { createDefaultFunctions, type LyraGenFunctionRegistry } from './functions.js';
 import type { LyraGenPartialView } from './partial-view.js';
@@ -547,8 +548,11 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       this.cancelConfirmations();
       for (const state of this.loads.values()) if (state.status === 'error' && state.data) { state.status = 'ready'; state.data = false; }
       this.failedNodes.clear();
-      // A new document retries components whose earlier load failed, such as after a network blip.
-      if (changed.has('document')) for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
+      // A new document retries components and queries whose earlier load failed, such as after a network blip.
+      if (changed.has('document')) {
+        for (const [definition, state] of this.loads) if (failedLoad(state)) this.loads.delete(definition);
+        for (const run of this.queryRuns.values()) if (run.status === 'error') run.controller.abort();
+      }
       if (changed.has('catalog')) { this.loads.clear(); this.nodes.clear(); }
       if (!this.viewSource) { this.accepted = undefined; this.localState = undefined; this.invalid = false; return; }
       const validation = { limits: this.resolvedLimits, recovery: this.recovery === 'isolate' ? 'isolate' as const : 'strict' as const };
@@ -776,7 +780,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
   }
 
   /** The committed node without preparing it again, when none of the sources it reads changed. */
-  private reusePrepared(node: LyraGenNode, changes: SourceChanges): PreparedNode | undefined {
+  private reusePrepared(node: LyraGenNode, changes: SourceChanges, parent?: PreparedNode): PreparedNode | undefined {
     const previous = this.nodes.get(node.id);
     if (!previous?.ready || previous.node.type !== node.type) return undefined;
     const definition = this.definitionOf(node);
@@ -784,6 +788,12 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     const loading = this.load(definition);
     if (loading.status !== 'ready' || readsChangedSource(node, changes)) return undefined;
     if (this.itemValues.get(node.id) !== changes.items.get(node.id)) return undefined;
+    const ancestorRoles = definition.accessibleName?.fromAncestor;
+    const ancestorProperty = definition.accessibleName?.properties?.[0];
+    if (ancestorRoles?.length && ancestorProperty && !ownAccessibleName(definition, node)) {
+      const inherited = inheritedAccessibleName(parent, ancestorRoles);
+      if (inherited !== previous.preparedInputs?.values[ancestorProperty]) return undefined;
+    }
     // Committing re-applies the kept values, so a control that changed its own property is restored.
     return { record: previous, next: previous, loading, fresh: false, children: [], canAssemble: false };
   }
@@ -810,7 +820,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
       const entry = pending[pending.length - 1]!;
       if (entry.index === entry.nodes.length) { pending.pop(); continue; }
       const node = entry.nodes[entry.index++]!;
-      const prepared = (changes && this.reusePrepared(node, changes)) ?? this.prepareNode(node);
+      const prepared = (changes && this.reusePrepared(node, changes, entry.parent)) ?? this.prepareNode(node, entry.parent);
       prepared.parent = entry.parent;
       entry.parent?.children.push(prepared);
       ordered.push(prepared);
@@ -1042,7 +1052,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     return node.type === LYRA_GEN_ISOLATED_TYPE ? ISOLATED_DEFINITION : this.catalog.components[node.type]!;
   }
 
-  private prepareNode(node: LyraGenNode): PreparedNode {
+  private prepareNode(node: LyraGenNode, parent?: PreparedNode): PreparedNode {
     const isolated = node.type === LYRA_GEN_ISOLATED_TYPE;
     const definition = this.definitionOf(node);
     const loading = this.load(definition);
@@ -1111,8 +1121,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
     // A role that takes its name from a labelled ancestor (a panel title) gets it unless the node named itself.
     const ancestorRoles = definition.accessibleName?.fromAncestor;
     const ancestorProperty = definition.accessibleName?.properties?.[0];
-    if (ancestorRoles?.length && ancestorProperty && this.accepted && (values[ancestorProperty] === undefined || values[ancestorProperty] === '') && !ownAccessibleName(definition, node)) {
-      const inherited = ancestorAccessibleName(this.accepted.root, node.id, ancestorRoles, this.catalog!);
+    if (ancestorRoles?.length && ancestorProperty && (values[ancestorProperty] === undefined || values[ancestorProperty] === '') && !ownAccessibleName(definition, node)) {
+      const inherited = inheritedAccessibleName(parent, ancestorRoles);
       if (inherited !== undefined) values[ancestorProperty] = inherited;
     }
     if (node.checks?.some(check => !compare(resolve(check), check)) && Object.hasOwn(definition.properties, 'disabled')) values['disabled'] = true;
@@ -1300,8 +1310,8 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const schema = record.definition.properties[propertyName];
         const value = schema ? validateSchema(proposed, schema, this.resolvedLimits) : undefined;
         if (!value?.ok) { this.report('genViewInvalidState', 'state.schema'); this.requestUpdate(); continue; }
-        const next = setSurfaceState(this.localState, pointer, value.value);
-        if (next.ok && snapshotJson(next.value.values, this.resolvedLimits).ok) {
+        const next = setSurfaceStateWithLimits(this.localState, pointer, value.value, this.localState.revision, this.resolvedLimits);
+        if (next.ok) {
           if (!this.controlled) { this.localState = next.value; this.cancelConfirmations(); }
           this.emitState(record.node.id, next.value);
           this.requestUpdate();
@@ -1390,7 +1400,7 @@ export class LyraGenViewElement extends LyraElement<LyraGenViewEventMap> {
         const value = readPointer(fresh.values, pointer);
         const fallback = snapshotJson(this.nodes.get(owner.nodeId)?.defaults.get(owner.property));
         if (!value.ok && !fallback.ok) continue;
-        const changed = setSurfaceState(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null);
+        const changed = setSurfaceStateWithLimits(next, pointer, value.ok ? value.value : fallback.ok ? fallback.value : null, next.revision, this.resolvedLimits);
         if (changed.ok) next = changed.value;
       }
       if (!paths.size && !always) return;

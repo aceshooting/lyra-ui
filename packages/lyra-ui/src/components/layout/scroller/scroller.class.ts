@@ -216,11 +216,13 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
         scrollTop: 0,
       };
     const horizontal = this.orientation === 'horizontal';
-    const { atStart, atEnd } = scrollEdgePosition(
-      viewport,
-      horizontal,
-      horizontal && this.effectiveDirection === 'rtl'
-    );
+    const scrollLeft = viewport.scrollLeft;
+    const rtl =
+      horizontal &&
+      scrollLeft !== 0 &&
+      viewport.scrollWidth - viewport.clientWidth > 1 &&
+      this.effectiveDirection === 'rtl';
+    const { atStart, atEnd } = scrollEdgePosition(viewport, horizontal, rtl);
     return {
       scrollStart: atStart,
       scrollEnd: atEnd,

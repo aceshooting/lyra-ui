@@ -866,8 +866,10 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     if (!Number.isFinite(width) || width <= 0) return false;
     const count = this.childMode ? this.childCount : this.steps.length;
     if (count < 2) return false;
-    const fontSize = Number.parseFloat(getComputedStyle(this).fontSize) || 16;
-    const gap = this.baseEl ? Number.parseFloat(getComputedStyle(this.baseEl).columnGap) || 0 : 0;
+    const view = this.ownerDocument.defaultView;
+    if (!view) return false;
+    const fontSize = Number.parseFloat(view.getComputedStyle(this).fontSize) || 16;
+    const gap = this.baseEl ? Number.parseFloat(view.getComputedStyle(this.baseEl).columnGap) || 0 : 0;
     return width < count * fontSize * 6 + (count - 1) * gap;
   }
 

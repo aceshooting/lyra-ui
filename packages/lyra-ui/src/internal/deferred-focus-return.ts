@@ -1,3 +1,4 @@
+import { scheduleFrameOrHidden } from './owner-animation-frame.js';
 import { focusFirstAvailable } from './focus-navigation.js';
 import { composedContains } from './composed-tree.js';
 import { isHtmlElement } from './dom-guards.js';
@@ -127,7 +128,7 @@ class DeferredFocusReturn {
       await host.updateComplete;
       if (request.settled) await request.settled.catch(() => undefined);
       if (!current()) return;
-      if (view?.requestAnimationFrame) view.requestAnimationFrame(run);
+      if (view) scheduleFrameOrHidden(doc, run);
       else run();
     })();
   }

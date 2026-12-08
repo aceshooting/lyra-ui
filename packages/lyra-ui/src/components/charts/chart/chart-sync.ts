@@ -1,3 +1,4 @@
+import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { adoptChartSyncStyles } from './chart-sync-style-adoption.js';
 
@@ -23,7 +24,11 @@ interface ChartSyncGroup {
   frame?: number;
   retry?: boolean;
 }
-const documents = new WeakMap<Document, Map<string, ChartSyncGroup>>();
+const chartSyncRegistryKey = Symbol.for('@aceshooting/lyra-ui.chart-sync.v1');
+const documents = sharedBrowserRegistry(
+  chartSyncRegistryKey,
+  () => new WeakMap<Document, Map<string, ChartSyncGroup>>(),
+);
 
 /** Only adapters resolve data eligibility, formatting and renderer geometry. */
 export class ChartSyncController {

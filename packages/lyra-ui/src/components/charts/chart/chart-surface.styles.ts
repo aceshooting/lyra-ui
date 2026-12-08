@@ -187,6 +187,35 @@ export const chartSurfaceStyles = css`
   }
 `;
 
+/** Shared warning/truncation notice typography inside grid-based chart surfaces. */
+export const chartNoticeText = css`
+  margin: 0;
+  padding: var(--lr-space-xs);
+  color: var(--lr-color-warning);
+  font-size: var(--lr-font-size-sm);
+  overflow-wrap: anywhere;
+`;
+
+/** Shared `[part='base']` grid layout for grid-based chart surfaces; `noticeArea` names the notice row. */
+export function chartBaseGrid(noticeArea: 'notice' | 'warning'): CSSResult {
+  const area = unsafeCSS(noticeArea);
+  return css`
+    position: relative;
+    inline-size: 100%;
+    min-inline-size: 0;
+    block-size: 100%;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-areas:
+      'plot'
+      'legend'
+      '${area}'
+      'table-toggle'
+      'table';
+    grid-template-columns: minmax(0, 1fr);
+  `;
+}
+
 /** Legend-position grid areas shared by the grid-based chart surfaces; `noticeArea` names the notice row. */
 export function chartLegendPositionStyles(noticeArea: 'notice' | 'warning', compactToggle?: boolean): CSSResult {
   const area = unsafeCSS(noticeArea);

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createCatalog } from './catalog.js';
 import { buildCatalogPrompt, exportCatalogJsonSchema } from './prompts.js';
 import { validateView } from './runtime.js';
-import { ancestorAccessibleName } from './accessible-name.js';
+import { inheritedAccessibleName } from './accessible-name.js';
 import type { LyraGenCatalog, LyraGenNode } from './types.js';
 
 const label = { type: 'string', minLength: 1, maxLength: 64 } as const;
@@ -54,12 +54,14 @@ test('the declaration is validated and appears in prompts and the schema without
   assert.equal('anyOf' in definitions['panel']!, true);
 });
 
-test('ancestorAccessibleName finds the nearest listed ancestor name by label, a11y label or text', () => {
-  const tree = panel('Outer', { id: 'x', type: 'stack', children: [map()] });
-  assert.equal(ancestorAccessibleName(tree, 'h', ['panel'], catalog), 'Outer');
-  assert.equal(ancestorAccessibleName(tree, 'h', ['tabs'], catalog), undefined);
-  assert.equal(ancestorAccessibleName(tree, 'missing', ['panel'], catalog), undefined);
-  assert.equal(ancestorAccessibleName({ id: 'p', type: 'panel', a11y: { label: 'From a11y' }, children: [map()] }, 'h', ['panel'], catalog), 'From a11y');
+test('inheritedAccessibleName finds the nearest listed ancestor name by label, a11y label or text', () => {
+  const outer = { next: { node: panel('Outer'), definition: catalog.components['panel'] } };
+  const middle = { parent: outer, next: { node: { id: 'x', type: 'stack' }, definition: catalog.components['stack'] } };
+  assert.equal(inheritedAccessibleName(middle, ['panel']), 'Outer');
+  assert.equal(inheritedAccessibleName(middle, ['tabs']), undefined);
+  assert.equal(inheritedAccessibleName(undefined, ['panel']), undefined);
+  const fromA11y = { next: { node: { id: 'p', type: 'panel', a11y: { label: 'From a11y' } }, definition: catalog.components['panel'] } };
+  assert.equal(inheritedAccessibleName(fromA11y, ['panel']), 'From a11y');
 });
 
 const required = createCatalog({ id: 'ancestor-required', version: '1', components: {

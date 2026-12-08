@@ -3,6 +3,7 @@ import { activeFill, focusRingInsetOffset, hoverFill, interactiveTransition } fr
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -49,22 +50,26 @@ export const styles = css`
     --_lr-tree-selected-fill: var(--lr-tree-selected-bg, var(--lr-color-brand-quiet));
     color: var(--lr-tree-selected-color, var(--lr-color-brand));
     background: var(--_lr-tree-selected-fill);
+    ${tintedQuietText}
   }
   [part~='item']:hover {
     background: var(
       --lr-tree-hover-bg,
       ${hoverFill('var(--lr-color-brand-quiet)')}
     );
+    ${tintedQuietText}
   }
   :host(:where([aria-selected='true'])) [part~='item']:hover {
     background: var(
       --lr-tree-selected-hover-bg,
       ${hoverFill('var(--_lr-tree-selected-fill)')}
     );
+    ${tintedQuietText}
   }
   [part~='item']:active,
   :host(:where([aria-selected='true'])) [part~='item']:active {
     background: ${activeFill('var(--_lr-tree-selected-fill, var(--lr-color-brand-quiet))')};
+    ${tintedQuietText}
   }
   /* The quiet fill moves toward body text under the pointer. Its on-quiet foreground
      retains contrast; an explicit selected colour continues to own every selected state. */

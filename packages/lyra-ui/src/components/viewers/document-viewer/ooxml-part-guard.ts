@@ -152,6 +152,7 @@ export async function assertOoxmlPartsWithinLimits(source: ArrayBuffer, config: 
   countEveryEntry = true;
   await assertZipArchiveWithinLimits(source, {
     ...guardOptions,
+    inspectOnlySelected: true,
     createInspector: (entry) => {
       if (!uncounted.has(entry.name)) return undefined;
       const counter = countNodes(entry);

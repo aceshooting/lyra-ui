@@ -17,6 +17,9 @@ export const mapOverlayPanel = css`
   background: var(--lr-color-surface-overlay);
   color: var(--lr-color-text);
   box-shadow: var(--lr-shadow-m);
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 `;
 

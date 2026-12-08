@@ -3,7 +3,7 @@ import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   deferredPlaceReady,
   loadAnchoredOverlayRuntime,
@@ -367,17 +367,8 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
     this.syncHideAnimation();
     const focusOrigin = this.semanticFocusOrigin;
     this.semanticFocusOrigin = undefined;
-    if (focusOrigin) {
-      const internalActive = shadowFocusTarget(this);
-      const documentActive = activeElementIn(this.ownerDocument);
-      if (
-        (internalActive === null || internalActive === focusOrigin) &&
-        (documentActive === null ||
-          documentActive === this ||
-          documentActive === this.ownerDocument.body)
-      ) {
-        this.baseElement?.focus();
-      }
+    if (focusOrigin && mayRestoreHostFocus(this, focusOrigin)) {
+      this.baseElement?.focus();
     }
   }
 

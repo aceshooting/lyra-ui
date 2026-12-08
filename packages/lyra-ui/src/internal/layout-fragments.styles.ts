@@ -65,3 +65,28 @@ export const wrapGuard = css`
   max-inline-size: 100%;
   overflow-wrap: break-word;
 `;
+
+/** Re-scopes quiet text on tinted or filled surfaces so muted labels retain AA contrast. */
+export const tintedQuietText = css`
+  --lr-color-text-quiet: color-mix(in srgb, var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet)), var(--lr-color-text) 40%);
+`;
+
+/** Compact truncation/limit note shown beneath bounded panels and collections. */
+export const limitNote = css`
+  margin: var(--lr-space-s);
+  color: var(--lr-color-text-quiet);
+  font-size: var(--lr-font-size-xs);
+`;
+
+/** Strips card border, radius and surface fill for `frame="plain"` containers. */
+export const plainFrameSurface = css`
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+`;
+
+/** Strips card padding, border, radius and surface fill for `frame="plain"` containers. */
+export const plainFrameBase = css`
+  padding: 0;
+  ${plainFrameSurface}
+`;

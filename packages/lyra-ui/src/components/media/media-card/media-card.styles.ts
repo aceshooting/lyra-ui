@@ -1,3 +1,4 @@
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
@@ -105,10 +106,7 @@ export const styles = css`
      :host([frame='plain']) [part='base'] reset. Image/video kinds already render [part='base'] with
      zero padding, so only the file-chip fallback's span/a[part='base'] visibly changes. */
   :host([frame="plain"]) [part="base"] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
 
   /* -- image / video media ------------------------------------------- */

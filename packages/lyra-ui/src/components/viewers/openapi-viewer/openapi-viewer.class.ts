@@ -7,7 +7,7 @@ import { discardBody, ViewerSourceController } from '../../../internal/viewer-so
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { exampleCode, fields, readReference, resolveReference, stringField, type Fields } from './openapi-reference.js';
 import { renderViewerLoading, viewerLoadingStyles } from '../viewer-loading.js';
-import { resolveIntlLocale } from '../../../internal/intl-cache.js';
+import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { styles } from './openapi-viewer.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -32,6 +32,7 @@ export type OpenapiOperationFetcher = (request: OpenapiOperationRequest) => Resp
  * OpenAPI 3 JSON reference with searchable operations grouped by their first tag.
  * @customElement lr-openapi-viewer
  * @csspart base - Reference browser.
+ * @csspart error - Localized load error message.
  * @csspart spinner - Loading state.
  * @csspart operation - Selected operation details.
  * @status experimental
@@ -159,8 +160,12 @@ export class LyraOpenapiViewer extends LyraElement {
     const outcome = this.outcome;
     if (outcome?.pending) this.announcements.transition('execution', 'loading', this.localize('loading'));
     else if (outcome?.failed) this.announcements.transition('execution', 'error', this.localize('statusError'));
-    else if (outcome?.status !== undefined) this.announcements.transition('execution', 'complete', 'HTTP ' + outcome.status, 'polite');
+    else if (outcome?.status !== undefined) this.announcements.transition('execution', 'complete', `HTTP ${this.formatHttpStatus(outcome.status)}`, 'polite');
     else this.announcements.transition('execution', 'idle');
+  }
+
+  private formatHttpStatus(code: number): string {
+    return getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(code);
   }
 
   private message(): string {
@@ -241,7 +246,7 @@ export class LyraOpenapiViewer extends LyraElement {
       <button type="submit" ?disabled=${!!this.outcome?.pending}>${this.localize('openapiViewerTryIt')}</button>
       ${this.outcome?.pending ? html`<button type="button" @click=${() => this.cancelExecution()}>${this.localize('cancel')}</button>` : nothing}
       ${this.outcome?.pending ? this.localize('loading') : this.outcome?.failed ? this.localize('statusError') : nothing}
-      ${this.outcome?.status !== undefined ? html`<code>HTTP ${this.outcome.status}</code>
+      ${this.outcome?.status !== undefined ? html`<code>HTTP ${this.formatHttpStatus(this.outcome.status)}</code>
         <lr-code-block-core .code=${this.outcome.text}></lr-code-block-core>` : nothing}
     </form>`;
   }
@@ -287,7 +292,11 @@ export class LyraOpenapiViewer extends LyraElement {
 
   protected override render() {
     if (!this.reference?.operations.length) return html`<div part="base" aria-busy=${String(this.status === 'loading')}>
-      ${this.status === 'loading' ? renderViewerLoading(this.message()) : this.message()}</div>`;
+      ${this.status === 'loading'
+        ? renderViewerLoading(this.message())
+        : this.status === 'error'
+          ? html`<p part="error">${this.message()}</p>`
+          : this.message()}</div>`;
     const locale = resolveIntlLocale(this.effectiveLocale);
     const query = this.filter.trim().toLocaleLowerCase(locale);
     const groups = new Map<string, typeof this.reference.operations>();

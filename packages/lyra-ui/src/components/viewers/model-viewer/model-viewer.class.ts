@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { html, nothing, type PropertyValues } from 'lit';
@@ -266,7 +267,7 @@ export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.repairFocus = changed.has('status') && Boolean(this.shadowRoot?.activeElement);
+    this.repairFocus = changed.has('status') && Boolean(shadowFocusTarget(this));
   }
 
   protected override updated(changed: PropertyValues): void {

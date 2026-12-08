@@ -1,27 +1,10 @@
 import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { chartLegendPositionStyles } from './chart-surface.styles.js';
+import { chartBaseGrid, chartLegendPositionStyles, chartNoticeText } from './chart-surface.styles.js';
 
 export const styles = css`
   [part='base'] {
-    position: relative;
-    inline-size: 100%;
-    min-inline-size: 0;
-    /* :host's block-size stays auto (a chart shrink-wraps to its content by default), but a
-       CSS-Grid/flex-stretched host (default align-items: stretch) grows taller than that content --
-       without this, [part='base'] keeps shrink-wrapping instead of filling the stretched host,
-       leaving dead space below the chart. Same fix as lr-card/lr-stat/lr-word-cloud/
-       lr-context-meter's own [part='base']. */
-    block-size: 100%;
-    box-sizing: border-box;
-    display: grid;
-    grid-template-areas:
-      'plot'
-      'legend'
-      'warning'
-      'table-toggle'
-      'table';
-    grid-template-columns: minmax(0, 1fr);
+    ${chartBaseGrid('warning')}
     /* The plot row (first unless the legend sits on top) takes what a maximized surface leaves. */
     grid-template-rows: var(--_lr-fill-track, auto);
     align-items: start;
@@ -38,11 +21,7 @@ export const styles = css`
   [part='feature-warning'],
   [part='data-truncation'],
   [part='limit'] {
-    margin: 0;
-    padding: var(--lr-space-xs);
-    color: var(--lr-color-warning);
-    font-size: var(--lr-font-size-sm);
-    overflow-wrap: anywhere;
+    ${chartNoticeText}
   }
 
   ${chartLegendPositionStyles('warning')}

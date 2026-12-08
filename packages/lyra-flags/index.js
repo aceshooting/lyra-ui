@@ -90,7 +90,17 @@ export async function flagUrls() {
  *   A `flagUrl`-shaped resolver, suitable for `<lr-flag>`'s `setFlagUrlResolver()`.
  */
 export function createFlagUrlResolver() {
-  const urlsPromise = flagUrls();
+  let pending;
+  const load = () => {
+    if (!pending) {
+      const attempt = flagUrls();
+      pending = attempt;
+      void attempt.catch(() => {
+        if (pending === attempt) pending = undefined;
+      });
+    }
+    return pending;
+  };
   return async function resolveFlagUrl(code, options) {
     if (options?.variant === 'detailed' && FLAG_LOADERS_DETAILED[code]) {
       return FLAG_LOADERS_DETAILED[code]();
@@ -98,7 +108,7 @@ export function createFlagUrlResolver() {
     if (options?.variant === 'compact' && FLAG_LOADERS_COMPACT[code]) {
       return FLAG_LOADERS_COMPACT[code]();
     }
-    return (await urlsPromise)[code];
+    return (await load())[code];
   };
 }
 

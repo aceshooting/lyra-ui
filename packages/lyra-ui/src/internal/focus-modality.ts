@@ -33,7 +33,7 @@
  * This is not an Escape route and dismisses nothing: the listeners are passive and never call
  * `preventDefault()`/`stopPropagation()`. They are permanent for the window's lifetime.
  */
-import { activeElementIn } from './active-element.js';
+import { activeElementIn, deepActiveElementIn } from './active-element.js';
 
 export type LyraInputModality = 'keyboard' | 'pointer' | 'unknown';
 
@@ -67,7 +67,7 @@ function onFocusChange(event: Event): void {
   const doc = (event.currentTarget as Window).document;
   queueMicrotask(() => {
     try {
-      if (FRAME_OWNER.test(doc.activeElement?.localName ?? '')) modalities.delete(doc);
+      if (FRAME_OWNER.test(deepActiveElementIn(doc)?.localName ?? '')) modalities.delete(doc);
     } catch {
       /* nothing to judge */
     }

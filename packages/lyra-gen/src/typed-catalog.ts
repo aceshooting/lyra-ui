@@ -1,4 +1,4 @@
-import { createCatalog } from './catalog.js';
+import { createCatalog } from './catalog-core.js';
 import { validateSchema } from './schema.js';
 import type { JsonPrimitive, JsonValue, LyraGenActionBinding, LyraGenActionDefinition, LyraGenCatalog, LyraGenResult, LyraGenSchema } from './types.js';
 

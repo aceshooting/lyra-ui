@@ -4,13 +4,13 @@ import { mediumContainerQuery } from '../../../internal/container-breakpoints.st
 import { blockHost, inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  [part='input-limit'], [part='slices-limit'] {
+  [part='input-limit'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);
     overflow-wrap: anywhere;
+    flex-basis: 100%;
   }
-  [part='input-limit'] { flex-basis: 100%; }
 
   :host {
     display: block;

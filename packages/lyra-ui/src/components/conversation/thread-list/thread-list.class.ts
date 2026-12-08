@@ -1360,8 +1360,13 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         for (let attempt = 0; attempt < 2; attempt += 1) {
           await new Promise<void>((resolve) => {
             const view = ownerDocument.defaultView;
-            if (view) view.requestAnimationFrame(() => resolve());
-            else requestAnimationFrame(() => resolve());
+            if (view && !ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
+              view.requestAnimationFrame(() => resolve());
+            } else if (view) {
+              view.setTimeout(() => resolve(), 0);
+            } else {
+              setTimeout(() => resolve(), 0);
+            }
           });
           if (
             focusGeneration !== this.focusTaskGeneration ||
@@ -1477,11 +1482,17 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     });
   }
 
-  private renderRowActions(thread: LyraChatThread): TemplateResult {
+  private renderRowActions(thread: LyraChatThread): TemplateResult | typeof nothing {
     const source = sourceThread(thread);
+    const hasPin = this.rowActions.includes('pin');
+    const hasArchive = this.rowActions.includes('archive');
+    const hasDelete = this.rowActions.includes('delete');
+    const customActions = this.renderActions ? this.renderActions(source) : nothing;
+    const hasCustom = hasRenderedContent(customActions);
+    if (!hasPin && !hasArchive && !hasDelete && !hasCustom) return nothing;
     return html`
       <span slot="actions" part="row-actions">
-        ${this.rowActions.includes('pin')
+        ${hasPin
           ? html`<button
               type="button"
               part="row-action"
@@ -1495,7 +1506,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               ${pinIcon()}
             </button>`
           : nothing}
-        ${this.rowActions.includes('archive')
+        ${hasArchive
           ? html`<button
               type="button"
               part="row-action"
@@ -1509,7 +1520,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               ${archiveIcon()}
             </button>`
           : nothing}
-        ${this.rowActions.includes('delete')
+        ${hasDelete
           ? html`<button
               type="button"
               part="row-action"
@@ -1520,7 +1531,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               ${trashIcon()}
             </button>`
           : nothing}
-        ${this.renderActions ? this.renderActions(source) : nothing}
+        ${hasCustom ? customActions : nothing}
       </span>
     `;
   }
@@ -1583,7 +1594,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
                 <span part="group-label">${item.label}</span>
               </button>
             `}
-        ${!options.sticky && item.adornment
+        ${!options.sticky && hasRenderedContent(item.adornment)
           ? html`<span part="group-adornment">${item.adornment}</span>`
           : nothing}
       </div>
@@ -1639,6 +1650,20 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       : nothing;
   }
 
+  private renderRowExcerpt(thread: LyraChatThread): TemplateResult | typeof nothing {
+    const content = this.renderExcerpt?.(thread);
+    return hasRenderedContent(content)
+      ? html`<span slot="excerpt" part="row-excerpt" data-lr-virtual-list-mark>${content}</span>`
+      : nothing;
+  }
+
+  private renderRowBodyContent(thread: LyraChatThread): TemplateResult | typeof nothing {
+    const content = this.renderRowContent?.(thread);
+    return hasRenderedContent(content)
+      ? html`<span slot="content" part="row-content">${content}</span>`
+      : nothing;
+  }
+
   private renderRow = (item: unknown): unknown => {
     const thread = item as LyraChatThread;
     const source = sourceThread(thread);
@@ -1673,16 +1698,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         }}
       >
         ${this.renderRowStart(source)}
-        ${this.renderExcerpt
-          ? html`<span slot="excerpt" part="row-excerpt" data-lr-virtual-list-mark
-              >${this.renderExcerpt(source)}</span
-            >`
-          : nothing}
-        ${this.renderRowContent
-          ? html`<span slot="content" part="row-content"
-              >${this.renderRowContent(source)}</span
-            >`
-          : nothing}
+        ${this.renderRowExcerpt(source)}
+        ${this.renderRowBodyContent(source)}
         ${!thread.pinned
           ? nothing
           : this.withoutPinIcon
@@ -1917,7 +1934,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
               .renderItem=${guard([
                 this.activeConversationId, this.size, this.withoutRename, this.withoutPinIcon, this.withoutGroupIcon, this.rowActions, this.rowsDraggable,
                 this.renderStart, this.renderRowContent, this.renderExcerpt, this.renderMeta,
-                this.renderActions, this.wrapRow, this.strings, this.effectiveLocale, this.effectiveDirection,
+                this.renderActions, this.wrapRow, this.strings, this.effectiveLocale,
               ], () => (item: unknown) => this.renderItem(item))}
               .keyFunction=${source ? undefined : this.itemKey}
               .activeItemId=${this.activeConversationId

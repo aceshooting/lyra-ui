@@ -1,3 +1,4 @@
+import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { srOnly } from '../../../internal/a11y.js';
@@ -51,10 +52,8 @@ export const styles = [
        are layout, not outer chrome, so they stay -- as agent-run's plain rule leaves its own
        Cancel/Retry button chrome alone. */
     :host([frame="plain"]) [part="base"] {
-      border: 0;
-      border-radius: 0;
-      background: transparent;
-    }
+    ${plainFrameSurface}
+  }
     [part="header"] {
       display: flex;
       align-items: center;

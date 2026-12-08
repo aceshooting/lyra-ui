@@ -1,3 +1,7 @@
+export type {} from '../../media/file-icon/file-icon.class.js';
+export type {} from '../../forms/input/input.class.js';
+export type {} from '../../forms/checkbox/checkbox.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -13,10 +17,6 @@ import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { isRtl } from '../../../internal/rtl.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
-import '../../media/file-icon/file-icon.class.js';
-import '../../forms/input/input.class.js';
-import '../../forms/checkbox/checkbox.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './source-picker.styles.js';
 import {
   writeOptionalSize,
@@ -33,7 +33,7 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_selectAllSources, LYRA_DEFAULT_sourcePickerLimit, LYRA_DEFAULT_sourcePickerMatches, LYRA_DEFAULT_sourcePickerSelection } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_fieldRequired, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_search, LYRA_DEFAULT_sourceListDefaultLabel, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export interface LyraSourceEntry {
@@ -145,7 +145,6 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    fieldRequired: LYRA_DEFAULT_fieldRequired,
     noData: LYRA_DEFAULT_noData,
     noMatches: LYRA_DEFAULT_noMatches,
     search: LYRA_DEFAULT_search,

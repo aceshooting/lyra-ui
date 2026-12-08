@@ -1,3 +1,8 @@
+export type {} from '../../agent-tools/result-card/result-field.class.js';
+export type {} from '../../overlays/badge/badge.class.js';
+export type {} from '../../overlays/chip/chip.class.js';
+export type {} from '../../forms/button/button.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { resolveTitleHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -12,11 +17,6 @@ import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { styles } from './entity-card.styles.js';
-import '../../agent-tools/result-card/result-field.class.js';
-import '../../overlays/badge/badge.class.js';
-import '../../overlays/chip/chip.class.js';
-import '../../forms/button/button.class.js';
-import '../../overlays/empty/empty.class.js';
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

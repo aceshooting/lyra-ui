@@ -1200,3 +1200,14 @@ it('preserves application focus transferred by a message reorder listener', asyn
   expect(el.messages.map(message => message.id)).to.deep.equal(['user', 'system', 'assistant']);
   expect(document.activeElement === next).to.equal(true);
 });
+
+it('repairs focus inside the studio when the focused run action becomes disabled', async () => {
+  const el = await fixture<LyraPromptStudio>(html`<lr-prompt-studio .messages=${reorderMessages}></lr-prompt-studio>`);
+  const run = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="run"]')!;
+  await focusByKeyboard(run);
+  el.running = true;
+  await el.updateComplete;
+  const active = el.shadowRoot!.activeElement as HTMLElement | null;
+  expect(active !== null).to.equal(true);
+  expect(active === run).to.equal(false);
+});

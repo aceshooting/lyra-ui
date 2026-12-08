@@ -1,5 +1,7 @@
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property } from 'lit/decorators.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { DATE_INPUT_DRAFT, readDateTime } from '../../../internal/date-time-value.js';
 import { FormAssociated, isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -224,7 +226,15 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     }
   }
 
-  override focus(options?: FocusOptions): void { this.dateField?.focus(options); }
+  protected override interactionChanged(): void {
+    this.requestUpdate();
+  }
+
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    if (isLiveDisabled(this)) return;
+    this.dateField?.focus(options);
+  }
   override blur(): void { this.dateField?.blur(); this.timeField?.blur(); }
   override click(): void { if (!isLiveDisabled(this)) this.dateField?.click(); }
 
@@ -232,23 +242,28 @@ export class LyraDateTimeInput extends FormAssociated(LyraDateTimeInputBase) {
     const parts = readDateTime(this.displaySource, this.timeZone);
     const minDate = readDateTime(this.min, this.timeZone)?.date ?? '';
     const maxDate = readDateTime(this.max, this.timeZone)?.date ?? '';
+    const barred = isBarredFromValidation(this, this.internals);
+    const surfacedError = !barred && (this.edited || this.hasInteracted) ? this.validationMessage : '';
     const support = { presence: this.slots, idPrefix: 'date-time', hint: this.hint,
-      errorText: this.errorText || (this.edited ? this.validationMessage : ''), helpTextSlot: false };
+      errorText: this.errorText || surfacedError, helpTextSlot: false };
     const state = formControlSupportingState(support);
     const hasLabel = Boolean(this.label || this.slots.has('label'));
-    return html`<div role="group" part="form-control" aria-labelledby=${this.accessibleLabel == null && hasLabel ? 'date-time-label' : nothing}
-      aria-label=${this.accessibleLabel ?? nothing}
+    const hostLabel = hostAriaLabel(this);
+    const dateTag = unsafeStatic(tag('date-input'));
+    const timeTag = unsafeStatic(tag('time-input'));
+    return staticHtml`<div role="group" part="form-control" aria-labelledby=${hostLabel === null && hasLabel ? 'date-time-label' : nothing}
+      aria-label=${hostLabel ?? nothing}
       aria-describedby=${state.describedBy ?? nothing} aria-invalid=${state.hasError ? 'true' : 'false'}>
       <div id="date-time-label" part="form-control-label" ?hidden=${!hasLabel}><span part="label">${this.label}<slot name="label"></slot></span></div>
       <div part="base" @input=${this.stopChildEvent} @change=${this.stopChildEvent}
         @lr-input=${this.handleEdit} @lr-change=${this.handleEdit}>
-        <lr-date-input part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
+        <${dateTag} part="date" .value=${parts?.date ?? ''} .timeZone=${this.timeZone}
           .min=${minDate} .max=${maxDate}
           .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('date')}
-          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></lr-date-input>
-        <lr-time-input part="time" .value=${parts?.time ?? ''} .step=${this.step}
+          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${dateTag}>
+        <${timeTag} part="time" .value=${parts?.time ?? ''} .step=${this.step}
           .locale=${this.effectiveLocale} .strings=${this.strings} aria-label=${this.localize('timeInputLabel')}
-          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></lr-time-input>
+          ?disabled=${this.effectiveDisabled} ?readonly=${this.readonly}></${timeTag}>
       </div>${renderFormControlHintError({ ...support, ...state })}
     </div>`;
   }

@@ -156,17 +156,60 @@ export class TableViewerController<M extends { row: number; col: number }> {
   private readonly renderers = new Map<unknown, { inputs: readonly unknown[]; render: (row: unknown, index: number) => TemplateResult }>();
   private resize?: ResizeObserver;
   private pageView?: Window;
+  private pageScrollFrame?: number;
   private geometryWidth?: number;
+  private rowHeightPx?: number;
+  private pageRtl?: boolean;
   private geometryAllocation?: number;
   private pageOffset = 0;
   private forcedPageOffset?: number;
+  private readonly flushPageScroll = (): void => {
+    this.pageScrollFrame = undefined;
+    if (!this.hooks.pageScroll?.()) return;
+    const view = this.pageView ?? this.host.ownerDocument.defaultView;
+    if (!view) return;
+    const rect = this.host.getBoundingClientRect();
+    const rtl = this.pageRtl ?? (view.getComputedStyle(this.host).direction === 'rtl');
+    this.pageRtl = rtl;
+    const leading = rtl ? view.innerWidth - rect.right : rect.left;
+    const allocation = Math.max(0, view.innerWidth - Math.max(0, leading));
+    const offset = Math.max(0, -leading);
+    const allocationChanged = this.geometryAllocation !== allocation;
+    this.geometryAllocation = allocation;
+    this.pageOffset = offset;
+    this.forcedPageOffset = undefined;
+    if (this.windows.size === 0) return;
+    const width = this.geometryWidth;
+    if (width === undefined) {
+      this.hooks.repaint();
+      return;
+    }
+    let windowChanged = false;
+    for (const current of this.windows.values()) {
+      const start = Math.min(Math.max(0, current.count - 1), Math.max(0, Math.floor(offset / width) - 2));
+      const end = Math.min(current.count, Math.max(start + 1, Math.ceil((offset + allocation) / width) + 4));
+      if (start !== current.start || end !== current.end) {
+        windowChanged = true;
+        break;
+      }
+    }
+    if (windowChanged || (allocationChanged && this.windows.size > 0 && offset !== 0)) {
+      this.hooks.repaint();
+    }
+  };
   private readonly onPageScroll = (): void => {
     if (!this.hooks.pageScroll?.()) return;
-    const rect = this.host.getBoundingClientRect();
-    const rtl = this.host.ownerDocument.defaultView?.getComputedStyle(this.host).direction === 'rtl';
-    const offset = Math.max(0, rtl ? rect.right - (this.pageView?.innerWidth ?? 0) : -rect.left);
-    this.pageOffset = offset;
-    this.geometryWidth = undefined;
+    const view = this.pageView;
+    if (!view || this.host.ownerDocument.hidden || typeof view.requestAnimationFrame !== 'function') {
+      this.flushPageScroll();
+      return;
+    }
+    if (this.pageScrollFrame !== undefined) return;
+    this.pageScrollFrame = view.requestAnimationFrame(this.flushPageScroll);
+  };
+  private readonly onPageResize = (): void => {
+    if (!this.hooks.pageScroll?.()) return;
+    this.invalidateGeometry();
     this.forcedPageOffset = undefined;
     this.hooks.repaint();
   };
@@ -189,22 +232,46 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
 
   scrollWindow(mode: TableViewerScrollMode): Window | undefined {
-    return mode === 'page' ? this.pageView : undefined;
+    return mode === 'page' ? (this.pageView ?? this.host.ownerDocument.defaultView ?? undefined) : undefined;
+  }
+
+  invalidateGeometry(): void {
+    this.geometryWidth = undefined;
+    this.rowHeightPx = undefined;
+    this.pageRtl = undefined;
+  }
+
+  private syncPageListeners(): void {
+    const active = Boolean(this.hooks.pageScroll?.()) && this.host.isConnected;
+    const view = active ? (this.host.ownerDocument?.defaultView ?? undefined) : undefined;
+    if (this.pageView === view) return;
+    this.detachPageListeners();
+    if (!view) return;
+    this.pageView = view;
+    view.addEventListener('scroll', this.onPageScroll, { passive: true });
+    view.addEventListener('resize', this.onPageResize, { passive: true });
+  }
+
+  private detachPageListeners(): void {
+    if (this.pageScrollFrame !== undefined && this.pageView) {
+      this.pageView.cancelAnimationFrame(this.pageScrollFrame);
+      this.pageScrollFrame = undefined;
+    }
+    this.pageView?.removeEventListener('scroll', this.onPageScroll);
+    this.pageView?.removeEventListener('resize', this.onPageResize);
+    this.pageView = undefined;
   }
 
   /** After `super.connectedCallback()`. */
   connected(): void {
     this.announcements.connect();
+    this.invalidateGeometry();
     const Resize = this.host.ownerDocument.defaultView?.ResizeObserver;
     if (Resize && !this.resize) {
-      this.resize = new Resize(() => { this.geometryWidth = undefined; this.hooks.repaint(); });
+      this.resize = new Resize(() => { this.invalidateGeometry(); this.hooks.repaint(); });
       this.resize.observe(this.host);
     }
-    if (this.hooks.pageScroll && !this.pageView) {
-      this.pageView = this.host.ownerDocument.defaultView ?? undefined;
-      this.pageView?.addEventListener('scroll', this.onPageScroll, { passive: true });
-      this.pageView?.addEventListener('resize', this.onPageScroll, { passive: true });
-    }
+    this.syncPageListeners();
     if (this.detached.cancel()) return;
     if (this.host.hasUpdated) {
       this.hooks.schedule(() => { void this.hooks.load(); });
@@ -216,9 +283,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
     this.announcements.disconnect();
     this.resize?.disconnect();
     this.resize = undefined;
-    this.pageView?.removeEventListener('scroll', this.onPageScroll);
-    this.pageView?.removeEventListener('resize', this.onPageScroll);
-    this.pageView = undefined;
+    this.detachPageListeners();
   }
 
   /** After `super.disconnectedCallback()`. */
@@ -237,11 +302,15 @@ export class TableViewerController<M extends { row: number; col: number }> {
 
   /** After `super.willUpdate()`; `sheets` keeps sheet-qualified highlights for a multi-sheet viewer. */
   willUpdate(changed: PropertyValues, highlights: readonly LyraHighlight[], activeHighlightId: string | null, sheets: boolean): void {
-    this.geometryWidth = undefined;
+    if (changed.has('scrollMode')) {
+      this.invalidateGeometry();
+      this.syncPageListeners();
+    }
     if (changed.has('scrollMode') || changed.has('fetchState')) this.forcedPageOffset = undefined;
     if (changed.has('activeSheetIndex')) this.windows.clear();
-    if (changed.has('fetchState')) { this.scroll.cancel(); this.renderers.clear(); this.windows.clear(); this.rowHighlights.clear(); }
+    if (changed.has('fetchState')) { this.invalidateGeometry(); this.scroll.cancel(); this.renderers.clear(); this.windows.clear(); this.rowHighlights.clear(); }
     if (changed.has('src') || changed.has('rows') || changed.has('table') || changed.has('workbook')) {
+      this.invalidateGeometry();
       this.searchCorpus = undefined;
       this.renderers.clear();
       this.windows.clear();
@@ -337,21 +406,36 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
 
 
+  private ensureGeometry(): void {
+    if (this.geometryWidth !== undefined && this.rowHeightPx !== undefined) return;
+    const view = this.host.ownerDocument.defaultView;
+    const style = view?.getComputedStyle(this.host);
+    const widthToken = style?.getPropertyValue('--lr-size-8rem').trim() || '8rem';
+    const heightToken = style?.getPropertyValue('--lr-size-3rem').trim() || '3rem';
+    this.geometryWidth = Math.max(1, resolveCssTokenLength(widthToken, { host: this.host }) ?? 1);
+    this.rowHeightPx = Math.max(1, resolveCssTokenLength(heightToken, { host: this.host }) ?? 48);
+    if (this.hooks.pageScroll?.() && view) {
+      const rect = this.host.getBoundingClientRect();
+      const rtl = style?.direction === 'rtl';
+      this.pageRtl = rtl;
+      const leading = rtl ? view.innerWidth - rect.right : rect.left;
+      this.geometryAllocation = Math.max(0, view.innerWidth - Math.max(0, leading));
+      this.pageOffset = Math.max(0, -leading);
+    } else {
+      this.pageRtl = style ? style.direction === 'rtl' : undefined;
+      this.geometryAllocation = this.host.clientWidth;
+    }
+  }
+
+  rowHeight(): number {
+    this.ensureGeometry();
+    return this.rowHeightPx ?? 48;
+  }
+
   /** Shared geometry bounds both header and body work to the visible inline range. */
   columnWindow(key: unknown, count: number, limit = count): { columns: number[]; style: StyleInfo } {
-    if (this.geometryWidth === undefined) {
-      const view = this.host.ownerDocument.defaultView;
-      const token = view?.getComputedStyle(this.host).getPropertyValue('--lr-size-8rem').trim() || '8rem';
-      this.geometryWidth = Math.max(1, resolveCssTokenLength(token, { host: this.host }) ?? 1);
-      if (this.hooks.pageScroll?.() && view) {
-        const rect = this.host.getBoundingClientRect();
-        const rtl = view.getComputedStyle(this.host).direction === 'rtl';
-        const leading = rtl ? view.innerWidth - rect.right : rect.left;
-        this.geometryAllocation = Math.max(0, view.innerWidth - Math.max(0, leading));
-        this.pageOffset = Math.max(0, -leading);
-      } else this.geometryAllocation = this.host.clientWidth;
-    }
-    const width = this.geometryWidth;
+    this.ensureGeometry();
+    const width = this.geometryWidth!;
     const allocation = this.geometryAllocation ?? 0;
     let window = this.windows.get(key);
     const offset = this.hooks.pageScroll?.() ? this.forcedPageOffset ?? this.pageOffset : window?.offset ?? 0;
@@ -511,7 +595,7 @@ interface TabularSourceHooks {
   pageScroll?(): boolean;
   scrollContainer?(): HTMLElement | null;
 }
-type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell'>;
+type SourceTableChrome = Pick<TableViewerController<{ row: number; col: number }>, 'columnWindow' | 'scrollColumns' | 'showColumn' | 'highlightsForRow' | 'renderCell' | 'rowRenderer' | 'revealCell' | 'invalidateGeometry' | 'rowHeight'>;
 
 /** Bounded rectangular access for the three scalar table viewers; logical rows remain indexed. */
 export class TableViewerSourceController implements ReactiveController {
@@ -617,7 +701,7 @@ export class TableViewerSourceController implements ReactiveController {
         if (this.theme) { this.theme.hostDisconnected(); this.host.removeController(this.theme); this.theme = undefined; }
         this.sheets = []; this.sheet = undefined; return;
       }
-      this.theme ??= new ThemeWatcher(this.host, () => this.notify());
+      this.theme ??= new ThemeWatcher(this.host, () => { this.chrome.invalidateGeometry(); this.notify(); });
       let sheets: SourceSheet[];
       if (this.hooks.workbook) {
         const raw = (source as LyraWorkbookSource).sheets;
@@ -813,7 +897,7 @@ export class TableViewerSourceController implements ReactiveController {
       if (!current()) return html``;
       if (this.failure) return html`<div part="error">${this.hooks.localize('documentPreviewFailedToLoad')}</div>`;
       const view = this.host.ownerDocument.defaultView;
-      const height = Math.max(1, resolveCssTokenLength(view?.getComputedStyle(this.host).getPropertyValue('--lr-size-3rem').trim() || '3rem', { host: this.host }) ?? 48);
+      const height = this.chrome.rowHeight();
       const header = this.hooks.header();
       const search = this.hooks.workbook ? (this.bound as LyraWorkbookSource).search : this.sheet.data.search;
       const content = html`

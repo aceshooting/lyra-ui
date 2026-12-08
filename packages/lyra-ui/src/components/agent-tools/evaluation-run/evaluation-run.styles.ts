@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { noticeText, wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { noticeText, wrapGuard, limitNote } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -84,9 +84,7 @@ export const styles = css`
   }
 
   [part='limit'] {
-    margin: var(--lr-space-s);
-    color: var(--lr-color-text-quiet);
-    font-size: var(--lr-font-size-xs);
+    ${limitNote}
   }
   [part='load-error'] {
     ${noticeText}

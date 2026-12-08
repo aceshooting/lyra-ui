@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { normalizeLabel } from './accessible-name.js';
+import { isHtmlElement } from './dom-guards.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
 
@@ -183,9 +184,9 @@ function scrollParent(el: Element): HTMLElement | null {
     if (node === el.ownerDocument.documentElement || node === el.ownerDocument.body) return null;
     const style = view?.getComputedStyle(node);
     const scrolls = (value?: string): boolean => value === 'auto' || value === 'scroll';
-    if (node instanceof HTMLElement && style &&
-        ((scrolls(style.overflowY) && node.scrollHeight > node.clientHeight) ||
-         (scrolls(style.overflowX) && node.scrollWidth > node.clientWidth))) return node;
+    if (isHtmlElement(node) && style &&
+        ((scrolls(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX) ||
+         (scrolls(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX))) return node;
     node = node.parentElement ?? (node.getRootNode() as ShadowRoot).host ?? null;
   }
   return null;

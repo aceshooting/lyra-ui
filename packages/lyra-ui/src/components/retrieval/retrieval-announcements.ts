@@ -35,10 +35,12 @@ export async function announceAfterFirstPaint(
   await host.updateComplete;
   if (!isCurrent()) return;
   const view = host.ownerDocument.defaultView;
-  if (typeof view?.requestAnimationFrame === 'function') {
+  if (view && !host.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
     await new Promise<void>((resolve) =>
       view.requestAnimationFrame(() => resolve())
     );
+  } else if (view) {
+    await new Promise<void>((resolve) => view.setTimeout(() => resolve(), 0));
   }
   await host.updateComplete;
   if (!isCurrent() || !host.isConnected) return;

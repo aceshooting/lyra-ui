@@ -465,23 +465,29 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     void otherPreview?.scrollToAnchor(highlightId);
   }
 
+  private anchorGeneration = 0;
+
   /** Scrolls the diff view, or both side-by-side panes, to `target` (also when it is the current
    *  `anchor`). Resolves whether any of them found it. */
   async scrollToAnchor(target: LyraAnchor | string): Promise<boolean> {
+    const generation = ++this.anchorGeneration;
     await this.updateComplete;
+    if (!this.isConnected || generation !== this.anchorGeneration) return false;
     if (this.diffEl) return this.diffEl.scrollToAnchor(target);
-    return this.jumpPanes(target);
+    return this.jumpPanes(target, generation);
   }
 
   /** Jumps both side-by-side panes and reports one `lr-anchor-result` for the pair. */
-  private async jumpPanes(target: LyraAnchor | string): Promise<boolean> {
+  private async jumpPanes(target: LyraAnchor | string, generation = ++this.anchorGeneration): Promise<boolean> {
     await this.childRegistration;
+    if (!this.isConnected || generation !== this.anchorGeneration) return false;
     const results = await Promise.all([
       this.previewOldEl?.scrollToAnchor(target),
       this.previewNewEl?.scrollToAnchor(target),
     ]);
+    if (!this.isConnected || generation !== this.anchorGeneration) return false;
     const found = results.includes(true);
-    if (this.isConnected) this.emit('lr-anchor-result', { found });
+    this.emit('lr-anchor-result', { found });
     return found;
   }
 

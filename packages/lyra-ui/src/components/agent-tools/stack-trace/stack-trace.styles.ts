@@ -1,3 +1,4 @@
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRingInset, focusRingInsetOffset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -51,10 +52,7 @@ export const styles = css`
      box decoration goes -- the max-block-size cap, overflow, and the copy button's and frames'
      hover/focus affordances never depended on this border. */
   :host([frame="plain"]) [part="base"] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part="message"] {
     font-weight: var(--lr-font-weight-bold);

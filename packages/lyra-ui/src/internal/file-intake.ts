@@ -104,13 +104,14 @@ export function selectionMessage(
 ): string {
   const messages: string[] = [];
   const format = getNumberFormat(locale);
-  for (const [n, override, key] of [
-    [files.length, acceptedMessage, 'fileInputAccepted'],
-    [rejected.length, rejectedMessage, 'fileInputRejected'],
-  ] as const) {
-    if (!n) continue;
-    const count = format.format(n);
-    const text = outcomeText(override, () => localize(key, { count, pluralCount: n }), count);
+  if (files.length) {
+    const count = format.format(files.length);
+    const text = outcomeText(acceptedMessage, () => localize('fileInputAccepted', { count, pluralCount: files.length }), count);
+    if (text) messages.push(text);
+  }
+  if (rejected.length) {
+    const count = format.format(rejected.length);
+    const text = outcomeText(rejectedMessage, () => localize('fileInputRejected', { count, pluralCount: rejected.length }), count);
     if (text) messages.push(text);
   }
   return messages.join(' ');

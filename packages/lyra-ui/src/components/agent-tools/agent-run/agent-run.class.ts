@@ -22,7 +22,7 @@ import type { TaskItem, TaskStatus } from '../task-list/task-list.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './agent-run.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
-import { firstByIdentity } from '../../../internal/collection-identity.js';
+import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { agentStatusKind, agentStatusMessage } from '../agent-status-presentation.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
@@ -291,8 +291,12 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
    *  and duplicates normalize first-wins before summary visibility and rendering. */
   @property({ attribute: false }) metrics: readonly AgentRunMetric[] = [];
 
-  private get normalizedMetrics(): AgentRunMetric[] {
-    return firstByIdentity(Array.isArray(this.metrics) ? this.metrics : [], (metric) => metric.id);
+  private static readonly metricIdentity = (metric: AgentRunMetric): string => metric.id;
+
+  private get normalizedMetrics(): readonly AgentRunMetric[] {
+    return Array.isArray(this.metrics)
+      ? firstByIdentityMemo(this.metrics, LyraAgentRun.metricIdentity)
+      : [];
   }
 
   /** Suppresses the built-in Cancel button, which otherwise renders while the run's own status is
@@ -324,6 +328,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   @state() private hasHeaderSlot = false;
   @state() private hasSummarySlot = false;
   @state() private hasActionsSlot = false;
+  @state() private hasBodySlot = false;
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
@@ -340,6 +345,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
       this.hasHeaderSlot = hasSlotContent(this, 'header');
       this.hasSummarySlot = hasSlotContent(this, 'summary');
       this.hasActionsSlot = hasSlotContent(this, 'actions');
+      this.hasBodySlot = this.computeHasBodySlot();
     });
     if (changed.has('run')) {
       if (this.run?.id !== this.previousRunId) this.retryAttempt = 0;
@@ -360,6 +366,17 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
 
   private onActionsSlotChange = (): void => {
     this.hasActionsSlot = hasSlotContent(this, 'actions');
+  };
+
+  private computeHasBodySlot(): boolean {
+    return hasSlotContent(this, 'tasks') ||
+      hasSlotContent(this, 'tools') ||
+      hasSlotContent(this, 'reasoning') ||
+      hasSlotContent(this, 'output');
+  }
+
+  private onBodySlotChange = (): void => {
+    this.hasBodySlot = this.computeHasBodySlot();
   };
 
   protected override updated(changed: PropertyValues): void {
@@ -571,15 +588,15 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
               `
             : nothing}
         </div>
-        <div part="body">
-          <slot part="tasks" name="tasks"
+        <div part="body" ?hidden=${steps.length === 0 && !this.hasBodySlot}>
+          <slot part="tasks" name="tasks" @slotchange=${this.onBodySlotChange}
             >${steps.length > 0
               ? html`<lr-task-list .items=${this.taskItemsCache}></lr-task-list>`
               : nothing}</slot
           >
-          <slot part="tools" name="tools"></slot>
-          <slot part="reasoning" name="reasoning"></slot>
-          <slot part="output" name="output"></slot>
+          <slot part="tools" name="tools" @slotchange=${this.onBodySlotChange}></slot>
+          <slot part="reasoning" name="reasoning" @slotchange=${this.onBodySlotChange}></slot>
+          <slot part="output" name="output" @slotchange=${this.onBodySlotChange}></slot>
         </div>
         <lr-live-region></lr-live-region>
       </div>

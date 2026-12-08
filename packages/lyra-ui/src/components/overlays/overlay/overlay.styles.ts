@@ -6,20 +6,25 @@ import {
   overlaySurface,
   overlaySurfaceFill,
 } from '../../../internal/overlay-surface.styles.js';
+import { hoverBridgeGeometry } from '../../../internal/hover-bridge.styles.js';
 
-/* Popover and tooltip share the arrow rules verbatim; only the size custom property differs, so
-   each sheet declares its own copy against its own token name. */
-export const styles = css`
+const overlayHostTriggerStyles = css`
   :host { display: inline-block; }
   [part='trigger'] { display: inline-block; }
-  /* full-width-trigger: the host, the trigger wrapper and the slotted trigger all take the full
-     inline size of the host's container, for a trigger laid out as a block-level field. */
   :host([full-width-trigger]) { display: block; }
   :host([full-width-trigger]) [part='trigger'] { display: block; }
   :host([full-width-trigger]) slot[name='trigger']::slotted(*) {
     box-sizing: border-box;
     inline-size: 100%;
   }
+  :host(:state(external-trigger)) { display: contents; }
+  :host(:state(external-trigger)) [part='trigger'] { display: none; }
+`;
+
+/* Popover and tooltip share the arrow rules verbatim; only the size custom property differs, so
+   each sheet declares its own copy against its own token name. */
+export const styles = css`
+  ${overlayHostTriggerStyles}
   [part~='popup'] {
     /* Fixed from the start, not only once JS positions it on open, so the closed popup -- sized to
        its full slotted content -- never occupies a box in normal flow; otherwise it inflates its
@@ -62,24 +67,9 @@ export const styles = css`
        Its own elevation tier, so a theme can raise anchored popups without touching dialogs. */
     box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
   }
-  /* The hover bridge: a full-viewport box clipped to the quad spanning the trigger and the popup,
-     so a pointer crossing the offset gap never leaves both at once. positioner.ts writes the four
-     corners as viewport-pixel custom properties; every corner defaults to the same point, which
-     clips the element to nothing and leaves it inert until the first placement lands. Physical
-     coordinates and inset are deliberate -- both source rects are already viewport pixels and a
-     quad whose edges belong to two different boxes has no logical spelling. */
-  /* policy-allow(physical-css): the quad's coordinates come from getBoundingClientRect() in
-     viewport pixels, which no logical property can express. */
   [part~='hover-bridge'] {
-    position: fixed;
-    inset: 0;
+    ${hoverBridgeGeometry}
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover));
-    clip-path: polygon(
-      var(--lr-positioner-hover-bridge-top-left-x, 0) var(--lr-positioner-hover-bridge-top-left-y, 0),
-      var(--lr-positioner-hover-bridge-top-right-x, 0) var(--lr-positioner-hover-bridge-top-right-y, 0),
-      var(--lr-positioner-hover-bridge-bottom-right-x, 0) var(--lr-positioner-hover-bridge-bottom-right-y, 0),
-      var(--lr-positioner-hover-bridge-bottom-left-x, 0) var(--lr-positioner-hover-bridge-bottom-left-y, 0)
-    );
   }
   [part~='popup'] { --_lr-popup-exit-transform: translateY(var(--lr-size-neg-0-25rem)); }
   ${anchoredPopupSettle}
@@ -148,17 +138,7 @@ export const styles = css`
 `;
 
 export const tooltipStyles = css`
-  :host { display: inline-block; }
-  [part='trigger'] { display: inline-block; }
-  /* full-width-trigger: same block layout as the popover's, for a block trigger in a grid cell. */
-  :host([full-width-trigger]) { display: block; }
-  :host([full-width-trigger]) [part='trigger'] { display: block; }
-  :host([full-width-trigger]) slot[name='trigger']::slotted(*) {
-    box-sizing: border-box;
-    inline-size: 100%;
-  }
-  :host(:state(external-trigger)) { display: contents; }
-  :host(:state(external-trigger)) [part='trigger'] { display: none; }
+  ${overlayHostTriggerStyles}
   /* position: absolute from the start, matching the mapped non-hoisted default. Physical top/left
      here too, for the same RTL over-constraint reason as the popover above. */
   /* policy-allow(physical-css): same physical property positioner.ts's place() writes; see above. */
@@ -166,9 +146,9 @@ export const tooltipStyles = css`
      shift when an absolute popup's containing block is narrower than its clipping boundary. */
   [part~='popup'] { position: absolute; top: 0; left: 0; z-index: var(--lr-overlay-stack-index, var(--lr-layer-popover)); min-inline-size: 0; inline-size: max-content; max-inline-size: min(var(--max-width, var(--lr-tooltip-max-inline-size, var(--lr-size-20rem))), var(--lr-positioner-available-inline-size, 100vi)); max-block-size: var(--lr-positioner-available-block-size, 100vb); overflow-x: clip; overflow-y: auto; overflow-wrap: anywhere; padding: var(--lr-space-xs) var(--lr-space-s); border-radius: var(--lr-overlay-radius, var(--lr-radius-xs)); background: var(--lr-tooltip-bg, var(--lr-color-neutral)); color: var(--lr-tooltip-color, var(--lr-color-on-neutral)); font-size: var(--lr-font-size-sm); line-height: var(--lr-line-height-compact); box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m)); }
   [part~='popup'] { --_lr-popup-exit-transform: none; }
-  /* The bubble lays out its own prose: a trigger inside a nowrap context (a table header, a
-     toolbar) must not push the content onto one line past the maximum inline size. */
-  [part~='popup'] { white-space: normal; }
+  /* The bubble lays out its own prose: a trigger inside a nowrap/uppercase context (a table header,
+     a toolbar) must not push the content onto one line or distort typography. */
+  [part~='popup'] { white-space: normal; text-transform: none; letter-spacing: normal; }
   ${anchoredPopupSettle}
   /* Keep the arrow outside the scrolling content without allowing content past the panel. */
   [part~='popup']:where([data-has-arrow]) { overflow: visible; }

@@ -29,7 +29,7 @@ import { syncValidityStates } from '../../../internal/custom-states.js';
 import { TypeAheadBuffer } from '../../../internal/type-ahead-buffer.js';
 import { isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { getDisplayNames } from '../../../internal/intl-cache.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   activateNonmodalOverlay,
   type OverlayHandle,
@@ -1051,12 +1051,12 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     if (!this.searchable || !this.open || isLiveDisabled(this)) return;
     const generation = ++this.searchFocusGeneration;
     const ownerDocument = this.ownerDocument;
-    const outerFocus = activeElementIn(ownerDocument);
+    const deepFocus = activeFocusFromHost(this);
     const innerFocus = shadowFocusTarget(this);
     void this.updateComplete.then(() => {
       if (generation !== this.searchFocusGeneration || !this.isConnected || !this.open ||
           !this.searchable || isLiveDisabled(this) || this.ownerDocument !== ownerDocument ||
-          activeElementIn(ownerDocument) !== outerFocus || shadowFocusTarget(this) !== innerFocus) return;
+          activeFocusFromHost(this) !== deepFocus || shadowFocusTarget(this) !== innerFocus) return;
       this.searchElement?.focus();
     });
   }
@@ -1256,9 +1256,10 @@ export class LyraLocalePicker extends LyraFormControlElement<LyraLocalePickerEve
     if (changed.has('searchable') && this.searchable && shadowFocusTarget(this) === this.triggerElement) {
       this.queueSearchFocus();
     }
-    if (changed.has('touched') || changed.has('required') || changed.has('value')) {
-      this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
-    }
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
   }
 
   private commitDispatching = false;

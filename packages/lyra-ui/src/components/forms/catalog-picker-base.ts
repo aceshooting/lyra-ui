@@ -7,6 +7,7 @@ import { LyraElement } from '../../internal/lyra-element.js';
 import { FormAssociated, isBarredFromValidation, type FormSubmissionValue, isLiveDisabled } from '../../internal/form-associated.js';
 import { resolveValidityAnchor, SET_ANCHORED_VALIDITY, VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../internal/aria-controls.js';
+import { hostAriaLabel } from '../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../internal/announcer.js';
 import { collectionSupport } from '../../internal/collection-snapshot.js';
 import { autocorrectConverter, spellcheckConverter } from '../../internal/converters.js';
@@ -131,7 +132,11 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
    * @default true */
   @property({ converter: autocorrectConverter })
   override get autocorrect(): boolean { return this.autocorrectValue; }
-  override set autocorrect(next: boolean) { this.autocorrectValue = Boolean(next); this.requestUpdate(); }
+  override set autocorrect(next: boolean) {
+    const previous = this.autocorrectValue;
+    this.autocorrectValue = Boolean(next);
+    this.requestUpdate('autocorrect', previous);
+  }
 
   protected abstract get entries(): readonly SelectionCatalogEntry[];
   protected abstract get pickerLabel(): string;
@@ -431,14 +436,18 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       this.usingCombobox ? 'combobox:select-trigger,combobox-input:select-display-input' : 'trigger:select-trigger,display-input:select-display-input',
       'listbox:select-listbox,option:select-option,option-overflow:select-option-overflow,option-sub:select-option-sub,group-label:select-group-label,clear-button:select-clear-button,flag,hint,error',
     ].join(',');
+    const effectiveStrategy =
+      this.optionsMounted && this.ownerDocument
+        ? resolveEffectivePositioningStrategy(this, this.positioningStrategy, 'absolute')
+        : this.positioningStrategy;
     return html`<${controlTag}
       exportparts=${exportParts}
-      .positioningStrategy=${this.ownerDocument ? resolveEffectivePositioningStrategy(this, this.positioningStrategy, 'absolute') : this.positioningStrategy}
+      .positioningStrategy=${effectiveStrategy ?? noChange}
       .strings=${this.strings} .customError=${this.validity.valid ? null : this.validationMessage}
       .value=${this.usingCombobox ? this.value || null : this.value}
       .label=${this.label} .labelDisplay=${this.labelDisplay} .labelPlacement=${this.labelPlacement} .hint=${this.hint} .errorText=${this.errorText}
       .placeholder=${this.placeholder ?? this.localize('select')}
-      aria-label=${this.accessibleLabel ?? (hasLabel ? nothing : this.pickerLabel)}
+      aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
       .required=${this.required} .disabled=${this.effectiveDisabled} .size=${this.size}
       .clearable=${this.clearable} .topLayer=${this.topLayer}
       .maxRender=${Math.min(this.rows.length || 1, MAX_RENDERED_OPTION_ROWS)}

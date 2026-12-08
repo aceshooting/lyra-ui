@@ -925,8 +925,8 @@ export const styles = css`
     font-size: var(--lr-font-size-sm);
   }
   [part='layers-trigger'], .map-layers-picker > summary {
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: var(--lr-icon-button-size);
+    min-inline-size: var(--lr-map-control-size, var(--lr-icon-button-size));
+    min-block-size: var(--lr-map-control-size, var(--lr-icon-button-size));
     align-content: center;
     padding-inline: var(--lr-space-s);
     cursor: pointer;

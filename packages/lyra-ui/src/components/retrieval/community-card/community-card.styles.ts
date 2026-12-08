@@ -1,6 +1,6 @@
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { wrapGuard, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -36,10 +36,7 @@ export const styles = css`
   /* Strips the card chrome for a card nested inside an already-bordered/backgrounded container --
      the same escape hatch as sibling lr-entity-card's identical frame='plain' rule. */
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part='header'] {
     display: flex;

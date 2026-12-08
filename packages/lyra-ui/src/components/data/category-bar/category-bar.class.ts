@@ -4,7 +4,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
-import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterString, chartPaletteColor, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
@@ -38,11 +38,8 @@ export interface LyraCategoryBarMarker {
 function categoryColor(variant: unknown, index: number): string {
   return (LYRA_VARIANT_VALUES as readonly unknown[]).includes(variant)
     ? `var(--lr-color-${variant as LyraVariant}-fill-loud)`
-    : `var(--lr-color-chart-${(index % PALETTE_SIZE) + 1})`;
+    : chartPaletteColor(index);
 }
-
-/** Categorical chart colors available before the palette repeats. */
-const PALETTE_SIZE = 8;
 
 interface ResolvedRange {
   readonly index: number;
@@ -162,16 +159,8 @@ export class LyraCategoryBar extends LyraElement {
   }
 
   private formatValue(value: number, role: LyraCategoryBarValueRole): string {
-    const formatter = this.valueFormatter;
-    if (typeof formatter === 'function') {
-      try {
-        const formatted: unknown = formatter(value, role);
-        if (typeof formatted === 'string') return formatted;
-      } catch {
-        // A failing caller formatter falls back to the locale format for this value.
-      }
-    }
-    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
+    return callerFormatterString(this.valueFormatter, value, role) ??
+      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private rangeText(range: ResolvedRange): string {

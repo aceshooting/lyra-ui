@@ -270,6 +270,19 @@ function rememberSnapshot(
   budget.additions.push(source);
 }
 
+function rollbackSnapshotTransaction(
+  budget: CollectionSnapshotBudget,
+  remaining: number,
+  additions: number
+): void {
+  // A failed branch may return its retained-node allowance and provisional aliases, but source
+  // positions already inspected remain spent so many hostile rows cannot multiply total work.
+  budget.remaining = remaining;
+  for (let index = budget.additions.length - 1; index >= additions; index -= 1)
+    budget.seen.delete(budget.additions[index]!);
+  budget.additions.length = additions;
+}
+
 function snapshotTransaction<T>(
   budget: CollectionSnapshotBudget,
   create: () => T | CollectionSnapshotFailure
@@ -278,12 +291,7 @@ function snapshotTransaction<T>(
   const additions = budget.additions.length;
   const result = create();
   if (!isCollectionSnapshotFailure(result)) return result;
-  // A failed branch may return its retained-node allowance and provisional aliases, but source
-  // positions already inspected remain spent so many hostile rows cannot multiply total work.
-  budget.remaining = remaining;
-  for (let index = budget.additions.length - 1; index >= additions; index -= 1)
-    budget.seen.delete(budget.additions[index]!);
-  budget.additions.length = additions;
+  rollbackSnapshotTransaction(budget, remaining, additions);
   return result;
 }
 
@@ -291,28 +299,21 @@ function emptyRealmArray(realm: SnapshotRealm): readonly unknown[] {
   return Object.freeze(new realm.Array());
 }
 
-function* ownEnumerableStringKeys(value: object): IterableIterator<string> {
-  for (const key in value) yield key;
-}
-
 /** The frozen record copy, or a `CollectionSnapshotFailure` marker when an entry cannot be kept. */
 function snapshotDataRecord(
   value: object,
-  keys: Iterable<string>,
-  prototype: object | null,
+  nullPrototype: boolean,
   budget: CollectionSnapshotBudget,
   depth: number,
   preserveRecordKeys?: ReadonlySet<PropertyKey>,
   preserveCollectionItemKeys?: ReadonlySet<PropertyKey>
 ): unknown {
-  // Fill without inherited setters (including __proto__), then restore the destination realm.
-  const output = budget.realm.Object.create(null) as Record<
-    PropertyKey,
-    unknown
-  >;
+  // Fill on a null-prototype object without inherited setters (including __proto__) or per-entry
+  // defineProperty calls, then restore the destination realm prototype once.
+  const output = budget.realm.Object.create(null) as Record<PropertyKey, unknown>;
   rememberSnapshot(budget, value, output);
   try {
-    for (const key of keys) {
+    for (const key in value) {
       if (!consumeSnapshotWork(budget)) return EXHAUSTED_COLLECTION_VALUE;
       const descriptor = getOwnDataDescriptor(value, key);
       if (
@@ -348,7 +349,7 @@ function snapshotDataRecord(
   } catch {
     return OMIT_COLLECTION_VALUE;
   }
-  Object.setPrototypeOf(output, prototype);
+  if (!nullPrototype) Object.setPrototypeOf(output, budget.realm.Object.prototype);
   return Object.freeze(output);
 }
 
@@ -395,7 +396,7 @@ function snapshotCollectionValue(
     const output = new budget.realm.Array() as unknown[];
     Object.setPrototypeOf(output, null);
     rememberSnapshot(budget, value, output);
-    const kept: unknown[] = [];
+    const kept: unknown[] | undefined = newest ? [] : undefined;
     // Positions walked (the retained run), and those skipped because their value cannot cross
     // the boundary (left as holes).
     let walked = 0;
@@ -414,30 +415,34 @@ function snapshotCollectionValue(
         dropped += 1;
         continue;
       }
-      const entry = snapshotTransaction(budget, () => {
-        budget.remaining -= 1;
-        return snapshotCollectionValue(
-          descriptor.value, budget, depth + 1, undefined, undefined,
-          budget.nestedArrayPrefix && isRuntimeArray(descriptor.value)
-        );
-      });
-      if (entry === OMIT_COLLECTION_VALUE) {
-        budget.invalid = true;
-        if (!allowPrefixTruncation) return OMIT_COLLECTION_VALUE;
-        dropped += 1;
-        continue;
-      }
-      if (entry === EXHAUSTED_COLLECTION_VALUE) {
+      const remaining = budget.remaining;
+      const additions = budget.additions.length;
+      budget.remaining -= 1;
+      const entry = snapshotCollectionValue(
+        descriptor.value, budget, depth + 1, undefined, undefined,
+        budget.nestedArrayPrefix && isRuntimeArray(descriptor.value)
+      );
+      if (isCollectionSnapshotFailure(entry)) {
+        rollbackSnapshotTransaction(budget, remaining, additions);
+        if (entry === OMIT_COLLECTION_VALUE) {
+          budget.invalid = true;
+          if (!allowPrefixTruncation) return OMIT_COLLECTION_VALUE;
+          dropped += 1;
+          continue;
+        }
         budget.truncated = true;
         if (!allowPrefixTruncation) return EXHAUSTED_COLLECTION_VALUE;
         break;
       }
-      kept.push(index, entry);
+      if (kept) kept.push(index, entry);
+      else output[index] = entry;
     }
     output.length = walked;
-    const offset = newest ? sourceLength - walked : 0;
-    for (let index = 0; index < kept.length; index += 2) {
-      output[(kept[index] as number) - offset] = kept[index + 1];
+    if (kept) {
+      const offset = sourceLength - walked;
+      for (let index = 0; index < kept.length; index += 2) {
+        output[(kept[index] as number) - offset] = kept[index + 1];
+      }
     }
     Object.setPrototypeOf(output, budget.realm.Array.prototype);
     if (walked - dropped < sourceLength) budget.truncated = true;
@@ -459,8 +464,7 @@ function snapshotCollectionValue(
     }
     return snapshotDataRecord(
       value,
-      ownEnumerableStringKeys(value),
-      prototype === null ? null : budget.realm.Object.prototype,
+      prototype === null,
       budget,
       depth,
       preserveRecordKeys,
@@ -583,7 +587,12 @@ export function snapshotPublicCollection(
     if (isRealmNeutralPlainRecord(value)) {
       const size = boundedRecordSize(value, nodeLimit * 2);
       if (size) options.onTruncate?.(Object.freeze({ kept: 'oldest', retained: 0, source: size }));
-      const prototype = Object.getPrototypeOf(value);
+      let prototype: object | null = null;
+      try {
+        prototype = Object.getPrototypeOf(value);
+      } catch {
+        return emptyRealmArray(realm);
+      }
       return Object.freeze(
         realm.Object.create(
           prototype === null ? null : realm.Object.prototype

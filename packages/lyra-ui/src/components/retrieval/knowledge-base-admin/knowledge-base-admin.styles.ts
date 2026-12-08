@@ -1,6 +1,6 @@
 import { activeFill, focusRing, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { containerHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   [part='input-limit'] {
@@ -11,7 +11,7 @@ export const styles = css`
   }
 
   :host {
-    ${containerHost}
+    ${blockHost}
   }
 
   [part='base'] {

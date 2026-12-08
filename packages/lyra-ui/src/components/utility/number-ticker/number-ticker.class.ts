@@ -216,6 +216,13 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       animation = this.animate(null, { ...options, easing: DEFAULT_EASING });
     }
     this.animation = animation;
+    const view = this.ownerDocument.defaultView;
+    void animation.finished.then(
+      () => {
+        if (this.animation === animation) void this.finish();
+      },
+      () => undefined,
+    );
     const tick = (): void => {
       if (this.animation !== animation) return;
       const time = Number(animation.currentTime);
@@ -236,7 +243,9 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
         setCustomState(this.internals, 'counting', true);
         this.displayValue = shown;
       }
-      this.frame = requestAnimationFrame(tick);
+      if (view && typeof view.requestAnimationFrame === 'function') {
+        this.frame = view.requestAnimationFrame(tick);
+      }
     };
     tick();
   }
@@ -255,7 +264,8 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   private stop(): void {
-    cancelAnimationFrame(this.frame);
+    this.ownerDocument.defaultView?.cancelAnimationFrame(this.frame);
+    this.frame = 0;
     setCustomState(this.internals, 'counting', false);
     const animation = this.animation;
     this.animation = undefined;

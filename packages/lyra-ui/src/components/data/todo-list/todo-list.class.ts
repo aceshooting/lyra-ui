@@ -1,9 +1,10 @@
-import { html, nothing } from 'lit';
+import { html, nothing, type PropertyValues } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { safeActionLinkHref } from '../../../internal/safe-url.js';
 import { styles } from './todo-list.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -103,16 +104,38 @@ export class LyraTodoList extends LyraElement<LyraTodoListEventMap> {
     </li>`;
   }
 
-  override render() {
-    const items = (Array.isArray(this.items) ? this.items as readonly LyraTodoItem[] : [])
+  private itemsMemo?: {
+    source: readonly LyraTodoItem[];
+    items: readonly LyraTodoItem[];
+    remaining: number;
+  };
+
+  private resolvedItems(): { items: readonly LyraTodoItem[]; remaining: number } {
+    const source = Array.isArray(this.items) ? this.items : [];
+    const memo = this.itemsMemo;
+    if (memo && memo.source === source) return memo;
+    const items = (source as readonly LyraTodoItem[])
       .filter(item => item && typeof item.text === 'string' && item.text.trim())
       .sort((a, b) => Number(a.done === true) - Number(b.done === true)
         || priority[severityOf(a)] - priority[severityOf(b)]);
+    let remaining = 0;
+    for (const item of items) if (item.done !== true) remaining += 1;
+    this.itemsMemo = { source, items, remaining };
+    return this.itemsMemo;
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    ensureLazyChildren(this, 'todo-list');
+  }
+
+  override render() {
+    const { items, remaining } = this.resolvedItems();
     if (items.length === 0) {
       return html`<div part="base"><div part="empty"><slot name="empty">${this.localize('todoListEmpty')}</slot></div></div>`;
     }
     const summary = this.localize('todoListSummary', undefined, {
-      remaining: this.formatLocaleNumber(items.filter(item => item.done !== true).length),
+      remaining: this.formatLocaleNumber(remaining),
       total: this.formatLocaleNumber(items.length),
     });
     return html`<details part="base" ?open=${this.open}

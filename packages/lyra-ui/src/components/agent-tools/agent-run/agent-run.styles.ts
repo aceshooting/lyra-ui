@@ -1,3 +1,4 @@
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { css } from 'lit';
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 
@@ -36,10 +37,7 @@ export const styles = css`
      border/background -- that chrome is theirs, not the card's -- so a chrome-less run still has a
      visible interactive affordance. */
   :host([frame="plain"]) [part="base"] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part="header"] {
     display: flex;
@@ -184,6 +182,9 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-m);
     min-inline-size: 0;
+  }
+  [part="body"][hidden] {
+    display: none;
   }
   @keyframes lr-agent-run-spin {
     to {

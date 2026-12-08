@@ -1,3 +1,10 @@
+export type {} from '../breadcrumb/breadcrumb.class.js';
+export type {} from '../breadcrumb/breadcrumb-item.class.js';
+export type {} from '../tab-group/tab-group.class.js';
+export type {} from '../tab-group/tab.class.js';
+export type {} from '../tab-group/tab-panel.class.js';
+export type {} from '../../forms/button/button.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -14,17 +21,10 @@ import type { LyraEntity } from '../../retrieval/entity-card/entity-card.class.j
 import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import { styles } from './drilldown-panel.styles.js';
-import '../breadcrumb/breadcrumb.class.js';
-import '../breadcrumb/breadcrumb-item.class.js';
 import type {
   LyraTabGroup,
   LyraTabGroupEventMap,
 } from '../tab-group/tab-group.class.js';
-import '../tab-group/tab-group.class.js';
-import '../tab-group/tab.class.js';
-import '../tab-group/tab-panel.class.js';
-import '../../forms/button/button.class.js';
-import '../../overlays/empty/empty.class.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

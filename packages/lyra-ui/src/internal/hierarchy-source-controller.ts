@@ -9,7 +9,7 @@ import { SourceRequestController, sourceCount, sourceRevision, type SourceReques
 import { SourceWindowController, type SourceWindowSlot } from './source-window-controller.js';
 import { DeferredTeardown } from './deferred-teardown.js';
 import { yieldViewerTask } from './resource-loader.js';
-import { deepActiveElementIn } from './active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from './active-element.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from './list-navigation.js';
 import { requireOwnDataValue } from './data-descriptors.js';
 
@@ -319,7 +319,7 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.window?.bind(undefined); this.adapter = this.makeAdapter();
   }
   private changed(): void {
-    const control = this.host.shadowRoot?.activeElement;
+    const control = shadowFocusTarget(this.host);
     const toggle = control?.matches('button[part~="source-toggle"]') ? control as HTMLButtonElement : undefined;
     const row = toggle?.closest<HTMLElement>('[part~="source-row"]');
     this.options.onChange();
@@ -582,12 +582,21 @@ export class HierarchySourceController<T> implements ReactiveController {
   }
 
   private nextFrame(lease: SourceRequestLease): Promise<boolean> {
-    const view = this.host.ownerDocument.defaultView;
+    const doc = this.host.ownerDocument;
+    const view = doc.defaultView;
     if (!view || !lease.isCurrent()) return Promise.resolve(false);
     return new Promise(resolve => {
       const signal = lease.context.signal;
-      const cancel = () => { view.cancelAnimationFrame(frame); resolve(false); };
-      const frame = view.requestAnimationFrame(() => { signal.removeEventListener('abort', cancel); resolve(lease.isCurrent()); });
+      let cancelScheduled: (() => void) | undefined;
+      const cancel = () => { cancelScheduled?.(); resolve(false); };
+      const done = () => { signal.removeEventListener('abort', cancel); resolve(lease.isCurrent()); };
+      if (doc.hidden || typeof view.requestAnimationFrame !== 'function') {
+        const timer = view.setTimeout(done, 0);
+        cancelScheduled = () => view.clearTimeout(timer);
+      } else {
+        const frame = view.requestAnimationFrame(done);
+        cancelScheduled = () => view.cancelAnimationFrame(frame);
+      }
       signal.addEventListener('abort', cancel, { once: true });
       if (!lease.isCurrent()) cancel();
     });

@@ -1,3 +1,5 @@
+export type {} from '../../overlays/badge/badge.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -24,8 +26,6 @@ import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { agentStatusKind } from '../agent-status-presentation.js';
 import { isRtl } from '../../../internal/rtl.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
-import '../../overlays/badge/badge.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './subagent-panel.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import type { AgentRunActivateDetail } from '../run-events.js';

@@ -1,4 +1,4 @@
-import './lr-virtual-list.js';
+export type {} from './lr-virtual-list.js';
 export * from './data/tree/tree.class.js';
 import { LyraTree } from './data/tree/tree.class.js';
 import { defineElement } from '../internal/prefix.js';

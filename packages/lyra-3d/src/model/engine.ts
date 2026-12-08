@@ -3,7 +3,6 @@ import { LYRA_3D_CONTRACT, type Lyra3dHost, type Lyra3dState, type Lyra3dStyle, 
 import { DEFAULT_ORBIT_CAMERA, LYRA_3D_FIELD_OF_VIEW, LYRA_3D_WORLD_LIMIT, orbitCameraPose, fitOrbitCamera, focusOrbitCamera, normalizeOrbitCamera, type Lyra3dOrbitCamera } from '../core/orbit.js';
 import { DEFAULT_LYRA_3D_STYLE, type Lyra3dRgba } from '../core/style.js';
 import { createLyra3dViewport, type Lyra3dViewport } from '../core/viewport.js';
-import { createPointsEngine } from '../points/engine.js';
 import type { PointsEngine, PointsEngineData } from '../points/types.js';
 import { admitModel, ModelAdmissionError } from './admission.js';
 import { snapshotModelInput } from './model-admission-policy.js';
@@ -103,11 +102,10 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
   let fitOnLoad = true;
   let ambient: AmbientLight | undefined; let directional: DirectionalLight | undefined;
   const raycaster = new Raycaster(); const pointer = new Vector2(); const rayCamera = new PerspectiveCamera(LYRA_3D_FIELD_OF_VIEW * 180 / Math.PI);
-  const paint = (): void => {
+  const paintDrawables = (): void => {
     if (!viewport || disposed) return;
     const resolved = viewport.style;
-    if (current?.points) { current.points.setStyle(style); current.points.setState?.(state); }
-    else current?.drawables.forEach((drawable, index) => {
+    current?.drawables.forEach((drawable, index) => {
       const selected = state.selected.has(index) || state.hover === index;
       const override = state.focus === index || selected || resolved.forcedColors;
       const painted = drawable.paints.map((saved) => {
@@ -121,6 +119,16 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       (drawable.object as Object3D & { material: Material | Material[] }).material = drawable.array ? painted : painted[0]!;
     });
     viewport.invalidate();
+  };
+  const paint = (): void => {
+    if (!viewport || disposed) return;
+    if (current?.points) { current.points.setStyle(style); current.points.setState?.(state); viewport.invalidate(); return; }
+    paintDrawables();
+  };
+  const paintState = (): void => {
+    if (!viewport || disposed) return;
+    if (current?.points) { current.points.setState?.(state); viewport.invalidate(); return; }
+    paintDrawables();
   };
   const pick = (x: number, y: number): number | null => {
     if (!viewport || disposed || viewport.lost || !current || !Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x > viewport.width || y > viewport.height) return null;
@@ -148,6 +156,8 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       if (viewport) {
         const data = pointData(parsed);
         if (data) {
+          const { createPointsEngine } = await import('../points/engine.js');
+          if (disposed || !viewport || (refreshing ? current !== refreshing : generation !== expected)) { release(candidate); return; }
           const shared = new Proxy(viewport, { get(target, key) { return key === 'dispose' ? () => undefined : Reflect.get(target, key); } });
           candidate.points = createPointsEngine({ viewport: () => shared });
           candidate.points.setData(data, 0); candidate.points.setStyle(style); candidate.points.setState?.(state); candidate.points.setCamera(viewport.orbit);
@@ -270,7 +280,7 @@ export function createModelEngine(services: ModelEngineServices = {}): ModelEngi
       });
     },
     setStyle(next) { if (!disposed) { style = next; viewport?.setStyle(next); paint(); } },
-    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; paint(); } },
+    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; paintState(); } },
     setCamera(next) { if (!disposed) { authoredCamera = true; camera = normalizeOrbitCamera(next, camera); viewport?.setOrbit(camera); } },
     fit,
     focus(item, distance) {

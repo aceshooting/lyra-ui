@@ -1,3 +1,6 @@
+export type {} from '../../charts/chart/lite-chart.class.js';
+export type {} from '../../data/stat/stat.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -16,9 +19,6 @@ import {
   isRecord,
 } from '../retrieval-identity.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import '../../charts/chart/lite-chart.class.js';
-import '../../data/stat/stat.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './rag-eval-dashboard.styles.js';
 import {
   retrievalSemanticLabel,

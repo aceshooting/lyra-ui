@@ -19,6 +19,7 @@ import {
   yieldViewerTask,
 } from '../../../internal/resource-loader.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { TABLE_VIEWER_SOURCE_MESSAGE_KEYS, TableViewerSourceController, TableViewerController, type ResolvedCellHighlight, type TableViewerScrollMode, tableViewerScrollMode } from '../table-viewer-shared.js';
 import {
   DocumentAnchorTargetBase as DocumentAnchorTarget,
@@ -334,7 +335,10 @@ export class LyraCsvViewer extends DocumentAnchorTarget(LyraCsvViewerBase) {
       this.emit('lr-render-error', { error });
     },
     emitSearch: detail => this.emit('lr-search-change', detail),
-    format: value => value == null ? '' : String(value),
+    format: value => value == null ? ''
+      : typeof value === 'number' && Number.isFinite(value)
+        ? getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 20 }).format(value)
+        : String(value),
     label: () => hostAriaLabel(this) ?? normalizeLabel(this.name) ?? this.localize('csvViewerLabel'),
     colorVar: '--_lr-csv-viewer-highlight-color',
     headerPart: 'cell',

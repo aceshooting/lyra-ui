@@ -3,6 +3,7 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { trueDefaultBooleanConverter } from '../../../internal/converters.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { observeOverlayAnchorIdentity, resolveOverlayTriggerById } from '../../../internal/overlay-shared.js';
@@ -111,7 +112,17 @@ export class LyraSectionNav extends LyraElement {
       view.addEventListener('resize', this.scheduleMeasure, options);
       next.getRootNode().addEventListener('scroll', this.scheduleMeasure, options);
       this.resize.observe(next);
-      this.contentObserver.observe(next, { childList: true, subtree: true, attributes: true, characterData: true });
+      const attrs = new Set(['id', 'hidden', 'inert', 'aria-label', 'open', 'class', 'role']);
+      for (const match of this.selector.matchAll(/\[([a-zA-Z0-9_-]+)/g)) {
+        if (match[1]) attrs.add(match[1]);
+      }
+      this.contentObserver.observe(next, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: [...attrs],
+        characterData: true,
+      });
     }
     this.collect(true);
     return true;
@@ -125,7 +136,7 @@ export class LyraSectionNav extends LyraElement {
       try { matches = scope.querySelectorAll<HTMLElement>(this.selector); } catch { /* Invalid selectors match nothing. */ }
       const root = scope.getRootNode() as Document | ShadowRoot;
       for (const target of matches ?? []) {
-        if (!(target instanceof scope.ownerDocument.defaultView!.HTMLElement) || target === this || target.closest('[hidden],[inert]')) continue;
+        if (!isHtmlElement(target) || target === this || target.closest('[hidden],[inert]')) continue;
         const summary = target.matches('details') ? target.querySelector(':scope > summary') : null;
         const heading = target.matches(headings) ? target : (summary ?? target).querySelector(headings) ?? summary;
         const label = target.getAttribute('aria-label')?.trim() || heading?.textContent?.trim();

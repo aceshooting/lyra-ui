@@ -1,10 +1,10 @@
+export type {} from '../../forms/button/button.class.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import '../../forms/button/button.class.js';
 import { styles } from './permission-grant.styles.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraFrame } from '../../../internal/variants.js';

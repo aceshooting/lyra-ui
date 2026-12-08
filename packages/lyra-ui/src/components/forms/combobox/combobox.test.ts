@@ -4069,3 +4069,14 @@ it('retunes the select and combobox listbox scrollbars from the theme-level hook
     else expect(color).to.equal('rgb(255, 0, 0) rgb(0, 0, 255)');
   }
 });
+
+it('does not render an unknown chip for an unmatched empty string in multiple mode', async () => {
+  const el = await fixture<LyraCombobox>(html`
+    <lr-combobox multiple .value=${['']}>
+      <lr-option value="a">Apple</lr-option>
+    </lr-combobox>
+  `);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part~="tag"]').length).to.equal(0);
+  expect(el.matches(':state(blank)')).to.equal(true);
+});

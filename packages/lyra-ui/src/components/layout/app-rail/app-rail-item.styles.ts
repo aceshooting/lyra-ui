@@ -4,6 +4,7 @@ import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, hoverFill } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 import { minimumPointerTarget } from '../../../internal/minimum-pointer-target.styles.js';
 
 export const styles = css`
@@ -72,6 +73,7 @@ export const styles = css`
   [part="base"]:not([aria-disabled="true"]):hover {
     background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
     color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    ${tintedQuietText}
   }
   /* The current row paints the same brand-quiet fill hover does, so hover steps one mix tier past
      the current fill instead of repainting it unchanged. */
@@ -90,6 +92,7 @@ export const styles = css`
       ${activeFill('var(--lr-color-brand-quiet)')}
     );
     color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    ${tintedQuietText}
   }
   [part="base"]:focus-visible {
     ${focusRing}
@@ -105,6 +108,7 @@ export const styles = css`
   [part="base"][aria-current="page"] {
     background: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
     color: var(--lr-app-rail-item-current-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
+    ${tintedQuietText}
     font-weight: var(
       --lr-app-rail-item-current-font-weight,
       var(--lr-font-weight-semibold)
@@ -352,7 +356,6 @@ export const styles = css`
       var(--lr-popover-viewport-clamp, calc(100vw - 2 * var(--lr-space-s)))
     );
     overflow-wrap: anywhere;
-    white-space: normal;
     pointer-events: none;
   }
   :host([icon-only]) [part="toggle"],
@@ -372,12 +375,14 @@ export const styles = css`
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:hover {
     background: var(--lr-app-rail-item-hover-bg, var(--lr-color-brand-quiet));
+    ${tintedQuietText}
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:hover > [part="base"] {
     color: var(--lr-app-rail-item-hover-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
   }
   :host([highlight="row"][current]) [part="row"] {
     background: var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet));
+    ${tintedQuietText}
   }
   :host([highlight="row"][current]:not([disabled])) [part="row"]:hover {
     background: var(
@@ -390,6 +395,7 @@ export const styles = css`
       --lr-app-rail-item-active-bg,
       ${activeFill('var(--lr-color-brand-quiet)')}
     );
+    ${tintedQuietText}
   }
   @media (prefers-reduced-motion: reduce) {
     :host([highlight="row"]) [part="row"] {

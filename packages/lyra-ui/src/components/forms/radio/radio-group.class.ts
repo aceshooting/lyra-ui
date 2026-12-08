@@ -445,8 +445,16 @@ export class LyraRadioGroup extends LyraFormControlElement<LyraRadioGroupEventMa
 
   private projectButtonRuns(): void {
     const radios = this.radios();
-    // Vertical groups never join: every option keeps all four corners.
-    const positions = this.orientation === 'horizontal'
+    let buttonCount = 0;
+    for (const radio of radios) {
+      if (this.isButtonRadio(radio)) {
+        buttonCount += 1;
+        if (buttonCount >= 2) break;
+      }
+    }
+    // Vertical groups and groups with fewer than two button radios never join: skip layout and
+    // direction reads entirely.
+    const positions = this.orientation === 'horizontal' && buttonCount >= 2
       ? measureAdjacentRuns(radios, {
         direction: this.effectiveDirection,
         joinable: (radio) => this.isButtonRadio(radio as LyraRadio),

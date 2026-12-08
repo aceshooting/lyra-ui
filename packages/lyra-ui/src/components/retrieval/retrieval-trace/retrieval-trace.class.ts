@@ -1,3 +1,6 @@
+export type {} from '../../agent-tools/span-waterfall/span-waterfall.class.js';
+export type {} from '../chunk-inspector/chunk-inspector.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { toLyraChunk } from '../../../internal/retrieval-chunk-row.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -13,9 +16,6 @@ import { chevronIcon } from '../../../internal/icons.js';
 import type { RetrievalChunk } from '../../../ai/types.js';
 import type { LyraChunk, LyraChunkInspectorEventMap } from '../chunk-inspector/chunk-inspector.class.js';
 import type { LyraSpan } from '../../agent-tools/trace-tree/span.js';
-import '../../agent-tools/span-waterfall/span-waterfall.class.js';
-import '../chunk-inspector/chunk-inspector.class.js';
-import '../../overlays/empty/empty.class.js';
 import {
   firstByRetrievalIdentity,
   isValidRetrievalChunk,
@@ -26,7 +26,7 @@ import { retrievalSemanticLabel, retrievalSemanticRole } from '../retrieval-sema
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_retrievalStageEmbed, LYRA_DEFAULT_retrievalStageFilter, LYRA_DEFAULT_retrievalStageKindUnknown, LYRA_DEFAULT_retrievalStageQueryRewrite, LYRA_DEFAULT_retrievalStageRerank, LYRA_DEFAULT_retrievalStageRetrieve, LYRA_DEFAULT_retrievalTraceEmpty, LYRA_DEFAULT_retrievalTraceEvidenceToggle, LYRA_DEFAULT_retrievalTraceLabel, LYRA_DEFAULT_valueTruncated } from '../../../internal/default-strings/retrieval.generated.js';
-import { LYRA_DEFAULT_durationMilliseconds, LYRA_DEFAULT_durationSeconds, LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_valueInvalid } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 /** One of the five fixed stages a retrieval pipeline moves through, in order. */
@@ -172,8 +172,6 @@ export class LyraRetrievalTrace extends LyraElement<LyraRetrievalTraceEventMap> 
   /** @internal */
   protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
     ...super.defaultStrings,
-    durationMilliseconds: LYRA_DEFAULT_durationMilliseconds,
-    durationSeconds: LYRA_DEFAULT_durationSeconds,
     retrievalStageEmbed: LYRA_DEFAULT_retrievalStageEmbed,
     retrievalStageFilter: LYRA_DEFAULT_retrievalStageFilter,
     retrievalStageKindUnknown: LYRA_DEFAULT_retrievalStageKindUnknown,

@@ -66,6 +66,6 @@ export function checkGenBuildArtifacts(directory = packageDirectory) {
 
 if (isMainModule(import.meta.url)) {
   checkGenBuildArtifacts();
-  const { createCatalog, initialCatalog } = await import('../dist/catalogs/examples.js');
+  const { createCatalog, initialCatalog } = await import('../dist/catalog.js');
   assert.deepStrictEqual(createCatalog(initialCatalog), initialCatalog, 'The built-in catalog must match the validated host catalog shape.');
 }

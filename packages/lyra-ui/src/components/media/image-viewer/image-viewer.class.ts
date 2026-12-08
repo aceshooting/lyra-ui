@@ -502,21 +502,49 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     return super.scrollToAnchor(target);
   }
 
+  private anchorGeneration = 0;
+
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     if (anchor.kind !== 'region' || !this.hasOperableContent) return false;
     const rect = normalizeImageRegionRect(anchor.rect);
     if (!rect) return false;
+    const generation = ++this.anchorGeneration;
+    const ownerDocument = this.ownerDocument;
+    const source = this.src;
     this.revealTarget = rect;
     await this.updateComplete;
+    if (
+      generation !== this.anchorGeneration ||
+      !this.isConnected ||
+      this.ownerDocument !== ownerDocument ||
+      this.src !== source ||
+      this.revealTarget !== rect
+    ) {
+      return false;
+    }
     const target = this.shadowRoot?.querySelector<HTMLElement>('[data-reveal-target]');
     const viewport = this.frameEl?.shadowRoot?.querySelector<HTMLElement>('[part="viewport"]');
     if (!target || !viewport || target.getClientRects().length === 0) return false;
     target.scrollIntoView({ block: 'center', inline: 'center' });
     await new Promise<void>((resolve) => {
       const view = this.ownerDocument.defaultView;
-      if (view) view.requestAnimationFrame(() => resolve());
-      else resolve();
+      if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
+        view.requestAnimationFrame(() => resolve());
+      } else if (view) {
+        view.setTimeout(() => resolve(), 0);
+      } else {
+        resolve();
+      }
     });
+    if (
+      generation !== this.anchorGeneration ||
+      !this.isConnected ||
+      this.ownerDocument !== ownerDocument ||
+      this.src !== source ||
+      this.revealTarget !== rect
+    ) {
+      return false;
+    }
     const targetRect = target.getBoundingClientRect();
     const viewportRect = viewport.getBoundingClientRect();
     return targetRect.right > viewportRect.left &&

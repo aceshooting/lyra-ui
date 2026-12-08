@@ -10,10 +10,8 @@ import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
-import {
-  collectFocusableElements,
-  deepActiveElement,
-} from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import {
   getDateTimeFormat,
   getListFormat,

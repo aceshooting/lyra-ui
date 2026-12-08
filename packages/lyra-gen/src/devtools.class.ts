@@ -94,12 +94,12 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.observe(this.target);
-    if (this.hasUpdated) this.applyHighlight();
     // The window of the document this panel is connected in, which an iframe or a popup does not share.
     this.viewWindow = this.ownerDocument.defaultView ?? undefined;
     this.viewWindow?.addEventListener('scroll', this.onViewportChange, { capture: true, passive: true });
     this.viewWindow?.addEventListener('resize', this.onViewportChange, { passive: true });
+    this.observe(this.target);
+    if (this.hasUpdated) this.applyHighlight();
   }
 
   override disconnectedCallback(): void {

@@ -1,3 +1,4 @@
+export type {} from '../../overlays/empty/empty.class.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { progressPercent, formatProgressPercent } from '../../../internal/progress-value.js';
@@ -16,7 +17,6 @@ import {
   retrievalSemanticLabel,
   retrievalSemanticRole,
 } from '../retrieval-semantic-owner.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './research-progress.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';

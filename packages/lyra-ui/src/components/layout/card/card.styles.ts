@@ -114,7 +114,7 @@ export const styles = css`
      their own ground by mixing its source (glass-qualified when glass is active) toward the body
      text colour; reading the source rather than the token itself keeps the declaration acyclic.
      The rule sits on the base so slotted and composed descendants inherit it through the flat tree. */
-  :host(:is([appearance="filled"], [appearance="filled-outlined"])) [part="base"] {
+  :host(:is([appearance="filled"], [appearance="filled-outlined"])) :is([part="base"], .linked-content) {
     --lr-color-text-quiet: color-mix(in srgb, var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet)), var(--lr-color-text) var(--lr-card-filled-quiet-text-mix, 40%));
   }
   :host([appearance="filled"]) [part="base"] {

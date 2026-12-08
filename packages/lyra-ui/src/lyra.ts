@@ -1871,7 +1871,7 @@ export type {
   LyraWidgetTypeRegistry,
 } from './components/conversation/widget-renderer/registry.js';
 export { DEFAULT_WIDGET_TYPE_REGISTRY } from './components/conversation/widget-renderer/default-registry.js';
-export { FLOW_PALETTE_MIME_TYPE } from './components/data/flow-canvas/flow-canvas.class.js';
+export { FLOW_PALETTE_MIME_TYPE } from './internal/flow-palette-mime.js';
 export type {
   FlowCanvasSource,
   FlowHandle,

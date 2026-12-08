@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { observeReducedMotion } from '../../../internal/motion-observer.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -202,7 +203,7 @@ export class LyraAnimatedImage extends LyraElement<LyraAnimatedImageEventMap> {
     super.willUpdate(changed);
     const mayEmitConnectionTransition = this.isConnected && !this.connectionEventBaselinePending;
     if (changed.has('src')) {
-      if (this.hasLoaded && this.shadowRoot?.activeElement === this.playButtonEl) this.controlFocusPending = true;
+      if (this.hasLoaded && shadowFocusTarget(this) === this.playButtonEl) this.controlFocusPending = true;
       this.hasLoaded = false;
       this.hasError = false;
       const trimmed = this.src?.trim() ?? '';

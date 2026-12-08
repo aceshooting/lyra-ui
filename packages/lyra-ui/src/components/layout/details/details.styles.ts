@@ -1,6 +1,7 @@
 import { css } from 'lit';
 import { opaqueContentBorders } from '../../../internal/opaque-content-border.styles.js';
 import { activeFill, disabledControl, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   ${opaqueContentBorders(":host(:not([appearance='plain']):not([appearance='filled']):not([appearance='filled-outlined'])) [part='content']")}
@@ -39,6 +40,9 @@ export const styles = css`
     min-block-size: 0;
     font-size: var(--lr-details-font-size, var(--_lr-details-font-size));
     overflow: clip;
+  }
+  :host(:is([appearance='filled'], [appearance='filled-outlined'])) [part~='base'] {
+    ${tintedQuietText}
   }
   :host([appearance='filled']) [part~='base'] {
     border-color: var(--lr-details-filled-border-color, transparent);

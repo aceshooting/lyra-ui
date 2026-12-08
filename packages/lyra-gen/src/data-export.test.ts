@@ -109,6 +109,20 @@ test('printable HTML renders a snapshot through the host renderer and rejects ba
   assert.equal((await exportPrintableHtml('<p>x</p>', { maxBytes: 10 })).ok, false);
 });
 
+test('printable HTML escapes entity-like raw text, keeps content after self-closing dropped tags, and localizes view numbers', async () => {
+  const selfClosing = ok(await exportPrintableHtml('<p>Before</p><svg/><embed src="https://evil.test"><p>After</p>', { title: 'R&D &copy; <1>' }));
+  assert.match(selfClosing, /<title>R&amp;D &amp;copy; &lt;1&gt;<\/title>/u);
+  assert.match(selfClosing, /<body><p>Before<\/p><p>After<\/p><\/body>/u);
+  const live = wrap(
+    { id: 'h', type: 'heading', text: 'AT&T &lt;script&gt;' } as LyraGenNode,
+    sample('bar-list', { label: 'Metrics &copy;', items: [{ label: 'Revenue', value: 1234.5 }] }),
+  );
+  const printed = ok(await exportPrintableHtml(fakeElement(live), { locale: 'de-DE', title: 'Report' }));
+  assert.match(printed, /AT&amp;T &amp;lt;script&amp;gt;/u);
+  assert.match(printed, /Metrics &amp;copy;/u);
+  assert.match(printed, /<td>1\.234,5<\/td>/u);
+});
+
 test('a view state source exports its accepted view with its current state, and an empty source fails', () => {
   const grid = view({ id: 'q', type: 'input', props: { label: 'Query', value: 'a' }, bindings: { value: '/q' } }, { id: 'g', type: 'data-grid', props: { label: 'Grid', columns: [{ field: 'c0', label: 'A' }], data: [{ c0: 'x' }] }, reads: { searchTerm: '/q' } });
   const state = createSurfaceState(grid, { q: 'edited' });

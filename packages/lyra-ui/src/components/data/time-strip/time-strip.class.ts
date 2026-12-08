@@ -1,4 +1,4 @@
-import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { guard } from 'lit/directives/guard.js';
@@ -259,18 +259,18 @@ export class LyraTimeStrip extends LyraElement {
     if (changed.size === 0) this.projection = undefined;
     if (changed.has('segments') || changed.has('min') || changed.has('max')) {
       this.hovered = null;
-      this.restoreSegmentFocus = this.shadowRoot?.activeElement?.getAttribute('part') === 'segment'
+      this.restoreSegmentFocus = shadowFocusTarget(this)?.getAttribute('part') === 'segment'
         ? captureFocusContinuity(this) : undefined;
     }
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    if (this.restoreSegmentFocus && !this.shadowRoot?.activeElement) {
+    if (this.restoreSegmentFocus && !shadowFocusTarget(this)) {
       const target = this.renderRoot.querySelector<HTMLElement>('[part="segment"][tabindex="0"], [part~="empty"], details > summary');
       const retainsFocus = this.restoreSegmentFocus;
       queueMicrotask(() => {
-        if (target?.isConnected && !this.shadowRoot?.activeElement && retainsFocus()) {
+        if (target?.isConnected && !shadowFocusTarget(this) && retainsFocus()) {
           target.focus();
         }
       });
@@ -508,7 +508,7 @@ export class LyraTimeStrip extends LyraElement {
             @pointerenter=${() => { this.hovered = i; }}
             @focus=${(event: FocusEvent) => { this.current = i; this.keyboard = isKeyboardFocusEvent(event) ? i : null; }}
             @blur=${() => queueMicrotask(() => {
-              if (this.shadowRoot?.activeElement?.getAttribute('part') !== 'segment') this.keyboard = null;
+              if (shadowFocusTarget(this)?.getAttribute('part') !== 'segment') this.keyboard = null;
             })}
             @keydown=${(event: KeyboardEvent) => this.move(event, i, data)}>${row.shortLabel
               ? html`<span part="segment-label">${row.shortLabel}</span>` : nothing}</div>`))}

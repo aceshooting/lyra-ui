@@ -1,3 +1,6 @@
+export type {} from '../../overlays/badge/badge.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
+export type {} from '../citation-badge/citation-badge.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -23,9 +26,6 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
-import '../../overlays/badge/badge.class.js';
-import '../../overlays/empty/empty.class.js';
-import '../citation-badge/citation-badge.class.js';
 import { styles } from './claim-evidence.styles.js';
 import {
   retrievalSemanticLabel,

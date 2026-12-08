@@ -1,3 +1,7 @@
+export type {} from '../../data/stat/stat.class.js';
+export type {} from '../citation-badge/citation-badge.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
+export type {} from '../claim-evidence/claim-evidence.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -24,9 +28,6 @@ import { tag } from '../../../internal/prefix.js';
 import { projectGroundedClaim } from '../grounded-claim-projection.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraVariant } from '../../../internal/variants.js';
-import '../../data/stat/stat.class.js';
-import '../citation-badge/citation-badge.class.js';
-import '../../overlays/empty/empty.class.js';
 import type {
   Citation,
   CitationSelectEventDetail,
@@ -34,7 +35,6 @@ import type {
   GroundingAssessment,
 } from '../../../ai/types.js';
 import { styles } from './grounding-summary.styles.js';
-import '../claim-evidence/claim-evidence.class.js';
 import { resolveScoreTiers, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 export type { LyraScoreThresholds } from '../../../internal/score-tiers.js';
 import {

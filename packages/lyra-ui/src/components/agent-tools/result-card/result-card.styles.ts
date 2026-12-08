@@ -1,5 +1,5 @@
 import { css } from 'lit';
-import { wrapGuard } from '../../../internal/layout-fragments.styles.js';
+import { wrapGuard, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -34,9 +34,7 @@ export const styles = css`
   /* 'plain' removes the chrome entirely rather than just tightening it -- see the class doc for
      why it wins over the dense size tier when both are set. */
   :host([frame='plain']) [part='base'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   [part='header'] {
     display: flex;
@@ -79,5 +77,8 @@ export const styles = css`
     flex-direction: column;
     gap: var(--lr-space-xs);
     padding: var(--lr-space-s);
+  }
+  [part='body'][hidden] {
+    display: none;
   }
 `;

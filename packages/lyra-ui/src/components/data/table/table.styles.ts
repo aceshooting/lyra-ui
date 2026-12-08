@@ -5,6 +5,7 @@ import { css } from 'lit';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
+import { tintedQuietText } from '../../../internal/layout-fragments.styles.js';
 import { dataStateRetryStyles, dataStateSurfaceStyles } from '../../../internal/data-state-renderer.styles.js';
 
 export const styles = css`
@@ -381,6 +382,7 @@ export const styles = css`
   [part='row'][aria-selected='true'] {
     --_lr-table-row-bg: var(--lr-table-row-selected-bg, var(--lr-color-brand-quiet));
     background: var(--_lr-table-row-bg);
+    ${tintedQuietText}
   }
   /* MUST stay after the selected-row rule above -- both are (0,2,0), so source order alone decides,
      and the selected row is the likeliest next hover. A distinct color-mix step rather than the
@@ -389,6 +391,7 @@ export const styles = css`
   [part='row']:hover {
     --_lr-table-row-bg: var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')});
     background: var(--_lr-table-row-bg);
+    ${tintedQuietText}
   }
   :host([row-activation]) [part='row'] {
     cursor: pointer;
@@ -396,12 +399,14 @@ export const styles = css`
   :host([row-activation]) [part='row']:where(:hover, :focus-visible):not(:where(:active)) {
     --_lr-table-row-bg: var(--lr-table-row-activation-bg, var(--lr-table-row-hover-bg, ${hoverFill('var(--lr-color-brand-quiet)')}));
     background: var(--_lr-table-row-bg);
+    ${tintedQuietText}
   }
   /* MUST stay after the selected-row rule above -- both are (0,2,0), so source order alone decides,
      and the selected row is the one a user presses to DEselect. */
   [part='row']:active {
     --_lr-table-row-bg: var(--lr-table-row-active-bg, ${activeFill('var(--lr-color-brand-quiet)')});
     background: var(--_lr-table-row-bg);
+    ${tintedQuietText}
   }
   @media (forced-colors: active) {
     :where([part~='row'][aria-selected='true']) {
@@ -628,6 +633,7 @@ export const styles = css`
     --_lr-table-heat-ink: round(up, clamp(0, calc(0.1791288 - 0.2126 * r - 0.7152 * g - 0.0722 * b), 1), 1);
     color: color(from var(--_lr-table-cell-bg) srgb-linear
       var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) var(--_lr-table-heat-ink) / 1);
+    --lr-color-text-quiet: currentColor;
     background: var(--_lr-table-cell-bg);
   }
   [part='bar-cell'] {

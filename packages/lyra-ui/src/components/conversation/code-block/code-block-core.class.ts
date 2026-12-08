@@ -1,3 +1,4 @@
+export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { acquireMappedShikiHighlighter } from '../../../internal/shiki/mapped-language.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { PropertyValues } from 'lit';
@@ -13,15 +14,14 @@ import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
 import { styles } from './code-block.styles.js';
 import { LyraCodeBlockBase, type LyraCodeBlockBaseEventMap } from './code-block-base.class.js';
 import { codeBlockPreSuppliedGrammar, codeBlockShowsSkeleton } from './code-block-shared.js';
-export type { LyraCodeBlockToggleDetail } from './code-block-shared.js';
-export type { LyraCodeBlockLoadDetail } from './code-block-base.class.js';
-import '../../overlays/skeleton/skeleton.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_codeBlockHighlightLimit, LYRA_DEFAULT_codeBlockToggle, LYRA_DEFAULT_codeRegion, LYRA_DEFAULT_codeRegionWithLanguage, LYRA_DEFAULT_copyCode } from '../../../internal/default-strings/conversation.generated.js';
 import { LYRA_DEFAULT_copied, LYRA_DEFAULT_copiedToClipboard, LYRA_DEFAULT_copy, LYRA_DEFAULT_copyFailed } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+export type { LyraCodeBlockToggleDetail } from './code-block-shared.js';
+export type { LyraCodeBlockLoadDetail } from './code-block-base.class.js';
 
 export interface LyraCodeBlockCoreEventMap extends LyraCodeBlockBaseEventMap {}
 /**

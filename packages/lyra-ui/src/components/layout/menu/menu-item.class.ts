@@ -16,6 +16,7 @@ import {
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
+import { isModifiedLinkClick } from '../../../internal/list-navigation.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { checkIcon, chevronIcon, spinnerIcon } from '../../../internal/icons.js';
 import { tag } from '../../../internal/prefix.js';
@@ -32,7 +33,7 @@ import {
   type SubmenuPanel,
 } from './menu-shared.js';
 import { styles } from './menu-item.styles.js';
-import { activeElementIn } from '../../../internal/active-element.js';
+import { activeFocusFromHost } from '../../../internal/active-element.js';
 
 export type MenuItemType = 'normal' | 'checkbox' | 'radio';
 export type MenuItemVariant = 'default' | 'danger';
@@ -579,7 +580,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
       // target or retain focus.
       if (changed.has('disabled') || changed.has('loading')) {
         this.tabIndex = -1;
-        if (activeElementIn(this.ownerDocument) === this) this.blur();
+        if (activeFocusFromHost(this) === this) this.blur();
       }
     }
     if (changed.has('disabled') || changed.has('loading')) {
@@ -1030,7 +1031,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
             download=${this.download !== undefined ? this.download ?? '' : nothing}
             aria-label=${linkName ?? nothing}
             tabindex="-1"
-            @click=${() => this.select()}
+            @click=${(event: MouseEvent) => { if (!isModifiedLinkClick(event)) this.select(); }}
           >
             ${baseContent}
           </a>`

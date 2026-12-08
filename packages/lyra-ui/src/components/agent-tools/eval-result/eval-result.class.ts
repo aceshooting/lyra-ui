@@ -1,4 +1,5 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import type { EvalRunResult } from './eval-run-result.js';
 export type { EvalRunResult } from './eval-run-result.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord, LyraSourceRevision } from '../../../data-sources.js';
@@ -253,6 +254,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'eval-result');
     const state = this.sourcePages.state;
     const failed = this.sourceMode && !!(this.pairFailure || state.selectionError);
     if (this.failureInitialized && failed && !this.previousFailure) this.announcements.announcePolite(this.localize('sourceSelectionFailed'));
@@ -520,6 +522,14 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
     </div>`;
   }
 
+  private selectedRowKeysMemo?: { id: string; keys: ReadonlySet<string> };
+  private selectedRowKeysSet(id: string): ReadonlySet<string> {
+    if (this.selectedRowKeysMemo?.id !== id) {
+      this.selectedRowKeysMemo = { id, keys: new Set([id]) };
+    }
+    return this.selectedRowKeysMemo.keys;
+  }
+
   override render(): TemplateResult {
     const source = this.sourceMode;
     const runs = source ? this.sourceRows : this.normalizedRuns;
@@ -555,7 +565,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
           .rows=${runs}
           .rowKey=${rowKey}
           .selectionMode=${'single'}
-          .selectedRowKeys=${new Set([this.effectiveSelectedRunId])}
+          .selectedRowKeys=${this.selectedRowKeysSet(this.effectiveSelectedRunId)}
           aria-label=${this.label || this.localize('evaluationDashboardRunsLabel')}
           @input=${this.stopOwnedEvent}
           @change=${this.stopOwnedEvent}

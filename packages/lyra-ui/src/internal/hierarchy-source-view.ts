@@ -8,7 +8,7 @@ import { setVirtualListCompositionProfile, type VirtualListRenderDemand } from '
 
 export interface HierarchySourceViewOptions<T> {
   readonly label: string;
-  readonly rtl: boolean;
+  readonly rtl: boolean | (() => boolean);
   readonly multiple: boolean;
   readonly loading: string;
   readonly error: string;
@@ -37,18 +37,51 @@ function demandCallback<T>(control: HierarchySourceController<T>): (demand: Read
   return callback;
 }
 
+interface HierarchyViewState<T> {
+  options: HierarchySourceViewOptions<T>;
+  tree?: Element;
+  owner?: Document;
+  readonly treeRef: (element?: Element) => void;
+  readonly listRef: (element?: Element) => void;
+  readonly listProfile: { readonly maxRows: number; readonly beforeRender: (demand: Readonly<VirtualListRenderDemand>) => void };
+}
+
+const viewStates = new WeakMap<object, HierarchyViewState<unknown>>();
+
+function resolveRtl(rtl: boolean | (() => boolean)): boolean {
+  return typeof rtl === 'function' ? rtl() : rtl;
+}
+
 /** Flat semantic tree; virtual-list remains the sole owner of window and scroll geometry. */
 export function hierarchySourceView<T>(control: HierarchySourceController<T>, options: HierarchySourceViewOptions<T>): TemplateResult {
   const epoch = control.epoch;
   const projection = control.projection;
-  let tree: Element | undefined;
-  let owner: Document | undefined;
+  let state = viewStates.get(control) as HierarchyViewState<T> | undefined;
+  if (!state) {
+    const listProfile = { maxRows: 301, beforeRender: demandCallback(control) };
+    const created: HierarchyViewState<T> = {
+      options,
+      treeRef: (element?: Element) => {
+        created.tree = element;
+        created.owner = element?.ownerDocument;
+      },
+      listRef: (element?: Element) => {
+        control.list = element as LyraVirtualList | undefined;
+        if (element) setVirtualListCompositionProfile(element, created.listProfile);
+      },
+      listProfile,
+    };
+    state = created;
+    viewStates.set(control, state as HierarchyViewState<unknown>);
+  } else {
+    state.options = options;
+  }
   const current = (event: Event): boolean => {
     const target = event.currentTarget as Element | null;
-    return Boolean(tree?.isConnected && tree.ownerDocument === owner && target?.isConnected && tree.contains(target) &&
-      target.getRootNode() === tree.getRootNode() && epoch === control.epoch && projection === control.projection && !control.loading);
+    return Boolean(state.tree?.isConnected && state.tree.ownerDocument === state.owner && target?.isConnected && state.tree.contains(target) &&
+      target.getRootNode() === state.tree.getRootNode() && epoch === control.epoch && projection === control.projection && !control.loading);
   };
-  const render = (_input: unknown, index: number) => {
+  const renderItem = (_input: unknown, index: number): TemplateResult => {
     const slot = control.slot(index);
     if (slot.state !== 'ready') return html`<div part=${slot.state === 'error' ? 'source-error' : 'source-status'}>
       ${slot.state === 'error' ? options.error : options.loading}
@@ -57,8 +90,8 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
     const row = slot.value;
     const currentRow = (event: Event): boolean => {
       if (!current(event) || row.disabled || control.error) return false;
-      const slot = control.slot(index);
-      return slot.state === 'ready' && slot.value === row && epoch === control.epoch && projection === control.projection;
+      const latest = control.slot(index);
+      return latest.state === 'ready' && latest.value === row && epoch === control.epoch && projection === control.projection;
     };
     return html`<div part="source-row" role="treeitem" data-source-key=${row.key}
       style=${styleMap({ '--source-depth': `${Math.min(32, row.level - 1)}` })}
@@ -68,7 +101,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       tabindex=${!row.disabled && !control.error && control.activeKey === row.key ? '0' : '-1'}
       @focusin=${(event: Event) => { if (currentRow(event)) control.focusRow(index, row); }}
       @click=${(event: Event) => { if (currentRow(event)) { control.focusRow(index, row); if (currentRow(event)) options.select(row); } }}
-      @keydown=${(event: KeyboardEvent) => { rowKeyEvents.add(event); if (currentRow(event)) control.keydown(event, row, index, options.rtl, options.select); }}>
+      @keydown=${(event: KeyboardEvent) => { rowKeyEvents.add(event); if (currentRow(event)) control.keydown(event, row, index, resolveRtl(options.rtl), options.select); }}>
       ${row.childCount ? html`<button part="source-toggle" type="button" tabindex="-1"
         aria-label=${row.expanded ? options.collapse : options.expand} ?disabled=${row.disabled || control.loading || control.error}
         @click=${(event: Event) => { event.stopPropagation(); if (currentRow(event)) void control.project({ type: 'toggle', key: row.key, expanded: !row.expanded }, true, row); }}
@@ -76,19 +109,16 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
       <span part="source-label">${options.content(row.value)}</span>
     </div>`;
   };
-  return html`<div ${ref((element?: Element) => { tree = element; owner = element?.ownerDocument; })} part="base tree" class="source-tree" role="tree" aria-label=${options.label}
+  return html`<div ${ref(state.treeRef)} part="base tree" class="source-tree" role="tree" aria-label=${options.label}
     aria-multiselectable=${String(options.multiple)} aria-busy=${String(control.loading)}
     tabindex=${control.mountedActive ? '-1' : '0'}
-    @keydown=${(event: KeyboardEvent) => { if (!rowKeyEvents.has(event) && current(event)) control.keydown(event, undefined, control.firstMountedIndex - 1, options.rtl, options.select); }}>
+    @keydown=${(event: KeyboardEvent) => { if (!rowKeyEvents.has(event) && current(event)) control.keydown(event, undefined, control.firstMountedIndex - 1, resolveRtl(state.options.rtl), state.options.select); }}>
     ${control.error ? html`<div part="source-error">${options.error}<button part="source-toggle" type="button" @click=${(event: Event) => { if (current(event) && control.error) control.retry(); }}>${options.retry}</button></div>` : nothing}
     ${control.loading ? html`<div part="source-status">${options.loading}</div>` : nothing}
-    ${control.projection ? html`<div part="source-status">${options.summary}</div>
-      ${control.projection.rows.count === 0 ? html`<div part="source-status">${options.empty}</div>` : html`
+    ${control.projection ? html`<div part="source-status">${options.summary}</div>` : nothing}
+    ${control.projection && control.projection.rows.count === 0 ? html`<div part="source-status">${options.empty}</div>` : control.projection ? html`
         <lr-virtual-list part="source-list" row-projection="light" row-height="auto"
-          .source=${control.adapter} .renderItem=${render} .overscan=${5}
-          ${ref((element?: Element) => {
-            control.list = element as LyraVirtualList | undefined;
-            if (element) setVirtualListCompositionProfile(element, { maxRows: 301, beforeRender: demandCallback(control) });
-          })}></lr-virtual-list>`}` : nothing}
+          .source=${control.adapter} .renderItem=${renderItem} .overscan=${5}
+          ${ref(state.listRef)}></lr-virtual-list>` : nothing}
   </div>`;
 }

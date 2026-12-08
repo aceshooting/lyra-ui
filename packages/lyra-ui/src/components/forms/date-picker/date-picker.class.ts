@@ -28,7 +28,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { observeScrollOverflow } from '../../../internal/scroll-overflow.js';
 import { scrollOverflowFadeStyles } from '../../../internal/scroll-overflow.styles.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
@@ -1780,9 +1780,7 @@ const active = shadowFocusTarget(this);
     const focusedDate = this.focusedDateValue;
     const repairOwner = this.constraintFocusOwner;
     this.constraintFocusOwner = undefined;
-    const active = shadowFocusTarget(this);
-    if (repairOwner && active !== repairOwner &&
-      (active !== null || activeElementIn(this.ownerDocument) !== this.ownerDocument.body)) {
+    if (repairOwner && !mayRestoreHostFocus(this, repairOwner)) {
       this.focusPending = false;
     }
     if (this.focusPending && focusedDate) {

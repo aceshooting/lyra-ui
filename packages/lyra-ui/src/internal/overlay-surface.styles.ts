@@ -86,6 +86,9 @@ export const overlaySurfaceFill = css`
   background: var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)));
   border: var(--lr-border-width-thin) solid
     var(--lr-overlay-border, var(--_lr-overlay-edge, var(--lr-color-border-subtle)));
+  white-space: normal;
+  text-transform: none;
+  letter-spacing: normal;
 `;
 
 /**

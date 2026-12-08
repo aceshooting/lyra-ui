@@ -1,3 +1,4 @@
+export type {} from '../combobox/option.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
@@ -66,7 +67,6 @@ import { styles } from './select.styles.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraAppearance, LyraSize, LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
 import type { LyraOption } from '../combobox/option.class.js';
-import '../combobox/option.class.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import {
   dispatchNativeEvent,
@@ -1249,6 +1249,13 @@ export class LyraSelect<
     this.requestUpdate('required', old);
   }
 
+  private get effectiveSelected(): readonly string[] {
+    if (!this._selected.includes('') || this.resolvedLabelFor('', 0) !== undefined) {
+      return this._selected;
+    }
+    return this._selected.filter((value) => value !== '');
+  }
+
   /** The selected value: a single string outside `multiple` mode (empty when nothing is
    *  selected), a `string[]` inside it.
    *
@@ -1264,8 +1271,9 @@ export class LyraSelect<
    *  why the manifest type is pinned here rather than left to the inferred alias name.
    *  @type {string | string[]} */
   get value(): LyraPickerValue<Multiple> {
+    const selected = this.effectiveSelected;
     return (
-      this.multiple ? [...this._selected] : this._selected[0] ?? ''
+      this.multiple ? [...selected] : selected[0] ?? ''
     ) as LyraPickerValue<Multiple>;
   }
   set value(next: LyraPickerValue<Multiple> | null | undefined) {
@@ -1461,7 +1469,7 @@ export class LyraSelect<
       // leaving `valueMissing` raised is what leaked `:state(invalid)` onto disabled required
       // selects, and with it the documented `:state(user-invalid)` error styling.
       this.validityController.setValidity({});
-    } else if (this.required && this._selected.length === 0) {
+    } else if (this.required && this.effectiveSelected.length === 0) {
       this.validityController.setValidity(
         { valueMissing: true },
         () => this.localize('selectValueMissing')
@@ -1481,27 +1489,28 @@ export class LyraSelect<
       hasInteracted: this.hasInteracted,
       barred: this.barredFromValidation,
     });
-    setCustomState(this.internals, 'blank', this._selected.length === 0);
+    setCustomState(this.internals, 'blank', this.effectiveSelected.length === 0);
   }
 
   private syncFormValue(): void {
+    const selected = this.effectiveSelected;
     if (!this.multiple) {
       // One argument, so the restorable state stays the submitted string itself -- what
       // `formStateRestoreCallback` below reads back for a single-select.
-      this.internals.setFormValue(this._selected[0] ?? '');
+      this.internals.setFormValue(selected[0] ?? '');
       return;
     }
     // A FormData form value submits under the keys baked into the FormData itself, bypassing the
     // element's own `name` the way a plain string value would use it -- so an unnamed multi-select
     // must contribute nothing (matching a nameless native `<select multiple>`) rather than
     // inventing a shared key that would merge with any other unnamed select in the same form.
-    const state = JSON.stringify(this._selected);
+    const state = JSON.stringify(selected);
     if (!this.name) {
       this.internals.setFormValue(null, state);
       return;
     }
     const data = new FormData();
-    for (const value of this._selected) data.append(this.name, value);
+    for (const value of selected) data.append(this.name, value);
     this.internals.setFormValue(data, state);
   }
 
@@ -1800,6 +1809,8 @@ export class LyraSelect<
       return;
     }
     this.reflectSelected();
+    this.syncFormValue();
+    this.updateValidity();
   }
 
   private refreshOptionDefaults(): void {
@@ -2235,16 +2246,10 @@ export class LyraSelect<
     if (changed.has('activeIndex') || changed.has('options') || changed.has('listboxPositioned')) {
       this.revealActiveOption();
     }
-    if (
-      changed.has('touched') ||
-      changed.has('required') ||
-      changed.has('value')
-    ) {
-      this.toggleAttribute(
-        'data-invalid',
-        this.touched && !this.internals.validity.valid
-      );
-    }
+    this.toggleAttribute(
+      'data-invalid',
+      !this.barredFromValidation && this.touched && !this.internals.validity.valid
+    );
     if (changed.has('open')) {
       this.pendingOpenTransitionStart = undefined;
       this.suppressedOpenLifecycleGeneration = undefined;
@@ -2703,11 +2708,10 @@ export class LyraSelect<
     const activeId = active
       ? `${this.listId}-opt-${positionIndex(options).get(active)}`
       : '';
+    const selected = this.effectiveSelected;
     const selectedLabel =
-      this._selected.length > 0 ? this.labelFor(this._selected[0]!) : '';
-    // A cleared single value ('') that no option claims shows the placeholder, like a fresh select.
-    const hasValue = this._selected.length > 0 &&
-      (this.multiple || this._selected[0] !== '' || this.resolvedLabelFor('', 0) !== undefined);
+      selected.length > 0 ? this.labelFor(selected[0]!) : '';
+    const hasValue = selected.length > 0;
     // `loading` covers the whole pending state, not just its committed-value half. With nothing
     // selected `labelFor()` is never reached, so this branch used to fall through to the
     // consumer's own `placeholder` -- forcing them to re-localize, in their own catalog, the exact
@@ -2719,13 +2723,13 @@ export class LyraSelect<
     // Single-mode only: a multi-mode unknown value is flagged per chip by renderTag() instead, and
     // this sr-only join text stays a plain readable string for assistive technology.
     const singleValueUnknown =
-      hasValue && !this.multiple && this.isUnknownValue(this._selected[0]!);
+      hasValue && !this.multiple && this.isUnknownValue(selected[0]!);
     // `0` removes the cap entirely, matching the upstream contract this mirrors.
     const shownValues =
       this.maxOptionsVisible > 0
-        ? this._selected.slice(0, this.maxOptionsVisible)
-        : this._selected;
-    const overflow = this._selected.length - shownValues.length;
+        ? selected.slice(0, this.maxOptionsVisible)
+        : selected;
+    const overflow = selected.length - shownValues.length;
     const showClear = (this.withClear || this.clearable) && hasValue;
     const supporting = formControlSupportingState({
       presence: this.slotPresence, idPrefix: 'select', hint: this.hint,

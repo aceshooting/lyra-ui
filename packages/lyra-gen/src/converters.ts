@@ -1,5 +1,5 @@
 import type { JsonObject, JsonPrimitive, JsonValue, LyraGenResult, LyraGenSchema, LyraGenView } from './types.js';
-import { initialCatalog } from './catalog.js';
+import { initialCatalog } from './catalogs/examples.js';
 import { array, boolean, choice, label, number, object, string } from './catalogs/shared.js';
 import { snapshotJson, validateSchema } from './schema.js';
 import { validateView } from './runtime.js';

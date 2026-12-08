@@ -1,3 +1,6 @@
+export type {} from '../provenance-panel/provenance-panel.class.js';
+export type {} from '../../agent-tools/confirm-bar/confirm-bar.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
@@ -6,6 +9,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import {
   getOwnDataDescriptor,
   hasUnsafeOwnDescriptor,
@@ -22,9 +26,6 @@ import type {
 } from '../provenance-panel/provenance-panel.class.js';
 import type { LyraChunk } from '../chunk-inspector/chunk-inspector.class.js';
 import type { ConfirmBarVariant, LyraConfirmBar } from '../../agent-tools/confirm-bar/confirm-bar.class.js';
-import '../provenance-panel/provenance-panel.class.js';
-import '../../agent-tools/confirm-bar/confirm-bar.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './memory-panel.styles.js';
 import {
   retrievalSemanticLabel,
@@ -473,6 +474,7 @@ export class LyraMemoryPanel extends LyraElement<LyraMemoryPanelEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'memory-panel');
     const pending = this.pendingControlledFocus;
     if (pending === undefined) return;
     this.pendingControlledFocus = undefined;

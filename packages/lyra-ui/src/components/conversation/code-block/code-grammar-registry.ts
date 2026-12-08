@@ -10,6 +10,7 @@
  * subscribes while connected and unsubscribes when it disconnects.
  */
 
+import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { normalizeShikiLanguage } from '../../../internal/shiki/core.js';
 import type { ShikiLanguageSource } from '../../../internal/shiki/core.js';
@@ -35,10 +36,23 @@ interface RegisteredGrammar {
   readonly source: ShikiLanguageSource;
 }
 
-const grammars = new Map<string, RegisteredGrammar>();
-const listeners = new Set<(keys: ReadonlySet<string>) => void>();
-let version = 0;
-let snapshot: Readonly<Record<string, ShikiLanguageSource>> | undefined;
+const codeGrammarRegistryKey = Symbol.for('@aceshooting/lyra-ui.code-grammar-registry.v1');
+interface CodeGrammarRegistryState {
+  readonly grammars: Map<string, RegisteredGrammar>;
+  readonly listeners: Set<(keys: ReadonlySet<string>) => void>;
+  version: number;
+  snapshot: Readonly<Record<string, ShikiLanguageSource>> | undefined;
+}
+const codeGrammarState = sharedBrowserRegistry<CodeGrammarRegistryState>(
+  codeGrammarRegistryKey,
+  () => ({
+    grammars: new Map<string, RegisteredGrammar>(),
+    listeners: new Set<(keys: ReadonlySet<string>) => void>(),
+    version: 0,
+    snapshot: undefined,
+  }),
+);
+const { grammars, listeners } = codeGrammarState;
 
 function validId(value: unknown, what: string): string {
   if (typeof value !== 'string') throw new TypeError(`${what} must be a string.`);
@@ -52,8 +66,8 @@ function validId(value: unknown, what: string): string {
 }
 
 function notify(keys: ReadonlySet<string>): void {
-  version += 1;
-  snapshot = undefined;
+  codeGrammarState.version += 1;
+  codeGrammarState.snapshot = undefined;
   if (keys.size === 0) return;
   // A throwing listener must not strand the rest of the subscribers mid-notification.
   for (const listener of [...listeners]) {
@@ -147,12 +161,12 @@ const noElementMap = {};
 const mergedByElementMap = new WeakMap<object, { version: number; merged: Readonly<Record<string, ShikiLanguageSource>> }>();
 
 function registeredSnapshot(): Readonly<Record<string, ShikiLanguageSource>> {
-  if (!snapshot) {
+  if (!codeGrammarState.snapshot) {
     const next = Object.create(null) as Record<string, ShikiLanguageSource>;
     for (const [key, entry] of grammars) next[key] = entry.source;
-    snapshot = Object.freeze(next);
+    codeGrammarState.snapshot = Object.freeze(next);
   }
-  return snapshot;
+  return codeGrammarState.snapshot;
 }
 
 /**
@@ -168,7 +182,7 @@ export function withRegisteredCodeGrammars(
   if (grammars.size === 0) return elementMap;
   const key: object = elementMap !== null && typeof elementMap === 'object' ? elementMap : noElementMap;
   const cached = mergedByElementMap.get(key);
-  if (cached && cached.version === version) return cached.merged;
+  if (cached && cached.version === codeGrammarState.version) return cached.merged;
   const merged = Object.create(null) as Record<string, ShikiLanguageSource>;
   Object.assign(merged, registeredSnapshot());
   if (key !== noElementMap) {
@@ -186,6 +200,6 @@ export function withRegisteredCodeGrammars(
     }
   }
   Object.freeze(merged);
-  mergedByElementMap.set(key, { version, merged });
+  mergedByElementMap.set(key, { version: codeGrammarState.version, merged });
   return merged;
 }

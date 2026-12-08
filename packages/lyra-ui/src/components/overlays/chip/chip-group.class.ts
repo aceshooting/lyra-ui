@@ -11,7 +11,7 @@ import {
   collectComposedFocusTargets,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
-import { composedContains } from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { styles } from './chip-group.styles.js';
 import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

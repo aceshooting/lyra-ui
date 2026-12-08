@@ -1,6 +1,7 @@
 import type { LyraLabelDisplay, LyraLabelPlacement } from '../../../internal/variants.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -272,10 +273,14 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   get readonly(): boolean {
     return this._readonly;
   }
+  private reflectingDisabled = false;
+
   set readonly(value: boolean) {
     const previous = this._readonly;
     this._readonly = Boolean(value);
     if (this._readonly && this.active) this.cancelStroke();
+    this.toggleAttribute('readonly', this._readonly);
+    this.updateValidity();
     this.requestUpdate('readonly', previous);
   }
 
@@ -286,7 +291,12 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   set disabled(next: boolean) {
     const old = this._disabled;
     this._disabled = Boolean(next);
-    this.toggleAttribute('disabled', this._disabled);
+    this.reflectingDisabled = true;
+    try {
+      this.toggleAttribute('disabled', this._disabled);
+    } finally {
+      this.reflectingDisabled = false;
+    }
     this.syncDisabled();
     this.requestUpdate('disabled', old);
   }
@@ -364,7 +374,8 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   formDisabledCallback(disabled: boolean): void {
-    this.fieldsetDisabled = disabled;
+    if (this.reflectingDisabled) return;
+    this.fieldsetDisabled = disabled && !this._disabled;
     this.syncDisabled();
   }
 
@@ -414,7 +425,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   private get barred(): boolean {
-    return isBarredFromValidation({ disabled: this.inactive }, this.internals);
+    return isBarredFromValidation({ disabled: this.inactive, readonly: this._readonly }, this.internals);
   }
 
   private get surface(): HTMLElement | null | undefined {
@@ -624,7 +635,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
 
   private onBlur(): void {
     if (this.penDown) this.commit();
-    this.markInteracted();
+    if (!this.inactive && !this.matches(':disabled')) this.markInteracted();
   }
 
   private onClear(): void {
@@ -646,8 +657,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
       extraDescribedBy: ['instructions', 'status'],
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const authored = this.getAttribute('aria-label');
-    const hostLabel = authored === '' ? '' : normalizeLabel(authored);
+    const hostLabel = hostAriaLabel(this);
     const count = this._strokes.length;
     const [x, y] = this.cursor;
     return html`
@@ -661,10 +671,10 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
             tabindex=${this.inactive ? nothing : 0}
             aria-roledescription=${this.localize('signaturePad')}
             aria-label=${hostLabel ?? (hasLabel ? nothing : this.localize('signaturePadLabel'))}
-            aria-labelledby=${hostLabel === undefined && hasLabel ? 'label' : nothing}
+            aria-labelledby=${hostLabel === null && hasLabel ? 'label' : nothing}
             aria-describedby=${describedBy}
             aria-disabled=${this.inactive ? 'true' : 'false'}
-            aria-invalid=${hasError || (this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
+            aria-invalid=${hasError || (!this.barred && this.hasInteracted && !this.internals.validity.valid) ? 'true' : 'false'}
             @pointerdown=${this.onPointerDown}
             @pointermove=${this.onPointerMove}
             @pointerup=${this.onPointerEnd}

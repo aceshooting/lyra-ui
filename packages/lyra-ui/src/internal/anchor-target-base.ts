@@ -3,7 +3,7 @@ import { html, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from './announcer.js';
 import { isAccessibilityVisible } from './accessibility-visibility.js';
-import { LyraElement } from './lyra-element.js';
+import type { LyraElement } from './lyra-element.js';
 import { snapshotLyraHighlights } from './highlight-collection.js';
 import { observeTextSelection, textSelectionShadowRoots } from './text-selection-observer.js';
 import type {

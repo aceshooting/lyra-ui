@@ -1,5 +1,6 @@
 import type { LyraGenCatalog, LyraGenComponent, LyraGenResult } from './types.js';
-import { createCatalog as createCatalogDefinition, initialCatalog as builtInCatalog } from './catalogs/examples.js';
+import { createCatalog as createCatalogDefinition } from './catalog-core.js';
+import { initialCatalog as builtInCatalog } from './catalogs/examples.js';
 import { catalogPresetRoles } from './catalogs/presets.js';
 import type { LyraGenCatalogPresetName } from './catalogs/presets.js';
 export { catalogPresetNames, catalogPresetRoles } from './catalogs/presets.js';

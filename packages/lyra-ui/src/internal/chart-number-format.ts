@@ -85,6 +85,23 @@ export function callerFormatterText<A extends readonly unknown[]>(
 }
 
 /**
+ * The string a caller-supplied formatter returns, or `undefined` when it is absent, throws, or
+ * returns a non-string value (for callers that fall back to locale formatting on non-strings).
+ */
+export function callerFormatterString<A extends readonly unknown[]>(
+  formatter: ((...args: A) => unknown) | undefined,
+  ...args: A
+): string | undefined {
+  const result = callerFormatterResult(formatter, ...args);
+  return typeof result === 'string' ? result : undefined;
+}
+
+/** Categorical chart palette token cycling over the 8-slot `--lr-color-chart-*` ramp. */
+export function chartPaletteColor(index: number): string {
+  return `var(--lr-color-chart-${(index % 8) + 1})`;
+}
+
+/**
  * The text of a caller's value formatter, or the locale-aware default when the formatter is
  * absent, throws, or returns nothing. A non-string result is converted to a string.
  */

@@ -185,8 +185,25 @@ export class LyraScatterChart extends LyraChart {
     return this.colorLabel.trim() || this.localize('scatterColorScale');
   }
 
+  private selectedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
+  private pinnedIdsMemo?: { source: readonly (string | number)[] | undefined; ids: ReadonlySet<string | number> };
+
+  private get selectedIdSet(): ReadonlySet<string | number> {
+    if (this.selectedIdsMemo?.source !== this.selectedPoints) {
+      this.selectedIdsMemo = { source: this.selectedPoints, ids: idSet(this.selectedPoints) };
+    }
+    return this.selectedIdsMemo.ids;
+  }
+
+  private get pinnedIdSet(): ReadonlySet<string | number> {
+    if (this.pinnedIdsMemo?.source !== this.pinnedPoints) {
+      this.pinnedIdsMemo = { source: this.pinnedPoints, ids: idSet(this.pinnedPoints) };
+    }
+    return this.pinnedIdsMemo.ids;
+  }
+
   protected override get hasPointDetails(): boolean {
-    return this.colorDomain() !== undefined || idSet(this.selectedPoints).size > 0 || idSet(this.pinnedPoints).size > 0;
+    return this.colorDomain() !== undefined || this.selectedIdSet.size > 0 || this.pinnedIdSet.size > 0;
   }
 
   protected override pointDetailText(point: LyraChartPoint, surface: 'tooltip' | 'table' | 'spoken'): string | undefined {
@@ -198,8 +215,8 @@ export class LyraScatterChart extends LyraChart {
       }));
     }
     if (point.id !== undefined) {
-      if (idSet(this.selectedPoints).has(point.id)) parts.push(this.localize('scatterPointSelected'));
-      if (idSet(this.pinnedPoints).has(point.id)) parts.push(this.localize('scatterPointPinned'));
+      if (this.selectedIdSet.has(point.id)) parts.push(this.localize('scatterPointSelected'));
+      if (this.pinnedIdSet.has(point.id)) parts.push(this.localize('scatterPointPinned'));
     }
     return parts.length ? parts.join(this.localize('chartSummarySeparator')) : undefined;
   }
@@ -261,8 +278,8 @@ export class LyraScatterChart extends LyraChart {
   }
 
   private drawRings(chart: RingChart): void {
-    const selected = idSet(this.selectedPoints);
-    const pinned = idSet(this.pinnedPoints);
+    const selected = this.selectedIdSet;
+    const pinned = this.pinnedIdSet;
     if (!selected.size && !pinned.size) return;
     const style = this.resolveRingStyle();
     const ctx = chart.ctx;

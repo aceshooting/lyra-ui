@@ -1,14 +1,16 @@
 import type * as HierarchySourceControllerModule from './hierarchy-source-controller.js';
+import type * as HierarchySourceSearchModule from './hierarchy-source-search.js';
 import type * as HierarchySourceViewModule from './hierarchy-source-view.js';
 import type * as HierarchySummarySourceModule from './hierarchy-summary-source.js';
 import { requestContextUpdate } from './context-update.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 
-/** The provider controller, virtualized view and summary adapter a source-mode host renders with. */
+/** The provider controller, virtualized view, summary adapter and search/copy helpers a source-mode host renders with. */
 export interface HierarchySourceRuntime {
   readonly controller: typeof HierarchySourceControllerModule;
   readonly view: typeof HierarchySourceViewModule;
   readonly summary: typeof HierarchySummarySourceModule;
+  readonly search: typeof HierarchySourceSearchModule;
 }
 
 let shared: Promise<HierarchySourceRuntime> | undefined;
@@ -24,8 +26,9 @@ export function loadHierarchySourceRuntime(registerElements: () => Promise<unkno
     import('./hierarchy-source-controller.js'),
     import('./hierarchy-source-view.js'),
     import('./hierarchy-summary-source.js'),
+    import('./hierarchy-source-search.js'),
     Promise.resolve().then(registerElements),
-  ]).then(([controller, view, summary]): HierarchySourceRuntime => Object.freeze({ controller, view, summary }));
+  ]).then(([controller, view, summary, search]): HierarchySourceRuntime => Object.freeze({ controller, view, summary, search }));
   shared = attempt;
   void attempt.catch(() => {
     if (shared === attempt) shared = undefined;
@@ -83,6 +86,17 @@ export class HierarchySourceRuntimeGate {
       done = await complete();
     }
     return done;
+  }
+
+  /** Reveals `key` through `control()`, lazily loading the runtime first while `bound()` holds. */
+  reveal(
+    key: string,
+    bound: () => boolean,
+    control: () => { reveal(key: string): Promise<boolean> } | undefined,
+  ): Promise<boolean> {
+    if (!bound()) return Promise.resolve(false);
+    return control()?.reveal(key) ?? this.ensure(bound)
+      .then(() => (bound() ? control()?.reveal(key) : undefined) ?? false);
   }
 
   /** Resolves the runtime while `bound()` holds, e.g. before a pending reveal or the first source render. */

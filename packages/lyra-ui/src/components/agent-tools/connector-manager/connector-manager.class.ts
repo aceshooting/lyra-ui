@@ -1,3 +1,4 @@
+export type {} from '../../forms/button/button.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
@@ -8,7 +9,6 @@ import { contextualActionName, normalizeLabel } from '../../../internal/accessib
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
-import '../../forms/button/button.class.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraFrame } from '../../../internal/variants.js';

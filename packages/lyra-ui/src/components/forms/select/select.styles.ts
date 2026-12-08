@@ -1,26 +1,20 @@
-import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
 import { activeFill, disabledControl, focusRing, focusRingOutlineFrom, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
-import { glassSurface } from '../../../internal/glass-surface.styles.js';
-import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
-import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import {
   formControlFocusHalo,
   formControlFieldTransition,
   formControlInvalidBorder,
-  formControlListboxOptionSizes,
   formControlRequiredMarker,
-  formControlTextWrap,
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
+import { anchoredPopupOpen, anchoredPopupReveal } from '../../../internal/overlay-surface.styles.js';
 import {
-  anchoredPopupOpen,
-  anchoredPopupReveal,
-  overlaySurface,
-  overlaySurfaceControlEdge,
-} from '../../../internal/overlay-surface.styles.js';
+  listboxControlCommon,
+  listboxOptionChrome,
+  listboxPopupBase,
+} from '../../../internal/listbox-field.styles.js';
 
 export const styles = css`
   :host {
@@ -143,11 +137,6 @@ export const styles = css`
   }
   [part="trigger"] {
     ${formControlFieldTransition}
-  }
-  @media (prefers-reduced-motion: reduce) {
-    :host {
-      --_lr-form-control-transition: none;
-    }
   }
   [part="trigger"]:focus-visible {
     ${focusRing}
@@ -301,10 +290,7 @@ export const styles = css`
     color: var(--lr-color-text-quiet);
     pointer-events: none;
   }
-  [part="start"][hidden],
-  [part="end"][hidden] {
-    display: none;
-  }
+  ${listboxControlCommon}
 
   .trigger-label {
     flex: 1 1 auto;
@@ -357,16 +343,6 @@ export const styles = css`
     font-size: var(--lr-select-tag-font-size, var(--_lr-select-tag-font-size));
     line-height: var(--lr-line-height-none);
     pointer-events: auto;
-  }
-  [part="tag-label"] {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  [part~="tag-overflow"] {
-    color: var(--lr-color-text-quiet);
-    white-space: nowrap;
   }
 
   [part~="tag__remove-button"] {
@@ -474,40 +450,10 @@ export const styles = css`
     );
     line-height: var(--lr-line-height-none);
   }
-  [part="expand-icon"] svg {
-    transform: rotate(90deg);
-  }
 
-  [part="listbox"][hidden] {
-    display: none;
-  }
-
+  ${listboxPopupBase}
   [part="listbox"] {
     position: absolute;
-    z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    box-sizing: border-box;
-    max-block-size: min(
-      var(--lr-size-18rem),
-      var(--lr-positioner-available-block-size, var(--lr-size-18rem))
-    );
-    /* Per the CSS overflow spec, pinning one axis to a non-'visible' value forces the other to
-       'auto', and an implicit overflow-x: auto risks a phantom horizontal scrollbar from sub-pixel
-       rounding on a vertical-only listbox. Pin it explicitly -- same fix as lr-tab-group' tablist,
-       opposite axis. */
-    overflow-y: auto;
-    overflow-x: hidden;
-    /* Opt-in theme-level scrollbar hooks, read directly with this listbox's previous 'auto' as the
-       fallback, so nothing changes until an ancestor or :root sets the --lr-theme-* input. */
-    scrollbar-width: var(--lr-theme-scrollbar-width, auto);
-    scrollbar-gutter: var(--lr-theme-scrollbar-gutter, auto);
-    scrollbar-color: var(--lr-theme-scrollbar-color, auto);
-    inline-size: max-content;
-    /* The shared overlay-surface family (internal/overlay-surface.styles.ts): the listbox is a
-       floating surface and retints with every other popup, not with the trigger it drops from. */
-    ${overlaySurface}
-    ${overlaySurfaceControlEdge}
-    /* Anchored overlay: a positioner-placed listbox floating over page content, not a modal layer. */
-    box-shadow: var(--lr-overlay-shadow-anchored, var(--lr-shadow-m));
     /* Retain layout during the outgoing transition. Once it settles, hidden removes the
        closed popup from layout so its stale position cannot enlarge an ancestor's scroll area. */
     ${anchoredPopupReveal}
@@ -515,31 +461,6 @@ export const styles = css`
     transition: opacity var(--_lr-select-popup-transition),
       transform var(--_lr-select-popup-transition),
       visibility var(--_lr-select-popup-transition);
-  }
-  /* Content-sized default: at least readable (12rem), never a page-spanning wall of text (28rem).
-     Scoped away from a width-synced listbox below, whose own inline size is the trigger's width --
-     an intentional bound the content-based clamp would otherwise fight. Unset sync renders exactly
-     what this part always rendered. */
-  :host(:not([sync="width"]):not([sync="both"])) [part="listbox"] {
-    min-inline-size: min(
-      var(--lr-size-12rem),
-      var(--lr-positioner-available-inline-size, var(--lr-size-12rem))
-    );
-    max-inline-size: min(
-      var(--lr-popover-viewport-clamp),
-      var(--lr-size-28rem),
-      var(--lr-positioner-available-inline-size, 100vw)
-    );
-  }
-  /* place()'s sync writes the trigger's own width as an inline style, which already wins the
-     cascade over this rule's max-inline-size -- this only keeps the available-space ceiling so an
-     unusually wide trigger still can't push the listbox off-screen. No --lr-popover-viewport-clamp
-     term here, matching lr-popup and lr-combobox: that ceiling exists for a free-floating surface
-     that could be sized past the viewport, and a width-synced listbox is anchored to an element
-     already on screen and measured against the space actually available beside it. */
-  :host([sync="width"]) [part="listbox"],
-  :host([sync="both"]) [part="listbox"] {
-    max-inline-size: var(--lr-positioner-available-inline-size, 100vw);
   }
   :host([hoist]) [part="listbox"] {
     position: fixed;
@@ -556,26 +477,7 @@ export const styles = css`
     pointer-events: none;
     transition: none;
   }
-  @media (prefers-reduced-motion: reduce) {
-    [part="listbox"] {
-      transition: none !important;
-    }
-  }
 
-  [part="option"] {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: var(--lr-space-xs);
-    inline-size: 100%;
-    border: var(--lr-border-width-thin) solid transparent;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  ${formControlListboxOptionSizes}
   [part="option"][aria-selected="true"] {
     /* Per-component indirection (var() fallbacks to the shared brand tokens leave unset rendering
        unchanged), like the active-bg indirection below and lr-segmented's/lr-tab-group'
@@ -611,46 +513,7 @@ export const styles = css`
   [part="option"]:where(:not([aria-disabled="true"])):active {
     background: ${activeFill('var(--lr-select-option-active-bg, var(--lr-color-brand-quiet))')};
   }
-  [part="option"][aria-disabled="true"] {
-    ${disabledControl}
-  }
-  [part="option-dot"] {
-    inline-size: var(--lr-size-0-5rem);
-    block-size: var(--lr-size-0-5rem);
-    border-radius: 50%;
-    flex: 0 0 auto;
-  }
-  /* Cloned <lr-option> start/end adornments -- same shape as lr-combobox's identical parts, capped
-     so one oversized adornment cannot take over the row. */
-  [part="option-start"],
-  [part="option-end"] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    max-inline-size: 40%;
-    overflow: hidden;
-  }
-  /* The part is a centred flex container, so a text child is clipped on both sides unless it
-     carries its own shrinkable block with the ellipsis. */
-  [part="option-start"] > *,
-  [part="option-end"] > * {
-    min-inline-size: 0;
-    max-inline-size: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  [part="option-label"] {
-    display: flex;
-    flex-direction: column;
-    flex: 1 1 auto;
-    min-inline-size: 0;
-  }
-  [part="option-sub"] {
-    font-size: var(--lr-font-size-xs);
-    color: var(--lr-color-text-quiet);
-  }
+  ${listboxOptionChrome}
   /* A committed value with no matching option (a stale value, or a programmatic assignment that
      never matched anything): render distinguishably rather than leaking a bare, unexplained label
      -- mirrors lr-model-select's dashed/italic stale-value treatment. */
@@ -698,17 +561,11 @@ export const styles = css`
     color: inherit;
   }
 
-  [part="form-control"],
-  [part="form-control-label"],
-  [part~="hint"],
-  [part="error"] {
-    ${formControlTextWrap}
-  }
-
   [part="option"] {
     box-sizing: border-box;
     min-inline-size: 0;
     max-inline-size: 100%;
+    cursor: pointer;
   }
 
   [part="option-label"] {
@@ -721,19 +578,6 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  .group-label {
-    padding: var(--lr-space-xs) var(--lr-space-s) 0;
-    font-size: var(--lr-size-0-6875rem);
-    font-weight: var(--lr-font-weight-bold);
-    text-transform: uppercase;
-    letter-spacing: var(--lr-size-0-04em);
-    color: var(--lr-color-text-quiet);
-  }
-
-  ${glassScrollLayerStyles}
-  ${glassIndependentRootStyles}
-  ${glassSurface('[part="listbox"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
-  ${forcedColorsSelected}
   ${formControlInvalidBorder(css`[part="trigger"]`)}
   ${formControlTouchFontFloor(css`[part="trigger"]`, css`var(--lr-select-font-size, var(--_lr-select-font-size))`)}
 `;

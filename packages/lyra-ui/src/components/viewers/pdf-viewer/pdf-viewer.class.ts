@@ -2483,14 +2483,13 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   private renderPageItem = (pageNumber: unknown): TemplateResult => {
     const number = pageNumber as number;
-    const highlightTransform = this.effectiveDirection === 'rtl' ? '50%' : '-50%';
     return html`<div part="page" @click=${(e: MouseEvent) => this.onPageClick(number, e)}>
       <canvas part="page-canvas" ${ref(this.pageCanvasRef(number))}></canvas>
       <div part="page-error" hidden></div>
       <lr-highlight-layer
         ${ref(this.highlightLayerRef(number))}
         aria-label=${this.localize('pdfViewerPageHighlights', undefined, { page: getNumberFormat(this.effectiveLocale).format(number) })}
-        style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: `translateX(${highlightTransform})` })}
+        style=${styleMap({ position: 'absolute', 'inset-block-start': 'var(--lr-space-m)', 'inset-inline-start': '50%', transform: 'var(--_lr-pdf-highlight-transform, translateX(-50%))' })}
         @lr-highlight-activate=${this.onHighlightLayerActivate}
       ></lr-highlight-layer>
       <div part="text-layer" ${ref(this.textLayerContainerRef(number))}></div>

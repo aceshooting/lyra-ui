@@ -5,6 +5,8 @@
 // here would put the icon implementation plus its unreachable sanitizer chunk back into every
 // consumer's graph, which is exactly what the lean entry exists to avoid -- see
 // icon-button-register.ts's own header comment for the full trade.
+export type {} from './lr-dialog.js';
+export type {} from './lr-document-preview.js';
 export type { DialogCloseReason } from './overlays/dialog/dialog.class.js';
 export type { LyraEbookViewerEventMap } from './viewers/ebook-viewer/ebook-viewer.class.js';
 export type { LyraNotebookViewerEventMap } from './viewers/notebook-viewer/notebook-viewer.class.js';
@@ -19,7 +21,10 @@ export * from './viewers/document-viewer/registry.js';
 export * from '../internal/document-anchors.js';
 import { LyraDocumentViewer } from './viewers/document-viewer/document-viewer.class.js';
 import { defineElement } from '../internal/prefix.js';
-import './lr-dialog.js';
-import './lr-document-preview.js';
+import { defineLazyChildren } from '../internal/lazy-children.js';
 
+defineLazyChildren('document-viewer', {
+  dialog: () => import('./lr-dialog.js'),
+  'document-preview': () => import('./lr-document-preview.js'),
+});
 defineElement('document-viewer', LyraDocumentViewer);

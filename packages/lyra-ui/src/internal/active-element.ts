@@ -121,6 +121,21 @@ export function activeFocusFromHost(host: Element): Element | null {
   return local ?? (root === host.ownerDocument ? null : deepActiveElementIn(host.ownerDocument));
 }
 
+/** True while focus is still on `origin` (inside `host`), or has dropped to no target / `body` /
+ *  `documentElement` / `host` without moving to a different control — works inside nested shadow roots. */
+export function mayRestoreHostFocus(host: Element, origin?: Element | null): boolean {
+  const internalActive = shadowFocusTarget(host);
+  if (internalActive !== null) return origin === undefined ? true : internalActive === origin;
+  const doc = host.ownerDocument;
+  const active = activeFocusFromHost(host);
+  return (
+    active === null ||
+    active === doc.body ||
+    active === doc.documentElement ||
+    active === host
+  );
+}
+
 /** True while a delayed focus move still starts from the same control, or its removal left
  * the document with no focused control. A later intentional focus destination wins. */
 export function captureFocusContinuity(host: Element): () => boolean {

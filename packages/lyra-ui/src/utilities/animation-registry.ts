@@ -1,3 +1,4 @@
+import { sharedBrowserRegistry } from '../internal/browser-registry.js';
 import { prefersReducedMotion } from '../internal/motion.js';
 
 /** A component animation expressed in the native Web Animations API vocabulary. Each logical
@@ -42,11 +43,18 @@ interface RegistryEntry {
   active: boolean;
 }
 
-const defaultAnimations = new Map<string, RegistryEntry>();
-// The registry never holds an element strongly. A per-element cleanup closure captures only its
-// small name->entry map, not the element used as the WeakMap key, so retaining the cleanup does not
-// keep a detached component alive either.
-const elementAnimations = new WeakMap<Element, Map<string, RegistryEntry>>();
+const animationRegistryKey = Symbol.for('@aceshooting/lyra-ui.animation-registry.v1');
+interface AnimationRegistryState {
+  readonly defaultAnimations: Map<string, RegistryEntry>;
+  readonly elementAnimations: WeakMap<Element, Map<string, RegistryEntry>>;
+}
+const { defaultAnimations, elementAnimations } = sharedBrowserRegistry<AnimationRegistryState>(
+  animationRegistryKey,
+  () => ({
+    defaultAnimations: new Map<string, RegistryEntry>(),
+    elementAnimations: new WeakMap<Element, Map<string, RegistryEntry>>(),
+  }),
+);
 
 function isElement(value: unknown): value is Element {
   // Do not use `instanceof Element`: elements from another browsing context have a different

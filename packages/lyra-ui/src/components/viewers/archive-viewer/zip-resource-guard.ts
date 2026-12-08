@@ -14,7 +14,15 @@ const ZIP_EXTRA_UNICODE_PATH = 0x7075;
 const ZIP_EXTRA_AES = 0x9901;
 // Bounded input views cap what one decoder step can expand.
 const INFLATE_INPUT_SLICE_BYTES = 16 * 1024;
+const STORED_YIELD_BYTES = 4 * 1024 * 1024;
+const STORED_YIELD_ENTRIES = 250;
 const XML_TAG_OPEN = 0x3c;
+
+function yieldStoreSlice(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
 
 export interface ZipEntryInfo {
   name: string;
@@ -35,6 +43,8 @@ export interface ZipArchiveGuardOptions {
   verifyCrc?: boolean;
   allowNonZip?: boolean;
   signal?: AbortSignal;
+  /** Skip inflating entries without an inspector on follow-up passes after pass 1 verified the archive. */
+  inspectOnlySelected?: boolean;
   createInspector?: (entry: ZipEntryInfo) => ZipEntryInspector | undefined;
 }
 
@@ -526,14 +536,17 @@ export async function assertZipArchiveWithinLimits(
   const { view, entries } = metadata;
 
   let measuredBytes = 0;
+  let storedSyncBytes = 0;
+  let storedSyncEntries = 0;
   for (const entry of entries) {
     throwIfAborted(options.signal);
+    const inspector = options.createInspector?.(entry);
+    if (options.inspectOnlySelected && !inspector) continue;
     if (view.getUint16(entry.localOffset + 8, true) !== entry.compression) {
       throw new LyraResourceLimitError(`The ${options.description} archive is malformed.`);
     }
     const { dataOffset } = entry;
     const dataEnd = dataOffset + entry.compressedBytes;
-    const inspector = options.createInspector?.(entry);
     const crc = { value: 0xffffffff };
     let actualBytes: number;
     if (entry.compression === ZIP_COMPRESSION_STORE) {
@@ -542,6 +555,14 @@ export async function assertZipArchiveWithinLimits(
       inspector?.write(chunk);
       inspector?.close();
       actualBytes = entry.compressedBytes;
+      storedSyncBytes += chunk.byteLength;
+      storedSyncEntries += 1;
+      if (storedSyncBytes >= STORED_YIELD_BYTES || storedSyncEntries >= STORED_YIELD_ENTRIES) {
+        storedSyncBytes = 0;
+        storedSyncEntries = 0;
+        await yieldStoreSlice();
+        throwIfAborted(options.signal);
+      }
     } else if (entry.compression === ZIP_COMPRESSION_DEFLATE) {
       actualBytes = await measureDeflateOutput(
         source,

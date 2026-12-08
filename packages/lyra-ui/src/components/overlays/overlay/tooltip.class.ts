@@ -816,7 +816,11 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
 
   private syncInteractionTrigger(): void {
     const next = this.resolveInteractionTrigger();
-    setCustomState(this.tooltipInternals, 'external-trigger', Boolean(next && this.for && !this.slottedTriggerElement));
+    setCustomState(
+      this.tooltipInternals,
+      'external-trigger',
+      Boolean(!this.slottedTriggerElement && (this.for || this.anchor || this.virtualAnchor)),
+    );
     this.adoptTrigger(next);
   }
   /** Registers a virtual-anchor or actionable tooltip with the shared overlay manager

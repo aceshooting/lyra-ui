@@ -12,7 +12,8 @@ import {
 import "../../lr-ebook-viewer.js";
 import { __setEpubJsForTesting } from "./ebook-loader.js";
 import type { LyraEbookViewer } from "../../lr-ebook-viewer.js";
-import { DEFAULT_MAX_RESOURCE_BYTES } from "../../../internal/resource-loader.js";
+import { assertEpubArchiveWithinLimits } from './epub-resource-guard.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, LyraResourceLimitError } from "../../../internal/resource-loader.js";
 import { MINIMAL_EPUB_BASE64 } from "./fixtures/minimal-epub-fixture.js";
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from "../../../internal/announcer.js";
 import { VIEWER_SEARCH_QUERY_LIMIT, VIEWER_SEARCH_WORK_LIMIT } from "../viewer-search-limits.js";
@@ -3982,5 +3983,53 @@ describe('lr-ebook-viewer remediation', () => {
     } finally {
       restore();
     }
+  });
+
+  it('rejects EPUB package metadata declaring a DOCTYPE before invoking DOMParser', async () => {
+    const nameBytes = new TextEncoder().encode('META-INF/container.xml');
+    const dataBytes = new TextEncoder().encode('<?xml version="1.0"?><!DOCTYPE container [<!ENTITY x "a">]><container/>');
+    const localLen = 30 + nameBytes.length + dataBytes.length;
+    const centralLen = 46 + nameBytes.length;
+    const zip = new Uint8Array(localLen + centralLen + 22);
+    const view = new DataView(zip.buffer);
+    view.setUint32(0, 0x04034b50, true);
+    view.setUint16(4, 20, true);
+    view.setUint32(18, dataBytes.length, true);
+    view.setUint32(22, dataBytes.length, true);
+    view.setUint16(26, nameBytes.length, true);
+    zip.set(nameBytes, 30);
+    zip.set(dataBytes, 30 + nameBytes.length);
+    view.setUint32(localLen, 0x02014b50, true);
+    view.setUint16(localLen + 4, 20, true);
+    view.setUint16(localLen + 6, 20, true);
+    view.setUint32(localLen + 20, dataBytes.length, true);
+    view.setUint32(localLen + 24, dataBytes.length, true);
+    view.setUint16(localLen + 28, nameBytes.length, true);
+    zip.set(nameBytes, localLen + 46);
+    const eocd = localLen + centralLen;
+    view.setUint32(eocd, 0x06054b50, true);
+    view.setUint16(eocd + 8, 1, true);
+    view.setUint16(eocd + 10, 1, true);
+    view.setUint32(eocd + 12, centralLen, true);
+    view.setUint32(eocd + 16, localLen, true);
+
+    let parsed = false;
+    const original = globalThis.DOMParser;
+    globalThis.DOMParser = class extends original {
+      override parseFromString(source: string, type: DOMParserSupportedType): Document {
+        parsed = true;
+        return super.parseFromString(source, type);
+      }
+    };
+    let rejected: unknown;
+    try {
+      await assertEpubArchiveWithinLimits(zip.buffer);
+    } catch (error) {
+      rejected = error;
+    } finally {
+      globalThis.DOMParser = original;
+    }
+    expect(rejected).to.be.instanceOf(LyraResourceLimitError);
+    expect(parsed).to.equal(false);
   });
 });

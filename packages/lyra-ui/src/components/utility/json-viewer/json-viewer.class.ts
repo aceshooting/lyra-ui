@@ -24,19 +24,15 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { styles } from './json-viewer.styles.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraInspectionNode } from '../../../data-sources.js';
-import { HierarchySourceController, hierarchyField } from '../../../internal/hierarchy-source-controller.js';
+import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
-import {
-  hasHierarchySourceCopy,
-  hierarchyCopyScope,
+import type {
   HierarchySourceCopyController,
   HierarchySourceSearchController,
 } from '../../../internal/hierarchy-source-search.js';
-import { applyHierarchySourceEffects, captureHierarchySourceEffects, hierarchySourceSummary } from '../../../internal/hierarchy-summary-source.js';
-import { hierarchySourceView } from '../../../internal/hierarchy-source-view.js';
+import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 export type JsonViewerTreeSource = LyraHierarchySource<LyraInspectionNode, LyraHierarchyQuery>;
-const INSPECTION_KINDS = new Set(['object', 'array', 'scalar', 'element', 'attribute', 'text', 'comment', 'processing-instruction']);
 
 import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import {
@@ -485,37 +481,57 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private _treeSource?: JsonViewerTreeSource;
   private sourceMode = false;
   private copyIntent = 0;
+  private sourceSearchIntent = 0;
   private sourceBinding?: { source: JsonViewerTreeSource | undefined; query: string; locale: string };
   private sourceAnnouncement?: string;
-  private readonly hierarchy = new HierarchySourceController<LyraInspectionNode>(this, {
-    normalize: (value, key) => this.normalizeSourceNode(value, key),
-    onChange: () => this.requestUpdate('sourceState', null), accepted: () => {}, deferDisconnect: true,
-    payload: { maxUnits: 2_000_000, maxRowUnits: 327_702,
-      unitsOf: node => node.name.length + node.path.length + (node.value?.length ?? 0) + node.kind.length },
-  });
+  private provider?: HierarchySourceController<LyraInspectionNode>;
+  private searchController?: HierarchySourceSearchController;
+  private copyController?: HierarchySourceCopyController;
+  // Source mode loads its provider controller, search/copy helpers, view and virtualized list on first use.
+  /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
+   * @renderController HierarchySourceRuntimeGate */
+  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
+  private get hierarchy(): HierarchySourceController<LyraInspectionNode> | undefined {
+    const runtime = this.sourceRuntime.runtime;
+    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+      normalize: (value, key) => runtime.search.normalizeInspectionSourceNode(value, key),
+      onChange: () => this.requestUpdate('sourceState', null), accepted: () => {}, deferDisconnect: true,
+      payload: { maxUnits: 2_000_000, maxRowUnits: 327_702,
+        unitsOf: node => node.name.length + node.path.length + (node.value?.length ?? 0) + node.kind.length },
+    }));
+  }
 
-  private readonly sourceSearch = new HierarchySourceSearchController({
-    host: this,
-    control: this.hierarchy,
-    source: () => this.treeSource,
-    query: () => this.query,
-    cursor: () => this.activeSearchIndex,
-    setCursor: (index) => { this.activeSearchIndex = index; },
-    changed: () => this.requestUpdate('sourceSearchResult', null),
-    emitChange: () => this.emitSearchChange(),
-  });
-  private readonly sourceCopy = new HierarchySourceCopyController({
-    host: this,
-    control: this.hierarchy,
-    source: () => this.treeSource,
-    sinks: {
-      clearFeedback: () => this.copyFeedback.clear(),
-      feedback: (key, ok) => this.copyFeedback.show(key, ok),
-      message: (ok) => this.localize(ok ? 'copied' : 'copyFailed'),
-      announce: (message) => this.searchAnnouncementSink.announcePolite(message),
-      emit: (name, detail) => this.emit(name, detail ?? null),
-    },
-  });
+  private get sourceSearch(): HierarchySourceSearchController | undefined {
+    const runtime = this.sourceRuntime.runtime;
+    const control = this.hierarchy;
+    return runtime && control ? (this.searchController ??= new runtime.search.HierarchySourceSearchController({
+      host: this,
+      control,
+      source: () => this.treeSource,
+      query: () => this.query,
+      cursor: () => this.activeSearchIndex,
+      setCursor: (index) => { this.activeSearchIndex = index; },
+      changed: () => this.requestUpdate('sourceSearchResult', null),
+      emitChange: () => this.emitSearchChange(),
+    })) : undefined;
+  }
+
+  private get sourceCopy(): HierarchySourceCopyController | undefined {
+    const runtime = this.sourceRuntime.runtime;
+    const control = this.hierarchy;
+    return runtime && control ? (this.copyController ??= new runtime.search.HierarchySourceCopyController({
+      host: this,
+      control,
+      source: () => this.treeSource,
+      sinks: {
+        clearFeedback: () => this.copyFeedback.clear(),
+        feedback: (key, ok) => this.copyFeedback.show(key, ok),
+        message: (ok) => this.localize(ok ? 'copied' : 'copyFailed'),
+        announce: (message) => this.searchAnnouncementSink.announcePolite(message),
+        emit: (name, detail) => this.emitCopyEvent(name, detail),
+      },
+    })) : undefined;
+  }
 
   /** Whole-source inspection provider. Takes display precedence over data; maxNodes and expandDepth
    * apply only to legacy data. Reassign, including the same identity, or requestUpdate() to refresh.
@@ -534,78 +550,88 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   /** Reveals and focuses an exact provider key; compact keys can address arbitrarily deep nodes.
    * Resolves false when absent, superseded, or no provider is active. */
   revealSourceKey(key: string): Promise<boolean> {
-    this.sourceSearch.supersedeSteps();
-    return this.treeSource === undefined ? Promise.resolve(false) : this.hierarchy.reveal(key);
+    this.searchController?.supersedeSteps();
+    const source = this._treeSource;
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.hierarchy);
   }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return this.sourceRuntime.settled(() => super.getUpdateComplete());
+  }
+
   private syncSource(force = false): void {
-    if (!this.hierarchy) return;
     const source = this.treeSource;
     const query = this.query ?? '';
     const locale = this.effectiveLocale;
     const binding = this.sourceBinding;
     if (source === undefined && !this.sourceMode && binding?.source === undefined) return;
+    if (source !== undefined && !this.sourceRuntime.runtime) {
+      this.sourceRuntime.request(() => this.treeSource !== undefined);
+      return;
+    }
     if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
+    const control = source === undefined ? this.provider : this.hierarchy;
+    if (!control) return;
     this.invalidateSourceSearch();
-    this.hierarchy.update(source, locale, force, { search: query, hiddenKinds: [] });
+    control.update(source, locale, force, { search: query, hiddenKinds: [] });
     if (source === this.treeSource && query === (this.query ?? '') && locale === this.effectiveLocale)
       this.sourceBinding = { source, query, locale };
   }
-  private normalizeSourceNode(value: unknown, key: string): LyraInspectionNode {
-    const name = hierarchyField(value, 'name');
-    const path = hierarchyField(value, 'path');
-    const kind = hierarchyField(value, 'kind');
-    const text = hierarchyField(value, 'value');
-    if (typeof name !== 'string' || name.length > 65_536 || typeof path !== 'string' || path.length > 65_536 || path !== key ||
-      typeof kind !== 'string' || !INSPECTION_KINDS.has(kind) || (text !== undefined && (typeof text !== 'string' || text.length > 65_536)))
-      throw new TypeError('Invalid inspection node');
-    return Object.freeze({ name, path, kind: kind as LyraInspectionNode['kind'], ...(text === undefined ? {} : { value: text as string }) });
-  }
   private invalidateSourceSearch(): void {
-    this.sourceSearch?.invalidate();
-    this.sourceCopy?.invalidate();
+    this.sourceSearchIntent = (this.sourceSearchIntent ?? 0) + 1;
+    this.searchController?.invalidate();
+    this.copyController?.invalidate();
     this.copyIntent = (this.copyIntent ?? 0) + 1;
     if (this.activeSearchIndex !== undefined && (this._treeSource !== undefined || this.sourceMode)) this.activeSearchIndex = -1;
     this.copyFeedback?.clear();
   }
   private sourceSummary(): string {
-    const summary = hierarchySourceSummary(this.hierarchy.projection, this.effectiveLocale);
+    const control = this.hierarchy;
+    const summary = control && this.sourceRuntime.runtime!.summary.hierarchySourceSummary(control.projection, this.effectiveLocale);
     return summary ? this.localize('treeSourceSummary', undefined, summary) : '';
   }
   private sourceCopyButton(node?: LyraInspectionNode): TemplateResult | typeof nothing {
-    if (!this.copyable || !hasHierarchySourceCopy(() => this.treeSource)) return nothing;
+    const runtime = this.sourceRuntime.runtime;
+    const control = this.hierarchy;
+    if (!runtime || !control || !this.copyable || !runtime.search.hasHierarchySourceCopy(() => this.treeSource)) return nothing;
     const source = this.treeSource;
-    const epoch = this.hierarchy.epoch;
+    const epoch = control.epoch;
     const key = node?.path ?? null;
-    const projection = this.hierarchy.projection;
+    const projection = control.projection;
     const label = node ? this.localize('jsonCopyLabel', undefined, { label: node.name }) : this.localize('copyJson');
     return html`<button part="copy-button" type="button" aria-label=${this.copyLabel(key ?? 'toolbar', label)}
       @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
       @click=${(event: Event) => {
         event.stopPropagation();
         const button = event.currentTarget as HTMLButtonElement;
-        if (button.isConnected && button.getRootNode() === this.renderRoot && !this.hierarchy.loading &&
-          projection === this.hierarchy.projection && source === this.treeSource && epoch === this.hierarchy.epoch)
-          void this.sourceCopy.copy(key, hierarchyCopyScope(node?.kind), 25 * 1024 * 1024, key ?? 'toolbar');
+        if (button.isConnected && button.getRootNode() === this.renderRoot && !control.loading &&
+          projection === control.projection && source === this.treeSource && epoch === control.epoch)
+          void this.sourceCopy?.copy(key, runtime.search.hierarchyCopyScope(node?.kind), 25 * 1024 * 1024, key ?? 'toolbar');
       }}>${this.copyLabel(key ?? 'toolbar', this.localize('copy'))}</button>`;
   }
   private renderSourceNode(node: LyraInspectionNode): TemplateResult {
-    const match = this.sourceSearch.isMatch(node.path);
-    const active = this.sourceSearch.isActive(node.path);
+    const search = this.sourceSearch;
+    const match = Boolean(search?.isMatch(node.path));
+    const active = Boolean(search?.isActive(node.path));
     return html`<span part="key" ?data-match=${match} ?data-active=${active}>${node.name}</span><span aria-hidden="true">:</span><span
       part="value" data-type=${node.kind === 'scalar' ? 'string' : node.kind} ?data-match=${match} ?data-active=${active}>${node.value ?? node.kind}</span>${this.sourceCopyButton(node)}`;
   }
   private renderSource(): TemplateResult {
-    const partial = !this.sourceSearch.exact && Boolean(this.query);
-    const count = this.sourceSearch.count;
+    const runtime = this.sourceRuntime.runtime;
+    const control = this.hierarchy;
+    const search = this.sourceSearch;
+    if (!runtime || !control || !search) return html``;
+    const partial = !search.exact && Boolean(this.query);
+    const count = search.count;
     return html`<div class="source-shell" style=${styleMap(sanitizeCssLength(this.maxHeight) ? { '--lr-json-viewer-max-height': sanitizeCssLength(this.maxHeight)! } : {})}>
-      ${this.copyable && hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
-      ${hierarchySourceView(this.hierarchy, {
-        label: hostAriaLabel(this) ?? this.localize('jsonValue'), rtl: this.effectiveDirection === 'rtl', multiple: false,
+      ${this.copyable && runtime.search.hasHierarchySourceCopy(() => this.treeSource) ? html`<div part="toolbar">${this.sourceCopyButton()}</div>` : nothing}
+      ${runtime.view.hierarchySourceView(control, {
+        label: hostAriaLabel(this) ?? this.localize('jsonValue'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
         loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
         retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'), summary: this.sourceSummary(),
         name: node => node.name, content: node => this.renderSourceNode(node), select: () => {},
       })}
-      ${partial ? html`<div part="search-status">${this.sourceSearch.unavailable ? this.localize('sourceSearchUnavailable') :
+      ${partial ? html`<div part="search-status">${search.unavailable ? this.localize('sourceSearchUnavailable') :
         this.localize('viewerSearchMatchCount', undefined, { count: this.localize('countAtLeast', undefined, { count: getNumberFormat(this.effectiveLocale).format(count) }), pluralCount: count })}</div>` : nothing}
     </div>`;
   }
@@ -767,7 +793,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.detached.flush();
     this.invalidateSourceSearch();
     this.sourceBinding = undefined;
-    this.hierarchy.adopted();
+    this.provider?.adopted();
     this.searchAnnouncementSink.adopted();
     this.sourceAnnouncement = undefined;
     super.adoptedCallback();
@@ -817,6 +843,12 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.expandedOverrides = next;
   }
 
+  private emitCopyEvent(name: 'lr-copy' | 'lr-error' | 'lr-copy-error', detail?: LyraClipboardWriteOutcome): void {
+    if (name === 'lr-copy' && detail?.ok) this.emit('lr-copy', detail);
+    else if (name === 'lr-copy-error' && detail && !detail.ok) this.emit('lr-copy-error', detail);
+    else if (name === 'lr-error') this.emit('lr-error', null);
+  }
+
   private reportCopyOutcome(key: string, outcome: LyraClipboardWriteOutcome, current: () => boolean): void {
     if (!current()) return;
     this.copyFeedback.show(key, outcome.ok);
@@ -825,7 +857,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         const message = this.localize(ok ? 'copied' : 'copyFailed');
         if (current()) this.searchAnnouncementSink.announcePolite(message);
       },
-      emit: (name, detail) => this.emit(name, detail ?? null),
+      emit: (name, detail) => this.emitCopyEvent(name, detail),
     }, outcome, current);
   }
 
@@ -1182,7 +1214,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         this.sourceMode = true; this.dataSnapshot = undefined; this.dataSnapshotTruncated = false;
         this.searchState = EMPTY_SEARCH; this.treeMemo = undefined; this.matchElements.clear(); this.expandedOverrides.clear();
       }
-      this.sourceSearch.schedule();
+      this.sourceSearch?.schedule();
       return;
     }
     this.sourceMode = false;
@@ -1226,11 +1258,14 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     this.syncScrollRegion();
     this.treeFocus.sync();
     if (this.treeSource !== undefined) {
+      const runtime = this.sourceRuntime.runtime;
+      const control = this.hierarchy;
+      if (!runtime || !control) return;
       const source = this.treeSource;
       const binding = this.sourceBinding;
-      const snapshot = captureHierarchySourceEffects(this, this.hierarchy,
+      const snapshot = runtime.summary.captureHierarchySourceEffects(this, control,
         () => source === this.treeSource && binding === this.sourceBinding);
-      const message = applyHierarchySourceEffects({ ...snapshot, error: snapshot.error || snapshot.rowError }, {
+      const message = runtime.summary.applyHierarchySourceEffects({ ...snapshot, error: snapshot.error || snapshot.rowError }, {
         errorText: () => this.localize('treeSourceError'),
         loadingText: () => this.localize('loading'),
         summary: () => this.sourceSummary(),
@@ -1248,8 +1283,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   private emitSearchChange(): void {
     this.emit('lr-search-change', viewerSearchDetail(
       this.query,
-      this.treeSource !== undefined ? this.sourceSearch.count : this.searchState.orderedMatches.length,
-      this.treeSource !== undefined ? this.sourceSearch.exact : !this.searchState.truncated,
+      this.treeSource !== undefined ? (this.sourceSearch?.count ?? 0) : this.searchState.orderedMatches.length,
+      this.treeSource !== undefined ? (this.sourceSearch?.exact ?? true) : !this.searchState.truncated,
       this.activeSearchIndex,
     ));
   }
@@ -1291,14 +1326,25 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    */
   async runSearch(query: string): Promise<number> {
     if (this.treeSource !== undefined) {
-      const intent = this.sourceSearch.generation;
+      const source = this.treeSource;
+      if (!this.sourceRuntime.runtime) {
+        this.query = query;
+        this.invalidateSourceSearch();
+        this.syncSource();
+        const bootIntent = this.sourceSearchIntent;
+        const loaded = await this.sourceRuntime.ensure(() => this.treeSource === source && this.sourceSearchIntent === bootIntent);
+        if (!loaded || this.treeSource !== source || this.sourceSearchIntent !== bootIntent) return 0;
+        this.syncSource();
+      }
+      const search = this.sourceSearch!;
+      const intent = search.generation;
       this.query = query;
-      if (intent === this.sourceSearch.generation) this.invalidateSourceSearch();
-      const currentIntent = this.sourceSearch.generation;
+      if (intent === search.generation) this.invalidateSourceSearch();
+      const currentIntent = search.generation;
       this.requestUpdate('sourceSearchIntent', null);
       await this.updateComplete;
-      if (currentIntent !== this.sourceSearch.generation) return 0;
-      return this.sourceSearch.task;
+      if (currentIntent !== search.generation) return 0;
+      return search.task;
     }
     this.query = query;
     await this.updateComplete;
@@ -1308,7 +1354,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   /** Advances the cursor to the next match (wrapping), revealing collapsed ancestors and
    *  scrolling the selected match into view. Resolves `false` with no match to move to. */
   async searchNext(): Promise<boolean> {
-    if (this.treeSource !== undefined) return this.sourceSearch.step(1);
+    if (this.treeSource !== undefined) return this.sourceSearch?.step(1) ?? false;
     const total = this.searchState.orderedMatches.length;
     if (total === 0) return false;
     this.activeSearchIndex = (this.activeSearchIndex + 1) % total;
@@ -1322,7 +1368,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    *  revealing collapsed ancestors and
    *  scrolling the selected match into view. Resolves `false` with no match to move to. */
   async searchPrevious(): Promise<boolean> {
-    if (this.treeSource !== undefined) return this.sourceSearch.step(-1);
+    if (this.treeSource !== undefined) return this.sourceSearch?.step(-1) ?? false;
     const total = this.searchState.orderedMatches.length;
     if (total === 0) return false;
     this.activeSearchIndex = this.activeSearchIndex < 0 ? total - 1 : (this.activeSearchIndex - 1 + total) % total;
@@ -1334,7 +1380,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   /** Resets `query` to `''`, clearing all matches and the cursor. */
   clearSearch(): void {
-    if (this.treeSource !== undefined) { this.hierarchy.cancelSearch(); this.invalidateSourceSearch(); this.requestUpdate('sourceSearchIntent', null); }
+    if (this.treeSource !== undefined) { this.provider?.cancelSearch(); this.invalidateSourceSearch(); this.requestUpdate('sourceSearchIntent', null); }
     this.query = '';
   }
 

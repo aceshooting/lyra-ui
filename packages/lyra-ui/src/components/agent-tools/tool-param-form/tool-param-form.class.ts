@@ -1,3 +1,6 @@
+export type {} from '../../forms/select/select.class.js';
+export type {} from '../../forms/combobox/option.class.js';
+export type {} from '../../forms/input/number-input.class.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
 import { StructuredFormValidityController } from '../../../internal/form-validator-runtime.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -28,10 +31,7 @@ import { toolParamChoices, toolParamConstraintFailure, validToolParamConstraints
 import type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormValue } from './tool-param-types.js';
 export type { FlatToolParamSchema, ToolParamFormProperty, ToolParamFormPropertyType, ToolParamFormPrimitive, ToolParamFormValue, ToolParamStringFormat, ToolParamEnumOption, ToolParamEnumItems } from './tool-param-types.js';
 import type { LyraSelect } from '../../forms/select/select.class.js';
-import '../../forms/select/select.class.js';
-import '../../forms/combobox/option.class.js';
 import type { LyraNumberInput } from '../../forms/input/number-input.class.js';
-import '../../forms/input/number-input.class.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import {
   getFormOwner,

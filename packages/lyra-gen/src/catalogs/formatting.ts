@@ -131,6 +131,48 @@ function formatPlainNumber(value: number, locale: string): string {
   return plainFormatters.get(locale)?.format(value) ?? String(value);
 }
 
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+function cachedDateFormatter(kind: 'date' | 'datetime', locale: string): Intl.DateTimeFormat {
+  const key = `${locale}\u0000${kind}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      ...(kind === 'datetime' ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const } : {}),
+    });
+    if (dateFormatters.size >= 64) dateFormatters.clear();
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/**
+ * Reusable formatter for one column in one locale, building its `Intl` formatter once outside row loops.
+ */
+export function tableValueFormatter(
+  format: TableValueFormat | undefined,
+  locale: string,
+): (value: JsonValue | undefined, rowCurrency?: unknown) => string {
+  if (!format) {
+    return value => {
+      if (typeof value === 'number' && Number.isFinite(value)) return formatPlainNumber(value, locale);
+      return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+    };
+  }
+  if (format.kind === 'number') return tableNumberFormatter(format, locale);
+  const datetime = format.kind === 'datetime';
+  const formatter = cachedDateFormatter(format.kind, locale);
+  return value => {
+    const plain = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+    if (typeof value !== 'string') return plain;
+    const instant = isoDate(value, datetime);
+    return instant ? formatter.format(instant) : plain;
+  };
+}
+
 /**
  * Strict opt-in formatting: strings never become numbers and arbitrary text never becomes dates.
  * Without a format, finite numbers still display in the locale (`formatPlainNumber`).
@@ -143,9 +185,7 @@ export function formatTableValue(value: JsonValue | undefined, format: TableValu
   if (typeof value !== 'string') return plain;
   const instant = isoDate(value, format.kind === 'datetime');
   if (!instant) return plain;
-  return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
-    ...(format.kind === 'datetime' ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' as const } : {}),
-  }).format(instant);
+  return cachedDateFormatter(format.kind, locale).format(instant);
 }
 
 /**

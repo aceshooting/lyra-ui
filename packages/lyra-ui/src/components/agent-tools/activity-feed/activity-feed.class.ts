@@ -1,4 +1,5 @@
 import { tag } from '../../../internal/prefix.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { FollowTailController } from '../../../internal/follow-tail-controller.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -410,9 +411,12 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'activity-feed');
     const explicitRefresh = this.explicitRowRefresh;
     this.explicitRowRefresh = false;
-    if (explicitRefresh || ['withTimestamps', 'formatTimestamp', 'renderText', 'locale', 'strings'].some(name => changed.has(name))) this.virtualListEl?.requestUpdate();
+    if (explicitRefresh || ['withTimestamps', 'formatTimestamp', 'renderText', 'locale', 'strings'].some(name => changed.has(name))) {
+      this.virtualListEl?.requestUpdate?.();
+    }
     this.syncListRelationships();
     this.scheduleListRelationshipSync();
     const wasMounting = this.isMounting;

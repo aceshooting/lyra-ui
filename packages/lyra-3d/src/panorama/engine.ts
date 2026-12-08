@@ -41,6 +41,10 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
   let texture: Texture | undefined, sphere: Mesh<SphereGeometry, ShaderMaterial> | undefined;
   let hotspots: InstancedMesh<SphereGeometry, MeshBasicMaterial> | undefined, picks: InstancedMesh<SphereGeometry, MeshBasicMaterial> | undefined;
   let watcher: ReturnType<typeof watchPanoramaVideo> | undefined, observer: IntersectionObserver | undefined, unframe: (() => void) | undefined;
+  const scratchMatrix = new Matrix4();
+  const scratchColor = new Color();
+  let matricesDirty = true, colorsDirty = true;
+  let lastYaw = Number.NaN, lastPitch = Number.NaN, lastFov = Number.NaN, lastWidth = -1, lastHeight = -1;
   const stopVideo = () => { generation++; watcher?.dispose(); watcher = undefined; };
   const fail = () => { if (failed || disposed) return; failed = true; stopVideo(); if (sphere) sphere.visible = false; if (hotspots) hotspots.visible = false; if (picks) picks.visible = false; host?.lost('error', 'Panorama media is no longer available'); };
   const positionOf = (item: number) => data && Number.isInteger(item) && item >= 0 && item < data.angles.length / 2 ? panoramaPoint(data.angles[item * 2]!, Math.max(-Math.PI / 2, Math.min(Math.PI / 2, data.angles[item * 2 + 1]!))) : null;
@@ -50,20 +54,48 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       try { const current = inspect(data.input.source); if (current.width !== data.media.width || current.height !== data.media.height) { fail(); return; } }
       catch { fail(); return; }
     }
-    viewport.camera.fov = camera.fieldOfView; viewport.camera.updateProjectionMatrix();
-    if (!data || !hotspots || !picks) return;
-    const matrix = new Matrix4(), color = new Color(), currentStyle = viewport.style;
-    for (let i = 0; i < data.angles.length / 2; i++) {
-      const point = positionOf(i)!; const projected = projectPanoramaPoint(point, camera, viewport);
-      const size = data.sizes?.[i] ?? Math.min(256, currentStyle.pointSize);
-      const radius = projected ? size / (2 * projected.scale) : 0;
-      matrix.makeScale(radius, radius, radius); matrix.setPosition(point.x, point.y, point.z);
-      hotspots.setMatrixAt(i, matrix); picks.setMatrixAt(i, matrix);
-      const rgba = i === state.focus ? currentStyle.focus : state.selected.has(i) || i === state.hover ? currentStyle.accent : !currentStyle.forcedColors && state.dimmed.has(i) ? currentStyle.muted : currentStyle.forcedColors ? currentStyle.foreground : currentStyle.palette[(data.categories?.[i] ?? 0) % currentStyle.palette.length]!;
-      color.setRGB(rgba.r, rgba.g, rgba.b, SRGBColorSpace); hotspots.setColorAt(i, color);
+    if (camera.fieldOfView !== lastFov) {
+      viewport.camera.fov = camera.fieldOfView;
+      viewport.camera.updateProjectionMatrix();
     }
-    hotspots.instanceMatrix.needsUpdate = true; picks.instanceMatrix.needsUpdate = true;
-    if (hotspots.instanceColor) hotspots.instanceColor.needsUpdate = true;
+    if (!data || !hotspots || !picks) {
+      lastFov = camera.fieldOfView;
+      return;
+    }
+    const viewChanged =
+      camera.yaw !== lastYaw ||
+      camera.pitch !== lastPitch ||
+      camera.fieldOfView !== lastFov ||
+      viewport.width !== lastWidth ||
+      viewport.height !== lastHeight;
+    const updateMatrices = matricesDirty || viewChanged;
+    const updateColors = colorsDirty;
+    if (!updateMatrices && !updateColors) return;
+    const currentStyle = viewport.style;
+    const count = data.angles.length / 2;
+    for (let i = 0; i < count; i++) {
+      if (updateMatrices) {
+        const point = positionOf(i)!; const projected = projectPanoramaPoint(point, camera, viewport);
+        const size = data.sizes?.[i] ?? Math.min(256, currentStyle.pointSize);
+        const radius = projected ? size / (2 * projected.scale) : 0;
+        scratchMatrix.makeScale(radius, radius, radius); scratchMatrix.setPosition(point.x, point.y, point.z);
+        hotspots.setMatrixAt(i, scratchMatrix); picks.setMatrixAt(i, scratchMatrix);
+      }
+      if (updateColors) {
+        const rgba = i === state.focus ? currentStyle.focus : state.selected.has(i) || i === state.hover ? currentStyle.accent : !currentStyle.forcedColors && state.dimmed.has(i) ? currentStyle.muted : currentStyle.forcedColors ? currentStyle.foreground : currentStyle.palette[(data.categories?.[i] ?? 0) % currentStyle.palette.length]!;
+        scratchColor.setRGB(rgba.r, rgba.g, rgba.b, SRGBColorSpace); hotspots.setColorAt(i, scratchColor);
+      }
+    }
+    if (updateMatrices) {
+      hotspots.instanceMatrix.needsUpdate = true; picks.instanceMatrix.needsUpdate = true;
+      matricesDirty = false;
+      lastYaw = camera.yaw; lastPitch = camera.pitch; lastFov = camera.fieldOfView;
+      lastWidth = viewport.width; lastHeight = viewport.height;
+    }
+    if (updateColors) {
+      if (hotspots.instanceColor) hotspots.instanceColor.needsUpdate = true;
+      colorsDirty = false;
+    }
   };
   const startVideo = () => {
     stopVideo(); if (!viewport || !data || data.media.kind !== 'video' || failed || disposed || viewport.lost) return;
@@ -99,13 +131,13 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
     hotspots.frustumCulled = false; picks.frustumCulled = false;
     const colors = createPickColors(count), color = new Color();
     for (let i = 0; i < count; i++) picks.setColorAt(i, color.setRGB(colors[i * 3]!, colors[i * 3 + 1]!, colors[i * 3 + 2]!));
-    viewport.world.add(hotspots); viewport.pickWorld.add(picks); frame(); startVideo(); viewport.invalidate();
+    viewport.world.add(hotspots); viewport.pickWorld.add(picks); matricesDirty = true; colorsDirty = true; frame(); startVideo(); viewport.invalidate();
   };
   const constrain = (orbit: Lyra3dOrbitCamera) => {
     camera = normalizePanoramaCamera({ yaw: -orbit.yaw, pitch: orbit.pitch, fieldOfView: 360 / Math.PI * Math.atan(Math.tan(camera.fieldOfView * Math.PI / 360) * orbit.distance) });
     return panoramaOrbit(camera);
   };
-  const writeCamera = (next: typeof camera) => { camera = normalizePanoramaCamera(next); viewport?.setOrbit(panoramaOrbit(camera)); frame(); viewport?.invalidate(); return camera; };
+  const writeCamera = (next: typeof camera) => { camera = normalizePanoramaCamera(next); matricesDirty = true; viewport?.setOrbit(panoramaOrbit(camera)); viewport?.invalidate(); return camera; };
   return {
     contract: LYRA_3D_CONTRACT,
     async mount(container, nextHost) {
@@ -115,7 +147,7 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
         camera: () => { if (!disposed && !failed) host?.camera({ ...camera }); },
         rendering: (info) => { if (!disposed) host?.rendering?.(info); },
         lost: (reason, detail) => { if (!disposed) { stopVideo(); host?.lost(reason, detail); } },
-        restored: () => { if (!disposed && !failed) { if (texture) texture.needsUpdate = true; startVideo(); frame(); host?.restored?.(); } },
+        restored: () => { if (!disposed && !failed) { if (texture) texture.needsUpdate = true; matricesDirty = true; colorsDirty = true; startVideo(); frame(); host?.restored?.(); } },
       }, { constrain });
       if (disposed) { current.dispose(); return; } viewport = current; current.setStyle(style); writeCamera(camera); unframe = current.onFrame(frame);
       try { build(); } catch (error) { clear(); current.dispose(); viewport = undefined; throw error; }
@@ -137,15 +169,15 @@ export function createPanoramaEngine(services: PanoramaEngineServices = {}): Pan
       data = next; revision = nextRevision; failed = false;
       try { build(); } catch { clear(); fail(); }
     },
-    setStyle(next: Lyra3dStyle) { if (!disposed) { style = next; viewport?.setStyle(next); frame(); viewport?.invalidate(); } },
-    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; frame(); viewport?.invalidate(); } },
+    setStyle(next: Lyra3dStyle) { if (!disposed) { style = next; matricesDirty = true; colorsDirty = true; viewport?.setStyle(next); viewport?.invalidate(); } },
+    setState(next) { if (!disposed) { state = { ...next, selected: new Set(next.selected), dimmed: new Set(next.dimmed) }; colorsDirty = true; viewport?.invalidate(); } },
     setCamera(next) { if (!disposed) writeCamera(next); },
     fit() { return disposed ? camera : writeCamera(normalizePanoramaCamera({})); },
     focus(item, zoom) { if (disposed || !data || !positionOf(item)) return null; return writeCamera({ yaw: data.angles[item * 2]!, pitch: data.angles[item * 2 + 1]!, fieldOfView: zoom ?? camera.fieldOfView }); },
     positionOf,
     project(item) { const point = positionOf(item); return point && viewport && !failed ? projectPanoramaPoint(point, camera, viewport) : null; },
     pick(x, y) { if (failed || disposed) return null; frame(); return viewport?.pickAt(x, y) ?? null; },
-    resize(width, height) { viewport?.resize(width, height); frame(); },
+    resize(width, height) { matricesDirty = true; viewport?.resize(width, height); viewport?.invalidate(); },
     dispose() { if (disposed) return; disposed = true; observer?.disconnect(); unframe?.(); clear(); viewport?.dispose(); viewport = undefined; data = undefined; host = undefined; },
   };
 }

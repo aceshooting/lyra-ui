@@ -863,6 +863,9 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
       }
       return;
     }
+    if (native.disabled !== this.effectiveDisabled) native.disabled = this.effectiveDisabled;
+    if (native.readOnly !== this.readonly) native.readOnly = this.readonly;
+    if (native.required !== this.required) native.required = this.required;
     if (native.value !== this.value) native.value = this.value;
     const sanitizedAway = this.value !== '' && native.value === '';
     const v = native.validity;
@@ -918,7 +921,10 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('value')) setCustomState(this.internals, 'blank', this.value === '');
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
     // A constraint that tightens without a value write (`el.maxlength = 3` over an existing value)
     // reaches the native input only on this render, so validity has to be recomputed after it --
     // the same reason `min`/`max`/`step` are listed here. `match` joins them so retargeting the
@@ -1141,7 +1147,7 @@ export class LyraInputShared extends FormAssociated(LyraInputBase) {
             aria-describedby=${[describedBy, this.additionalDescriptionId].filter(Boolean).join(' ') || nothing}
             aria-required=${this.required ? 'true' : 'false'}
             aria-invalid=${hasError ||
-            (this.touched && !this.internals.validity.valid)
+            (!isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid)
               ? 'true'
               : 'false'}
             autocomplete=${this.autocomplete || nothing}

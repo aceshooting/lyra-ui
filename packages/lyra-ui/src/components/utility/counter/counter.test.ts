@@ -244,9 +244,10 @@ it('schedules coarse counters at the next visible boundary and keeps their timer
     const countUp = await fixture<LyraCounter>(html`
       <lr-counter direction="up" largest-unit="days" smallest-unit="days" .date=${now - day / 2}></lr-counter>
     `);
-    const timerId = (counter: LyraCounter) => (counter as unknown as {timer: number}).timer;
+    const timerId = (counter: LyraCounter) => (counter as unknown as {timer: {handle?: number}}).timer.handle;
     const initialTimer = timerId(countUp);
-    expect(calls.get(initialTimer)).to.equal(day / 2);
+    expect(initialTimer).to.be.a('number');
+    expect(calls.get(initialTimer!)).to.equal(day / 2);
     countUp.label = 'Running time';
     await countUp.updateComplete;
     expect(timerId(countUp)).to.equal(initialTimer);
@@ -254,7 +255,7 @@ it('schedules coarse counters at the next visible boundary and keeps their timer
     const countdown = await fixture<LyraCounter>(html`
       <lr-counter largest-unit="months" smallest-unit="months" .date=${new Date(2031, 1, 28, 12)}></lr-counter>
     `);
-    expect(calls.get(timerId(countdown))).to.equal(13 * day);
+    expect(calls.get(timerId(countdown)!)).to.equal(13 * day);
     countUp.remove();
     countdown.remove();
   } finally {

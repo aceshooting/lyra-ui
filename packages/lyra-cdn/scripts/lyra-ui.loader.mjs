@@ -37,6 +37,7 @@ function registerIntegrations() {
     const discover = () => {
       if (name !== 'flag' && customElements.get(tagName)) return Promise.resolve();
       pending ??= load().then(() => {}).catch((error) => {
+        pending = undefined;
         console.error(`[lr-loader] Unable to load <${tagName}>.`, error);
       });
       return pending;

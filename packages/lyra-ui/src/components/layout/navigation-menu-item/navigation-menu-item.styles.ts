@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { hoverBridgeGeometry } from '../../../internal/hover-bridge.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
@@ -180,23 +181,9 @@ export const styles = css`
     min-inline-size: 0;
   }
 
-  /* The hover bridge, copied from overlay.styles.ts rather than shared: a shared sheet would publish
-     the positioner's private hover-bridge coordinates as consumer hooks on every component composing
-     it. A full-viewport box clipped to the quad between the anchor and the panel, so a pointer
-     crossing the gap never leaves the item. Every corner defaults to the same point until the first
-     placement, which clips it to nothing. */
-  /* policy-allow(physical-css): the quad's coordinates are viewport pixels from the anchor and panel
-     rects, which no logical property can express. */
   .hover-bridge {
-    position: fixed;
-    inset: 0;
+    ${hoverBridgeGeometry}
     z-index: var(--lr-overlay-stack-index, var(--lr-layer-dropdown));
-    clip-path: polygon(
-      var(--lr-positioner-hover-bridge-top-left-x, 0) var(--lr-positioner-hover-bridge-top-left-y, 0),
-      var(--lr-positioner-hover-bridge-top-right-x, 0) var(--lr-positioner-hover-bridge-top-right-y, 0),
-      var(--lr-positioner-hover-bridge-bottom-right-x, 0) var(--lr-positioner-hover-bridge-bottom-right-y, 0),
-      var(--lr-positioner-hover-bridge-bottom-left-x, 0) var(--lr-positioner-hover-bridge-bottom-left-y, 0)
-    );
   }
 
   @media (forced-colors: active) {

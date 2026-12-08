@@ -11,6 +11,7 @@
  */
 
 /** The shared tool-call status union (`../tool-status.ts`), re-exported for renderers. */
+import { sharedBrowserRegistry } from '../../../internal/browser-registry.js';
 import type { ToolStatus } from '../tool-status.js';
 export type { ToolStatus };
 
@@ -86,19 +87,19 @@ export type ToolRendererDefinition = DirectToolRendererDefinition | LazyToolRend
 /** A tool-name -> renderer-definition registry, as consulted by `findToolRenderer()`. */
 export type ToolRendererRegistry = ReadonlyMap<string, ToolRendererDefinition>;
 
-/** The module-level registry every `<lr-tool-result-view>` dispatches against by default (see its `registry` prop to opt a given instance into a different one instead). */
-const defaultRegistry = new Map<string, ToolRendererDefinition>();
-
-/**
- * Resolved-`load()` cache, keyed by *definition object identity* rather than
- * by tool name. Keying by name would let two different registries that
- * happen to reuse the same tool-name string (a default-registry entry and an
- * unrelated custom-registry entry, say) silently share one cached module --
- * identity keying makes that impossible while still giving every distinct
- * definition the "call `load()` at most once" behavior a repeatedly-dispatched
- * lazy renderer needs.
- */
-let loadCache = new WeakMap<LazyToolRendererDefinition, Promise<DirectToolRendererDefinition>>();
+const toolRendererRegistryKey = Symbol.for('@aceshooting/lyra-ui.tool-renderer-registry.v1');
+interface ToolRendererRegistryState {
+  readonly defaultRegistry: Map<string, ToolRendererDefinition>;
+  loadCache: WeakMap<LazyToolRendererDefinition, Promise<DirectToolRendererDefinition>>;
+}
+const toolRendererState = sharedBrowserRegistry<ToolRendererRegistryState>(
+  toolRendererRegistryKey,
+  () => ({
+    defaultRegistry: new Map<string, ToolRendererDefinition>(),
+    loadCache: new WeakMap<LazyToolRendererDefinition, Promise<DirectToolRendererDefinition>>(),
+  }),
+);
+const defaultRegistry = toolRendererState.defaultRegistry;
 
 function rendererShape(def: unknown): 'direct' | 'lazy' | undefined {
   if (def === null || typeof def !== 'object' || Array.isArray(def)) return undefined;
@@ -179,15 +180,15 @@ function unwrapLoadedRenderer(mod: unknown): unknown {
 export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToolRendererDefinition> {
   assertRendererDefinition(def);
   if (!def.load) return Promise.resolve(def);
-  const cached = loadCache.get(def);
+  const cached = toolRendererState.loadCache.get(def);
   if (cached) return cached;
   const promise = def.load().then((mod): DirectToolRendererDefinition => {
     const resolved = unwrapLoadedRenderer(mod);
     assertDirectRendererDefinition(resolved);
     return resolved;
   });
-  loadCache.set(def, promise);
-  promise.catch(() => loadCache.delete(def));
+  toolRendererState.loadCache.set(def, promise);
+  promise.catch(() => toolRendererState.loadCache.delete(def));
   return promise;
 }
 
@@ -198,5 +199,5 @@ export function loadToolRenderer(def: ToolRendererDefinition): Promise<DirectToo
  */
 export function clearToolRenderers(): void {
   defaultRegistry.clear();
-  loadCache = new WeakMap();
+  toolRendererState.loadCache = new WeakMap();
 }

@@ -1,4 +1,4 @@
-import { captureFocusContinuity } from './active-element.js';
+import { captureFocusContinuity, shadowFocusTarget } from './active-element.js';
 import { html, nothing, svg, type ReactiveController, type ReactiveControllerHost, type PropertyValues, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { guard } from 'lit/directives/guard.js';
@@ -167,7 +167,7 @@ export class SvgChartInteraction implements ReactiveController {
       // Removing a focused mark commits the new tab stop first. Focus events from the
       // replacement then update its detail outside the host's current render cycle.
       queueMicrotask(() => {
-        if (stop?.isConnected && !this.host.shadowRoot?.activeElement && retainsFocus()) stop.focus();
+        if (stop?.isConnected && !shadowFocusTarget(this.host) && retainsFocus()) stop.focus();
       });
     }
   }
@@ -260,7 +260,7 @@ export class SvgChartInteraction implements ReactiveController {
       this.marksById = new Map(marks.map(mark => [mark.id, mark]));
     }
     if (!this.focusedId || !this.marksById.has(this.focusedId)) {
-      this.restoreMarkFocus = this.host.shadowRoot?.activeElement?.matches('g[data-index]')
+      this.restoreMarkFocus = shadowFocusTarget(this.host)?.matches('g[data-index]')
         ? captureFocusContinuity(this.host) : undefined;
       this.focusedId = options.initialId && this.marksById.has(options.initialId)
         ? options.initialId : marks[0]?.id;

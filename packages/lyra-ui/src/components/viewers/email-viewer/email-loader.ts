@@ -66,9 +66,15 @@ export async function loadEmailAndSanitizer(
 /** Shared load; only a complete result is kept, so a missing peer is retried by the next call. */
 export function loadEmailDeps(): Promise<EmailDeps> {
   depsPromise ??= loadEmailAndSanitizer().then((result) => {
-    if (!result.PostalMime || !result.DOMPurify) depsPromise = undefined;
-    resolvedDeps = result;
+    if (!result.PostalMime || !result.DOMPurify) {
+      depsPromise = undefined;
+    } else {
+      resolvedDeps = result;
+    }
     return result;
+  }, (error) => {
+    depsPromise = undefined;
+    throw error;
   });
   return depsPromise;
 }

@@ -809,7 +809,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
     const { signal } = token;
     const [data, factory] = await Promise.all([this.source.readArrayBuffer(response), getEpubJs()]);
     if (this.source.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
-    await assertEpubArchiveWithinLimits(data, undefined, undefined, { signal });
+    await assertEpubArchiveWithinLimits(data, undefined, undefined, { signal, ownerDocument: this.ownerDocument });
     if (this.source.isStale(token) || !this.isCurrentLoad(generation, ownerView)) return;
     if (!factory) {
       this.failWithLocalizedMessage(() => this.localize('ebookViewerMissingLibrary'));

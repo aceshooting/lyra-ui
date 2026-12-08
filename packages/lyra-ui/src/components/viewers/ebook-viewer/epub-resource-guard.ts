@@ -28,9 +28,51 @@ function decodeTarget(href: string): string[] {
   try { return [...new Set([path, decodeURIComponent(path)])]; } catch { return [path]; }
 }
 
+function hasDoctypeDeclaration(raw: string): boolean {
+  for (let offset = 0; offset < raw.length;) {
+    const open = raw.indexOf('<', offset);
+    if (open < 0) return false;
+    if (raw.startsWith('<!--', open)) {
+      const end = raw.indexOf('-->', open + 4);
+      if (end < 0) return false;
+      offset = end + 3;
+      continue;
+    }
+    if (raw.startsWith('<![CDATA[', open)) {
+      const end = raw.indexOf(']]>', open + 9);
+      if (end < 0) return false;
+      offset = end + 3;
+      continue;
+    }
+    if (raw.startsWith('<?', open)) {
+      const end = raw.indexOf('?>', open + 2);
+      if (end < 0) return false;
+      offset = end + 2;
+      continue;
+    }
+    if (raw.slice(open, open + 9).toUpperCase() === '<!DOCTYPE') return true;
+    let quote = '';
+    let end = open + 1;
+    for (; end < raw.length; end++) {
+      const character = raw[end]!;
+      if (quote) {
+        if (character === quote) quote = '';
+      } else if (character === '"' || character === "'") {
+        quote = character;
+      } else if (character === '>') {
+        break;
+      }
+    }
+    if (end >= raw.length) return false;
+    offset = end + 1;
+  }
+  return false;
+}
+
 export interface EpubResourceGuardOptions {
   signal?: AbortSignal;
   maxXmlNodes?: number;
+  ownerDocument?: Document;
 }
 
 /** Checks ZIP expansion and document-node complexity before epub.js expands an EPUB archive,
@@ -72,7 +114,11 @@ export async function assertEpubArchiveWithinLimits(
     const decoder = new TextDecoder();
     const chunks = captured.get(name) ?? [];
     const text = chunks.map((chunk) => decoder.decode(chunk, { stream: true })).join('') + decoder.decode();
-    const document = new DOMParser().parseFromString(text, 'application/xml');
+    if (hasDoctypeDeclaration(text)) {
+      throw new LyraResourceLimitError('The EPUB package metadata cannot declare a document type.');
+    }
+    const DOMParserCtor = options.ownerDocument?.defaultView?.DOMParser ?? DOMParser;
+    const document = new DOMParserCtor().parseFromString(text, 'application/xml');
     return document.getElementsByTagName('parsererror').length > 0 ? null : document;
   };
   const isContainer = (entryName: string): boolean => zipEntryLookupNames(entryName)
@@ -104,6 +150,7 @@ export async function assertEpubArchiveWithinLimits(
   const uncountedPackages = new Set([...skipped].filter((name) => named(name, packages)));
   await assertZipArchiveWithinLimits(source, {
     ...guardOptions,
+    inspectOnlySelected: true,
     createInspector: (entry) => {
       if (!named(entry.name, packages)) return undefined;
       return capture(entry.name, uncountedPackages.has(entry.name) ? countNodes(entry) : undefined);
@@ -123,6 +170,7 @@ export async function assertEpubArchiveWithinLimits(
   if (uncounted.size === 0) return;
   await assertZipArchiveWithinLimits(source, {
     ...guardOptions,
+    inspectOnlySelected: true,
     createInspector: (entry) => (uncounted.has(entry.name) ? countNodes(entry) : undefined),
   });
 }

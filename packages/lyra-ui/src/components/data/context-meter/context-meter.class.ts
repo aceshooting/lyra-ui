@@ -541,8 +541,10 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
     return this.selection[2].has(index);
   }
 
-  /** The same clamped ratio the band paints, as a locale-formatted percentage. */
+  /** The same clamped ratio the band paints, formatted through `proportionFormatter` or the locale percentage. */
   private formatShare(ratio: number): string {
+    const custom = callerFormatterText(this.proportionFormatter, ratio, { locale: this.effectiveLocale });
+    if (custom !== undefined) return custom;
     const magnitude = Math.abs(ratio);
     if (magnitude > 0 && magnitude < 0.001) return formatAdaptiveShare(this.effectiveLocale, ratio);
     return getNumberFormat(this.effectiveLocale, {
@@ -748,7 +750,7 @@ export class LyraContextMeter extends LyraElement<LyraContextMeterEventMap> {
               : nothing}
             ${showsPercent
               ? html`<span part="legend-percent"
-                  >${callerFormatterText(this.proportionFormatter, share, { locale: this.effectiveLocale }) ?? this.formatShare(share)}</span
+                  >${this.formatShare(share)}</span
                 >`
               : nothing}`;
           return this.interactive

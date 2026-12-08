@@ -418,7 +418,11 @@ export class LyraArchiveViewer extends ArchiveTextViewerTargetBase {
       await list.updateComplete;
       if (list.shadowRoot?.querySelector(`[data-row-index="${index}"]`)) return true;
       if (!view) return false;
-      await new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()));
+      if (this.ownerDocument.hidden || typeof view.requestAnimationFrame !== 'function') {
+        await new Promise<void>((resolve) => view.setTimeout(() => resolve(), 0));
+      } else {
+        await new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()));
+      }
     }
     return false;
   }

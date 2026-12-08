@@ -716,7 +716,7 @@ export class LyraDocumentPreview extends LyraElement<LyraDocumentPreviewEventMap
       @lr-zoom-change=${this.stopPanZoomEvent}
     >${inner}</lr-pan-zoom>` : inner;
     return html`${frame}${renderRegionHighlightActions(highlights, this.activeHighlightId, this.highlightActionLabel,
-      this.renderRoot, this.effectiveDirection === 'rtl', this.activateHighlight, showActions)}`;
+      this.renderRoot, () => this.effectiveDirection === 'rtl', this.activateHighlight, showActions)}`;
   }
 
   private projectRegionHighlights(

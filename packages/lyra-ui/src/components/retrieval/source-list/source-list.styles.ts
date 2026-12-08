@@ -1,4 +1,4 @@
-import { disclosureHeader } from '../../../internal/layout-fragments.styles.js';
+import { disclosureHeader, plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, disclosureChevron, focusRingInsetOffset, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -30,9 +30,7 @@ export const styles = css`
      border (a message bubble) doesn't double it. The header/list divider is layout, not outer
      chrome, so it stays. */
   :host([frame='plain']) [part='base'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   [part='header'] {
     ${disclosureHeader}

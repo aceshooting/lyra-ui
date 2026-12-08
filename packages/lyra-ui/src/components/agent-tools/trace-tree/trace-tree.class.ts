@@ -541,7 +541,19 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     return { spans, byId, childrenOf, parentOf, roots, truncated, extentEndMs };
   }
 
+  private rowsMemo?: {
+    hierarchy: ReturnType<LyraTraceTree['hierarchy']>;
+    collapsed: ReadonlySet<string>;
+    maxNodes: number;
+    rows: SpanRow[];
+  };
+
   private buildRows(hierarchy = this.hierarchy()): SpanRow[] {
+    const maxNodes = this.effectiveMaxNodes;
+    const memo = this.rowsMemo;
+    if (memo && memo.hierarchy === hierarchy && memo.collapsed === this.collapsedIds && memo.maxNodes === maxNodes) {
+      return memo.rows;
+    }
     const rows: SpanRow[] = [];
     const stack = [...hierarchy.roots]
       .reverse()
@@ -552,7 +564,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         setSize: hierarchy.roots.length,
       }));
     const visited = new Set<string>();
-    while (stack.length > 0 && rows.length < this.effectiveMaxNodes) {
+    while (stack.length > 0 && rows.length < maxNodes) {
       const current = stack.pop();
       if (!current || visited.has(current.span.id)) continue;
       visited.add(current.span.id);
@@ -571,6 +583,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
         }
       }
     }
+    this.rowsMemo = { hierarchy, collapsed: this.collapsedIds, maxNodes, rows };
     return rows;
   }
 
@@ -964,7 +977,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     const control = this.treeSource === undefined ? undefined : this.sourceControl;
     if (this.treeSource !== undefined && !control) return nothing;
     if (control) return this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
-      label: hostAriaLabel(this) ?? this.label ?? this.localize('traceTree'), rtl: this.effectiveDirection === 'rtl', multiple: false,
+      label: hostAriaLabel(this) ?? this.label ?? this.localize('traceTree'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
       summary: this.sourceSummary(), content: span => this.renderSourceSpan(span), name: span => this.sourceSpanLabel(span),

@@ -1,3 +1,4 @@
+export type {} from '../../utility/live-region/live-region.class.js';
 import { tag } from '../../../internal/prefix.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, type PropertyValues, type TemplateResult } from 'lit';
@@ -6,7 +7,6 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { finiteCount, finiteInteger } from '../../../internal/numbers.js';
-import '../../utility/live-region/live-region.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './branch-picker.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';

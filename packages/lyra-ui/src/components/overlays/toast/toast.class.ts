@@ -372,8 +372,13 @@ export class LyraToast extends LyraElement<LyraToastEventMap> {
     // opportunity's rAF queue is serviced, this task's DOM mutations have gone through one real
     // paint. This still guarantees exactly one flush per coalesced burst, just one frame later.
     const view = this.ownerDocument.defaultView;
-    if (view) view.requestAnimationFrame(() => view.requestAnimationFrame(notify));
-    else queueMicrotask(notify);
+    if (view && !this.ownerDocument.hidden && typeof view.requestAnimationFrame === 'function') {
+      view.requestAnimationFrame(() => view.requestAnimationFrame(notify));
+    } else if (view) {
+      view.setTimeout(notify, 0);
+    } else {
+      queueMicrotask(notify);
+    }
   }
 
   /** Create and append a toast item programmatically. The object form shares the canonical

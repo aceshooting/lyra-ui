@@ -1,8 +1,8 @@
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../../../data-sources.js';
-import { HierarchySourceController, hierarchyField, hierarchyKey, hierarchyText } from '../../../internal/hierarchy-source-controller.js';
-import { hierarchySourceView } from '../../../internal/hierarchy-source-view.js';
+import type { HierarchySourceController } from '../../../internal/hierarchy-source-controller.js';
+import { HierarchySourceRuntimeGate } from '../../../internal/lazy-hierarchy-source.js';
 import { hierarchySourceStyles } from '../../../internal/hierarchy-source-view.styles.js';
 import { snapshotMindMapTopics } from './mind-map-model.js';
 import {
@@ -12,6 +12,7 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
+import { guard } from 'lit/directives/guard.js';
 import { property, state, query } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -157,30 +158,39 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   private sourceDiagramScheduled = false;
   private sourceDiagramRows = new Map<string, LyraHierarchyRow<LyraTopic>>();
   private sourceDiagramCurrent: () => boolean = () => false;
-  private readonly sourceControl = new HierarchySourceController<LyraTopic>(this, {
-    normalize: (value, key) => {
-      const current = this.sourceAuthority();
-      const field = (name: string) => {
-        if (!current()) throw new Error('Topic source changed');
-        const result = hierarchyField(value, name);
-        if (!current()) throw new Error('Topic source changed');
-        return result;
-      };
-      const id = hierarchyKey(field('id'));
-      if (id !== key) throw new TypeError('Topic key mismatch');
-      return Object.freeze({ id, label: hierarchyText(field('label')) });
-    },
-    payload: { maxUnits: 2_000_000, maxRowUnits: 65_536, unitsOf: topic => topic.id.length + topic.label.length },
-    onChange: () => {
-      if (this._treeSource !== undefined) this.clearSourceDiagram();
-      const old = this.sourcePaint++; this.requestUpdate('sourcePaint', old);
-    },
-    accepted: (action, row, _state, current) => {
-      if (!current() || this.treeSource === undefined) return;
-      if (action.type === 'toggle') this.emit('lr-topic-toggle', { topicId: action.key, expanded: action.expanded });
-      else if (action.type === 'select' && row?.childCount === 0) this.emit('lr-topic-select', { topicId: action.key });
-    },
-  });
+  private provider?: HierarchySourceController<LyraTopic>;
+  // Source mode loads its provider controller, view and virtualized list on first use.
+  /** Paints the provider-backed rows from the lazily loaded hierarchy source view.
+   * @renderController HierarchySourceRuntimeGate */
+  private readonly sourceRuntime = new HierarchySourceRuntimeGate(this, () => import('../../lr-virtual-list.js'));
+  private get sourceControl(): HierarchySourceController<LyraTopic> | undefined {
+    const runtime = this.sourceRuntime.runtime;
+    return runtime && (this.provider ??= new runtime.controller.HierarchySourceController(this, {
+      normalize: (value, key) => {
+        const { hierarchyField, hierarchyKey, hierarchyText } = runtime.controller;
+        const current = this.sourceAuthority();
+        const field = (name: string) => {
+          if (!current()) throw new Error('Topic source changed');
+          const result = hierarchyField(value, name);
+          if (!current()) throw new Error('Topic source changed');
+          return result;
+        };
+        const id = hierarchyKey(field('id'));
+        if (id !== key) throw new TypeError('Topic key mismatch');
+        return Object.freeze({ id, label: hierarchyText(field('label')) });
+      },
+      payload: { maxUnits: 2_000_000, maxRowUnits: 65_536, unitsOf: topic => topic.id.length + topic.label.length },
+      onChange: () => {
+        if (this._treeSource !== undefined) this.clearSourceDiagram();
+        const old = this.sourcePaint++; this.requestUpdate('sourcePaint', old);
+      },
+      accepted: (action, row, _state, current) => {
+        if (!current() || this.treeSource === undefined) return;
+        if (action.type === 'toggle') this.emit('lr-topic-toggle', { topicId: action.key, expanded: action.expanded });
+        else if (action.type === 'select' && row?.childCount === 0) this.emit('lr-topic-select', { topicId: action.key });
+      },
+    }));
+  }
 
   /** Complete immutable provider preorder. Four 100-row pages and one focused row are retained;
    * at most 301 navigator rows mount. The diagram shows one connected subtree from those rows,
@@ -191,23 +201,41 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   get treeSource(): MindMapSource | undefined { return this._treeSource; }
   set treeSource(value: MindMapSource | undefined) {
     const old = this._treeSource; this._treeSource = value; this.sourceVersion++;
-    this.sourceWrapper = value === undefined ? undefined : this.wrapSource(value);
-    this.clearSourceDiagram(); this.sourceControl?.update(this.sourceWrapper, this.effectiveLocale, true);
+    this.sourceWrapper = undefined;
+    this.clearSourceDiagram(); this.syncSource(true);
     this.layoutInvalidated = true; this.requestUpdate('treeSource', old);
   }
 
   /** Reveal and focus any full-source key without emitting a topic event. */
   revealSourceKey(key: string): Promise<boolean> {
-    return this.treeSource === undefined ? Promise.resolve(false) : this.sourceControl.reveal(key);
+    const source = this._treeSource;
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl);
+  }
+
+  protected override getUpdateComplete(): Promise<boolean> {
+    return this.sourceRuntime.settled(() => super.getUpdateComplete());
+  }
+
+  private syncSource(force = false): void {
+    const source = this._treeSource;
+    const runtime = this.sourceRuntime.runtime;
+    if (source !== undefined && !runtime) {
+      this.sourceRuntime.request(() => this._treeSource !== undefined);
+      return;
+    }
+    if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(source);
+    const control = source === undefined ? this.provider : this.sourceControl;
+    control?.update(this.sourceWrapper, this.effectiveLocale, force);
   }
 
   private sourceAuthority(): () => boolean {
     const source = this.treeSource, version = this.sourceVersion, owner = this.ownerDocument;
-    const epoch = this.sourceControl.epoch, projection = this.sourceControl.projection;
+    const control = this.provider;
+    const epoch = control?.epoch, projection = control?.projection;
     const accepted = projection ? this.sourceViewAuthority.get(projection.rows) : undefined;
     const owned = () => this.isConnected && this.ownerDocument === owner && this.treeSource === source &&
-      this.sourceVersion === version && this.sourceControl.epoch === epoch && this.sourceControl.projection === projection &&
-      (source === undefined || !this.sourceControl.loading);
+      this.sourceVersion === version && this.provider?.epoch === epoch && this.provider?.projection === projection &&
+      (source === undefined || (this.provider !== undefined && !this.provider.loading));
     return () => owned() && (source === undefined || Boolean(accepted?.())) && owned();
   }
   private wrapSource(source: MindMapSource): MindMapSource {
@@ -240,19 +268,20 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   }
   override requestUpdate(name?: PropertyKey, oldValue?: unknown): void {
     if (this._treeSource !== undefined && name === undefined) {
-      this.sourceVersion++; this.sourceWrapper = this.wrapSource(this._treeSource);
-      this.clearSourceDiagram(); this.sourceControl?.update(this.sourceWrapper, this.effectiveLocale, true);
+      this.sourceVersion++; this.sourceWrapper = undefined;
+      this.clearSourceDiagram(); this.syncSource(true);
     }
     super.requestUpdate(name, oldValue);
   }
   private selectSourceRow(row: LyraHierarchyRow<LyraTopic>): void {
-    if (row.disabled || this.sourceControl.loading || this.sourceControl.error) return;
+    const control = this.sourceControl;
+    if (!control || row.disabled || control.loading || control.error) return;
     const current = this.sourceAuthority();
-    const index = this.sourceControl.adapter.indexOfKey?.(row.key);
+    const index = control.adapter.indexOfKey?.(row.key);
     if (!current() || typeof index !== 'number' || index < 0) return;
-    const slot = this.sourceControl.slot(index);
+    const slot = control.slot(index);
     if (!current() || slot.state !== 'ready' || slot.value !== row) return;
-    void this.sourceControl.project(row.childCount ? { type: 'toggle', key: row.key, expanded: !row.expanded } :
+    void control.project(row.childCount ? { type: 'toggle', key: row.key, expanded: !row.expanded } :
       { type: 'select', key: row.key, selected: true, scope: 'item' }, true, row);
   }
   private scheduleSourceDiagram(): void {
@@ -260,8 +289,9 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     this.sourceDiagramScheduled = true;
     queueMicrotask(() => {
       this.sourceDiagramScheduled = false;
-      if (this.treeSource === undefined || !this.isConnected) return;
-      const current = this.sourceAuthority(), control = this.sourceControl;
+      const control = this.sourceControl;
+      if (this.treeSource === undefined || !this.isConnected || !control) return;
+      const current = this.sourceAuthority();
       const rows = new Map<string, LyraHierarchyRow<LyraTopic>>();
       if (!control.loading && !control.error) for (const element of control.list?.projectedRows ?? []) {
         if (rows.size === 301) break;
@@ -400,7 +430,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcementSink.adopted();
-    this.sourceControl.adopted();
+    this.provider?.adopted();
     this.sourceVersion++; this.clearSourceDiagram();
     this.resetResizeWork();
   }
@@ -484,13 +514,26 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    this.sourceControl.update(this.sourceWrapper, this.effectiveLocale);
+    this.syncSource();
     if (this.treeSource !== undefined) {
       if (changed.has('label') || changed.has('strings') || changed.has('locale')) this.layoutInvalidated = true;
-      this.scheduleSourceDiagram(); return;
+      if (this.sourceControl) this.scheduleSourceDiagram();
+      return;
     }
     if (this.hasUpdated && changed.has('topics') && this.inputTruncated)
       this.announcementSink.announcePolite(this.localize('mindMapInputLimit'));
+    if (this.topics.length === 0) {
+      if (this.cachedLayout.placed.length > 0 || this.laidOutInputs !== undefined) {
+        this.cachedLayout = { placed: [], links: [], width: 0, height: 0, centerX: 0, centerY: 0 };
+        this.totalTopicCount = 0;
+        this.topicsTruncated = false;
+        this.laidOutInputs = undefined;
+        this.layoutContext = '';
+        this.focusedId = null;
+      }
+      this.layoutInvalidated = false;
+      return;
+    }
     const hubLabel =
       this.label == null ? this.localize('mindMapLabel') : this.label;
     // The ring gap is re-read only by a relayout (connect, resize, dir/lang, structural change).
@@ -589,8 +632,10 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       if (!this.sourceDiagramCurrent()) return;
       const row = this.sourceDiagramRows.get(this.focusedId ?? '') ?? this.sourceDiagramRows.values().next().value;
       if (!row) return;
-      const index = this.sourceControl.window.source.indexOfKey?.(row.key);
-      if (typeof index === 'number' && index >= 0) this.sourceControl.keydown(e, row, index, this.effectiveDirection === 'rtl', selected => this.selectSourceRow(selected));
+      const control = this.sourceControl;
+      if (!control) return;
+      const index = control.window.source.indexOfKey?.(row.key);
+      if (typeof index === 'number' && index >= 0) control.keydown(e, row, index, this.effectiveDirection === 'rtl', selected => this.selectSourceRow(selected));
       return;
     }
     const placed = this.cachedLayout.placed;
@@ -711,9 +756,11 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
 
   override render(): TemplateResult {
     if (this.treeSource === undefined) return this.renderDiagram();
-    const projection = this.sourceControl.projection;
-    return html`${hierarchySourceView(this.sourceControl, {
-      label: this.label ?? this.localize('mindMapLabel'), rtl: this.effectiveDirection === 'rtl', multiple: false,
+    const control = this.sourceControl;
+    if (!control) return html``;
+    const projection = control.projection;
+    return html`${this.sourceRuntime.runtime!.view.hierarchySourceView(control, {
+      label: this.label ?? this.localize('mindMapLabel'), rtl: () => this.effectiveDirection === 'rtl', multiple: false,
       loading: this.localize('loading'), error: this.localize('treeSourceError'), empty: this.localize('noData'),
       retry: this.localize('retry'), expand: this.localize('expand'), collapse: this.localize('collapse'),
       summary: projection ? this.localize('treeSourceSummary', undefined, {
@@ -726,6 +773,18 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
         shown: getNumberFormat(this.effectiveLocale).format(this.cachedLayout.placed.length),
         total: getNumberFormat(this.effectiveLocale).format(projection?.rows.count ?? 0),
       })}</p>`;
+  }
+
+  private layoutIndexMemo?: {
+    layout: MindMapLayoutResult;
+    byId: Map<string, PlacedTopic>;
+    childrenByParent: Map<string | null, PlacedTopic[]>;
+  };
+
+  private nodeClickIfCurrent(node: PlacedTopic, sourceMode: boolean): void {
+    if (sourceMode && !this.sourceDiagramCurrent()) return;
+    if (!this.isConnected) return;
+    this.onNodeClick(node);
   }
 
   private renderDiagram(): TemplateResult {
@@ -744,13 +803,19 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     // representation has one distinct semantic owner.
     const ariaLabel =
       this.label == null ? this.localize('mindMapLabel') : this.label;
-    const byId = new Map(layout.placed.map((p) => [p.id, p]));
-    const childrenByParent = new Map<string | null, PlacedTopic[]>();
-    for (const topic of layout.placed) {
-      const siblings = childrenByParent.get(topic.parentId);
-      if (siblings) siblings.push(topic);
-      else childrenByParent.set(topic.parentId, [topic]);
+    let index = this.layoutIndexMemo;
+    if (index?.layout !== layout) {
+      const byId = new Map(layout.placed.map((p) => [p.id, p]));
+      const childrenByParent = new Map<string | null, PlacedTopic[]>();
+      for (const topic of layout.placed) {
+        const siblings = childrenByParent.get(topic.parentId);
+        if (siblings) siblings.push(topic);
+        else childrenByParent.set(topic.parentId, [topic]);
+      }
+      index = { layout, byId, childrenByParent };
+      this.layoutIndexMemo = index;
     }
+    const { byId, childrenByParent } = index;
     const focused = this.focusedId ? byId.get(this.focusedId) : undefined;
     return html`
       <div part="base">
@@ -764,17 +829,17 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
           @keydown=${(event: KeyboardEvent) => { if (current()) this.onKeyDown(event); }}
           @focusin=${this.onFocusIn}
         >
-          ${layout.links.map((link) => {
+          ${guard([layout, sourceMode], () => svg`${layout.links.map((link) => {
             const from = byId.get(link.fromId);
             const to = byId.get(link.toId);
             if (!from || !to) return nothing;
             const control = this.connectorControlPoint(from, to);
             return svg`<path part="link" d="M ${from.x} ${from.y} Q ${control.x} ${control.y} ${to.x} ${to.y}" fill="none"></path>`;
-          })}
-          ${layout.placed.map(
+          })}`)}
+          ${guard([layout, sourceMode], () => svg`${layout.placed.map(
             (node) => svg`
               <g part="node" data-id=${node.id} style=${styleMap({ transform: `translate(${node.x}px, ${node.y}px)` })} @click=${() =>
-              current() && this.onNodeClick(node)}>
+              this.nodeClickIfCurrent(node, sourceMode)}>
                 <line
                   class="node-hit"
                   x1="0"
@@ -792,7 +857,7 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
                 }</text>
               </g>
             `
-          )}
+          )}`)}
           ${focused
             ? svg`<circle part="focus-ring" cx=${focused.x} cy=${focused.y} r="10"></circle>`
             : nothing}
@@ -804,12 +869,12 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
                 total: getNumberFormat(this.effectiveLocale).format(this.totalTopicCount),
               })}</p>`
           : nothing}
-        ${sourceMode ? nothing : html`<div class="sr-only" role="tree">
+        ${sourceMode ? nothing : guard([layout, this.effectiveLocale, this.strings], () => html`<div class="sr-only" role="tree">
           ${(childrenByParent.get(null) ?? []).map((topic) =>
             this.renderSemanticNode(topic, childrenByParent)
           )}
         </div>
-        `}
+        `)}
         <div id="mind-map-live" part="live-region" class="sr-only">
           ${this.liveText}
         </div>

@@ -1403,7 +1403,10 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     ) {
       this.scheduleLayoutPass();
     }
-    const mirrored = this.orientation === 'horizontal' && this.effectiveDirection === 'rtl';
+    const mirrored =
+      this.orientation === 'horizontal' &&
+      (this.nodes.length > 0 || this.edges.length > 0 || this.companionCallbacks.size > 0) &&
+      this.effectiveDirection === 'rtl';
     if (
       mirrored !== this.mirroredViewport || changed.has('nodes') ||
       changed.has('edges') ||
@@ -3142,7 +3145,9 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     const ownerWindow = this.ownerDocument?.defaultView;
     const reducedMotion = !ownerWindow || prefersReducedMotion(this);
     const counterMirrorLabels =
-      this.orientation === 'horizontal' && !!this.ownerDocument?.defaultView && isRtl(this);
+      this.orientation === 'horizontal' &&
+      this.renderedEdges.some((edge) => Boolean(edge.label)) &&
+      this.effectiveDirection === 'rtl';
     return svg`${repeat(this.renderedEdges, edge => edge.id, edge => guard([
       edge, resolvedById.get(edge.source), resolvedById.get(edge.target), nodeIndex, edgeIndex,
       selectedEdges.has(edge.id), this.decorations?.[edge.id], reducedMotion, counterMirrorLabels, this.renderEpoch,

@@ -39,7 +39,7 @@ import {
   dispatchNativeInputEvent,
   relayNativeEvent,
 } from '../../../internal/native-event-relay.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { acquireResolvedAriaRelationship, type ResolvedAriaRelationshipLease } from '../../../internal/aria-controls.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
@@ -890,13 +890,7 @@ export class LyraSlider extends LyraSliderBase {
     const generation = this.rangeFocusGeneration;
     this.scheduleAfterUpdate(() => {
       if (generation !== this.rangeFocusGeneration || !this.isConnected) return;
-      const internalActive = shadowFocusTarget(this);
-      const documentActive = activeElementIn(this.ownerDocument);
-      const focusStayedAtOrigin = internalActive === transfer.origin;
-      const originWasRemovedWithoutReplacement =
-        internalActive === null
-        && (documentActive === null || documentActive === this || documentActive === this.ownerDocument.body);
-      if (!this.effectiveDisabled && (focusStayedAtOrigin || originWasRemovedWithoutReplacement)) {
+      if (!this.effectiveDisabled && mayRestoreHostFocus(this, transfer.origin)) {
         this.handleElement(transfer.target)?.focus();
       }
       // Focus listeners can disconnect the slider or move focus to another thumb. Reconcile the

@@ -1,3 +1,8 @@
+export type {} from '../entity-chip/entity-chip.class.js';
+export type {} from '../path-strip/path-strip.class.js';
+export type {} from '../community-card/community-card.class.js';
+export type {} from '../chunk-inspector/chunk-inspector.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -22,11 +27,6 @@ import type {
   LyraChunkInspectorEventMap,
 } from '../chunk-inspector/chunk-inspector.class.js';
 import type { LyraEntityChipEventMap } from '../entity-chip/entity-chip.class.js';
-import '../entity-chip/entity-chip.class.js';
-import '../path-strip/path-strip.class.js';
-import '../community-card/community-card.class.js';
-import '../chunk-inspector/chunk-inspector.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './provenance-panel.styles.js';
 import {
   retrievalSemanticLabel,

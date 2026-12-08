@@ -1,5 +1,6 @@
 import { scrollRegion } from '../../../internal/scroll-region-directive.js';
 import { tag } from '../../../internal/prefix.js';
+import { loadLazyChildren, trackLazyChildLoad } from '../../../internal/lazy-children.js';
 import type { LyraViewerDiagnosticEventDetail } from '../viewer-diagnostics.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
@@ -746,8 +747,27 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
     return finiteCount(this.outputCollapseLines, 40);
   }
 
+  private ensureNotebookCellChildren(): void {
+    const list = this.renderRoot.querySelector<Element & { updateComplete?: Promise<unknown> }>(tag('virtual-list'));
+    if (!list) return;
+    const immediate = list.shadowRoot ? loadLazyChildren('notebook-viewer', list.shadowRoot) : undefined;
+    if (immediate) trackLazyChildLoad(this, immediate);
+    const deferred = Promise.resolve(list.updateComplete).then(() => {
+      if (!this.isConnected || !list.shadowRoot) return;
+      return loadLazyChildren('notebook-viewer', list.shadowRoot);
+    });
+    trackLazyChildLoad(this, deferred);
+  }
+
+  private readonly onNotebookVisibleRange = (event: Event): void => {
+    this.stopOwnedEvent(event);
+    const list = event.currentTarget as (Element & { shadowRoot: ShadowRoot | null }) | null;
+    if (list?.shadowRoot) void loadLazyChildren('notebook-viewer', list.shadowRoot);
+  };
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loadState.kind === 'loaded') this.ensureNotebookCellChildren();
     this.announcements.transition(
       'load',
       this.loadState.kind,
@@ -1328,7 +1348,7 @@ export class LyraNotebookViewer extends DocumentAnchorTarget(LyraNotebookViewerB
             .renderItem=${(cell: unknown, index: number) => this.renderCell(cell, index)}
             .keyFunction=${this.cellKey}
             .activeItemId=${this.activeCellIndex === null ? '' : this.loadState.doc.cells[this.activeCellIndex]?.id ?? this.activeCellIndex}
-            @lr-visible-range-change=${this.stopOwnedEvent}
+            @lr-visible-range-change=${this.onNotebookVisibleRange}
             @lr-virtual-scroll=${this.stopOwnedEvent}
           ></lr-virtual-list>`
         : this.loadState.kind === 'loading'

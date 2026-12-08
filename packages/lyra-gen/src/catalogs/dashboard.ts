@@ -1,6 +1,6 @@
 import { gaugeFormatProperties, numberFormat, numberFormatProblems, numberFormatProperties } from './number-format.js';
 import { columnFormat, dataGridProperties, tableProblems } from './data.js';
-import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenSchema } from '../types.js';
+import type { JsonValue, LyraGenCatalog, LyraGenComponent, LyraGenNode, LyraGenPropertyProblem, LyraGenSchema } from '../types.js';
 import { formattedSeriesChartProperties } from './formatted-series.js';
 import { array, boolean, choice, count, documentation, frame, label, number, object, scalar, size, string, variant } from './shared.js';
 import { answerRoles } from './answers.js';
@@ -37,6 +37,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'regions'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Compare regional values on equal-sized tiles without geometry or a basemap. Supply country codes, US postal state codes, or a custom code-to-grid-position record.',
     examples: [example('regional-volume', 'tile-map', { label: 'Regional orders', regions: [{ code: 'DE', value: 32 }, { code: 'FR', value: 24 }] })],
@@ -48,6 +49,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
     properties: { label, format: numberFormat, value: number, min: number, max: number, valueText: string(64), shape: choice('radial', 'ring', 'linear'), variant, size, withoutValue: boolean, thresholds: array(threshold, 8), showThresholds: boolean, target: number, targetKind: choice('neutral', 'floor', 'ceiling') },
     required: ['label', 'value'],
     prepareProperties: gaugeFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '8rem',
     useWhen: 'Show one measured value against a known range, optionally coloured by up to 8 thresholds; target marks a goal, floor or ceiling on a linear track.',
@@ -73,6 +75,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'used', 'limit'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     useWhen: 'Show consumption of a quota or budget against its limit.',
     examples: [example('quota', 'budget-meter', { label: 'Monthly storage', used: 42, limit: 100, unit: 'GB' })],
@@ -85,6 +88,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
     required: ['value'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     useWhen: 'Show one headline number that counts to its new value; motion stops under reduced motion.',
     examples: [example('revenue', 'number-ticker', { value: 1250000, type: 'currency', currency: 'EUR' })],
     load: () => import('@aceshooting/lyra-ui/components/lr-number-ticker.js'),
@@ -96,6 +100,7 @@ const tierOne: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'stages'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '10rem',
     useWhen: 'Show how a count narrows across up to 12 ordered stages, optionally against a comparison period.',
@@ -248,6 +253,7 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'labels', 'datasets'],
     hostProperties: ['config', 'valueFormatter'],
     prepareProperties: formattedSeriesChartProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show up to 8 series over at most 200 categories when chart needs more: area, stacked, horizontal, pie, radar or a second axis. Several datasets always keep their legend. A dataset variant colours a line, bar or radar series with a theme colour so one entity keeps one colour across charts; valueAxisGutter (value-axis width in pixels) and maxLabels (category labels shown) take a number or auto.',
@@ -275,6 +281,7 @@ const tierTwo: Readonly<Record<string, LyraGenComponent>> = {
     required: ['label', 'nodes', 'links'],
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show weighted flows between up to 50 named stages, such as traffic sources to outcomes.',
@@ -304,6 +311,11 @@ const gridSelection = { rowKey: choice(...gridFields), selectable: choice('none'
 const epochOrNumber: LyraGenSchema = { type: 'number', minimum: -9e12, maximum: 9e12 };
 /** Label the handles of an epoch-millisecond range as UTC dates or date-times. */
 const rangeFormat = object({ kind: choice('date', 'datetime'), timeZone: choice('UTC') }, ['kind', 'timeZone']);
+function timeRangeProblems(props: Readonly<Record<string, JsonValue>>): readonly LyraGenPropertyProblem[] {
+  const format = props['format'];
+  if (format !== undefined && format !== null && typeof format === 'object' && !Array.isArray(format) && 'kind' in format) return [];
+  return numberFormatProblems(props);
+}
 function timeRangeProperties(props: Readonly<Record<string, JsonValue>>, context?: { readonly locale: string }): Readonly<Record<string, unknown>> {
   const { format, ...rest } = props;
   if (format === undefined) return rest;
@@ -343,6 +355,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     bindings: { selectedCell: cellSelection },
     hostProperties: ['valueFormatter'],
     prepareProperties: numberFormatProperties,
+    validateProperties: numberFormatProblems,
     accessibleName: { required: true, properties: ['label'] },
     minimumBlockSize: '14rem',
     useWhen: 'Show a value over two categorical axes (at most 50 by 50), such as load by weekday and hour.',
@@ -378,6 +391,7 @@ const tierThree: Readonly<Record<string, LyraGenComponent>> = {
     bindings: { start: { event: 'lr-input', property: 'start' }, end: { event: 'lr-input', property: 'end' } },
     hostProperties: ['valueFormatter'],
     prepareProperties: timeRangeProperties,
+    validateProperties: timeRangeProblems,
     fieldPurpose: 'general',
     useWhen: 'Let the user choose a numeric range (such as hours or days on a shared axis) that other panels read through reads; for dates use epoch milliseconds with format {kind:date|datetime,timeZone:UTC}.',
     examples: [{ id: 'window', type: 'time-range', props: { min: 0, max: 24, start: 8, end: 18, step: 1, startLabel: 'From hour', endLabel: 'To hour' } }],

@@ -1,3 +1,4 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
 import type { PropertyValues } from 'lit';
@@ -331,6 +332,10 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
 
   constructor() {
     super();
+    repairControlFocusOnUpdate(this, () => [
+      ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ]);
     // Slotted prose or an image taller than a capped panel has nothing tabbable to scroll by.
     trackScrollRegions(this, () => {
       const el = this.renderRoot.querySelector<HTMLElement>('[part="body"]');

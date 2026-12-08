@@ -100,9 +100,9 @@ export const basePlugin = {
       );
       code = `export let ${defs
         .map((x) => x.name)
-        .join(',')};export const webglDrawFunctions={};const paths=${serializeJavaScript(
+        .join(',')};export const webglDrawFunctions={};const paths=Object.assign(Object.create(null),${serializeJavaScript(
         paths
-      )};const loaders={${loaders}};const pending={};export async function prepareDraws(types){const list=['./draw_debug.ts','./draw_terrain.ts','./draw_sky.ts',...types.map(t=>paths[t]).filter(Boolean)];await Promise.all([...new Set(list)].map(p=>pending[p]??=loaders[p]().catch(e=>{delete pending[p];throw e;})));}`;
+      )});const loaders=Object.assign(Object.create(null),{${loaders}});const pending=Object.create(null);export async function prepareDraws(types){const list=['./draw_debug.ts','./draw_terrain.ts','./draw_sky.ts',...types.map(t=>Object.hasOwn(paths,t)?paths[t]:undefined).filter(Boolean)];await Promise.all([...new Set(list)].map(p=>pending[p]??=loaders[p]().catch(e=>{delete pending[p];throw e;})));}`;
     }
     if (code !== original) {
       return { code };

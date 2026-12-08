@@ -1,3 +1,6 @@
+export type {} from '../../overlays/badge/badge.class.js';
+export type {} from '../../layout/details/details.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -6,9 +9,6 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
-import '../../overlays/badge/badge.class.js';
-import '../../layout/details/details.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './policy-summary.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

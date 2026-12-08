@@ -936,4 +936,13 @@ describe('<lr-style-panel> rendered focus and disabled retries', () => {
       else doc[loaderKey] = oldLoader;
     }
   });
+
+  it('forwards top-layer to the launcher Look select inside its popover', async () => {
+    const panel = await fixture<LyraStylePanel>(html`
+      <lr-style-panel layout="launcher" axes="look"></lr-style-panel>
+    `);
+    await settled(panel);
+    const look = part<LyraSelect>(panel, 'look');
+    expect(look.topLayer).to.equal(true);
+  });
 });

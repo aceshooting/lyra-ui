@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { acquireAnnouncementSink, type AnnouncementSink } from '../../../internal/announcer.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { activateOverlay, type OverlayHandle } from '../../../internal/overlay-manager.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -105,7 +105,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   private session?: AbortController;
   private overlay?: OverlayHandle;
-  private sink?: AnnouncementSink;
+  private readonly announcements = new AnnouncementSinkController(this);
   private pressed = false;
 
   /** The element currently highlighted, or `null`. */
@@ -115,7 +115,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.active) this.startSession();
+    if (this.active) this.startSession(false);
   }
 
   override disconnectedCallback(): void {
@@ -123,10 +123,15 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     super.disconnectedCallback();
   }
 
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (changed.has('active') && this.isConnected) {
-      if (this.active) this.startSession();
+      if (this.active) this.startSession(this.hasUpdated);
       else this.stopSession();
     }
   }
@@ -161,7 +166,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     }
   }
 
-  private startSession(): void {
+  private startSession(announceActivation = true): void {
     if (this.session) return;
     const doc = this.ownerDocument;
     const session = new AbortController();
@@ -182,8 +187,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
       trapFocus: false,
       onEscape: () => this.cancelPicking(),
     });
-    this.sink = acquireAnnouncementSink('polite', { document: doc, source: this });
-    this.sink.announce(this.localize('elementPickerActive'));
+    if (announceActivation) this.announcements.announcePolite(this.localize('elementPickerActive'));
   }
 
   /** Ends the session silently; transient highlight and press state are reset. */
@@ -192,15 +196,13 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     this.session = undefined;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
-    this.sink?.release();
-    this.sink = undefined;
     this.pressed = false;
     this.highlighted = null;
     this.rect = null;
   }
 
   private announce(text: string): void {
-    this.sink?.announce(text);
+    this.announcements.announcePolite(text);
   }
 
   private hitAt(x: number, y: number): Element | null {
@@ -304,33 +306,17 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
     const label = describePickedElement(element);
     this.announce(this.localize('elementPickerPicked', undefined, { label }));
     // Ending the session before dispatch lets a listener start a new one by setting `active`.
-    const sink = this.sink;
-    this.sink = undefined;
     this.active = false;
     this.stopSession();
-    // Keep the shared region alive long enough for the pick announcement to be read.
-    if (sink) this.releaseLater(sink);
     this.emit('lr-element-pick', { element, rect, label });
   }
 
   private cancelPicking(): void {
     if (!this.session) return;
-    const sink = this.sink;
-    sink?.announce(this.localize('elementPickerCancelled'));
-    this.sink = undefined;
+    this.announce(this.localize('elementPickerCancelled'));
     this.active = false;
     this.stopSession();
-    if (sink) this.releaseLater(sink);
     this.emit('lr-element-pick-cancel', null);
-  }
-
-  private releaseLater(sink: AnnouncementSink): void {
-    const view = this.ownerDocument.defaultView;
-    if (!view) {
-      sink.release();
-      return;
-    }
-    view.setTimeout(() => sink.release(), sink.messageTtlMs);
   }
 
   private geometry(): { outline: Record<string, string>; tooltip: Record<string, string>; above: boolean } | null {

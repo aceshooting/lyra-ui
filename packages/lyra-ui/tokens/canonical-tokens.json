@@ -2502,9 +2502,8 @@
         "src/components/conversation/catalog-picker-trigger.styles.ts",
         "src/components/conversation/model-settings-panel/model-settings-panel.styles.ts",
         "src/components/data/stat/stat.styles.ts",
-        "src/components/forms/combobox/combobox.styles.ts",
-        "src/components/forms/select/select.styles.ts",
-        "src/components/retrieval/grounding-summary/grounding-summary.styles.ts"
+        "src/components/retrieval/grounding-summary/grounding-summary.styles.ts",
+        "src/internal/listbox-field.styles.ts"
       ]
     },
     "--lr-size-0-05rem": {
@@ -3511,13 +3510,12 @@
         "status": "retained"
       },
       "evidence": [
-        "src/components/forms/combobox/combobox.styles.ts",
         "src/components/forms/locale-picker/locale-picker.styles.ts",
-        "src/components/forms/select/select.styles.ts",
         "src/components/layout/app-rail/app-rail.class.ts",
         "src/components/layout/app-rail/app-rail.styles.ts",
         "src/components/layout/page/page.styles.ts",
-        "src/components/media/video-playlist/video-playlist.styles.ts"
+        "src/components/media/video-playlist/video-playlist.styles.ts",
+        "src/internal/listbox-field.styles.ts"
       ]
     },
     "--lr-size-1em": {
@@ -3862,12 +3860,11 @@
       },
       "evidence": [
         "src/components/conversation/model-settings-panel/model-settings-panel.styles.ts",
-        "src/components/forms/combobox/combobox.styles.ts",
         "src/components/forms/date-picker/date-input.styles.ts",
         "src/components/forms/locale-picker/locale-picker.styles.ts",
-        "src/components/forms/select/select.styles.ts",
         "src/components/overlays/toast/toast.class.ts",
-        "src/components/overlays/toast/toast.styles.ts"
+        "src/components/overlays/toast/toast.styles.ts",
+        "src/internal/listbox-field.styles.ts"
       ]
     },
     "--lr-size-2px": {

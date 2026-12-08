@@ -191,8 +191,15 @@ export function createLyra3dViewport(container: HTMLElement, host: Lyra3dHost, o
 
 // Nested work sees only this clearable callback cell, never the caller's host/options/services bags.
 function createViewport(container: HTMLElement, application: ViewportApplication | undefined, antialias: boolean | undefined): Lyra3dViewport {
-  const caveat = probeSoftwareRendering();
-  const canvas = document.createElement('canvas');
+  const doc = typeof container.ownerDocument?.createElement === 'function' ? container.ownerDocument : document;
+  const view = container.ownerDocument?.defaultView ?? doc.defaultView ?? globalThis;
+  const scheduleFrame = (cb: FrameRequestCallback): number =>
+    (view.requestAnimationFrame ?? requestAnimationFrame)(cb);
+  const cancelFrame = (id: number): void =>
+    (view.cancelAnimationFrame ?? cancelAnimationFrame)(id);
+  const now = (): number => (view.performance ?? performance).now();
+  const caveat = probeSoftwareRendering(() => doc.createElement('canvas'));
+  const canvas = doc.createElement('canvas');
   canvas.style.display = 'block';
   canvas.style.inlineSize = '100%';
   canvas.style.blockSize = '100%';
@@ -220,7 +227,10 @@ function createViewport(container: HTMLElement, application: ViewportApplication
   const installedListeners: [EventTarget, string, EventListener, AddEventListenerOptions?][] = [];
   try {
     const gl = renderer.getContext();
-    if (typeof WebGL2RenderingContext === 'undefined' || !(gl instanceof WebGL2RenderingContext)) {
+    const isWebGL2 =
+      (typeof view.WebGL2RenderingContext !== 'undefined' && gl instanceof view.WebGL2RenderingContext) ||
+      (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+    if (!isWebGL2) {
       throw new Lyra3dUnsupportedError();
     }
     renderer.outputColorSpace = SRGBColorSpace;
@@ -279,7 +289,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       hoverPoint = undefined;
       if (!preservePointer) pointer = undefined;
       suppressContextMenu = false;
-      if (frame !== 0) cancelAnimationFrame(frame);
+      if (frame !== 0) cancelFrame(frame);
       frame = 0;
       if (captured !== undefined) {
         try { canvas.releasePointerCapture(captured); } catch { /* Capture may already be released. */ }
@@ -304,7 +314,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         cleanup(() => target.removeEventListener(type, listener, listenerOptions));
       }
       installedListeners.length = 0; listeners.length = 0;
-      if (scheduled !== 0) cleanup(() => cancelAnimationFrame(scheduled));
+      if (scheduled !== 0) cleanup(() => cancelFrame(scheduled));
       if (captured !== undefined) {
         try { canvas.releasePointerCapture(captured); } catch { /* Capture may already be released. */ }
       }
@@ -474,12 +484,12 @@ function createViewport(container: HTMLElement, application: ViewportApplication
       if (!cell.pendingRender) return;
       cell.pendingRender = false;
       render(time);
-      if (!disposed && !cell.lost && frame === 0) frame = requestAnimationFrame(tick);
+      if (!disposed && !cell.lost && frame === 0) frame = scheduleFrame(tick);
     };
     function invalidate(): void {
       if (disposed || cell.lost) return;
       cell.pendingRender = true;
-      if (frame === 0) frame = requestAnimationFrame(tick);
+      if (frame === 0) frame = scheduleFrame(tick);
     }
     const userCamera = (next: Lyra3dOrbitCamera) => {
       if (disposed || cell.lost) return;
@@ -679,7 +689,7 @@ function createViewport(container: HTMLElement, application: ViewportApplication
           invalidate();
           return;
         }
-        cell.transition = { from: cell.orbit, to: target, start: performance.now() };
+        cell.transition = { from: cell.orbit, to: target, start: now() };
         invalidate();
       },
       setStyle(next) {
@@ -746,9 +756,9 @@ function createViewport(container: HTMLElement, application: ViewportApplication
         return projectOrbitPoint(point, cell.orbit, { width: cell.width, height: cell.height });
       },
       renderNow() {
-        if (frame !== 0) cancelAnimationFrame(frame);
+        if (frame !== 0) cancelFrame(frame);
         frame = 0; cell.pendingRender = false;
-        render(performance.now());
+        render(now());
       },
       dispose() {
         unregisterViewportTransaction(viewport);

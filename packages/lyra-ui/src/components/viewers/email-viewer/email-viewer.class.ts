@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { splitLines } from '../../../internal/text-lines.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { bdi } from '../../../internal/bidi.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -16,7 +16,7 @@ import { createTextQuoteIndex } from '../../../internal/text-quote-index.js';
 import {
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { getDateTimeFormat, getListFormat } from '../../../internal/intl-cache.js';
 import { formatFileSize } from '../../../internal/bytes.js';
 import { loadEmailDeps, type EmailDeps, type PostalMimeApi } from './email-loader.js';
@@ -494,10 +494,8 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
       this.acquiringMessage = false;
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
@@ -520,19 +518,13 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
       this.foldQuotes && element.localName === 'button' && element.getAttribute('data-email-chrome') === 'quote-toggle');
   }
 
-  private releaseScrollRegion?: () => void;
-
-  private syncScrollRegion(): void {
-    this.releaseScrollRegion?.();
+  private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    this.releaseScrollRegion = body && this.isConnected
-      ? makeScrollRegionFocusable(body, this.localize('scrollerLabel'))
-      : undefined;
-  }
+    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegion();
     this.announcements.connect();
     const moved = this.detached.cancel();
     if (moved && !this.acquiringMessage) return;
@@ -551,8 +543,6 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.releaseScrollRegion?.();
-    this.releaseScrollRegion = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -573,7 +563,7 @@ export class LyraEmailViewer extends TextViewerTarget(LyraEmailViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
+    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,

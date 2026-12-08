@@ -1,5 +1,6 @@
 import type { ReactiveElement } from 'lit';
 import { setCustomState } from '../../../internal/custom-states.js';
+import { afterFrameOrHidden } from '../../../internal/owner-animation-frame.js';
 
 /** Private rendered-motion coordinator shared by Details and Accordion Item. */
 export class DisclosureMotionController {
@@ -30,8 +31,7 @@ export class DisclosureMotionController {
       afterRender?.();
       let animations: Animation[] = [];
       if (this.host.isConnected) {
-        const view = this.host.ownerDocument.defaultView;
-        if (view) await new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()));
+        if (this.host.ownerDocument.defaultView) await afterFrameOrHidden(this.host.ownerDocument);
         if (this.generation !== generation) return false;
         const base = this.root().querySelector(this.animatedPartSelector);
         animations = base?.getAnimations({ subtree: true }) ?? [];

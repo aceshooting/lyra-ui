@@ -1,3 +1,5 @@
+export type {} from '../../utility/live-region/live-region.class.js';
+export type {} from '../../forms/button/button.class.js';
 import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -19,8 +21,6 @@ import {
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
 import { declaredDefaultConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
-import '../../utility/live-region/live-region.class.js';
-import '../../forms/button/button.class.js';
 import type { ButtonAppearance } from '../../forms/button/button.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './confirm-bar.styles.js';

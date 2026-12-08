@@ -13,7 +13,8 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { finiteDuration } from '../../../internal/numbers.js';
-import { composedContains, deepActiveElement } from '../../../internal/overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import {
   optionalLiteralSetConverter,
@@ -690,6 +691,9 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private nextFrame(): Promise<void> {
     const view = this.ownerDocument.defaultView;
     if (!view || prefersReducedMotion(this)) return Promise.resolve();
+    if (this.ownerDocument.hidden || typeof view.requestAnimationFrame !== 'function') {
+      return new Promise((resolve) => view.setTimeout(() => resolve(), 0));
+    }
     return new Promise((resolve) => view.requestAnimationFrame(() => resolve()));
   }
 

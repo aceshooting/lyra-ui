@@ -1,3 +1,5 @@
+export type {} from '../../utility/copy-button/copy-button.class.js';
+export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { tag } from '../../../internal/prefix.js';
@@ -20,8 +22,6 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import '../../utility/copy-button/copy-button.class.js';
-import '../message-feedback/message-feedback.class.js';
 import { styles } from './message-actions.styles.js';
 import {
   applyComposedFocusRepair,

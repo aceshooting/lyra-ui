@@ -1,6 +1,6 @@
 import { activeFill, focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { blockHost } from '../../../internal/layout-fragments.styles.js';
+import { blockHost, plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
@@ -37,10 +37,7 @@ export const styles = css`
      lr-agent-run, lr-result-card, lr-stack-trace, lr-task-list, lr-terminal, lr-thinking-panel and
      lr-chat-composer all drop the fill. */
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part='subject'] {
     min-inline-size: 0;

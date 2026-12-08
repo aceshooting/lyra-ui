@@ -1,7 +1,21 @@
-import type { LyraSourceSearchResult } from '../data-sources.js';
+import type { LyraInspectionNode, LyraSourceSearchResult } from '../data-sources.js';
 import { writeAcceptedClipboardText } from './clipboard.js';
-import type { HierarchyCapabilityResult } from './hierarchy-source-controller.js';
+import { hierarchyField, type HierarchyCapabilityResult } from './hierarchy-source-controller.js';
 import { reportCopyOutcome, type CopyOutcome } from './record-copy-feedback.js';
+
+const INSPECTION_KINDS = new Set(['object', 'array', 'scalar', 'element', 'attribute', 'text', 'comment', 'processing-instruction']);
+
+/** Validates and freezes a provider-supplied inspection node record for JSON/XML source viewers. */
+export function normalizeInspectionSourceNode(value: unknown, key: string): LyraInspectionNode {
+  const name = hierarchyField(value, 'name');
+  const path = hierarchyField(value, 'path');
+  const kind = hierarchyField(value, 'kind');
+  const text = hierarchyField(value, 'value');
+  if (typeof name !== 'string' || name.length > 65_536 || typeof path !== 'string' || path.length > 65_536 || path !== key ||
+    typeof kind !== 'string' || !INSPECTION_KINDS.has(kind) || (text !== undefined && (typeof text !== 'string' || text.length > 65_536)))
+    throw new TypeError('Invalid inspection node');
+  return Object.freeze({ name, path, kind: kind as LyraInspectionNode['kind'], ...(text === undefined ? {} : { value: text as string }) });
+}
 
 type SearchResult = LyraSourceSearchResult<{ readonly key: string }>;
 

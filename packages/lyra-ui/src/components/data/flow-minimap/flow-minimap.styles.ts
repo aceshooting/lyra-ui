@@ -1,3 +1,4 @@
+import { plainFrameSurface } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRing, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { flowStatusPaint } from '../flow-canvas/flow-status.styles.js';
@@ -24,9 +25,7 @@ export const styles = css`
      border/background doubles the frame. Only the box decoration goes -- overflow: hidden stays,
      since it clips the map/viewport geometry rather than decorating the surface. */
   :host([frame='plain']) [part='base'] {
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameSurface}
   }
   [part='map'],
   .viewport-layer {

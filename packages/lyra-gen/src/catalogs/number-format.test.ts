@@ -28,8 +28,8 @@ test('every numeric role takes the one shared format and maps it to its element 
     const sample = definition.examples?.[0] ?? initialCatalog.components[role]!.examples![0]!;
     const props = { ...sample.props, format: euro };
     assert.equal(validateView(view(catalog, { ...sample, props } as LyraGenNode), catalog).ok, true, role);
-    // A role with cross-field checks rejects a contradiction at validation; the others fail at preparation.
-    assert.equal(validateView(view(catalog, { ...sample, props: { ...sample.props, format: { style: 'currency' } } } as LyraGenNode), catalog).ok, !definition.validateProperties, `${role}: contradictions fail at validation or preparation`);
+    // Every numeric role rejects contradictory format fields at validation and preparation.
+    assert.equal(validateView(view(catalog, { ...sample, props: { ...sample.props, format: { style: 'currency' } } } as LyraGenNode), catalog).ok, false, `${role}: contradictions fail at validation`);
     assert.throws(() => definition.prepareProperties!({ ...sample.props, format: { style: 'currency' } } as never), TypeError, role);
     for (const locale of ['en-US', 'de-DE']) {
       const prepared = definition.prepareProperties!(props as never, { locale });
@@ -49,6 +49,7 @@ test('every numeric role takes the one shared format and maps it to its element 
 test('a gauge shows its formatted value as valueText unless the node supplies its own text', () => {
   const gauge = dashboard.components['gauge']!;
   assert.equal(validateView(view(dashboard, { id: 'g', type: 'gauge', props: { label: 'CPU', value: 0.72, min: 0, max: 1, format: { style: 'percent' } } }), dashboard).ok, true);
+  assert.equal(validateView(view(dashboard, { id: 'g', type: 'gauge', props: { label: 'CPU', value: 0.72, format: { style: 'currency' } } }), dashboard).ok, false);
   assert.equal(gauge.prepareProperties!({ label: 'CPU', value: 0.72, format: { style: 'percent' } }, { locale: 'en-US' })['valueText'], '72%');
   assert.equal(gauge.prepareProperties!({ label: 'CPU', value: 0.72, valueText: 'high', format: { style: 'percent' } }, { locale: 'en-US' })['valueText'], 'high');
   assert.deepEqual(gauge.prepareProperties!({ label: 'CPU', value: 3 }, { locale: 'en-US' }), { label: 'CPU', value: 3 });
@@ -59,6 +60,7 @@ test('stat and kpi-row take numbers plus the shared format and keep accepting st
   const checked = (props: Record<string, unknown>) => validateView(view(initialCatalog, { id: 's', type: 'stat', props: { label: 'Revenue', ...props } } as LyraGenNode), initialCatalog).ok;
   assert.equal(checked({ value: '1,204' }), true, 'stored strings validate');
   assert.equal(checked({ value: 1204000.5, format: { style: 'currency', currency: 'USD', notation: 'compact' } }), true);
+  assert.equal(checked({ value: 1, format: { style: 'currency' } }), false, 'stat rejects contradictory format at validation');
   assert.equal(checked({ value: 1, format: { style: 'bogus' } }), false);
   assert.deepEqual(stat.prepareProperties!({ label: 'A', value: '1.2M' }, { locale: 'de-DE' }), { label: 'A', value: '1.2M' });
   for (const [locale, plain] of [['en-US', '1,204,000.5'], ['de-DE', '1.204.000,5']] as const) {

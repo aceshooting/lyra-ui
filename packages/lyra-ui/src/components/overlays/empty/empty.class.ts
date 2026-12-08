@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { html, isServer, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -243,7 +244,7 @@ export class LyraEmpty extends LyraElement {
     }
     if (!wrapper.hasAttribute('tabindex')) wrapper.setAttribute('tabindex', '-1');
     wrapper.focus(options);
-    return this.shadowRoot?.activeElement === wrapper;
+    return shadowFocusTarget(this) === wrapper;
   }
 
   override render(): TemplateResult {

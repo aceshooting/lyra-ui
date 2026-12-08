@@ -1,3 +1,4 @@
+import { sharedBrowserRegistry } from './browser-registry.js';
 import { tag } from './prefix.js';
 import { DEV_DIAGNOSTICS, devWarn } from './dev-warning.js';
 
@@ -12,8 +13,18 @@ interface LazyChildren {
   selector: string | undefined;
 }
 
-const owners = new Map<string, LazyChildren>();
-const classOwned = new WeakMap<LazyChildLoaders, LazyChildren>();
+const lazyChildrenRegistryKey = Symbol.for('@aceshooting/lyra-ui.lazy-children.v1');
+interface LazyChildrenRegistryState {
+  readonly owners: Map<string, LazyChildren>;
+  readonly classOwned: WeakMap<LazyChildLoaders, LazyChildren>;
+}
+const { owners, classOwned } = sharedBrowserRegistry<LazyChildrenRegistryState>(
+  lazyChildrenRegistryKey,
+  () => ({
+    owners: new Map<string, LazyChildren>(),
+    classOwned: new WeakMap<LazyChildLoaders, LazyChildren>(),
+  }),
+);
 
 const stateFor = (loaders: LazyChildLoaders): LazyChildren => ({
   remaining: new Map(Object.entries(loaders)),
@@ -81,4 +92,48 @@ export function loadLazyChildren(owner: string | LazyChildLoaders, root: ParentN
     .then((results) => Promise.all(state.names.flatMap((name) => Array.from(root.querySelectorAll(tag(name)),
       (child) => Promise.resolve((child as Element & { updateComplete?: Promise<unknown> }).updateComplete))))
       .then(() => results.every(Boolean)));
+}
+
+const pendingLazyLoads = new WeakMap<object, Promise<unknown>>();
+const patchedLazyHosts = new WeakSet<object>();
+
+/** Wires an active lazy-child load into `host`'s `updateComplete` without adding overhead to `LyraElement`. */
+export function trackLazyChildLoad(host: object, work: Promise<unknown>): void {
+  const existing = pendingLazyLoads.get(host);
+  const combined = existing ? Promise.allSettled([existing, work]) : work;
+  pendingLazyLoads.set(host, combined);
+  void combined.finally(() => {
+    if (pendingLazyLoads.get(host) === combined) pendingLazyLoads.delete(host);
+  });
+  if (!patchedLazyHosts.has(host)) {
+    patchedLazyHosts.add(host);
+    const proto = Object.getPrototypeOf(host) as { getUpdateComplete?: () => Promise<boolean> } | null;
+    const base = proto?.getUpdateComplete;
+    if (typeof base === 'function') {
+      Object.defineProperty(host, 'getUpdateComplete', {
+        configurable: true,
+        value: async function (this: object): Promise<boolean> {
+          const result = await base.call(this);
+          let pending = pendingLazyLoads.get(this);
+          while (pending) {
+            await pending;
+            const next = pendingLazyLoads.get(this);
+            if (next === pending) break;
+            pending = next;
+          }
+          return result;
+        },
+      });
+    }
+  }
+}
+
+/** Triggers lazy child registration for `host`'s render root and wires any active load into
+ *  `host`'s `updateComplete`. */
+export function ensureLazyChildren(
+  host: Element & { readonly renderRoot: ParentNode },
+  owner: string | LazyChildLoaders,
+): void {
+  const pending = loadLazyChildren(owner, host.renderRoot);
+  if (pending) trackLazyChildLoad(host, pending);
 }

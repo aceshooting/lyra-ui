@@ -70,6 +70,9 @@ export const styles = css`
     block-size: 100%;
     min-inline-size: 0;
     min-block-size: 0;
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
     outline: none;
   }
   [part="toolbar"] {
@@ -317,8 +320,8 @@ export const styles = css`
     justify-content: center;
     inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
     block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-size-3-5rem)));
-    min-inline-size: var(--lr-icon-button-size);
-    min-block-size: var(--lr-icon-button-size);
+    min-inline-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
+    min-block-size: var(--thumbnail-size, var(--lr-lightbox-thumbnail-size, var(--lr-icon-button-size)));
     padding: 0;
     overflow: hidden;
     border: var(--lr-border-width-thin) solid transparent;

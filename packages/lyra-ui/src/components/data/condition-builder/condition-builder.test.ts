@@ -1475,3 +1475,25 @@ it('immediately trims existing rows when the host lowers the quota, without repo
   expect(el.shadowRoot!.querySelectorAll('[part="condition"]').length).to.equal(0);
   expect(changes).to.deep.equal([]);
 });
+
+it('preserves a focused localized decimal draft in a numeric value control', async () => {
+  const el = await fixture<LyraConditionBuilder>(html`
+    <lr-condition-builder
+      locale="de-DE"
+      .fields=${[{ name: 'amount', label: 'Amount', type: 'number' }]}
+      .value=${{ combinator: 'and', conditions: [{ id: 'c1', field: 'amount', operator: 'eq', value: undefined }] }}
+    ></lr-condition-builder>
+  `);
+  await el.updateComplete;
+  const numInput = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<boolean>; value: string }>('[part="value"]');
+  expect(numInput?.localName).to.equal('lr-number-input');
+  await numInput!.updateComplete;
+  const inner = numInput!.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+  inner.focus();
+  inner.value = '1,50';
+  inner.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await numInput!.updateComplete;
+  expect(inner.value).to.equal('1,50');
+  expect(el.value.conditions[0]?.value).to.equal(1.5);
+});

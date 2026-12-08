@@ -806,15 +806,19 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (!body) return;
     const overflowing =
       this.open &&
-      ((body.scrollHeight > body.clientHeight && body.scrollHeight > 0) ||
-        (body.scrollWidth > body.clientWidth && body.scrollWidth > 0));
+      ((body.scrollHeight > body.clientHeight + 1 && body.scrollHeight > 0) ||
+        (body.scrollWidth > body.clientWidth + 1 && body.scrollWidth > 0));
     const next = overflowing ? 0 : -1;
     if (body.tabIndex !== next) body.tabIndex = next;
   }
 
   private armBodyOverflowObserver(): void {
+    if (!this.open || !this.isConnected) {
+      this.resetBodyOverflowObserver();
+      return;
+    }
     const body = this.renderRoot?.querySelector<HTMLElement>('[part="body"]');
-    if (!body || !this.isConnected || this.bodyOverflowObservedBody === body) return;
+    if (!body || this.bodyOverflowObservedBody === body) return;
     this.resetBodyOverflowObserver();
     const observer = this.bodyOverflowObserver;
     this.bodyOverflowObservedBody = body;

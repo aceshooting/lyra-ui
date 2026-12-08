@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as controller from './hierarchy-source-controller.js';
+import * as search from './hierarchy-source-search.js';
 import * as view from './hierarchy-source-view.js';
 import * as summary from './hierarchy-summary-source.js';
 import { LYRA_CONTEXT_UPDATE } from './context-update.js';
@@ -25,7 +26,7 @@ describe('loadHierarchySourceRuntime', () => {
     const first = loadHierarchySourceRuntime(register);
     expect(loadHierarchySourceRuntime(register) === first, 'concurrent callers share the attempt').to.equal(true);
     const runtime = await first;
-    expect([runtime.controller === controller, runtime.view === view, runtime.summary === summary]).to.deep.equal([true, true, true]);
+    expect([runtime.controller === controller, runtime.view === view, runtime.summary === summary, runtime.search === search]).to.deep.equal([true, true, true, true]);
     expect(Object.isFrozen(runtime)).to.equal(true);
     expect(await loadHierarchySourceRuntime(() => Promise.reject(new Error('unused'))) === runtime).to.equal(true);
     expect(registrations).to.equal(1);

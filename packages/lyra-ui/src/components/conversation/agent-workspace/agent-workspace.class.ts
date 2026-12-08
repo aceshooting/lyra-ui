@@ -388,15 +388,19 @@ export class LyraAgentWorkspace extends LyraElement<LyraAgentWorkspaceEventMap> 
     this.inputNoticeMounted = true;
   }
 
+  private static readonly INPUT_LIMIT_LABELS = {
+    messages: 'agentWorkspaceConversation',
+    tools: 'agentWorkspaceTools',
+    metrics: 'agentWorkspaceRun',
+    retrievalChunks: 'agentWorkspaceRetrieval',
+    selectedRetrievalChunkIds: 'agentWorkspaceRetrieval',
+    citations: 'agentWorkspaceGrounding',
+    contextSegments: 'agentWorkspaceContext',
+  } as const;
+
   private inputLimitMessages(): string[] {
-    const labels = {
-      messages: 'agentWorkspaceConversation', tools: 'agentWorkspaceTools',
-      metrics: 'agentWorkspaceRun', retrievalChunks: 'agentWorkspaceRetrieval',
-      selectedRetrievalChunkIds: 'agentWorkspaceRetrieval', citations: 'agentWorkspaceGrounding',
-      contextSegments: 'agentWorkspaceContext',
-    } as const;
     const format = getNumberFormat(this.effectiveLocale);
-    return Object.entries(labels).flatMap(([property, label]) => {
+    return Object.entries(LyraAgentWorkspace.INPUT_LIMIT_LABELS).flatMap(([property, label]) => {
       const loss = publicCollectionTruncation(this, property);
       return loss ? [this.localize('agentWorkspaceInputLimit', undefined, {
         collection: this.localize(label), count: format.format(loss.retained), total: format.format(loss.source),

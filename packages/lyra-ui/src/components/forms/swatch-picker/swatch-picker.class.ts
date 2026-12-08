@@ -7,6 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { isRtl } from '../../../internal/rtl.js';
@@ -555,11 +556,7 @@ export class LyraSwatchPicker extends LyraElement<LyraSwatchPickerEventMap> {
   }
 
   override render(): TemplateResult {
-    const hostLabel = this.getAttribute('aria-label');
-    const ariaLabel =
-      hostLabel !== null
-        ? hostLabel
-        : this.accessibleLabel || nothing;
+    const ariaLabel = hostAriaLabel(this) ?? nothing;
     // WAI-ARIA APG radiogroup: exactly one radio is ever tabbable. That's normally the checked
     // swatch, but a fresh/cleared picker (value === null) has no checked swatch -- fall back to
     // the most recently preserved live-palette position, initially the first swatch, so the

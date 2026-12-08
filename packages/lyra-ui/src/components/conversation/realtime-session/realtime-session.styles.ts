@@ -4,7 +4,7 @@ import { activeFill, disabledControl, focusRing, interactiveTransition } from '.
 import { containerHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
-  [part='input-limit'], [part='slices-limit'] {
+  [part='input-limit'] {
     margin: 0;
     font-size: var(--lr-font-size-sm);
     color: var(--lr-color-text-quiet);

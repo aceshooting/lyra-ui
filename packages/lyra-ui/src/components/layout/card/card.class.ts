@@ -1,7 +1,7 @@
 import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
@@ -285,12 +285,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     this.semanticFocusOrigin = undefined;
     if (!focusOrigin) return;
     this.scheduleAfterUpdate(() => {
-      const internalActive = shadowFocusTarget(this);
-      const documentActive = activeElementIn(this.ownerDocument);
-      if (
-        (internalActive !== null && internalActive !== focusOrigin) ||
-        (documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body)
-      ) return;
+      if (!mayRestoreHostFocus(this, focusOrigin)) return;
       const target = this.semanticOwner();
       target?.focus();
     }, 'card-owner-focus');

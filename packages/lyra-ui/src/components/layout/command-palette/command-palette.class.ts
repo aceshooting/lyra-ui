@@ -475,6 +475,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         }, () => !this.open);
       }
     }
+    if (!this.open) return;
     const rows = this.filtered;
     if (this.activeLookup?.rows !== rows) this.activeLookup = {
       rows, indexes: new Map(rows.map((command, index) => [command.commandId, index])),

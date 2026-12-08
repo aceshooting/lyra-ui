@@ -1,3 +1,4 @@
+export type {} from './menu-item.class.js';
 import { maxCssTime } from '../../../internal/css-motion-time.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -25,10 +26,8 @@ import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
-import {
-  collectFocusableElements,
-  composedContains,
-} from '../../../internal/overlay-manager.js';
+import { composedContains } from '../../../internal/composed-tree.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { styles } from './menu.styles.js';
 import type { LyraMenuItem } from './menu-item.class.js';
 import {
@@ -42,9 +41,8 @@ import {
 } from './menu-shared.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
-import { captureFocusContinuity, activeElementIn, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
+import { activeFocusFromHost, captureFocusContinuity, isUsableActiveElement, safeDeepActiveElement } from '../../../internal/active-element.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import './menu-item.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
@@ -801,9 +799,9 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
           this.rehomeZeroSurvivorFocus();
         }
       } else {
-        const active = activeElementIn(this.ownerDocument);
+        const active = activeFocusFromHost(this);
         const containsActive =
-          isUsableActiveElement(active) && this.contains(active);
+          isUsableActiveElement(active) && composedContains(this, active);
         if (!containsActive && activeItemLostFocus) {
           // Reordering an item moves the node, which blurs it and drops focus out
           // to <body> -- beyond reach of the list keydown handler, leaving an open
@@ -1104,6 +1102,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
       }
       case 'Enter':
       case ' ':
+        if (e.key === 'Enter' && e.shiftKey && current?.isLinkItem) return;
         // Mirrors lr-tree calling current.select() from its own delegated
         // keydown handler, rather than each row wiring its own keydown.
         e.preventDefault();

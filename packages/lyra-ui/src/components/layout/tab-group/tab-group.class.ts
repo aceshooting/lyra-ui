@@ -15,7 +15,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { capturePointer, releasePointer } from '../../../internal/pointer-capture.js';
-import { resolveListMove, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick, resolveListMove, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
 import { asciiWhitespaceTokens } from '../../../internal/ascii-whitespace.js';
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from '../../../internal/inherited-attribute-hub.js';
@@ -1376,6 +1376,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // direction-dependent -- block flow does not reverse under RTL.
     // Manual activation commits the focused tab; the APG requires this precisely because automatic
     // activation would reveal every panel arrowed past.
+    if (origin?.href && e.key === 'Enter' && e.shiftKey) return;
     if (
       !this.noPanels && (this.activation === 'manual' || (origin?.href && e.key !== 'Enter')) &&
       (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')
@@ -1533,7 +1534,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       event.preventDefault();
       return;
     }
-    if (tab.href && (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)) return;
+    if (tab.href && isModifiedLinkClick(event)) return;
     if (!this.activateTab(tab)) event.preventDefault();
     else if (inMenu) this.closeOverflow(true);
     else this.dismissDrawer();
@@ -1682,15 +1683,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       return;
     }
     const maximum = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
-    const position = Math.max(
-      0,
-      Math.min(
-        maximum,
-        this.effectiveDirection === 'rtl'
-          ? -tablist.scrollLeft
-          : tablist.scrollLeft
-      )
-    );
+    const scrollLeft = maximum > 1 ? tablist.scrollLeft : 0;
+    const raw =
+      scrollLeft === 0
+        ? 0
+        : this.effectiveDirection === 'rtl'
+          ? -scrollLeft
+          : scrollLeft;
+    const position = Math.max(0, Math.min(maximum, raw));
     this.setTabScrollEdges(position > 1, position < maximum - 1, tablist);
   }
 

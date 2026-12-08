@@ -30,10 +30,10 @@ import { histogramStyles, styles } from './histogram.styles.js';
 import { normalizeHistogramBinCount } from './histogram-bin.js';
 import { binnedBuckets, invalidateHistogramBuckets, type LyraHistogramSample } from './histogram-buckets.js';
 import {
-  derivedHistogramSeries, histogramBinActivation, histogramBuiltinFormatters, histogramBuiltinSeries,
-  histogramContentKeys, histogramDistributionKeys, histogramDistributionSummary, histogramLegendPlacement,
-  histogramZoneColors, HistogramCategoryVisibility, HistogramSampleAppender, projectHistogramDistribution,
-  renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
+  derivedHistogramSeries, forwardHistogramLegendRequest, histogramBinActivation, histogramBuiltinFormatters,
+  histogramBuiltinSeries, histogramContentKeys, histogramDistributionKeys, histogramDistributionSummary,
+  histogramLegendPlacement, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
+  HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
   type HistogramDistributionProjection, type LyraHistogramBinLabelFormatter, type LyraHistogramZone,
 } from './histogram-shared.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -257,10 +257,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   private hiddenSnapshot?: { source: unknown; value: readonly number[] | undefined };
   private builtinCache?: HistogramBuiltinSeries;
   private builtinValueFormatters?: HistogramBuiltinFormatters;
-  private distributionDirty = true;
-  private distributionLocale?: string;
-  private distributionLabel?: string;
-  private projected?: HistogramDistributionProjection;
+  private readonly distributionCache = new HistogramDistributionCache();
   private admitted?: { projection: HistogramDistributionProjection; limit: number; valid: boolean };
 
   /**
@@ -278,7 +275,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
     if ((name === 'values' && !this.sampleAppender?.committing) || name === 'distribution' || name === 'samples' ||
       (name === undefined && this._distribution != null)) this.sampleAppender?.cancel();
     if (name === undefined || histogramDistributionKeys.has(name)) {
-      this.distributionDirty = true;
+      this.distributionCache?.invalidate();
       invalidateHistogramBuckets(this);
     }
     super.requestUpdate(name, oldValue, options);
@@ -316,17 +313,12 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   private distributionProjection(): HistogramDistributionProjection | undefined {
-    if (this.distributionDirty) {
-      this.distributionDirty = false;
-      this.projected = undefined;
-      if (this._distribution != null) {
-        try {
-          this.projected = projectHistogramDistribution(this._distribution, this.effectiveLocale,
-            this.effectiveSeriesLabel(), this.binLabelFormatter);
-        } catch { /* Rendered as the localized unavailable state. */ }
-      }
-    }
-    return this._distribution == null ? undefined : this.projected;
+    return this.distributionCache.resolve(
+      this._distribution,
+      this.effectiveLocale,
+      this.effectiveSeriesLabel(),
+      this.binLabelFormatter,
+    );
   }
 
   /** Mirrors the prepared-input admission of `<lr-histogram>`: invalid inputs fail visibly. */
@@ -383,12 +375,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const locale = this.effectiveLocale;
-    const label = this.effectiveSeriesLabel();
-    if (locale !== this.distributionLocale || label !== this.distributionLabel) {
-      this.distributionLocale = locale; this.distributionLabel = label;
-      this.distributionDirty = true;
-    }
+    this.distributionCache.syncContext(this.effectiveLocale, this.effectiveSeriesLabel());
     this.categoryVisibility.reconcile(changed, histogramContentKeys);
     super.willUpdate(changed);
   }
@@ -408,6 +395,8 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
         label, series: this.datasets[index]?.label ?? '', value,
       }));
     const summary = this.limitSummary();
+    const legendPos = normalizeLegendPosition(this.legendPosition);
+    const legendRtl = legendPos === 'left' || legendPos === 'right' ? this.effectiveDirection === 'rtl' : false;
     return html`<div part="base">${renderHistogramPlot({
       host: this,
       syncGroup: this.syncGroup, withoutTooltip: this.withoutTooltip,
@@ -417,7 +406,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
       description: this.description, formatter: this.formatter, roundedBars: this.roundedBars,
       withoutZeroBaseline: this.withoutZeroBaseline, scaleType: this.scaleType,
       maxRecords: this.maxRecords, stacked: this._distribution == null && Array.isArray(this.samples), withLegend: !this.withoutLegend,
-      placement: histogramLegendPlacement(normalizeLegendPosition(this.legendPosition), this.autoLegendPosition, this.effectiveDirection === 'rtl'),
+      placement: histogramLegendPlacement(legendPos, this.autoLegendPosition, legendRtl),
       hiddenDatasets: this.canonicalHiddenDatasets(),
       withDataTable: this.withDataTable, dataTableToggle: this.dataTableToggle,
       xLabel: this.xLabel, yLabel: this.yLabel,
@@ -427,15 +416,15 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
   }
 
   private readonly onLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    event.stopPropagation();
-    const previous = this.hiddenDatasets;
-    const datasets = this.datasets;
-    const keys = this.datasetKeys;
-    const hiddenKeys = this.hiddenDatasetKeys;
-    const detail = this.visibilityProposal(event.detail);
-    const proposal = this.emit('lr-legend-visibility-change-request', detail, { cancelable: true });
-    if (proposal.defaultPrevented || this.hiddenDatasets !== previous || this.datasets !== datasets ||
-        this.datasetKeys !== keys || this.hiddenDatasetKeys !== hiddenKeys || !this.isConnected) event.preventDefault();
+    forwardHistogramLegendRequest(event, {
+      isConnected: this.isConnected,
+      hiddenDatasets: this.hiddenDatasets,
+      datasets: this.datasets,
+      datasetKeys: this.datasetKeys,
+      hiddenDatasetKeys: this.hiddenDatasetKeys,
+      proposal: detail => this.visibilityProposal(detail),
+      emit: detail => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
+    });
   };
 
   private readonly onLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {

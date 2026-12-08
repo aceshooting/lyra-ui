@@ -1,3 +1,4 @@
+import { shadowFocusTarget } from '../../../internal/active-element.js';
 import type { LyraPreparedWordCloud, LyraWeightedWord } from '../../../utilities/data-preparation.js';
 import type { LyraSourceRevision } from '../../../data-sources.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
@@ -644,22 +645,12 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     }
   }
 
-  private fontFamily(): string {
-    return (
-      this.ownerDocument.defaultView?.getComputedStyle(this).getPropertyValue('--lr-font').trim() || 'sans-serif'
-    );
-  }
-
-  /** Reads the actual `--lr-font-weight-semibold` value the same way
-   *  `fontFamily()` reads `--lr-font` -- must match `[part='word']`'s
-   *  `font-weight` in word-cloud.styles.ts, so a theme/consumer override of
-   *  that token can't silently desync canvas text measurement (used for the
-   *  spiral layout's collision boxes) from the actually rendered glyph width. */
-  private fontWeight(): string {
-    return (
-      this.ownerDocument.defaultView?.getComputedStyle(this).getPropertyValue('--lr-font-weight-semibold').trim() ||
-      DEFAULT_WORD_FONT_WEIGHT
-    );
+  private fontMetrics(): { fontFamily: string; fontWeight: string } {
+    const cs = this.ownerDocument.defaultView?.getComputedStyle(this);
+    return {
+      fontFamily: cs?.getPropertyValue('--lr-font').trim() || 'sans-serif',
+      fontWeight: cs?.getPropertyValue('--lr-font-weight-semibold').trim() || DEFAULT_WORD_FONT_WEIGHT,
+    };
   }
 
   private paletteColors(): string[] {
@@ -725,29 +716,38 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
     const focusedOriginalIndex =
       preserveInteraction && this.focusedIndex !== null ? this.order[this.focusedIndex]?.originalIndex : undefined;
     const priorLiveText = this.liveText;
-    // The font family/weight tokens are invariant for the whole layout pass --
-    // read them once here rather than inside the per-word `measureText`
-    // callback below, which `layoutWordCloud()` calls once per eligible word
-    // (up to `MAX_WORDS`). Each `getComputedStyle()` call can force a style
-    // recalculation, so resolving both tokens up front turns what would be
-    // two reads per word into two reads per relayout.
-    const fontWeight = this.fontWeight();
-    const fontFamily = this.fontFamily();
+    const sourceWords = this.preparedActive ? this.preparedSnapshot?.words ?? [] : this.words;
+    if (sourceWords.length === 0) {
+      this.committedPrepared = this.preparedSnapshot;
+      this.cachedLayout = layoutWordCloud([], {
+        minFontSize: DEFAULT_MIN_FONT_SIZE,
+        maxFontSize: DEFAULT_MAX_FONT_SIZE,
+        domain: this.domain,
+        scale: this.scale,
+        wordRotation: this.wordRotation,
+        measureText: () => 0,
+      });
+      this.hitRects = new WeakMap();
+      this.order = [];
+      this.paint = undefined;
+      const skippedCount = this.preparedActive ? 0 : this.inputDroppedCount;
+      if (skippedCount > 0) warnSkippedWords(skippedCount, this.warnedSkipCounts);
+      this.focusedIndex = null;
+      this.liveText = '';
+      this.hoveredOriginalIndex = null;
+      return;
+    }
+    const { fontWeight, fontFamily } = this.fontMetrics();
     const measureText = (text: string, fontSize: number): number => {
       const ctx = getScratchCtx(this.ownerDocument);
       if (!ctx) return text.length * fontSize * 0.6;
       ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
       return ctx.measureText(text).width;
     };
-    // Both are clamped finite/positive (bounded at the same MAX_FONT_SIZE_PX ceiling
-    // layoutWordCloud()'s own resolveFontSizeBounds() enforces) as a guard at this property
-    // boundary, matching this codebase's numeric-guard convention -- a reversed pair
-    // (minFontSize > maxFontSize) is left to resolveFontSizeBounds() itself, which already swaps
-    // it, rather than duplicating that swap as a second source of truth here.
     const minFontSize = finiteRange(this.minFontSize, DEFAULT_MIN_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
     const maxFontSize = finiteRange(this.maxFontSize, DEFAULT_MAX_FONT_SIZE, MIN_SANE_FONT_SIZE, MAX_FONT_SIZE_PX);
     this.committedPrepared = this.preparedSnapshot;
-    this.cachedLayout = layoutWordCloud(this.preparedActive ? this.preparedSnapshot?.words ?? [] : this.words, {
+    this.cachedLayout = layoutWordCloud(sourceWords, {
       minFontSize,
       maxFontSize,
       domain: this.domain,
@@ -793,12 +793,15 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   }
 
   private captureThemeSignatures(): void {
-    this.typographyThemeSignature = `${this.fontWeight()}\u0000${this.fontFamily()}`;
+    const { fontWeight, fontFamily } = this.fontMetrics();
+    this.typographyThemeSignature = `${fontWeight}\u0000${fontFamily}`;
     this.paletteThemeSignature = this.paletteColors().join('\u0000');
   }
 
   private onThemeInvalidated = (): void => {
-    const typography = `${this.fontWeight()}\u0000${this.fontFamily()}`;
+    if (this.cachedLayout.placed.length === 0 && !this.typographyThemeSignature) return;
+    const { fontWeight, fontFamily } = this.fontMetrics();
+    const typography = `${fontWeight}\u0000${fontFamily}`;
     const palette = this.paletteColors().join('\u0000');
     if (!this.typographyThemeSignature || typography !== this.typographyThemeSignature) {
       this.refreshTheme();
@@ -813,7 +816,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.captureThemeSignatures();
+    if (this.cachedLayout.placed.length > 0) this.captureThemeSignatures();
   }
 
   private activate(word: PlacedWord): void {
@@ -883,7 +886,7 @@ export class LyraWordCloud extends LyraElement<LyraWordCloudEventMap> {
   private onSvgBlur = (): void => {
     queueMicrotask(() => {
       const svgNode = this.svgEl;
-      if (this.isConnected && svgNode?.isConnected && this.shadowRoot?.activeElement !== svgNode) this.ringHidden = true;
+      if (this.isConnected && svgNode?.isConnected && shadowFocusTarget(this) !== svgNode) this.ringHidden = true;
     });
   };
 

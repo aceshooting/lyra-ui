@@ -16,8 +16,19 @@ export function isOptionElement(value: unknown): value is HTMLElementTagNameMap[
  * kept; non-string array members are dropped.
  */
 export function normalizeSelectionValues(next: string | string[] | null | undefined): string[] {
-  if (Array.isArray(next)) return next.filter((value): value is string => typeof value === 'string');
-  return typeof next === 'string' ? [next] : [];
+  try {
+    if (Array.isArray(next)) {
+      const out: string[] = [];
+      for (let index = 0; index < next.length; index++) {
+        const value = next[index];
+        if (typeof value === 'string') out.push(value);
+      }
+      return out;
+    }
+    return typeof next === 'string' ? [next] : [];
+  } catch {
+    return [];
+  }
 }
 
 /** The first authored default in single mode, or every authored default in document order. */

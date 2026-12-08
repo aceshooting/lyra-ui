@@ -280,8 +280,10 @@ export class LyraFlowMinimap extends LyraElement {
     // consumer set on any ancestor, and a root font-size change all have to reach the floor.
     // A viewport-only frame (same structure) skips the style read.
     const previous = changed.get('snapshot') as FlowStructureSnapshot | null | undefined;
-    if (changed.size !== 1 || previous?.nodes !== this.snapshot?.nodes ||
-      !sameSourceBounds(previous, this.snapshot)) {
+    if (
+      this.snapshot !== null &&
+      (changed.size !== 1 || previous?.nodes !== this.snapshot?.nodes || !sameSourceBounds(previous, this.snapshot))
+    ) {
       this.refreshViewportMetrics();
       this.invalidateDragGeometry();
     }

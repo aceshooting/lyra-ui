@@ -8,11 +8,15 @@ import { finiteCount, positiveInteger } from './numbers.js';
  */
 export function pageSizeChoices(options: unknown, current: number): number[] {
   const sizes = new Set<number>();
-  if (Array.isArray(options)) {
-    for (const value of options as readonly unknown[]) {
-      const size = positiveInteger(value, 0);
-      if (size > 0) sizes.add(size);
+  try {
+    if (Array.isArray(options)) {
+      for (const value of options as readonly unknown[]) {
+        const size = positiveInteger(value, 0);
+        if (size > 0) sizes.add(size);
+      }
     }
+  } catch {
+    // Ignore hostile or revoked proxy inputs.
   }
   const applied = positiveInteger(current, 0);
   if (applied > 0) sizes.add(applied);

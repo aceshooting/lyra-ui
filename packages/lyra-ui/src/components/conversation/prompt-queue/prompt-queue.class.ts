@@ -8,7 +8,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentRef } from '../../../ai/types.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   getOwnDataDescriptor,
   projectFrozenRows,
@@ -480,12 +480,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     if (!pending) return;
     this.pendingRemovalFocus = undefined;
     const internalActive = shadowFocusTarget(this);
-    const documentActive = activeElementIn(this.ownerDocument);
-    // Document focus is retargeted to the outer host while a queue action has focus.
-    if (internalActive !== null
-      ? internalActive !== pending.origin
-      : documentActive !== null && documentActive !== this && documentActive !== this.ownerDocument.body
-    ) return;
+    if (!mayRestoreHostFocus(this, pending.origin)) return;
     if (pending.pageAction) {
       const pages = [...(this.renderRoot.querySelectorAll<HTMLElement>('[data-page-action]:not(:disabled)'))];
       const page = pages.find(button => button.dataset['pageAction'] === pending.pageAction) ?? pages[0];

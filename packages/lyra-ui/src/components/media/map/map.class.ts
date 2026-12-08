@@ -96,7 +96,7 @@ export type { LyraMapTrackPoint, LyraMapPlaybackPaint, LyraMapPlaybackProgressDe
 import { mapLayerHittable, queryMapHit, type MapHitRule, type LyraMapFeatureValue } from './map-hit-test.js';
 export type { LyraMapFeatureValue } from './map-hit-test.js';
 import { flattenedParentElement } from '../../../internal/composed-tree.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { syncMapControlRows } from './map-control-chrome.js';
 import { MapFeatureStateRouter, type MapFeatureStateRoute, type LyraMapFeatureOrigin, type LyraMapFeatureStateTarget,
   type LyraMapResolvedFeatureStateTarget } from './map-feature-state-router.js';
@@ -7826,7 +7826,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.hoverReadout.clear();
     void this.updateComplete.then(() => {
       if (this._map !== map || this.hoverFormatter !== formatter || this.keyboardReadoutCanvas !== canvas ||
-        this.renderRoot instanceof ShadowRoot && this.renderRoot.activeElement !== canvas) return;
+        this.renderRoot instanceof ShadowRoot && shadowFocusTarget(this) !== canvas) return;
       try {
         const lngLat = mapCoordinates(map.getCenter());
         const point = lngLat && this.project(lngLat);
@@ -10701,7 +10701,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
             @keydown=${(event: KeyboardEvent) => drawing.vertexKey(event, handle.index)}
             @click=${(event: MouseEvent) => { event.preventDefault(); event.stopPropagation(); }}><span aria-hidden="true"></span></button>`)}</div>` : nothing}
         ${this.coordinateMenu && this.coordinateTarget ? keyed(this.coordinateTarget, this.renderCoordinateMenu(this.coordinateTarget)) : nothing}
-        ${this.hoverFormatter ? this.hoverReadout.render(this.containerEl, this.effectiveDirection) : nothing}
+        ${this.hoverFormatter ? this.hoverReadout.render(this.containerEl, () => this.effectiveDirection) : nothing}
         <div class="anchor-boundary" aria-hidden="true"></div>
         <div part="anchor" hidden @focusin=${this.onAnchorFocus}><div part="anchor-body"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></div>${this.anchorClosable
           ? html`<button type="button" part="anchor-close" @click=${() => { this.anchorController?.close('close-button'); }}>${this.localize('close')}</button>` : nothing}</div>

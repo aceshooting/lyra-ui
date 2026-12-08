@@ -1,3 +1,8 @@
+export type {} from '../entity-card/entity-card.class.js';
+export type {} from '../neighbor-list/neighbor-list.class.js';
+export type {} from '../../data/stat/stat.class.js';
+export type {} from '../../layout/tab-group/tab-group.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
@@ -28,11 +33,6 @@ import type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
 export type { LyraNodeTypeStyle } from '../../../internal/node-type-style.js';
 import type { LyraTabGroupEventMap } from '../../layout/tab-group/tab-group.class.js';
-import '../entity-card/entity-card.class.js';
-import '../neighbor-list/neighbor-list.class.js';
-import '../../data/stat/stat.class.js';
-import '../../layout/tab-group/tab-group.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './entity-dossier.styles.js';
 import { DEFAULT_SCORE_THRESHOLDS, type LyraScoreThresholds } from '../../../internal/score-tiers.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

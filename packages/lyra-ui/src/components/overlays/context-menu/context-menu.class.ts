@@ -9,10 +9,8 @@ import { composedParentElement } from '../../../internal/active-element.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
-import {
-  composedContains,
-  deepActiveElement,
-} from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { MenuItemSelectDetail } from '../../layout/menu/menu.class.js';

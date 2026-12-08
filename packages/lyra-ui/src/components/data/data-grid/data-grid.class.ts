@@ -3752,6 +3752,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       0,
       Number.MAX_SAFE_INTEGER
     );
+    if (logical === 0) return '0px';
     const physical = this.effectiveDirection === 'rtl' ? logical : -logical;
     return `${physical}px`;
   }
@@ -3953,12 +3954,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     // CSSOM View normalizes RTL scrollLeft from 0 at logical inline start down to a negative
     // extent at logical inline end. Store one positive logical distance, then render the physical
     // translation once for the non-scrolling header/footer rows.
-    this.bodyScrollInlineOffset = finiteRange(
-      this.effectiveDirection === 'rtl' ? -target.scrollLeft : target.scrollLeft,
-      0,
-      0,
-      inlineExtent
-    );
+    const rawScroll = target.scrollLeft;
+    this.bodyScrollInlineOffset = rawScroll === 0
+      ? 0
+      : finiteRange(
+          this.effectiveDirection === 'rtl' ? -rawScroll : rawScroll,
+          0,
+          0,
+          inlineExtent
+        );
   }
 
   private onBodyScroll(event: Event): void {

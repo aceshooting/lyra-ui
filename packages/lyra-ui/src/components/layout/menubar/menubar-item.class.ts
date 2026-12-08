@@ -5,7 +5,8 @@ import { AccessibleTextController } from '../../../internal/accessible-text-cont
 import { composedAccessibilityText, isHostLayoutRendered } from '../../../internal/accessibility-visibility.js';
 import { isAccessibilitySubtreeExcluded } from '../../../internal/a11y.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
-import { composedContains, deepActiveElement } from '../../../internal/nonmodal-overlay-manager.js';
+import { deepActiveElementIn as deepActiveElement } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import {

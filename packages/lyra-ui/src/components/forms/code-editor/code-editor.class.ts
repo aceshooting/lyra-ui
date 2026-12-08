@@ -1,4 +1,5 @@
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
@@ -716,11 +717,11 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       changed.has('readonly')
     ) {
       this.updateValidity();
-      this.toggleAttribute(
-        'data-invalid',
-        this.touched && !this.internals.validity.valid,
-      );
     }
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid,
+    );
     if (changed.has('wrap') || changed.has('cols')) this.syncSubmissionValue();
     if (
       changed.has('resize') ||
@@ -964,9 +965,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
       errorText: this.errorText,
     };
     const { hasHint, hasError, describedBy } = formControlSupportingState(supporting);
-    const authored = this.getAttribute('aria-label');
-    const label = authored === '' ? '' : normalizeLabel(authored) ?? normalizeLabel(this.accessibleLabel)
-      ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
+    const label = hostAriaLabel(this) ?? (hasLabel ? nothing : this.localize('codeEditorLabel'));
     const invalid =
       hasError || (this.touched && !this.internals.validity.valid);
     return html`<div part="form-control">

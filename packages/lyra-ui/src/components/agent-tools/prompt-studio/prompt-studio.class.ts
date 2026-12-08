@@ -1,3 +1,5 @@
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
@@ -13,7 +15,7 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import type { LyraTextWrap } from '../../../internal/shared-unions.js';
 import type { ChatMessageRole } from '../../conversation/chat-message/chat-message.class.js';
 import { styles } from './prompt-studio.styles.js';
-import { captureFocusContinuity, deepActiveElementIn } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/composed-tree.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
@@ -231,9 +233,13 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     part: PromptStudioMessageMovePart;
     focusIsCurrent: () => boolean;
   };
+  private pendingMessageRemoveFocus = false;
+  private focusedButtonBeforeUpdate?: HTMLElement;
 
   override disconnectedCallback(): void {
     this.pendingMessageMoveFocus = undefined;
+    this.pendingMessageRemoveFocus = false;
+    this.focusedButtonBeforeUpdate = undefined;
     super.disconnectedCallback();
   }
 
@@ -247,8 +253,26 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     this.announcements.adopted();
   }
 
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const active = shadowFocusTarget(this);
+    this.focusedButtonBeforeUpdate = isHtmlElement(active) && active.localName === 'button' ? active : undefined;
+  }
+
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    const control = this.focusedButtonBeforeUpdate;
+    this.focusedButtonBeforeUpdate = undefined;
+    if (control && !this.pendingMessageMoveFocus && !this.pendingMessageRemoveFocus) {
+      const siblings = control.isConnected && control.parentElement
+        ? control.parentElement.querySelectorAll<HTMLElement>(':scope > button')
+        : [];
+      repairUnavailableControlFocus(control, [
+        ...siblings,
+        ...this.renderRoot.querySelectorAll<HTMLElement>('button'),
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+      ]);
+    }
     const notice = this.renderRoot.querySelector('[part="size-notice"]')?.textContent ?? '';
     this.announcements.transition('workspace-size', notice ? 'large' : 'normal', notice, 'polite');
   }
@@ -382,7 +406,9 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
       return true;
     }));
     if (!accepted || !hadFocus || index < 0) return;
+    this.pendingMessageRemoveFocus = true;
     this.scheduleAfterUpdate(() => {
+      this.pendingMessageRemoveFocus = false;
       const rows = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])];
       const row = rows[Math.min(index, rows.length - 1)];
       restoreComposedFocus(this, true, row?.querySelector<HTMLElement>('[part="remove-message"]') ?? this.shadowRoot?.querySelector<HTMLElement>('[part="add-message"]'));

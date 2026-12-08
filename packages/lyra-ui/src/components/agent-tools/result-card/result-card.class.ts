@@ -91,14 +91,27 @@ export class LyraResultCard extends LyraElement {
    *  are set. */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  // The wrapper contains a slot even when no actions are assigned.
+  // The wrappers contain slots even when nothing is assigned.
   @state() private hasActionsSlot = false;
+  @state() private hasBodySlot = false;
+
+  private hasDefaultSlotContent(): boolean {
+    for (const node of this.childNodes) {
+      if (node.nodeType === 1) {
+        if (!(node as Element).getAttribute('slot')) return true;
+      } else if (node.nodeType === 3 && (node.textContent ?? '').trim() !== '') {
+        return true;
+      }
+    }
+    return false;
+  }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!this.hasUpdated) {
       this.seedFirstRenderState(() => {
         this.hasActionsSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'actions');
+        this.hasBodySlot = this.hasDefaultSlotContent();
       });
     }
   }
@@ -106,6 +119,14 @@ export class LyraResultCard extends LyraElement {
   // A forwarding slot can transiently empty WebKit's assignedElements() snapshot.
   private onActionsSlotChange = (): void => {
     this.hasActionsSlot = Array.from(this.children).some((el) => el.getAttribute('slot') === 'actions');
+  };
+
+  private onBodySlotChange = (event: Event): void => {
+    const slot = event.target as HTMLSlotElement;
+    const assigned = slot.assignedNodes({ flatten: true });
+    this.hasBodySlot = assigned.some((node) =>
+      node.nodeType === 1 || (node.nodeType === 3 && (node.textContent ?? '').trim() !== ''),
+    ) || this.hasDefaultSlotContent();
   };
 
   override render(): TemplateResult {
@@ -129,7 +150,7 @@ export class LyraResultCard extends LyraElement {
             <slot name="actions" @slotchange=${this.onActionsSlotChange}></slot>
           </div>
         </div>
-        <div part="body"><slot></slot></div>
+        <div part="body" ?hidden=${!this.hasBodySlot}><slot @slotchange=${this.onBodySlotChange}></slot></div>
       </div>
     `;
   }

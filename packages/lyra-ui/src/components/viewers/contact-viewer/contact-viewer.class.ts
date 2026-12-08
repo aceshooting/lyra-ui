@@ -1,16 +1,15 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { splitLines } from '../../../internal/text-lines.js';
 import { bdi } from '../../../internal/bidi.js';
 import { resolveLocalizedParts } from '../../../internal/localization-runtime.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { TextViewerTarget, type LyraSearchChangeDetail, type LyraTextViewerTargetEventMap } from '../../../internal/text-viewer-target.js';
-import { LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { getListFormat } from '../../../internal/intl-cache.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -130,29 +129,20 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
   private lastLoadSrc = '';
   private readonly announcements = new ViewerAnnouncementController(this);
-
-  private releaseScrollRegion?: () => void;
-
-  private syncScrollRegion(): void {
-    this.releaseScrollRegion?.();
+  private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    this.releaseScrollRegion = body && this.isConnected
-      ? makeScrollRegionFocusable(body, this.localize('scrollerLabel'))
-      : undefined;
-  }
+    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegion();
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) {
@@ -166,8 +156,6 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.releaseScrollRegion?.();
-    this.releaseScrollRegion = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -180,7 +168,7 @@ export class LyraContactViewer extends TextViewerTarget(LyraContactViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
+    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,

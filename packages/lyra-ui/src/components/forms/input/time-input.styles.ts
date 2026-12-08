@@ -3,7 +3,6 @@ import { activeFill, disabledControl, focusRing, focusRingInsetOffset, hoverFill
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
@@ -20,9 +19,7 @@ import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
   :host {
-    display: block;
-    container-type: inline-size;
-    contain-intrinsic-inline-size: var(--lr-size-12rem);
+    ${blockHost}
     --_lr-time-input-border-color-default: var(--_lr-form-control-border-color);
     --_lr-time-input-fill-default: var(--_lr-form-control-fill);
     --_lr-time-input-color-default: var(--lr-color-text);
@@ -287,7 +284,8 @@ export const styles = css`
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    ${iconHitTarget}
+    min-inline-size: var(--column-width, var(--lr-icon-button-size));
+    min-block-size: var(--column-item-height, var(--lr-icon-button-size));
     padding-inline: var(--lr-space-xs);
     border: none;
     border-radius: var(--lr-radius-xs);
@@ -364,12 +362,6 @@ export const styles = css`
   }
 
   ${formControlSupportingText}
-
-  @container ${compactContainerQuery} {
-    [part='columns'] {
-      gap: var(--lr-space-2xs);
-    }
-  }
 
   @media (prefers-reduced-motion: reduce) {
     [part='popup'],

@@ -89,6 +89,9 @@ export const styles = css`
       --lr-responsive-panel-overlay-panel-shadow,
       var(--lr-overlay-shadow-modal, var(--lr-shadow-l))
     );
+    white-space: normal;
+    text-transform: none;
+    letter-spacing: normal;
     overflow: auto;
   }
 

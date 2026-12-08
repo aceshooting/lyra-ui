@@ -1,6 +1,7 @@
+export type {} from '../../overlays/empty/empty.class.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { formatAdaptiveShare } from '../../../internal/locale-number.js';
-import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
@@ -22,7 +23,6 @@ import {
 } from '../retrieval-identity.js';
 import { finiteCount, finiteRange } from '../../../internal/numbers.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './retrieval-compare.styles.js';
 import {
   retrievalSemanticLabel,
@@ -231,8 +231,7 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
     this.pendingFocus = undefined;
     if (!pending) return;
     const current = shadowFocusTarget(this);
-    const outer = activeElementIn(this.ownerDocument);
-    if ((current && current !== pending.origin) || (outer && outer !== this && outer !== this.ownerDocument.body)) return;
+    if (!mayRestoreHostFocus(this, pending.origin)) return;
     if (pending.pageAction) {
       const pages = [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-page-action]:not(:disabled)') ?? [])];
       const page = pages.find(button => button.dataset['pageAction'] === pending.pageAction) ?? pages[0];

@@ -502,11 +502,14 @@ export class LyraAnimation extends LyraElement<LyraAnimationEventMap> {
       'timingPreset',
       'ignoreReducedMotion',
     ] as const;
-    const textDirection = this.effectiveDirection;
-    const textDirectionChanged =
-      this.lastTextDirection !== undefined &&
-      this.lastTextDirection !== textDirection;
-    this.lastTextDirection = textDirection;
+    let textDirectionChanged = false;
+    if (!this.keyframes && this.name && this.name !== 'none' && this.currentTarget()) {
+      const textDirection = this.effectiveDirection;
+      textDirectionChanged =
+        this.lastTextDirection !== undefined &&
+        this.lastTextDirection !== textDirection;
+      this.lastTextDirection = textDirection;
+    }
     if (rebuildKeys.some((key) => changed.has(key)) || textDirectionChanged)
       this.createAnimation();
     else if (changed.has('play')) this.applyPlayState();

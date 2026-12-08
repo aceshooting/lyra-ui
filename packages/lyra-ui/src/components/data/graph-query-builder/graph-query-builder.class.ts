@@ -1015,6 +1015,17 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
     return root;
   }
 
+  private readonly typeFilterMemo = new Map<
+    'relationship' | 'node-type',
+    {
+      options: readonly GraphQueryTypeOption[];
+      selected: readonly string[];
+      selectedValues: ReadonlySet<string>;
+      available: readonly GraphQueryTypeOption[];
+      selectedLabels: ReadonlyMap<string, string | undefined>;
+    }
+  >();
+
   private renderTypeFilter(
     kind: 'relationship' | 'node-type',
     options: readonly GraphQueryTypeOption[],
@@ -1029,14 +1040,20 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       kind === 'relationship'
         ? this.localize('graphQueryRelationshipTypeLabel')
         : this.localize('graphQueryNodeTypeLabel');
-    const selectedValues = new Set(selected);
-    const selectedLabels = new Map<string, string | undefined>();
-    const available = options.filter((option) => {
-      const value = option.value;
-      if (!selectedValues.has(value)) return true;
-      if (!selectedLabels.has(value)) selectedLabels.set(value, option.label);
-      return false;
-    });
+    let memo = this.typeFilterMemo.get(kind);
+    if (!memo || memo.options !== options || memo.selected !== selected) {
+      const selectedValues = new Set(selected);
+      const selectedLabels = new Map<string, string | undefined>();
+      const available = options.filter((option) => {
+        const value = option.value;
+        if (!selectedValues.has(value)) return true;
+        if (!selectedLabels.has(value)) selectedLabels.set(value, option.label);
+        return false;
+      });
+      memo = { options, selected, selectedValues, available, selectedLabels };
+      this.typeFilterMemo.set(kind, memo);
+    }
+    const { selectedValues, available, selectedLabels } = memo;
     return html`
       <div part="filter-group" data-kind=${kind}>
         <lr-select

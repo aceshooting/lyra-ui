@@ -1,4 +1,7 @@
+export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
 import { collectionSupport, snapshotPublicCollection } from '../../../internal/collection-snapshot.js';
 import { boundChartSeriesValues } from './chart-series-bounds.js';
@@ -19,7 +22,6 @@ export { loadBoxPlotAndRegister } from './box-plot-loader.js';
 import { onAnnotationPluginRegistered } from '../../../internal/chart-annotation-registration.js';
 import { styles } from './box-plot.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
-import '../../overlays/skeleton/skeleton.class.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterCell, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
@@ -456,8 +458,11 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
   /** Position of the keyboard cursor within `boxDatums()`; clamped on every read, never persisted. */
   private keyboardDatumIndex = 0;
   @state() private keyboardDatumAnnouncement = '';
-  private intersectionObserver?: IntersectionObserver;
-  private intersectionGeneration = 0;
+  private readonly intersectionObserver = new OwnedIntersectionObserver(this, (entries) => {
+    const wasVisible = this.visible;
+    this.visible = entries.at(-1)?.isIntersecting ?? true;
+    if (this.visible && !wasVisible) this.drawIfVisible();
+  });
   private readonly reducedMotionWatch = createReducedMotionWatch(this, () => this.drawIfVisible());
 
   @query('canvas') private canvasEl?: HTMLCanvasElement;
@@ -486,24 +491,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.reducedMotionWatch.arm();
     const generation = ++this.loadGeneration;
     this.rendererReady = loadBoxPlotPlugin().then((boxMod) => this.onBoxPlotPluginLoaded(boxMod, generation));
-    const IntersectionObserverCtor = this.ownerWindow?.IntersectionObserver;
-    if (IntersectionObserverCtor) {
-      const ownerWindow = this.ownerWindow;
-      const observerGeneration = ++this.intersectionGeneration;
-      const observer = new IntersectionObserverCtor((entries) => {
-        if (
-          observerGeneration !== this.intersectionGeneration ||
-          this.intersectionObserver !== observer ||
-          !this.isConnected ||
-          this.ownerWindow !== ownerWindow
-        ) return;
-        const wasVisible = this.visible;
-        this.visible = entries.at(-1)?.isIntersecting ?? true;
-        if (this.visible && !wasVisible) this.drawIfVisible();
-      });
-      this.intersectionObserver = observer;
-      observer.observe(this);
-    }
+    this.intersectionObserver.observe(this);
+    if (!this.intersectionObserver.active) this.visible = true;
   }
 
   // Split out from `connectedCallback()` so the partial-peer-dependency-
@@ -563,9 +552,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     this.isMounting = true;
     this.loadGeneration += 1;
     this.discardChart();
-    this.intersectionObserver?.disconnect();
-    this.intersectionObserver = undefined;
-    this.intersectionGeneration += 1;
+    this.intersectionObserver.clear();
     this.visible = true;
     this.reducedMotionWatch.disarm();
   }
@@ -608,6 +595,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (this.loading) ensureLazyChildren(this, 'box-plot');
     const appliedVisibility = this.appliedLegendVisibility;
     this.appliedLegendVisibility = undefined;
     if (!this.isConnected) return;
@@ -649,6 +637,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     const contentChanged = boxContentKeys.some((name) =>
       changed.has(name) && (name !== 'hiddenDatasets' || !visibilityAlreadyApplied),
     );
+    if (!this.visible) return;
     const direction = this.effectiveDirection;
     const locale = this.effectiveLocale;
     const contextChanged =

@@ -16,18 +16,18 @@ import { specialistTokens } from '../../../internal/specialist-host-tokens.style
 import { normalizeHistogramBinCount } from './histogram-bin.js';
 import { histogramStyles, styles } from './histogram.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
-import type { LyraHistogramDistribution, LyraPreparedCategoryData } from '../../../utilities/data-preparation.js';
+import type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 export type { LyraHistogramDistribution } from '../../../utilities/data-preparation.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraChartPreparedData } from './chart-prepared-data.js';
 import { binnedBuckets, type LyraHistogramSample, invalidateHistogramBuckets } from './histogram-buckets.js';
 import {
-  derivedHistogramSeries, histogramBinActivation, histogramBuiltinFormatters, histogramBuiltinSeries,
-  histogramContentKeys as sharedContentKeys, histogramDistributionKeys, histogramDistributionSummary,
-  histogramZoneColors, HistogramCategoryVisibility, HistogramSampleAppender, projectHistogramDistribution,
-  renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
-  type LyraHistogramBinLabelFormatter, type LyraHistogramZone,
+  derivedHistogramSeries, forwardHistogramLegendRequest, histogramBinActivation, histogramBuiltinFormatters,
+  histogramBuiltinSeries, histogramContentKeys as sharedContentKeys, histogramDistributionKeys,
+  histogramDistributionSummary, histogramZoneColors, HistogramCategoryVisibility, HistogramDistributionCache,
+  HistogramSampleAppender, renderHistogramPlot, type HistogramBuiltinFormatters, type HistogramBuiltinSeries,
+  type HistogramDistributionProjection, type LyraHistogramBinLabelFormatter, type LyraHistogramZone,
 } from './histogram-shared.js';
 export type { LyraHistogramBinLabelFormatter, LyraHistogramZone } from './histogram-shared.js';
 export { binnedBuckets, type LyraHistogramSample } from './histogram-buckets.js';
@@ -153,45 +153,29 @@ export class LyraHistogram extends LyraChart {
     this.requestUpdate('distribution', old);
   }
   private _distribution: LyraHistogramDistribution | null = null;
-  private distributionDirty = true;
-  private distributionSnapshot?: LyraHistogramDistribution;
-  private distributionProjection?: LyraPreparedCategoryData;
-  private distributionLabels?: string[];
-  private distributionLocale?: string;
-  private distributionLabel?: string;
+  private readonly distributionCache = new HistogramDistributionCache();
 
-  private refreshDistribution(): void {
-    if (!this.distributionDirty) return;
-    this.distributionDirty = false;
-    this.distributionSnapshot = undefined;
-    this.distributionProjection = undefined;
-    this.distributionLabels = undefined;
-    if (this._distribution == null) return;
-    try {
-      const projected = projectHistogramDistribution(this._distribution, this.effectiveLocale,
-        this.seriesLabel || this.localize('histogramFrequency'), this.binLabelFormatter);
-      this.distributionProjection = projected.projection;
-      this.distributionLabels = projected.labels as string[];
-      this.distributionSnapshot = projected.snapshot;
-    } catch { /* The base prepared-input validator renders the localized unavailable state. */ }
+  private currentDistribution(): HistogramDistributionProjection | undefined {
+    return this.distributionCache.resolve(
+      this._distribution,
+      this.effectiveLocale,
+      this.seriesLabel || this.localize('histogramFrequency'),
+      this.binLabelFormatter,
+    );
   }
 
   protected override preparedDataInput(): LyraChartPreparedData | null {
     if (this.binEdges != null && this._distribution == null && !binnedBuckets(this).length) return incompatibleDistribution;
     if (this.samples != null && this._distribution == null &&
         derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).overflow) return incompatibleDistribution;
-    this.refreshDistribution();
-    if (this._distribution != null) return this.distributionProjection ?? incompatibleDistribution;
+    if (this._distribution != null) return this.currentDistribution()?.projection ?? incompatibleDistribution;
     return this.preparedData == null ? null : incompatibleDistribution;
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    const locale = this.effectiveLocale;
     const label = this.seriesLabel || this.localize('histogramFrequency');
-    if (locale !== this.distributionLocale || label !== this.distributionLabel) {
-      this.distributionLocale = locale; this.distributionLabel = label;
-      this.distributionDirty = true;
-      if (this._distribution != null) super.requestUpdate('preparedData', undefined);
+    if (this.distributionCache.syncContext(this.effectiveLocale, label) && this._distribution != null) {
+      super.requestUpdate('preparedData', undefined);
     }
     this.categoryVisibility.reconcile(changed, histogramContentKeys);
     super.willUpdate(changed);
@@ -202,7 +186,7 @@ export class LyraHistogram extends LyraChart {
 
   /** @internal Report the full distribution, including observations outside the plotted bins. */
   protected override preparedSummary(): string | undefined {
-    const snapshot = this.distributionSnapshot;
+    const snapshot = this.currentDistribution()?.snapshot;
     if (!snapshot) return undefined;
     const locale = this.effectiveLocale;
     return histogramDistributionSummary(snapshot, locale, getNumberFormat(locale), {
@@ -284,16 +268,16 @@ export class LyraHistogram extends LyraChart {
   }
 
   private readonly onBuiltinLegendRequest = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
-    event.stopPropagation();
-    const previous = this.hiddenDatasets;
-    const datasets = this.datasets;
-    const keys = this.datasetKeys;
-    const hiddenKeys = this.hiddenDatasetKeys;
-    const detail = this.datasetVisibilityProposal(event.detail);
-    const proposal = this.emit('lr-legend-visibility-change-request', detail, { cancelable: true });
-    if (proposal.defaultPrevented || this.hiddenDatasets !== previous || this.datasets !== datasets ||
-        this.datasetKeys !== keys || this.hiddenDatasetKeys !== hiddenKeys ||
-        this.usesChartJs || !this.isConnected) event.preventDefault();
+    forwardHistogramLegendRequest(event, {
+      isConnected: this.isConnected,
+      hiddenDatasets: this.hiddenDatasets,
+      datasets: this.datasets,
+      datasetKeys: this.datasetKeys,
+      hiddenDatasetKeys: this.hiddenDatasetKeys,
+      proposal: detail => this.datasetVisibilityProposal(detail),
+      emit: detail => this.emit('lr-legend-visibility-change-request', detail, { cancelable: true }),
+      active: () => !this.usesChartJs,
+    });
   };
 
   private readonly onBuiltinLegendChange = (event: CustomEvent<LyraChartLegendVisibilityChangeDetail>): void => {
@@ -344,7 +328,7 @@ export class LyraHistogram extends LyraChart {
       (name === undefined && this._distribution != null)) this.cancelSampleBatches();
     if (name === 'samples' || name === 'binEdges' || name === 'bins' && this.samples != null) super.requestUpdate('preparedData', undefined);
     if (name === undefined || histogramDistributionKeys.has(name)) {
-      this.distributionDirty = true;
+      this.distributionCache?.invalidate();
       invalidateHistogramBuckets(this);
       if (name !== undefined && this._distribution != null) super.requestUpdate('preparedData', undefined);
       if (name === 'distribution' && this._distribution == null) super.requestUpdate('preparedData', undefined);
@@ -405,8 +389,7 @@ export class LyraHistogram extends LyraChart {
       configurable: true,
       enumerable: true,
       get(this: LyraHistogram): string[] {
-        this.refreshDistribution();
-        return this.distributionLabels ?? derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).labels;
+        return (this.currentDistribution()?.labels as string[] | undefined) ?? derivedHistogramSeries(this, this.seriesLabel || this.localize('histogramFrequency')).labels;
       },
       set(_value: string[]) {
         /* derived from histogram inputs; direct writes are ignored */

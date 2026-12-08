@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { revealInOwnScroller } from '../../../internal/reveal-row.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -15,7 +15,7 @@ import {
   type LyraAnchorTargetEventMap,
 } from '../../../internal/anchor-target-base.js';
 import { LyraUserFacingError } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError } from '../../../internal/viewer-failure-message.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { loadDompurify } from '../../../internal/dompurify-loader.js';
 import { styles } from './svg-viewer.styles.js';
@@ -194,30 +194,21 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
   private readonly announcements = new ViewerAnnouncementController(this);
   private readonly regionTargets = new RegionHitTargetsController(this, () =>
     this.regionHighlights().map(({ anchor }) => anchor.rect));
-
-  private releaseScrollRegion?: () => void;
-
-  private syncScrollRegion(): void {
-    this.releaseScrollRegion?.();
+  private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    this.releaseScrollRegion = body && this.isConnected
-      ? makeScrollRegionFocusable(body, this.localize('scrollerLabel'))
-      : undefined;
-  }
+    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegion();
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) this.scheduleAfterUpdate(() => { void this.load(); });
@@ -230,8 +221,6 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.releaseScrollRegion?.();
-    this.releaseScrollRegion = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -244,7 +233,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
+    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,
@@ -356,7 +345,7 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   ): TemplateResult | typeof nothing {
     return renderRegionHighlightActions(regionHighlights, this.activeHighlightId,
       (highlight, index, total) => this.highlightActionLabel(highlight, index, total),
-      this.renderRoot, this.effectiveDirection === 'rtl',
+      this.renderRoot, () => this.effectiveDirection === 'rtl',
       (highlightId) => this.emit('lr-highlight-activate', { highlightId }), showActions);
   }
 

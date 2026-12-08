@@ -652,6 +652,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   override disconnectedCallback(): void {
     this.supersedeSource();
+    for (const type of innerEvents) this.renderRoot.removeEventListener(type, stopEvent);
+    this.stopImageFieldScroll?.();
+    this.stopImageFieldScroll = undefined;
+    for (const cancel of [...this.activeFocusReturns]) cancel();
+    this.activeFocusReturns.clear();
     this.mount?.removeEventListener('pointerdown', this.onDocumentPress, true);
     this.removeEventListener('keydown', this.onHostKeyDown, { capture: true });
     this.removeEventListener('scroll', this.scheduleImageFrame, { capture: true });
@@ -702,8 +707,11 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       const replacement = this.shadowRoot?.getElementById(navigationTool.id) as LyraElement | null;
       const owner = this.session, sequence = this.sourceReadSequence, document = this.ownerDocument;
       if (replacement) void replacement.updateComplete.then(() => {
+        let active: Element | null = document.activeElement;
+        while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+        const focusLost = !active || active === document.body || active === document.documentElement;
         if (this.commandOwnerCurrent(owner, sequence) && this.ownerDocument === document &&
-            this.shadowRoot?.contains(replacement) && document.activeElement === document.body) replacement.focus();
+            this.shadowRoot?.contains(replacement) && focusLost) replacement.focus();
       });
     }
   }
@@ -1370,8 +1378,21 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     this.releaseTableIntent();
   }
 
+  private readonly activeFocusReturns = new Set<() => void>();
+  private stopImageFieldScroll?: () => void;
+
+  private trackFocusReturn(onCancel?: () => void) {
+    const focus = trackDeferredFocusReturn(this.ownerDocument, () => {
+      this.activeFocusReturns.delete(focus.cancel);
+      onCancel?.();
+    });
+    this.activeFocusReturns.add(focus.cancel);
+    return focus;
+  }
+
   private beginFocusReturn(slot: 'cancelTableFocusReturn' | 'cancelImageFocusReturn' | 'cancelInsertionFocusReturn' | 'cancelDocumentPanelFocus') {
-    const focus = trackDeferredFocusReturn(this.ownerDocument, () => { if (this[slot] === focus.cancel) this[slot] = null; });
+    this[slot]?.();
+    const focus = this.trackFocusReturn(() => { if (this[slot] === focus.cancel) this[slot] = null; });
     this[slot] = focus.cancel;
     return focus;
   }
@@ -1721,6 +1742,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const content = popover?.shadowRoot?.querySelector<HTMLElement>('[part~="content"]');
     const view = this.ownerDocument.defaultView;
     if (!content || !view) return;
+    this.stopImageFieldScroll?.();
     let frame = 0;
     const intents = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     const onScroll = (): void => {
@@ -1728,12 +1750,14 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
       frame = view.requestAnimationFrame(() => { frame = 0; if (owned()) align(); });
     };
     const stop = (): void => {
+      if (this.stopImageFieldScroll === stop) this.stopImageFieldScroll = undefined;
       view.clearTimeout(timer);
       content.removeEventListener('scroll', onScroll);
       for (const type of intents) content.removeEventListener(type, stop, { capture: true });
       if (frame) view.cancelAnimationFrame(frame);
       frame = 0;
     };
+    this.stopImageFieldScroll = stop;
     content.addEventListener('scroll', onScroll, { passive: true });
     for (const type of intents) content.addEventListener(type, stop, { capture: true, passive: true });
     const timer = view.setTimeout(stop, 500);
@@ -1746,6 +1770,8 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
 
   private onImageDialogHidden(kind: 'resize' | 'description'): void {
     if (this.imagePopover(kind)?.open || this.imageDialog !== kind) return;
+    this.stopImageFieldScroll?.();
+    this.stopImageFieldScroll = undefined;
     this.imageDialog = null;
     this.releaseImageIntent();
   }
@@ -2779,7 +2805,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
     const popover = this.findEditorPopover('table-format-popover');
     if (!popover) return;
     const version = owner?.snapshot().selection.version;
-    const focus = trackDeferredFocusReturn(this.ownerDocument, () => undefined);
+    const focus = this.trackFocusReturn();
     returnFocusAfterHide(popover.hide({ focusTrigger: false }), focus, () => this.isConnected && this.session === owner &&
       !popover.open && owner?.snapshot().selection.version === version, () => this.focusEditor());
   }
@@ -3238,7 +3264,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
   }
 
   private chooseReviewReply(id: string, report: DocxReviewReport): void {
-    const owner = this.session, focus = trackDeferredFocusReturn(this.ownerDocument, () => undefined);
+    const owner = this.session, focus = this.trackFocusReturn();
     this.reviewReplyId = id;
     void this.updateComplete.then(() => {
       const valid = !focus.cancelled && this.isConnected && this.session === owner && this.documentPanel === 'review' &&
@@ -3402,7 +3428,7 @@ export class LyraDocxEditor extends LyraElement<DocxEditorEvents> {
         <li><button part="find-match" type="button" ?disabled=${!available}
           aria-current=${this.searchIndex === index ? 'true' : 'false'}
           aria-description=${this.localize('docxEditorFindCurrent', undefined, { current: index + 1, count })}
-          @click=${() => this.chooseMatch(index)}><span>${index + 1}.</span>
+          @click=${() => this.chooseMatch(index)}><span>${this.formatLocaleNumber(index + 1)}.</span>
           <span>${match.before}<mark>${match.text}</mark>${match.after}</span></button></li>`)}</ol>` : nothing}
     </div>`;
   }

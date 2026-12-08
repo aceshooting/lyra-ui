@@ -6,7 +6,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel, srOnly } from '../../../internal/a11y.js';
 import { bdi } from '../../../internal/bidi.js';
-import { chartValueFractionDigits } from '../../../internal/chart-number-format.js';
+import { callerFormatterString, chartValueFractionDigits } from '../../../internal/chart-number-format.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
@@ -219,16 +219,8 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
   }
 
   private formatValue(value: number): string {
-    const formatter = this.valueFormatter;
-    if (typeof formatter === 'function') {
-      try {
-        const formatted: unknown = formatter(value);
-        if (typeof formatted === 'string') return formatted;
-      } catch {
-        // A failing caller formatter falls back to the locale format for this row.
-      }
-    }
-    return this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
+    return callerFormatterString(this.valueFormatter, value) ??
+      this.formatLocaleNumber(value, { maximumFractionDigits: chartValueFractionDigits(value) });
   }
 
   private scaleMax(rows: readonly ResolvedRow[]): number {
@@ -262,21 +254,26 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.hintLoadFailed) this.hintLoadFailed = false;
     if (this.hasUpdated) this.requestUpdate();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (changed.has('hintMode') && this.hintLoadFailed) this.hintLoadFailed = false;
     if (this.hintMode !== 'tooltip' || this.hintLoadFailed) {
       this.hints?.disconnect();
       return;
     }
     if (this.hints) this.hints.sync(this.renderRoot, false);
     else if (!this.loadingHints && this.renderRoot.querySelector('.hint-anchor')) {
-      this.loadingHints = import('./bar-list-hints.js').then(({ BarListHints }) => {
+      const attempt = import('./bar-list-hints.js').then(({ BarListHints }) => {
         this.hints = new BarListHints(this);
         if (this.isConnected && this.hintMode === 'tooltip') this.hints.sync(this.renderRoot, true);
-      }, () => { this.hintLoadFailed = true; });
+      }, () => { this.hintLoadFailed = true; }).finally(() => {
+        if (this.loadingHints === attempt) this.loadingHints = undefined;
+      });
+      this.loadingHints = attempt;
     }
   }
 
@@ -324,8 +321,23 @@ export class LyraBarList extends LyraElement<LyraBarListEventMap> {
     </li>`;
   }
 
+  private sortedRowsMemo?: {
+    items: readonly LyraBarListItem[];
+    sort: LyraBarListSort;
+    rows: ReturnType<typeof sortRows>;
+  };
+
+  private resolvedRows(): ReturnType<typeof sortRows> {
+    const sort = this.effectiveSort;
+    const memo = this.sortedRowsMemo;
+    if (memo && memo.items === this.items && memo.sort === sort) return memo.rows;
+    const rows = sortRows(validRows(this.items), sort);
+    this.sortedRowsMemo = { items: this.items, sort, rows };
+    return rows;
+  }
+
   override render(): TemplateResult {
-    const rows = sortRows(validRows(this.items), this.effectiveSort);
+    const rows = this.resolvedRows();
     if (rows.length === 0) {
       return html`<div part="base"><p part="empty">${this.localize('noData')}</p></div>`;
     }

@@ -5,6 +5,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { styles } from './suggestion-chips.styles.js';
 import {
@@ -219,6 +220,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    ensureLazyChildren(this, 'suggestion-chips');
     const pending = this.pendingFocus;
     this.pendingFocus = undefined;
     if (!pending) return;

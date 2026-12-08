@@ -144,7 +144,7 @@ async function shaderTable(code, id) {
   const tail = code.slice(end + 3).replace('function prepare(', 'export function prepare(');
   return `${importCode(core)}\nexport const shaders={${objectCode(
     core
-  )}};${tail}\nconst loaders={${loaders}};const pending={};export async function prepareShaders(groups){await Promise.all([...new Set(groups)].map(g=>!loaders[g]?undefined:pending[g]??=(loaders[g]().then(m=>Object.assign(shaders,m.default)).catch(e=>{delete pending[g];throw e;}))));}`;
+  )}};${tail}\nconst loaders=Object.assign(Object.create(null),{${loaders}});const pending=Object.create(null);export async function prepareShaders(groups){await Promise.all([...new Set(groups)].map(g=>!Object.hasOwn(loaders,g)?undefined:pending[g]??=(loaders[g]().then(m=>Object.assign(shaders,m.default)).catch(e=>{delete pending[g];throw e;}))));}`;
 }
 function uniformTable(code, id) {
   const imports = new Map();
@@ -176,7 +176,7 @@ function uniformTable(code, id) {
   }
   return `const emptyUniforms=()=>({});export const programUniforms={${core.map(
     (m) => `${m[1]}:${m[2]}`
-  )}};const loaders={${loaders}};const pending={};export async function prepareUniforms(groups){await Promise.all([...new Set(groups)].map(g=>!loaders[g]?undefined:pending[g]??=(loaders[g]().then(m=>Object.assign(programUniforms,m.default)).catch(e=>{delete pending[g];throw e;}))));}`;
+  )}};const loaders=Object.assign(Object.create(null),{${loaders}});const pending=Object.create(null);export async function prepareUniforms(groups){await Promise.all([...new Set(groups)].map(g=>!Object.hasOwn(loaders,g)?undefined:pending[g]??=(loaders[g]().then(m=>Object.assign(programUniforms,m.default)).catch(e=>{delete pending[g];throw e;}))));}`;
 }
 
 export const completePlugin = {

@@ -1,3 +1,5 @@
+export type {} from '../../layout/virtual-list/virtual-list.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -20,9 +22,7 @@ import {
   getListFormat,
   getNumberFormat,
 } from '../../../internal/intl-cache.js';
-import '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraVirtualList, LyraVirtualListEventMap } from '../../layout/virtual-list/virtual-list.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './chunk-inspector.styles.js';
 import {
   retrievalSemanticLabel,

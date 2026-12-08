@@ -56,6 +56,7 @@ import {
 import { setCustomState } from '../../../internal/custom-states.js';
 import { finiteCount, finiteNumber } from '../../../internal/numbers.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
+import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import {
   localeDateOrder,
   normalizeLocaleDigits,
@@ -179,10 +180,19 @@ function localeDatePatterns(locale: string) {
       // Typed ranges fall back to six digit groups.
     }
   }
-  return { single, ranges, letters: letters.toLowerCase() };
+  return { single, ranges, letters: localeLowerCase(letters, locale) };
 }
 
 /** A valid local date from digit groups; a one- or two-digit year means 20xx. */
+
+function localeLowerCase(text: string, locale: string): string {
+  const safeLocale = resolveIntlLocale(locale);
+  try {
+    return text.toLocaleLowerCase(safeLocale);
+  } catch {
+    return text.toLowerCase();
+  }
+}
 function dateFromFields({ day, month, year }: DateFields): Date | null {
   if (!day || !month || !year) return null;
   const fullYear = year.length <= 2 ? 2000 + Number(year) : Number(year);
@@ -203,8 +213,8 @@ function matchDatePattern(pattern: DatePattern | null, text: string): [Date, Dat
   return from && to ? [from, to] : null;
 }
 
-function hasForeignLetters(text: string, letters: string): boolean {
-  return (text.match(/\p{L}/gu) ?? []).some((letter) => !letters.includes(letter.toLowerCase()));
+function hasForeignLetters(text: string, letters: string, locale: string): boolean {
+  return (text.match(/\p{L}/gu) ?? []).some((letter) => !letters.includes(localeLowerCase(letter, locale)));
 }
 
 /** Normalizes the locale digits and bidi marks the component itself can render before parsing. */
@@ -1913,30 +1923,10 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (changed.has('assumeInteractionOn')) this.syncInteractionListeners();
     if (changed.has('validators')) this.syncValidatorAttributeObserver();
     this.syncCustomStates();
-    if (
-      changed.has('touched') ||
-      changed.has('required') ||
-      changed.has('value') ||
-      changed.has('mode') ||
-      changed.has('granularity') ||
-      changed.has('min') ||
-      changed.has('max') ||
-      changed.has('readonly') ||
-      changed.has('disablePast') ||
-      changed.has('disableFuture') ||
-      changed.has('disabledDates') ||
-      changed.has('disabledDaysOfWeek') ||
-      changed.has('minRange') ||
-      changed.has('maxRange') ||
-      changed.has('validators') ||
-      changed.has('typedBadInput') ||
-      changed.has('validityRevision')
-    ) {
-      this.toggleAttribute(
-        'data-invalid',
-        this.touched && !this.internals.validity.valid
-      );
-    }
+    this.toggleAttribute(
+      'data-invalid',
+      !isBarredFromValidation(this, this.internals) && this.touched && !this.internals.validity.valid
+    );
   }
 
   /** @internal Current single-date edit before the native change commits it. */
@@ -2074,7 +2064,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     if (own) return own[0];
     if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return parseISO(text);
     const groups = text.match(/\d+/g) ?? [];
-    if (!hasForeignLetters(text, patterns.letters)) return this.numericDate(groups);
+    if (!hasForeignLetters(text, patterns.letters, this.effectiveLocale)) return this.numericDate(groups);
     if (groups.length === 3) return null;
     const timestamp = Date.parse(text);
     return Number.isNaN(timestamp) ? null : new Date(timestamp);
@@ -2171,7 +2161,7 @@ export class LyraDateInput extends FormAssociated(LyraDateInputBase) {
     }
     if (!pair) {
       const groups = raw.match(/\d+/g) ?? [];
-      if (!hasForeignLetters(raw, patterns.letters)) {
+      if (!hasForeignLetters(raw, patterns.letters, this.effectiveLocale)) {
         if (groups.length !== 6) return null;
         const from = this.numericDate(groups.slice(0, 3));
         const to = this.numericDate(groups.slice(3));

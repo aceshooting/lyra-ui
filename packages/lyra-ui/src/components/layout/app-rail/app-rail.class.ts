@@ -1,10 +1,11 @@
+export type {} from './app-rail-item.class.js';
 import { AppRailFootprint } from './app-rail-footprint.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { VetoWriteGuard, markVetoGuardWrite } from '../../../internal/veto-write-guard.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
-import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { isModifiedLinkClick, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
@@ -49,7 +50,6 @@ import {
   isPersistedPropertyExplicitlySet,
 } from '../../../internal/persisted-restore.js';
 import { styles } from './app-rail.styles.js';
-import './app-rail-item.class.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_appRailPin, LYRA_DEFAULT_navigation, LYRA_DEFAULT_resizeNavigation, LYRA_DEFAULT_toggleNavigation } from '../../../internal/default-strings/layout.generated.js';
@@ -2024,9 +2024,13 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   // Closes the mobile overlay on a nav click, except on controls that are not navigation.
   private onNavItemClick = (event: Event): void => {
     if (!this.overlayActive) return;
+    const modifiedClick = 'button' in event && isModifiedLinkClick(event as MouseEvent);
     for (const node of event.composedPath()) {
       if (node === event.currentTarget) break;
-      if (isHtmlElement(node) && node.matches(NON_NAVIGATION_CLICK)) return;
+      if (isHtmlElement(node)) {
+        if (node.matches(NON_NAVIGATION_CLICK)) return;
+        if (modifiedClick && node.localName === 'a' && node.hasAttribute('href')) return;
+      }
     }
     this.setOpen(false);
   };

@@ -633,7 +633,8 @@ export function recordInheritedLocaleRead(
   activate(subscription, 'locale');
   if (
     subscription.state.updateActive &&
-    !subscription.state.activeUpdateRendered
+    (!subscription.state.activeUpdateRendered ||
+      subscription.state.activeLocale === undefined)
   ) {
     subscription.state.activeLocale = locale;
     subscription.state.activeLocaleReadSequence =
@@ -653,7 +654,8 @@ export function recordInheritedDirectionRead(
   activate(subscription, 'direction');
   if (
     subscription.state.updateActive &&
-    !subscription.state.activeUpdateRendered
+    (!subscription.state.activeUpdateRendered ||
+      subscription.state.activeDirection === undefined)
   ) {
     subscription.state.activeDirection = direction;
     subscription.state.activeDirectionReadSequence =

@@ -1,3 +1,4 @@
+import { scheduleFrameOrHidden } from './owner-animation-frame.js';
 import { claimDocumentRuntime } from './runtime-diagnostics.js';
 import { getActiveNativeModal } from './native-modal-context.js';
 import { takeOverlayOrder, type OverlayOrderReservation } from './overlay-order.js';
@@ -7,6 +8,7 @@ import { scheduleDeferredFocusReturn, cancelDeferredFocusReturn, type DeferredFo
 import {
   collectComposedAutofocusElements,
   collectComposedFocusTargets,
+  collectFocusableElements,
   isComposedFocusAvailable,
 } from './focus-navigation.js';
 import { isHtmlElement } from './dom-guards.js';
@@ -134,12 +136,7 @@ export function deepActiveElement(
   return deepActiveElementIn(doc);
 }
 
-export { composedContains };
-
-/** Collects rendered focus targets through slots and nested open shadow roots in browser tab order. */
-export function collectFocusableElements(root: Element | ShadowRoot): HTMLElement[] {
-  return collectComposedFocusTargets(root).elements;
-}
+export { composedContains, collectFocusableElements };
 
 /**
  * Collects every `[autofocus]` element inside `root`, walking slots and nested open shadow roots
@@ -239,17 +236,46 @@ function focusEntry(entry: OverlayEntry, preserveCurrent = true): void {
 
 /** A just-connected custom control, or one whose controls render after its first update, can have
  *  no focus target on the first pass: retry once next frame while this opening still owns focus. */
-function retryPendingAutofocus(entry: OverlayEntry, panel: HTMLElement, candidates: readonly HTMLElement[]): void {
+function retryPendingAutofocus(
+  entry: OverlayEntry,
+  panel: HTMLElement,
+  candidates: readonly HTMLElement[],
+  requireTopmost = true,
+): void {
   const pending = candidates.filter(candidate => candidate.localName.includes('-'));
-  if (!pending.length) return;
+  const scanAll = pending.length === 0 && candidates.length === 0;
+  if (!pending.length && !scanAll) return;
   const doc = entry.state.document;
   const fallback = deepActiveElement(doc);
   const generation = entry.suspendGeneration;
-  doc.defaultView?.requestAnimationFrame(() => {
-    if (!entry.handle.isTopmost() || generation !== entry.suspendGeneration ||
+  const customElementsInPanel = scanAll
+    ? [...panel.querySelectorAll<HTMLElement>('*')].filter(el => el.localName.includes('-'))
+    : pending;
+  if (scanAll && customElementsInPanel.length === 0) return;
+  const waitUpdates: Promise<unknown>[] = [];
+  for (const el of customElementsInPanel) {
+    const uc = (el as HTMLElement & { updateComplete?: unknown }).updateComplete;
+    if (uc && typeof (uc as PromiseLike<unknown>).then === 'function') {
+      waitUpdates.push(Promise.resolve(uc).catch(() => undefined));
+    }
+  }
+  const attempt = (): void => {
+    if (!entry.active || (requireTopmost && !entry.handle.isTopmost()) ||
+        generation !== entry.suspendGeneration ||
         entry.options.panel() !== panel || deepActiveElement(doc) !== fallback) return;
-    focusAutofocusTarget(panel, collectAutofocusElements(panel).filter(candidate => pending.includes(candidate)));
-  });
+    const nextCandidates = collectAutofocusElements(panel);
+    const targets = pending.length
+      ? nextCandidates.filter(candidate => pending.includes(candidate))
+      : nextCandidates;
+    focusAutofocusTarget(panel, targets);
+  };
+  if (waitUpdates.length > 0) {
+    void Promise.all(waitUpdates).then(() => {
+      scheduleFrameOrHidden(doc, attempt);
+    });
+  } else {
+    scheduleFrameOrHidden(doc, attempt);
+  }
 }
 
 function handleTab(state: OverlayDocumentState, entry: OverlayEntry, event: KeyboardEvent): void {
@@ -636,7 +662,7 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       if (entryContainsFocus(entry, panel, active)) return false;
       const candidates = collectAutofocusElements(panel);
       if (focusAutofocusTarget(panel, candidates)) return true;
-      retryPendingAutofocus(entry, panel, candidates);
+      retryPendingAutofocus(entry, panel, candidates, false);
       return false;
     },
     updateRestoreFocusTo: (target) => {

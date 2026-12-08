@@ -6,6 +6,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { live } from 'lit/directives/live.js';
+import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -675,13 +676,14 @@ export class LyraImageEditor extends LyraElement<LyraImageEditorEventMap> {
   private cropChoices(): Map<string, string> {
     const choices = new Map<string, string>();
     const ratios: readonly LyraImageEditorCropRatio[] = Array.isArray(this.cropRatios) ? this.cropRatios.slice(0, 32) : defaultRatios;
+    const fmt = getNumberFormat(this.effectiveLocale, { useGrouping: false });
     for (const ratio of ratios) {
       if (ratio === 'original') choices.set('0', this.localize('imageEditorOriginal'));
       else if (ratio === 'free') choices.set('free', this.localize('imageEditorFree'));
       else if (Array.isArray(ratio) && ratio.length === 2) {
         const [w, h] = ratio;
         if (Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 && Number.isFinite(w / h)) {
-          choices.set(String(w / h), `${w}:${h}`);
+          choices.set(String(w / h), `${fmt.format(w)}:${fmt.format(h)}`);
         }
       }
     }

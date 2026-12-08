@@ -1,3 +1,4 @@
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { activeFill, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
@@ -34,10 +35,7 @@ export const styles = css`
      statement -- no chrome at all -- so it goes last; its title and toggle affordances are
      brand-colored text with a hover underline, never a border, so they stay legible without it. */
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   [part='title'] {
     align-self: flex-start;

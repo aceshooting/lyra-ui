@@ -886,8 +886,7 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/agent-tools/tool-timeline/tool-timeline.class.ts -> src/components/lr-tool-result-view.ts',
   // A source-backed trace tree loads its virtual list with the hierarchy source runtime.
   'src/components/agent-tools/trace-tree/trace-tree.class.ts -> src/components/lr-virtual-list.ts',
-  // Feedback reason choices load chips only when configured, including inside message actions.
-  'src/components/conversation/message-actions/message-actions.class.ts -> src/components/conversation/message-feedback/message-feedback.class.ts -> src/components/lr-chip.ts',
+  // Feedback reason choices load chips only when configured.
   'src/components/conversation/message-feedback/message-feedback.class.ts -> src/components/lr-chip.ts',
   // Message parts register non-text renderers only when a matching part or retry control appears.
   'src/components/conversation/message-parts/message-parts.class.ts -> src/components/lr-attachment-chip.ts',
@@ -908,6 +907,9 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-button.ts',
   'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-dropdown-item.ts',
   'src/components/data/data-grid/data-grid.class.ts -> src/components/lr-dropdown.ts',
+  // Source-backed file trees and trees load the virtual list with the hierarchy source runtime.
+  'src/components/data/file-tree/file-tree.class.ts -> src/components/lr-virtual-list.ts',
+  'src/components/data/tree/tree.class.ts -> src/components/lr-virtual-list.ts',
   // The searchable catalog pickers load the filter combobox on first use.
   'src/components/forms/country-picker/country-picker.class.ts -> src/components/forms/catalog-picker-base.ts -> src/components/forms/combobox/combobox-catalog.ts',
   'src/components/forms/currency-picker/currency-picker.class.ts -> src/components/forms/catalog-picker-base.ts -> src/components/forms/combobox/combobox-catalog.ts',
@@ -925,25 +927,20 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/layout/drilldown-panel/drilldown-panel.class.ts -> src/components/lr-source-card.ts',
   // `toast()` loads the toast stack on its first call.
   'src/components/overlays/alert/alert.class.ts -> src/components/lr-toast.ts',
-  // Neighbor lists use the pager for centered sources and the virtualizer for long local lists.
-  'src/components/retrieval/entity-dossier/entity-dossier.class.ts -> src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-pagination.ts',
-  'src/components/retrieval/entity-dossier/entity-dossier.class.ts -> src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-virtual-list.ts',
-  // Only source-backed graphs need a pager, including the graph rendered by the explorer.
+  // Only source-backed graphs need a pager.
   'src/components/retrieval/graph/graph.class.ts -> src/components/lr-pagination.ts',
-  // Explorer details load on selection, while the embedded graph pager follows source mode.
+  // Explorer details load on selection.
   'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-entity-card.ts',
   'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-neighbor-list.ts',
   // A supplied path enables the explorer's optional path strip; empty paths need no registration.
   'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/lr-path-strip.ts',
-  'src/components/retrieval/knowledge-graph-explorer/knowledge-graph-explorer.class.ts -> src/components/retrieval/graph/graph.class.ts -> src/components/lr-pagination.ts',
-  // The memory panel reaches these loaders through the confirmation bar's optional argument display.
-  'src/components/retrieval/memory-panel/memory-panel.class.ts -> src/components/agent-tools/confirm-bar/confirm-bar.class.ts -> src/components/lr-details.ts',
-  'src/components/retrieval/memory-panel/memory-panel.class.ts -> src/components/agent-tools/confirm-bar/confirm-bar.class.ts -> src/components/lr-json-viewer.ts',
+  // A source-backed mind map loads its virtual list with the hierarchy source runtime.
+  'src/components/retrieval/mind-map/mind-map.class.ts -> src/components/lr-virtual-list.ts',
   // Neighbor lists use the pager for centered sources and the virtualizer for long local lists.
   'src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-pagination.ts',
   'src/components/retrieval/neighbor-list/neighbor-list.class.ts -> src/components/lr-virtual-list.ts',
-  // The retrieval trace reaches the waterfall source runtime through its embedded span waterfall.
-  'src/components/retrieval/retrieval-trace/retrieval-trace.class.ts -> src/components/agent-tools/span-waterfall/span-waterfall.class.ts -> src/components/lr-virtual-list.ts',
+  // A source-backed JSON viewer loads its virtual list with the hierarchy source runtime.
+  'src/components/utility/json-viewer/json-viewer.class.ts -> src/components/lr-virtual-list.ts',
   // The custom-accent axis loads its picker on demand. Only the launcher needs the other controls.
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-color-picker.ts',
   'src/components/utility/style-panel/style-panel.class.ts -> src/components/lr-icon-button.ts',
@@ -953,6 +950,8 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
   // The actual map element is only needed after MapLibre is admitted.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-map.ts',
+  // A source-backed XML viewer loads its virtual list with the hierarchy source runtime.
+  'src/components/viewers/xml-viewer/xml-viewer.class.ts -> src/components/lr-virtual-list.ts',
 ];
 
 function preview(entries, limit = 12) {

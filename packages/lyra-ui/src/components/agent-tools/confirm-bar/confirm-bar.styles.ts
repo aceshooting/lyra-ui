@@ -1,3 +1,4 @@
+import { plainFrameBase } from '../../../internal/layout-fragments.styles.js';
 import { focusRing } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
@@ -137,10 +138,7 @@ export const styles = css`
      the stronger statement. The Deny/Approve lr-buttons keep their own border/background, so a
      chrome-less bar keeps a visible affordance. */
   :host([frame='plain']) [part='base'] {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
+    ${plainFrameBase}
   }
   /* The undecided [part='status'] is deliberately NOT collapsed in either presentation.
      [part='status']:empty above never matches (the lit template leaves whitespace-only text nodes;

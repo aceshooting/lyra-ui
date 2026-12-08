@@ -1,3 +1,6 @@
+export type {} from '../../overlays/chip/chip.class.js';
+export type {} from '../../forms/button/button.class.js';
+export type {} from '../../overlays/empty/empty.class.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { resolveTitleHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { html, nothing, type TemplateResult } from 'lit';
@@ -10,9 +13,6 @@ import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import type { LyraEntity } from '../entity-card/entity-card.class.js';
 export type { LyraEntity } from '../entity-card/entity-card.class.js';
-import '../../overlays/chip/chip.class.js';
-import '../../forms/button/button.class.js';
-import '../../overlays/empty/empty.class.js';
 import { styles } from './community-card.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START

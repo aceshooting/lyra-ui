@@ -1,7 +1,7 @@
 import { finiteCount } from '../../../internal/numbers.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { makeScrollRegionFocusable } from '../../../internal/scroll-region.js';
-import { ViewerSourceController, ViewerSourceUrlNotAllowedError, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
+import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { bdi } from '../../../internal/bidi.js';
 import { utcDate } from '../../../internal/calendar-date.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -14,7 +14,7 @@ import {
   LyraResourceLimitError,
   LyraUserFacingError,
 } from '../../../internal/resource-loader.js';
-import { viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
+import { resolveViewerSourceError, viewerFailureMessage } from '../../../internal/viewer-failure-message.js';
 import { loadIcal, type IcalTimeApi } from './calendar-loader.js';
 import { styles } from './calendar-viewer.styles.js';
 import { viewerFrameStyles } from '../viewer-frame.js';
@@ -299,29 +299,20 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
   private readonly transport = new ViewerSourceController(this, {
     load: (response, token) => this.readDocument(response, token),
     onError: error => {
-      const failure = error instanceof ViewerSourceUrlNotAllowedError
-        ? new LyraUserFacingError(this.localize('documentPreviewUrlNotAllowed'), localize => localize('documentPreviewUrlNotAllowed'))
-        : error;
-      this.fetchState = { kind: 'error', message: viewerFailureMessage(failure, this.localize.bind(this)) };
+      const { failure, message } = resolveViewerSourceError(error, this.localize.bind(this));
+      this.fetchState = { kind: 'error', message };
       this.emit('lr-render-error', { error: failure });
     },
   });
   private lastLoadSrc = '';
   private readonly announcements = new ViewerAnnouncementController(this);
-
-  private releaseScrollRegion?: () => void;
-
-  private syncScrollRegion(): void {
-    this.releaseScrollRegion?.();
+  private readonly scrollRegions = trackScrollRegions(this, () => {
     const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
-    this.releaseScrollRegion = body && this.isConnected
-      ? makeScrollRegionFocusable(body, this.localize('scrollerLabel'))
-      : undefined;
-  }
+    return body ? [{ el: body, name: this.localize('scrollerLabel') }] : [];
+  });
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (this.hasUpdated) this.syncScrollRegion();
     this.announcements.connect();
     if (this.detached.cancel() && this.fetchState.kind !== 'loading') return;
     if (this.hasUpdated && this.src) {
@@ -335,8 +326,6 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
-    this.releaseScrollRegion?.();
-    this.releaseScrollRegion = undefined;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -349,7 +338,7 @@ export class LyraCalendarViewer extends TextViewerTarget(LyraCalendarViewerBase)
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncScrollRegion();
+    this.scrollRegions.sync();
     this.announcements.transition(
       'load',
       this.fetchState.kind,

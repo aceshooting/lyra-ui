@@ -138,18 +138,16 @@ function isCacheableOptionValue(value: unknown): boolean {
  * since a proxy may expose a different value. Coercible values are handed to Intl without caching. */
 function captureFormatterOptions(
   locale: string,
-  options: object | undefined,
+  options: object,
   keys: readonly string[],
 ): CapturedFormatterOptions {
-  const entries: unknown[] = [locale];
-  if (options === undefined) return { options, entries };
   if (options === null || typeof options !== 'object') return { options };
   try {
     const prototype = Object.getPrototypeOf(options);
     if (prototype !== null && prototype !== Object.prototype) return { options };
     for (const key of keys) {
       const descriptor = Object.getOwnPropertyDescriptor(options, key) ??
-        (prototype === null ? undefined : Object.getOwnPropertyDescriptor(prototype, key));
+        (prototype !== null && key in prototype ? Object.getOwnPropertyDescriptor(prototype, key) : undefined);
       if (descriptor && (!Object.hasOwn(descriptor, 'value') ||
         !isCacheableOptionValue(descriptor.value))) return { options };
     }
@@ -157,16 +155,35 @@ function captureFormatterOptions(
     // A proxy may reject reflection while still allowing the constructor's ordinary reads.
     return { options };
   }
-  const captured = Object.create(null) as Record<string, unknown>;
-  let cacheable = true;
+  const entries: unknown[] = [locale];
+  let uncacheable: Record<string, unknown> | undefined;
+  const record = options as Record<string, unknown>;
   for (const key of keys) {
-    const value: unknown = Reflect.get(options, key);
+    const value: unknown = record[key];
     if (value === undefined) continue;
-    captured[key] = value;
-    if (!isCacheableOptionValue(value)) cacheable = false;
-    entries.push(key, value);
+    if (!isCacheableOptionValue(value)) {
+      if (!uncacheable) {
+        uncacheable = Object.create(null) as Record<string, unknown>;
+        for (let index = 1; index < entries.length; index += 2) {
+          uncacheable[entries[index] as string] = entries[index + 1];
+        }
+      }
+      uncacheable[key] = value;
+      continue;
+    }
+    if (uncacheable) uncacheable[key] = value;
+    else entries.push(key, value);
   }
-  return cacheable ? { options: captured, entries } : { options: captured };
+  return uncacheable ? { options: uncacheable } : { options: undefined, entries };
+}
+
+function materializeCapturedOptions(entries: readonly unknown[]): object | undefined {
+  if (entries.length <= 1) return undefined;
+  const captured = Object.create(null) as Record<string, unknown>;
+  for (let index = 1; index < entries.length; index += 2) {
+    captured[entries[index] as string] = entries[index + 1];
+  }
+  return captured;
 }
 
 function getFormatter<T>(
@@ -178,13 +195,18 @@ function getFormatter<T>(
   shared = true,
 ): T {
   const safeLocale = resolveIntlLocale(locale);
+  if (options === undefined) {
+    return shared
+      ? getCached(cache, safeLocale, () => create(safeLocale, undefined))
+      : create(safeLocale, undefined);
+  }
   // Per-row template loops repeat one lookup with a fresh but equal options literal. Comparing
   // its entries with the previous lookup's (by content, so a reused options object mutated in
-  // between is still re-resolved) skips the sorted serialization and the LRU refresh; that entry
-  // is already the most recently used one of its kind.
+  // between is still re-resolved) skips materialization, sorted serialization, and LRU refresh.
   const captured = captureFormatterOptions(safeLocale, options, keys);
   const entries = captured.entries;
-  if (!entries || !shared) return create(safeLocale, captured.options);
+  if (!entries) return create(safeLocale, captured.options);
+  if (!shared) return create(safeLocale, materializeCapturedOptions(entries));
   const last = lastLookups.get(cache);
   if (
     last &&
@@ -193,7 +215,8 @@ function getFormatter<T>(
   ) {
     return last[1] as T;
   }
-  const value = getCached(cache, cacheKey(safeLocale, captured.options), () => create(safeLocale, captured.options));
+  const capturedOptions = materializeCapturedOptions(entries);
+  const value = getCached(cache, cacheKey(safeLocale, capturedOptions), () => create(safeLocale, capturedOptions));
   lastLookups.set(cache, [entries, value]);
   return value;
 }
