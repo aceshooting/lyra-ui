@@ -1,5 +1,13 @@
 # Changelog
 
+## 36.0.1
+
+### Patch Changes
+
+- 8ab25b6: Resetting a restored `lr-split-panel` with a double-click or Enter now moves the pane to its default position and updates the separator's accessible value.
+
+  In two pre-release browser benchmark runs, queue update p95 rose from 12.4 to 14.9 ms and from 16.3 to 20.7 ms. Queue progress and table filtering also had higher total p95 times in the first run. Their totals matched 36.0.0 within 0.2 ms in the second run, which recorded slower document-library paint, table sorting and table assignment. Both candidates loaded the same module bytes as 36.0.0 for these workloads and recorded identical operation counts.
+
 ## 36.0.0
 
 ### Major Changes

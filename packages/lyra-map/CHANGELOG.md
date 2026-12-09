@@ -1,5 +1,11 @@
 # @aceshooting/lyra-map
 
+## 2.2.1
+
+### Patch Changes
+
+- fbae3ab: Update the map style specification dependency to 27.2.0 and refresh its bundled notice.
+
 ## 2.2.0
 
 ### Minor Changes
