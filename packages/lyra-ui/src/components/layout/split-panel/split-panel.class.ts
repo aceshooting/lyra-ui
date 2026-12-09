@@ -668,6 +668,9 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     if (!this.initialUpdate && (changed.has('orientation') || changed.has('vertical') || changed.has('stacked'))) {
       this.stopDragging();
       this.measureAndSynchronize(false);
+    } else if (!this.initialUpdate) {
+      // Measurement can change the DOM without changing Lit's last committed values.
+      this.synchronizeMeasuredDom();
     }
     this.initialUpdate = false;
   }

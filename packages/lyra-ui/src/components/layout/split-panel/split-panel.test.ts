@@ -1719,6 +1719,28 @@ describe('divider storage and reset', () => {
     expect(controlled.position).to.be.closeTo(50, 0.01);
   });
 
+  for (const gesture of ['dblclick', 'Enter']) {
+    it(`synchronizes the restored pane and separator on ${gesture} reset`, async () => {
+      localStorage.setItem(key, JSON.stringify({ version: 1, primary: 'start', value: 160 }));
+      const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} primary="start"
+        default-position="36" style="inline-size:400px;block-size:100px"></lr-split-panel>`);
+      const pane = split.shadowRoot!.querySelector<HTMLElement>('[part~="start"]')!;
+      const separator = divider(split);
+      const expectLayout = (percent: number, pixels: number) => {
+        expect(split.position).to.be.closeTo(percent, 0.01);
+        expect(split.positionInPixels).to.be.closeTo(pixels, 0.01);
+        expect(pane.getBoundingClientRect().width).to.be.closeTo(pixels, 0.1);
+        expect(separator.getAttribute('aria-valuenow')).to.equal(String(percent));
+        expect(separator.getAttribute('aria-valuetext')).to.equal(`${percent} percent`);
+      };
+      expectLayout(40, 160);
+      if (gesture === 'Enter') keydown(split, 'Enter');
+      else separator.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      await split.updateComplete;
+      expectLayout(36, 144);
+    });
+  }
+
   it('restores pixels from the primary edge and routes both reset gestures through the cancelable resize', async () => {
     const split = await fixture<LyraSplitPanel>(html`<lr-split-panel storage-key=${name} primary="end" dir="rtl"
       default-position="25" style="inline-size:400px;block-size:100px"></lr-split-panel>`);
