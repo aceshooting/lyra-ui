@@ -2639,5 +2639,5 @@
     "xlsx": "file:../../vendor/xlsx-0.20.3.tgz",
     "zod": "4.6.7"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.28.0"
 }

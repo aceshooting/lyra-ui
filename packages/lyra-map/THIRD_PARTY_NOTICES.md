@@ -270,7 +270,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 
-## @maplibre/maplibre-gl-style-spec 27.1.0
+## @maplibre/maplibre-gl-style-spec 27.2.0
 
 The renderer also bundles version 26.11.0 under the same license.
 

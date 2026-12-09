@@ -88,13 +88,13 @@
     "d3-force": "^3.0.1",
     "d3-selection": "^3.0.1",
     "d3-zoom": "^3.0.1",
-    "dependency-cruiser": "18.9.0",
+    "dependency-cruiser": "18.9.1",
     "eslint-plugin-lit": "2.4.0",
     "eslint-plugin-wc": "3.1.1",
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
-    "knip": "^6.53.0",
+    "knip": "^6.55.0",
     "lit": "^3.3.3",
     "maplibre-gl": "^6.21.0",
     "oxlint": "1.97.0",
@@ -119,6 +119,6 @@
       "maplibre-gl"
     ]
   },
-  "packageManager": "pnpm@12.26.0",
+  "packageManager": "pnpm@12.28.0",
   "customElements": "packages/lyra-ui/custom-elements.json"
 }

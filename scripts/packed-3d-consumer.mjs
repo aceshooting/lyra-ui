@@ -83,11 +83,10 @@ export async function installPacked3dFixture({ optionalFixture, engine3dTarball,
   const file = join(optionalFixture, 'package.json');
   const consumer = JSON.parse(await readFile(file, 'utf8'));
   consumer.dependencies['@aceshooting/lyra-3d'] = `file:${engine3dTarball}`;
-  // pnpm 12 reads peer rules from workspace settings, not package.json. This fixture has none yet.
-  // Only the local preparation version is accommodated; the npm strict-peer fixture is untouched.
+  // The preparation fixture gives the packed companion version 0.0.0.
   if (version === '0.0.0') {
     await writeFile(join(optionalFixture, 'pnpm-workspace.yaml'),
-      "packages: []\nautoInstallPeers: false\npeerDependencyRules:\n  allowedVersions:\n    '@aceshooting/lyra-ui>@aceshooting/lyra-3d': '0.0.0'\n",
+      "packages: []\nautoInstallPeers: false\noverrides:\n  '@aceshooting/lyra-ui>@aceshooting/lyra-3d:peer': '0.0.0'\n",
       { flag: 'wx' });
   }
   await writeFile(file, `${JSON.stringify(consumer, null, 2)}\n`);

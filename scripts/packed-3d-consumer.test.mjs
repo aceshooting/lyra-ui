@@ -181,7 +181,7 @@ test('3D fixture mutation refreshes a stale lockfile in CI with the exact pnpm p
         assert.throws(() => execute(args.filter(arg => arg !== '--no-frozen-lockfile')), error =>
           /ERR_PNPM_(?:OUTDATED_LOCKFILE|LOCKFILE_CONFIG_MISMATCH)/u.test(`${error.stdout}\n${error.stderr}`));
         const output = execute(args);
-        assert.doesNotMatch(output, /peerDependencyRules.*ignored/u);
+        assert.doesNotMatch(output, /peerDependencyRules/u);
       },
     });
     assert.equal(installs, 1);
@@ -191,7 +191,7 @@ test('3D fixture mutation refreshes a stale lockfile in CI with the exact pnpm p
     assert.equal(JSON.parse(await readFile(join(consumer, 'node_modules/@aceshooting/lyra-3d/package.json'), 'utf8')).version, '0.0.0');
     assert.equal(JSON.parse(await readFile(join(consumer, 'package.json'), 'utf8')).pnpm, undefined);
     assert.equal(await readFile(join(consumer, 'pnpm-workspace.yaml'), 'utf8'),
-      "packages: []\nautoInstallPeers: false\npeerDependencyRules:\n  allowedVersions:\n    '@aceshooting/lyra-ui>@aceshooting/lyra-3d': '0.0.0'\n");
+      "packages: []\nautoInstallPeers: false\noverrides:\n  '@aceshooting/lyra-ui>@aceshooting/lyra-3d:peer': '0.0.0'\n");
     execute(['install', '--frozen-lockfile', '--ignore-scripts']);
     const executed = spawnSync('pnpm', ['exec', process.execPath, '-e', "process.stdout.write('fixture-ready')"], {
       cwd: consumer, env: { ...process.env, CI: 'true' }, encoding: 'utf8', stdio: 'pipe',

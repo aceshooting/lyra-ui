@@ -86,6 +86,8 @@ module.exports = {
           NOT_SHIPPED,
           '^src/(all|lyra|events|framework-types|ssr|hydration|svelte|vue|autoloader|autoloader-cdn|custom-elements-jsx|data-sources|locale-loader|localization|currency|countries|time-zones|units|theme)\\.ts$',
           '^src/(ssr|translations)/',
+          // Published as a classic script. The Vite plugin reads its bytes to inline it.
+          '^src/theme/optional-look-bootstrap\\.mjs$',
           '^src/components/lr-[^/]+\\.ts$',
           '\\.d\\.ts$',
           '\\.styles\\.ts$',

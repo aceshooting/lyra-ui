@@ -128,20 +128,6 @@
   },
   {
     "type": "dependency",
-    "from": "src/components/conversation/markdown/markdown.class.ts",
-    "to": "src/components/conversation/code-block/shiki-types.ts",
-    "unresolvedTo": "../code-block/shiki-types.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "src/components/data/flow-controls/flow-controls.class.ts",
     "to": "src/components/data/flow-canvas/flow-types.ts",
     "unresolvedTo": "../flow-canvas/flow-types.js",
@@ -545,20 +531,6 @@
     "from": "src/components/viewers/geojson-view/geojson-viewer.class.ts",
     "to": "src/components/media/map/map-loader.ts",
     "unresolvedTo": "../../media/map/map-loader.js",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "warn",
-      "name": "no-cross-component-private-imports"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "src/components/viewers/html-viewer/html-viewer-register.ts",
-    "to": "src/components/viewers/document-viewer/registry.ts",
-    "unresolvedTo": "../document-viewer/registry.js",
     "dependencyTypes": [
       "local",
       "import"
