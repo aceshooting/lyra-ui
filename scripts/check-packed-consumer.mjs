@@ -200,9 +200,11 @@ const coreRawBudget = {
   // graph to 6,629,891 raw bytes; the next 64-byte boundary is 6,629,952.
   // The 36.0.0 version stamp and the source-viewer column-label reuse bring the same 18-file
   // graph to 6,630,000 raw bytes; the next 64-byte boundary is 6,630,016.
-  reviewedCoreMeasurementBytes: 6_630_000,
+  // Synchronizing the split-panel DOM after restoring a saved width adds 49 raw bytes to the
+  // entry of the same 18-file graph. The 6,630,049-byte measurement rounds up to 6,630,080.
+  reviewedCoreMeasurementBytes: 6_630_049,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 16,
+  selectedRegressionHeadroomBytes: 31,
 };
 
 /**
