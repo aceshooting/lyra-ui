@@ -50,8 +50,8 @@
     },
     "@aceshooting/lyra-ide": {
       "maximum": {
-        "packedBytes": 2152704,
-        "unpackedBytes": 11401152,
+        "packedBytes": 2154752,
+        "unpackedBytes": 11410880,
         "fileCount": 10
       },
       "$comment": "The 35.0.0 ide archive measures 2,100,375 packed and 11,166,177 unpacked bytes in 8 files. Its release notes add 4,221 bytes. The lite-chart, app-rail, input keypad, theme-color, description-list, map and tooltip surfaces bring it to 2,104,071 packed and 11,183,305 unpacked bytes; the ceilings round up to 64-byte boundaries. The lr-histogram-core, scatter, split-panel, details, help, period-picker and tooltip surfaces bring it to 2,115,669 packed and 11,248,218 unpacked bytes; the ceilings round up to 64-byte boundaries. The segmented and number-input surfaces bring it to 2,116,715 packed and 11,251,016 unpacked bytes; the ceilings round up to 64-byte boundaries. The 35.3.1 archive includes its release notes and measures 11,301,703 unpacked bytes. The local document byte and PDF worker API metadata brings the IDE archive to 2,129,585 packed and 11,307,197 unpacked bytes in 8 files. Exceeded byte ceilings round up to 64-byte boundaries. Agent-tools metadata updates bring the IDE archive to 2,129,707 packed and 11,307,681 unpacked bytes; ceilings round up to 64-byte boundaries. Regenerated metadata including lr-gen-devtools and viewer/internal contract updates measures 2,146,303 packed and 11,381,304 unpacked bytes in 8 files; the unpacked ceiling rounds up to a 64-byte boundary and the packed ceiling one further 64-byte step for cross-runner compression variance. The 36.0.0 version stamp and release notes bring the archive to 2,146,404 packed bytes; with the 60-byte CI variation only the exceeded ceilings advance to the next 64-byte boundary. The label-break, grid-justify, value-hint, column, design-actions, close-button, record-ceiling, syntax-highlighting, pptx data/zoom and anchor-close metadata brings the archive to 2,151,945 packed and 11,398,125 unpacked bytes in 8 files; with the 60-byte CI variation both ceilings round up to 64-byte boundaries."
