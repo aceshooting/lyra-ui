@@ -11,6 +11,7 @@ import { CollectionSourceTracker } from '../../../internal/collection-source-tra
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { trueDefaultBooleanConverter, trueDefaultSpellcheckConverter as spellcheckConverter, blankNumberConverter } from '../../../internal/converters.js';
@@ -4940,7 +4941,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                 part="select-all-checkbox"
                 type="checkbox"
                 aria-label=${this.localize('dataGridSelectPage')}
-                .checked=${live(items.length > 0 && selected === items.length)}
+                .checked=${liveBooleanProperty(items.length > 0 && selected === items.length)}
                 .indeterminate=${live(selected > 0 && selected < items.length)}
                 ?disabled=${items.length === 0}
                 @change=${(event: Event) => {
@@ -5030,7 +5031,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                       <label data-column-visibility>
                         <input
                           type="checkbox"
-                          .checked=${live(visible)}
+                          .checked=${liveBooleanProperty(visible)}
                           @change=${(event: Event) => {
                             const control = checkableControl(
                               event.currentTarget
@@ -5290,7 +5291,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                   type=${this.selectionMode === 'single' ? 'radio' : 'checkbox'}
                   aria-labelledby=${`select-row-label row-${rowPosition}-label`}
                   tabindex="-1"
-                  .checked=${live(selection.checked)}
+                  .checked=${liveBooleanProperty(selection.checked)}
                   .indeterminate=${live(selection.indeterminate)}
                   ?disabled=${!this.rowIsSelectable(item.row)}
                   @click=${(event: MouseEvent) => {
@@ -5400,7 +5401,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
                   type="checkbox"
                   aria-labelledby=${`select-row-label group-${rowPosition}-label`}
                   tabindex="-1"
-                  .checked=${live(eligible.length > 0 &&
+                  .checked=${liveBooleanProperty(eligible.length > 0 &&
                   selected === eligible.length)}
                   .indeterminate=${live(selected > 0 && selected < eligible.length)}
                   ?disabled=${eligible.length === 0}
@@ -5630,7 +5631,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
           >
             ${pageSizes.map(
               (value) =>
-                html`<option value=${value} .selected=${value === this.safePageSize}>${format.format(value)}</option>`
+                html`<option value=${value} .selected=${booleanProperty(value === this.safePageSize)}>${format.format(value)}</option>`
             )}
           </select>
           <span class="page-size-chevron" aria-hidden="true"

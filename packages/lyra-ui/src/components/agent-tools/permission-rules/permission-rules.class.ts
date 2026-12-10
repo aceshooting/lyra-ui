@@ -4,7 +4,7 @@ import { ltrIsolate } from '../../../internal/bidi.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
-import { live } from 'lit/directives/live.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { styles } from './permission-rules.styles.js';
@@ -163,7 +163,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
               ?disabled=${this.disabled}
               @change=${(event: Event) => this.onDecisionChange(rule, event)}
             >
-              ${DECISIONS.map((decision) => html`<option value=${decision} .selected=${live(rule.decision === decision)}>${this.localize(DECISION_LABEL_KEY[decision])}</option>`)}
+              ${DECISIONS.map((decision) => html`<option value=${decision} .selected=${liveBooleanProperty(rule.decision === decision)}>${this.localize(DECISION_LABEL_KEY[decision])}</option>`)}
             </select>`}
       </div>
     `;

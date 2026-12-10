@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { hostAriaLabel } from './a11y.js';
 import { nativeAutocorrectAttribute } from './native-text-control.js';
+import { booleanProperty } from './native-boolean-property.js';
 
 /**
  * The accessible name of a catalog picker's own control: a host `aria-label` wins by presence; a
@@ -79,7 +80,7 @@ export function renderCatalogInput(o: CatalogInputOptions): TemplateResult {
     enterkeyhint=${e.enterKeyHint || nothing}
     dir=${o.value ? 'auto' : nothing}
     .value=${o.value}
-    .readOnly=${e.readonly}
+    .readOnly=${booleanProperty(e.readonly)}
     placeholder=${e.placeholder}
     ?disabled=${e.effectiveDisabled}
     @input=${o.onInput}

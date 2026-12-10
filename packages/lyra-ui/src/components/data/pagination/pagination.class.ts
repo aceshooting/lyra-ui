@@ -7,6 +7,7 @@ import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { setCustomState } from '../../../internal/custom-states.js';
@@ -805,7 +806,7 @@ export class LyraPagination extends LyraElement<LyraPaginationEventMap> {
         @blur=${this.onControlBlur}
       >
         ${choices.map(
-          (size) => html`<option value=${size} .selected=${live(size === applied)}>${this.pageSizeOptionText(size)}</option>`
+          (size) => html`<option value=${size} .selected=${liveBooleanProperty(size === applied)}>${this.pageSizeOptionText(size)}</option>`
         )}
       </select
       ><span class="page-size-chevron" aria-hidden="true">${chevronIcon()}</span></span

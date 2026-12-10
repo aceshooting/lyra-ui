@@ -16,6 +16,7 @@ import { snapshotMapStyle } from './map-style-input.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -10678,7 +10679,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       <select part="playback-rate" aria-label=${this.localize('avPlayerPlaybackRate')} ?disabled=${disabled}
         @change=${(event: Event) => { this.playbackSpeed = Number((event.currentTarget as HTMLSelectElement).value); }}>
         ${withCurrentRate(MAP_PLAYBACK_RATES, this.playbackSpeed).map(rate => html`<option value=${rate}
-          .selected=${rate === this.playbackSpeed}>${this.localize('avPlayerRateOption', undefined, {
+          .selected=${booleanProperty(rate === this.playbackSpeed)}>${this.localize('avPlayerRateOption', undefined, {
             rate: formatPlaybackRate(rate, this.effectiveLocale),
           })}</option>`)}
       </select>

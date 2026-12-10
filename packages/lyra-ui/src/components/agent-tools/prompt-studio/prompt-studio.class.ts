@@ -7,6 +7,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { live } from 'lit/directives/live.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { declaredDefaultConverter, trueDefaultSpellcheckConverter as spellcheckConverter } from '../../../internal/converters.js';
 import { chevronIcon, closeIcon } from '../../../internal/icons.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -639,7 +640,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
         >
           ${MESSAGE_ROLES.map(
             (value) =>
-              html`<option value=${value} .selected=${live(value === message.role)}>${this.roleLabel(value)}</option>`,
+              html`<option value=${value} .selected=${liveBooleanProperty(value === message.role)}>${this.roleLabel(value)}</option>`,
           )}
         </select>
         <span class="message-role-chevron" aria-hidden="true">${chevronIcon()}</span>

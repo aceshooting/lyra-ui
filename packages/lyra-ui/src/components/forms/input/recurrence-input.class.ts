@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { live } from 'lit/directives/live.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { SET_ANCHORED_VALIDITY } from '../../../internal/anchored-validity.js';
 import { blankNumberConverter, declaredDefaultConverter } from '../../../internal/converters.js';
 import { isBarredFromValidation, isLiveDisabled } from '../../../internal/form-associated.js';
@@ -158,16 +158,16 @@ export class LyraRecurrenceInput extends LyraInput {
       year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
       timeZone: this.timeZone, timeZoneName: 'short',
     }) : undefined;
-    // Every option's selectedness is also a live property binding: once the user has picked a
-    // preset, the placeholder's `selected` attribute (kept for server rendering) no longer selects
-    // it, and deselecting the pick alone would make the browser fall back to the first enabled preset.
+    // Every option's selectedness is a live property binding: once the user has picked a preset, a
+    // `selected` attribute would no longer select the placeholder, and deselecting the pick alone
+    // would make the browser fall back to the first enabled preset. The server render still serves
+    // the bare `selected` attribute on the option that is selected.
     return html`${super.render()}
       ${this.withPresets ? html`<select part="presets" aria-label=${presetLabel}
         ?disabled=${this.effectiveDisabled || this.readonly} @change=${this.applyPreset}
         @input=${this.stopPresetInput}>
-        <option value="" ?selected=${!presets.includes(this.value)}
-          .selected=${live(!presets.includes(this.value))} disabled>${presetLabel}</option>
-        ${presets.map((value, index) => html`<option value=${value} .selected=${live(this.value === value)}>
+        <option value="" .selected=${liveBooleanProperty(!presets.includes(this.value))} disabled>${presetLabel}</option>
+        ${presets.map((value, index) => html`<option value=${value} .selected=${liveBooleanProperty(this.value === value)}>
           ${index === 0 ? getNumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(1)
             : index === 1 ? this.localize('periodPickerDay') : index === 3 ? this.localize('periodPickerWeek')
             : index === 4 ? this.localize('periodPickerMonth') : this.weekdayPresetLabel(locale)}

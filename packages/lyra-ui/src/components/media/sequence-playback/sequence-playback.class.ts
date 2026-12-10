@@ -11,6 +11,7 @@ import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { finiteCount, finiteDuration, finiteRange, isSliderKey, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { MAX_NATIVE_PLAYBACK_RATE, MIN_NATIVE_PLAYBACK_RATE } from '../../../internal/media-controller.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
@@ -779,7 +780,7 @@ export class LyraSequencePlayback extends LyraElement<LyraSequencePlaybackEventM
       <select part="rate" aria-label=${this.localize('avPlayerPlaybackRate')}
         @change=${(event: Event) => this.changeRate(Number((event.target as HTMLSelectElement).value))}
         @focus=${this.onControlFocus} @blur=${this.onControlBlur}>
-        ${withCurrentRate(this.rates, current).map(rate => html`<option value=${String(rate)} ?selected=${rate === current} .selected=${rate === current}
+        ${withCurrentRate(this.rates, current).map(rate => html`<option value=${String(rate)} .selected=${booleanProperty(rate === current)}
           >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option>`)}
       </select>
       <span class="rate-chevron" aria-hidden="true">${chevronIcon()}</span>

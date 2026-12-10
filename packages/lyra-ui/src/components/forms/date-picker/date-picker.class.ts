@@ -19,7 +19,7 @@ import {
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
 import { property, state } from 'lit/decorators.js';
 import { tag } from '../../../internal/prefix.js';
-import { live } from 'lit/directives/live.js';
+import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
@@ -2130,7 +2130,7 @@ const active = shadowFocusTarget(this);
             const start = localDate(year, index, 1);
             return html`<option
               value=${index}
-              .selected=${live(index === month)}
+              .selected=${liveBooleanProperty(index === month)}
               ?disabled=${this.viewPeriodDisabled(start, localDate(year, index + 1, 0))}
             >${monthFormat.format(start)}</option>`;
           })}
@@ -2155,7 +2155,7 @@ const active = shadowFocusTarget(this);
           const start = localDate(value, 0, 1);
           return html`<option
             value=${value}
-            .selected=${live(value === year)}
+            .selected=${liveBooleanProperty(value === year)}
             ?disabled=${this.viewPeriodDisabled(start, localDate(value, 11, 31))}
           >${yearFormat.format(start)}</option>`;
         })}

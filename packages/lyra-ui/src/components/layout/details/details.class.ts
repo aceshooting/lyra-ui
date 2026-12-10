@@ -15,6 +15,7 @@ import { sizes } from '../../../internal/sizes.styles.js';
 import { DisclosureMotionController } from './disclosure-motion.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { styles } from './details.styles.js';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_details } from '../../../internal/default-strings/shared.generated.js';
@@ -690,7 +691,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
         <div part="header">
           <details
             class="native-details"
-            .open=${this.open}
+            .open=${booleanProperty(this.open)}
             name=${this.name || nothing}
             @toggle=${this.onToggle}
           ><summary
