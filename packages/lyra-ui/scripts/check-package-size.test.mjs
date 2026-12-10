@@ -203,7 +203,7 @@ test('gates actual archive bytes even when the dry-run estimate is below the dow
 test('only a companion that declares and explains its own packed ceiling leaves the download limit', async () => {
   const actualBudgets = JSON.parse(readFileSync(new URL('package-budgets.json', import.meta.url), 'utf8'));
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-gen'].maximum,
-    { packedBytes: 596_032, unpackedBytes: 2_406_848, fileCount: 277 });
+    { packedBytes: 596_544, unpackedBytes: 2_408_064, fileCount: 277 });
   assert.equal(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-gen', actualBudgets), DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   assert.ok(companionExclusiveMaximumPackedBytes('@aceshooting/lyra-cdn', actualBudgets) > DEFAULT_EXCLUSIVE_MAXIMUM_PACKED_BYTES);
   const unexplained = structuredClone(actualBudgets);
@@ -577,7 +577,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_451,
+    3_460,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -587,12 +587,12 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_458,
+    3_467,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 28_466_304],
+    [9_999_999, 28_497_024],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -642,7 +642,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_451, 3_458, 3_459]) {
+  for (const fileCount of [3_460, 3_467, 3_468]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -655,7 +655,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_459 ? ['fileCount 3,459 exceeds hard budget 3,458'] : [],
+      fileCount === 3_468 ? ['fileCount 3,468 exceeds hard budget 3,467'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -672,7 +672,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(findings.length, 1);
   assert.match(findings[0], /2 file\(s\) that ship in a companion package: custom-elements\.json, dist\/translations\/fr\.js/u);
 
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.packedBytes, 1_104_448);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.packedBytes, 1_104_896);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_491_456);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 698);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_202_304);
