@@ -113,6 +113,22 @@ test('accepts the custom-elements manifest as a self-mapped metadata export outs
   assert.throws(() => f.collect(), /metadata exports map to themselves/);
 });
 
+test('accepts generated JSON artifacts as self-mapped metadata exports outside the snapshot', async t => {
+  const f = await fixture(t);
+  const baseline = f.collect();
+  f.manifest.exports['./artifacts/index.json'] = './artifacts/index.json';
+  await f.saveManifest();
+  assert.throws(() => f.collect(), /artifacts\/index\.json: missing package metadata file/);
+  await mkdir(path.join(f.directory, 'artifacts'), { recursive: true });
+  await writeFile(path.join(f.directory, 'artifacts', 'index.json'), '{"format":"lyra-gen-artifacts","schemaVersion":1}');
+  const result = f.collect();
+  assert.equal(result.entrypoints['./artifacts/index.json'], undefined);
+  assert.deepEqual(compareApi(baseline, result), { contract: [], experimental: [] });
+  f.manifest.exports['./artifacts/index.json'] = './dist/index.json';
+  await f.saveManifest();
+  assert.throws(() => f.collect(), /metadata exports map to themselves/);
+});
+
 test('fails closed for missing artifacts, unresolved local re-exports and invalid declarations', async t => {
   const f = await fixture(t);
   await rm(path.join(f.directory, 'dist', 'public.js'));

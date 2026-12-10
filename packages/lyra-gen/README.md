@@ -27,6 +27,8 @@ from a built workspace or adapt their source into the application.
 | Mix prose and generated views | [Interactive chat](docs/interactive-chat.md) |
 | Connect an existing transport | [AI SDK](docs/ai-sdk.md), [AG-UI adapter](https://github.com/aceshooting/lyra-ui/blob/main/docs/ag-ui-adapter.md), [A2UI processor](docs/a2ui.md) |
 | Run a server/client example | [Server transport](docs/server-transport.md) |
+| Use catalogs from Python or another language | [Generated JSON artifacts](docs/artifacts.md), [Python agent host](examples/python-agent/README.md) |
+| Seed a first saved dashboard | [Saved-dashboard template](docs/artifacts.md) |
 | Render, schedule and restore | [Browser rendering](docs/rendering.md), [server snapshots](docs/ssr.md) |
 | Confirm an action | [Approval composition](docs/approval.md) |
 | Review an external destination | [Host navigation](docs/navigation.md) |

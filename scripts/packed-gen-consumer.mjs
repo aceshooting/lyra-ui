@@ -25,6 +25,8 @@ export const REQUIRED_GEN_FILES = Object.freeze([
   'docs/server-transport.md', 'examples/server-transport.mjs',
   ...GUIDED_GEN_EXAMPLES,
   'examples/recordings/chat-review.v1.json', 'examples/saved-dashboard/README.md',
+  'artifacts/index.json', 'artifacts/full.schema.json', 'artifacts/saved-dashboard.template.json',
+  'examples/python-agent/lyra_gen_agent.py', 'examples/python-agent/README.md',
   'dist/index.js', 'dist/index.d.ts', 'dist/gen-view.js', 'dist/gen-view.d.ts',
   ...PUBLIC_GEN_EXAMPLES,
 ]);

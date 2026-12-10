@@ -48,9 +48,9 @@ Work below is sequenced for the releases immediately following the next major.
    real-time collaboration and read-only viewer consolidation post-`1.0.0`.
 2. **`@aceshooting/lyra-gen` adoption proof** ([generative-ui.md](roadmap/generative-ui.md)):
    run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
-   Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); publish
-   versioned JSON prompt/schema artifacts plus a minimal Python agent host and saved-dashboard
-   template; graduate A2UI v1.0 once upstream stabilizes.
+   Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
+   A2UI v1.0 once upstream stabilizes. Versioned JSON prompt/schema artifacts, a minimal Python
+   agent host and a saved-dashboard template ship in the package.
 3. **Graduating mature experimental primitives:**
    graduate proven core controls currently marked `experimental` (`lr-data-grid`, `lr-date-picker`,
    `lr-date-input`, `lr-toggle`, `lr-toggle-group`, `lr-menubar`, `lr-navigation-menu`,
@@ -103,7 +103,7 @@ Work below is sequenced for the releases immediately following the next major.
 
 | Program | Open plan |
 |---|---|
-| [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), Python agent starter/schema artifacts, A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
+| [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
 | [lyra-map](roadmap/map-adoption.md) | Maintained consumer-application migration off raw-engine workarounds and open geospatial showcase work. |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-1x) | 100k-node progressive graph layout behind a real-GPU performance gate, and optional WebXR presentation only on demand. |

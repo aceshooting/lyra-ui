@@ -1,0 +1,116 @@
+{
+  "format": "lyra-gen-artifacts",
+  "schemaVersion": 1,
+  "description": "Generated from the reviewed catalogs. Schemas cover structure only: render-side validation still checks references, accessible names and other cross-field rules.",
+  "catalogs": [
+    {
+      "name": "full",
+      "catalog": {
+        "id": "lyra-reviewed",
+        "version": "1"
+      },
+      "roles": 28,
+      "files": {
+        "catalog": "full.catalog.json",
+        "schema": "full.schema.json",
+        "prompt": "full.prompt.json"
+      }
+    },
+    {
+      "name": "chat",
+      "catalog": {
+        "id": "lyra-reviewed/chat",
+        "version": "1"
+      },
+      "roles": 16,
+      "files": {
+        "catalog": "chat.catalog.json",
+        "schema": "chat.schema.json",
+        "prompt": "chat.prompt.json"
+      }
+    },
+    {
+      "name": "forms",
+      "catalog": {
+        "id": "lyra-reviewed/forms",
+        "version": "1"
+      },
+      "roles": 18,
+      "files": {
+        "catalog": "forms.catalog.json",
+        "schema": "forms.schema.json",
+        "prompt": "forms.prompt.json"
+      }
+    },
+    {
+      "name": "data",
+      "catalog": {
+        "id": "lyra-reviewed/data",
+        "version": "1"
+      },
+      "roles": 13,
+      "files": {
+        "catalog": "data.catalog.json",
+        "schema": "data.schema.json",
+        "prompt": "data.prompt.json"
+      }
+    },
+    {
+      "name": "retrieval",
+      "catalog": {
+        "id": "lyra-reviewed/retrieval",
+        "version": "1"
+      },
+      "roles": 14,
+      "files": {
+        "catalog": "retrieval.catalog.json",
+        "schema": "retrieval.schema.json",
+        "prompt": "retrieval.prompt.json"
+      }
+    },
+    {
+      "name": "agent-ops",
+      "catalog": {
+        "id": "lyra-reviewed/agent-ops",
+        "version": "1"
+      },
+      "roles": 14,
+      "files": {
+        "catalog": "agent-ops.catalog.json",
+        "schema": "agent-ops.schema.json",
+        "prompt": "agent-ops.prompt.json"
+      }
+    },
+    {
+      "name": "starter-dashboard",
+      "catalog": {
+        "id": "lyra-reviewed+dashboard/live/starter",
+        "version": "1"
+      },
+      "roles": 41,
+      "files": {
+        "catalog": "starter-dashboard.catalog.json",
+        "schema": "starter-dashboard.schema.json",
+        "prompt": "starter-dashboard.prompt.json"
+      }
+    }
+  ],
+  "samples": [
+    {
+      "catalog": "full",
+      "path": "examples/fixtures/contact-form.json",
+      "pointer": "/view"
+    },
+    {
+      "catalog": "full",
+      "path": "examples/fixtures/inventory-data.json",
+      "pointer": "/view"
+    },
+    {
+      "catalog": "full",
+      "path": "examples/fixtures/support-chat.json",
+      "pointer": "/view"
+    }
+  ],
+  "savedDashboardTemplate": "saved-dashboard.template.json"
+}

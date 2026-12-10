@@ -41,6 +41,8 @@ function canonical(node) {
 
 /** Package metadata files exported verbatim; they carry no declarations and stay outside the API snapshot. */
 const metadataExports = ['./package.json', './custom-elements.json'];
+/** Generated language-neutral JSON artifacts are data too; their freshness has its own check. */
+const isMetadataExport = name => metadataExports.includes(name) || /^\.\/artifacts\/[a-z0-9][a-z0-9.-]*\.json$/u.test(name);
 
 /** Snapshot explicit exports and their local declaration closure without importing runtime code. */
 export function collectApi({ packageDir = packageRoot, configPath = path.join(packageDir, 'scripts/fixtures/tsconfig.api.json'), experimental = experimentalPaths } = {}) {
@@ -51,7 +53,7 @@ export function collectApi({ packageDir = packageRoot, configPath = path.join(pa
   const entrypoints = {};
   for (const [name, target] of Object.entries(manifest.exports)) {
     assert.ok(!name.includes('*'), `Explicit entrypoints required; wildcard ${name} is not allowed.`);
-    if (metadataExports.includes(name)) {
+    if (isMetadataExport(name)) {
       assert.equal(target, name, `${name}: metadata exports map to themselves.`);
       assert.ok(existsSync(path.join(packageDir, name)), `${name}: missing package metadata file.`);
       continue;

@@ -7,8 +7,9 @@ streaming, `dataQuery`/`liveData`/`repeat`/`visible`/`checks`/`computes`, cross-
 `planDashboard`/`dryRunDashboard`, `lr-gen-devtools`, A2UI v0.9.1 and v1.0 candidate adapters,
 AG-UI, AI SDK, MCP Apps, and `scripted-conversation`. The website already publishes the live
 `lyra-gen` demo and interactive generation experience; the highest-priority open work is
-**adoption evidence and ecosystem tooling**: live-LLM evaluation campaigns across frontier models,
-versioned Python agent schema/host artifacts, and graduating A2UI v1.0 once upstream stabilizes.
+**adoption evidence and ecosystem tooling**: live-LLM evaluation campaigns across frontier models
+and graduating A2UI v1.0 once upstream stabilizes. Versioned JSON prompt, schema and catalog
+artifacts with a standard-library Python agent host now ship in the package.
 
 The objective is to make Lyra a leading foundation for interactive generated answers and persistent
 application dashboards: useful earlier in a stream, responsive during interaction, reliable under
