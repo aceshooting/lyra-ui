@@ -372,6 +372,9 @@ jobs:
         with:
           name: lyra-ui-dist
           path: packages/lyra-ui/dist
+      # Hydrated lr-map fixtures load the modular renderer; without it the engine import 404s and
+      # strict console fails on the resulting optional-peer warning.
+      - run: pnpm --filter @aceshooting/lyra-map build
       # Proves root + every granular import under plain Node, renders the complete declared SSR
       # matrix, then loads a real DSD response in Chromium and rejects hydration warnings,
       # replaced server nodes, or broken client-render fallbacks.
