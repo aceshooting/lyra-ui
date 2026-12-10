@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { sampleChartTableIndexes } from './chart-table-sampling.js';
+import { MAX_LITE_CHART_RECORDS, normalizeChartRecordLimit, sampleChartTableIndexes } from './chart-table-sampling.js';
 
 function expectWithinCellBudget(
   sample: ReturnType<typeof sampleChartTableIndexes>,
@@ -119,4 +119,15 @@ it('falls back to even spacing when a gapped series cannot fill one extrema buck
   });
   expect(complete.rowIndexes).to.include(70);
   expect(complete.rowIndexes.length).to.be.at.most(4);
+});
+
+it('keeps the shared 1,000 ceiling unless a renderer passes its own ceiling', () => {
+  expect(normalizeChartRecordLimit(5_000)).to.equal(1_000);
+  expect(normalizeChartRecordLimit(5_000, MAX_LITE_CHART_RECORDS)).to.equal(5_000);
+  expect(normalizeChartRecordLimit(Number.POSITIVE_INFINITY, MAX_LITE_CHART_RECORDS)).to.equal(1_000);
+  expect(normalizeChartRecordLimit(undefined, MAX_LITE_CHART_RECORDS)).to.equal(1_000);
+  expect(normalizeChartRecordLimit(1e9, MAX_LITE_CHART_RECORDS)).to.equal(MAX_LITE_CHART_RECORDS);
+  expect(normalizeChartRecordLimit(1, MAX_LITE_CHART_RECORDS)).to.equal(2);
+  expect(sampleChartTableIndexes(3_000, 1, { maxRecords: 2_500 }).rowIndexes).to.have.length(1_000);
+  expect(sampleChartTableIndexes(3_000, 1, { maxRecords: 2_500, ceiling: MAX_LITE_CHART_RECORDS }).rowIndexes).to.have.length(2_500);
 });

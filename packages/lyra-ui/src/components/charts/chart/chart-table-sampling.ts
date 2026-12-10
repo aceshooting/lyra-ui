@@ -3,6 +3,13 @@ import { finiteCount } from '../../../internal/numbers.js';
 /** Hard cap shared by generated chart records, SVG marks, and accessible alternatives. */
 export const MAX_RENDERED_CHART_RECORDS = 1_000;
 
+/** Hard maximum `lr-lite-chart` admits for an explicitly raised `maxRecords`; its default stays
+ *  {@link MAX_RENDERED_CHART_RECORDS}. Every record is an SVG mark plus an accessible table or list
+ *  entry: a 264-series line comparison mounts in roughly 1-2 s at 5,000 entries across engines,
+ *  while 10,000 single-series bars take 3-11 s, so the ceiling stops where the cost is still
+ *  interactive. */
+export const MAX_LITE_CHART_RECORDS = 5_000;
+
 type ChartTableSampleCounts = {
   rows: number;
   series: number;
@@ -45,7 +52,7 @@ export function sampleChartTableIndexes(
   seriesCount: number,
   options: ChartSampleOptions = {},
 ): { readonly rowIndexes: readonly number[]; readonly seriesIndexes: readonly number[] } {
-  const budget = normalizeChartRecordLimit(options.maxRecords);
+  const budget = normalizeChartRecordLimit(options.maxRecords, options.ceiling);
   const rows = finiteCount(rowCount, 0);
   const series = finiteCount(seriesCount, 0);
 
@@ -70,13 +77,16 @@ export function sampleChartTableIndexes(
 
 export interface ChartSampleOptions {
   readonly maxRecords?: number;
+  /** Highest admitted `maxRecords`; defaults to the shared 1,000-record ceiling. */
+  readonly ceiling?: number;
   readonly width?: number;
   readonly valueAt?: (rowIndex: number, seriesIndex: number) => number | null | undefined;
 }
 
-/** Endpoint pairs require at least two records; invalid values restore the default ceiling. */
-export function normalizeChartRecordLimit(value: unknown): number {
-  return Math.max(2, Math.min(MAX_RENDERED_CHART_RECORDS, finiteCount(typeof value === 'number' ? value : Number.NaN, MAX_RENDERED_CHART_RECORDS)));
+/** Endpoint pairs require at least two records; invalid values restore the 1,000-record default.
+ *  A renderer that admits a larger explicit budget passes its own `ceiling`. */
+export function normalizeChartRecordLimit(value: unknown, ceiling: number = MAX_RENDERED_CHART_RECORDS): number {
+  return Math.max(2, Math.min(ceiling, finiteCount(typeof value === 'number' ? value : Number.NaN, MAX_RENDERED_CHART_RECORDS)));
 }
 
 function extremaIndexes(rows: number, budget: number, series: readonly number[], valueAt: NonNullable<ChartSampleOptions['valueAt']>): number[] {

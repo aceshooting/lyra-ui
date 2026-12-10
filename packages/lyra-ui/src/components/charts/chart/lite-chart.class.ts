@@ -77,6 +77,7 @@ import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import {
+  MAX_LITE_CHART_RECORDS,
   MAX_RENDERED_CHART_RECORDS,
   sampleChartTableIndexes,
   normalizeChartRecordLimit,
@@ -836,7 +837,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         // The lite chart lists prepared rows through its maxRecords-bounded mark sample and never
         // builds a rows x series table from them, so it admits any shape within maxRecords
         // instead of rejecting the whole plot for a table budget.
-        const model = prepareChartModel(input, this.effectiveType, normalizeChartRecordLimit(this.maxRecords),
+        const model = prepareChartModel(input, this.effectiveType, normalizeChartRecordLimit(this.maxRecords, MAX_LITE_CHART_RECORDS),
           { tableCells: Number.POSITIVE_INFINITY });
         if (model.kind === 'series' && this.stacked) throw new TypeError('Ordered series cannot be stacked');
         this.preparedBaseModel = this.preparedModel = model;
@@ -1093,7 +1094,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     this.admitLabels(value);
     this.requestUpdate('labels', previous);
   }
-  /** Maximum sampled records across all series, bounded to 2–1,000 (default 1,000).
+  /** Maximum sampled records across all series (default 1,000). Values from 2 up to the hard maximum
+   * of 5,000 are honored; larger values clamp to 5,000, and blank or non-numeric values use the
+   * default. Raise it only for a many-series comparison that needs the room: every record is an SVG
+   * mark plus a data-table or data-list entry, so render cost grows faster than linearly with it.
    * Fit layouts also thin the plotted marks to the measured width; the generated data table and
    * data list are bounded by this budget alone. Sampling retains endpoints and bucket extrema;
    * callbacks and events continue to use source indexes. */
@@ -3061,7 +3065,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // Marks, keyboard targets and the table all read this per render and per arrow key; the
     // inputs are immutable snapshots, so their identities decide whether it is current.
     const memo = table ? this.tableSampleMemo : this.recordSampleMemo;
-    const limit = normalizeChartRecordLimit(this.maxRecords);
+    const limit = normalizeChartRecordLimit(this.maxRecords, MAX_LITE_CHART_RECORDS);
     const visibility = this.seriesVisibility();
     const polar = this.polar;
     const missingCategories = polar ? undefined : this.missingCategories;
@@ -3076,7 +3080,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const windowed = this.preparedActive
       ? { rowIndexes: Array.from({ length: rowCount }, (_, index) => index), seriesIndexes: visibility.indexes }
       : sampleChartTableIndexes(rowCount, seriesCount, {
-          maxRecords: limit, width, valueAt: (row, series) => visibility.visible[series]?.data[row + windowStart],
+          maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width, valueAt: (row, series) => visibility.visible[series]?.data[row + windowStart],
         });
     const sample = zoom ? { ...windowed, rowIndexes: windowed.rowIndexes.map(index => index + windowStart) } : windowed;
     const rowIndexes = polar && seriesCount === 1 && this.displayDatasets.length === 1 && sample.rowIndexes.length < rowCount
@@ -3086,7 +3090,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     // Keep the full-series legend reachable even when the visual sample contains no marks.
     const legendIndexes = !visibility.hidden.size ? seriesIndexes : this.preparedActive
       ? this.displayDatasets.map((_, index) => index)
-      : sampleChartTableIndexes(rowCount, this.displayDatasets.length, { maxRecords: limit, width }).seriesIndexes;
+      : sampleChartTableIndexes(rowCount, this.displayDatasets.length, { maxRecords: limit, ceiling: MAX_LITE_CHART_RECORDS, width }).seriesIndexes;
     const missing = this.preparedEffective?.missing ?? resolveMissingCategories(
       missingCategories ?? [], this.displayLabels, sample.rowIndexes,
       index => !this.displayDatasets.some(series => Number.isFinite(series.data[index])),

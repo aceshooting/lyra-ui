@@ -1381,7 +1381,12 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
 
 - `type: LyraLiteChartType = 'bar'` — `'bar' | 'line' | 'pie' | 'doughnut'`
 - `maxRecords: number = 1000` (attribute `max-records`) — rendered record budget, normalized to
-  2–1,000; invalid values or a removed attribute use the default. With `preparedData = null`, fit
+  2–5,000; values above the hard maximum of 5,000 clamp to it, and blank, non-numeric or
+  non-finite values or a removed attribute use the default of 1,000. Unlike `lr-chart` and
+  `lr-histogram` (2–1,000), raise it past 1,000 only for a many-series comparison that needs the
+  room: each record is an SVG mark plus a data-table or data-list entry, so a 264-series line
+  comparison that mounts in about 0.1–0.2 s at 800 entries takes about 1–2 s at 5,000.
+  With `preparedData = null`, fit
   layouts also sample to the measured allocation width; callbacks and events retain original
   source category indexes, and scroll category widths follow the sampled categories. The width bound
   thins only the plot and its keyboard stops; the generated data table and data list are sampled by
@@ -1515,8 +1520,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   font metrics. Unset (the default) renders every label, unchanged. Each rendered category label
   is allocation-aware: narrow/long text is ellipsized before paint, with the complete caller label
   retained as its accessible name. If even the ellipsis cannot fit, the tick keeps that accessible
-  name without painting text; a later wider lane restores the label. With `preparedData = null`, the global 1,000-record safety
-  sampler may independently bound marks and labels for very large category×series input.
+  name without painting text; a later wider lane restores the label. With `preparedData = null`, the global `maxRecords` safety
+  sampler (1,000 records by default) may independently bound marks and labels for very large category×series input.
 - `barX?: (index: number) => number` (attribute: false, bar type only) — overrides the internal
   per-category x-origin formula (`plotX + i * slot`) used by both bars and their axis labels, so a
   consumer can pixel-align this chart's bars with a sibling `<lr-heatmap>` calendar's week columns
@@ -1911,11 +1916,30 @@ source order. Sort timestamped observations before preparing them for a chronolo
 
 All prepared series share one aggregate rendering budget, which also bounds the SVG marks and the
 accessible table: all displayed entries across every series (gap separators included) plus two must
-stay within `max-records` (up to 1,000 by default). The chart
+stay within `max-records` (1,000 by default, up to 5,000 when raised). The chart
 does not thin a prepared summary; one over budget shows the unavailable state. For N equal-length
 gap-free series, pass `maxPointsPerSeries: Math.floor((maxRecords - 2) / N)` (fewer when a series
 has null gaps) to `prepareLyraSeriesData`. The default of 500 points per
-series fits one series. For many dense series, aggregate before preparing or use `lr-chart`.
+series fits one series. A fleet comparison of 264 thin station traces, each split by one null gap,
+needs 264 × (points + 1) + 2 entries: about 12 points per station fit `max-records="4000"`, and 17
+fit the 5,000 maximum.
+
+**Very large many-series comparisons.** Past 5,000 entries, first aggregate before preparing: a
+percentile band (`timeComparison.bands`) and a median line usually say more than hundreds of
+individual traces. To plot every trace anyway, move raw category-aligned arrays (shared `labels`,
+one `datasets` entry per series, `null` for gaps) to `lr-chart` with `sampling="none"`: its canvas
+plot draws every mark for up to 10,000 category × series positions, about 37 points for each of
+264 series, while its generated table and keyboard model stay sampled at `max-records` (at most
+1,000). `lr-chart` needs the optional `chart.js` peer. It is not an escalation for
+`preparedData`: there `lr-chart` admits at most 1,000 entries and a 1,000-cell rectangular table.
+These carry over by the same name: `type` (`line`/`bar`), `labels`, `datasets` (`label`, `data`,
+`color`), `hiddenDatasets`, `stacked`, `annotations`, `label`, `description`, `height`, `xLabel`,
+`yLabel`, `formatter`, `withoutTooltip`, `withoutZeroBaseline`, `withDataTable`,
+`dataTableToggle`, `zoomable` and `syncGroup`; `maxRecords` keeps its name but is capped at 1,000
+there. These do not: `preparedData` summaries, `seriesColors` (use each dataset's `color`),
+`timeComparison`, `timeAxis`/`timeZone`, `nullStyle`, `withLegend` (`lr-chart` shows its legend
+unless `without-legend`), `scale` (`scaleType` there), `layout`, `categoryBands`,
+`missingCategories`, `xRange`, `followLatest` and `withOverview`.
 
 Each prepared series owns its timestamps. For a comparison, prepare the measured line, each
 bound and each reference line as separate series. Bind the optional `timeComparison` property:

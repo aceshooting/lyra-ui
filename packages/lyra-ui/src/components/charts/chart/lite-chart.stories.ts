@@ -707,6 +707,35 @@ export const ManyPreparedSeriesColors: Story = {
   },
 };
 
+/** A 264-station comparison: each thin trace has 12 points split by one null gap, so the summary
+ *  needs 264 x 13 + 2 = 3,434 entries. `max-records` raises the 1,000 default (up to 5,000). */
+export const LargeFleetComparison: Story = {
+  render: () => {
+    const length = 12;
+    const series = Array.from({ length: 264 }, (_, station) => ({
+      id: `station-${station}`, label: `Station ${station + 1}`,
+      counts: { sourceCount: length + 1, validCount: length, invalidCount: 1 },
+      xDomain: { min: 0, max: length }, yDomain: { min: 0, max: 100 },
+      samples: Array.from({ length }, (_, index) => {
+        const sourceIndex = index < length / 2 ? index : index + 1;
+        const y = 40 + 30 * Math.sin((station * 7 + sourceIndex) / 4) * ((station % 9) / 9);
+        return { x: sourceIndex, y: Math.max(0, Math.min(100, y)), sourceIndex, breakBefore: index === 0 || index === length / 2 };
+      }),
+    }));
+    const prepared: import('../../../utilities/data-preparation.js').LyraPreparedSeriesData = {
+      kind: 'series', revision: 'fleet', series,
+      getPoint: ref => {
+        const entry = series.find(item => item.id === ref.seriesId)?.samples.find(sample => sample.sourceIndex === ref.sourceIndex);
+        return entry ? { x: entry.x, y: entry.y } : null;
+      },
+    };
+    const muted = 'color-mix(in srgb, var(--lr-color-text) 25%, transparent)';
+    return html`<lr-lite-chart label="Station output comparison" type="line" max-records="4000"
+      .seriesColors=${series.map(item => [item.id, muted] as [string, string])}
+      .preparedData=${prepared}></lr-lite-chart>`;
+  },
+};
+
 /** Drag across the plot, or Shift+arrows then Enter from a focused point, to zoom the category axis.
  *  Double-click, Escape or the reset control restore the full range. */
 export const DragToZoom: Story = {

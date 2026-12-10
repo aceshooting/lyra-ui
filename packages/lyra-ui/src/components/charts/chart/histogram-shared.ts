@@ -16,6 +16,7 @@ import type {
 import type { LyraChartLegendVisibilityChangeDetail } from './chart-legend-visibility.js';
 import type { LyraLiteChart, LyraLiteChartSeries } from './lite-chart.class.js';
 import { projectChartSeries } from './chart-input-projection.js';
+import { normalizeChartRecordLimit } from './chart-table-sampling.js';
 import { resolveLegendGridPlacement, type ChartLegendGridPlacement } from './chart-surface-shared.js';
 import { histogramBucketIndex, histogramNumberFormat, type HistogramBucket } from './histogram-bin.js';
 import {
@@ -500,6 +501,7 @@ export function histogramLegendPlacement(
 export function renderHistogramPlot(o: HistogramPlotOptions): TemplateResult {
   const formats = o.formats;
   const placement = o.placement;
+  // Histograms keep the shared 1,000-record ceiling; only a directly authored lite chart admits more.
   return html`<lr-lite-chart part="plot" exportparts="data-table,data-table-toggle,description,legend,legend-item,legend-item-hidden,legend-swatch,limit,sync-crosshair" type="bar" max-labels="auto" ?hidden=${o.hidden ?? false}
       .syncGroup=${o.syncGroup} .withoutTooltip=${o.withoutTooltip}
       .annotations=${o.annotations} .axes=${o.axes} .grid=${o.grid}
@@ -508,7 +510,7 @@ export function renderHistogramPlot(o: HistogramPlotOptions): TemplateResult {
       .locale=${o.locale} .strings=${o.strings} .height=${o.height}
       .description=${o.description} .formatter=${o.formatter} .roundedBars=${o.roundedBars}
       .withoutZeroBaseline=${o.withoutZeroBaseline} .scale=${o.scaleType === 'logarithmic' ? 'logarithmic' : 'linear'}
-      .maxRecords=${o.maxRecords} .stacked=${o.stacked} .withLegend=${o.withLegend}
+      .maxRecords=${normalizeChartRecordLimit(o.maxRecords)} .stacked=${o.stacked} .withLegend=${o.withLegend}
       .legendPosition=${placement === 'inline-start' ? 'start' : placement === 'inline-end' ? 'end' : placement}
       .hiddenDatasets=${o.hiddenDatasets}
       @lr-legend-visibility-change-request=${o.onLegendRequest}

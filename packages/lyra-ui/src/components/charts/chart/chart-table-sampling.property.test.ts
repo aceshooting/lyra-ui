@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
 import { propertyRuns } from '../../../../test/property-options.js';
-import { MAX_RENDERED_CHART_RECORDS, normalizeChartRecordLimit, sampleChartTableIndexes } from './chart-table-sampling.js';
+import { MAX_LITE_CHART_RECORDS, MAX_RENDERED_CHART_RECORDS, normalizeChartRecordLimit, sampleChartTableIndexes } from './chart-table-sampling.js';
 
 const dimension = fc.integer({ min: 0, max: 3000 });
 const limit = fc.oneof(fc.integer({ min: -5, max: 5000 }), fc.constantFrom(Number.NaN, Infinity, undefined));
@@ -14,6 +14,23 @@ describe('chart table sampling properties', () => {
     fc.assert(fc.property(limit, (value) => {
       const budget = normalizeChartRecordLimit(value);
       expect(budget >= 2 && budget <= MAX_RENDERED_CHART_RECORDS, String(value)).to.equal(true);
+    }), propertyRuns());
+  });
+
+  it('admits a raised ceiling without changing the default or invalid fallback', () => {
+    const anyLimit = fc.oneof(fc.integer({ min: -5, max: 2 * MAX_LITE_CHART_RECORDS }), fc.double(), fc.constantFrom(Number.NaN, Infinity, -Infinity, undefined, '4000', null));
+    const ceiling = fc.integer({ min: MAX_RENDERED_CHART_RECORDS, max: MAX_LITE_CHART_RECORDS });
+    fc.assert(fc.property(anyLimit, ceiling, (value, upper) => {
+      const shared = normalizeChartRecordLimit(value);
+      const raised = normalizeChartRecordLimit(value, upper);
+      expect(shared, 'omitted ceiling equals the shared one').to.equal(normalizeChartRecordLimit(value, MAX_RENDERED_CHART_RECORDS));
+      expect(Number.isInteger(raised) && raised >= 2 && raised <= upper, `range ${String(value)}`).to.equal(true);
+      expect(raised >= shared, 'raising the ceiling never lowers the budget').to.equal(true);
+      // Within the shared range, or for an invalid value, the raised ceiling changes nothing.
+      if (raised <= MAX_RENDERED_CHART_RECORDS) expect(raised, 'unchanged below 1,000').to.equal(shared);
+      const valid = typeof value === 'number' && Number.isFinite(value);
+      if (!valid) expect(raised, 'invalid values use the 1,000 default').to.equal(MAX_RENDERED_CHART_RECORDS);
+      if (valid && value >= upper) expect(raised, 'clamped to the ceiling').to.equal(upper);
     }), propertyRuns());
   });
 
