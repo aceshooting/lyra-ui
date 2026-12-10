@@ -278,7 +278,10 @@ source's element, like `play()`. `search(query)` resolves the match count; `sear
 and reveal the active match in the virtualized transcript without seeking playback; `clearSearch()`
 resets the query and match state. `focus(options?)`, `blur()`, and `click()` forward to the native
 `[part='media']` element, which carries `controls` and is therefore the player's primary focusable
-affordance. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seeks to a resolved
+affordance. A source the browser cannot decode can make the native element report a non-finite
+position; the player then removes `controls` from `[part='media']` at once (some engines' built-in
+controls throw an uncaught error formatting that position) and keeps it off until `src`, `kind` or
+`mimeType` changes, while the localized error text remains the visible state. `scrollToAnchor(target: LyraAnchor | string): Promise<boolean>` seeks to a resolved
 `time-range` anchor's `start` after media metadata loads and makes an id-addressed highlight active;
 unsupported or unresolved targets report `false` through the return value and `lr-anchor-result`.
 

@@ -100678,6 +100678,16 @@
             "default": false
           },
           {
+            "name": "anchor-close-appearance",
+            "property": "anchorCloseAppearance",
+            "type": "LyraMapAnchorCloseAppearance",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "text"
+          },
+          {
             "name": "anchor-fill",
             "property": "anchorFill",
             "type": "boolean",
@@ -101117,6 +101127,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "anchorCloseAppearance",
+            "attribute": "anchor-close-appearance",
+            "type": "LyraMapAnchorCloseAppearance",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "text"
           },
           {
             "name": "anchorFill",
@@ -101822,6 +101842,10 @@
             "deprecated": null
           },
           {
+            "name": "anchor-close-icon",
+            "deprecated": null
+          },
+          {
             "name": "anchors",
             "deprecated": null
           },
@@ -102094,6 +102118,10 @@
           },
           {
             "name": "anchor-close",
+            "deprecated": null
+          },
+          {
+            "name": "anchor-close-icon",
             "deprecated": null
           },
           {

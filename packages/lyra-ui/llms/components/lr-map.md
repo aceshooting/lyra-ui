@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `@aceshooting/lyra-map`, `dompurify`, `maplibre-gl` — see `llms/peers.md`
-- **Themeable via** 104 parts, 116 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 105 parts, 116 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `anchor-body`: `--lr-map-anchor-close-reservation`; `anchor-close`: `--lr-map-anchor-close-reservation`; `initialization-activate`: `--lr-map-initialization-activate-label-display`; `initialization-activate-label`: `--lr-map-initialization-activate-label-display`; `initialization-placeholder`: `--lr-map-initialization-placeholder-bg`; `initialization-skeleton`: `--lr-map-initialization-skeleton-display`; `legend-disclosure`: `--lr-map-legend-disclosure-font-weight`, `--lr-map-legend-disclosure-min-height`, `--lr-map-legend-disclosure-padding`; `legend-group-heading`: `--lr-map-legend-group-heading-color`, `--lr-map-legend-group-heading-padding`; `legend-toggle`: `--lr-map-legend-toggle-font-weight`, `--lr-map-legend-toggle-min-height`, `--lr-map-legend-toggle-padding`; `popup-close-button`: `--lr-map-popup-close-button-active-bg`, `--lr-map-popup-close-button-active-color`, `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -836,7 +836,20 @@ the panel. `anchorClosable = false` (attribute `anchor-closable`) leaves content
 close button and nonmodal Escape handling. `focusAnchor()` explicitly focuses eligible visible
 content synchronously; `closeAnchor()` closes a currently visible anchor. Both return booleans.
 `lr-map-anchor-close` reports `api`, `close-button`, or `escape`; focus return respects ownership.
-The close button is exposed as `anchor-close`. The panel (`anchor`) is a column: the slotted content
+The close button is exposed as `anchor-close`. `anchorCloseAppearance = 'text'` (attribute
+`anchor-close-appearance`, reflected; `'text' | 'icon'`, unsupported values normalize to `'text'`)
+keeps the bordered button showing the localized `close` string. `'icon'` renders the close button
+`lr-map-anchor` uses: a borderless icon button whose accessible name is the localized `close`
+string, showing the library close glyph inside part `anchor-close-icon` (replace the glyph through
+the `anchor-close-icon` slot), with hover and press painted from
+`--lr-map-popup-close-button-hover-bg`/`-hover-color` and `--lr-map-popup-close-button-active-bg`/`-active-color`,
+so slotted and child anchors on one map can share a single close style:
+
+```html
+<lr-map anchor-closable anchor-close-appearance="icon"></lr-map>
+```
+
+The panel (`anchor`) is a column: the slotted content
 scrolls inside `anchor-body` (`min-block-size: 0`) and `anchor-close` below it stays visible. A
 consumer that moves `anchor-close` to the header corner through `::part(anchor-close)` sets
 `--lr-map-anchor-close-reservation` to pad that logical edge of `anchor-body`. Both this surface
@@ -2052,6 +2065,8 @@ would any dialog or popup of your own. Positioning uses the library's shared pop
 the map's container, and the wrapper's size never depends on the placement, so it adds no layout
 loop. Typical use: `map.addEventListener('lr-map-click', (e) => { card.hidden = false;
 map.anchorLngLat = e.detail.lngLat; })`.
+`anchor-close-icon` — replaces the default glyph of `anchor-close` under
+`anchorCloseAppearance = 'icon'`; the button keeps its localized accessible name.
 `anchors` — `lr-map-anchor` children; a direct child anchor assigns itself here. An element assigned
 here may also wrap anchors (a framework component host, say); it renders inside the map, so it
 should hold only anchors.
@@ -2079,7 +2094,7 @@ duration), `playback-rate` (speed selector), `playback-follow-button` (camera-fo
 `legend-group`, `legend-group-heading`, `legend-swatch`, `legend-toggle`,
 `legend-toggle-hidden`, `legend-gradient`, `legend-lo`,
 `legend-hi`, `legend-ticks`, `legend-tick`, `legend-derived`, `legend-limit`, `anchor`,
-`anchor-body`, `anchor-close`, `hover-readout`, `marker`, `popup`, `popup-content`, `popup-close-button`, `attribution`,
+`anchor-body`, `anchor-close`, `anchor-close-icon`, `hover-readout`, `marker`, `popup`, `popup-content`, `popup-close-button`, `attribution`,
 `attribution-toggle`, `attribution-content`, `navigation`, `zoom-in`, `zoom-out`, `compass`, `scale`,
 `geolocate`, `geolocate-control`, `controls`, `controls-top`, `controls-bottom`, `controls-top-left`, `controls-top-right`,
 `controls-bottom-left`, `controls-bottom-right`, `zoom-in-icon`, `zoom-out-icon`, `compass-icon`,

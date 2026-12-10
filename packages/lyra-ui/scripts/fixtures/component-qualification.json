@@ -4323,7 +4323,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 563,
+              "line": 565,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -36215,6 +36215,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/media/map/map-anchor-close-appearance.test.ts",
+              "test": "renders the icon appearance as a named icon button with the default glyph and a replaceable icon slot",
+              "target": "element",
+              "state": "populated"
+            },
+            {
               "file": "src/components/media/map/map-layers-control.test.ts",
               "test": "renders standalone, multiple and independently disabled pickers with glyphs and the current value",
               "target": "map",
@@ -36330,8 +36336,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/map/map-anchor-component.test.ts",
-              "test": "opens declaratively without focus theft and leaves the default anchor passive on Escape",
+              "file": "src/components/media/map/map-anchor-close-appearance.test.ts",
+              "test": "closes through the icon button with the close-button reason",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -36481,6 +36487,7 @@
         "tests": [
           "src/components/media/map/map-anchor-avoid.property.test.ts",
           "src/components/media/map/map-anchor-avoid.test.ts",
+          "src/components/media/map/map-anchor-close-appearance.test.ts",
           "src/components/media/map/map-anchor-component.test.ts",
           "src/components/media/map/map-anchor-controller-coverage.test.ts",
           "src/components/media/map/map-anchor-direction.test.ts",
@@ -36733,8 +36740,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/media/map/map-anchor-component.test.ts",
-              "test": "opens declaratively without focus theft and leaves the default anchor passive on Escape",
+              "file": "src/components/media/map/map-anchor-close-appearance.test.ts",
+              "test": "closes through the icon button with the close-button reason",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -36867,6 +36874,7 @@
         "tests": [
           "src/components/media/map/map-anchor-avoid.property.test.ts",
           "src/components/media/map/map-anchor-avoid.test.ts",
+          "src/components/media/map/map-anchor-close-appearance.test.ts",
           "src/components/media/map/map-anchor-component.test.ts",
           "src/components/media/map/map-anchor-controller-coverage.test.ts",
           "src/components/media/map/map-anchor-direction.test.ts",

@@ -9395,6 +9395,7 @@ export interface LyraComponentTypeMap {
       | 'anchorAvoidSides'
       | 'anchorBoundary'
       | 'anchorClosable'
+      | 'anchorCloseAppearance'
       | 'anchorFill'
       | 'anchorLngLat'
       | 'anchorSafeArea'
@@ -9631,6 +9632,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'anchor-avoid-gap'?: LyraMap['anchorAvoidGap'];
       'anchor-closable'?: LyraMap['anchorClosable'];
+      'anchor-close-appearance'?: LyraMap['anchorCloseAppearance'];
       'anchor-fill'?: LyraMap['anchorFill'];
       'aria-busy'?: LyraAttributeValue<'true' | 'false'>;
       'choropleth-legend'?: LyraMap['choroplethLegend'];

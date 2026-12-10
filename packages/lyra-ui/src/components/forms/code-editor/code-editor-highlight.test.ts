@@ -261,6 +261,7 @@ it('stays plain for an unknown language, an empty language and past the tokeniza
     <lr-code-editor syntax-highlighting language="json" value="[1]"></lr-code-editor>
   `);
   await highlighted(known);
+  // wait-reason: proves a negative; an unknown language must stay plain after the shared highlighter has had time to settle.
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(layer(unknown) === null).to.equal(true);
 
@@ -344,6 +345,7 @@ it('keeps highlighting across a reconnect and supersedes a load pending at disco
   // Disconnected while its grammar is still loading: the pending load must not paint later.
   el.language = 'yaml';
   el.remove();
+  // wait-reason: proves a negative; the grammar load abandoned at disconnection must not paint within a generous settle window.
   await new Promise((resolve) => setTimeout(resolve, 100));
   parent.append(el);
   el.value = 'a: 1';
