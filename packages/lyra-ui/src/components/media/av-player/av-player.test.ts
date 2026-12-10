@@ -850,6 +850,18 @@ describe('playback controls', () => {
     expect(select.value).to.equal('1.75');
   });
 
+  it('rate-select follows a programmatic playbackRate after the user has picked a rate', async () => {
+    const el = (await fixture(html`<lr-av-player src=${MP3_SRC} .rates=${[1, 1.5, 2]}></lr-av-player>`)) as LyraAvPlayer;
+    const select = el.shadowRoot!.querySelector('[part="rate-select"]') as HTMLSelectElement;
+    select.value = '2';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.playbackRate).to.equal(2);
+    el.playbackRate = 1.5;
+    await el.updateComplete;
+    expect(select.value).to.equal('1.5');
+  });
+
   it('floors the rate select at the icon-button hit area', async () => {
     const el = (await fixture(html`<lr-av-player src=${MP4_SRC} style="--lr-icon-button-size: 44px"></lr-av-player>`)) as LyraAvPlayer;
     await el.updateComplete;

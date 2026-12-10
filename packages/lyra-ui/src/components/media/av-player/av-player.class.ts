@@ -1778,7 +1778,6 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             aria-label=${this.localize('avPlayerLabel')}
             src=${safeSrc ?? nothing}
             ?loop=${this.loop}
-            .muted=${this.muted}
             .volume=${this.volume}
             preload=${this.effectivePreload}
             @focus=${this.onMediaFocus}
@@ -1793,7 +1792,6 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             src=${safeSrc ?? nothing}
             poster=${safePoster ?? nothing}
             ?loop=${this.loop}
-            .muted=${this.muted}
             .volume=${this.volume}
             preload=${this.effectivePreload}
             @focus=${this.onMediaFocus}
@@ -1812,7 +1810,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
             aria-label=${this.localize('avPlayerPlaybackRate')}
             @change=${(e: Event) => (this.playbackRate = Number((e.target as HTMLSelectElement).value))}
           >
-            ${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} ?selected=${rate === this.playbackRate} .selected=${rate === this.playbackRate}
+            ${withCurrentRate(this.rates, this.playbackRate).map((rate) => html`<option value=${String(rate)} ?selected=${rate === this.playbackRate}
                 >${this.localize('avPlayerRateOption', undefined, { rate: formatPlaybackRate(rate, this.effectiveLocale) })}</option
               >`)}
           </select>
