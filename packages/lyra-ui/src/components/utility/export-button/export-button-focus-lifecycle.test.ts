@@ -143,4 +143,34 @@ describe('lr-export-button focus and lifecycle', () => {
       await resetMouse();
     }
   });
+
+  it('never takes focus when it mounts disabled or loading, or when that state clears, while unfocused', async () => {
+    for (const state of ['disabled', 'loading'] as const) {
+      const before = document.createElement('button');
+      before.textContent = 'Before';
+      document.body.append(before);
+      before.focus();
+      const el = document.createElement('lr-export-button') as LyraExportButton;
+      el.formats = ['csv', 'json'];
+      el[state] = true;
+      document.body.append(el);
+      try {
+        await el.updateComplete;
+        expect(document.activeElement === before, `${state} mount keeps focus`).to.equal(true);
+        expect(el.hasAttribute('tabindex'), `${state} mount adds no tabindex`).to.equal(false);
+        el[state] = false;
+        await el.updateComplete;
+        expect(document.activeElement === before, `${state} clearing keeps focus`).to.equal(true);
+        before.blur();
+        el[state] = true;
+        await el.updateComplete;
+        el[state] = false;
+        await el.updateComplete;
+        expect(document.activeElement === el, `${state} toggle on an unfocused page`).to.equal(false);
+      } finally {
+        el.remove();
+        before.remove();
+      }
+    }
+  });
 });

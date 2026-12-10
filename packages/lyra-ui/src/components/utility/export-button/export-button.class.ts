@@ -741,10 +741,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     ) {
       // The focused trigger or menu item is about to be disabled or removed: park focus on the
       // host so it is not dropped to the document, and hand it back once the trigger returns.
+      // Before the first render there is no trigger, so an unfocused host (no shadow focus target)
+      // must not match the missing trigger and pull focus onto itself.
       const active = shadowFocusTarget(this);
       if (
-        active === this.triggerEl ||
-        active?.getAttribute('part') === 'menu-item'
+        active &&
+        (active === this.triggerEl || active.getAttribute('part') === 'menu-item')
       ) {
         if (!this.hasAttribute('tabindex')) {
           this.tabIndex = -1;
