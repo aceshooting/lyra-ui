@@ -707,12 +707,12 @@ export const ManyPreparedSeriesColors: Story = {
   },
 };
 
-/** A 264-station comparison: each thin trace has 12 points split by one null gap, so the summary
- *  needs 264 x 13 + 2 = 3,434 entries. `max-records` raises the 1,000 default (up to 5,000). */
+/** A 96-station comparison: each thin trace has 12 points split by one null gap, so the summary
+ *  needs 96 x 13 + 2 = 1,250 entries. `max-records` raises the 1,000 default (up to 5,000). */
 export const LargeFleetComparison: Story = {
   render: () => {
     const length = 12;
-    const series = Array.from({ length: 264 }, (_, station) => ({
+    const series = Array.from({ length: 96 }, (_, station) => ({
       id: `station-${station}`, label: `Station ${station + 1}`,
       counts: { sourceCount: length + 1, validCount: length, invalidCount: 1 },
       xDomain: { min: 0, max: length }, yDomain: { min: 0, max: 100 },
@@ -730,7 +730,7 @@ export const LargeFleetComparison: Story = {
       },
     };
     const muted = 'color-mix(in srgb, var(--lr-color-text) 25%, transparent)';
-    return html`<lr-lite-chart label="Station output comparison" type="line" max-records="4000"
+    return html`<lr-lite-chart label="Station output comparison" type="line" max-records="2000"
       .seriesColors=${series.map(item => [item.id, muted] as [string, string])}
       .preparedData=${prepared}></lr-lite-chart>`;
   },

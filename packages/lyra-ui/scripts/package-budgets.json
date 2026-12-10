@@ -34,11 +34,11 @@
     },
     "@aceshooting/lyra-map": {
       "maximum": {
-        "packedBytes": 1103552,
-        "unpackedBytes": 4489088,
+        "packedBytes": 1104448,
+        "unpackedBytes": 4491456,
         "fileCount": 698
       },
-      "$comment": "The 2.1.0 map archive measures 1,096,140 packed and 4,469,945 unpacked bytes in 697 files. Its release notes add 704 bytes. The current archive measures 4,470,159 unpacked bytes; that ceiling rounds up to the next 64-byte boundary. Prototype-safe map record lookups measure 4,470,681 unpacked bytes in 697 files; the ceiling rounds up to a 64-byte boundary. Worker and runtime hardening adds one module and measures 1,098,840 packed and 4,477,805 unpacked bytes across 698 files; byte ceilings advance to 64-byte boundaries (with one extra 64-byte step on packed compression variance) and the file ceiling advances by one. The 2.2.0 release notes bring the archive to 1,103,435 packed and 4,488,836 unpacked bytes; with the 60-byte CI variation only the exceeded ceilings advance to the next 64-byte boundary. The 2.2.1 style-spec update and release notes bring the archive to 1,103,446 packed and 4,488,965 unpacked bytes in 698 files. The exceeded unpacked ceiling retains the observed 60-byte CI variation and rounds up to 4,489,088 bytes."
+      "$comment": "The 2.1.0 map archive measures 1,096,140 packed and 4,469,945 unpacked bytes in 697 files. Its release notes add 704 bytes. The current archive measures 4,470,159 unpacked bytes; that ceiling rounds up to the next 64-byte boundary. Prototype-safe map record lookups measure 4,470,681 unpacked bytes in 697 files; the ceiling rounds up to a 64-byte boundary. Worker and runtime hardening adds one module and measures 1,098,840 packed and 4,477,805 unpacked bytes across 698 files; byte ceilings advance to 64-byte boundaries (with one extra 64-byte step on packed compression variance) and the file ceiling advances by one. The 2.2.0 release notes bring the archive to 1,103,435 packed and 4,488,836 unpacked bytes; with the 60-byte CI variation only the exceeded ceilings advance to the next 64-byte boundary. The 2.2.1 style-spec update and release notes bring the archive to 1,103,446 packed and 4,488,965 unpacked bytes in 698 files. The exceeded unpacked ceiling retains the observed 60-byte CI variation and rounds up to 4,489,088 bytes. The verified bundler guides bring the archive to 1,104,369 packed and 4,491,367 unpacked bytes; both ceilings add the 60-byte CI variation and advance to the next 64-byte boundary."
     },
     "@aceshooting/lyra-translations": {
       "maximum": {

@@ -30,7 +30,7 @@ describe('acquireCodeEditorHighlighter', () => {
     this.timeout(30_000);
     const resolved = await acquireCodeEditorHighlighter({ 'jsonc-config': jsonGrammar }, undefined, 'jsonc-config', always);
     expect(resolved?.language).to.equal('jsonc-config');
-    expect(typeof resolved?.highlighter.codeToTokensBase).to.equal('function');
+    expect(typeof resolved?.highlighter.codeToHtml).to.equal('function');
   });
 
   it('answers undefined when the request is superseded during a supplied-grammar load', async function () {
@@ -68,6 +68,7 @@ describe('code editor highlight lifecycle edges', () => {
     document.body.append(el);
     await el.updateComplete;
     el.remove();
+    // wait-reason: proves a negative; nothing may paint after disconnection within a generous settle window.
     await settle(100);
     expect(layer(el) === null).to.equal(true);
     document.body.append(el);
@@ -110,6 +111,7 @@ describe('code editor highlight lifecycle edges', () => {
     await el.updateComplete;
     expect(layer(el) === null).to.equal(true);
     el.setAttribute('style', '--lr-color-text: #f5f5f5; --lr-color-surface: #101010');
+    // wait-reason: proves a negative; a late theme change must not recreate the removed layer.
     await settle(100);
     expect(layer(el) === null).to.equal(true);
     el.syntaxHighlighting = true;
