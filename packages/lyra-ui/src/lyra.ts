@@ -1345,6 +1345,7 @@ export type {
 } from './components/viewers/ebook-viewer/ebook-viewer.class.js';
 export type {
   LyraPptxViewerEventMap,
+  LyraPptxViewerFit,
   LyraViewerDiagnostic,
   LyraViewerDiagnosticCode,
   LyraViewerDiagnosticEventDetail,

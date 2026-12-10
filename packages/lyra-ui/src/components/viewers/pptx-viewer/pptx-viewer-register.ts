@@ -12,6 +12,7 @@ registerDocumentRenderer('application/vnd.openxmlformats-officedocument.presenta
   load: () => import('../../lr-pptx-viewer.js').then(() => ({
     render: (file: LyraDocumentFile) => html`<lr-pptx-viewer
       src=${file.src}
+      .data=${file.data ?? null}
       name=${file.name}
       .anchor=${file.anchor ?? null}
       .highlights=${file.highlights ?? []}

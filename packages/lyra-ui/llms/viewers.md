@@ -1099,8 +1099,25 @@ Best-effort client-side PPTX viewer backed by the optional `@aiden0z/pptx-render
 localized fidelity notice is always visible because animations, equations, embedded objects,
 speaker notes, and several advanced effects are not rendered.
 
-**Properties:** `src: string = ''`, `name: string = ''`, `label?: string`, `page: number = 1`
-(reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
+`data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
+ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
+validation and parsing as a URL source. Clear it with `null` to resume the current URL.
+The viewer copies buffer bytes when the load starts after the reactive update. Pass a Blob
+to capture the bytes before then. A replacement source supersedes the pending load.
+`<lr-document-viewer>` forwards its local `data` to this viewer.
+
+`fit: LyraPptxViewerFit = 'width'` (`'width' | 'none'`) picks the scaling baseline: `'width'` fits
+slides to the container width, `'none'` uses the presentation's intrinsic slide size, and any other
+value behaves as `'width'`. `zoom: number = 1` multiplies that baseline and is clamped to
+`0.25`–`4`; a blank or invalid value restores `1`. Neither property is reflected. Changes re-render
+the mounted presentation; a zoom above `1` scrolls inside `[part="container"]`. The viewer has no
+built-in zoom controls, so the application renders its own and sets `zoom`/`fit`. A renderer
+without view support keeps its current scale, and a rejected view change is reported as a
+recoverable `pptx-slide-render-error` diagnostic.
+
+**Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
+`zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `name: string = ''`, `label?: string`,
+`page: number = 1` (reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
 `page` while ready navigates to that slide. Omitting `label` reads back `undefined` and falls back to
 `name`, then a localized default; an explicit empty string clears it. `name` is also the visible
 header text, while `label` only names the region (other viewers spell the same accessible-name
@@ -1211,8 +1228,10 @@ The peer instance is immediately wrapped in a validated `PptxViewerAdapter`; the
 only readonly slide metadata, complete-model search/navigation/highlight/thumbnail capabilities and
 normalized correlated events. Raw renderer DOM windowing and event payloads do not become component
 state.
-`PptxViewerAdapter`, `PptxViewerAdapterEvent`, `PptxTextSearchResult`, and
-`PptxSearchHighlightHandle`/`PptxThumbnailHandle` are exported from the granular PPTX loader module.
+`PptxViewerAdapter`, `PptxViewerAdapterEvent`, `PptxTextSearchResult`, `PptxFitMode`
+(`'contain' | 'none'`), and `PptxSearchHighlightHandle`/`PptxThumbnailHandle` are exported from the
+granular PPTX loader module. The adapter's optional `setFitMode()`/`setZoom()` resolve `false` when
+the renderer lacks view support.
 The shared diagnostic
 types are `LyraViewerDiagnostic`, `LyraViewerDiagnosticCode`, `LyraViewerDiagnosticSeverity`, and
 `LyraViewerDiagnosticEventDetail`.
@@ -3855,6 +3874,8 @@ These named interfaces and helper signatures are available to typed integrations
     }): PptxThumbnailHandle | null;
     clearSearchHighlights(): void;
     subscribe(listener: (event: PptxViewerAdapterEvent) => void): () => void;
+    setFitMode?(mode: PptxFitMode): Promise<boolean>;
+    setZoom?(percent: number): Promise<boolean>;
     destroy(): void;
   }`
   Import: `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js`.
@@ -3873,6 +3894,8 @@ These named interfaces and helper signatures are available to typed integrations
     }): PptxThumbnailHandle | null;
     clearSearchHighlights(): void;
     destroy(): void;
+    setZoom?(percent: number): Promise<void> | void;
+    setFitMode?(mode: PptxFitMode): Promise<void> | void;
   }`
   Import: `@aceshooting/lyra-ui/components/viewers/pptx-viewer/pptx-loader.js`.
   `PptxZipLimits {

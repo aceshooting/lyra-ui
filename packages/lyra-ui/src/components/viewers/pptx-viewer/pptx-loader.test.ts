@@ -261,6 +261,60 @@ describe('pptx loader', () => {
     }
   });
 
+  it('forwards optional view changes and resolves false when the renderer lacks them', async () => {
+    const calls: unknown[] = [];
+    const base = {
+      slideCount: 1,
+      currentSlideIndex: 0,
+      goToSlide() {},
+      searchText: () => [],
+      highlightSearchResult: async () => null,
+      renderThumbnailToContainer: () => null,
+      clearSearchHighlights() {},
+      destroy() {},
+    };
+    const capable = adaptPptxViewer(Object.assign(new EventTarget(), base, {
+      async setFitMode(mode: string) { calls.push(mode); },
+      async setZoom(percent: number) { calls.push(percent); },
+    }))!;
+    expect(await capable.setFitMode!('none')).to.equal(true);
+    expect(await capable.setZoom!(150)).to.equal(true);
+    expect(await capable.setZoom!(Number.NaN)).to.equal(false);
+    expect(await capable.setZoom!(0)).to.equal(false);
+    expect(calls).to.deep.equal(['none', 150]);
+    capable.destroy();
+    expect(await capable.setFitMode!('contain')).to.equal(false);
+    expect(calls).to.deep.equal(['none', 150]);
+
+    const plain = adaptPptxViewer(Object.assign(new EventTarget(), base))!;
+    expect(await plain.setFitMode!('none')).to.equal(false);
+    expect(await plain.setZoom!(200)).to.equal(false);
+  });
+
+  it('changes the real renderer view through the adapter', async function () {
+    this.timeout(60_000);
+    const module = await loadPptxRenderer();
+    const response = await fetch(new URL('./fixtures/table-stale-frame.pptx', import.meta.url));
+    const container = document.createElement('div');
+    document.body.append(container);
+    try {
+      const raw = await module!.PptxViewer.open(await response.arrayBuffer(), container, {
+        zipLimits: module!.RECOMMENDED_ZIP_LIMITS,
+        listOptions: { windowed: true },
+      });
+      const adapter = adaptPptxViewer(raw)!;
+      const view = raw as unknown as { fitMode: string; zoomPercent: number };
+      expect(view.fitMode).to.equal('contain');
+      expect(await adapter.setFitMode!('none')).to.equal(true);
+      expect(await adapter.setZoom!(150)).to.equal(true);
+      expect(view.fitMode).to.equal('none');
+      expect(view.zoomPercent).to.equal(150);
+      adapter.destroy();
+    } finally {
+      container.remove();
+    }
+  });
+
   it('caches successful loads', async () => {
     const fake = { PptxViewer: class {}, RECOMMENDED_ZIP_LIMITS: {} } as never;
     __setPptxRendererForTesting(fake);

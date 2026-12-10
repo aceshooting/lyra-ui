@@ -19,7 +19,14 @@ export interface PptxViewerApi extends EventTarget {
   ): PptxThumbnailHandle | null;
   clearSearchHighlights(): void;
   destroy(): void;
+  /** Optional: re-renders at `percent` of the fitted scale. */
+  setZoom?(percent: number): Promise<void> | void;
+  /** Optional: `'contain'` fits the container width; `'none'` uses the intrinsic slide size. */
+  setFitMode?(mode: PptxFitMode): Promise<void> | void;
 }
+
+/** Renderer scaling baseline: fit the container width, or the intrinsic slide size. */
+export type PptxFitMode = 'contain' | 'none';
 
 /** Correlated, model-level events emitted by the validated PPTX adapter. */
 export type PptxViewerAdapterEvent =
@@ -54,6 +61,11 @@ export interface PptxViewerAdapter {
   ): PptxThumbnailHandle | null;
   clearSearchHighlights(): void;
   subscribe(listener: (event: PptxViewerAdapterEvent) => void): () => void;
+  /** Applies a fit baseline. Resolves `false` when the renderer lacks the capability; rejects when
+   *  the renderer rejects. Optional for custom adapters. */
+  setFitMode?(mode: PptxFitMode): Promise<boolean>;
+  /** Applies a zoom percentage of the fitted scale, with the same contract as `setFitMode`. */
+  setZoom?(percent: number): Promise<boolean>;
   destroy(): void;
 }
 
@@ -233,6 +245,18 @@ export function adaptPptxViewer(value: unknown): PptxViewerAdapter | null {
       });
     },
     clearSearchHighlights: () => viewer.clearSearchHighlights(),
+    async setFitMode(mode: PptxFitMode): Promise<boolean> {
+      const apply = viewer.setFitMode;
+      if (destroyed || typeof apply !== 'function') return false;
+      await apply.call(viewer, mode === 'none' ? 'none' : 'contain');
+      return true;
+    },
+    async setZoom(percent: number): Promise<boolean> {
+      const apply = viewer.setZoom;
+      if (destroyed || typeof apply !== 'function' || !Number.isFinite(percent) || percent <= 0) return false;
+      await apply.call(viewer, percent);
+      return true;
+    },
     subscribe(listener: (event: PptxViewerAdapterEvent) => void) {
       if (destroyed) return () => {};
       listeners.add(listener);

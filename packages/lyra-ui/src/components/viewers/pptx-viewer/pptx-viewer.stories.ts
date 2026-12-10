@@ -56,3 +56,32 @@ export const RightToLeft: Story = {
 export const Narrow320: Story = {
   render: () => html`<div style="max-inline-size:320px"><lr-pptx-viewer style="display:block; min-height:24rem;" src=${fixtureUrl} name="Table fixture"></lr-pptx-viewer></div>`,
 };
+
+export const LocalFile: Story = {
+  name: 'Local file (data)',
+  render: () => html`<div><label>Choose a presentation
+    <input type="file" accept=".pptx" @change=${(event: Event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      const viewer = input.closest('div')!.querySelector('lr-pptx-viewer')!;
+      viewer.data = input.files?.[0] ?? null;
+    }}>
+  </label>
+  <lr-pptx-viewer style="display:block; min-height:24rem;"></lr-pptx-viewer></div>`,
+};
+
+export const ZoomAndFit: Story = {
+  name: 'Zoom and fit',
+  render: () => html`<div>
+    <label>Zoom
+      <input type="range" min="0.25" max="4" step="0.25" value="1" @input=${(event: Event) => {
+        const input = event.currentTarget as HTMLInputElement;
+        input.closest('div')!.querySelector('lr-pptx-viewer')!.zoom = Number(input.value);
+      }}>
+    </label>
+    <label><input type="checkbox" @change=${(event: Event) => {
+      const input = event.currentTarget as HTMLInputElement;
+      input.closest('div')!.querySelector('lr-pptx-viewer')!.fit = input.checked ? 'none' : 'width';
+    }}> Intrinsic slide size</label>
+    <lr-pptx-viewer style="display:block;" max-height="24rem" src=${fixtureUrl} name="Table fixture"></lr-pptx-viewer>
+  </div>`,
+};
