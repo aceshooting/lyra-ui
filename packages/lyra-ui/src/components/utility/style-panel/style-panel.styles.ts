@@ -6,9 +6,24 @@ export const styles = css`
   }
 
   [part='base'] {
+    --_lr-style-panel-gap: var(--lr-style-panel-gap, var(--lr-space-m));
     display: grid;
-    gap: var(--lr-style-panel-gap, var(--lr-space-m));
+    gap: var(--_lr-style-panel-gap);
     min-inline-size: 0;
+    /* The column count has no fallback on purpose: unset, the declaration is invalid at computed
+       time and the grid keeps its single implicit column. Set, each track is at least the column
+       minimum and at most one share of the requested count, so auto-fit drops columns as the
+       allocation narrows, down to one; min() keeps a lone track inside a very narrow host. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(
+      var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem)),
+      (100% - (var(--lr-style-panel-columns) - 1) * var(--_lr-style-panel-gap)) / var(--lr-style-panel-columns)
+    )), 1fr));
+  }
+
+  /* The accent row and the reset button span every column, so the swatches keep one row. */
+  [part='base'] > [part='accent'],
+  [part='base'] > [part='reset'] {
+    grid-column: 1 / -1;
   }
 
   [part='base'].launchers {
@@ -41,6 +56,18 @@ export const styles = css`
     gap: var(--lr-style-panel-gap, var(--lr-space-m));
     min-inline-size: 0;
     max-inline-size: 100%;
+  }
+
+  .design-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    min-inline-size: 0;
+  }
+
+  .design-actions[hidden] {
+    display: none;
   }
 
   [part='accent'] {

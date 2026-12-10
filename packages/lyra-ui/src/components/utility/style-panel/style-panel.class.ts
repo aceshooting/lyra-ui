@@ -10,6 +10,7 @@ import { BUILDER_CHILD_EVENTS, containShadowChildEvents } from '../../../interna
 import { getDisplayNames, getNumberFormat } from '../../../internal/intl-cache.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { monitorIcon, moonIcon, sunIcon } from '../../../internal/icons.js';
@@ -168,8 +169,14 @@ function isFailureAxis(value: unknown): value is LyraStylePanelFailureAxis {
  * In `layout="launcher"` the built-in buttons (accent, light/dark and the design dialog launcher) are `lr-icon-button`s, so the `--lr-icon-button-*` colour, border and radius tokens and
  * `--lr-icon-size` set on the host reach them. Their minimum size follows `--lr-icon-button-size-scope`, which the launcher group
  * sets to the touch-target minimum.
+ *
+ * The design dialog builds its controls when it first opens and keeps them from then on, so a
+ * launcher that is never opened renders only its buttons.
  * @slot language - Optional language control in launcher layout. Defaults to a locale picker.
  * @slot end - Application controls after the built-in launchers. Inert while the panel is disabled.
+ * @slot design-actions - Application actions at the end of the launcher's design dialog, after the
+ *   reset button, such as preset export and import. Hidden when empty, inert while the panel is
+ *   disabled, and not rendered in panel layout or when the launcher has no design dialog.
  * @customElement lr-style-panel
  * @event lr-change - The user changed the style through this panel. `detail: LyraStyleChangeDetail`
  *   (`{ style, changed }`), the same detail as the window `lr-style-change` that change caused.
@@ -208,6 +215,10 @@ function isFailureAxis(value: unknown): value is LyraStylePanelFailureAxis {
  * @csspart clear-accent - The button that removes the current accent.
  * @csspart reset - The reset `lr-button`.
  * @cssprop [--lr-style-panel-gap=var(--lr-space-m)] - Space between the controls.
+ * @cssprop [--lr-style-panel-columns=1] - Most columns the panel layout places its controls in; the
+ *   accent row and the reset button span them all. Unset, the panel keeps one column.
+ * @cssprop [--lr-style-panel-column-min-inline-size=var(--lr-size-12rem)] - Narrowest column: as the
+ *   panel narrows it drops columns, down to one, rather than shrink one below this.
  * @cssprop [--lr-style-panel-accent-max-inline-size=100vi] - Maximum inline size of the launcher's
  *   accent popover. Unset, the popover fits every gemstone on one row within the available space.
  * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent and light/dark icons (default `1em`).
@@ -329,6 +340,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   @state() private current: Readonly<LyraStyle> = getLyraStyle();
+  /** Whether the launcher's design dialog has opened, which builds its controls. */
+  @state() private designBuilt = false;
+  private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   private childRegistration?: Promise<boolean>;
 
   private readonly onStyleChange = (event: CustomEvent<LyraStyleChangeDetail>): void => {
@@ -813,8 +827,9 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
     const designAxes = axes.filter(axis => axis !== 'accent');
     const withDesign = designAxes.some(axis => axis !== 'mode');
     const reset = this.withoutReset ? nothing : this.renderReset();
-    const popup = (label: string, icon: TemplateResult, content: unknown, kind = '') => html`
-      <lr-popover class=${kind} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}>
+    const popup = (label: string, icon: TemplateResult, content: unknown, kind = '', onShow?: () => void) => html`
+      <lr-popover class=${kind} top-layer placement="bottom-end" popup-role="dialog" aria-label=${label} .disabled=${this.disabled}
+        @lr-show=${onShow}>
         <lr-icon-button slot="trigger" label=${label} title=${label} .disabled=${this.disabled}>${icon}</lr-icon-button>
         <div class="controls">${content}</div>
       </lr-popover>`;
@@ -832,9 +847,16 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
         this.renderAxis('accent'), 'accent-popover') : nothing}
       ${withDesign ? popup(this.localize('stylePanelLabel'),
         html`<lr-icon name="palette" aria-hidden="true"></lr-icon>`,
-        html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}`) : nothing}
+        html`${this.designBuilt ? html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}` : nothing}
+          <div class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}><slot
+            name="design-actions"></slot></div>`, '', this.onDesignShow) : nothing}
       <span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`;
   }
+
+  /** Builds the design dialog's controls as it opens; the popover repositions once they render. */
+  private readonly onDesignShow = (): void => {
+    this.designBuilt = true;
+  };
 
   private renderReset(): TemplateResult {
     return html`<lr-button part="reset" .disabled=${this.disabled} @click=${this.onReset}>${this.localize('stylePanelReset')}</lr-button>`;

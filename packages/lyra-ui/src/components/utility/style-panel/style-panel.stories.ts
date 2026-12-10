@@ -34,6 +34,21 @@ export const SelectedAxes: StoryObj = {
   render: () => html`<lr-style-panel axes="mode accent" without-reset style="max-inline-size: 24rem;"></lr-style-panel>`,
 };
 
+export const Columns: StoryObj = {
+  name: 'Two columns that collapse when narrow',
+  parameters: {
+    docs: {
+      description: {
+        story: '`--lr-style-panel-columns: 2` lays the controls out in two columns; the accent row and reset span both. Below twice `--lr-style-panel-column-min-inline-size` (default `12rem`) plus the gap, the panel returns to one column. The second panel sits in a 20rem allocation.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-style-panel style="--lr-style-panel-columns: 2; max-inline-size: 40rem;"></lr-style-panel>
+    <lr-style-panel style="--lr-style-panel-columns: 2; max-inline-size: 20rem; margin-block-start: 2rem;"></lr-style-panel>
+  `,
+};
+
 export const Topbar: StoryObj = {
   render: () => html`<lr-style-panel layout="launcher"></lr-style-panel>`,
 };
@@ -80,6 +95,23 @@ export const ExtendedAxes: StoryObj = {
 export const ExtendedLauncher: StoryObj = {
   render: () => html`
     <lr-style-panel layout="launcher" axes="mode accent custom-accent typography chart-palette"></lr-style-panel>
+  `,
+};
+
+export const DesignActions: StoryObj = {
+  name: 'Application actions in the design dialog',
+  parameters: {
+    docs: {
+      description: {
+        story: '`slot="design-actions"` adds application actions at the end of the design dialog, after the reset button. The dialog builds its controls when it first opens.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-style-panel layout="launcher" axes="mode accent look surface density">
+      <lr-button slot="design-actions" size="small">Export preset</lr-button>
+      <lr-button slot="design-actions" size="small">Import preset</lr-button>
+    </lr-style-panel>
   `,
 };
 

@@ -168,6 +168,10 @@ describe('<lr-style-panel>', () => {
     await settled(panel);
     const popups = root.querySelectorAll('lr-popover');
     expect(popups.length).to.equal(2);
+    // The design dialog builds its controls when it first opens.
+    popups[1]!.open = true;
+    await waitUntil(() => popups[1]!.open);
+    await settled(panel);
     // With another design axis the dialog keeps the full mode selector, which offers System.
     expect([...popups[1]!.querySelectorAll('[part]')].map(node => node.getAttribute('part')))
       .to.deep.equal(['mode', 'look', 'reset']);
@@ -941,6 +945,10 @@ describe('<lr-style-panel> rendered focus and disabled retries', () => {
     const panel = await fixture<LyraStylePanel>(html`
       <lr-style-panel layout="launcher" axes="look"></lr-style-panel>
     `);
+    await settled(panel);
+    const dialog = panel.shadowRoot!.querySelector<HTMLElement & { open: boolean }>('lr-popover')!;
+    dialog.open = true;
+    await waitUntil(() => dialog.open);
     await settled(panel);
     const look = part<LyraSelect>(panel, 'look');
     expect(look.topLayer).to.equal(true);
