@@ -80,7 +80,9 @@ const FIXTURE_OPTIONAL_PEERS = Object.freeze({
   'd3-selection': '^3.0.0',
   'd3-zoom': '^3.0.0',
   dompurify: '^3.4.12',
+  fflate: '^0.8.4',
   marked: '^18.0.6',
+  saxes: '^6.0.0',
   shiki: '^4.3.1',
 });
 
