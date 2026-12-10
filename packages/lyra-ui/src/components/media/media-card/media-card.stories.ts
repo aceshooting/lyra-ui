@@ -23,9 +23,9 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const SAMPLE_IMAGE = '/fixtures/story-image.svg';
+const SAMPLE_IMAGE = 'fixtures/story-image.svg';
 const IMAGE_KIND: LyraMediaCardKind = 'image';
-const SAMPLE_VIDEO = '/fixtures/sample-video.mp4';
+const SAMPLE_VIDEO = 'fixtures/sample-video.mp4';
 const LONG_LTR_FILENAME = 'quarterly-rooftop-installation-verification-and-compliance-summary-final-revision.pdf';
 const LONG_RTL_FILENAME = 'ملخص-التحقق-والامتثال-لتركيب-الألواح-الشمسية-النهائي-للمراجعة.pdf';
 
@@ -334,8 +334,8 @@ export const Disabled: Story = {
   },
   render: () => html`
     <div style="display:flex;gap:var(--lr-space-m);flex-wrap:wrap;align-items:flex-start;">
-      <lr-media-card kind="file" src="/fixtures/sample.pdf" filename="report.pdf"></lr-media-card>
-      <lr-media-card kind="file" src="/fixtures/sample.pdf" filename="report.pdf" disabled></lr-media-card>
+      <lr-media-card kind="file" src="fixtures/sample.pdf" filename="report.pdf"></lr-media-card>
+      <lr-media-card kind="file" src="fixtures/sample.pdf" filename="report.pdf" disabled></lr-media-card>
       <lr-media-card src=${SAMPLE_IMAGE} .kind=${IMAGE_KIND} alt="Rooftop array" disabled></lr-media-card>
     </div>
   `,

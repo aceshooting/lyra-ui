@@ -33,8 +33,8 @@ const SEARCH_CUES = Array.from({ length: 72 }, (_v, index): LyraAvCue => ({
   text: index === 58 ? 'Needle: search result beyond the initial transcript viewport.' : `Transcript cue ${index + 1}.`,
   speaker: index % 2 === 0 ? 'Host' : 'Guest',
 }));
-const AUDIO_SRC = '/fixtures/sample-video.mp4';
-const VIDEO_SRC = '/fixtures/sample-video.mp4';
+const AUDIO_SRC = 'fixtures/sample-video.mp4';
+const VIDEO_SRC = 'fixtures/sample-video.mp4';
 
 export const AudioWithTranscript: Story = {
   render: () => html`<lr-av-player

@@ -18,7 +18,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const SAMPLE_PDF_URL = '/fixtures/sample.pdf';
+const SAMPLE_PDF_URL = 'fixtures/sample.pdf';
 const SAMPLE_PPTX_URL = new URL('../pptx-viewer/fixtures/table-stale-frame.pptx', import.meta.url).href;
 const HIGHLIGHTS: LyraHighlight[] = [{ id: 'cite-1', anchor: { kind: 'page', page: 1 }, tone: 'accent' }];
 

@@ -13,7 +13,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const SAMPLE_PDF_URL = '/fixtures/sample.pdf';
+const SAMPLE_PDF_URL = 'fixtures/sample.pdf';
 
 export const Default: Story = { render: () => html`<lr-pdf-viewer src=${SAMPLE_PDF_URL} name="sample.pdf"></lr-pdf-viewer>` };
 export const NoSrc: Story = { render: () => html`<lr-pdf-viewer></lr-pdf-viewer>` };

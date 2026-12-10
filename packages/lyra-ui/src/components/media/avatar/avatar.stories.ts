@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
 import '../../lr-avatar.js';
 
-const IMAGE_SRC = '/fixtures/story-image.svg';
+const IMAGE_SRC = 'fixtures/story-image.svg';
 
 const meta: Meta = {
   title: 'Components/Avatar',

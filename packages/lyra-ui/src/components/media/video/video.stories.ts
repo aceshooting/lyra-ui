@@ -2,7 +2,7 @@ import { html } from 'lit';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import '../../lr-video.js';
 
-const VIDEO_SRC = '/fixtures/sample-video.mp4';
+const VIDEO_SRC = 'fixtures/sample-video.mp4';
 const POSTER =
   'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 960 540%22%3E%3Crect width=%22960%22 height=%22540%22 fill=%22%231a2438%22/%3E%3Ccircle cx=%22480%22 cy=%22270%22 r=%22110%22 fill=%22%235b8def%22/%3E%3Cpath d=%22M450 205v130l105-65z%22 fill=%22white%22/%3E%3C/svg%3E';
 const NARROW_CAPTION_TRACK =

@@ -141,7 +141,7 @@ const AV_PAYLOAD: LyraDocumentRendererPayload = {
   file: {
     name: "Searchable episode.mp4",
     mimeType: "video/mp4",
-    src: "/fixtures/sample-video.mp4",
+    src: "fixtures/sample-video.mp4",
   },
   cues: [
     {
@@ -258,7 +258,7 @@ export const Narrow320: Story = {
   `,
 };
 
-const SAMPLE_PDF_URL = "/fixtures/sample.pdf";
+const SAMPLE_PDF_URL = "fixtures/sample.pdf";
 
 export const PdfWithWorker: Story = {
   loaders: [async () => ({

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import type { LyraVideoPlaylistItem } from '../../lr-video-playlist.js';
 import '../../lr-video-playlist.js';
 
-const VIDEO_SRC = '/fixtures/sample-video.mp4';
+const VIDEO_SRC = 'fixtures/sample-video.mp4';
 const POSTER_BLUE =
   'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 960 540%22%3E%3Crect width=%22960%22 height=%22540%22 fill=%22%231a2438%22/%3E%3Ccircle cx=%22480%22 cy=%22270%22 r=%22110%22 fill=%22%235b8def%22/%3E%3C/svg%3E';
 const POSTER_GREEN =

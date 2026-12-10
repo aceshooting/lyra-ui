@@ -13,7 +13,7 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const SRC = '/fixtures/story-image.svg';
+const SRC = 'fixtures/story-image.svg';
 const longLtrFitLabel = 'FitImageWithinTheAvailableViewingArea'.repeat(8);
 const longRtlFitLabel = 'احتواءالصورةضمنمساحةالعرض'.repeat(12);
 const longLtrFitStrings = {
