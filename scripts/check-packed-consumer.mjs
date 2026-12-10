@@ -204,9 +204,12 @@ const coreRawBudget = {
   // graph to 6,630,000 raw bytes; the next 64-byte boundary is 6,630,016.
   // Synchronizing the split-panel DOM after restoring a saved width adds 49 raw bytes to the
   // entry of the same 18-file graph. The 6,630,049-byte measurement rounds up to 6,630,080.
-  reviewedCoreMeasurementBytes: 6_630_049,
+  // The 36.1.0 release (built-in .xlsx reader, code-editor syntax highlighting, pptx-viewer data
+  // input and native boolean SSR bindings) grows the graph to 20 files and 6,649,361 raw bytes;
+  // the next 64-byte boundary is 6,649,408.
+  reviewedCoreMeasurementBytes: 6_649_361,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 31,
+  selectedRegressionHeadroomBytes: 47,
 };
 
 /**
@@ -735,7 +738,7 @@ async function writeFixture(
   flagsTarball,
   withOptionalPeers,
   // Keep the measured v6 graph on the exact engine resolved by the workspace.
-  maplibreVersion = '6.21.0',
+  maplibreVersion = '6.22.0',
   performanceBaselineTarball,
   translationsTarball,
   mapTarball,
