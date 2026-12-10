@@ -351,4 +351,85 @@ describe('lr-pptx-viewer zoom and fit', () => {
     expect(renderErrors).to.equal(0);
     expect(el.pageViewerSnapshot.status).to.equal('ready');
   });
+
+  it('announces a search reset when replacing the source clears an active search', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    install(el);
+    const loaded = oneEvent(el, 'lr-load');
+    el.data = zip();
+    await loaded;
+    expect(await el.search('x')).to.equal(0);
+    const reset = oneEvent(el, 'lr-search-change');
+    el.data = zip(0x62);
+    const event = await reset;
+    expect(event.detail.query).to.equal('');
+    expect(event.detail.activeIndex).to.equal(-1);
+  });
+
+  it('applies a view requested before the renderer mounted through the open options only', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const calls = install(el, { gate });
+    el.data = zip();
+    await el.updateComplete;
+    el.zoom = 2;
+    await el.updateComplete;
+    const loaded = oneEvent(el, 'lr-load');
+    release();
+    await loaded;
+    await el.updateComplete;
+    expect(calls.zoom).to.deep.equal([]);
+    expect(calls.fit).to.deep.equal([]);
+  });
+
+  it('stops applying a view to a renderer that was replaced while its fit change was pending', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    const calls: ViewCalls = { opened: [], options: [], zoom: [], fit: [], destroyed: 0 };
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let opens = 0;
+    el.loadRenderer = async () => ({
+      PptxViewer: {
+        open: async (input: ArrayBuffer) => {
+          calls.opened.push(markerOf(input));
+          const viewer = fakeViewer(calls) as PptxViewerApi & { setFitMode: (mode: string) => Promise<void> };
+          if (opens++ === 0) {
+            viewer.setFitMode = async (mode: string) => { calls.fit.push(mode); await gate; };
+          }
+          return viewer;
+        },
+      },
+      RECOMMENDED_ZIP_LIMITS: {} as never,
+    } as PptxRendererModule);
+    const loaded = oneEvent(el, 'lr-load');
+    el.data = zip();
+    await loaded;
+    el.fit = 'none';
+    el.zoom = 2;
+    await waitUntil(() => calls.fit.length === 1, 'fit was not requested');
+    const reloaded = oneEvent(el, 'lr-load');
+    el.data = zip(0x62);
+    await reloaded;
+    release();
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(calls.opened).to.deep.equal([0x61, 0x62]);
+    expect(calls.zoom).to.not.include(200);
+  });
+
+  it('does not let the previous renderer answer a view change made in the same task as a source change', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    const calls = install(el);
+    const loaded = oneEvent(el, 'lr-load');
+    el.data = zip();
+    await loaded;
+    const reloaded = oneEvent(el, 'lr-load');
+    el.data = zip(0x62);
+    el.zoom = 2;
+    await reloaded;
+    await new Promise(resolve => setTimeout(resolve, 30));
+    expect(calls.opened).to.deep.equal([0x61, 0x62]);
+    expect(calls.zoom).to.deep.equal([]);
+    expect(calls.options[1]!['zoomPercent']).to.equal(200);
+  });
 });
