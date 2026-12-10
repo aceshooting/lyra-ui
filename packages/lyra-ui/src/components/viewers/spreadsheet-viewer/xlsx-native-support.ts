@@ -1,5 +1,6 @@
 import { createOptionalPeerLoader, hasPeerMethods } from '../../../internal/optional-peer-capabilities.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
+export { isZipWorkbook } from './xlsx-signature.js';
 import type { XlsxNativeLimits, XlsxNativeSheet, XlsxSaxApi, XlsxUnzipApi } from './xlsx-native-reader.js';
 
 /** The built-in `.xlsx` reader, ready to parse once both of its optional peers resolved. */
@@ -40,12 +41,6 @@ export async function loadNativeXlsxReaderCached(): Promise<NativeXlsxReader | n
   return {
     read: (source, limits, checkpoint) => readXlsxWorkbook(new Uint8Array(source), deps, limits, checkpoint),
   };
-}
-
-/** Whether `bytes` opens with a ZIP local-file or end-of-directory signature. */
-export function isZipWorkbook(bytes: Uint8Array): boolean {
-  return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b
-    && ((bytes[2] === 3 && bytes[3] === 4) || (bytes[2] === 5 && bytes[3] === 6));
 }
 
 /**

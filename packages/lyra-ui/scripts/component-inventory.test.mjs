@@ -8379,7 +8379,7 @@ test('pinned-manifest drift validation compares normalized public data, not raw 
 test('inventory generator facade preserves responsibility module identities', async () => {
   const facade = await import('./generate-component-inventory.mjs');
   const responsibilities = [
-    ['source-analysis', ['runtimeModuleSpecifiers', 'optionalPeersForComponent', 'rootRegistrationMetadata', 'rootRegistrationPredecessorTag', 'retainedComponentQualityMetadata', 'sourceForwardsRemoteIconCapability']],
+    ['source-analysis', ['runtimeModuleSpecifiers', 'optionalPeersForComponent', 'optionalPeerAlternativesForComponent', 'rootRegistrationMetadata', 'rootRegistrationPredecessorTag', 'retainedComponentQualityMetadata', 'sourceForwardsRemoteIconCapability']],
     ['upstream-definitions', ['reviewedWebAwesomeChart', 'reviewedWebAwesomeSparkline', 'reviewedWebAwesomeCombobox', 'reviewedWebAwesomeFileInput', 'reviewedWebAwesomeDateInput', 'reviewedWebAwesomeDatePicker', 'reviewedWebAwesomeDataGrid', 'reviewedWebAwesomeVideo', 'reviewedWebAwesomeVideoPlaylist']],
     ['accessibility', ['accessibilityProfileCatalog', 'assertAccessibilityProfilesReferenced', 'reviewedAccessibilityMetadata']],
     ['migration-mappings', ['reviewedMigrationDecision', 'reviewedMethodEdgeParity', 'migrationParityMetadata']],

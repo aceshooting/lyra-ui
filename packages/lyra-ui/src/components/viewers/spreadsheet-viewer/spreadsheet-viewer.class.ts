@@ -33,7 +33,7 @@ import {
 import { parseCellRange } from '../../../internal/cell-range.js';
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
-import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-loader.js';
+import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-support.js';
 import { styles } from './spreadsheet-viewer.styles.js';
 import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';

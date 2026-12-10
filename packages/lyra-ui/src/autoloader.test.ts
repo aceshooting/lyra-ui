@@ -1110,7 +1110,7 @@ describe('autoloader', () => {
       calls += 1;
       return constructorForTag();
     });
-    const loads = async (optionalPeers?: readonly string[]): Promise<boolean> => {
+    const loads = async (optionalPeers?: readonly string[] | ReadonlySet<string>): Promise<boolean> => {
       const host = await fixture<HTMLElement>(html`<section></section>`);
       const shadow = host.attachShadow({ mode: 'open' });
       const registry = createScopedRegistry();

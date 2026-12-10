@@ -1,5 +1,5 @@
 import { assertTableDimensions, LyraResourceLimitError } from '../../../internal/resource-loader.js';
-import { isZipWorkbook } from './xlsx-native-loader.js';
+import { isZipWorkbook } from './xlsx-signature.js';
 
 /** The ZIP entry facts the `fflate` filter callback reports before it inflates an entry. */
 export interface XlsxZipEntryInfo {

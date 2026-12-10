@@ -4,7 +4,7 @@ import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
 import '../../lr-spreadsheet-viewer.js';
 import { LyraResourceLimitError } from '../../../internal/resource-loader.js';
 import { arrayBufferOf, buildWorkbook, inlineRow } from './fixtures/native-xlsx-fixture.js';
-import { loadNativeXlsxReaderCached } from './xlsx-native-loader.js';
+import { loadNativeXlsxReaderCached } from './xlsx-native-support.js';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
 
 const NO_READER_WARNING = '<lr-spreadsheet-viewer> could not read a workbook: its optional xlsx peer did not load, and the built-in .xlsx reader needs both the fflate and saxes peers and reads only .xlsx.';

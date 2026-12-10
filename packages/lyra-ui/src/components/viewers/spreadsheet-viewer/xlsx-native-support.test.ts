@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { captureDevWarnings } from '../../../../test/expected-dev-warnings.js';
-import { clearNativeXlsxReaderCache, isZipWorkbook, loadNativeXlsxReaderCached, overrideNativeXlsxPeers, warnNoSpreadsheetReader } from './xlsx-native-loader.js';
+import { clearNativeXlsxReaderCache, isZipWorkbook, loadNativeXlsxReaderCached, overrideNativeXlsxPeers, warnNoSpreadsheetReader } from './xlsx-native-support.js';
 import { arrayBufferOf, buildWorkbook, inlineRow } from './fixtures/native-xlsx-fixture.js';
 
 afterEach(() => {
