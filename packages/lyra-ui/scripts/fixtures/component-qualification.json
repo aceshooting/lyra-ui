@@ -2255,6 +2255,12 @@
               "state": "open"
             },
             {
+              "file": "src/components/layout/app-rail/app-rail-without-close-button.test.ts",
+              "test": "passes axe while open without the close control",
+              "target": "rail",
+              "state": "open"
+            },
+            {
               "file": "src/components/layout/app-rail/app-rail.test.ts",
               "test": "is accessible with the mobile overlay open",
               "target": "el",
@@ -2537,6 +2543,7 @@
           "src/components/layout/app-rail/app-rail-sidebar.test.ts",
           "src/components/layout/app-rail/app-rail-toggle-placement.test.ts",
           "src/components/layout/app-rail/app-rail-width-state.test.ts",
+          "src/components/layout/app-rail/app-rail-without-close-button.test.ts",
           "src/components/layout/app-rail/app-rail.test.ts",
           "src/components/layout/app-rail/positioning-strategy.test.ts"
         ],
@@ -3015,6 +3022,7 @@
           "src/components/layout/app-rail/app-rail-sidebar.test.ts",
           "src/components/layout/app-rail/app-rail-toggle-placement.test.ts",
           "src/components/layout/app-rail/app-rail-width-state.test.ts",
+          "src/components/layout/app-rail/app-rail-without-close-button.test.ts",
           "src/components/layout/app-rail/app-rail.test.ts",
           "src/components/layout/app-rail/positioning-strategy.test.ts"
         ],
@@ -18754,6 +18762,12 @@
             },
             {
               "file": "src/components/data/description-list/description-list.test.ts",
+              "test": "gives a hinted value a native title and an accessible description, and leaves others alone",
+              "target": "list",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/description-list/description-list.test.ts",
               "test": "renders a decorative leading icon or swatch before a generated label",
               "target": "list",
               "state": "populated"
@@ -29987,6 +30001,7 @@
           "src/components/data/heatmap/heatmap-domain-boundaries.test.ts",
           "src/components/data/heatmap/heatmap-export-boundaries.test.ts",
           "src/components/data/heatmap/heatmap-focus-fallback.test.ts",
+          "src/components/data/heatmap/heatmap-grid-justify.test.ts",
           "src/components/data/heatmap/heatmap-grid-navigation.property.test.ts",
           "src/components/data/heatmap/heatmap-grid-navigation.test.ts",
           "src/components/data/heatmap/heatmap-gutter-boundaries.test.ts",
@@ -54851,6 +54866,12 @@
               "state": "populated"
             },
             {
+              "file": "src/components/layout/segmented/segmented-label-break.test.ts",
+              "test": "passes axe with word",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/layout/segmented/segmented.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -55009,6 +55030,7 @@
           "src/components/layout/segmented/segmented-icon-placement-full-width.test.ts",
           "src/components/layout/segmented/segmented-item-names.test.ts",
           "src/components/layout/segmented/segmented-items-replacement.test.ts",
+          "src/components/layout/segmented/segmented-label-break.test.ts",
           "src/components/layout/segmented/segmented-layout.test.ts",
           "src/components/layout/segmented/segmented-select-request.test.ts",
           "src/components/layout/segmented/segmented-w13-min-size.test.ts",
@@ -59499,6 +59521,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/utility/style-panel/style-panel-columns.test.ts",
+              "test": "keeps its width in a shrink-to-fit allocation",
+              "target": "panel",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/utility/style-panel/style-panel-design-actions.test.ts",
+              "test": "shows application actions at the end of the design dialog only",
+              "target": "panel",
+              "state": "populated"
+            },
+            {
               "file": "src/components/utility/style-panel/style-panel.test.ts",
               "test": "labels opt-in controls through the catalog and honors caller overrides",
               "target": "panel",
@@ -59640,6 +59674,8 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/utility/style-panel/style-panel-columns.test.ts",
+          "src/components/utility/style-panel/style-panel-design-actions.test.ts",
           "src/components/utility/style-panel/style-panel-failed-pick.test.ts",
           "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
           "src/components/utility/style-panel/style-panel-lazy-launcher.test.ts",

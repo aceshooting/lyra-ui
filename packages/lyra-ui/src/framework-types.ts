@@ -886,6 +886,7 @@ export interface LyraComponentTypeMap {
       | 'topLayer'
       | 'trigger'
       | 'triggerCollapses'
+      | 'withoutCloseButton'
       | 'withoutToggle',
       {}
     >;
@@ -972,6 +973,7 @@ export interface LyraComponentTypeMap {
       'storage-key'?: LyraAppRail['storageKey'];
       'top-layer'?: LyraAppRail['topLayer'];
       'trigger-collapses'?: LyraAppRail['triggerCollapses'];
+      'without-close-button'?: LyraAppRail['withoutCloseButton'];
       'without-toggle'?: LyraAppRail['withoutToggle'];
     };
   };
@@ -5111,7 +5113,10 @@ export interface LyraComponentTypeMap {
       | '--lr-description-list-label-font-weight'
       | '--lr-description-list-lead-gap'
       | '--lr-description-list-row-gap'
-      | '--lr-description-list-swatch-size';
+      | '--lr-description-list-swatch-size'
+      | '--lr-description-list-value-color'
+      | '--lr-description-list-value-font-family'
+      | '--lr-description-list-value-font-weight';
     attributeAliases: {
       'icon-library'?: LyraDescriptionList['iconLibrary'];
     };
@@ -7657,6 +7662,7 @@ export interface LyraComponentTypeMap {
       | '--lr-heatmap-axis-pressed-color'
       | '--lr-heatmap-color-steps-gradient'
       | '--lr-heatmap-focus-ring-color'
+      | '--lr-heatmap-grid-justify'
       | '--lr-heatmap-grid-max-block-size'
       | '--lr-heatmap-hover-ring-color'
       | '--lr-heatmap-label-font'
@@ -14024,6 +14030,7 @@ export interface LyraComponentTypeMap {
       | 'iconPlacement'
       | 'items'
       | 'label'
+      | 'labelBreak'
       | 'labelDisplay'
       | 'labelPlacement'
       | 'layout'
@@ -14074,6 +14081,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'full-width'?: LyraSegmented['fullWidth'];
       'icon-placement'?: LyraSegmented['iconPlacement'];
+      'label-break'?: LyraSegmented['labelBreak'];
       'label-display'?: LyraSegmented['labelDisplay'];
       'label-placement'?: LyraSegmented['labelPlacement'];
     };
@@ -15221,6 +15229,8 @@ export interface LyraComponentTypeMap {
       | 'lr-style-error-clear';
     cssNames:       | '--lr-icon-size'
       | '--lr-style-panel-accent-max-inline-size'
+      | '--lr-style-panel-column-min-inline-size'
+      | '--lr-style-panel-columns'
       | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];

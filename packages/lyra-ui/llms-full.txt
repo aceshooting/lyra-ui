@@ -22549,7 +22549,10 @@ shorthand, default `none`; drawn on the legend edge facing the grid: its block s
 default bottom placement, its block end under `legendPlacement = 'top'`) and
 `--lr-heatmap-legend-swatch-size` (default `var(--lr-size-0-6rem)`, stop swatches and annotation
 rings), `--lr-heatmap-legend-swatch-radius` (default `var(--lr-radius-xs)`, a `legendStops` swatch's
-corners), `--lr-heatmap-legend-justify` (default `normal`, the row's `justify-content`) and
+corners), `--lr-heatmap-legend-justify` (default `normal`, the row's `justify-content`),
+`--lr-heatmap-grid-justify` (`start` default, `center` or `end`: where the whole surface sits
+inside the host once `fit-to-width` is capped by `max-cell-size`, logical so it follows the writing
+direction; the legend stays within the surface's width) and
 `--lr-heatmap-legend-offset` (default `var(--lr-space-xs)`, the distance between the grid and the
 legend on whichever edge `legend-placement` puts it); the continuous ramp reads `--lr-heatmap-legend-ramp-inline-size` (default
 `var(--lr-size-6rem)`), `--lr-heatmap-legend-ramp-block-size` (default `var(--lr-size-0-5rem)`)
@@ -25008,7 +25011,7 @@ library-wide brand tokens.
 
 A semantic `dl` for label/value facts in a detail panel. Use property-only
 `items: readonly LyraDescriptionListItem[] = []` with
-`LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string }`. Number
+`LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string; readonly hint?: string }`. Number
 values use the effective locale, align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
 Items are read from own data fields when assigned (reassign a new array to change them; an item
@@ -25018,6 +25021,10 @@ color; an invalid one, or one that could load a resource such as `url()` or `ima
 ignored) adds a decorative `aria-hidden` lead before the label, which
 follows the writing direction; `swatch` wins when both are set. In slotted markup, put your own
 `<lr-icon aria-hidden="true">` or colored element inside the `dt`.
+An item `hint` is supplementary text for the value, for example the exact figure behind a rounded
+one. It becomes the value's native `title` and its accessible description (a hidden element the
+`dd` references with `aria-describedby`), so it is not hover-only. It is caller data and is not
+localized; a blank or non-string hint is ignored, and an item without one renders unchanged.
 
 `columns: LyraDescriptionListColumns = 'auto'` (reflected) switches from two columns to
 stacked pairs below a 20rem inline allocation. Set `columns="1"` to stack pairs at any width
@@ -25032,7 +25039,9 @@ end and use tabular figures.
 
 **Themeable custom properties:** `--lr-description-list-label-color` (default
 `var(--lr-color-text-quiet)`), `--lr-description-list-label-font-weight` (default
-`var(--lr-font-weight-medium)`), `--lr-description-list-font-size` (default
+`var(--lr-font-weight-medium)`), `--lr-description-list-value-color`, `--lr-description-list-value-font-weight` and
+`--lr-description-list-value-font-family` (each default `inherit`, for generated and slotted
+descriptions), `--lr-description-list-font-size` (default
 `var(--lr-font-size-sm)`), `--lr-description-list-lead-gap` (default `var(--lr-space-xs)`),
 `--lr-description-list-swatch-size` (default `0.75em`), `--lr-description-list-column-gap` (default
 `var(--lr-space-m)`) and `--lr-description-list-row-gap` (defaults to the density tier's spacing).
@@ -29504,9 +29513,16 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   past `--lr-segmented-track-height`. Arrow keys follow reading order in every layout:
   ArrowRight/ArrowLeft step along a row and continue onto the next or previous row, mirrored under
   RTL.
+- `labelBreak: 'anywhere' | 'word' = 'anywhere'` (attribute `label-break`, reflected; type
+  `LyraSegmentedLabelBreak`; an unsupported value normalizes to `anywhere`) — how a label breaks in
+  `layout="wrap"` and `layout="grid"`. `anywhere` may split inside a word when a segment is narrow.
+  `word` wraps only between words: each segment is at least as wide as its longest word and grid
+  tracks grow to that width, so the control overflows its host only when a single word is wider
+  than the host. `scroll` never wraps, so it ignores this.
 
 ```html
 <lr-segmented layout="grid" style="--lr-segmented-columns: 4" label="Category"></lr-segmented>
+<lr-segmented layout="wrap" label-break="word" label="Billing period"></lr-segmented>
 ```
 
 **Events:**
@@ -30213,7 +30229,7 @@ persist its committed `widthPx` yourself. Listen for the preceding cancelable
 `preferredMode` separately lets a host manually prefer `'full'`/`'icon-only'` for the non-mobile
 breakpoint axis (e.g. a user's own collapse toggle) while `mobile-breakpoint` continues to be tracked
 automatically regardless — it's only consulted while `forceMode` is `'auto'` or unset; an explicit
-`forceMode` value takes full priority. A `preferredMode` restored from `localStorage` on mount is
+`forceMode` value takes priority on that same axis. A `preferredMode` restored from `localStorage` on mount is
 observable the same way a live change is: it fires `lr-mode-change` too (see **Events** below),
 letting a consumer that syncs app chrome to the rail's mode pick up the restored value on load.
 
@@ -30233,11 +30249,13 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   one of the three real modes (`'full'|'icon-only'|'mobile'`), never `'auto'`; assigning it now
   throws (`el.mode = 'icon-only'` -> TypeError).
 - `forceMode?: 'full' | 'icon-only' | 'auto'` (attribute `force-mode`, not reflected) — replaces `mode`'s
-  former write side as of 9.0.0. Assigning `'full'`/`'icon-only'` pins that mode and stops the
-  element responding to breakpoint changes; assigning `'auto'` (or leaving it unset) releases the
-  pin and resumes automatic viewport tracking. `'mobile'` can never be force-pinned here — the
-  mobile breakpoint is always tracked automatically regardless, mirroring `preferredMode`'s scope
-  below; widen `mobile-breakpoint` for a guaranteed-mobile state instead. Settable via the
+  former write side as of 9.0.0. Assigning `'full'`/`'icon-only'` pins the non-mobile axis, so the
+  element stops responding to `icon-only-breakpoint`; assigning `'auto'` (or leaving it unset)
+  releases the pin and resumes automatic viewport tracking. `'mobile'` can never be force-pinned
+  here, and the pin never suppresses it: while `mobile-breakpoint` matches, `mode` reports
+  `'mobile'`, and leaving that breakpoint restores the pinned mode. This mirrors `preferredMode`'s
+  scope below. Widen `mobile-breakpoint` for a guaranteed-mobile state, or set
+  `mobile-breakpoint="0px"` for a rail that never goes mobile. Settable via the
   `force-mode` attribute too (`force-mode="icon-only"`, `force-mode="auto"`).
 - `iconOnlyBreakpoint: string = '960px'` (attribute `icon-only-breakpoint`) — any valid CSS length,
   used directly in a `(max-width: ...)` media query; below it the rail switches from `'full'` to
@@ -30305,6 +30323,29 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   been reparented inside the trapped `[part="panel"]` (see the CSS parts entry below) as the
   panel's only in-panel dismiss control, and hiding it there too would leave the open panel with no
   in-panel way to close it at all besides Escape/backdrop.
+- `withoutCloseButton: boolean = false` (reflected, attribute `without-close-button`, the same
+  spelling as `lr-dialog`) — hides that built-in close control inside the open mobile overlay, for
+  an application that renders its own close control in the panel. Only the open-state control is
+  hidden: the closed-state toggle still renders (unless `without-toggle` is also set), and Escape,
+  a backdrop click and focus return to the opener keep working. The application's own control must
+  dismiss the overlay, e.g. with `rail.open = false`; without one, Escape and the backdrop are the
+  only dismiss paths. No effect outside `'mobile'` mode. Slotted content styles itself for the
+  overlay from the reflected `mode` and `open` attributes:
+
+  ```html
+  <style>
+    .own-close { display: none; }
+    lr-app-rail[mode='mobile'][open] .own-close { display: inline-flex; }
+  </style>
+  <lr-app-rail without-close-button>
+    <span slot="header">Acme <button class="own-close" type="button">Done</button></span>
+    …
+  </lr-app-rail>
+  ```
+
+  ```js
+  rail.querySelector('.own-close').addEventListener('click', () => { rail.open = false; });
+  ```
 - `trigger: HTMLElement | null = null` (attribute: false) — direct reference to an external element
   that opens this rail's mobile overlay (e.g. an application-chrome hamburger button used together
   with `withoutToggle`). When set (or resolved through `for`), closing the overlay by any path —
@@ -30464,7 +30505,8 @@ like `<lr-dialog>`'s in-panel close button, then moved back to its resting posit
 immediately ahead of `[part="panel"]`, once closed; the same button element is reused throughout,
 never destroyed/recreated, so a reference captured before opening remains valid after closing, and
 it renders as its own reserved row ahead of the `header` slot rather than an absolute overlay on
-top of it, so a wide/slotted header is never obscured), `toggle-icon` (the decorative wrapper around
+top of it, so a wide/slotted header is never obscured; `withoutCloseButton` hides it in that open,
+in-panel position), `toggle-icon` (the decorative wrapper around
 the toggle's glyph), `backdrop`, `panel` (`base`/`panel` are mutually exclusive on the same
 underlying element — see above), `resizer` (the `resizable` opt-in's drag handle, only rendered while
 `resizable` and `mode` is `'full'`; its hit target lies wholly outside the rail's inline-end edge,
@@ -30604,7 +30646,7 @@ An auto-hide sidebar that peeks open over the content and docks only when pinned
 ```
 
 ```ts
-rail.forceMode = "icon-only"; // force a presentation regardless of viewport width
+rail.forceMode = "icon-only"; // pin the desktop presentation; below mobile-breakpoint it is still 'mobile'
 rail.forceMode = "auto"; // release the force, resume live breakpoint tracking
 ```
 
@@ -41623,6 +41665,12 @@ and emits the same events as a standalone picker; the panel emits no `lr-locale-
 fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
 Place application controls inside the same wrapping group with `slot="end"`, for example
 `<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+Place application actions for the design dialog, such as preset export and import or a reset for an
+application's own setting, in `slot="design-actions"`, for example
+`<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the
+dialog, after the reset button; the row is hidden while the slot is empty. The design dialog builds
+its axis controls when it first opens and keeps them afterwards, so a launcher that is never opened
+renders only its buttons; open it before reading those controls from script.
 The default
 `layout="panel"` displays the appearance controls inline.
 
@@ -41698,7 +41746,7 @@ LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
 and emits `lr-style-error-clear` for the axes it forgot; with none remembered it does nothing.
 
-**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
+**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. `design-actions` places application actions at the end of the launcher's design dialog and is absent when the launcher has no design dialog. All three become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 
 **CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
@@ -41706,7 +41754,14 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 `typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
-controls. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
+controls. `--lr-style-panel-columns` (default `1`) — the most columns the default `layout="panel"`
+lays its controls out in; the accent row and the reset button span every column. Unset, the panel
+keeps its single column. `--lr-style-panel-column-min-inline-size` (default `var(--lr-size-12rem)`) —
+the narrowest a column may get: as the panel's own width shrinks it drops columns, down to one, so
+`--lr-style-panel-columns: 2` gives two columns in a wide panel and one in a narrow one with no
+container query of your own, for example
+`lr-style-panel { --lr-style-panel-columns: 2; --lr-style-panel-column-min-inline-size: 14rem; }`.
+Neither token affects `layout="launcher"`. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
 launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
 like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes

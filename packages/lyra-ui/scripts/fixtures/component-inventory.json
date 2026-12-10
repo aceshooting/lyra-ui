@@ -7224,6 +7224,16 @@
             "default": false
           },
           {
+            "name": "without-close-button",
+            "property": "withoutCloseButton",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "without-toggle",
             "property": "withoutToggle",
             "type": "boolean",
@@ -7529,6 +7539,16 @@
           {
             "name": "triggerCollapses",
             "attribute": "trigger-collapses",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutCloseButton",
+            "attribute": "without-close-button",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
@@ -54709,6 +54729,24 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "0.75em"
+          },
+          {
+            "name": "--lr-description-list-value-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-description-list-value-font-family",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-description-list-value-font-weight",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
           }
         ],
         "cssStates": [],
@@ -82128,6 +82166,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-focus-ring-color)"
+          },
+          {
+            "name": "--lr-heatmap-grid-justify",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "start"
           },
           {
             "name": "--lr-heatmap-grid-max-block-size",
@@ -152100,6 +152144,16 @@
             "default": ""
           },
           {
+            "name": "label-break",
+            "property": "labelBreak",
+            "type": "LyraSegmentedLabelBreak",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "anywhere"
+          },
+          {
             "name": "label-display",
             "property": "labelDisplay",
             "type": "LyraLabelDisplay",
@@ -152219,6 +152273,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "labelBreak",
+            "attribute": "label-break",
+            "type": "LyraSegmentedLabelBreak",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "anywhere"
           },
           {
             "name": "labelDisplay",
@@ -165186,6 +165250,10 @@
         ],
         "slots": [
           {
+            "name": "design-actions",
+            "deprecated": null
+          },
+          {
             "name": "end",
             "deprecated": null
           },
@@ -165309,6 +165377,18 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "100vi"
+          },
+          {
+            "name": "--lr-style-panel-column-min-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-12rem)"
+          },
+          {
+            "name": "--lr-style-panel-columns",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
           },
           {
             "name": "--lr-style-panel-gap",

@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 3 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -40,6 +40,12 @@ and emits the same events as a standalone picker; the panel emits no `lr-locale-
 fallback picker. On older versions, `<span slot="language"></span>` hides the fallback.
 Place application controls inside the same wrapping group with `slot="end"`, for example
 `<lr-button slot="end">Account</lr-button>`. They inherit the launchers’ `--lr-icon-button-size-scope`.
+Place application actions for the design dialog, such as preset export and import or a reset for an
+application's own setting, in `slot="design-actions"`, for example
+`<lr-button slot="design-actions">Export</lr-button>`. They render in a wrapping row at the end of the
+dialog, after the reset button; the row is hidden while the slot is empty. The design dialog builds
+its axis controls when it first opens and keeps them afterwards, so a launcher that is never opened
+renders only its buttons; open it before reading those controls from script.
 The default
 `layout="panel"` displays the appearance controls inline.
 
@@ -115,7 +121,7 @@ LyraStylePanelFailureAxis)` tries the failed picks again. `discardFailed(axis?:
 LyraStylePanelFailureAxis)` forgets the failed picks (all, or one axis) without changing the style
 and emits `lr-style-error-clear` for the axes it forgot; with none remembered it does nothing.
 
-**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. Both slots become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
+**Slots:** `language` replaces the default locale picker in launcher layout. `end` places application controls after the built-in launchers. `design-actions` places application actions at the end of the launcher's design dialog and is absent when the launcher has no design dialog. All three become inert when the panel is disabled and are absent in panel layout. Slotted controls retain their own event targets and labels.
 
 **CSS parts:** `base` (the `role="group"` container), `mode`, `look`, `surface`, `surface-opacity`,
 `density` (the child controls themselves), `accent` (the accent row), `accent-label`,
@@ -123,7 +129,14 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 `typography`, `chart-palette`, `chart-palette-preview`, `custom-accent`, and `clear-accent`.
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
-controls. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
+controls. `--lr-style-panel-columns` (default `1`) — the most columns the default `layout="panel"`
+lays its controls out in; the accent row and the reset button span every column. Unset, the panel
+keeps its single column. `--lr-style-panel-column-min-inline-size` (default `var(--lr-size-12rem)`) —
+the narrowest a column may get: as the panel's own width shrinks it drops columns, down to one, so
+`--lr-style-panel-columns: 2` gives two columns in a wide panel and one in a narrow one with no
+container query of your own, for example
+`lr-style-panel { --lr-style-panel-columns: 2; --lr-style-panel-column-min-inline-size: 14rem; }`.
+Neither token affects `layout="launcher"`. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
 launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
 like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes

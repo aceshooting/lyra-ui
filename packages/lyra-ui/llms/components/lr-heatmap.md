@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 27 parts, 30 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 27 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
 ---
@@ -733,7 +733,10 @@ shorthand, default `none`; drawn on the legend edge facing the grid: its block s
 default bottom placement, its block end under `legendPlacement = 'top'`) and
 `--lr-heatmap-legend-swatch-size` (default `var(--lr-size-0-6rem)`, stop swatches and annotation
 rings), `--lr-heatmap-legend-swatch-radius` (default `var(--lr-radius-xs)`, a `legendStops` swatch's
-corners), `--lr-heatmap-legend-justify` (default `normal`, the row's `justify-content`) and
+corners), `--lr-heatmap-legend-justify` (default `normal`, the row's `justify-content`),
+`--lr-heatmap-grid-justify` (`start` default, `center` or `end`: where the whole surface sits
+inside the host once `fit-to-width` is capped by `max-cell-size`, logical so it follows the writing
+direction; the legend stays within the surface's width) and
 `--lr-heatmap-legend-offset` (default `var(--lr-space-xs)`, the distance between the grid and the
 legend on whichever edge `legend-placement` puts it); the continuous ramp reads `--lr-heatmap-legend-ramp-inline-size` (default
 `var(--lr-size-6rem)`), `--lr-heatmap-legend-ramp-block-size` (default `var(--lr-size-0-5rem)`)
