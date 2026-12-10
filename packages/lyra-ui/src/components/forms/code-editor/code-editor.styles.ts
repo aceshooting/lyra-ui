@@ -92,12 +92,14 @@ export const styles = css`
   }
   [part='gutter'],
   .editor-measure,
+  .editor-highlight,
   [part='textarea'] {
     --_lr-code-editor-padding: var(--lr-code-editor-padding, var(--lr-form-control-padding-inline));
     padding-block-start: var(--lr-code-editor-padding-block-start, var(--_lr-code-editor-padding));
     padding-block-end: var(--lr-code-editor-padding-block-end, var(--_lr-code-editor-padding));
   }
   .editor-measure,
+  .editor-highlight,
   [part='textarea'] {
     padding-inline-start: var(--lr-code-editor-padding-inline-start, var(--_lr-code-editor-padding));
     padding-inline-end: var(--lr-code-editor-padding-inline-end, var(--_lr-code-editor-padding));
@@ -178,6 +180,69 @@ export const styles = css`
     inline-size: 100%;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+  }
+  /* Opt-in syntax highlighting: an aria-hidden copy of the source painted behind the transparent
+     native textarea. The class writes its position, client size and scroll offset from the
+     textarea itself, so both always lay out the same text in the same box. */
+  .editor-highlight {
+    position: absolute;
+    direction: ltr;
+    display: block;
+    box-sizing: border-box;
+    overflow: hidden;
+    color: var(--lr-color-text);
+    font: inherit;
+    font-family: var(--lr-code-editor-font-family, var(--lr-font-mono));
+    font-size: var(
+      --lr-code-editor-font-size,
+      var(--lr-form-control-font-size)
+    );
+    line-height: var(
+      --lr-code-editor-line-height,
+      var(--_lr-code-editor-line-height)
+    );
+    tab-size: var(--lr-code-editor-tab-size, var(--_lr-code-editor-tab-size));
+    white-space: pre;
+    pointer-events: none;
+    user-select: none;
+  }
+  .editor-highlight:where([data-wrap='soft'], [data-wrap='hard']) {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+  /* Token styles never change glyph metrics, or the colored text would drift from the caret.
+     !important because the peer stamps these as inline style attributes. */
+  .editor-highlight span {
+    font-style: inherit !important;
+    font-weight: inherit !important;
+    text-decoration: inherit !important;
+  }
+  /* The peer's dual-theme markup keeps each dark token color in --shiki-dark; a dark resolved
+     palette (not prefers-color-scheme) selects it. Theme data, not a library token. */
+  .editor-highlight[data-dark-theme='true'] span {
+    color: var(--shiki-dark, inherit) !important;
+  }
+  /* Token spans split text runs, and some engines neither kern nor ligate across an element
+     boundary; disabling both on all three layers keeps every glyph advance identical. */
+  .editor-content[data-highlighted] :is(.editor-measure, .editor-highlight, [part='textarea']) {
+    font-kerning: none;
+    font-variant-ligatures: none;
+  }
+  .editor-content[data-highlighted] [part='textarea'] {
+    color: transparent;
+    caret-color: var(--lr-color-text);
+  }
+  /* Selected text stays legible whatever the engine's selection fill opacity. */
+  .editor-content[data-highlighted] [part='textarea']::selection {
+    color: var(--lr-color-text);
+  }
+  @media (forced-colors: active) {
+    .editor-highlight {
+      display: none;
+    }
+    .editor-content[data-highlighted] [part='textarea'] {
+      color: var(--lr-color-text);
+    }
   }
   .editor-caret-measure {
     display: inline-block;

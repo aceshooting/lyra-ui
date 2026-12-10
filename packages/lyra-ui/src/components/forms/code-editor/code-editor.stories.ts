@@ -18,6 +18,35 @@ export const Json: Story = {
     ></lr-code-editor>`,
 };
 
+/** Opt-in syntax highlighting through the optional `shiki` peer. The colored layer sits behind the
+ *  native textarea, so editing, selection and undo are unchanged; without the peer the editor stays
+ *  plain text. */
+export const SyntaxHighlighting: Story = {
+  name: 'Syntax highlighting (SQL, JSON, YAML)',
+  render: () =>
+    html`<div style="display: grid; gap: var(--lr-space-m); max-inline-size: 32rem">
+      <lr-code-editor
+        label="Query"
+        language="sql"
+        syntax-highlighting
+        .value=${'SELECT id, name\nFROM users\nWHERE active = true\nORDER BY name;'}
+      ></lr-code-editor>
+      <lr-code-editor
+        label="Configuration"
+        language="json"
+        syntax-highlighting
+        .value=${'{\n  "enabled": true,\n  "retries": 3\n}'}
+      ></lr-code-editor>
+      <lr-code-editor
+        label="Workflow"
+        language="yaml"
+        syntax-highlighting
+        wrap="soft"
+        .value=${'name: build\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest'}
+      ></lr-code-editor>
+    </div>`,
+};
+
 /**
  * An unsized host stays content-sized (see `Json`); a host with an explicit block size, here
  * `block-size: 100%` inside a definite-height container, makes the form-control, editor, and

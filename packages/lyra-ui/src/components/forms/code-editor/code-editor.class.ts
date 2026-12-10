@@ -5,6 +5,9 @@ import { formControlSupportingState, renderFormControlHintError } from '../../..
 import { AutocorrectState, installNativeInputModeAliases, setNativeRangeText } from '../../../internal/native-text-control.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import type { ShikiLanguageInput, ShikiLanguageLoader } from '../../../internal/shiki/core.js';
+import type { CodeEditorHighlighter } from './code-editor-highlight.js';
 import { property, query, state } from 'lit/decorators.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { sizes } from '../../../internal/sizes.styles.js';
@@ -51,6 +54,7 @@ export interface LyraCodeEditorEventMap {
 export type LyraCodeEditorResize = LyraTextResize;
 export type LyraCodeEditorWrap = LyraTextWrap;
 class LyraCodeEditorBase extends LyraElement<LyraCodeEditorEventMap> {}
+type CodeEditorHighlightRuntime = typeof import('./code-editor-highlight.js');
 
 /** Unwrapped block offset of a zero-based logical line in the gutter. */
 const gutterLineOffset = (index: number): string =>
@@ -83,6 +87,18 @@ const gutterLineOffset = (index: number): string =>
  * `indentWidth` for how the same order drives the Tab key, not just the rendered tab stops.
  * Native text and its private measurement use the same tab width. Soft/hard wrapping fits the
  * editor allocation; unwrapped text and wrapped lines share the editor frame's scroll surface.
+ *
+ * Syntax highlighting is opt-in: `syntax-highlighting` plus a `language` paints colored tokens
+ * from the optional `shiki` peer on an `aria-hidden` layer behind the native textarea, whose own
+ * text turns transparent while its caret and selected text stay visible. The textarea remains the
+ * only editing, focus and accessibility surface, so caret movement, selection, input methods,
+ * spellcheck and native undo are unchanged. Grammars come from `languages`/`languageLoaders` when
+ * they hold the language, otherwise from the peer's bundled set (`sql`, `json`, `yaml`, ...),
+ * all loaded lazily on first use. Highlighting stays off, and the plain textarea paints its own
+ * text, when the peer cannot load, the language has no grammar, or the source exceeds 8,192
+ * UTF-16 code units. Under `forced-colors` the layer is hidden and the textarea paints system
+ * colors. Code is always laid out left to right. A consumer `::part(textarea)` color rule
+ * outranks the transparent text and shows both layers; style token colors through the theme.
  * @customElement lr-code-editor
  * @slot label - Visible label content.
  * @slot hint - Supporting text.
@@ -188,6 +204,17 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   static override styles = [LyraElement.styles, sizes, styles];
   /** Language identifier exposed as a reflected host styling hook. */
   @property({ reflect: true, useDefault: true }) language = '';
+  /** Paints `language` tokens through the optional `shiki` peer behind the native textarea.
+   *  Unset (the default) renders and loads nothing extra. */
+  @property({ type: Boolean, reflect: true, attribute: 'syntax-highlighting' })
+  syntaxHighlighting = false;
+  /** Pre-imported grammars by language id (for example `{ sql }` from `shiki/langs/sql.mjs`).
+   *  When `language` matches a key, a fine-grained highlighter seeded with these grammars is used
+   *  instead of the peer's full language table. Assign a new object after changing entries. */
+  @property({ attribute: false }) languages?: Readonly<Record<string, ShikiLanguageInput>> | undefined;
+  /** Lazy grammar loaders by language id, run only when their language is requested. Concrete
+   *  `languages` entries win on duplicate keys. Assign a new object after changing entries. */
+  @property({ attribute: false }) languageLoaders?: Readonly<Record<string, ShikiLanguageLoader>> | undefined;
   /** Omits the line-number gutter. */
   @property({ type: Boolean, reflect: true, attribute: 'without-line-numbers' })
   withoutLineNumbers = false;
@@ -374,6 +401,15 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   @query('[part="editor"]') private editor?: HTMLElement;
   @query('[part="gutter"]') private gutter?: HTMLElement;
   @query('.editor-caret-measure') private caretMeasure?: HTMLElement;
+  @query('.editor-highlight') private highlightLayer?: HTMLElement;
+  private themedHighlightLayer?: HTMLElement;
+  private highlightRuntime?: CodeEditorHighlightRuntime;
+  private highlighter: CodeEditorHighlighter | null = null;
+  private highlightToken = 0;
+  private highlightedMarkup: string | null = null;
+  private highlightedFor?: { highlighter: CodeEditorHighlighter; value: string };
+  private highlightThemeWatcher?: InstanceType<CodeEditorHighlightRuntime['ThemeWatcher']>;
+  private highlightGeometryObserver?: OwnedResizeObserver;
   @state() private gutterWindowStart = 0;
   @state() private caretOffset = 0;
   private readonly description = new HostDescriptionController(this, () => this.textarea ?? null);
@@ -393,6 +429,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.observeTextGeometry();
+    if (this.hasUpdated && !this.highlighter) this.requestHighlighter();
+    // A shown layer re-arms its geometry observer, which disconnection released.
+    else if (this.highlightedMarkup !== null) this.requestUpdate();
   }
 
   override disconnectedCallback(): void {
@@ -400,6 +439,10 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     this.fittedInputValue = undefined;
     this.textGeometryObserver?.disconnect();
     this.textGeometryObserver = undefined;
+    this.highlightGeometryObserver?.disconnect();
+    this.highlightGeometryObserver = undefined;
+    // Supersedes a pending grammar load; a resolved highlighter is kept for reconnection.
+    this.highlightToken++;
     super.disconnectedCallback();
   }
 
@@ -718,6 +761,107 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     const delta = this.readCaretScrollDelta();
     if (delta) this.applyCaretScrollDelta(delta);
   }
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (
+      !this.hasUpdated ||
+      changed.has('syntaxHighlighting') ||
+      changed.has('language') ||
+      changed.has('languages') ||
+      changed.has('languageLoaders')
+    ) {
+      this.requestHighlighter();
+    }
+    // Tokenized in the same update as the edit, so the layer never trails the native text.
+    const highlighter = this.syntaxHighlighting ? this.highlighter : null;
+    const runtime = this.highlightRuntime;
+    if (!highlighter || !runtime) {
+      this.highlightedMarkup = null;
+      this.highlightedFor = undefined;
+    } else if (this.highlightedFor?.highlighter !== highlighter || this.highlightedFor.value !== this.value) {
+      this.highlightedMarkup = runtime.highlightCodeEditorSource(highlighter, this.value, this.ownerDocument);
+      this.highlightedFor = { highlighter, value: this.value };
+    }
+  }
+  /** Resolves a highlighter for the current language, superseding any pending request. */
+  private requestHighlighter(): void {
+    const token = ++this.highlightToken;
+    this.highlighter = null;
+    const language = this.language;
+    if (!this.syntaxHighlighting || !language.trim() || !this.isConnected) return;
+    const { languages, languageLoaders } = this;
+    const current = (): boolean => token === this.highlightToken && this.isConnected;
+    void import('./code-editor-highlight.js')
+      .then((runtime) => {
+        this.highlightRuntime = runtime;
+        return current() ? runtime.acquireCodeEditorHighlighter(languages, languageLoaders, language, current) : undefined;
+      })
+      .then(
+        (highlighter) => {
+          if (!highlighter || !current()) return;
+          this.highlighter = highlighter;
+          this.requestUpdate();
+        },
+        () => undefined,
+      );
+  }
+  /** Places the highlight layer on the textarea's client box and scroll offset. The textarea can own
+   *  a scroll range (capped auto-grow) or a user-resized box, so its geometry is read, not assumed. */
+  private syncHighlightLayer(): void {
+    const layer = this.highlightLayer;
+    const textarea = this.textarea;
+    if (!layer || !textarea) return;
+    const geometry = {
+      left: textarea.offsetLeft,
+      top: textarea.offsetTop,
+      width: textarea.clientWidth,
+      height: textarea.clientHeight,
+      scrollTop: textarea.scrollTop,
+      scrollLeft: textarea.scrollLeft,
+    };
+    layer.style.left = `${finiteNumber(geometry.left, 0)}px`;
+    layer.style.top = `${finiteNumber(geometry.top, 0)}px`;
+    layer.style.width = `${finiteNumber(geometry.width, 0)}px`;
+    layer.style.height = `${finiteNumber(geometry.height, 0)}px`;
+    layer.scrollTop = geometry.scrollTop;
+    layer.scrollLeft = geometry.scrollLeft;
+  }
+  private onTextareaScroll = (): void => {
+    this.syncHighlightLayer();
+  };
+  /** Written on the layer rather than through a reactive property: the palette is read after
+   *  render, and a token color switch needs no re-render. */
+  private refreshHighlightTheme(): void {
+    const runtime = this.highlightRuntime;
+    const layer = this.highlightLayer;
+    if (!runtime || !layer) return;
+    if (runtime.resolveIsDarkTheme(this)) layer.setAttribute('data-dark-theme', 'true');
+    else layer.removeAttribute('data-dark-theme');
+  }
+  private updateHighlightLayer(): void {
+    const layer = this.highlightLayer;
+    const textarea = this.textarea;
+    if (!layer || !textarea) {
+      this.themedHighlightLayer = undefined;
+      this.highlightGeometryObserver?.disconnect();
+      this.highlightGeometryObserver = undefined;
+      return;
+    }
+    const runtime = this.highlightRuntime;
+    if (runtime && !this.highlightThemeWatcher) {
+      this.highlightThemeWatcher = new runtime.ThemeWatcher(this, () => this.refreshHighlightTheme());
+    }
+    if (this.themedHighlightLayer !== layer) {
+      this.themedHighlightLayer = layer;
+      this.refreshHighlightTheme();
+    }
+    if (!this.highlightGeometryObserver) {
+      const observer = new OwnedResizeObserver(this, () => this.syncHighlightLayer());
+      this.highlightGeometryObserver = observer;
+      observer.observe(textarea, { box: 'border-box' });
+    }
+    this.syncHighlightLayer();
+  }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (this.textarea && this.textarea.value !== this.value)
@@ -755,6 +899,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     else if (scrollLeft !== undefined && this.gutter) {
       this.gutter.style.setProperty('--_lr-code-editor-gutter-scroll-translation', `${scrollLeft}px`);
     }
+    this.updateHighlightLayer();
   }
   protected updateValidity(): void {
     if (isBarredFromValidation(this, this.internals)) {
@@ -985,6 +1130,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   }
   override render(): TemplateResult {
     const lineCount = this.countLines();
+    const highlightedMarkup = this.highlightedMarkup;
     // Write the token, not `tab-size` itself: the stylesheet resolves the public token before its
     // private default, so an untouched `tabSize` leaves an inherited or host-level override in
     // charge instead of being overwritten by an inline declaration on every update.
@@ -1025,13 +1171,25 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
         ${!this.withoutLineNumbers
           ? html`<div part="gutter" aria-hidden="true">${this.gutterRows(lineCount)}</div>`
           : nothing}
-        <div class="editor-content" data-wrap=${this.wrap} style=${styleMap(contentStyle)}>
+        <div
+          class="editor-content"
+          data-wrap=${this.wrap}
+          ?data-highlighted=${highlightedMarkup !== null}
+          style=${styleMap(contentStyle)}
+        >
           <span class="editor-measure" data-wrap=${this.wrap} aria-hidden="true"
             >${this.value.slice(0, this.caretOffset)}<span
               class="editor-caret-measure"
             ></span
             >${this.value.slice(this.caretOffset)}​</span
-          >
+          >${highlightedMarkup !== null
+            ? html`<span
+                class="editor-highlight"
+                aria-hidden="true"
+                data-wrap=${this.wrap}
+                >${unsafeHTML(highlightedMarkup)}</span
+              >`
+            : nothing}
           <textarea
           id="textarea"
           part="textarea"
@@ -1057,6 +1215,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
           enterkeyhint=${this.enterKeyHint || nothing}
           wrap=${this.wrap}
           style=${styleMap(textareaStyle)}
+          @scroll=${this.onTextareaScroll}
           @input=${this.onInput}
           @change=${this.onChange}
           @keydown=${this.onKeyDown}
