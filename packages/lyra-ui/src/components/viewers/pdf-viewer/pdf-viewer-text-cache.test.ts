@@ -80,9 +80,13 @@ describe('lr-pdf-viewer page work lifecycle', () => {
       getDocument: () => ({ promise: Promise.resolve(stalledRenders) }), GlobalWorkerOptions: { workerSrc: '' }, TextLayer,
     });
     viewer.src = 'https://example.test/slow.pdf';
-    await waitUntil(() => renders > 0, 'a page render starts');
-    expect(cancelled).to.equal(0);
+    await waitUntil(() => renders > cancelled, 'a page render is pending');
+    // A re-layout can legitimately supersede (and so cancel) an earlier render before the detach;
+    // what matters is that every render still pending at removal is cancelled after it.
+    const cancelledBeforeRemoval = cancelled;
+    const pendingAtRemoval = renders - cancelled;
     viewer.remove();
-    await waitUntil(() => cancelled >= renders, 'every pending page render is cancelled after the detach');
+    await waitUntil(() => cancelled - cancelledBeforeRemoval >= pendingAtRemoval && cancelled >= renders,
+      'every pending page render is cancelled after the detach');
   });
 });
