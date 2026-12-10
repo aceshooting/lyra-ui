@@ -1457,6 +1457,7 @@ export type {
   LyraSegmentedItem,
   LyraSegmentedLayout,
   LyraSegmentedIconPlacement,
+  LyraSegmentedLabelBreak,
   LyraSegmentedChangeRequestDetail,
 } from './components/layout/segmented/segmented.class.js';
 export type {

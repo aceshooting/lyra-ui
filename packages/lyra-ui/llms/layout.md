@@ -2401,9 +2401,16 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   past `--lr-segmented-track-height`. Arrow keys follow reading order in every layout:
   ArrowRight/ArrowLeft step along a row and continue onto the next or previous row, mirrored under
   RTL.
+- `labelBreak: 'anywhere' | 'word' = 'anywhere'` (attribute `label-break`, reflected; type
+  `LyraSegmentedLabelBreak`; an unsupported value normalizes to `anywhere`) — how a label breaks in
+  `layout="wrap"` and `layout="grid"`. `anywhere` may split inside a word when a segment is narrow.
+  `word` wraps only between words: each segment is at least as wide as its longest word and grid
+  tracks grow to that width, so the control overflows its host only when a single word is wider
+  than the host. `scroll` never wraps, so it ignores this.
 
 ```html
 <lr-segmented layout="grid" style="--lr-segmented-columns: 4" label="Category"></lr-segmented>
+<lr-segmented layout="wrap" label-break="word" label="Billing period"></lr-segmented>
 ```
 
 **Events:**

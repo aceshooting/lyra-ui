@@ -52,6 +52,11 @@ function optionalItemText(value: unknown): string | undefined {
 export type LyraSegmentedLayout = 'scroll' | 'wrap' | 'grid';
 const SEGMENTED_LAYOUT = literalSetConverter<LyraSegmentedLayout>(['scroll', 'wrap', 'grid'], 'scroll');
 
+/** How a segment label breaks in the wrapping layouts: `'anywhere'` (default) may split inside a
+ *  word when a segment is narrower than it, `'word'` wraps only between words. */
+export type LyraSegmentedLabelBreak = 'anywhere' | 'word';
+const SEGMENTED_LABEL_BREAK = literalSetConverter<LyraSegmentedLabelBreak>(['anywhere', 'word'], 'anywhere');
+
 /** Which side of each segment's label its optional `icon` renders on. */
 export type LyraSegmentedIconPlacement = 'start' | 'end';
 const SEGMENTED_ICON_PLACEMENT = literalSetConverter<LyraSegmentedIconPlacement>(['start', 'end'], 'start');
@@ -385,6 +390,24 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   }
   private _layout: LyraSegmentedLayout = 'scroll';
 
+  /** How a segment's label breaks in `layout="wrap"` and `layout="grid"`. `'anywhere'` (default)
+   *  lets a long label split inside a word to fit a narrow segment. `'word'` keeps words whole:
+   *  the label wraps only between words and each segment is at least as wide as its longest word.
+   *  `layout="scroll"` never wraps labels, so it ignores this. Unsupported values normalize to
+   *  `'anywhere'`. Reflects as the `label-break` attribute. */
+  @property({ converter: SEGMENTED_LABEL_BREAK, attribute: 'label-break', reflect: true })
+  get labelBreak(): LyraSegmentedLabelBreak {
+    return this._labelBreak;
+  }
+  set labelBreak(next: LyraSegmentedLabelBreak) {
+    const normalized = SEGMENTED_LABEL_BREAK.normalizeReflected(this, 'label-break', next);
+    const old = this._labelBreak;
+    if (old === normalized) return;
+    this._labelBreak = normalized;
+    this.requestUpdate('labelBreak', old);
+  }
+  private _labelBreak: LyraSegmentedLabelBreak = 'anywhere';
+
   /** Side of the label each item's `icon` renders on: `'start'` (default) before it, `'end'` after
    *  it, both logical so they follow the writing direction. Unsupported values normalize to
    *  `'start'`. Reflects as the `icon-placement` attribute. */
@@ -410,6 +433,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     super();
     // The accessor-backed defaults still reflect, as they did as plain reflected fields.
     this.requestUpdate('layout', undefined);
+    this.requestUpdate('labelBreak', undefined);
     this.requestUpdate('labelDisplay', undefined);
   }
 

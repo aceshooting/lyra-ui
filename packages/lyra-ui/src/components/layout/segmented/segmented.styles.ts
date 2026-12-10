@@ -192,5 +192,21 @@ export const styles = css`
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  /* label-break="word": text wraps only between words. Each segment's floor is its longest word
+     (min-content, never below the hit-area floor), and grid tracks may grow to it, so a word
+     is never split; the track overflows only when a single word is wider than the host. */
+  :host([layout='wrap'][label-break='word']) [part="segment"],
+  :host([layout='grid'][label-break='word']) [part="segment"] {
+    overflow-wrap: normal;
+    word-break: normal;
+    min-inline-size: max(
+      min-content,
+      var(--lr-size-24px),
+      var(--lr-segmented-segment-min-size, var(--lr-size-24px))
+    );
+  }
+  :host([layout='grid'][label-break='word']) [part="base"] {
+    grid-template-columns: repeat(var(--lr-segmented-columns, 3), minmax(min-content, 1fr));
+  }
   ${forcedColorsPart('[part="segment"][aria-checked="true"]')}
 `;

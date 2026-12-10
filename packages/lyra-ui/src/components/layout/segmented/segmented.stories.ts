@@ -232,6 +232,26 @@ export const WrapAndGridLayouts: Story = {
   `,
 };
 
+export const WholeWordLabels: Story = {
+  name: 'Whole-word labels (label-break="word")',
+  render: () => html`
+    <div style="display: grid; gap: var(--lr-space-m); inline-size: 240px; max-inline-size: 100%;">
+      <lr-segmented
+        layout="grid"
+        label-break="word"
+        style="--lr-segmented-columns: 3"
+        label="Billing period"
+        .items=${[
+          { value: 'weekly', label: 'Weekly' },
+          { value: 'monthly', label: 'Monthly' },
+          { value: 'yearly', label: 'Yearly and then some' },
+        ]}
+        value="weekly"
+      ></lr-segmented>
+    </div>
+  `,
+};
+
 export const RightToLeft: Story = {
   name: 'Right-to-left',
   render: () => html`
