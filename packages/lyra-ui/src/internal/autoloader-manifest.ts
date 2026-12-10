@@ -15,6 +15,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-chart-3d': ['@aceshooting/lyra-3d'],
   'lr-code-block': ['shiki'],
   'lr-code-block-core': ['shiki'],
+  'lr-code-editor': ['shiki'],
   'lr-combobox': ['dompurify'],
   'lr-csv-viewer': ['papaparse'],
   'lr-dashboard-grid': ['dompurify', 'katex', 'marked', 'shiki'],

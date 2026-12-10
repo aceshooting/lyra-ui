@@ -14408,7 +14408,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "adaptPptxViewer",
       "kind": "function",
-      "fingerprint": "a38b35319f6a0ac17101",
+      "fingerprint": "ee4556dd48fbb8de825e",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14424,7 +14424,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "getPptxRenderer",
       "kind": "function",
-      "fingerprint": "c0c3a4bc700b65ff9eb6",
+      "fingerprint": "00dece368421bbb819fd",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14440,7 +14440,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "loadPptxRenderer",
       "kind": "function",
-      "fingerprint": "cac7b40474aebb1771a6",
+      "fingerprint": "5ac2fba80f177c75db14",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14456,7 +14456,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxRendererModule",
       "kind": "interface",
-      "fingerprint": "a3b83e7e9e4f31bf64fd",
+      "fingerprint": "a5954331abfa27ad665f",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14520,7 +14520,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxViewerAdapter",
       "kind": "interface",
-      "fingerprint": "a6d246320119350cded4",
+      "fingerprint": "d69c7eeb527c75b8dc50",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14536,7 +14536,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxViewerApi",
       "kind": "interface",
-      "fingerprint": "77ced34f65ce82a90e0d",
+      "fingerprint": "4aacd06bed94345a51b4",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14708,7 +14708,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "4eee42d1d1e39d197cc6",
+      "fingerprint": "16ca97b7797fcb4136d1",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16390,7 +16390,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "ce1ffad0365375bc48e0",
+      "fingerprint": "86a38e77dc4977cbf767",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16406,7 +16406,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "1aa5ecc953c0f507ae8b",
+      "fingerprint": "27f8d18a543df7cc4159",
       "routes": [
         "src/svelte.ts"
       ],
@@ -17031,7 +17031,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "91380bfccd8f8f63c14c",
+      "fingerprint": "5ed1d904ebfe5c381668",
       "routes": [
         "src/vue.ts"
       ],
@@ -17423,7 +17423,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "3c9e0a82d3f3022b8b89",
+      "fingerprint": "23133eaad4b3c8cd24e2",
       "routes": [
         "src/framework-types.ts"
       ],

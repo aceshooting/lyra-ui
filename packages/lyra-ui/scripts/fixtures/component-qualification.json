@@ -5451,6 +5451,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -6018,6 +6019,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -7130,6 +7132,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -9848,6 +9851,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -13178,6 +13182,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
+              "test": "highlights ${language} behind a transparent native textarea with identical text",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
+              "test": "keeps the highlight layer out of the accessibility tree, pointer hits and the tab order",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/forms/code-editor/code-editor.test.ts",
               "test": "is accessible",
               "target": "el",
@@ -13191,8 +13207,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/code-editor/code-editor-indent-fit.test.ts",
-              "test": "indents every line of a multi-line selection and keeps the selection instead of replacing it",
+              "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
+              "test": "re-highlights in the same update as each edit, keeping caret, selection and undo native",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -13202,8 +13218,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/forms/code-editor/code-editor-padding.test.ts",
-              "line": 10,
+              "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
+              "test": "aligns with the textarea glyphs in right-to-left documents and while soft-wrapping",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -13272,16 +13288,28 @@
           "limitation": "No visual-regression story is enrolled for this tag."
         },
         "peerFailure": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "The component declares no optional peer dependencies."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/code-editor/code-editor-highlight.test.ts",
+              "test": "fails closed to the plain textarea when the optional peer cannot load",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
+          "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
-          "applicability": "not-applicable",
-          "status": "not-applicable",
-          "evidence": [],
-          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/code-editor/code-editor.class.ts",
+              "line": 8,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
           "applicability": "applicable",
@@ -13305,14 +13333,15 @@
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
-        "The component declares no optional peer dependencies.",
-        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
         "No forced-colors visual capture is enrolled for this tag.",
         "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
       ],
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/code-editor/code-editor-highlight.test.ts",
           "src/components/forms/code-editor/code-editor-indent-fit.test.ts",
           "src/components/forms/code-editor/code-editor-padding.test.ts",
           "src/components/forms/code-editor/code-editor-remediation.test.ts",
@@ -21265,6 +21294,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -25136,7 +25166,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 948,
+              "line": 950,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30734,6 +30764,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -31061,6 +31092,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -35193,6 +35225,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -35650,6 +35683,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -46166,6 +46200,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -46515,6 +46550,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -47558,7 +47594,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 219,
+              "line": 244,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47596,6 +47632,7 @@
         "tests": [
           "src/components/viewers/pptx-viewer/pptx-loader.test.ts",
           "src/components/viewers/pptx-viewer/pptx-resource-guard.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-data-view.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-register.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
@@ -49410,6 +49447,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",
@@ -54389,6 +54427,7 @@
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data.test.ts",
           "src/components/charts/chart/lite-chart-public-render-boundaries.test.ts",
+          "src/components/charts/chart/lite-chart-record-ceiling.test.ts",
           "src/components/charts/chart/lite-chart-render-regressions.test.ts",
           "src/components/charts/chart/lite-chart-reveal-boundaries.test.ts",
           "src/components/charts/chart/lite-chart-sampled-gap.test.ts",

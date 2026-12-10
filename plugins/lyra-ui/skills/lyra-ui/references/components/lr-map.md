@@ -2460,6 +2460,14 @@ import { lyraMapWorkerPlugin } from '@aceshooting/lyra-map/vite';
 export default defineConfig({ plugins: [lyraMapWorkerPlugin()] });
 ```
 
+Other bundlers (esbuild, webpack 5, Rspack) have no plugin: build `@aceshooting/lyra-map/worker`
+as its own ES-module entry with a stable filename (esbuild `entryPoints` with `splitting` and
+`format: 'esm'`; webpack and Rspack a second `entry` with `experiments.outputModule` and
+`output.module`), then call `setWorkerUrl()` from `@aceshooting/lyra-map` with that same-origin
+URL before the first map is constructed. Build the URL from `document.baseURI`, not
+`new URL('./x', import.meta.url)`, which webpack and Rspack rewrite into an asset. The complete
+verified configurations are in the `@aceshooting/lyra-map` README ("Other bundlers").
+
 The plugin configures the worker as the selected renderer is bundled; application startup needs
 no companion pre-import or readiness gate. Configure one plugin instance per application build,
 including when a workspace re-exports it. For an optional warm-up when navigation intent is known:

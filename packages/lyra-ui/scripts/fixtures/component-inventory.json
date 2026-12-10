@@ -33632,7 +33632,9 @@
       "registrationModule": "src/components/lr-code-editor.ts",
       "rootIncluded": true,
       "rootExclusion": null,
-      "optionalPeers": [],
+      "optionalPeers": [
+        "shiki"
+      ],
       "maturity": {
         "status": "stable",
         "since": "4.0.0",
@@ -33950,6 +33952,16 @@
             "default": false
           },
           {
+            "name": "syntax-highlighting",
+            "property": "syntaxHighlighting",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "tab-size",
             "property": "tabSize",
             "type": "number",
@@ -34228,6 +34240,24 @@
             "default": ""
           },
           {
+            "name": "languageLoaders",
+            "attribute": null,
+            "type": "Readonly<Record<string, ShikiLanguageLoader>> | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "languages",
+            "attribute": null,
+            "type": "Readonly<Record<string, ShikiLanguageInput>> | undefined | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "locale",
             "attribute": "locale",
             "type": "string",
@@ -34360,6 +34390,16 @@
             "type": "boolean",
             "readonly": false,
             "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "syntaxHighlighting",
+            "attribute": "syntax-highlighting",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
             "deprecated": null,
             "hasDefault": true,
             "default": false
@@ -132877,6 +132917,16 @@
             "default": false
           },
           {
+            "name": "fit",
+            "property": "fit",
+            "type": "LyraPptxViewerFit",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "width"
+          },
+          {
             "name": "label",
             "property": "label",
             "type": "string | undefined",
@@ -132934,6 +132984,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "zoom",
+            "property": "zoom",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
           }
         ],
         "properties": [
@@ -132968,6 +133028,16 @@
             "default": "['text-quote', 'fragment', 'page']"
           },
           {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "fill",
             "attribute": "fill",
             "type": "boolean",
@@ -132976,6 +133046,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "fit",
+            "attribute": "fit",
+            "type": "LyraPptxViewerFit",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "width"
           },
           {
             "name": "highlights",
@@ -133054,6 +133134,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "zoom",
+            "attribute": "zoom",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 1
           }
         ],
         "slots": [],

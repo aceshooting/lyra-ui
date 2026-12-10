@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** none
+- **Optional peers** `shiki` — see `llms/peers.md`
 - **Themeable via** 8 parts, 37 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `editor`: `--lr-code-editor-radius`, `--lr-theme-scrollbar-width`, `--lr-theme-scrollbar-gutter`, `--lr-theme-scrollbar-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -38,7 +38,34 @@ local error/hint guidance. Target replacement, removal, reinsertion, unresolved 
 adoption keep that relationship current.
 
 Dependency-free, form-associated multiline code editor built around a native textarea, with an
-optional line-number gutter. No syntax highlighting: `language` is metadata only.
+optional line-number gutter. Syntax highlighting is opt-in through `syntax-highlighting`;
+without it `language` is metadata only and the optional `shiki` peer is never requested.
+
+**Syntax highlighting (opt-in).** `syntax-highlighting` plus a `language` paints tokens from the
+optional `shiki` peer on an `aria-hidden` layer behind the native textarea, whose own text becomes
+transparent while the caret and selected text stay visible. The textarea stays the only editing,
+focus and accessibility surface, so caret movement, selection, input methods, spellcheck and native
+Undo/Redo behave exactly as without highlighting. Each edit is re-highlighted in the same update.
+Grammars resolve from `languages` (pre-imported grammars) or `languageLoaders` (lazy loaders) when
+either holds the language, which never reaches the peer's full language table; any other id
+(`sql`, `json`, `yaml`, ...) loads from the peer's bundled set on first use. The highlighting code
+itself is a lazily imported chunk, so an editor without `syntax-highlighting` carries none of it.
+The editor falls back to the plain textarea, with no error state, when the peer is not installed
+or fails to load, the language has no grammar, or the source exceeds 8,192 UTF-16 code units
+(highlighting returns once it is back under the ceiling). Token colors follow the GitHub light
+theme and switch to its dark theme when the resolved `--lr-color-text`/`--lr-color-surface` palette
+is dark. Under `forced-colors` the layer is hidden and the textarea paints system colors. While
+highlighting, kerning and ligatures are disabled on the text layers so every glyph advance matches.
+A consumer `::part(textarea)` `color` rule outranks the transparent text and shows both layers.
+
+```html
+<lr-code-editor label="Query" language="sql" syntax-highlighting></lr-code-editor>
+<script type="module">
+  import sql from 'shiki/langs/sql.mjs';
+  // Optional: pin the grammar instead of shiki's dynamic language table.
+  document.querySelector('lr-code-editor').languages = { sql };
+</script>
+```
 
 Code and its caret measurements use left-to-right base direction. The surrounding frame and
 gutter placement follow the application direction.
@@ -52,7 +79,15 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `language: string = ''` — reflected on the host and projected onto the `editor` part as
-  `data-language`; purely a consumer-reachable styling/metadata hook, nothing tokenizes the text
+  `data-language`; a styling/metadata hook, and the grammar id while `syntax-highlighting` is set
+- `syntaxHighlighting: boolean = false` (attribute `syntax-highlighting`, reflected) — paints
+  `language` tokens through the optional `shiki` peer behind the native textarea; unset renders
+  and loads nothing extra
+- `languages?: Record<string, ShikiLanguageInput>` (property only) — pre-imported grammars by
+  language id (for example `{ sql }` from `shiki/langs/sql.mjs`), used through a fine-grained
+  highlighter instead of the peer's full table. Assign a new object after changing entries.
+- `languageLoaders?: Record<string, ShikiLanguageLoader>` (property only) — lazy grammar loaders,
+  run only when their language is requested; concrete `languages` entries win on duplicate keys
 - `withoutLineNumbers: boolean = false` (attribute `without-line-numbers`, reflected) — omits the
   `gutter` part, which otherwise renders one row per `\n`-separated line.
 - `tabSize: number = 2` (attribute `tab-size`) — spaces inserted per Tab press and the tab width

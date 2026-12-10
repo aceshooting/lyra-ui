@@ -3427,6 +3427,8 @@ export interface LyraComponentTypeMap {
       | 'labelDisplay'
       | 'labelPlacement'
       | 'language'
+      | 'languageLoaders'
+      | 'languages'
       | 'locale'
       | 'maxlength'
       | 'minlength'
@@ -3442,6 +3444,7 @@ export interface LyraComponentTypeMap {
       | 'size'
       | 'spellcheck'
       | 'strings'
+      | 'syntaxHighlighting'
       | 'tabSize'
       | 'title'
       | 'value'
@@ -3504,6 +3507,7 @@ export interface LyraComponentTypeMap {
       'inputmode'?: LyraCodeEditor['inputMode'];
       'label-display'?: LyraCodeEditor['labelDisplay'];
       'label-placement'?: LyraCodeEditor['labelPlacement'];
+      'syntax-highlighting'?: LyraCodeEditor['syntaxHighlighting'];
       'tab-size'?: LyraCodeEditor['tabSize'];
       'value'?: LyraCodeEditor['defaultValue'];
       'without-line-numbers'?: LyraCodeEditor['withoutLineNumbers'];
@@ -12332,7 +12336,9 @@ export interface LyraComponentTypeMap {
       LyraPptxViewer,
       | 'activeHighlightId'
       | 'anchor'
+      | 'data'
       | 'fill'
+      | 'fit'
       | 'highlights'
       | 'label'
       | 'locale'
@@ -12341,7 +12347,8 @@ export interface LyraComponentTypeMap {
       | 'page'
       | 'pageViewerSnapshot'
       | 'src'
-      | 'strings',
+      | 'strings'
+      | 'zoom',
       {}
     >;
     events: LyraPptxViewerEventMap;

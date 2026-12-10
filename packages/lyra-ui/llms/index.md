@@ -61,7 +61,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-radio-group` · lr-radio-group.js · `stable` since `4.0.0` · ~48 KiB gzip — a labeled, keyboard-navigable group of radios.
 - `lr-checkbox-group` · lr-checkbox-group.js · `stable` since `4.0.0` · ~47 KiB gzip — a form-associated group of `<lr-checkbox>` elements.
 - `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~51 KiB gzip — an editable, form-associated list of removable tokens.
-- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~48 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
+- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~56 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
 - `lr-color-picker` · lr-color-picker.js · `stable` since `4.0.0` · ~76 KiB gzip — a form-associated colour picker: a compact swatch trigger that opens a popover with a saturation/brightness grid, a hue slider, an...
 - `lr-emoji-picker` · lr-emoji-picker.js · `stable` since `4.0.0` · ~55 KiB gzip — a searchable, keyboard-navigable, form-associated emoji picker.
 - `lr-rubric-form` · lr-rubric-form.js · `stable` since `4.0.0` · ~133 KiB gzip — a configurable annotation rubric (LangSmith annotation-queue style): score, category, and freeform-comment keys with a submit-and-next...

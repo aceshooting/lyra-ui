@@ -296,7 +296,7 @@ it('restores the plain textarea when syntax-highlighting is turned off or the la
 
 it('switches token colors to the dark theme on a dark palette', async () => {
   const el = await fixture<LyraCodeEditor>(html`
-    <lr-code-editor
+    <lr-code-editor data-lr-theme-scope
       syntax-highlighting
       language="json"
       style="--lr-color-text: #f5f5f5; --lr-color-surface: #101010"
