@@ -121,6 +121,7 @@
     "lint": "node scripts/check-package.mjs && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p tsconfig.scene-native-peer.test.json",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.mjs",
     "test:browser": "node scripts/browser-test.mjs",
+    "test:bundlers": "node test/bundlers/verify.mjs",
     "test:coverage": "node scripts/coverage.mjs",
     "test:mutation": "pnpm test && cd ../.. && packages/lyra-map/node_modules/.bin/stryker run packages/lyra-map/stryker.config.mjs"
   },
@@ -141,15 +142,18 @@
     }
   },
   "devDependencies": {
+    "@rspack/core": "^2.3.7",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/tap-runner": "10.1.1",
     "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
     "fast-check": "^4.11.0",
     "jsdom": "^31.0.1",
     "maplibre-gl": "6.20.0",
     "playwright": "^1.65.2",
     "rolldown": "1.4.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "webpack": "^5.113.0"
   }
 }

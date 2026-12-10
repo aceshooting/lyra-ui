@@ -81,7 +81,7 @@ Work below is sequenced for the releases immediately following the next major.
 6. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and non-Vite map bundling:**
    ship the reusable generic network-monitoring showcase, finish maintained consumer-app
    migrations off raw-engine workarounds ([map-adoption.md](roadmap/map-adoption.md)), and
-   publish concise worker guides for webpack, esbuild, and Rspack.
+   keep the published webpack, esbuild and Rspack worker guides current.
 7. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.

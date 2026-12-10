@@ -27,6 +27,64 @@ The plugin supports Vite 8 development and production builds. It disables Vite's
 module preload helper because the same modules also execute in workers. It excludes this package
 from development dependency optimization and uses Vite's worker URL handling during development.
 
+## Other bundlers (esbuild, webpack, Rspack)
+
+Only Vite has a plugin. Any other bundler needs the same two things: build the package's worker
+entry (`@aceshooting/lyra-map/worker`) as its own ES-module entry with a predictable filename, and
+point the renderer at it with `setWorkerUrl()` before the first map is constructed. The worker's
+shared modules are emitted beside it by the bundler.
+
+```ts
+import { Map, setWorkerUrl } from '@aceshooting/lyra-map';
+
+// Same directory as the application bundle; use any same-origin URL your build serves.
+setWorkerUrl(new URL('map-worker.js', document.baseURI).href);
+```
+
+Build the worker entry next to the application entry:
+
+```js
+// esbuild.build.mjs
+import { build } from 'esbuild';
+
+await build({
+  entryPoints: { app: './app.mjs', 'map-worker': '@aceshooting/lyra-map/worker' },
+  outdir: 'dist',
+  bundle: true,
+  splitting: true,
+  format: 'esm',
+  target: 'es2022',
+  minify: true
+});
+```
+
+```js
+// webpack.config.mjs (webpack 5); the Rspack config is identical (@rspack/core 2)
+import { resolve } from 'node:path';
+
+export default {
+  mode: 'production',
+  target: ['web', 'es2022'],
+  entry: { app: './app.mjs', 'map-worker': '@aceshooting/lyra-map/worker' },
+  experiments: { outputModule: true },
+  output: { path: resolve('dist'), filename: '[name].js', module: true, chunkFormat: 'module' }
+};
+```
+
+Notes:
+
+- The worker must be emitted as an ES module (`format: 'esm'`, or `output.module` with
+  `experiments.outputModule`); the renderer starts it with `{ type: 'module' }`. Do not copy
+  `dist/worker.mjs` as a plain asset: its imports would not resolve.
+- Use a stable worker filename (`[name].js`, no hash), or write the hashed name into the URL you
+  pass to `setWorkerUrl()`. Deploy every chunk the worker imports together with the application
+  bundle, and send the worker CSP headers described below.
+- webpack and Rspack report "dynamic import" / "dynamic module path" notices for the worker's
+  cross-origin fallback; they are expected and do not affect loading. Size-limit warnings follow
+  from the renderer size.
+- `new URL('./map-worker.js', import.meta.url)` is rewritten by webpack and Rspack into an asset
+  reference; build the URL from `document.baseURI` (as above) or a constant instead.
+
 ```ts
 import { Map } from '@aceshooting/lyra-map';
 import { NavigationControl } from '@aceshooting/lyra-map/controls/navigation';

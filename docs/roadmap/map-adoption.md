@@ -5,7 +5,7 @@ Status: `@aceshooting/lyra-map` 2.1.x ships the modular MapLibre GL JS 6.20 rend
 addition to the camera, overlays, composition, ordering, controls, labels and lazy construction
 APIs from 1.x. Installed-package font and label rendering, selected application prototypes, visual
 review and release request acceptance are complete within the archived scope; complete consumer
-application migration and non-Vite bundler worker guides remain open.
+application migration remains open.
 
 The completed camera, overlay, raw-engine, documentation and release-gate checklists (30.0.0 to
 30.2.0) are [archived](../archive/roadmap/map-adoption.md). Caller responsibilities remain
@@ -23,7 +23,7 @@ timers and engine CSS overrides):
 - [ ] World site application.
 - [ ] Regional site application (a separate fork of the main site's map package; re-sync first).
 - [ ] Applications already on `lr-map` drop the workarounds listed in the archived checklists.
-- [ ] Publish concise non-Vite bundler worker setup guides (webpack, esbuild, Rspack) alongside
+- [x] Publish concise non-Vite bundler worker setup guides (webpack, esbuild, Rspack) alongside
   the Vite plugin guide.
 
 ## Exit
