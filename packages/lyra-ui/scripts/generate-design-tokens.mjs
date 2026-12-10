@@ -733,7 +733,26 @@ function readLookInterchange(packageDir) {
   return buildLookInterchange(looks);
 }
 
-function buildDtcg(source, looks, options) {
+/**
+ * Public custom properties outside the token tree and the component manifests: every name a shipped
+ * stylesheet declares (style-axis inputs such as the Glass surface opacity) and every `@cssprop` a
+ * non-component module documents (shared treatments such as the gemstone selection halo).
+ */
+export function readPublicProperties(packageDir, tokenNames) {
+  const sourceDir = path.join(packageDir, 'src');
+  const names = new Set();
+  for (const file of readdirSync(sourceDir, { recursive: true }).map(String).sort()) {
+    if (/(?:^|[\\/])[^\\/]+\.(?:test|property\.test|stories)\.[^\\/]+$/.test(file)) continue;
+    if (file.endsWith('.css')) {
+      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/(?<![\w-])(--lr-[\w-]+)\s*:/g)) names.add(match[1]);
+    } else if (file.endsWith('.ts') && !file.endsWith('.d.ts') && !file.startsWith(`components${path.sep}`)) {
+      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/@cssprop\s+\[?(--lr-[\w-]+)/g)) names.add(match[1]);
+    }
+  }
+  return [...names].filter(name => !tokenNames.has(name)).sort();
+}
+
+function buildDtcg(source, looks, options, publicProperties) {
   const root = {
     $schema: 'https://www.designtokens.org/schemas/2025.10/format.json',
     $extensions: {
@@ -744,6 +763,7 @@ function buildDtcg(source, looks, options) {
       },
       'com.aceshooting.lyra.looks': looks,
       'com.aceshooting.lyra.options': options,
+      'com.aceshooting.lyra.publicProperties': publicProperties,
     },
   };
   for (const [name, token] of Object.entries(source.tokens)) {
@@ -850,7 +870,7 @@ export function buildDesignTokenArtifacts(source, packageDir = defaultPackageDir
   looks.defaultStyle = profile;
   const options = buildOptionPresetInterchange(readOptionPresetSources(packageDir));
   return [
-    [path.join(packageDir, 'design-tokens.json'), publishedJson(buildDtcg(canonicalSource, looks, options))],
+    [path.join(packageDir, 'design-tokens.json'), publishedJson(buildDtcg(canonicalSource, looks, options, readPublicProperties(packageDir, new Set(Object.entries(canonicalSource.tokens).flatMap(([name, token]) => [name, token.themeInput].filter(Boolean))))))],
     [path.join(packageDir, 'src', 'styles', 'design-tokens.css'), buildCss(source, layerOrder)],
     [path.join(packageDir, 'src', 'styles', 'tokens-root.css'), buildRootTokensCss(source, layerOrder)],
     [path.join(packageDir, 'src', 'internal', 'document-tokens.generated.ts'), buildDocumentTokenModule(source, layerOrder, packageDir)],

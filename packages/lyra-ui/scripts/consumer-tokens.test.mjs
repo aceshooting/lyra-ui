@@ -106,3 +106,19 @@ test('accepts every custom property the manifest documents and every input a doc
   assert.equal(scan.status, 0, scan.stderr);
   assert.match(scan.stdout, /found 0 unknown/);
 });
+
+test('accepts custom properties that theme modules document and that shipped stylesheets declare', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-theme-modules-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'theme.css'), `:root {
+  --lr-gemstone-selected-color: var(--lr-color-brand);
+  --lr-gemstone-selected-blur: 0.25rem;
+  --lr-gemstone-selected-shine-duration: 2s;
+  --lr-theme-surface-opacity: 0.72;
+  --lr-theme-surface-opacityy: 0.72;
+}`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'theme.css'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 1, scan.stderr);
+  assert.match(scan.stdout, /found 1 unknown/);
+  assert.match(scan.stderr, /theme\.css:6:3: Unknown token --lr-theme-surface-opacityy\. Did you mean --lr-theme-surface-opacity\?/);
+});

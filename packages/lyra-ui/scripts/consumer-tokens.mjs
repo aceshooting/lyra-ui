@@ -64,6 +64,8 @@ function inventory() {
   for (const group of Object.values(design.$extensions?.['com.aceshooting.lyra.options']?.presets ?? {})) {
     for (const preset of Object.values(group)) for (const name of Object.keys(preset)) tokens.add(name);
   }
+  // Style-axis inputs and treatment hooks that no single token or element owns.
+  for (const name of design.$extensions?.['com.aceshooting.lyra.publicProperties'] ?? []) tokens.add(name);
   manifestProperties(read('custom-elements.slim.json'), tokens);
   companionTokens(tokens);
   return [...tokens].sort();
