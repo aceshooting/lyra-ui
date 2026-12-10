@@ -430,6 +430,15 @@ export const ClampedFitToWidth: Story = {
 
            .data=${{ kind: 'calendar', days: days }}></lr-heatmap>
         </div>
+        <div>
+          <p style="margin: 0 0 0.25rem; font: 0.75rem system-ui;">max-cell-size="26", --lr-heatmap-grid-justify: center</p>
+          <lr-heatmap
+            fit-to-width
+            max-cell-size="26"
+            value-label="commits"
+            style="--lr-heatmap-grid-justify: center"
+            .data=${{ kind: 'calendar', days: days }}></lr-heatmap>
+        </div>
         <div style="inline-size: 180px;">
           <p style="margin: 0 0 0.25rem; font: 0.75rem system-ui;">narrow host, min-cell-size="14"</p>
           <lr-heatmap

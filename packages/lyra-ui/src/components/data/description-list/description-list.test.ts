@@ -161,3 +161,64 @@ it('normalizes invalid columns and size attributes and property writes to their 
   expect([list.columns, list.getAttribute('columns')]).to.deep.equal(['auto', 'auto']);
   expect([list.size, list.getAttribute('size')]).to.deep.equal(['m', 'm']);
 });
+
+describe('lr-description-list value hint and value tokens', () => {
+  const ITEMS = [
+    { label: 'Energy', value: '1.2 GWh', hint: '1,234,567 kWh' },
+    { label: 'Site', value: 'Harbor' },
+    { label: 'Blank', value: 'X', hint: '   ' },
+  ];
+  const shown = (dd: HTMLElement): string => {
+    const copy = dd.cloneNode(true) as HTMLElement;
+    copy.querySelector('span[hidden]')?.remove();
+    return copy.textContent ?? '';
+  };
+  const values = (list: LyraDescriptionList) => [...list.shadowRoot!.querySelectorAll<HTMLElement>('dd[part="value"]')];
+
+  it('gives a hinted value a native title and an accessible description, and leaves others alone', async () => {
+    const list = await fixture<LyraDescriptionList>(html`<lr-description-list .items=${ITEMS}></lr-description-list>`);
+    const [hinted, plain, blank] = values(list);
+    expect(hinted!.title).to.equal('1,234,567 kWh');
+    const describedBy = hinted!.getAttribute('aria-describedby');
+    expect(describedBy).to.be.a('string');
+    const target = list.shadowRoot!.getElementById(describedBy!);
+    expect(target?.textContent).to.equal('1,234,567 kWh');
+    expect(shown(hinted!), 'visible value text stays the value').to.equal('1.2 GWh');
+    expect(getComputedStyle(target!).display, 'the description text is not painted').to.equal('none');
+    for (const dd of [plain!, blank!]) {
+      expect(dd.hasAttribute('title')).to.equal(false);
+      expect(dd.hasAttribute('aria-describedby')).to.equal(false);
+      expect(dd.querySelector('span[hidden]') === null).to.equal(true);
+    }
+    expect(plain!.textContent).to.equal('Harbor');
+    await expect(list).to.be.accessible();
+  });
+
+  it('does not change the numeric rendering and ignores a non-string hint', async () => {
+    const list = await fixture<LyraDescriptionList>(html`<lr-description-list .items=${[
+      { label: 'Area', value: 12.5, hint: '12.5001' },
+      { label: 'Bad', value: 'v', hint: 5 },
+    ]}></lr-description-list>`);
+    const [num, bad] = values(list);
+    expect(shown(num!)).to.equal('12.5');
+    expect(num!.getAttribute('data-align')).to.equal('end');
+    expect(bad!.hasAttribute('title')).to.equal(false);
+  });
+
+  it('unset value tokens keep the inherited colour, weight and family', async () => {
+    const list = await fixture<LyraDescriptionList>(html`<lr-description-list
+      style="color: rgb(1, 2, 3); font-weight: 300; font-family: monospace" .items=${ITEMS}></lr-description-list>`);
+    const style = getComputedStyle(values(list)[1]!);
+    expect([style.color, style.fontWeight, style.fontFamily]).to.deep.equal(['rgb(1, 2, 3)', '300', 'monospace']);
+  });
+
+  it('value tokens restyle generated and slotted descriptions but not terms', async () => {
+    const tokens = '--lr-description-list-value-color: rgb(9, 8, 7); --lr-description-list-value-font-weight: 700; --lr-description-list-value-font-family: serif';
+    const list = await fixture<LyraDescriptionList>(html`<lr-description-list style=${tokens} .items=${ITEMS}></lr-description-list>`);
+    const style = getComputedStyle(values(list)[1]!);
+    expect([style.color, style.fontWeight, style.fontFamily]).to.deep.equal(['rgb(9, 8, 7)', '700', 'serif']);
+    expect(getComputedStyle(list.shadowRoot!.querySelector('dt')!).color).to.not.equal('rgb(9, 8, 7)');
+    const slotted = await fixture<LyraDescriptionList>(html`<lr-description-list style=${tokens}><dt>A</dt><dd>B</dd></lr-description-list>`);
+    expect(getComputedStyle(slotted.querySelector('dd')!).color).to.equal('rgb(9, 8, 7)');
+  });
+});

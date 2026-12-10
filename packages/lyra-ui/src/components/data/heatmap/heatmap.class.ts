@@ -305,6 +305,11 @@ const OVERLAY_STATE_KEYS: ReadonlySet<string> = new Set(['hoverCell', 'focusedCe
  * @cssprop [--lr-heatmap-legend-radius=0] - Corner radius of the legend row.
  * @cssprop [--lr-heatmap-legend-swatch-size=var(--lr-size-0-6rem)] - Size of a `legendStops` swatch and an annotation ring.
  * @cssprop [--lr-heatmap-legend-swatch-radius=var(--lr-radius-xs)] - Corner radius of a `legendStops` swatch.
+ * @cssprop [--lr-heatmap-grid-justify=start] - Inline alignment of the whole surface (cell grid,
+ *   its axis labels and overlays) inside the host: `start`, `center` or `end`, logical so it
+ *   follows the writing direction. It only shows once the surface is narrower than the host, for
+ *   example when `fitToWidth` is capped by `maxCellSize`. The legend stays within the surface's
+ *   width and keeps its own `--lr-heatmap-legend-justify`. Unset, the surface sits at the start.
  * @cssprop [--lr-heatmap-legend-justify=normal] - `justify-content` of the legend row, for example
  *   `center` or `flex-end`.
  * @cssprop [--lr-heatmap-legend-offset=var(--lr-space-xs)] - Distance between the grid and the

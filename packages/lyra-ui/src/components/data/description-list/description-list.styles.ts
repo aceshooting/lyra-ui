@@ -58,6 +58,9 @@ export const styles = css`
   ::slotted(dd) {
     grid-column: var(--_lr-description-list-value-column);
     margin: 0;
+    color: var(--lr-description-list-value-color, inherit);
+    font-weight: var(--lr-description-list-value-font-weight, inherit);
+    font-family: var(--lr-description-list-value-font-family, inherit);
     overflow-wrap: anywhere;
   }
   [part='value'][data-align='end'],

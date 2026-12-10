@@ -29,6 +29,10 @@ export interface LyraDescriptionListItem {
   readonly icon?: string;
   /** Decorative leading color swatch, any CSS color. An invalid color is ignored. */
   readonly swatch?: string;
+  /** Supplementary text for the value, such as the exact figure behind a rounded one. It is set as
+   *  the value's native `title` and as its accessible description, so it is not hover-only. Caller
+   *  data, not localized. Blank or non-string values are ignored. */
+  readonly hint?: string;
 }
 
 const EMPTY_ITEMS: readonly LyraDescriptionListItem[] = Object.freeze([]);
@@ -45,9 +49,12 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
   const icon = typeof rawIcon === 'string' && rawIcon.trim() ? rawIcon.trim() : undefined;
   const rawSwatch = readOwnDataValue(item, 'swatch');
   const swatch = typeof rawSwatch === 'string' ? sanitizeCssColor(rawSwatch.trim()) : undefined;
+  const rawHint = readOwnDataValue(item, 'hint');
+  const hint = typeof rawHint === 'string' && rawHint.trim() ? rawHint.trim() : undefined;
   return Object.freeze({
     label,
     value,
+    ...(hint ? { hint } : {}),
     ...(align ? { align } : {}),
     ...(icon ? { icon } : {}),
     ...(swatch ? { swatch } : {}),
@@ -59,7 +66,8 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
  * localized numeric values, or slot native `dt` and `dd` elements for richer content.
  *
  * @customElement lr-description-list
- * Generated items accept a decorative `icon` or `swatch` before the label. Slotted terms take any
+ * Generated items accept a decorative `icon` or `swatch` before the label and an optional `hint`
+ * for the value (its native title and accessible description). Slotted terms take any
  * leading content (an `<lr-icon aria-hidden="true">`, say) inside the `dt`.
  *
  * @slot - Alternating native term (`dt`) and description (`dd`) elements. Replaces `items`.
@@ -76,6 +84,9 @@ function projectDescriptionListItem(item: unknown): LyraDescriptionListItem | un
  * @cssprop [--lr-description-list-lead-gap=var(--lr-space-xs)] - Space between a lead and its label.
  * @cssprop [--lr-description-list-swatch-size=0.75em] - Width and height of a swatch.
  * @cssprop [--lr-description-list-label-font-weight=var(--lr-font-weight-medium)] - Term font weight.
+ * @cssprop [--lr-description-list-value-color=inherit] - Description text color.
+ * @cssprop [--lr-description-list-value-font-weight=inherit] - Description font weight.
+ * @cssprop [--lr-description-list-value-font-family=inherit] - Description font family.
  * @status experimental
  * @since 35.0.0
  */
@@ -136,7 +147,7 @@ export class LyraDescriptionList extends LyraElement {
   /** Whether the latest render produced a generated lead icon, whose registration may be deferred. */
   private rendersIcon = false;
 
-  private renderItem({ label, value, align, icon, swatch }: LyraDescriptionListItem): TemplateResult {
+  private renderItem({ label, value, align, icon, swatch, hint }: LyraDescriptionListItem, index: number): TemplateResult {
     const numeric = typeof value === 'number';
     const endAligned = align === 'end' || (align !== 'start' && numeric);
     const text = numeric ? getNumberFormat(this.effectiveLocale, { maximumSignificantDigits: 21 }).format(value) : value;
@@ -146,7 +157,8 @@ export class LyraDescriptionList extends LyraElement {
       : icon
         ? html`<lr-icon part="lead" name=${icon} library=${this.iconLibrary ?? nothing} aria-hidden="true"></lr-icon>`
         : nothing;
-    return html`<dt part="label" data-lead=${chip === nothing ? nothing : ''}>${chip}${bdi(label)}</dt><dd part="value" data-align=${endAligned ? 'end' : nothing}>${bdi(text)}</dd>`;
+    const hintId = hint ? `hint-${index}` : undefined;
+    return html`<dt part="label" data-lead=${chip === nothing ? nothing : ''}>${chip}${bdi(label)}</dt><dd part="value" data-align=${endAligned ? 'end' : nothing} title=${hint ?? nothing} aria-describedby=${hintId ?? nothing}>${bdi(text)}${hint ? html`<span id=${hintId!} hidden>${hint}</span>` : nothing}</dd>`;
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -161,7 +173,7 @@ export class LyraDescriptionList extends LyraElement {
   override render(): TemplateResult {
     this.rendersIcon = false;
     const items = this.slots.hasResolved() ? EMPTY_ITEMS : this.items;
-    return html`<dl part="base"><slot></slot>${items.map((item) => this.renderItem(item))}</dl>`;
+    return html`<dl part="base"><slot></slot>${items.map((item, index) => this.renderItem(item, index))}</dl>`;
   }
 }
 

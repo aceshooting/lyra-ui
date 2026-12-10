@@ -22,6 +22,19 @@ export const Details: Story = {
   `,
 };
 
+export const ValueHints: Story = {
+  render: () => html`
+    <lr-description-list
+      style="max-inline-size: 35rem; --lr-description-list-value-font-weight: var(--lr-font-weight-semibold)"
+      .items=${[
+        { label: 'Annual energy', value: '1.2 GWh', align: 'end', hint: '1,234,567 kWh' },
+        { label: 'Peak load', value: '4.8 MW', align: 'end', hint: '4,812 kW at 14:05' },
+        { label: 'Site', value: 'North campus' },
+      ]}
+    ></lr-description-list>
+  `,
+};
+
 export const RichDetails: Story = {
   render: () => html`
     <lr-description-list size="s" style="inline-size: 16rem">

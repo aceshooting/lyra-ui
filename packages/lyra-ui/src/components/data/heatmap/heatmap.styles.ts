@@ -25,6 +25,12 @@ export const styles = css`
 
   :host {
     ${blockHost}
+    /* One-column grid so --lr-heatmap-grid-justify can align the whole surface (grid, axis labels
+       and overlays) along the inline axis; unset, the base stretches exactly as it did as a block
+       child. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: var(--lr-heatmap-grid-justify, normal);
     /* Sequential ramp endpoints for the data-driven cell colors. Canvas can't consume var(), so
        heatmap.class.ts resolves these through getComputedStyle and interpolates between them; tokens,
        not literals, so hosts retheme the ramp without raw hex in the public API. */
@@ -76,6 +82,9 @@ export const styles = css`
   :host([fill]) {
     block-size: 100%;
     min-block-size: 0;
+    /* The grid host's one row takes the definite block size, so the base's 100% resolves as it did
+       against a block host. */
+    grid-template-rows: minmax(0, 1fr);
   }
   :host([fill]) [part="base"] {
     block-size: 100%;
