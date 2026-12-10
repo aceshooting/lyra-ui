@@ -453,7 +453,7 @@ it('hands parent-owned icon-only state directly from one rail to another', async
 
 it("manages destination-realm app-rail items structurally after adoption", async () => {
   const rail = (await fixture(
-    html`<lr-app-rail force-mode="icon-only"></lr-app-rail>`
+    html`<lr-app-rail force-mode="icon-only" mobile-breakpoint="0px"></lr-app-rail>`
   )) as LyraAppRail;
   rail.remove();
   const frame = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
@@ -739,16 +739,70 @@ it("ignores a queued old-owner media-query callback after adoption while current
 
 // -- forcing / auto sentinel ----------------------------------------------
 
-it("forcing mode stops it from responding to further matchMedia changes", async () => {
+it("forcing mode pins only the full/icon-only axis, ignoring the icon-only breakpoint", async () => {
   const el = (await fixture(
     html`<lr-app-rail><a href="/a">A</a></lr-app-rail>`
   )) as LyraAppRail;
   el.forceMode = 'full';
   await el.updateComplete;
 
-  fireMobileChange(el, true);
+  fireIconOnlyChange(el, true);
   await el.updateComplete;
 
+  expect(el.mode).to.equal("full");
+});
+
+for (const pinned of ['full', 'icon-only'] as const) {
+  it(`force-mode="${pinned}" still reports mobile while the mobile breakpoint matches`, async () => {
+    const el = (await fixture(
+      html`<lr-app-rail force-mode=${pinned}><a href="/a">A</a></lr-app-rail>`
+    )) as LyraAppRail;
+    expect(el.mode).to.equal(pinned);
+
+    fireMobileChange(el, true);
+    await el.updateComplete;
+    expect(el.mode).to.equal("mobile");
+    expect(el.getAttribute("mode")).to.equal("mobile");
+
+    fireMobileChange(el, false);
+    await el.updateComplete;
+    expect(el.mode, "leaving the breakpoint restores the pin").to.equal(pinned);
+    expect(el.getAttribute("mode")).to.equal(pinned);
+  });
+
+  it(`pinning ${pinned} while the mobile breakpoint already matches keeps mobile`, async () => {
+    const el = (await fixture(
+      html`<lr-app-rail><a href="/a">A</a></lr-app-rail>`
+    )) as LyraAppRail;
+    fireMobileChange(el, true);
+    await el.updateComplete;
+    expect(el.mode).to.equal("mobile");
+
+    el.forceMode = pinned;
+    await el.updateComplete;
+    expect(el.mode).to.equal("mobile");
+
+    fireMobileChange(el, false);
+    await el.updateComplete;
+    expect(el.mode).to.equal(pinned);
+  });
+}
+
+it("force-mode keeps mobile when the mobile breakpoint matches at mount", async () => {
+  window.matchMedia = ((query: string) =>
+    ({
+      matches: query.includes("max-width: 99999px"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as MediaQueryList)) as typeof window.matchMedia;
+  const el = (await fixture(
+    html`<lr-app-rail force-mode="full" mobile-breakpoint="99999px"><a href="/a">A</a></lr-app-rail>`
+  )) as LyraAppRail;
+  expect(el.mode).to.equal("mobile");
+  expect(el.getAttribute("mode")).to.equal("mobile");
+  el.mobileBreakpoint = "1px";
+  await el.updateComplete;
   expect(el.mode).to.equal("full");
 });
 
@@ -756,17 +810,17 @@ it('assigning "auto" releases a forced mode and re-syncs to the live breakpoint 
   const el = (await fixture(
     html`<lr-app-rail><a href="/a">A</a></lr-app-rail>`
   )) as LyraAppRail;
-  fireMobileChange(el, true);
+  fireIconOnlyChange(el, true);
   await el.updateComplete;
-  expect(el.mode).to.equal("mobile");
+  expect(el.mode).to.equal("icon-only");
 
-  el.forceMode = 'full'; // force full despite the live mobile match
+  el.forceMode = 'full'; // pin full despite the live icon-only match
   await el.updateComplete;
   expect(el.mode).to.equal("full");
 
   el.forceMode = 'auto';
   await el.updateComplete;
-  expect(el.mode).to.equal("mobile"); // resumes tracking, immediately re-reads the still-matching query
+  expect(el.mode).to.equal("icon-only"); // resumes tracking, immediately re-reads the still-matching query
 });
 
 it('makes "currently auto-tracking" observable via forceMode, distinct from a pinned value', async () => {
@@ -862,7 +916,7 @@ it("force-closes an open overlay and emits lr-toggle when mode leaves mobile, ig
   el.addEventListener("lr-toggle", (e) => e.preventDefault());
 
   const promise = oneEvent(el, "lr-toggle");
-  el.forceMode = 'full';
+  fireMobileChange(el, false);
   const ev = await promise;
 
   expect(el.open).to.be.false;
@@ -1091,7 +1145,7 @@ it("keeps a re-entrant mode change from a cancelable lr-toggle-request listener 
     '[part="toggle"]'
   ) as HTMLButtonElement;
   el.addEventListener("lr-toggle-request", () => {
-    el.forceMode = 'full';
+    fireMobileChange(el, false);
   });
 
   toggle.click();
@@ -2232,6 +2286,7 @@ describe("resizable", () => {
     const el = (await fixture(
       html`<lr-app-rail
         resizable
+        mobile-breakpoint="0px"
         rail-width="240"
         min-rail-width="190"
         max-rail-width="440"

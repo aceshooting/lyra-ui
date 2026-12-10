@@ -325,6 +325,7 @@ describe('standalone appearance assets', () => {
       const scope = doc.getElementById('scope')!;
       const rail = doc.createElement('lr-app-rail') as HTMLElement & { updateComplete: Promise<unknown> };
       rail.setAttribute('force-mode', 'full');
+      rail.setAttribute('mobile-breakpoint', '0px');
       scope.append(rail);
       await rail.updateComplete;
       expect(rail.shadowRoot!.querySelectorAll('[part~="base"]').length).to.equal(1);

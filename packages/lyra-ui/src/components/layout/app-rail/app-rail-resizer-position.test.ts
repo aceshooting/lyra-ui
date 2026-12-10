@@ -60,6 +60,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
     const el = document.createElement('lr-app-rail') as LyraAppRail;
     el.dir = direction;
     el.forceMode = 'full';
+    el.mobileBreakpoint = '0px';
     el.resizable = true;
     el.style.cssText = 'inline-size: 400px; block-size: 300px; --lr-app-rail-width: 220px; --lr-transition-base: 0ms;';
     try {

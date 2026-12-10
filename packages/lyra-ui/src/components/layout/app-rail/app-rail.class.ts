@@ -261,6 +261,7 @@ export interface LyraAppRailEventMap {
  *   is never obscured. `withoutToggle` only suppresses it in its OUTSIDE/closed position (the
  *   "open" trigger, redundant once a consumer wires an external `trigger`/`for`); it stays visible
  *   once reparented inside the open panel, since it is then the only in-panel dismiss control.
+ *   `withoutCloseButton` hides it in that open, in-panel position instead.
  * @csspart toggle-icon - The decorative wrapper around `[part="toggle"]`'s glyph.
  * @csspart backdrop - The mobile overlay's scrim. Visible while open.
  * @csspart collapse-toggle - The opt-in desktop collapse control, rendered inside
@@ -580,8 +581,10 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   @property({ attribute: 'preferred-mode', noAccessor: true })
   preferredMode?: LyraAppRailPreferredMode | null;
 
-  /** Pins the rail's effective `mode` to `'full'` or `'icon-only'`, bypassing the live
-   *  `icon-only-breakpoint`/`mobile-breakpoint` match entirely. The sentinel `'auto'` (and the
+  /** Pins the rail's non-mobile `mode` to `'full'` or `'icon-only'`, bypassing the live
+   *  `icon-only-breakpoint` match. The pin covers only the full/icon-only axis: while the
+   *  `mobile-breakpoint` matches, `mode` still reports `'mobile'`, and leaving that breakpoint
+   *  restores the pinned mode. The sentinel `'auto'` (and the
    *  unset default, `undefined`) release the pin and resume automatic breakpoint tracking --
    *  whether the rail is currently pinned or auto-tracking is itself observable this way:
    *  `forceMode === 'auto'` (or unset) means auto-tracking, any other value means pinned.
@@ -613,7 +616,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       return;
     }
     this.forced = true;
-    this.setEffectiveMode(next);
+    this.applyComputedMode();
   }
   private _forceMode?: LyraAppRailPreferredMode | 'auto';
 
@@ -626,6 +629,18 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  `toggle` csspart doc) as the panel's only in-panel dismiss control, and hiding it there too
    *  would leave the open panel with no in-panel way to close it at all -- only Escape/backdrop. */
   @property({ type: Boolean, reflect: true, attribute: 'without-toggle' }) withoutToggle = false;
+
+  /** Hides the built-in close control inside the open mobile overlay -- the reparented
+   *  `[part="toggle"]` -- for an application that renders its own close control in the panel,
+   *  e.g. in a slotted header. Only that open-state control is hidden: the closed-state toggle
+   *  still renders (unless `withoutToggle` is set), and Escape, a backdrop click and focus return
+   *  to the opener keep working. The application's own control must then dismiss the overlay,
+   *  for example by setting `open = false`; without one, Escape and the backdrop are the only
+   *  dismiss paths. Slotted content can style itself for the overlay from the reflected
+   *  `mode="mobile"` and `open` attributes. Has no effect outside `'mobile'` mode. This is
+   *  `lr-dialog`'s `without-close-button` spelling. `false` (the default) keeps the close control.
+   *  @default false */
+  @property({ type: Boolean, reflect: true, attribute: 'without-close-button' }) withoutCloseButton = false;
 
   /** Opts the desktop rail into auto-hide ("peek") mode: it rests as the `'icon-only'` strip and,
    *  while the pointer moves inside it or keyboard focus enters it, expands to the full rail as an
@@ -1033,8 +1048,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   // reads the settled `[mode]`/`[open]` DOM and may assign properties without re-entering it.
   private deferRailEvents = false;
   private deferredRailEvents: Array<() => void> = [];
-  // Whether matchMedia changes are currently ignored because a consumer
-  // pinned a specific mode via `forceMode` -- see the `mode` getter doc.
+  // Whether the full/icon-only axis is pinned via `forceMode`: the icon-only breakpoint and
+  // `preferredMode` are ignored while set, the mobile breakpoint never is -- see `forceMode`.
   private forced = false;
   private hotkeyWindow?: Window;
   private iconOnlyMatches = false;
@@ -1132,7 +1147,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   /**
    * The rail's current effective presentation. Always one of the three real
    * modes — never `'auto'` — reflecting either the live breakpoint match or,
-   * once pinned via `forceMode`, whatever mode is currently pinned.
+   * once pinned via `forceMode`, the pinned mode (or `'mobile'` while the
+   * mobile breakpoint matches).
    *
    * Read-only: this getter never accepts an assignment. Set `forceMode` to
    * pin `'full'`/`'icon-only'`, or to `'auto'`/unset to release the pin and
@@ -1816,7 +1832,6 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     mobileQuery.addEventListener('change', mobileListener);
     this.iconOnlyMatches = iconOnlyQuery.matches;
     this.mobileMatches = mobileQuery.matches;
-    if (this.forced) return;
     // The very first call here runs synchronously from connectedCallback(), before this same
     // mount's willUpdate() has had a chance to restore a persisted `preferredMode` (see
     // `pendingInitialModeAnnouncement`'s doc) -- compute the mode silently and let that first
@@ -1847,16 +1862,17 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
   // browser window a test runs in.
   private onIconOnlyChange = (e: MediaQueryListEvent): void => {
     this.iconOnlyMatches = e.matches;
-    if (!this.forced) this.applyComputedMode();
+    this.applyComputedMode();
   };
   private onMobileChange = (e: MediaQueryListEvent): void => {
     this.mobileMatches = e.matches;
-    if (!this.forced) this.applyComputedMode();
+    this.applyComputedMode();
   };
 
   private applyComputedMode(options?: { silent?: boolean }): void {
     this.setEffectiveMode(
-      computeAppRailMode(this.iconOnlyMatches, this.mobileMatches, this.modePreference),
+      computeAppRailMode(this.iconOnlyMatches, this.mobileMatches,
+        this.forced ? (this._forceMode as LyraAppRailPreferredMode) : this.modePreference),
       options,
     );
   }

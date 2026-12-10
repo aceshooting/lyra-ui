@@ -15,7 +15,11 @@ for (const continuation of ['mobile', 'full', 'disconnected'] as const) {
     const overflow = document.documentElement.style.overflow;
     rail.remove(); rail.forceMode = 'auto'; rail.mobileBreakpoint = '99999px'; rail.open = true;
     wrapper.append(rail);
-    if (continuation === 'full') rail.forceMode = 'full';
+    if (continuation === 'full') {
+      // A pinned rail still tracks the mobile breakpoint, so leave it synchronously.
+      rail.forceMode = 'full';
+      (rail as unknown as { onMobileChange(e: { matches: boolean }): void }).onMobileChange({ matches: false });
+    }
     else if (continuation === 'disconnected') rail.remove();
     await rail.updateComplete; await Promise.resolve();
     if (continuation === 'mobile') {

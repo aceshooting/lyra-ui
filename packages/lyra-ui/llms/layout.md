@@ -3118,7 +3118,7 @@ persist its committed `widthPx` yourself. Listen for the preceding cancelable
 `preferredMode` separately lets a host manually prefer `'full'`/`'icon-only'` for the non-mobile
 breakpoint axis (e.g. a user's own collapse toggle) while `mobile-breakpoint` continues to be tracked
 automatically regardless — it's only consulted while `forceMode` is `'auto'` or unset; an explicit
-`forceMode` value takes full priority. A `preferredMode` restored from `localStorage` on mount is
+`forceMode` value takes priority on that same axis. A `preferredMode` restored from `localStorage` on mount is
 observable the same way a live change is: it fires `lr-mode-change` too (see **Events** below),
 letting a consumer that syncs app chrome to the rail's mode pick up the restored value on load.
 
@@ -3138,11 +3138,13 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   one of the three real modes (`'full'|'icon-only'|'mobile'`), never `'auto'`; assigning it now
   throws (`el.mode = 'icon-only'` -> TypeError).
 - `forceMode?: 'full' | 'icon-only' | 'auto'` (attribute `force-mode`, not reflected) — replaces `mode`'s
-  former write side as of 9.0.0. Assigning `'full'`/`'icon-only'` pins that mode and stops the
-  element responding to breakpoint changes; assigning `'auto'` (or leaving it unset) releases the
-  pin and resumes automatic viewport tracking. `'mobile'` can never be force-pinned here — the
-  mobile breakpoint is always tracked automatically regardless, mirroring `preferredMode`'s scope
-  below; widen `mobile-breakpoint` for a guaranteed-mobile state instead. Settable via the
+  former write side as of 9.0.0. Assigning `'full'`/`'icon-only'` pins the non-mobile axis, so the
+  element stops responding to `icon-only-breakpoint`; assigning `'auto'` (or leaving it unset)
+  releases the pin and resumes automatic viewport tracking. `'mobile'` can never be force-pinned
+  here, and the pin never suppresses it: while `mobile-breakpoint` matches, `mode` reports
+  `'mobile'`, and leaving that breakpoint restores the pinned mode. This mirrors `preferredMode`'s
+  scope below. Widen `mobile-breakpoint` for a guaranteed-mobile state, or set
+  `mobile-breakpoint="0px"` for a rail that never goes mobile. Settable via the
   `force-mode` attribute too (`force-mode="icon-only"`, `force-mode="auto"`).
 - `iconOnlyBreakpoint: string = '960px'` (attribute `icon-only-breakpoint`) — any valid CSS length,
   used directly in a `(max-width: ...)` media query; below it the rail switches from `'full'` to
@@ -3210,6 +3212,29 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   been reparented inside the trapped `[part="panel"]` (see the CSS parts entry below) as the
   panel's only in-panel dismiss control, and hiding it there too would leave the open panel with no
   in-panel way to close it at all besides Escape/backdrop.
+- `withoutCloseButton: boolean = false` (reflected, attribute `without-close-button`, the same
+  spelling as `lr-dialog`) — hides that built-in close control inside the open mobile overlay, for
+  an application that renders its own close control in the panel. Only the open-state control is
+  hidden: the closed-state toggle still renders (unless `without-toggle` is also set), and Escape,
+  a backdrop click and focus return to the opener keep working. The application's own control must
+  dismiss the overlay, e.g. with `rail.open = false`; without one, Escape and the backdrop are the
+  only dismiss paths. No effect outside `'mobile'` mode. Slotted content styles itself for the
+  overlay from the reflected `mode` and `open` attributes:
+
+  ```html
+  <style>
+    .own-close { display: none; }
+    lr-app-rail[mode='mobile'][open] .own-close { display: inline-flex; }
+  </style>
+  <lr-app-rail without-close-button>
+    <span slot="header">Acme <button class="own-close" type="button">Done</button></span>
+    …
+  </lr-app-rail>
+  ```
+
+  ```js
+  rail.querySelector('.own-close').addEventListener('click', () => { rail.open = false; });
+  ```
 - `trigger: HTMLElement | null = null` (attribute: false) — direct reference to an external element
   that opens this rail's mobile overlay (e.g. an application-chrome hamburger button used together
   with `withoutToggle`). When set (or resolved through `for`), closing the overlay by any path —
@@ -3369,7 +3394,8 @@ like `<lr-dialog>`'s in-panel close button, then moved back to its resting posit
 immediately ahead of `[part="panel"]`, once closed; the same button element is reused throughout,
 never destroyed/recreated, so a reference captured before opening remains valid after closing, and
 it renders as its own reserved row ahead of the `header` slot rather than an absolute overlay on
-top of it, so a wide/slotted header is never obscured), `toggle-icon` (the decorative wrapper around
+top of it, so a wide/slotted header is never obscured; `withoutCloseButton` hides it in that open,
+in-panel position), `toggle-icon` (the decorative wrapper around
 the toggle's glyph), `backdrop`, `panel` (`base`/`panel` are mutually exclusive on the same
 underlying element — see above), `resizer` (the `resizable` opt-in's drag handle, only rendered while
 `resizable` and `mode` is `'full'`; its hit target lies wholly outside the rail's inline-end edge,
@@ -3509,7 +3535,7 @@ An auto-hide sidebar that peeks open over the content and docks only when pinned
 ```
 
 ```ts
-rail.forceMode = "icon-only"; // force a presentation regardless of viewport width
+rail.forceMode = "icon-only"; // pin the desktop presentation; below mobile-breakpoint it is still 'mobile'
 rail.forceMode = "auto"; // release the force, resume live breakpoint tracking
 ```
 

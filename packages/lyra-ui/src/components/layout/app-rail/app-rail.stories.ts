@@ -162,6 +162,41 @@ export const ExternalMobileControl: Story = {
   `,
 };
 
+function closeOwningRail(event: Event): void {
+  (event.currentTarget as HTMLElement).closest<LyraAppRail>("lr-app-rail")!.open = false;
+}
+
+export const OwnMobileCloseControl: Story = {
+  name: "Own mobile close control (without-close-button)",
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Set `without-close-button` when the application renders its own close control inside the open mobile overlay. Only the built-in close in the open panel is hidden; the closed-state toggle, Escape, the backdrop and focus return keep working. The application control dismisses the overlay with `open = false`. Slotted content keys its overlay-only styling off the rail\'s reflected `mode="mobile"` and `open` attributes.',
+      },
+    },
+  },
+  render: () =>
+    page(html`
+      <style>
+        .own-close { display: none; }
+        lr-app-rail[mode="mobile"][open] .own-close { display: inline-flex; }
+      </style>
+      <lr-app-rail
+        without-close-button
+        label="Primary"
+        mobile-breakpoint="9999px"
+        style="block-size:100%;"
+      >
+        <span slot="header" style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; padding:0.5rem; font-weight:600;">
+          Acme
+          <button class="own-close" type="button" @click=${closeOwningRail}>Done</button>
+        </span>
+        ${navItems}
+      </lr-app-rail>
+    `),
+};
+
 function launchFocusFallbackRail(event: Event): void {
   const demo = (event.currentTarget as HTMLElement).closest('[data-demo]')!;
   const rail = demo.querySelector<LyraAppRail>('lr-app-rail')!;
