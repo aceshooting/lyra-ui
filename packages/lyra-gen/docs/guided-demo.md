@@ -165,6 +165,15 @@ conversation.restart();
   while it runs, the latest values are built once it finishes, so a burst of edits costs at most
   two revisions. Navigation cancels a pending control rebuild, and the navigation build uses the
   latest controls.
+- **Steps can start from their own control values.** By default (`controlsOnNavigate: 'keep'`)
+  edited values carry across every navigation. With `controlsOnNavigate: 'reset'`, each
+  `restart()`, `choose()`, `back()` or `goTo()` rebuilds the controls from the initial `controls`
+  merged with the entered step's optional `controls`, so Back re-enters a step from its defaults
+  rather than from the edits made on a later step. `retry()` and edits while you stay on one step
+  keep the current values, and those edits still coalesce. For example,
+  `weather: { id: 'weather', controls: { unit: 'celsius' }, choices: [...] }`. A step's `controls`
+  must be a plain JSON object; the merged values of any step hold at most 64 entries, or creation
+  throws `TypeError`.
 - **Focus moves only if you opt in.** After a navigation renders, `snapshot.focusTarget` names the
   choice to focus: the first choice of the new step, or after Back the choice that was undone.
   Control edits never set it. The helper moves focus only when you supply `resolveFocus`, and only

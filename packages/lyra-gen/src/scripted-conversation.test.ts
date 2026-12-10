@@ -199,3 +199,100 @@ test('goTo restores a validated path and rejects an undeclared one', async () =>
   assert.deepEqual(conversation.snapshot.steps, ['intro', 'weather', 'done']);
   assert.equal(conversation.snapshot.canGoBack, true);
 });
+
+const stepDefaults: LyraGenScriptedTree<Copy> = {
+  ...tree,
+  steps: { ...tree.steps, weather: { ...tree.steps['weather']!, controls: { unit: 'celsius', nights: 5 } } },
+};
+
+test('controls keep their edited values across navigation when controlsOnNavigate is unset', async () => {
+  const builds: string[] = [];
+  const conversation = createScriptedConversation({ tree: stepDefaults, catalog, surfaceId: 'guided', controls: { nights: 1 }, buildStep: (path, controls) => {
+    builds.push(`${path.step}:${JSON.stringify(controls)}`);
+    return body(path, controls);
+  } });
+  conversation.restart(); await settle();
+  conversation.setControls({ nights: 2 }); await settle();
+  conversation.choose('weather'); await settle();
+  conversation.back(); await settle();
+  conversation.restart(); await settle();
+  // Step defaults apply only with controlsOnNavigate: 'reset'.
+  assert.deepEqual(builds, ['intro:{"nights":1}', 'intro:{"nights":2}', 'weather:{"nights":2}', 'intro:{"nights":2}', 'intro:{"nights":2}']);
+  assert.deepEqual(conversation.snapshot.controls, { nights: 2 });
+});
+
+test('controlsOnNavigate reset rebuilds the controls from the initial values and the entered step defaults', async () => {
+  const builds: string[] = [];
+  const conversation = createScriptedConversation({ tree: stepDefaults, catalog, surfaceId: 'guided', controls: { nights: 1, unit: 'kelvin' }, controlsOnNavigate: 'reset', buildStep: (path, controls) => {
+    builds.push(`${path.step}:${JSON.stringify(controls)}`);
+    return body(path, controls);
+  } });
+  assert.deepEqual(conversation.snapshot.controls, { nights: 1, unit: 'kelvin' });
+  conversation.restart(); await settle();
+  conversation.setControls({ nights: 2 }); await settle();
+  conversation.choose('weather'); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 5, unit: 'celsius' });
+  conversation.setControls({ nights: 7 }); await settle();
+  conversation.retry(); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 7, unit: 'celsius' }, 'retry rebuilds the same step with its edits');
+  conversation.choose('dry'); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 1, unit: 'kelvin' });
+  conversation.back(); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 5, unit: 'celsius' }, 'Back re-enters the step from its defaults');
+  conversation.setControls({ nights: 9 }); await settle();
+  conversation.restart(); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 1, unit: 'kelvin' });
+  conversation.goTo(['weather']); await settle();
+  assert.deepEqual(conversation.snapshot.controls, { nights: 5, unit: 'celsius' });
+  assert.deepEqual(builds, [
+    'intro:{"nights":1,"unit":"kelvin"}', 'intro:{"nights":2,"unit":"kelvin"}',
+    'weather:{"nights":5,"unit":"celsius"}', 'weather:{"nights":7,"unit":"celsius"}', 'weather:{"nights":7,"unit":"celsius"}',
+    'done:{"nights":1,"unit":"kelvin"}', 'weather:{"nights":5,"unit":"celsius"}', 'weather:{"nights":9,"unit":"celsius"}',
+    'intro:{"nights":1,"unit":"kelvin"}', 'weather:{"nights":5,"unit":"celsius"}',
+  ]);
+  assert.ok(Object.isFrozen(conversation.snapshot.controls));
+});
+
+test('with controlsOnNavigate reset, edits on one step still coalesce and navigation drops a queued edit', async () => {
+  const builds: string[] = [];
+  const gates: Array<ReturnType<typeof deferred<void>>> = [];
+  const conversation = createScriptedConversation({ tree: stepDefaults, catalog, surfaceId: 'guided', controls: { nights: 1 }, controlsOnNavigate: 'reset', buildStep: async (path, controls) => {
+    builds.push(`${path.step}:${JSON.stringify(controls)}`);
+    const gate = deferred<void>(); gates.push(gate); await gate.promise;
+    return body(path, controls);
+  } });
+  conversation.restart(); gates[0]!.resolve(); await settle();
+  conversation.setControls({ nights: 2 });
+  conversation.setControls({ nights: 3 });
+  conversation.setControls({ nights: 4 });
+  assert.equal(builds.length, 2);
+  gates[1]!.resolve(); await settle();
+  gates[2]!.resolve(); await settle();
+  assert.deepEqual(builds, ['intro:{"nights":1}', 'intro:{"nights":2}', 'intro:{"nights":4}']);
+  assert.equal(conversation.snapshot.document!.revision, 3);
+  conversation.setControls({ nights: 6 });
+  conversation.setControls({ nights: 8 });
+  conversation.choose('weather');
+  assert.deepEqual(conversation.snapshot.controls, { nights: 5, unit: 'celsius' });
+  for (const gate of gates.slice(3)) gate.resolve();
+  await settle();
+  gates.at(-1)!.resolve(); await settle();
+  assert.deepEqual(builds.slice(3), ['intro:{"nights":6}', 'weather:{"nights":5,"unit":"celsius"}']);
+  assert.equal(conversation.snapshot.status, 'ready');
+  assert.deepEqual(conversation.snapshot.controls, { nights: 5, unit: 'celsius' });
+});
+
+test('invalid step controls and an unknown controlsOnNavigate are rejected', () => {
+  const bad = { ...tree, steps: { ...tree.steps, weather: { ...tree.steps['weather']!, controls: [1] } } };
+  const result = validateScriptedTree(bad);
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.equal(result.diagnostics[0]!.code, 'scripted.controls');
+  const tooMany = Object.fromEntries(Array.from({ length: 65 }, (_, index) => [`k${index}`, index]));
+  assert.equal(validateScriptedTree({ ...tree, steps: { ...tree.steps, done: { id: 'done', choices: [], controls: tooMany } } }).ok, false);
+  assert.throws(() => createScriptedConversation({ tree, catalog, surfaceId: 'guided', buildStep: body, controlsOnNavigate: 'clear' as 'reset' }), TypeError);
+  const initial = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`a${index}`, index]));
+  const step = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`b${index}`, index]));
+  const wide = { ...tree, steps: { ...tree.steps, done: { id: 'done', choices: [], controls: step } } };
+  assert.throws(() => createScriptedConversation({ tree: wide, catalog, surfaceId: 'guided', buildStep: body, controls: initial, controlsOnNavigate: 'reset' }), TypeError);
+  assert.doesNotThrow(() => createScriptedConversation({ tree: wide, catalog, surfaceId: 'guided', buildStep: body, controls: initial }));
+});

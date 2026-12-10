@@ -1731,6 +1731,7 @@
         "LyraGenScriptedConnection": "scripted-conversation.d.ts#LyraGenScriptedConnection",
         "LyraGenScriptedConnectOptions": "scripted-conversation.d.ts#LyraGenScriptedConnectOptions",
         "LyraGenScriptedControls": "scripted-conversation.d.ts#LyraGenScriptedControls",
+        "LyraGenScriptedControlsOnNavigate": "scripted-conversation.d.ts#LyraGenScriptedControlsOnNavigate",
         "LyraGenScriptedConversation": "scripted-conversation.d.ts#LyraGenScriptedConversation",
         "LyraGenScriptedEntry": "scripted-conversation.d.ts#LyraGenScriptedEntry",
         "LyraGenScriptedFocusTarget": "scripted-conversation.d.ts#LyraGenScriptedFocusTarget",
@@ -3976,6 +3977,10 @@
       "hash": "69726ff7af361234e835e66923ed9eecacbf18cb4e038a234ca8821d340853fe",
       "profile": "supported"
     },
+    "scripted-conversation.d.ts#LyraGenScriptedControlsOnNavigate": {
+      "hash": "72cb0c6bbe8fc1f002f39504f52915dad2e6db12aa7e4b2f5962b795a489a7f2",
+      "profile": "supported"
+    },
     "scripted-conversation.d.ts#LyraGenScriptedConversation": {
       "hash": "0f7e8feb3a41355375702f72aee63150a02fcef6769b42378de3166abc3cd6a5",
       "profile": "supported"
@@ -3993,7 +3998,7 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedOptions": {
-      "hash": "16366d0d771b0d797c1ca2023603c84c56294f1b9aa3e615a2b2a3c65aef264b",
+      "hash": "269525b769b41b7d0b57ea99ccc3e4cef6a97bff4e5e8bd533cfcd0e9373f3de",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedPath": {
@@ -4013,7 +4018,7 @@
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedStep": {
-      "hash": "b455209286b45e30bb4be197a731a50c7ae4e2b6b012f122dc1774525f5eafe3",
+      "hash": "fb2f1307d4af261fbb5168d9aa99be5c1cec6cb714d4eeb53de23d3d03f62727",
       "profile": "supported"
     },
     "scripted-conversation.d.ts#LyraGenScriptedTransition": {

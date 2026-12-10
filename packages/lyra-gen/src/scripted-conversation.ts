@@ -21,6 +21,11 @@ export interface LyraGenScriptedStep<TCopy = unknown> {
   readonly id: string;
   readonly choices: readonly LyraGenScriptedChoice<TCopy>[];
   readonly copy?: TCopy;
+  /**
+   * Control values this step starts from, merged over the initial `controls` each time a navigation
+   * enters the step. Read only with `controlsOnNavigate: 'reset'`.
+   */
+  readonly controls?: LyraGenScriptedControls;
 }
 /** An acyclic choice tree (shared continuations allowed) with every step reachable from `start`. */
 export interface LyraGenScriptedTree<TCopy = unknown> {
@@ -51,12 +56,20 @@ export type LyraGenScriptedBuildStep = (path: LyraGenScriptedPath, controls: Lyr
 export type LyraGenScriptedTransition = 'restart' | 'choose' | 'back' | 'goto' | 'retry' | 'controls';
 export type LyraGenScriptedStatus = 'idle' | 'building' | 'ready' | 'error' | 'disposed';
 export type LyraGenScriptedResult = 'accepted' | 'unknown' | 'unavailable' | 'disposed';
+/** What a navigation does to the control values: keep the current ones, or start the entered step from its defaults. */
+export type LyraGenScriptedControlsOnNavigate = 'keep' | 'reset';
 export interface LyraGenScriptedOptions<TCopy = unknown> {
   readonly tree: LyraGenScriptedTree<TCopy>;
   readonly catalog: LyraGenCatalog;
   readonly surfaceId: string;
   readonly buildStep: LyraGenScriptedBuildStep;
   readonly controls?: LyraGenScriptedControls;
+  /**
+   * `'keep'` (default) carries edited control values across every navigation. `'reset'` rebuilds them
+   * whenever `restart()`, `choose()`, `back()` or `goTo()` enters a step: the initial `controls`
+   * merged with that step's own `controls`. `retry()` and edits on the same step keep the current values.
+   */
+  readonly controlsOnNavigate?: LyraGenScriptedControlsOnNavigate;
   /** The first revision published (default 1); later ones only increase. */
   readonly revisionStart?: number;
   readonly validation?: LyraGenValidationOptions;
@@ -132,6 +145,7 @@ export function validateScriptedTree<TCopy>(input: unknown): LyraGenResult<LyraG
       seen.add(choice['id']);
       if (!Object.hasOwn(steps, choice['next'])) diagnostics.push(issue('scripted.target', at + '/next', 'A choice leads to an undeclared step.'));
     });
+    if (step['controls'] !== undefined && !boundedControls(step['controls'])) diagnostics.push(issue('scripted.controls', path + '/controls', `Step controls must be a plain JSON object with at most ${MAX_CONTROLS} values.`));
   }
   if (diagnostics.length) return { ok: false, diagnostics: diagnostics.slice(0, 32) };
   const tree = input as unknown as LyraGenScriptedTree<TCopy>;
@@ -167,6 +181,11 @@ export function resolveScriptedPath(tree: LyraGenScriptedTree<unknown>, choices:
   return { ok: true, value: freeze({ choices: freeze([...choices]), steps: freeze(steps), step: steps.at(-1)! }), diagnostics: [] };
 }
 
+function boundedControls(values: unknown): boolean {
+  const admitted = snapshotJson(values);
+  return admitted.ok && record(admitted.value) && Object.keys(admitted.value).length <= MAX_CONTROLS;
+}
+
 function admitControls(values: unknown): LyraGenScriptedControls {
   const admitted = snapshotJson(values);
   if (!admitted.ok || !record(admitted.value) || Object.keys(admitted.value).length > MAX_CONTROLS) throw new TypeError('Scripted controls must be a bounded plain JSON object.');
@@ -180,6 +199,8 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
   private readonly listeners = new Set<LyraGenScriptedListener<TCopy>>();
   private path: LyraGenScriptedPath;
   private controls: LyraGenScriptedControls;
+  /** Per step, the values a `'reset'` navigation starts it from; absent for `'keep'`. */
+  private readonly stepControls?: ReadonlyMap<string, LyraGenScriptedControls>;
   private status: LyraGenScriptedStatus = 'idle';
   private generation = 0;
   private nextRevision: number;
@@ -204,7 +225,15 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     this.tree = tree.value;
     this.options = options;
     this.nextRevision = start;
+    const onNavigate = options.controlsOnNavigate ?? 'keep';
+    if (onNavigate !== 'keep' && onNavigate !== 'reset') throw new TypeError("controlsOnNavigate must be 'keep' or 'reset'.");
     this.controls = admitControls(options.controls ?? {});
+    if (onNavigate === 'reset') {
+      // Merged up front, so an over-wide step fails at creation rather than mid-conversation.
+      const initial = this.controls;
+      this.stepControls = new Map(Object.values(this.tree.steps).map(step => [step.id, admitControls({ ...initial, ...step.controls })]));
+      this.controls = this.stepControls.get(this.tree.start)!;
+    }
     this.path = (resolveScriptedPath(this.tree, []) as { value: LyraGenScriptedPath }).value;
     this.current = this.project();
   }
@@ -219,7 +248,7 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     return () => { this.listeners.delete(listener); };
   }
 
-  /** Start, or return to the start step; the controls keep their current values. */
+  /** Start, or return to the start step; the controls keep their current values unless `controlsOnNavigate` is `'reset'`. */
   restart(): LyraGenScriptedResult { return this.navigate([], 'restart'); }
   /** Take one of the current step's choices. */
   choose(choiceId: string): LyraGenScriptedResult {
@@ -283,6 +312,7 @@ export class LyraGenScriptedConversation<TCopy = unknown> {
     const choiceId = undone !== undefined && step.choices.some(choice => choice.id === undone) ? undone : step.choices[0]?.id;
     this.pendingFocus = freeze(choiceId !== undefined ? { reason, choiceId } : { reason });
     this.controlsQueued = false;
+    if (this.stepControls && reason !== 'retry') this.controls = this.stepControls.get(this.path.step)!;
     this.run(reason);
     return 'accepted';
   }

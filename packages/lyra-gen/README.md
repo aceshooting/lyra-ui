@@ -380,7 +380,8 @@ production bundles leave out when it is only imported in development builds.
 `@aceshooting/lyra-gen/scripted-conversation.js` drives a branching, no-model conversation on one
 generated surface: `createScriptedConversation()` takes a validated choice tree and a `buildStep()`
 returning each step's view or patch, owns the path, Back and Restart, gives every transition a new
-strictly increasing revision, never lands a superseded build and coalesces control edits;
+strictly increasing revision, never lands a superseded build and coalesces control edits
+(`controlsOnNavigate: 'reset'` starts each entered step from the initial and per-step `controls`);
 `connectScriptedConversation()` binds it to an `lr-gen-view`. See
 [guided demo](docs/guided-demo.md#build-a-branching-scripted-conversation).
 `@aceshooting/lyra-gen/adapters/a2ui-candidate.js` also exports `A2uiV1Processor`, an opt-in A2UI v1.0
