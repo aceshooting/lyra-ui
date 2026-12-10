@@ -3,6 +3,7 @@ import { activeFill, disabledControl, focusRing, focusRingInset, focusRingShorth
 import { css } from 'lit';
 import { mapAnchorClosePlacement, mapAnchorSurface, mapOverlayPanel, mapOverlayPanelLayer, mapOverlayCloseButton, mapOverlayCloseButtonHover, mapOverlayCloseButtonActive } from '../../../internal/map-overlay-panel.styles.js';
 import { glassSurface } from '../../../internal/glass-surface.styles.js';
+import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 
 export const styles = css`
@@ -1236,7 +1237,7 @@ export const styles = css`
 
   /* One material for chrome and actions: only the action parts set the private action fill, and no
      chrome surface sits inside an action, so the chrome resolves the plain surface fill. */
-  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, [part~="initialization-control"], [part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="anchor-close"], [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--_lr-map-control-fill, var(--lr-color-surface)))`)}
+  ${glassSurface('.maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, [part~="initialization-control"], [part="drawing-summary"], [part="drawing-status"], [part="drawing-measurement"], [part="pick-center"], [part="pick-cancel"], [part="drawing-add"], [part="drawing-undo"], [part="drawing-complete"], [part="drawing-cancel"], [part="anchor-close"]:not([data-appearance="icon"]), [part="scene-toggle"], button[part="scene-item"], [part="scene-pagination"] button', css`var(--_lr-map-action-fill, var(--_lr-map-control-fill, var(--lr-color-surface)))`)}
   /* Only the control chrome reads the public control fill; actions keep the action fill. */
   .maplibregl-ctrl-group, .maplibregl-ctrl-scale, .maplibregl-ctrl-attrib, [part~='initialization-control'] {
     --_lr-map-control-fill: var(--lr-map-control-bg, var(--lr-color-surface));
@@ -1251,6 +1252,35 @@ export const styles = css`
   [part='anchor-close']:where(:active) {
     --_lr-map-action-fill: var(--lr-map-popup-close-button-active-bg, var(--lr-map-action-active-bg, ${activeFill('var(--lr-color-brand-quiet)')}));
     color: var(--lr-map-popup-close-button-active-color, var(--lr-color-brand));
+  }
+  /* anchorCloseAppearance='icon': the same borderless icon button lr-map-anchor renders, outside the
+     glass action material, painting hover and press from the popup close-button properties. */
+  [part='anchor-close'][data-appearance='icon'] {
+    display: inline-flex;
+    ${mapOverlayCloseButton}
+    transition: var(--lr-transition-interactive);
+    ${iconCentring}
+  }
+  [part='anchor-close'][data-appearance='icon']:where(:hover) {
+    ${mapOverlayCloseButtonHover}
+  }
+  [part='anchor-close'][data-appearance='icon']:where(:active) {
+    ${mapOverlayCloseButtonActive}
+  }
+  [part='anchor-close-icon'] {
+    display: inline-flex;
+    font-size: var(--lr-font-size-lg);
+  }
+  @media (forced-colors: active) {
+    /* Forced colors flatten the icon close button's hover and pressed fills, so give it a system edge. */
+    [part='anchor-close'][data-appearance='icon']:where(:hover) {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='anchor-close'][data-appearance='icon']:where(:active) {
+      outline-style: double;
+      outline-width: var(--lr-border-width-medium);
+    }
   }
   ${glassScrollLayerStyles}
   [part='legend'] > .glass-scroll-layer {

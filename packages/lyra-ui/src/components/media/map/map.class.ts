@@ -37,7 +37,7 @@ import {
 import { literalSetConverter, trueDefaultBooleanConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { litDevWarnings } from '../../../internal/dev-warning.js';
-import { chevronIcon, pauseIcon, playIcon } from '../../../internal/icons.js';
+import { chevronIcon, closeIcon, pauseIcon, playIcon } from '../../../internal/icons.js';
 import { formatMediaTime, formatPlaybackRate, withCurrentRate } from '../../../internal/media-time.js';
 import { mapPlaybackControlStyles } from './map-playback-control.styles.js';
 import { MapHoverReadout, mapHoverReadoutStyles } from './map-hover-readout.js';
@@ -319,6 +319,9 @@ export type LyraMapLegendPlacement = 'top' | 'bottom' | 'start' | 'end' | 'top-s
 /** Which native control corners the legend clears: the whole top and bottom rows, only its own column's corners, or none (placed from the map edge). */
 export type LyraMapLegendClearance = 'row' | 'corner' | 'none';
 const LEGEND_CLEARANCE = literalSetConverter<LyraMapLegendClearance>(['row', 'corner', 'none'], 'row');
+/** Shape of the `anchor` slot's close action: a localized text button, or the icon button `lr-map-anchor` renders. */
+export type LyraMapAnchorCloseAppearance = 'text' | 'icon';
+const ANCHOR_CLOSE_APPEARANCE = literalSetConverter<LyraMapAnchorCloseAppearance>(['text', 'icon'], 'text');
 /** Order legend rows fill the `--lr-map-legend-columns` columns: across each row, or down each column. */
 export type LyraMapLegendFlow = 'row' | 'column';
 const LEGEND_FLOW = literalSetConverter<LyraMapLegendFlow>(['row', 'column'], 'row');
@@ -2329,7 +2332,9 @@ export interface LyraMapEventMap {
  * @csspart playback-time - The elapsed time and duration readout.
  * @csspart playback-rate - The playback speed selector.
  * @csspart playback-follow-button - The camera-follow toggle.
- * @csspart anchor-close - Optional localized anchor close button.
+ * @csspart anchor-close - Optional localized anchor close button: a text button, or under
+ *   `anchorCloseAppearance = 'icon'` an icon button named by the localized `close` string.
+ * @csspart anchor-close-icon - The glyph wrapper of `anchor-close` under `anchorCloseAppearance = 'icon'`.
  * @csspart hover-readout - Plain-text tooltip shown for `hoverReadoutFormatter` results.
  * @event lr-map-draw-start - Frozen drawing snapshot after the first accepted vertex, before change.
  * @event lr-map-draw-change - Frozen drawing snapshot after an accepted vertex, undo or vertex edit; explicit completed edits include recomputed geometry and spherical metrics.
@@ -2480,6 +2485,8 @@ export interface LyraMapEventMap {
  *   and kept inside the map, following the point through camera moves and hidden while the point
  *   is off screen. The element only positions it (`part="anchor"` supplies a default surface);
  *   the slotted content owns its semantics, close control and focus.
+ * @slot anchor-close-icon - Replaces the default close glyph of `anchor-close` under
+ *   `anchorCloseAppearance = 'icon'`; the button keeps its localized accessible name.
  * @csspart anchor - The positioned wrapper of the `anchor` slot: a column holding `anchor-body`
  *   and, when `anchorClosable`, `anchor-close`, which stays visible while the body scrolls.
  * @csspart anchor-body - The scrolling wrapper of the slotted anchor content (`min-block-size: 0`),
@@ -3659,6 +3666,26 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
   }
   /** Adds a localized close action and nonmodal Escape ownership. Opening never moves focus. */
   @property({ type: Boolean, attribute: 'anchor-closable' }) anchorClosable = false;
+  /**
+   * Shape of the `anchorClosable` close action. `'text'` (the default) is a bordered button showing
+   * the localized `close` string. `'icon'` matches the close button of `lr-map-anchor`: a borderless
+   * icon button named by the localized `close` string, showing the library close glyph (replace it
+   * through the `anchor-close-icon` slot) and painting hover and press from the
+   * `--lr-map-popup-close-button-*` properties. Unsupported values normalize to `'text'`. Reflects
+   * as the `anchor-close-appearance` attribute.
+   */
+  @property({ converter: ANCHOR_CLOSE_APPEARANCE, attribute: 'anchor-close-appearance', reflect: true })
+  get anchorCloseAppearance(): LyraMapAnchorCloseAppearance {
+    return this._anchorCloseAppearance;
+  }
+  set anchorCloseAppearance(next: LyraMapAnchorCloseAppearance) {
+    const normalized = ANCHOR_CLOSE_APPEARANCE.normalizeReflected(this, 'anchor-close-appearance', next);
+    const old = this._anchorCloseAppearance;
+    if (old === normalized) return;
+    this._anchorCloseAppearance = normalized;
+    this.requestUpdate('anchorCloseAppearance', old);
+  }
+  private _anchorCloseAppearance: LyraMapAnchorCloseAppearance = 'text';
   /** Stops `anchor-body` scrolling: it becomes a column that shrinks the slotted content to the
    * panel, so a card with a fixed header can scroll its own details region with no wrapper. The
    * body then reserves no close room; the card's header reads `--lr-map-anchor-close-reservation`
@@ -7043,7 +7070,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     }
     // A library context update (host aria/dir, inherited locale or direction) re-derives presentation only.
     const contextUpdate = args[0] === LYRA_CONTEXT_UPDATE;
-    if (valueChanged && (args[0] === undefined || contextUpdate || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'activeMapStyle', 'dir'].includes(String(args[0])))) {
+    if (valueChanged && (args[0] === undefined || contextUpdate || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'anchorCloseAppearance', 'activeMapStyle', 'dir'].includes(String(args[0])))) {
       this.anchorSyncRequested = true;
       // A new coordinate retries an anchor runtime whose import failed.
       if (args[0] === 'anchorLngLat' && this.anchorLoad === 'failed') this.anchorLoad = undefined;
@@ -7233,7 +7260,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       this.syncMapCanvasDescription();
     }
     if (changed.has('hash') || changed.has('hashFormat')) { this.syncHash(); this.applyHash(); }
-    if (this._map && (this.anchorSyncRequested || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'dir', 'strings', 'lang', 'locale'].some(name => changed.has(name)))) { this.anchorSyncRequested = false; this.syncAnchor(); }
+    if (this._map && (this.anchorSyncRequested || ['anchorLngLat', 'anchorBoundary', 'anchorSafeArea', 'anchorClosable', 'anchorCloseAppearance', 'dir', 'strings', 'lang', 'locale'].some(name => changed.has(name)))) { this.anchorSyncRequested = false; this.syncAnchor(); }
     if (changed.has('markers') && this._map) this.applyMarkers();
     if (changed.has('selectedMarkerId')) {
       this.markerElementById(changed.get('selectedMarkerId'))?.removeAttribute('aria-current');
@@ -8099,6 +8126,15 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
     this.coordinateFeedback = this.localize(outcome.ok ? 'copiedToClipboard' : 'copyFailed');
     this.announcements.announcePolite(this.coordinateFeedback);
     this.emit('lr-map-coordinate-copy', Object.freeze({ lngLat, text, success: outcome.ok }));
+  }
+
+  /** The `anchorClosable` action: localized text, or an icon button named by the same string. */
+  private renderAnchorClose(): TemplateResult {
+    const onClick = (): void => { this.anchorController?.close('close-button'); };
+    return this.anchorCloseAppearance === 'icon'
+      ? html`<button type="button" part="anchor-close" data-appearance="icon" aria-label=${this.localize('close')} @click=${onClick}
+          ><span part="anchor-close-icon" aria-hidden="true"><slot name="anchor-close-icon">${closeIcon()}</slot></span></button>`
+      : html`<button type="button" part="anchor-close" @click=${onClick}>${this.localize('close')}</button>`;
   }
 
   private renderCoordinateMenu(target: LyraMapInteractionDetail): TemplateResult {
@@ -10739,7 +10775,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
         ${this.hoverFormatter ? this.hoverReadout.render(this.containerEl, () => this.effectiveDirection) : nothing}
         <div class="anchor-boundary" aria-hidden="true"></div>
         <div part="anchor" hidden @focusin=${this.onAnchorFocus}><div part="anchor-body"><slot name="anchor" @slotchange=${this.onAnchorSlotChange}></slot></div>${this.anchorClosable
-          ? html`<button type="button" part="anchor-close" @click=${() => { this.anchorController?.close('close-button'); }}>${this.localize('close')}</button>` : nothing}</div>
+          ? this.renderAnchorClose() : nothing}</div>
         ${this.anchorSlotPresence.has('anchors') ? html`<slot name="anchors" @slotchange=${this.onAnchorsSlotChange}></slot>` : nothing}
         ${this.legend.length ||
         this.legendProjection.truncated ||

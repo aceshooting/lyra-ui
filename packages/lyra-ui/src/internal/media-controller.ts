@@ -17,7 +17,8 @@ export const NATIVE_MEDIA_RELAY_EVENTS = [
 ] as const;
 
 
-const CONTROLLER_EVENT_NAMES = [
+/** The native events every controller observes unless `events` replaces them. */
+export const NATIVE_MEDIA_CONTROLLER_EVENTS = [
   ...NATIVE_MEDIA_RELAY_EVENTS,
   'durationchange',
   'ratechange',
@@ -233,7 +234,7 @@ export class NativeMediaController {
     options: NativeMediaControllerOptions = {},
   ) {
     this.#relayEvents = new Set(options.relayEvents ?? NATIVE_MEDIA_RELAY_EVENTS);
-    this.#eventNames = new Set(options.events ?? CONTROLLER_EVENT_NAMES);
+    this.#eventNames = new Set(options.events ?? NATIVE_MEDIA_CONTROLLER_EVENTS);
     for (const name of this.#relayEvents) this.#eventNames.add(name);
     this.#onEvent = options.onEvent;
     this.#selectedTrackMode = options.selectedTrackMode ?? 'showing';

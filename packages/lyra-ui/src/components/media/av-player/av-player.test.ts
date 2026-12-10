@@ -2032,6 +2032,81 @@ describe('numeric safety (finite clamping)', () => {
     expect(timeline.getAttribute('aria-valuetext')).to.not.match(/Infinity|NaN|∞/);
   });
 
+  it('withdraws the native controls before they read a non-finite native position, until the source changes', async () => {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent): void => { errors.push(String(event.message)); };
+    window.addEventListener('error', onError);
+    try {
+      const el = (await fixture(html`<lr-av-player src=${MP3_SRC} mime-type="audio/mpeg" .cues=${[{ cueId: 'a', start: 0.6, text: 'A' }]}></lr-av-player>`)) as LyraAvPlayer;
+      const media = mediaEl(el);
+      expect(media.controls).to.equal(true);
+      // A source the engine cannot decode can report an infinite position on its first notifications.
+      Object.defineProperty(media, 'currentTime', { get: () => Number.POSITIVE_INFINITY, set: () => { /* the broken position ignores writes */ }, configurable: true });
+      media.dispatchEvent(new Event('progress'));
+      expect(media.controls, 'withdrawn synchronously, before native layout').to.equal(false);
+      media.dispatchEvent(new Event('durationchange'));
+      media.dispatchEvent(new Event('timeupdate'));
+      await el.updateComplete;
+      expect(media.hasAttribute('controls')).to.equal(false);
+      const timeline = el.shadowRoot!.querySelector('[part="timeline"]') as HTMLElement;
+      expect(timeline.getAttribute('aria-valuetext')).to.not.match(/Infinity|NaN|∞/);
+      expect(el.currentTime).to.equal(0);
+      el.src = MP4_SRC; el.mimeType = 'audio/mp4';
+      await el.updateComplete;
+      const next = mediaEl(el);
+      expect(next === media).to.equal(false);
+      expect(next.controls).to.equal(true);
+      expect(errors).to.deep.equal([]);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
+  it('keeps the native controls while the native position stays finite', async () => {
+    const el = (await fixture(html`<lr-av-player src=${MP3_SRC} mime-type="audio/mpeg"></lr-av-player>`)) as LyraAvPlayer;
+    const media = mediaEl(el);
+    Object.defineProperty(media, 'duration', { value: 125.75, configurable: true });
+    Object.defineProperty(media, 'currentTime', { value: 61.9, writable: true, configurable: true });
+    for (const type of ['loadstart', 'progress', 'durationchange', 'loadedmetadata', 'timeupdate']) media.dispatchEvent(new Event(type));
+    await el.updateComplete;
+    expect(media.controls).to.equal(true);
+    expect(media.hasAttribute('controls')).to.equal(true);
+  });
+
+  it('formats fractional positions, durations, cue starts and highlight ranges as whole seconds', async () => {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent): void => { errors.push(String(event.message)); };
+    window.addEventListener('error', onError);
+    try {
+      const el = (await fixture(html`<lr-av-player
+        src=${MP3_SRC}
+        mime-type="audio/mpeg"
+        .cues=${[{ cueId: 'a', start: 0.6, end: 1.4, text: 'A' }, { cueId: 'b', start: 61.4, text: 'B' }]}
+        .highlights=${[
+          { id: 'r', anchor: { kind: 'time-range', start: 0.6, end: 61.4 }, label: 'Range' },
+          { id: 'p', anchor: { kind: 'time-range', start: 1.5 }, label: 'Point' },
+        ]}
+      ></lr-av-player>`)) as LyraAvPlayer;
+      const media = mediaEl(el);
+      Object.defineProperty(media, 'duration', { value: 125.75, configurable: true });
+      Object.defineProperty(media, 'currentTime', { value: 61.9, writable: true, configurable: true });
+      media.dispatchEvent(new Event('loadedmetadata'));
+      media.dispatchEvent(new Event('timeupdate'));
+      await el.updateComplete;
+      const timeline = el.shadowRoot!.querySelector('[part="timeline"]') as HTMLElement;
+      expect(timeline.getAttribute('aria-valuetext')).to.equal('1:01 of 2:05');
+      await waitUntil(() => cueRows(el).length === 2, 'both cue rows render');
+      const cueTimes = cueRows(el).map((row) => row.querySelector('[part="cue-time"]')?.textContent);
+      expect(cueTimes).to.deep.equal(['0:00', '1:01']);
+      const markers = [...el.shadowRoot!.querySelectorAll('[part~="timeline-marker"]')].map((node) => node.getAttribute('aria-label'));
+      expect(markers[0]).to.contain('0:00 to 1:01');
+      expect(markers[1]).to.contain('at 0:01');
+      expect(errors).to.deep.equal([]);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+  });
+
   it('clamps a pending seek to the finite duration when metadata becomes available', async () => {
     const el = document.createElement('lr-av-player') as LyraAvPlayer;
     el.src = MP3_SRC;

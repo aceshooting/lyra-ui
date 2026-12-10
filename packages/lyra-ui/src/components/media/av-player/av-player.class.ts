@@ -27,6 +27,7 @@ import type {
 import {
   MAX_NATIVE_PLAYBACK_RATE as MAX_PLAYBACK_RATE,
   MIN_NATIVE_PLAYBACK_RATE as MIN_PLAYBACK_RATE,
+  NATIVE_MEDIA_CONTROLLER_EVENTS,
   NativeMediaController,
   safeNativeMediaSource as safeMediaSrc,
 } from '../../../internal/media-controller.js';
@@ -341,7 +342,8 @@ class LyraAvPlayerBase extends LyraElement<LyraAvPlayerEventMap> {}
  * @event {FocusEvent} blur - Relayed once from the native media element as a bubbling, composed
  *   native event.
  * @csspart base - The root wrapper.
- * @csspart media - The native `<audio>`/`<video>` element.
+ * @csspart media - The native `<audio>`/`<video>` element. It carries `controls`, except after it reports a
+ *   non-finite position for a source it cannot decode: then `controls` stays off until the source changes.
  * @csspart toolbar - The playback-rate control row. The clear surface owns a gradient scrim beneath its controls; native media controls remain browser-owned.
  * @csspart rate-select - The playback-rate `<select>`.
  * @csspart timeline - The waveform canvas or plain seek rail; click-to-seek and arrow-key seeking.
@@ -690,10 +692,15 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
   @state() private metadataLoaded = false;
   @state() private sourceError = false;
   @state() private playbackError = false;
+  /** Set once the native element reports a non-finite position, until the source changes. */
+  @state() private nativeControlsWithdrawn = false;
 
   @query('[part="timeline"] canvas') private canvasEl?: HTMLCanvasElement;
 
   private readonly mediaController = new NativeMediaController(this, {
+    // `progress` and `loadstart` are the first notifications of a source, so the position guard in
+    // onNativeMediaEvent() runs before the native controls read a broken position.
+    events: [...NATIVE_MEDIA_CONTROLLER_EVENTS, 'loadstart', 'progress'],
     onEvent: (event) => this.onNativeMediaEvent(event),
   });
   private readonly semanticInternals = attachInternalsSafely(this);
@@ -833,6 +840,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       this.metadataLoaded = false;
       this.sourceError = false;
       this.playbackError = false;
+      this.nativeControlsWithdrawn = false;
       this.lastTimeChangeAt = 0;
       this.pendingSeekEmission = null;
       this.lastEmittedTime = null;
@@ -1228,7 +1236,21 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     this.emit('lr-render-error', { error: error ?? new Error('The media failed to load.') });
   }
 
+  /**
+   * A media element that cannot decode its source may briefly report a non-finite `currentTime`.
+   * WebKit's built-in controls format that position as a duration and throw an uncaught
+   * `RangeError` from their own layout, so the native controls are withdrawn synchronously, before
+   * that layout runs, and stay withdrawn until the source changes. The visible error owns the state.
+   */
+  private withdrawControlsForBrokenPosition(target: EventTarget | null): void {
+    const media = this.mediaController.element;
+    if (this.nativeControlsWithdrawn || !media || target !== media || Number.isFinite(media.currentTime)) return;
+    media.controls = false;
+    this.nativeControlsWithdrawn = true;
+  }
+
   private onNativeMediaEvent(event: Event): void {
+    this.withdrawControlsForBrokenPosition(event.currentTarget);
     switch (event.type) {
       case 'loadedmetadata':
         this.onLoadedMetadata();
@@ -1752,7 +1774,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
       ${kind === 'audio'
         ? keyed(`${kind}:${safeSrc ?? ''}`, html`<audio
             part="media"
-            controls
+            ?controls=${!this.nativeControlsWithdrawn}
             aria-label=${this.localize('avPlayerLabel')}
             src=${safeSrc ?? nothing}
             ?loop=${this.loop}
@@ -1766,7 +1788,7 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
           >`)
         : keyed(`${kind}:${safeSrc ?? ''}`, html`<video
             part="media"
-            controls
+            ?controls=${!this.nativeControlsWithdrawn}
             aria-label=${this.localize('avPlayerLabel')}
             src=${safeSrc ?? nothing}
             poster=${safePoster ?? nothing}

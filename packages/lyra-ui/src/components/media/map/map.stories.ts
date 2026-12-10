@@ -1893,6 +1893,21 @@ export const AnchorFillCard: Story = {
   </lr-map>`,
 };
 
+export const AnchorIconClose: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story: 'With `anchor-close-appearance="icon"` the anchor slot\'s close action is the same icon button `lr-map-anchor` renders, named by the localized `close` string, with hover and press from the popup close-button properties.',
+      },
+    },
+  },
+  render: () => html`<lr-map label="An anchored note with an icon close button" style="block-size: 22rem"
+    anchor-closable anchor-close-appearance="icon" .mapStyle=${LYRA_MAP_EMPTY_STYLE}
+    ${ref(node => { const map = node as LyraMap | undefined; if (map) map.anchorLngLat = [0, 0]; })}>
+    <p slot="anchor" style="margin: 0; max-inline-size: 16rem">Station 12 reports normal readings.</p>
+  </lr-map>`,
+};
+
 export const OverlayGroupsAndAvoidedChrome: Story = {
   render: () => {
     const header = (node?: Element) => node as HTMLElement | undefined;

@@ -807,6 +807,7 @@ export type {
   LyraMapLegendControlRole,
   LyraMapLegendPlacement,
   LyraMapLegendClearance,
+  LyraMapAnchorCloseAppearance,
   LyraMapLegendFlow,
   LyraMapLegendProjection,
   LyraMapChoroplethLayer,
