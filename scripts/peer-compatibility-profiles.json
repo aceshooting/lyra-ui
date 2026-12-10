@@ -27,7 +27,7 @@
     "pdfjs-dist": "6.5.438"
   },
   "toolchain": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/react": "19.3.3",
     "playwright": "1.65.2",
     "react": "19.3.1",

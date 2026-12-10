@@ -312,7 +312,7 @@
     "@lit-labs/ssr": "^4.1.0",
     "@open-wc/testing": "^5.0.0",
     "@types/mocha": "^10.0.10",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@web/dev-server-esbuild": "^2.0.1",
     "@web/test-runner": "^1.0.1",
     "@web/test-runner-commands": "^1.1.0",
