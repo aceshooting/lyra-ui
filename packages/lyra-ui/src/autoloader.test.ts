@@ -1103,6 +1103,40 @@ describe('autoloader', () => {
     expect(customElements.get(tag)).to.be.a('function');
   });
 
+  it('accepts any one whole interchangeable peer group for the spreadsheet viewer', async () => {
+    const tag = 'lr-spreadsheet-viewer';
+    let calls = 0;
+    override(tag, async () => {
+      calls += 1;
+      return constructorForTag();
+    });
+    const loads = async (optionalPeers?: readonly string[]): Promise<boolean> => {
+      const host = await fixture<HTMLElement>(html`<section></section>`);
+      const shadow = host.attachShadow({ mode: 'open' });
+      const registry = createScopedRegistry();
+      Object.defineProperty(shadow, 'customElementRegistry', { configurable: true, value: registry });
+      shadow.append(document.createElement(tag));
+      try {
+        const discovered = await discover(host, optionalPeers === undefined ? undefined : { optionalPeers });
+        expect(discovered.length).to.equal(typeof registry.get(tag) === 'function' ? 1 : 0);
+        return typeof registry.get(tag) === 'function';
+      } finally {
+        delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+      }
+    };
+
+    expect(await loads(), 'default policy').to.equal(false);
+    expect(await loads(['fflate']), 'half of the built-in reader group').to.equal(false);
+    expect(await loads(['saxes', 'dompurify']), 'the other half beside an unrelated peer').to.equal(false);
+    expect(calls).to.equal(0);
+    expect(await loads(['xlsx']), 'SheetJS alone').to.equal(true);
+    expect(await loads(['fflate', 'saxes']), 'the built-in reader group').to.equal(true);
+    expect(await loads(new Set(['saxes', 'fflate', 'xlsx'])), 'both groups').to.equal(true);
+    // The constructor module loads once and is then reused for every registry that qualifies.
+    expect(calls).to.equal(1);
+    expect(customElements.get(tag)).to.equal(undefined);
+  });
+
   it('rejects malformed optional-peer policies before observing or loading', async () => {
     const root = await fixture<HTMLElement>(html`<div></div>`);
     const missingIterator = { has: () => true };

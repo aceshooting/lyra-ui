@@ -32,6 +32,8 @@ const sheetJs = /* @__PURE__ */ createOptionalPeerLoader<SheetJsApi>({
   isCapability: isSheetJsApi,
   warningKey: SPREADSHEET_WARNING_KEY,
   warning: SPREADSHEET_WARNING,
+  // The viewer falls back to its built-in reader and warns only when neither reader can read a workbook.
+  sharedDiagnostics: false,
 });
 
 export function loadSheetJs(importXlsx?: () => Promise<unknown>): Promise<SheetJsApi | null> {

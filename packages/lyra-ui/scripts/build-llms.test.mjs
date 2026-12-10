@@ -939,6 +939,14 @@ assert.match(
   'the authored llms/shared.md link must remain correct in its own directory context',
 );
 assert.ok(peers, 'build({ write: false }) must produce llms/peers.md');
+// A tag satisfied by any one peer group names the other groups in each of its peer rows and header.
+assert.match(peers, /^\| `xlsx` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `fflate` \+ `saxes`\) \|$/mu);
+assert.match(peers, /^\| `fflate` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `xlsx`\) \|$/mu);
+assert.match(peers, /^\| `saxes` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `xlsx`\) \|$/mu);
+assert.match(
+  [...artifacts].find(([file]) => file.endsWith('/llms/components/lr-spreadsheet-viewer.md'))?.[1] ?? '',
+  /^- \*\*Optional peers\*\* any one of `fflate` \+ `saxes`; `xlsx` — see `llms\/peers\.md`$/mu,
+);
 assert.ok(index, 'build({ write: false }) must produce llms/index.md');
 const sharedArtifact = [...artifacts].find(([file]) => file.endsWith('/llms/shared.md'))?.[1];
 const shortIndex = [...artifacts].find(([file]) => file.endsWith('/llms.txt'))?.[1];

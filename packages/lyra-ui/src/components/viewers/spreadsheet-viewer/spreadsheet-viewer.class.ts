@@ -33,6 +33,7 @@ import {
 import { parseCellRange } from '../../../internal/cell-range.js';
 import type { LyraAnchor, LyraAnchorKind } from '../../../internal/document-anchors.js';
 import { loadSheetJsCached, type SheetJsApi } from './spreadsheet-loader.js';
+import { isZipWorkbook, loadNativeXlsxReaderCached, warnNoSpreadsheetReader, type NativeXlsxReader } from './xlsx-native-loader.js';
 import { styles } from './spreadsheet-viewer.styles.js';
 import { assertXlsxArchiveWithinLimits } from './xlsx-resource-guard.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
@@ -102,6 +103,9 @@ class LyraSpreadsheetViewerBase extends LyraElement<LyraSpreadsheetViewerEventMa
 
 /**
  * Fetches and renders `.xlsx` and legacy `.xls` workbooks with virtualized rows and sheet tabs.
+ * Parsing uses the optional `xlsx` (SheetJS) peer; only when it cannot load, a built-in `.xlsx`
+ * reader on the optional `fflate` and `saxes` peers reads strings, numbers, booleans, error codes
+ * and number-format dates instead, rendering other number formats as plain numbers.
  *
  * Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
  * its (always-present) header row included -- matching how a spreadsheet app itself labels `A1`.
@@ -323,6 +327,8 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
     },
   });
   private loadLibrary: () => Promise<SheetJsApi | null> = loadSheetJsCached;
+  /** The built-in reader, consulted only when the SheetJS peer is unavailable. */
+  private loadNativeReader: () => Promise<NativeXlsxReader | null> = loadNativeXlsxReaderCached;
   // @renderController TableViewerController
   private readonly table = new TableViewerController<{ sheetIndex: number; row: number; col: number }>(this, {
     repaint: () => super.requestUpdate(),
@@ -437,21 +443,30 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
   private async readDocument(response: Response, token: ViewerSourceToken): Promise<void> {
     const library = await this.loadLibrary();
     if (this.transport.isStale(token)) return;
-    if (!library) {
-      const message = () => this.localize('spreadsheetViewerUnavailable');
-      const error = new LyraUserFacingError(message());
-      this.fetchState = { kind: 'error', message };
-      this.emit('lr-render-error', { error });
+    // SheetJS stays the reader whenever it loads; the built-in reader only replaces a missing peer.
+    const nativeReader = library ? null : await this.loadNativeReader();
+    if (this.transport.isStale(token)) return;
+    if (!library && !nativeReader) {
+      this.showUnavailable();
       return;
     }
     const source = await this.transport.readArrayBuffer(response, this.limits.bytes);
     if (this.transport.isStale(token)) return;
+    // The built-in reader parses Office Open XML only; a legacy binary workbook still needs SheetJS.
+    if (!library && !isZipWorkbook(new Uint8Array(source, 0, Math.min(4, source.byteLength)))) {
+      this.showUnavailable();
+      return;
+    }
     await assertXlsxArchiveWithinLimits(source, undefined, undefined, {
       signal: token.signal,
       maxRows: this.limits.rows,
     });
     await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
     if (this.transport.isStale(token)) return;
+    if (!library) {
+      await this.readNativeWorkbook(nativeReader!, source, token);
+      return;
+    }
     const workbook = library.read(source, {
       type: 'array',
       cellDates: true,
@@ -529,6 +544,33 @@ export class LyraSpreadsheetViewer extends DocumentAnchorTarget(
       this.fetchState = { kind: 'loaded', sheets };
       if (this.table.search.query) await this.search(this.table.search.query);
     }
+  }
+
+  /** Neither SheetJS nor the built-in reader can read this workbook. */
+  private showUnavailable(): void {
+    warnNoSpreadsheetReader();
+    const message = () => this.localize('spreadsheetViewerUnavailable');
+    const error = new LyraUserFacingError(message());
+    this.fetchState = { kind: 'error', message };
+    this.emit('lr-render-error', { error });
+  }
+
+  private async readNativeWorkbook(reader: NativeXlsxReader, source: ArrayBuffer, token: ViewerSourceToken): Promise<void> {
+    const parsed = await reader.read(source, {
+      maxRows: this.limits.rows,
+      maxColumns: this.limits.columns,
+      maxCells: MAX_SPREADSHEET_CELLS,
+      maxSheets: MAX_SPREADSHEET_SHEETS,
+    }, async () => {
+      await yieldViewerTask(this.ownerDocument.defaultView, () => !this.transport.isStale(token));
+      return !this.transport.isStale(token);
+    });
+    if (!parsed || this.transport.isStale(token)) return;
+    this.fetchState = {
+      kind: 'loaded',
+      sheets: parsed.map(({ name, rows }) => ({ name, rows, body: rows.slice(1), columns: delimitedColumnCount(rows) })),
+    };
+    if (this.table.search.query) await this.search(this.table.search.query);
   }
 
   // -- cell highlights -----------------------------------------------------------------------------

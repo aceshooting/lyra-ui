@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { AUTOLOADER_OPTIONAL_PEERS } from './autoloader-manifest.js';
+import { AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES, AUTOLOADER_OPTIONAL_PEERS } from './autoloader-manifest.js';
 import { AUTOLOADER_TAGS, type AutoloadableTagName } from './autoloader-tags.js';
 import { COMPONENT_LOADERS } from './component-loaders.generated.js';
 
@@ -74,5 +74,17 @@ describe('autoloader manifest', () => {
       if ([...peers].sort().join('\u0000') !== peers.join('\u0000')) failures.push(`${tag}: optionalPeers is not sorted`);
     }
     expect(failures).to.deep.equal([]);
+  });
+
+  it('lists interchangeable peer groups that cover exactly each tag\'s optional peers', () => {
+    const failures: string[] = [];
+    for (const [tag, groups] of Object.entries(AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES)) {
+      const peers = AUTOLOADER_OPTIONAL_PEERS[tag as keyof typeof AUTOLOADER_OPTIONAL_PEERS] ?? [];
+      const union = [...new Set(groups!.flat())].sort();
+      if (groups!.length < 2 || groups!.some((group) => group.length === 0)) failures.push(`${tag}: needs two or more non-empty groups`);
+      if (union.join('\u0000') !== [...peers].join('\u0000')) failures.push(`${tag}: groups do not cover exactly its peers`);
+    }
+    expect(failures).to.deep.equal([]);
+    expect(AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES['lr-spreadsheet-viewer']).to.deep.equal([['fflate', 'saxes'], ['xlsx']]);
   });
 });

@@ -62,6 +62,40 @@ export function runtimeModuleSpecifiers(source, file = 'component.ts') {
   return runtimeModuleSpecifiersFromProgram(parseOptionalPeerProgram(source, file));
 }
 
+/**
+ * Optional peers that are interchangeable for a tag: any one group satisfies it, rather than every
+ * peer the tag can load. A tag's discovered optional peers must be exactly the union of its groups,
+ * so a peer added or dropped in source fails generation until this table is reviewed.
+ */
+export const OPTIONAL_PEER_ALTERNATIVES = Object.freeze({
+  // SheetJS reads every workbook; without it, a built-in reader reads .xlsx through fflate and saxes.
+  'lr-spreadsheet-viewer': [['xlsx'], ['fflate', 'saxes']],
+});
+
+/** Canonical (sorted) peer groups for `tag`, or `null` when every optional peer is required. */
+export function optionalPeerAlternativesForComponent(tag, optionalPeers, table = OPTIONAL_PEER_ALTERNATIVES) {
+  const groups = Object.hasOwn(table, tag) ? table[tag] : undefined;
+  if (groups === undefined) return null;
+  if (!Array.isArray(groups) || groups.length < 2) {
+    throw new Error(`${tag}: optional-peer alternatives need at least two groups`);
+  }
+  const canonical = groups.map((group) => {
+    if (!Array.isArray(group) || group.length === 0 || new Set(group).size !== group.length) {
+      throw new Error(`${tag}: each optional-peer alternative must be a non-empty list of distinct peers`);
+    }
+    return [...group].sort();
+  }).sort((left, right) => left.join('\0').localeCompare(right.join('\0')));
+  const union = [...new Set(canonical.flat())].sort();
+  const discovered = [...optionalPeers].sort();
+  if (union.join('\0') !== discovered.join('\0')) {
+    throw new Error(
+      `${tag}: optional-peer alternatives cover ${union.join(', ') || 'nothing'} but the component loads ` +
+        `${discovered.join(', ') || 'no optional peer'}; update OPTIONAL_PEER_ALTERNATIVES`
+    );
+  }
+  return canonical;
+}
+
 // A composed child lends an optional peer to its parent only when the parent forwards the
 // author-settable property that reaches it: a registered icon resolver routes `src`/`library`
 // through the sanitized fetch path, each optional 3D renderer loads only once its owning element
@@ -519,6 +553,17 @@ export function lyraComponents(manifest, existing, packageJson) {
       surface: entry.surface,
     };
     component.optionalPeers = optionalPeersForComponent(component, packageJson);
+    const alternatives = optionalPeerAlternativesForComponent(entry.tag, component.optionalPeers);
+    if (alternatives) {
+      // Keep the alternatives beside the peers they qualify in the generated inventory.
+      const ordered = {};
+      for (const [key, value] of Object.entries(component)) {
+        ordered[key] = value;
+        if (key === 'optionalPeers') ordered.optionalPeerAlternatives = alternatives;
+      }
+      for (const key of Object.keys(component)) delete component[key];
+      Object.assign(component, ordered);
+    }
     Object.assign(
       component,
       rootRegistrationMetadata(

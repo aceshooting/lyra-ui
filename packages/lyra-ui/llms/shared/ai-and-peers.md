@@ -202,7 +202,7 @@ preferred in production.
 
 ## Optional peer dependencies
 
-All 32 peers are optional, in two groups. The 29 component-facing peers remain outside the default
+All 34 peers are optional, in two groups. The 31 component-facing peers remain outside the default
 install; components load them on demand where applicable. React, Svelte, and Vue are
 compile-time-only peers for their matching
 opt-in declaration entries (`custom-elements-jsx`, `svelte`, and `vue`): those entries emit empty

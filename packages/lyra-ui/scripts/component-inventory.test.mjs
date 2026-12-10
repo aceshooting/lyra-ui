@@ -27,6 +27,7 @@ import {
   assertAccessibilityProfilesReferenced,
   accessibilityProfileCatalog,
   migrationParityMetadata,
+  optionalPeerAlternativesForComponent,
   optionalPeersForComponent,
   runtimeModuleSpecifiers,
   sourceForwardsRemoteIconCapability,
@@ -1738,6 +1739,47 @@ test('combobox option-html sanitizer reaches only composites that forward a sour
       `${tag} composes a combobox without forwarding a source, so it cannot reach its sanitizer`
     );
   }
+});
+
+test('interchangeable optional-peer groups cover exactly the peers a component loads', () => {
+  const packageJson = readJson('package.json');
+  const peers = optionalPeersForComponent({ registrationModule: 'src/components/lr-spreadsheet-viewer.ts' }, packageJson);
+  assert.deepEqual(peers, ['fflate', 'saxes', 'xlsx'], 'the viewer loads SheetJS and both built-in reader peers');
+  assert.deepEqual(
+    optionalPeerAlternativesForComponent('lr-spreadsheet-viewer', peers),
+    [['fflate', 'saxes'], ['xlsx']],
+    'SheetJS alone, or fflate with saxes, satisfies the spreadsheet viewer'
+  );
+  assert.equal(optionalPeerAlternativesForComponent('lr-email-viewer', ['dompurify', 'postal-mime']), null);
+  const table = { 'lr-x': [['a'], ['c', 'b']] };
+  assert.deepEqual(optionalPeerAlternativesForComponent('lr-x', ['c', 'a', 'b'], table), [['a'], ['b', 'c']]);
+  for (const [groups, discovered, reason] of [
+    [[['a'], ['b']], ['a', 'b', 'c'], 'a discovered peer outside every group'],
+    [[['a'], ['b', 'c']], ['a', 'b'], 'a group naming a peer the component no longer loads'],
+    [[['a', 'b']], ['a', 'b'], 'a single group'],
+    [[['a'], []], ['a'], 'an empty group'],
+    [[['a', 'a'], ['b']], ['a', 'b'], 'a repeated peer'],
+  ]) {
+    assert.throws(() => optionalPeerAlternativesForComponent('lr-x', discovered, { 'lr-x': groups }), /lr-x/, reason);
+  }
+});
+
+test('the inventory contract accepts only alternatives that cover exactly the optional peers', () => {
+  const inventory = readJson('scripts/fixtures/component-inventory.json');
+  const viewer = inventory.components.find((component) => component.tag === 'lr-spreadsheet-viewer');
+  const findingsFor = (patch) => {
+    const copy = structuredClone(inventory);
+    Object.assign(copy.components.find((component) => component.tag === 'lr-spreadsheet-viewer'), patch);
+    return validateInventory(copy, {
+      upstreamTags: readJson('scripts/fixtures/upstream-tags.json'),
+      lyraManifest: expandLyraInventoryManifest(readJson('custom-elements.json')),
+    }).filter((finding) => finding.includes('optionalPeerAlternatives'));
+  };
+  assert.ok(viewer, 'the inventory lists the spreadsheet viewer');
+  assert.deepEqual(findingsFor({ optionalPeers: ['fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['fflate', 'saxes'], ['xlsx']] }), []);
+  assert.equal(findingsFor({ optionalPeers: ['fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['xlsx']] }).length, 1);
+  assert.equal(findingsFor({ optionalPeers: ['fflate', 'saxes', 'xlsx'], optionalPeerAlternatives: [['fflate'], ['xlsx']] }).length, 1);
+  assert.equal(findingsFor({ optionalPeers: ['xlsx'], optionalPeerAlternatives: 'xlsx' }).length, 1);
 });
 
 test('comment examples do not create optional-peer prerequisites', () => {

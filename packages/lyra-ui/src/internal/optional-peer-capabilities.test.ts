@@ -70,6 +70,26 @@ describe('createOptionalPeerLoader', () => {
     expect(messages).to.deep.equal(['test peer unavailable']);
   });
 
+  it('leaves a shared-load failure to the consumer when shared diagnostics are off, while loadWith still reports', async () => {
+    const make = (load: () => Promise<unknown>) => createOptionalPeerLoader({
+      load,
+      isCapability: isGreeter,
+      warningKey: 'lyra-test-peer-quiet',
+      warning: 'test peer unavailable',
+      sharedDiagnostics: false,
+    });
+    const quiet = await devWarnings(async () => {
+      expect((await make(() => Promise.reject(new Error('chunk offline'))).get()) === null).to.equal(true);
+      expect((await make(() => Promise.resolve({ greet: 'not a function' })).get()) === null).to.equal(true);
+      expect((await make(() => Promise.resolve(greeter)).get()) === greeter).to.equal(true);
+    });
+    expect(quiet).to.deep.equal([]);
+    const explicit = await devWarnings(async () => {
+      expect((await make(() => Promise.resolve(greeter)).loadWith(() => Promise.reject(new Error('chunk offline')))) === null).to.equal(true);
+    });
+    expect(explicit).to.deep.equal(['test peer unavailable']);
+  });
+
   it('words the warning by failure class: not installed versus failed to load', async () => {
     const make = (key: string, load: () => Promise<unknown>) =>
       createOptionalPeerLoader({

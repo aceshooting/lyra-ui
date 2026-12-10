@@ -26,9 +26,13 @@ import {
   validateMethodEdgeParity,
 } from './component-inventory.mjs';
 import {
+  optionalPeerAlternativesForComponent,
   optionalPeersForComponent,
   runtimeModuleSpecifiers,
 } from './generate-component-inventory.mjs';
+
+/** `` `a` + `b` `` for one interchangeable peer group. */
+const peerGroupText = (group) => group.map((peer) => `\`${peer}\``).join(' + ');
 import { formatDeprecationSubject } from './component-metadata.mjs';
 import { expandManifestInheritance } from './manifest-compact.mjs';
 import { COMPANION_MANIFESTS, mergeManifests, readCompanionManifests } from './companion-manifests.mjs';
@@ -510,9 +514,18 @@ export function buildPeers(tagFacts) {
     ).filter((peer) => componentPeers.includes(peer));
 
   const byPeer = new Map(peers.map((p) => [p, []]));
+  const alternativesByTag = new Map();
   for (const facts of tagFacts.values()) {
-    for (const peer of peersForTag(facts)) byPeer.get(peer).push(facts.tag);
+    const tagPeers = peersForTag(facts);
+    for (const peer of tagPeers) byPeer.get(peer).push(facts.tag);
+    const alternatives = optionalPeerAlternativesForComponent(facts.tag, tagPeers);
+    if (alternatives) alternativesByTag.set(facts.tag, alternatives);
   }
+  // A tag satisfied by any one peer group names the other groups beside it in each peer's row.
+  const neededBy = (peer, tag) => {
+    const others = (alternativesByTag.get(tag) ?? []).filter((group) => !group.includes(peer));
+    return others.length ? `\`${tag}\` (or ${others.map(peerGroupText).join(' or ')})` : `\`${tag}\``;
+  };
   // Peers reached only from a non-component module (e.g. a shared loader) still get a row. A
   // module that imports both the peer and a registration entry is an opt-in integration entry
   // for that tag (lr-flag's `flag-peer.js` resolvers): name the entries and the tag they serve.
@@ -593,7 +606,7 @@ export function buildPeers(tagFacts) {
       (r) =>
         `| \`${r.peer}\` | \`${r.range.replaceAll('|', '\\|')}\` | ${
           r.tags.length
-            ? r.tags.map((t) => `\`${t}\``).join(', ')
+            ? r.tags.map((t) => neededBy(r.peer, t)).join(', ')
             : r.declarationEntry
               ? `type-only \`${r.declarationEntry}\` entry (no runtime import)`
             : r.optIn.entries.size
@@ -1350,7 +1363,9 @@ export function buildComponentFile(
         ? `; family-wide breaking-change summaries: [${facts.family}](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/${facts.family}.md)`
         : ''),
     ...(deprecationLines.length ? deprecationLines : ['- **Deprecations** none']),
-    peers.length
+    peers.length && optionalPeerAlternativesForComponent(tag, peers)
+      ? `- **Optional peers** any one of ${optionalPeerAlternativesForComponent(tag, peers).map(peerGroupText).join('; ')} — see \`llms/peers.md\``
+      : peers.length
       ? `- **Optional peers** ${peers.map((p) => `\`${p}\``).join(', ') } — see \`llms/peers.md\``
       : '- **Optional peers** none',
     cssPartNames.length || cssPropNames.length

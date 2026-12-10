@@ -27,11 +27,18 @@ const beta = {
   registrationModule: 'src/components/viewers/beta/beta.ts',
   optionalPeers: ['peer-z', 'peer-a'],
 };
+const gamma = {
+  tag: 'lr-gamma',
+  classModule: 'src/components/viewers/gamma/gamma.class.ts',
+  registrationModule: 'src/components/viewers/gamma/gamma.ts',
+  optionalPeers: ['peer-x', 'peer-b', 'peer-c'],
+  optionalPeerAlternatives: [['peer-x'], ['peer-c', 'peer-b']],
+};
 
 try {
   mkdirSync(join(fixtureRoot, 'scripts', 'fixtures'), { recursive: true });
   mkdirSync(join(fixtureRoot, 'src', 'internal'), { recursive: true });
-  for (const [component, className] of [[alpha, 'LyraAlpha'], [beta, 'LyraBeta']]) {
+  for (const [component, className] of [[alpha, 'LyraAlpha'], [beta, 'LyraBeta'], [gamma, 'LyraGamma']]) {
     const directory = dirname(join(fixtureRoot, component.classModule));
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(fixtureRoot, component.classModule), `export class ${className} extends HTMLElement {}\n`);
@@ -48,7 +55,7 @@ try {
     join(fixtureRoot, 'scripts', 'is-main-module.mjs'),
     readFileSync(join(scriptDir, 'is-main-module.mjs'), 'utf8'),
   );
-  writeInventory([beta, alpha]);
+  writeInventory([gamma, beta, alpha]);
 
   const script = join(fixtureRoot, 'scripts', 'generate-autoloader-manifest.mjs');
   execFileSync(process.execPath, [script], { cwd: fixtureRoot, stdio: 'pipe' });
@@ -60,6 +67,10 @@ try {
   assert.match(loaders, /module\.LyraAlpha/);
   assert.match(manifest, /'lr-beta': \['peer-a', 'peer-z'\]/);
   assert.doesNotMatch(manifest, /lr-alpha/, 'a tag without optional peers has no manifest row');
+  assert.match(manifest, /'lr-gamma': \['peer-b', 'peer-c', 'peer-x'\]/, 'the full peer list still names every peer');
+  const alternativesTable = manifest.slice(manifest.indexOf('AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES'));
+  assert.match(alternativesTable, /'lr-gamma': \[\['peer-b', 'peer-c'\], \['peer-x'\]\],/, 'groups are sorted and canonical');
+  assert.doesNotMatch(alternativesTable, /lr-beta/, 'a tag that needs every peer has no alternatives row');
   assert.doesNotMatch(manifest, /import\('/, 'the manifest shares the loader table instead of repeating it');
   assert.doesNotMatch(loaders, /alpha\.ts/);
 
@@ -99,6 +110,20 @@ try {
     /Command failed/,
     'invalid optional-peer metadata must fail closed',
   );
+
+  for (const [optionalPeerAlternatives, reason] of [
+    [[['peer-x', 'peer-b', 'peer-c']], 'a single group'],
+    [[['peer-x'], ['peer-b']], 'groups that miss a peer'],
+    [[['peer-x'], ['peer-b', 'peer-c', 'peer-unknown']], 'a group naming an undeclared peer'],
+    [[['peer-x'], []], 'an empty group'],
+  ]) {
+    writeInventory([{ ...gamma, optionalPeerAlternatives }]);
+    assert.throws(
+      () => execFileSync(process.execPath, [script], { cwd: fixtureRoot, stdio: 'pipe' }),
+      /Command failed/,
+      `${reason} must fail closed`,
+    );
+  }
 
   writeInventory([{ ...alpha, tag: 'lr-wrong' }]);
   assert.throws(

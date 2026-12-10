@@ -13,6 +13,7 @@ import * as XLSX from 'xlsx';
 import '../../lr-spreadsheet-viewer.js';
 import type { LyraSpreadsheetViewer } from '../../lr-spreadsheet-viewer.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { assertScrollFrameFollowsAdoption, shrinkAnchorRetry } from '../../../../test/viewer-scroll-test-support.js';
 import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 
@@ -709,6 +710,10 @@ describe('lr-spreadsheet-viewer', () => {
     )) as LyraSpreadsheetViewer;
     (el as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary =
       () => Promise.resolve(null);
+    // Without SheetJS the built-in reader is tried next; it is unavailable here too.
+    (el as unknown as { loadNativeReader: () => Promise<unknown> }).loadNativeReader =
+      () => Promise.resolve(null);
+    expectDevWarning('lyra-spreadsheet-viewer-reader-unavailable');
     const restore = fetchBuffer(buffer(GRID_WORKBOOK));
     try {
       const event = oneEvent(el, 'lr-render-error');

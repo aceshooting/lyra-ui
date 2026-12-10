@@ -74,6 +74,12 @@ export interface OptionalPeerLoaderOptions<Capability> {
    * OptionalPeerLoader.reset} starts a new generation.
    */
   readonly cache?: 'success-only' | 'generation';
+  /**
+   * Whether the shared {@link OptionalPeerLoader.get} load reports its failure (default `true`).
+   * `false` leaves that report to a consumer with a fallback of its own, which warns only when the
+   * fallback fails too; {@link OptionalPeerLoader.loadWith} still reports.
+   */
+  readonly sharedDiagnostics?: boolean;
 }
 
 export interface OptionalPeerLoader<Capability> {
@@ -107,13 +113,17 @@ export function createOptionalPeerLoader<Capability>(
   /** `transient` is true for an import rejection, false for a module that imported but is unusable. */
   const attempt = async (
     importer: () => Promise<unknown>,
+    report = true,
   ): Promise<{ capability: Capability | null; transient: boolean }> => {
+    const warn = (message: string): void => {
+      if (DEV_DIAGNOSTICS && report) devWarnOnce(options.warningKey, message);
+    };
     let module: unknown;
     try {
       module = await importer();
     } catch (error) {
       const failed = classifyOptionalPeerImportError(error) === 'failed';
-      if (DEV_DIAGNOSTICS) devWarnOnce(options.warningKey, failed ? (options.failedWarning ?? options.warning) : options.warning);
+      warn(failed ? (options.failedWarning ?? options.warning) : options.warning);
       return { capability: null, transient: true };
     }
     let capability: Capability | null;
@@ -122,10 +132,10 @@ export function createOptionalPeerLoader<Capability>(
     } catch {
       // A module whose getters throw is unusable, never an escaping rejection; like an import
       // failure it stays uncached so a later call can retry.
-      if (DEV_DIAGNOSTICS) devWarnOnce(options.warningKey, options.warning);
+      warn(options.warning);
       return { capability: null, transient: true };
     }
-    if (DEV_DIAGNOSTICS && capability === null) devWarnOnce(options.warningKey, options.warning);
+    if (capability === null) warn(options.warning);
     return { capability, transient: false };
   };
   const loadWith = async (importer = importerOverride ?? options.load): Promise<Capability | null> =>
@@ -133,7 +143,7 @@ export function createOptionalPeerLoader<Capability>(
   const get = (): Promise<Capability | null> => {
     if (!shared) {
       const started = generation;
-      const pending = attempt(importerOverride ?? options.load);
+      const pending = attempt(importerOverride ?? options.load, options.sharedDiagnostics !== false);
       const result = pending.then((outcome) => outcome.capability);
       shared = result;
       void pending.then((outcome) => {

@@ -79,6 +79,30 @@ const jszipEsmInteropPlugin = {
   },
 };
 
+/**
+ * `saxes` and the `xmlchars` tables it requires publish CommonJS only, and the browser test server
+ * adds no CJS interop. Wrap each module and turn saxes' three `require()` calls into imports.
+ */
+const saxesEsmInteropPlugin = {
+  name: 'saxes-esm-interop',
+  transform(context) {
+    if (!context.response.is('js')) return;
+    const commonJs = (body) => `const exports = {};\nconst module = { exports };\n${body}\n`;
+    if (/\/xmlchars\/xml(?:ns)?\/1\.[01]\/ed\d\.js$/.test(context.path)) {
+      return `${commonJs(context.body)}export default module.exports;\n`;
+    }
+    if (context.path.endsWith('/saxes/saxes.js')) {
+      const specifiers = [];
+      const body = context.body.replace(/require\("(xmlchars\/[^"]+)"\)/g, (_match, specifier) => {
+        specifiers.push(specifier);
+        return `xmlchars${specifiers.length - 1}`;
+      });
+      const imports = specifiers.map((specifier, index) => `import xmlchars${index} from '${specifier}.js';\n`).join('');
+      return `${imports}${commonJs(body)}const saxesExports = module.exports;\nexport default saxesExports;\nconst { SaxesParser: saxesParser, EVENTS: saxesEvents } = saxesExports;\nexport { saxesParser as SaxesParser, saxesEvents as EVENTS };\n`;
+    }
+  },
+};
+
 const echartsProcessInteropPlugin = {
   name: 'echarts-process-interop',
   transform(context) {
@@ -543,6 +567,7 @@ export default {
     papaparseEsmInteropPlugin,
     mammothEsmInteropPlugin,
     jszipEsmInteropPlugin,
+    saxesEsmInteropPlugin,
     echartsProcessInteropPlugin,
     shikiOnigWasmAssetPlugin,
     mapWorkerAssetPlugin,

@@ -3714,6 +3714,15 @@ export function validateInventory(inventory, { upstreamTags, lyraManifest, stric
     if (!Array.isArray(component.optionalPeers) || !Array.isArray(component.counterparts)) {
       findings.push(`${component.tag}: peers/counterparts must be arrays`);
     }
+    if (component.optionalPeerAlternatives !== undefined) {
+      const groups = component.optionalPeerAlternatives;
+      const valid = Array.isArray(groups) && groups.length >= 2 && groups.every((group) =>
+        Array.isArray(group) && group.length > 0 && group.every((peer) => typeof peer === 'string'));
+      const union = valid ? [...new Set(groups.flat())].sort() : [];
+      if (!valid || !Array.isArray(component.optionalPeers) || !sameJson(union, [...component.optionalPeers].sort())) {
+        findings.push(`${component.tag}: optionalPeerAlternatives must be two or more peer groups covering exactly optionalPeers`);
+      }
+    }
     if (!component.maturity?.status) findings.push(`${component.tag}: missing maturity classification`);
     if (strict && component.maturity.status === 'unclassified') findings.push(`${component.tag}: maturity remains unclassified`);
   }

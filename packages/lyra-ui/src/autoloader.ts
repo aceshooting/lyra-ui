@@ -1,5 +1,5 @@
 import { autoloaderIntegrationsFor } from './internal/autoloader-integrations.js';
-import { AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
+import { AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES, AUTOLOADER_OPTIONAL_PEERS } from './internal/autoloader-manifest.js';
 import { autoloaderDefinitionChildren, loadAutoloaderConstructor } from './internal/autoloader-loaders.js';
 import { AUTOLOADER_TAG_SET, type AutoloadableTagName } from './internal/autoloader-tags.js';
 import { registryForRoot } from './internal/definition-registry.js';
@@ -27,7 +27,8 @@ export const AUTOLOADER_PENDING_ATTRIBUTE = 'data-lr-autoload-pending';
 
 /**
  * Optional-peer components stay excluded unless every package they require is named, or the
- * caller deliberately opts into all of them.
+ * caller deliberately opts into all of them. A component with interchangeable peers needs only one
+ * whole group: `lr-spreadsheet-viewer` accepts `xlsx`, or `fflate` together with `saxes`.
  */
 export type AutoloaderOptionalPeers = 'all' | readonly string[] | ReadonlySet<string>;
 
@@ -148,11 +149,13 @@ function optionalPeersFor(tag: AutoloadableTagName): readonly string[] {
   return AUTOLOADER_OPTIONAL_PEERS[tag] ?? NO_OPTIONAL_PEERS;
 }
 
+/** A tag with interchangeable peer groups is eligible once any one whole group is allowed. */
 function isEligible(tag: AutoloadableTagName, options: NormalizedOptions): boolean {
   const peers = optionalPeersFor(tag);
   const allowedPeers = options.optionalPeers;
   if (peers.length === 0 || allowedPeers === 'all') return true;
-  return peers.every((peer) => allowedPeers.has(peer));
+  const groups = AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES[tag] ?? [peers];
+  return groups.some((group) => group.every((peer) => allowedPeers.has(peer)));
 }
 
 function eventConstructor(root: LyraDefinitionRoot): typeof CustomEvent | undefined {
