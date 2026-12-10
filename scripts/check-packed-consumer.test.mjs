@@ -130,7 +130,7 @@ test('caps measured core and optional graphs without an implicit binary allowanc
 
   for (const [entry, measurement, expectedCeiling] of [
     ['map', 2_837_713, 2_837_760],
-    ['graph', 588_989, 588_992],
+    ['graph', 589_569, 589_632],
   ]) {
     const entryBlock = checkerSource.match(new RegExp(`^  ${entry}: \\{([\\s\\S]*?)^  \\},`, 'mu'))?.[1];
     assert.ok(entryBlock, `${entry} must retain its packed bundle canary`);

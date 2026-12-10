@@ -446,7 +446,9 @@ const bundleEntries = {
     // bring the same 15-file graph to 588,826 raw bytes; the next 64-byte boundary is 588,864.
     // Shared form-control RTL alignment styles loaded via lr-number-input bring the same 15-file
     // graph to 588,989 raw bytes; the next 64-byte boundary is 588,992.
-    maxRawBytes: 588_992,
+    // The 36.1.0 release and its native boolean SSR bindings bring the same 15-file graph to
+    // 589,569 raw bytes; the next 64-byte boundary is 589,632.
+    maxRawBytes: 589_632,
   },
 };
 
