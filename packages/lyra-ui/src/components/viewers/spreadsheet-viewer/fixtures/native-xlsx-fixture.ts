@@ -5,7 +5,7 @@ import type { XlsxNativeDeps } from '../xlsx-native-reader.js';
 /** The real optional peers, wired as the loader wires them. */
 export const NATIVE_XLSX_DEPS: XlsxNativeDeps = { unzipSync, SaxesParser } as unknown as XlsxNativeDeps;
 
-export function xmlText(value: string): string {
+function xmlText(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\x22/g, '&quot;');
 }
 

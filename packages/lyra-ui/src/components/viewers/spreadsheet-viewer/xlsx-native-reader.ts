@@ -15,7 +15,7 @@ export interface XlsxUnzipApi {
 }
 
 /** The `saxes` parser surface this reader calls, in non-namespace mode. */
-export interface XlsxSaxParser {
+interface XlsxSaxParser {
   on(name: 'opentag' | 'closetag', handler: (tag: { name: string; attributes: Record<string, unknown> }) => void): void;
   on(name: 'text' | 'cdata', handler: (text: string) => void): void;
   on(name: 'doctype', handler: (doctype: string) => void): void;
@@ -115,7 +115,7 @@ export function isDateFormatCode(code: string): boolean {
 }
 
 /** Whether the number format `id` (with its custom `code`, when the workbook defines one) shows a date. */
-export function isDateNumberFormat(id: number, code: string | undefined): boolean {
+function isDateNumberFormat(id: number, code: string | undefined): boolean {
   return code !== undefined ? isDateFormatCode(code) : BUILT_IN_DATE_FORMATS.has(id);
 }
 

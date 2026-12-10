@@ -67,7 +67,7 @@ export function runtimeModuleSpecifiers(source, file = 'component.ts') {
  * peer the tag can load. A tag's discovered optional peers must be exactly the union of its groups,
  * so a peer added or dropped in source fails generation until this table is reviewed.
  */
-export const OPTIONAL_PEER_ALTERNATIVES = Object.freeze({
+const OPTIONAL_PEER_ALTERNATIVES = Object.freeze({
   // SheetJS reads every workbook; without it, a built-in reader reads .xlsx through fflate and saxes.
   'lr-spreadsheet-viewer': [['xlsx'], ['fflate', 'saxes']],
 });
