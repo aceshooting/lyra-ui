@@ -8,7 +8,7 @@
 - **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
-- **Optional peers** `xlsx` — see `llms/peers.md`
+- **Optional peers** any one of `fflate` + `saxes`; `xlsx` — see `llms/peers.md`
 - **Themeable via** 14 parts, 10 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-spreadsheet-viewer-max-height`; `body`: `--lr-spreadsheet-viewer-max-height`; `cell-highlight-action`: `--lr-spreadsheet-viewer-cell-action-hover-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
@@ -26,8 +26,9 @@ Set `--lr-spreadsheet-viewer-bg`, `--lr-spreadsheet-viewer-border` and `--lr-spr
 
 Setting `scrollMode` to `page` (attribute `scroll-mode="page"`) lets the page scroll both axes, keeps the header sticky and ignores `max-height`. The default `self` uses the viewer’s own scrollport.
 
-Fetches `.xlsx` and `.xls` workbooks with the optional `xlsx` (SheetJS) peer, or reads a host-owned
-`dataSource`. Multiple worksheets render through a `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
+Fetches `.xlsx` and `.xls` workbooks with the optional `xlsx` (SheetJS) peer, falling back to a
+built-in `.xlsx` reader on the optional `fflate` and `saxes` peers when SheetJS cannot load, or reads
+a host-owned `dataSource`. Multiple worksheets render through a `<lr-tab-group>` switcher, and body rows use `<lr-virtual-list>`.
 
 Adopts `DocumentAnchorTarget`: a `cell-range` anchor addresses one sheet's raw grid, 1-based, with
 its header row included, resolving the target sheet from the anchor's own `sheet` field (falling
@@ -187,6 +188,25 @@ top bar; ignored in `self` mode, where the header pins at the top of the viewer'
 
 **Optional peer dependency:** install `xlsx` with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. The official CDN matches the
 `.xlsx` and `.xls` MIME types and filename extensions.
+
+**Built-in `.xlsx` reader:** where a registry cannot install the SheetJS tarball, install the
+npm-published `fflate` and `saxes` peers instead (`pnpm add fflate saxes`). The viewer uses that
+reader only when the `xlsx` peer fails to load, so installing SheetJS keeps its rendering unchanged;
+the reader and both peers load lazily on the first such workbook. It reads shared, inline and
+formula-result strings, numbers, booleans, error codes and dates selected by built-in or custom
+number formats (1900 and 1904 date systems) across every worksheet in workbook order; chart sheets
+render empty. Other number formats (percent, currency, padded codes) render as plain numbers, a
+merged range shows its value in its first cell, and formulas show their cached results. Each sheet
+starts at its declared `<dimension>` origin when that precedes every value. It applies the same
+`maxBytes`, archive admission, `maxRows`, `maxColumns`, 256-sheet and 1,000,000-cell limits, refuses
+a part that inflates more than 250 times its compressed size past 1 MiB, more than 100 MiB inflated
+in total, a document type declaration or more than 1,000,000 shared strings. A legacy binary `.xls`
+without SheetJS shows `spreadsheetViewerUnavailable`; a malformed package shows
+`documentPreviewFailedToLoad`, and an exceeded limit `documentPreviewResourceTooLarge`. With
+neither SheetJS nor both of these peers the viewer shows `spreadsheetViewerUnavailable`. In
+development it prints one console warning only when neither reader can read a workbook; a missing
+SheetJS peer alone stays silent. The autoloader accepts either peer set:
+`optionalPeers: ['xlsx']` or `optionalPeers: ['fflate', 'saxes']`.
 
 Importing `components/lr-spreadsheet-viewer.js` (this component's own registration entry) loads
 `<lr-spreadsheet-viewer>`'s class module immediately. A granular consumer (not importing the

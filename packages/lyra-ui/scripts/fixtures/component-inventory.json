@@ -160761,7 +160761,18 @@
       "rootIncluded": true,
       "rootExclusion": null,
       "optionalPeers": [
+        "fflate",
+        "saxes",
         "xlsx"
+      ],
+      "optionalPeerAlternatives": [
+        [
+          "fflate",
+          "saxes"
+        ],
+        [
+          "xlsx"
+        ]
       ],
       "maturity": {
         "status": "stable",

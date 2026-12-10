@@ -43,7 +43,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-date-time-input` · lr-date-time-input.js · `experimental` since `35.0.0` · ~120 KiB gzip — Edits one date and time with a localized calendar and segmented clock.
 - `lr-textarea` · lr-textarea.js · `stable` since `4.0.0` · ~49 KiB gzip — a multiline plain-text input primitive, form-associated via the `FormAssociated` mixin (see `<lr-chat-composer>`/`<lr-date-input>` for...
 - `lr-button` · lr-button.js · `stable` since `4.0.0` · ~42 KiB gzip — a generic action-button primitive.
-- `lr-icon-button` · lr-icon-button.js · `stable` since `4.0.0` · ~45 KiB gzip — an accessible icon-only action button.
+- `lr-icon-button` · lr-icon-button.js · `stable` since `4.0.0` · ~46 KiB gzip — an accessible icon-only action button.
 - `lr-input` · lr-input.js · `stable` since `4.0.0` · ~51 KiB gzip — a single-line plain-text input primitive, the `lr-*` equivalent of a plain `wa-input`, form-associated via the `FormAssociated` mixin...
 - `lr-number-input` · lr-number-input.js · `stable` since `4.0.0` · ~57 KiB gzip — a numeric field with the complete `lr-input` form, validation, and native editing contract, plus its own increment/decrement stepper pair.
 - `lr-time-input` · lr-time-input.js · `stable` since `4.0.0` · ~78 KiB gzip — a locale-aware segmented time field with an attached column picker.
@@ -148,7 +148,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-dock-panel` · lr-dock-panel.js · `stable` since `4.0.0` · ~34 KiB gzip — a single panel docked to one edge of whatever contains it, resizable by dragging its inner edge.
 - `lr-card` · lr-card.js · `stable` since `4.0.0` · ~40 KiB gzip — a generic, styled bordered content container: the "small bordered surface with padding" idiom common to hero highlights, clickable grid...
 - `lr-command-palette` · lr-command-palette.js · `stable` since `4.0.0` · ~59 KiB gzip — searchable application command menu with keyboard navigation.
-- `lr-details` · lr-details.js · `stable` since `4.0.0` · ~34 KiB gzip — an accessible disclosure panel.
+- `lr-details` · lr-details.js · `stable` since `4.0.0` · ~35 KiB gzip — an accessible disclosure panel.
 - `lr-accordion` · lr-accordion.js · `stable` since `4.0.0` · ~32 KiB gzip — coordinates accessible, vertically stacked expandable sections.
 - `lr-accordion-item` · lr-accordion-item.js · `stable` since `4.0.0` · ~36 KiB gzip — an accessible expandable section for `<lr-accordion>`.
 - `lr-breadcrumb` · lr-breadcrumb.js · `stable` since `4.0.0` · ~30 KiB gzip — a responsive navigation trail.
@@ -200,7 +200,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-poll-status` · lr-poll-status.js · `stable` since `4.0.0` · ~32 KiB gzip — a "next scheduled refresh" countdown with a built-in pause control: a ticking `M:SS` display counting down to the next scheduled action...
 - `lr-mention-popover` · lr-mention-popover.js · `stable` since `4.0.0` · ~53 KiB gzip — a caret-anchored, keyboard-navigable popover for `@`-mention and `/`-slash-command autocomplete inside a plain-text...
 - `lr-diff-view` · lr-diff-view.js · `stable` since `4.0.0` · ~53 KiB gzip — a real two-string line diff (Hirschberg LCS alignment), rendered as interleaved unified-diff output -- not diff-flavored syntax...
-- `lr-icon` · lr-icon.js · `stable` since `4.0.0` · ~38 KiB gzip — an SVG icon primitive.
+- `lr-icon` · lr-icon.js · `stable` since `4.0.0` · ~39 KiB gzip — an SVG icon primitive.
 - `lr-visually-hidden` · lr-visually-hidden.js · `stable` since `8.0.0` · ~25 KiB gzip — hides its content from sight while leaving it in the accessibility tree, so screen readers still announce it.
 - `lr-divider` · lr-divider.js · `stable` since `4.0.0` · ~34 KiB gzip — a themeable semantic separator.
 - `lr-format-number` · lr-format-number.js · `stable` since `4.0.0` · ~27 KiB gzip — locale-aware `Intl.NumberFormat` output.
@@ -276,8 +276,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-html-viewer` · lr-html-viewer.js · `stable` since `4.0.0` · ~57 KiB gzip — Fetches and safely renders an inline HTML document.
 - `lr-dataset-viewer` · lr-dataset-viewer.js · `stable` since `4.0.0` · ~81 KiB gzip — Fetches delimited text and renders a virtualized, accessible data table: a `role="table"` container with a sticky `role="row"` header...
 - `lr-contact-viewer` · lr-contact-viewer.js · `stable` since `4.0.0` · ~58 KiB gzip — Fetches a vCard document and renders one accessible card per contact.
-- `lr-pdf-viewer` · lr-pdf-viewer.js · `stable` since `4.0.0` · ~82 KiB gzip — Fetches PDF bytes and renders their pages with the optional `pdfjs-dist` peer.
-- `lr-spreadsheet-viewer` · lr-spreadsheet-viewer.js · `stable` since `4.0.0` · ~146 KiB gzip — Fetches and renders `.xlsx` and legacy `.xls` workbooks with virtualized rows and sheet tabs.
+- `lr-pdf-viewer` · lr-pdf-viewer.js · `stable` since `4.0.0` · ~83 KiB gzip — Fetches PDF bytes and renders their pages with the optional `pdfjs-dist` peer.
+- `lr-spreadsheet-viewer` · lr-spreadsheet-viewer.js · `stable` since `4.0.0` · ~150 KiB gzip — Fetches and renders `.xlsx` and legacy `.xls` workbooks with virtualized rows and sheet tabs.
 - `lr-csv-viewer` · lr-csv-viewer.js · `stable` since `4.0.0` · ~78 KiB gzip — Fetches CSV text, parses quoted fields with PapaParse, and virtualizes its rows.
 - `lr-include` · lr-include.js · `stable` since `4.0.0` · ~51 KiB gzip — `<lr-include>` loads an HTML fragment from `src` and transcludes it into the page as sanitized light-DOM content, so the fragment...
 - `lr-highlight-layer` · lr-highlight-layer.js · `stable` since `4.0.0` · ~36 KiB gzip — a presentational overlay that paints highlight rectangles (percent-of-box coordinates) over positioned content and owns their activation...
@@ -314,7 +314,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-transcript-feed` · lr-transcript-feed.js · `stable` since `4.0.0` · ~38 KiB gzip — live captions for an in-progress voice session: speaker-grouped entries, interim-vs-final styling with in-place upgrades keyed by `id`...
 - `lr-handoff-divider` · lr-handoff-divider.js · `stable` since `4.0.0` · ~27 KiB gzip — a labeled semantic separator marking control transfer between agents in a transcript ("Transferred to Research Agent"), with an optional...
 - `lr-chat-viewport` · lr-chat-viewport.js · `stable` since `4.0.0` · ~44 KiB gzip — the transcript scroll container: owns stick-to-bottom behavior while an answer streams, the "jump to latest" pill, and the unread divider.
-- `lr-suggestion-chips` · lr-suggestion-chips.js · `stable` since `4.0.0` · ~56 KiB gzip — starter prompts (empty thread) and follow-up suggestions (after a response) as a horizontally scrollable chip row; activation hands the...
+- `lr-suggestion-chips` · lr-suggestion-chips.js · `stable` since `4.0.0` · ~57 KiB gzip — starter prompts (empty thread) and follow-up suggestions (after a response) as a horizontally scrollable chip row; activation hands the...
 - `lr-thread-list` · lr-thread-list.js · `stable` since `4.0.0` · ~116 KiB gzip — the conversation sidebar: a grouped, searchable list of chat sessions with pin/archive/delete/rename affordances.
 - `lr-checkpoint` · lr-checkpoint.js · `stable` since `4.0.0` · ~28 KiB gzip — an inline conversation restore point: a labeled marker between messages whose Restore affordance confirms inline, then hands the host a...
 - `lr-usage-badge` · lr-usage-badge.js · `stable` since `4.0.0` · ~58 KiB gzip — a compact, static resource strip for one message or run: tokens in/out, cost, latency, with a hover or keyboard-focus tooltip breakdown.

@@ -249,7 +249,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 530,
+              "line": 531,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -467,7 +467,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 530,
+              "line": 531,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -4323,7 +4323,7 @@
           "evidence": [
             {
               "file": "src/components/media/av-player/av-player.class.ts",
-              "line": 565,
+              "line": 566,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -13341,6 +13341,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/code-editor/code-editor-highlight-acquire.test.ts",
           "src/components/forms/code-editor/code-editor-highlight.test.ts",
           "src/components/forms/code-editor/code-editor-indent-fit.test.ts",
           "src/components/forms/code-editor/code-editor-padding.test.ts",
@@ -17781,7 +17782,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2335,
+              "line": 2336,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -19121,7 +19122,7 @@
           "evidence": [
             {
               "file": "src/components/layout/details/details.class.ts",
-              "line": 530,
+              "line": 531,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55717,7 +55718,7 @@
           "evidence": [
             {
               "file": "src/components/media/sequence-playback/sequence-playback.class.ts",
-              "line": 385,
+              "line": 386,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -58126,12 +58127,16 @@
         "tests": [
           "src/components/viewers/spreadsheet-viewer/spreadsheet-loader.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-load-lifecycle.test.ts",
+          "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-native-reader.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-public-admission.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-register.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-remediation.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-scale.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer-yield.test.ts",
           "src/components/viewers/spreadsheet-viewer/spreadsheet-viewer.test.ts",
+          "src/components/viewers/spreadsheet-viewer/xlsx-native-reader.property.test.ts",
+          "src/components/viewers/spreadsheet-viewer/xlsx-native-reader.test.ts",
+          "src/components/viewers/spreadsheet-viewer/xlsx-native-support.test.ts",
           "src/components/viewers/spreadsheet-viewer/xlsx-resource-guard.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",

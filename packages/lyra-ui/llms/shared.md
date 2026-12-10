@@ -367,8 +367,9 @@ independent. Importing it has no side effects or registrations.
   insertion; a later failure in its first-update shadow content leaves the already loaded parent
   intact. Later work can still retry.
 - Optional-peer tags are skipped by default. `optionalPeers: ['dompurify', 'postal-mime']` enables
-  a tag only when the allowlist contains **all** packages recorded for it; `optionalPeers: 'all'`
-  is for an installation that deliberately provides the entire peer set. A failed import clears
+  a tag only when the allowlist contains **all** packages recorded for it, except that a tag with
+  interchangeable peers needs only one whole group: `lr-spreadsheet-viewer` loads with `xlsx`, or
+  with `fflate` and `saxes` together. `optionalPeers: 'all'` is for an installation that deliberately provides the entire peer set. A failed import clears
   its marker and in-flight cache, so a later scan or insertion can invoke the loader again.
   Browser caching of failed native module fetches can still prevent a new network request;
   clearing the loader cache does not clear the browser's module map.
@@ -4275,7 +4276,7 @@ preferred in production.
 
 ## Optional peer dependencies
 
-All 32 peers are optional, in two groups. The 29 component-facing peers remain outside the default
+All 34 peers are optional, in two groups. The 31 component-facing peers remain outside the default
 install; components load them on demand where applicable. React, Svelte, and Vue are
 compile-time-only peers for their matching
 opt-in declaration entries (`custom-elements-jsx`, `svelte`, and `vue`): those entries emit empty

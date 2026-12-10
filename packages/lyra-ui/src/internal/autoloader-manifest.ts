@@ -57,11 +57,19 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-radar-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-rag-answer': ['dompurify', 'katex', 'marked', 'shiki'],
   'lr-scatter-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
-  'lr-spreadsheet-viewer': ['xlsx'],
+  'lr-spreadsheet-viewer': ['fflate', 'saxes', 'xlsx'],
   'lr-streaming-text': ['dompurify', 'katex', 'marked', 'shiki'],
   'lr-streaming-text-core': ['dompurify', 'katex', 'marked', 'shiki'],
   'lr-svg-viewer': ['dompurify'],
   'lr-video': ['@aceshooting/lyra-3d', 'dompurify'],
   'lr-video-playlist': ['dompurify'],
   'lr-widget-renderer': ['dompurify', 'katex', 'marked', 'shiki'],
+};
+
+/**
+ * Interchangeable optional-peer groups: a tag listed here is satisfied by any one group, instead of
+ * by every peer in `AUTOLOADER_OPTIONAL_PEERS`.
+ */
+export const AUTOLOADER_OPTIONAL_PEER_ALTERNATIVES: Readonly<Partial<Record<AutoloadableTagName, readonly (readonly string[])[]>>> = {
+  'lr-spreadsheet-viewer': [['fflate', 'saxes'], ['xlsx']],
 };
