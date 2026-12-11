@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-tool-call-block.js';` (stable tag alias; registers the tag)
 - **Class** `LyraToolCallBlock`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/tool-call-block/tool-call-block.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `21.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `21.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -96,7 +96,8 @@ before server rendering.
 **Keyboard:** Tab reaches the header; Enter or Space toggles it. When expanded, Tab continues into
 the arguments viewer, then to the `result` section — which is a keyboard stop (`tabindex="0"`)
 only while a wide custom renderer overflows it, so it can be scrolled — then into the result's own
-controls. Collapsing while focus is inside the details returns focus to the header.
+controls. If a focused `result` stops overflowing, focus returns to the header. Collapsing while
+focus is inside the details returns focus to the header.
 
 **CSS parts:** `base` (the card), `header` (the disclosure `<button>`), `toggle` (the chevron,
 first in the header), `icon` (status glyph wrapper), `label`, `status-text` (only while `label` is

@@ -60,6 +60,8 @@ export interface LyraToggleGroupLink {
   owns(toggle: LyraToggle): boolean;
   /** Synchronous notification from the `pressed` setter. A no-op unless the group owns `toggle`. */
   pressedWritten(toggle: LyraToggle): void;
+  /** Notification from the `value` setter when the value changes. A no-op unless the group owns `toggle`. */
+  valueWritten(toggle: LyraToggle): void;
 }
 
 /** @internal State an owning group projects onto each toggle it owns. */
@@ -139,7 +141,8 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  *   `detail: { pressed, value }` carries the state the toggle *would* take, while `pressed` itself
  *   still holds the old value. Cancelable: `preventDefault()` keeps the current state and no
  *   `lr-change` follows. A listener may instead resolve the request by assigning `pressed`
- *   itself during the dispatch, which suppresses the built-in commit the same way. Never fired for
+ *   itself during the dispatch, which suppresses the built-in commit the same way; a listener that
+ *   disables or removes the toggle also drops the commit. Never fired for
  *   a programmatic write or while disabled, and consumed by an owning `<lr-toggle-group>`.
  * @event lr-change - A committed user toggle; `detail: { pressed, value }`. Not cancelable, not
  *   fired for programmatic writes, and consumed by an owning `<lr-toggle-group>`.
@@ -176,7 +179,7 @@ const STANDALONE: LyraToggleGroupProjection = Object.freeze({
  * @cssprop [--lr-toggle-pressed-border-color=var(--lr-color-border-loud)] - Border colour while
  *   pressed. It is the pressed state's 3:1 non-text indicator; a quiet fill alone would not meet
  *   WCAG 1.4.11.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraToggle extends LyraElement<LyraToggleEventMap> {
@@ -187,6 +190,7 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
 
   private readonly stateInternals = attachInternalsSafely(this);
   private _pressed = false;
+  private _value = '';
   private _variant: LyraVariant = 'neutral';
   private _appearance: LyraToggleAppearance = 'plain';
   private _size: LyraSize = 'm';
@@ -226,7 +230,17 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Item identity inside an `<lr-toggle-group>`, echoed in event details. Never submitted. */
-  @property() value = '';
+  @property()
+  get value(): string {
+    return this._value;
+  }
+  set value(next: string) {
+    const old = this._value;
+    this._value = next;
+    this.requestUpdate('value', old);
+    // A property write sets no attribute the owning group could observe, so it is told directly.
+    if (old !== next) this.groupLink?.valueWritten(this);
+  }
 
   /** Semantic tone of the pressed fill. Unsupported values fall back to `neutral`. */
   @property({ reflect: true, converter: TOGGLE_VARIANT })
@@ -412,13 +426,15 @@ export class LyraToggle extends LyraElement<LyraToggleEventMap> {
   private onClick = (): void => {
     if (this.effectiveDisabled) return;
     const next = !this.pressed;
+    const connected = this.isConnected;
     requestThenCommit({
       requestDetail: { pressed: next, value: this.value },
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-toggle-toggle-request', detail, init),
       guard: this.pressGuard,
       commit: () => {
-        if (this.effectiveDisabled) return;
+        // A request listener that disabled or removed the toggle retired this activation.
+        if (this.effectiveDisabled || (connected && !this.isConnected)) return;
         this.pressed = next;
         this.emit('lr-change', { pressed: this.pressed, value: this.value });
       },

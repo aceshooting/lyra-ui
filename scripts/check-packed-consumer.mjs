@@ -207,10 +207,12 @@ const coreRawBudget = {
   // The 36.1.0 release (built-in .xlsx reader, code-editor syntax highlighting, pptx-viewer data
   // input and native boolean SSR bindings) grows the graph to 20 files and 6,649,361 raw bytes;
   // the next 64-byte boundary is 6,649,408. The style-panel launcher's inline design glyph and
-  // column-grid dialog bring it to 6,649,882 raw bytes; the next 64-byte boundary is 6,649,920.
-  reviewedCoreMeasurementBytes: 6_649_882,
+  // column-grid dialog bring it to 6,649,882 raw bytes; the next 64-byte boundary is 6,649,920. The
+  // graduation of the remaining experimental tags and their fixes bring it to 6,654,244 raw bytes;
+  // the next 64-byte boundary is 6,654,272.
+  reviewedCoreMeasurementBytes: 6_654_244,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 38,
+  selectedRegressionHeadroomBytes: 28,
 };
 
 /**

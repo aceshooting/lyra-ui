@@ -18,7 +18,7 @@ import { FormControlController, reflectFormName } from '../../../internal/form-c
 import { syncValidityStates } from '../../../internal/custom-states.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { capturePointer } from '../../../internal/pointer-capture.js';
+import { capturePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -146,7 +146,7 @@ function pathData(stroke: SignatureStroke): string {
  * @cssstate invalid - Matches while it does not.
  * @cssstate user-valid - `valid` once the user has drawn, cleared, left the pad or tried to submit.
  * @cssstate user-invalid - `invalid` after that same interaction.
- * @status experimental
+ * @status stable
  * @since 26.0.0
  */
 export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
@@ -224,7 +224,8 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   private activePath: SVGPathElement | null = null;
   private activePathData = '';
   private pointerId?: number;
-  private rect?: DOMRect;
+  /** Window following a gesture whose pointer could not be captured, so a release anywhere ends it. */
+  private gestureWindow?: Window;
   /** Last measured width-to-height ratio of the surface. */
   private ratio = 3;
   /** The ratio the cached PNG was exported at; `undefined` until an export ran. */
@@ -381,6 +382,15 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     this.activePath = this.renderRoot.querySelector<SVGPathElement>('path.active');
     const surface = this.surface;
     if (surface) this.surfaceObserver.observe(surface);
+  }
+
+  protected override update(changed: PropertyValues): void {
+    const clear = this.renderRoot?.querySelector<HTMLButtonElement>('[part="clear-button"]');
+    const retainsFocus = clear && shadowFocusTarget(this) === clear ? captureFocusContinuity(this) : undefined;
+    super.update(changed);
+    // Emptying the pad (clear(), reset, restore, a strokes write) or making it readonly disables the
+    // focused clear button, which would drop focus to the document; the surface keeps it instead.
+    if (retainsFocus && clear!.disabled && retainsFocus()) this.focus();
   }
 
   override focus(options?: FocusOptions): void {
@@ -545,6 +555,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   private cancelStroke(): void {
+    this.followUncapturedGesture(undefined);
     this.active = this.pointerId = undefined;
     this.penDown = false;
     this.activePathData = '';
@@ -564,21 +575,51 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   private onPointerDown(event: PointerEvent): void {
+    // An uncaptured stroke whose release never reached the page (lifted outside the window or over
+    // a frame) settles when a new primary pointer starts.
+    if (this.gestureWindow && this.active && event.isPrimary && event.pointerId !== this.pointerId) this.commit();
     if (this.inactive || this.readonly || this.active || !event.isPrimary || event.button !== 0) return;
     const surface = event.currentTarget as HTMLElement;
-    const rect = (this.rect = surface.getBoundingClientRect());
-    if (!rect.width || !rect.height || !this.begin(this.point(event))) return;
+    const point = this.point(event);
+    if (!point || !this.begin(point)) return;
     this.pointerId = event.pointerId;
-    // A synthetic pointer has nothing to capture; its own end event still commits.
-    capturePointer(surface, event.pointerId);
+    // Without capture (a synthetic or already-ended pointer) a release outside the surface never
+    // reaches it, so the window follows the gesture until it ends.
+    if (!capturePointer(surface, event.pointerId)) this.followUncapturedGesture(this.ownerDocument.defaultView ?? undefined);
   }
 
-  private onPointerMove(event: PointerEvent): void {
-    if (event.pointerId === this.pointerId) this.extend(this.point(event));
-  }
+  private readonly onPointerMove = (event: PointerEvent): void => {
+    if (event.pointerId !== this.pointerId) return;
+    const point = this.point(event);
+    if (point) this.extend(point);
+  };
 
-  private onPointerEnd(event: PointerEvent): void {
+  private readonly onPointerEnd = (event: PointerEvent): void => {
     if (event.pointerId === this.pointerId) this.commit();
+  };
+
+  /** True for an event the surface's own listener already handled on its way to the window. */
+  private fromSurface(event: Event): boolean {
+    const surface = this.surface;
+    return Boolean(surface) && event.composedPath().includes(surface!);
+  }
+
+  private readonly onWindowPointerMove = (event: PointerEvent): void => {
+    if (event.pointerId !== this.pointerId || this.fromSurface(event)) return;
+    // No pressed button means the release happened where no pointerup reached the page.
+    if (event.buttons === 0) this.commit();
+    else this.onPointerMove(event);
+  };
+
+  private readonly onWindowPointerEnd = (event: PointerEvent): void => {
+    if (!this.fromSurface(event)) this.onPointerEnd(event);
+  };
+
+  private followUncapturedGesture(target: Window | undefined): void {
+    if (this.gestureWindow === target) return;
+    if (this.gestureWindow) togglePointerGesture(this.gestureWindow, false, this.onWindowPointerMove, this.onWindowPointerEnd);
+    this.gestureWindow = target;
+    if (target) togglePointerGesture(target, true, this.onWindowPointerMove, this.onWindowPointerEnd);
   }
 
   private onLostPointerCapture(event: PointerEvent): void {
@@ -586,9 +627,12 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
     if (event.target === event.currentTarget) this.onPointerEnd(event);
   }
 
-  private point({ clientX, clientY }: PointerEvent): Point {
-    const { left, top, width, height } = this.rect!;
-    return at((clientX - left) / width, (clientY - top) / height);
+  /** The pointer as fractions of the surface box, measured live so a page scroll or layout shift
+   *  mid-stroke keeps the ink under the pointer; undefined while the surface has no layout box. */
+  private point({ clientX, clientY }: PointerEvent): Point | undefined {
+    const box = this.surface?.getBoundingClientRect();
+    if (!box?.width || !box.height) return undefined;
+    return at((clientX - box.left) / box.width, (clientY - box.top) / box.height);
   }
 
   private onKeyDown(event: KeyboardEvent): void {

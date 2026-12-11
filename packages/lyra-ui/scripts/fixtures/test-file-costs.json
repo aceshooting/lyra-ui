@@ -47,7 +47,7 @@
   "src/components/agent-tools/browser-frame/browser-frame.test.ts": 1.5,
   "src/components/agent-tools/budget-meter/budget-meter-contracts.test.ts": 0.4,
   "src/components/agent-tools/budget-meter/budget-meter-formatter.test.ts": 0.8,
-  "src/components/agent-tools/budget-meter/budget-meter-w13b-value-color.test.ts": 0.4,
+  "src/components/agent-tools/budget-meter/budget-meter-value-color.test.ts": 0.4,
   "src/components/agent-tools/budget-meter/budget-meter.test.ts": 0.7,
   "src/components/agent-tools/change-review/change-review-remediation.test.ts": 0.5,
   "src/components/agent-tools/change-review/change-review.test.ts": 0.9,

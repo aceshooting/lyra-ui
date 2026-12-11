@@ -75,7 +75,7 @@ const KEY_ACTIONS: Readonly<Record<string, ModelAction>> = Object.freeze({
  * @event lr-render-error - The source or the engine failed. `detail: { error }`.
  * @event lr-camera-change - The user moved the camera with a pointer, key or toolbar button. Assigning `camera` is silent. `detail: { camera }`.
  * @event lr-engine-fallback - The model could not render and the text alternative remains. `detail: { from, to, reason }`.
- * @status experimental
+ * @status stable
  * @since 30.0.0
  */
 export class LyraModelViewer extends LyraElement<LyraModelViewerEventMap> {

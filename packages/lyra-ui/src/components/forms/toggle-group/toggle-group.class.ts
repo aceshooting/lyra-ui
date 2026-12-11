@@ -142,7 +142,8 @@ interface TrackedFocus {
  *   value as it stands, and the toggle the user acted on (by identity). Cancelable:
  *   `preventDefault()` keeps every toggle unchanged and no `lr-change` follows. A listener may
  *   instead resolve the request by assigning the group's `value` itself during the dispatch, which
- *   suppresses the change the same way. The detail is a detached, frozen snapshot.
+ *   suppresses the change the same way, as does a listener that disables the group or moves the
+ *   option out of it or makes it unavailable. The detail is a detached, frozen snapshot.
  * @event lr-change - A committed user change, with single-mode exclusivity already applied;
  *   `detail: { value, previousValue, option }`. Not cancelable and not fired for programmatic changes.
  * @csspart base - The `role="group"` flex container.
@@ -150,7 +151,7 @@ interface TrackedFocus {
  *   default is 0 when horizontal, so adjacent toggles join, and `var(--lr-space-2xs)` when
  *   vertical. Any real gap keeps every toggle's corners.
  * @cssprop [--lr-toggle-group-wrap-gap=var(--lr-space-2xs)] - Gap between wrapped lines.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
@@ -205,6 +206,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private readonly runs = new AdjacentRunScheduler(this, () => this.measureRuns());
   private generation = 0;
   private definitionSyncQueued = false;
+  private valueSyncQueued = false;
   // Shared with every other veto point: a listener that answers the group request by assigning
   // `value` finishes before the toggle's pending commit runs, and a before/after compare reads
   // "unchanged" whenever it assigned the value the group already held.
@@ -212,6 +214,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
   private readonly link: LyraToggleGroupLink = {
     owns: (toggle) => this.isConnected && this.ownsToggle(toggle),
     pressedWritten: (toggle) => this.onPressedWritten(toggle),
+    valueWritten: (toggle) => this.onValueWritten(toggle),
   };
 
   /** `multiple` (zero or more, the default) or `single` (zero or one). Unsupported values fall back
@@ -299,8 +302,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
    * `single` mode only the first owned toggle matching the first listed value that names any
    * toggle is pressed. An assignment none of whose values names an owned toggle yet -- made before
    * any toggle exists, or while the toggles still lack their `value`s -- is held and applied once a
-   * toggle carrying one of those values arrives; a later assignment, a press or a programmatic
-   * `pressed` write on an owned toggle drops it.
+   * toggle carrying one of those values arrives, by attribute or by property; a later assignment, a
+   * press or a programmatic `pressed` write on an owned toggle drops it.
    */
   get value(): readonly string[] {
     const values = new Set<string>();
@@ -368,6 +371,7 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     this.generation += 1;
     this.runs.dispose();
     this.definitionSyncQueued = false;
+    this.valueSyncQueued = false;
     this.pendingValue = undefined;
     this.trackedFocus = undefined;
     this.lastPressed = undefined;
@@ -446,15 +450,29 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     return [...querySelectorAll.call(this, tag('toggle'))].filter((element) => this.ownsToggle(element));
   }
 
-  private isAvailable(toggle: LyraToggle): boolean {
+  /**
+   * Whether `toggle` can take the tab stop and activation. A bulk pass hands in one `blocked` map so
+   * the group host and every shared wrapper are read once per pass rather than once per toggle.
+   */
+  private isAvailable(toggle: LyraToggle, blocked?: Map<Element, boolean>): boolean {
     if (this.disabled || toggle.disabled) return false;
     for (let current: Element | null = toggle; current; current = composedParentElement(current)) {
-      if (isAccessibilitySubtreeExcluded(current) || isAriaTrue(current.getAttribute('aria-disabled'))) {
-        return false;
+      let excluded = blocked?.get(current);
+      if (excluded === undefined) {
+        excluded = isAccessibilitySubtreeExcluded(current) || isAriaTrue(current.getAttribute('aria-disabled'));
+        blocked?.set(current, excluded);
       }
+      if (excluded) return false;
       if (current === this) break;
     }
     return true;
+  }
+
+  /** The available toggles among `toggles`, in order, from one shared availability pass. */
+  private availableToggles(toggles: readonly LyraToggle[]): LyraToggle[] {
+    if (this.disabled) return [];
+    const blocked = new Map<Element, boolean>();
+    return toggles.filter((toggle) => this.isAvailable(toggle, blocked));
   }
 
   /**
@@ -551,6 +569,18 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     }
   }
 
+  private onValueWritten(toggle: LyraToggle): void {
+    if (this.valueSyncQueued || !this.isConnected || !this.ownsToggle(toggle)) return;
+    // A framework binding writes every toggle's value in one task; reconcile them in one pass.
+    this.valueSyncQueued = true;
+    const generation = this.generation;
+    queueMicrotask(() => {
+      if (this.generation !== generation) return;
+      this.valueSyncQueued = false;
+      if (this.isConnected) this.updateBrowserDerivedState(this.syncNow);
+    });
+  }
+
   private warnOnAmbiguousValues(toggles: readonly LyraToggle[]): void {
     const seen = new Set<string>();
     for (const toggle of toggles) {
@@ -567,8 +597,10 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
    * pressed, else the first. When the anchor disappears or becomes unavailable the stop clamps to
    * the next available toggle, else the previous one, and that toggle becomes the new anchor.
    */
-  private computeTabStop(toggles: readonly LyraToggle[]): LyraToggle | undefined {
-    const available = toggles.filter((toggle) => this.isAvailable(toggle));
+  private computeTabStop(
+    toggles: readonly LyraToggle[],
+    available: readonly LyraToggle[] = this.availableToggles(toggles),
+  ): LyraToggle | undefined {
     if (available.length === 0) return undefined;
     const anchor = this.lastFocused;
     if (anchor && available.includes(anchor)) return anchor;
@@ -605,8 +637,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     return available.find((toggle) => toggle.pressed) ?? available[0];
   }
 
-  private project(toggles: readonly LyraToggle[]): void {
-    const stop = this.computeTabStop(toggles);
+  private project(toggles: readonly LyraToggle[], available?: readonly LyraToggle[]): void {
+    const stop = this.computeTabStop(toggles, available);
     this.previousOrder = [...toggles];
     const horizontal = this.orientation === 'horizontal';
     for (const toggle of toggles) {
@@ -707,7 +739,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
       // A flag set here stays correct alongside the guard, because a listener that resolved the
       // request by assigning `value` leaves `defaultPrevented` false while still suppressing it.
       commit: () => {
-        allowed = !this.disabled;
+        // A listener that disabled the group, or moved, hid or disabled the option, retired it.
+        allowed = !this.disabled && this.ownsToggle(option) && this.isAvailable(option);
       },
     });
     if (allowed) this.previousValues.set(option, previousValue);
@@ -738,7 +771,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     if (event.defaultPrevented || shouldIgnoreNavigationKey(event)) return;
     const current = this.firstToggleInPath(event);
     if (!current || !this.isOwnedToggle(current)) return;
-    const available = this.toggles().filter((toggle) => this.isAvailable(toggle));
+    const toggles = this.toggles();
+    const available = this.availableToggles(toggles);
     const nextIndex = resolveListMove(event, {
       count: available.length,
       current: available.indexOf(current),
@@ -750,7 +784,8 @@ export class LyraToggleGroup extends LyraElement<LyraToggleGroupEventMap> {
     // Manual activation: arrows only move focus, so a toggle never flips while being navigated.
     const next = available[nextIndex]!;
     this.lastFocused = next;
-    this.project(this.toggles());
+    // Nothing changed availability since it was read above, so the projection reuses that pass.
+    this.project(toggles, available);
     next.focus();
   };
 

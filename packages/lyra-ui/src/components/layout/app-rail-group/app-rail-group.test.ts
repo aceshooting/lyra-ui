@@ -8,6 +8,7 @@ import type { LyraAppRail } from '../../lr-app-rail.js';
 import type { LyraAppRailItem } from '../../lr-app-rail-item.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraAppRailGroup } from './app-rail-group.class.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
@@ -244,7 +245,7 @@ describe('<lr-app-rail-group>', () => {
     `)) as LyraAppRailGroup;
     await el.updateComplete;
     const toggle = el.shadowRoot!.querySelector('[part="toggle"]') as HTMLButtonElement;
-    toggle.focus();
+    await focusByKeyboard(toggle);
     expect(el.shadowRoot!.activeElement === toggle).to.equal(true);
     // A real key press, and no programmatic .click(): a synthetic KeyboardEvent never produces a
     // native click, so a dispatch-then-click pair asserts nothing about the keyboard.
@@ -663,7 +664,7 @@ describe('app-rail-group collapse focus and glass hover', () => {
     `)) as LyraAppRailGroup;
     const item = el.querySelector('#one') as LyraAppRailItem;
     await item.updateComplete;
-    item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.focus();
+    await focusByKeyboard(item.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!);
     el.collapsed = true;
     await el.updateComplete;
     expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('toggle');
@@ -796,4 +797,99 @@ describe('app-rail-group heading and icon-only layout', () => {
     const offset = (toggle.left + toggle.width / 2) - (header.left + header.width / 2);
     expect(Math.abs(offset)).to.be.below(1);
   });
+});
+
+describe('app-rail-group naming, motion and narrow allocation', () => {
+  it('lets a host aria-label name the group over its heading, reactively and reversibly', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`
+      <lr-app-rail-group collapsible aria-label="Pinned workspaces">
+        <lr-app-rail-item href="/one">One</lr-app-rail-item>
+      </lr-app-rail-group>
+    `);
+    await el.updateComplete;
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle"]')!;
+    expect(base.getAttribute('role')).to.equal('group');
+    expect(base.getAttribute('aria-label')).to.equal('Pinned workspaces');
+    expect(toggle.getAttribute('aria-label')).to.equal('Pinned workspaces');
+    await expect(el).to.be.accessible();
+
+    el.heading = 'Workspaces';
+    el.setAttribute('aria-label', 'Starred workspaces');
+    await el.updateComplete;
+    expect(base.getAttribute('aria-label')).to.equal('Starred workspaces');
+    expect(base.hasAttribute('aria-labelledby')).to.equal(false);
+
+    el.removeAttribute('aria-label');
+    await el.updateComplete;
+    const heading = el.shadowRoot!.querySelector<HTMLElement>('[part="heading"]')!;
+    expect(base.hasAttribute('aria-label')).to.equal(false);
+    expect(base.getAttribute('aria-labelledby')).to.equal(heading.id);
+    expect(toggle.hasAttribute('aria-label')).to.equal(false);
+  });
+
+  it('turns the chevron and fades header actions only without a reduced-motion preference', async () => {
+    const el = await fixture<LyraAppRailGroup>(html`
+      <lr-app-rail-group collapsible heading="Workspaces" header-actions-reveal="hover">
+        <button slot="header-actions" type="button" aria-label="Add workspace">+</button>
+        <lr-app-rail-item href="/one">One</lr-app-rail-item>
+      </lr-app-rail-group>
+    `);
+    await el.updateComplete;
+    const icon = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle-icon"]')!;
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>('[part="toggle"]')!;
+    const longest = (value: string): number =>
+      Math.max(...value.split(',').map((entry) => Number.parseFloat(entry) || 0));
+    try {
+      await setReducedMotion('no-preference');
+      expect(matchMedia('(prefers-reduced-motion: no-preference)').matches).to.equal(true);
+      expect(longest(getComputedStyle(icon).transitionDuration)).to.be.above(0.01);
+      expect(longest(getComputedStyle(toggle).transitionDuration)).to.be.above(0.01);
+
+      await setReducedMotion('reduce');
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+      expect(longest(getComputedStyle(icon).transitionDuration)).to.be.below(0.01);
+      expect(longest(getComputedStyle(toggle).transitionDuration)).to.be.below(0.01);
+      // The disclosure itself still works with motion reduced.
+      toggle.click();
+      await el.updateComplete;
+      expect(el.collapsed).to.equal(true);
+      expect(getComputedStyle(icon).transform).to.equal('none');
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  for (const direction of ['ltr', 'rtl'] as const) {
+    it(`keeps a long heading, its toggle and header actions inside a 320px ${direction} allocation`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`
+        <div dir=${direction} style="inline-size: 320px">
+          <lr-app-rail-group collapsible heading=${'Quarterly-planning-workspaces-for-every-regional-team'.repeat(3)}>
+            <button slot="header-actions" type="button" aria-label="Add workspace">+</button>
+            <lr-app-rail-item href="/one">One</lr-app-rail-item>
+          </lr-app-rail-group>
+        </div>
+      `);
+      const el = wrapper.querySelector<LyraAppRailGroup>('lr-app-rail-group')!;
+      await el.updateComplete;
+      const bounds = wrapper.getBoundingClientRect();
+      const inside = (node: Element): boolean => {
+        const rect = node.getBoundingClientRect();
+        return rect.width > 0 && rect.left >= bounds.left - 0.5 && rect.right <= bounds.right + 0.5;
+      };
+      const header = el.shadowRoot!.querySelector('[part="header"]')!;
+      const toggle = el.shadowRoot!.querySelector('[part="toggle"]')!;
+      const actions = el.shadowRoot!.querySelector('[part="header-actions"]')!;
+      const text = el.shadowRoot!.querySelector<HTMLElement>('[part="heading-text"]')!;
+      expect(el.getBoundingClientRect().width).to.be.at.most(320.5);
+      expect([inside(header), inside(toggle), inside(actions)]).to.deep.equal([true, true, true]);
+      // The heading truncates instead of pushing the actions out of the allocation.
+      expect(text.scrollWidth).to.be.above(text.clientWidth);
+      expect(getComputedStyle(text).textOverflow).to.equal('ellipsis');
+      const actionsRect = actions.getBoundingClientRect();
+      const toggleRect = toggle.getBoundingClientRect();
+      // Header actions sit at the inline end in either direction.
+      expect(direction === 'rtl' ? actionsRect.right <= toggleRect.left + 0.5 : actionsRect.left >= toggleRect.right - 0.5).to.equal(true);
+    });
+  }
 });

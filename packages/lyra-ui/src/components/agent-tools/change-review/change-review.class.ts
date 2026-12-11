@@ -6,6 +6,9 @@ import { repeat } from 'lit/directives/repeat.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { bdi } from '../../../internal/bidi.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { ifDefined } from 'lit/directives/if-defined.js';
 import { contextualActionName, normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -47,7 +50,10 @@ const MAX_CHANGES = 200;
  * requests: the host must replace `files` to acknowledge them. Selecting the current decision
  * emits nothing. Nonblank file and per-file hunk identities normalize first-wins.
  * Collections are clone-owned snapshots; replace arrays to update. At most 200 files and 200
- * hunks total are rendered, with a visible notice when more exist. Each diff also applies
+ * hunks total are rendered, with a visible notice when more exist; a file whose hunks all fall
+ * past that cap is omitted rather than shown empty, and nothing renders once the cap is spent.
+ * When an update removes the focused file header, focus moves to the same file's header, then a
+ * neighbouring file's, then the review group. Each diff also applies
  * `<lr-diff-view>`'s input ceiling. Readonly retains file disclosure and diff reading.
  *
  * @customElement lr-change-review
@@ -69,7 +75,7 @@ const MAX_CHANGES = 200;
  *   pressed fill mixes from it.
  * @csspart empty - Empty review copy.
  * @csspart limit - Render-limit notice.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
@@ -128,10 +134,47 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     this.limitAnnouncements.adopted();
   }
 
+  /** The file header focused before an update, with its file id and position. */
+  private focusedHeader?: { control: HTMLElement; fileId: string; index: number };
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusedHeader = undefined;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const active = shadowFocusTarget(this);
+    const file = isHtmlElement(active) && active.matches('summary[part="file-header"]')
+      ? active.closest<HTMLElement>('[part="file"]')
+      : null;
+    this.focusedHeader = file && isHtmlElement(active)
+      ? {
+          control: active,
+          fileId: file.dataset['fileId'] ?? '',
+          index: [...this.renderRoot.querySelectorAll('[part="file"]')].indexOf(file),
+        }
+      : undefined;
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    const focused = this.focusedHeader;
+    this.focusedHeader = undefined;
+    if (focused) {
+      // A file the update removed (or that fell past the cap) takes its focused header with it.
+      const files = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="file"]')];
+      const header = (file: HTMLElement | undefined): HTMLElement | null | undefined =>
+        file?.querySelector<HTMLElement>(':scope > summary[part="file-header"]');
+      repairUnavailableControlFocus(focused.control, [
+        header(files.find((file) => file.dataset['fileId'] === focused.fileId)),
+        header(files[focused.index]),
+        header(files[focused.index - 1]),
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+      ]);
+    }
     const text = this.renderRoot.querySelector('[part="limit"]')?.textContent?.trim() ?? '';
-    this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite');
+    this.limitAnnouncements.transition('limit', text ? 'limited' : 'complete', text, 'polite', true);
   }
 
   private decision(hunk: ChangeReviewHunk): ChangeReviewDecision {
@@ -182,20 +225,27 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     const files = this.normalizedFiles;
     let remaining = MAX_CHANGES;
     let limited = files.length > MAX_CHANGES;
-    const visible = files.slice(0, MAX_CHANGES).map((file) => {
+    const visible: { file: ChangeReviewFile; hunks: readonly ChangeReviewHunk[] }[] = [];
+    for (const file of files.slice(0, MAX_CHANGES)) {
+      if (remaining === 0) {
+        // Once the hunk cap is spent, nothing more renders, not even a file without hunks.
+        limited = true;
+        break;
+      }
       const hunks = this.hunks(file);
       const retained = hunks.slice(0, remaining);
       remaining -= retained.length;
       if (retained.length < hunks.length) limited = true;
-      return { file, hunks: retained };
-    });
+      // A file whose every hunk falls past the cap would read as a file without changes.
+      if (retained.length > 0 || hunks.length === 0) visible.push({ file, hunks: retained });
+    }
     const label = this.label ?? this.localize('changeReviewLabel');
     const heading = normalizeLabel(label);
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`<div part="base" tabindex="-1" role="group" aria-label=${ifDefined(resolveAccessibleName(this, this.label, this.localize('changeReviewLabel')))}>
       ${heading === undefined ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${heading}</div>`}
       ${visible.length === 0 ? html`<p part="empty">${this.localize('changeReviewEmpty')}</p>` : repeat(visible, ({ file }) => file.id, ({ file, hunks }) => html`
-        <details part="file" open>
+        <details part="file" data-file-id=${file.id} open>
           <summary part="file-header">${bdi(file.path)}${file.previousPath ? html`<span part="previous-path">${bdi(file.previousPath)}</span>` : nothing}</summary>
           ${repeat(hunks, (hunk) => hunk.id, (hunk, index) => this.renderHunk(file, hunk, index, visible.length > 1))}
         </details>`)}

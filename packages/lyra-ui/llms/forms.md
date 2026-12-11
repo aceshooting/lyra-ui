@@ -1795,7 +1795,7 @@ Style the `lr-date-input` label with `--lr-form-control-label-font-size`, `--lr-
 `--lr-form-control-label-color`.
 
 Mirrors the `<wa-date-picker>`/`<wa-date-input>` 3.11 public API under `lr-`. Both
-components are **experimental since 3.8**. Values use ISO 8601: `YYYY-MM-DD` (single) or
+components are **stable**. Values use ISO 8601: `YYYY-MM-DD` (single) or
 `YYYY-MM-DD/YYYY-MM-DD` (range).
 
 The date-picker class module also exports three helpers from
@@ -9027,8 +9027,9 @@ row width. Text-bearing adornments remain capped so they leave space for the lab
 Both toggle events carry `detail: { pressed, value }` (`LyraToggleChangeDetail`). On the request,
 `pressed` is the proposed state while the property still holds the old one; `preventDefault()` keeps
 the current state and no `lr-change` follows, and a listener may instead resolve the request by
-assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way.
-Neither fires for a programmatic write or while disabled. The toggle never emits the library's
+assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way;
+a listener that disables or removes the toggle also drops the commit. Neither fires for a
+programmatic write or while disabled. The toggle never emits the library's
 disclosure events `lr-toggle` or `lr-toggle-request`; its own request is named by the boolean-control
 family rule (`lr-switch-toggle-request`, `lr-checkbox-toggle-request`). **Inside an
 `lr-toggle-group` the group consumes both toggle events** and republishes them under its own names,
@@ -9128,7 +9129,8 @@ when `detail.value.length === 0`.
   silently; in `single` mode only the first owned toggle matching the first listed value that names
   any toggle is pressed. An assignment none of whose values names an owned toggle yet (made before
   any toggle exists, or while the toggles still lack their `value`s) is held and applied once a
-  toggle carrying one of those values arrives; a later assignment or press drops it.
+  toggle carrying one of those values arrives, whether that value is set as an attribute or as a
+  property; a later assignment or press drops it.
 - `disabled: boolean` (reflected, default `false`) — disables every owned toggle without changing any
   toggle's own `disabled`, leaving zero tab stops; re-enabling restores each toggle's own state.
 - `orientation: LyraOrientation` (reflected, default `'horizontal'`) — arrow-key axis and layout.
@@ -9148,7 +9150,8 @@ when `detail.value.length === 0`.
 The request's `detail: { value, previousValue, option }` (`LyraToggleGroupToggleRequestDetail`) is
 the group value that **would** result, the value as it stands, and the toggle the user acted on (kept
 by identity). `preventDefault()` keeps every toggle unchanged and no `lr-change` follows; assigning the
-group's `value` from a listener resolves the request the same way. `lr-change` carries
+group's `value` from a listener resolves the request the same way, and a listener that disables the
+group, or moves the option out of it or makes it unavailable, drops the change. `lr-change` carries
 `{ value, previousValue, option }`. Both details are detached, frozen snapshots. The group **consumes each owned
 toggle's `lr-toggle-toggle-request` and `lr-change`** and republishes them as these two events, so an
 ancestor never receives two differently shaped sequences for one interaction, and a listener on an
@@ -9499,7 +9502,8 @@ never ships it. `await picker.updateComplete` waits for the load to settle. On f
 picker emits `lr-load-error` and keeps the compact control available, with a localized
 `search-error` notice and a `search-retry` button. The notice uses `catalogPickerSearchLoadFailed`.
 A committed `disabled`
-entry stays visible and invalid with a "not in catalog" badge in all four pickers.
+entry stays visible and invalid with a "not in catalog" badge in all four pickers; the compact
+trigger also exposes that badge as its accessible description.
 
 `name`, `form`, `required`, `disabled`, `value`, `defaultValue`, fieldset disablement and native
 form submission/reset follow the shared form contracts. The form owns the committed identifier,
@@ -9556,8 +9560,6 @@ Further custom properties:
 
 ## `lr-time-zone-picker`
 
-The `start` and `end` slots forward adornments to both compact and searchable triggers.
-
 Use the `start` and `end` slots for inline trigger adornments in both compact and searchable modes. Mark decorative icons `aria-hidden="true"`.
 
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
@@ -9609,6 +9611,8 @@ in both modes, following the country picker's event contract.
 **CSS parts:** `form-control`, `form-control-label`, `hint`, `error`, `limit`, `select-trigger`,
 `select-display-input`, `select-listbox`, `select-option`, `select-option-overflow`, `select-option-sub`, `select-group-label`,
 `select-clear-button`, `search-error`, and `search-retry`.
+`--lr-positioning-strategy` (`absolute` or `fixed`) on the picker or an ancestor sets the popup
+strategy while `positioning-strategy` is unset; an unsupported attribute value reads back as unset.
 
 ```html
 <script type="module">
@@ -9620,6 +9624,9 @@ in both modes, following the country picker's event contract.
 Further custom properties:
 
 - `--lr-form-control-label-gap` also spaces a label above the field.
+- `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
+- `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
+- `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ## `lr-unit-picker`
 
@@ -9685,6 +9692,9 @@ strategy while `positioning-strategy` is unset; an unsupported attribute value r
 Further custom properties:
 
 - `--lr-form-control-label-gap` also spaces a label above the field.
+- `--lr-form-control-label-line-height` (default `inherit`): Line height of the field label.
+- `--lr-form-control-label-text-align` (default `inherit`): Text alignment of the field label.
+- `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 
 ## Country, time-zone and unit catalog helpers
 
@@ -9804,13 +9814,19 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 **Methods:** `clear()` removes every stroke without firing events. `checkValidity()`,
 `reportValidity()` and `setCustomValidity(message)` follow the native contract. `focus(options?)`
 and `click()` focus the drawing surface (both do nothing while disabled), and `blur()` blurs it.
+When emptying the pad (the Clear button, `clear()`, a reset or restore, or assigning empty
+`strokes`) or `readonly` disables a
+focused Clear button, focus moves to the drawing surface instead of dropping to the page.
 
 **Events:**
 
 - `lr-clear` follows the change pair when the user empties the pad with its Clear button.
 - `change` — native event, after the user finishes a stroke or clears the pad. Releasing the
-  pointer, cancelling it, or losing capture commits the portion drawn so far exactly once. Lifting
-  the keyboard pen also commits the stroke.
+  pointer, cancelling it, or losing capture commits the portion drawn so far exactly once. A
+  pointer the browser cannot capture still ends its stroke wherever it is released; released
+  outside the page, its stroke ends on its next buttonless move or the next pointer press. Points
+  are measured against the surface's current position, so a scroll mid-stroke keeps the ink under
+  the pointer. Lifting the keyboard pen also commits the stroke.
 - `lr-change` — not cancelable, no detail; fired with every `change`.
 - `lr-invalid` — cancelable; the validity alias.
 

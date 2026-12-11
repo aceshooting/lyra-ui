@@ -1,8 +1,10 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-connector-manager.js';
 import type { AgentConnector, LyraConnectorManager } from './connector-manager.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 function politeAnnouncements(): string[] {
   return Array.from(
@@ -285,4 +287,82 @@ it('does not steal external focus when a previously focused row regains an actio
   const note = el.shadowRoot!.querySelector('[part="limit"]');
   expect(note?.getAttribute('role')).to.equal('note');
   expect(politeAnnouncements().slice(beforeLimit)).to.deep.equal([note!.textContent!]);
+});
+
+it('tabs through the actionable rows in order and requests the focused action with Enter and Space', async () => {
+  const el = await fixture<LyraConnectorManager>(html`<lr-connector-manager .connectors=${connectors}></lr-connector-manager>`);
+  await Promise.all([...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>('lr-button')]
+    .map((button) => button.updateComplete));
+  const before = document.createElement('button');
+  before.textContent = 'Before';
+  el.before(before);
+  const requests: string[] = [];
+  el.addEventListener('lr-connector-action', (event) => {
+    const { connectorId, action } = (event as CustomEvent<{ connectorId: string; action: string }>).detail;
+    requests.push(`${connectorId}:${action}`);
+  });
+  const focusedRow = (): string | undefined =>
+    el.shadowRoot!.activeElement?.closest<HTMLElement>('[part~="connector"]')?.dataset['connectorId'];
+  try {
+    await focusByKeyboard(before);
+    const visited: (string | undefined)[] = [];
+    for (let step = 0; step < 3; step += 1) {
+      await sendKeys({ press: 'Tab' });
+      visited.push(focusedRow());
+    }
+    // The connecting row offers no action, and the status text is not a Tab stop.
+    expect(visited).to.deep.equal(['files', 'calendar', 'broken']);
+    await sendKeys({ press: 'Enter' });
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(focusedRow()).to.equal('calendar');
+    await sendKeys({ press: 'Space' });
+    expect(requests).to.deep.equal(['broken:retry', 'calendar:disconnect']);
+
+    el.disabled = true;
+    await el.updateComplete;
+    await focusByKeyboard(before);
+    await sendKeys({ press: 'Tab' });
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+    expect(requests.length).to.equal(2);
+  } finally {
+    before.remove();
+  }
+});
+
+it('names the actions and status announcements of blank-named connectors from their ids', async () => {
+  const blank: AgentConnector[] = [
+    { id: 'alpha', name: ' ', kind: 'mcp', status: 'disconnected' },
+    { id: 'beta', name: '', kind: 'mcp', status: 'connected' },
+  ];
+  const el = await fixture<LyraConnectorManager>(html`<lr-connector-manager .connectors=${blank}></lr-connector-manager>`);
+  expect([rowPart(el, 'alpha', 'action')?.getAttribute('aria-label'), rowPart(el, 'beta', 'action')?.getAttribute('aria-label')])
+    .to.deep.equal(['Connect alpha', 'Disconnect beta']);
+  el.connectors = [blank[0]!, { ...blank[1]!, status: 'disconnected' }];
+  await el.updateComplete;
+  await waitUntil(() => politeAnnouncements().some((text) => text.includes('beta')), 'the host-driven loss names the connector id');
+});
+
+it('renders the id, isolated left-to-right, as the visible name of a blank-named connector', async () => {
+  const el = await fixture<LyraConnectorManager>(html`<lr-connector-manager dir="rtl" .connectors=${[
+    { id: 'alpha-1', name: ' ', kind: 'mcp', status: 'disconnected' },
+    { id: 'named', name: 'Files', kind: 'mcp', status: 'disconnected' },
+  ] as AgentConnector[]}></lr-connector-manager>`);
+  const isolate = rowPart(el, 'alpha-1', 'name')!.querySelector('bdi');
+  expect(isolate?.getAttribute('dir')).to.equal('ltr');
+  expect(isolate?.textContent).to.equal('alpha-1');
+  expect(rowPart(el, 'named', 'name')!.textContent).to.equal('Files');
+});
+
+it('announces the render cap once and not again when only its localized text changes', async () => {
+  const many = (count: number): AgentConnector[] => Array.from({ length: count }, (_, index) => ({
+    id: `c-${index}`, name: `Connector ${index}`, kind: 'mcp', status: 'connecting',
+  }));
+  const el = await fixture<LyraConnectorManager>(html`<lr-connector-manager .connectors=${many(3)}></lr-connector-manager>`);
+  el.connectors = many(101);
+  await el.updateComplete;
+  expect(sinkTexts().filter((text) => text.includes('100'))).to.have.lengthOf(1);
+  el.strings = { connectorManagerLimit: 'Only {count} connectors are listed.' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 100 connectors are listed.');
+  expect(sinkTexts().filter((text) => text.includes('100'))).to.have.lengthOf(1);
 });

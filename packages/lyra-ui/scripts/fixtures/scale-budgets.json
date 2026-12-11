@@ -89,6 +89,12 @@
         "sourcePositions": 1100000
       }
     },
+    "lr-background-runs": {
+      "n=1000 runs": {
+        "mountedRows": 110,
+        "tabStops": 3
+      }
+    },
     "lr-bar-chart": {
       "render@10000": {
         "plottedRecords": 66
@@ -143,6 +149,12 @@
         "maxRetainedRows": 111,
         "queryCalls": 5,
         "selectedIdentities": 4
+      }
+    },
+    "lr-change-review": {
+      "n=1000 files": {
+        "mountedFiles": 220,
+        "mountedHunks": 220
       }
     },
     "lr-chart": {
@@ -251,6 +263,12 @@
       },
       "register@1000": {
         "assignments": 2
+      }
+    },
+    "lr-connector-manager": {
+      "n=1000 connectors": {
+        "mountedRows": 110,
+        "reprojections": 0
       }
     },
     "lr-context-menu": {
@@ -1040,6 +1058,12 @@
         "bindings": 0
       }
     },
+    "lr-permission-rules": {
+      "n=1000 rules": {
+        "mountedRows": 110,
+        "selects": 110
+      }
+    },
     "lr-pie-chart": {
       "render@10000": {
         "plottedRecords": 66
@@ -1432,9 +1456,22 @@
         "itemMeasurements": 2
       }
     },
+    "lr-toggle-group": {
+      "n=200 arrow move": {
+        "styleReads": 228
+      },
+      "n=200 value write": {
+        "styleReads": 224
+      }
+    },
     "lr-token-input": {
       "n=1000 capped remove": {
         "mountedTokens": 11
+      }
+    },
+    "lr-tool-call-block": {
+      "collapsed 10000-key payload": {
+        "payloadReads": 0
       }
     },
     "lr-tool-timeline": {

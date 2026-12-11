@@ -90,7 +90,7 @@ function normalizeCountry(value: unknown): string {
  * @event lr-invalid - Native invalid alias. Cancelable: preventDefault suppresses validation UI.
  * @event {FocusEvent} focus - Re-dispatched from the visible control, bubbling and composed.
  * @event {FocusEvent} blur - Re-dispatched from the visible control, bubbling and composed.
- * @status experimental
+ * @status stable
  * @since 25.5.0
  */
 export class LyraCountryPicker extends LyraCatalogPickerBase {

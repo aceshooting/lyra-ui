@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-connector-manager.js';` (stable tag alias; registers the tag)
 - **Class** `LyraConnectorManager`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/connector-manager/connector-manager.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -40,6 +40,10 @@ keyed by id. `disabled` gates every action. Host `aria-label` names the internal
 connector's status changes are announced, and focus on its vanished action waits on `status` until
 the next action appears. A host-driven loss on any other existing connector (`connected` to
 `disconnected`, or into `error`) is announced politely with its name (`connectorManagerStatusChanged`).
+A blank `name` falls back to the connector `id`, shown isolated left-to-right in `name` and used in
+action names and announcements. The 100-row limit is announced once when it first applies, not again
+when only its localized text changes. Tab visits each
+row's action in order; a `connecting` or unknown row has none.
 
 **Properties:** `label?: string` (attribute `label`) — visible fieldset legend; when omitted or
 `null`, the component uses the localized `connectorManagerLabel`, while an explicit empty string

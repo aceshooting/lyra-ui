@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-country-picker.js';` (stable tag alias; registers the tag)
 - **Class** `LyraCountryPicker`, also available unregistered from `@aceshooting/lyra-ui/components/forms/country-picker/country-picker.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `25.5.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `25.5.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -94,7 +94,8 @@ never ships it. `await picker.updateComplete` waits for the load to settle. On f
 picker emits `lr-load-error` and keeps the compact control available, with a localized
 `search-error` notice and a `search-retry` button. The notice uses `catalogPickerSearchLoadFailed`.
 A committed `disabled`
-entry stays visible and invalid with a "not in catalog" badge in all four pickers.
+entry stays visible and invalid with a "not in catalog" badge in all four pickers; the compact
+trigger also exposes that badge as its accessible description.
 
 `name`, `form`, `required`, `disabled`, `value`, `defaultValue`, fieldset disablement and native
 form submission/reset follow the shared form contracts. The form owns the committed identifier,

@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-drop-zone.js';` (stable tag alias; registers the tag)
 - **Class** `LyraDropZone`, also available unregistered from `@aceshooting/lyra-ui/components/media/drop-zone/drop-zone.class.js`
 - **Family** `components/media/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `16.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `16.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -23,7 +23,8 @@ make that entire region a file-drop target: it owns the drag-session state, rend
 drag-over overlay, applies `accept`/size/count limits, and emits the same `lr-files` event shape
 `lr-file-input` does. It never renders a native file picker, a selected-file list, or any focusable
 control of its own; wrap `lr-file-input` itself (or any other focusable content) inside it when the
-region also needs a click-to-browse affordance. It can also sit beside a region that already exists
+region also needs a click-to-browse affordance. Dragging has no keyboard equivalent, so a page that
+accepts files only through a drop zone must also offer such a keyboard-operable picker. It can also sit beside a region that already exists
 in the page instead of wrapping it (`for`/`target`, below). The drag-session mechanics are the exact ones
 `lr-file-input` uses, shared through `internal/drop-session-controller.ts` rather than
 reimplemented.

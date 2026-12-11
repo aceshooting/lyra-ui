@@ -161,6 +161,19 @@ describe('<lr-toggle>', () => {
     expect(changes).to.equal(0);
   });
 
+  it('drops the commit when a request listener removes the toggle', async () => {
+    const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
+    let changes = 0;
+    el.addEventListener('lr-toggle-toggle-request', () => el.remove());
+    el.addEventListener('lr-change', () => {
+      changes += 1;
+    });
+    control(el).click();
+    expect(el.isConnected).to.equal(false);
+    expect(el.pressed).to.equal(false);
+    expect(changes).to.equal(0);
+  });
+
   it('toggles from the keyboard: Space activates on keyup and Enter on keydown', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
     let changes = 0;
@@ -486,17 +499,31 @@ describe('<lr-toggle>', () => {
     expect(getComputedStyle(button).outlineStyle).to.equal('solid');
   });
 
-  it('collapses its transition under reduced motion', async () => {
+  it('animates its state paint without a motion preference and collapses it under reduced motion', async () => {
     const el = await fixture<LyraToggle>(html`<lr-toggle>Bold</lr-toggle>`);
-    const duration = (): number =>
-      parseFloat(getComputedStyle(control(el)).transitionDuration.split(',')[0]!);
-    expect(duration()).to.be.greaterThan(0.01);
-    await setReducedMotion('reduce');
+    const durations = (): number[] =>
+      getComputedStyle(control(el)).transitionDuration.split(',').map((value) => parseFloat(value));
+    await setReducedMotion('no-preference');
     try {
-      await waitUntil(() => duration() < 0.01, 'reduced motion did not collapse the transition');
+      await waitUntil(
+        () => matchMedia('(prefers-reduced-motion: no-preference)').matches,
+        'the browser did not apply the no-preference motion setting',
+      );
+      expect(durations().every((value) => value > 0.01), 'fill, text and border all transition').to.equal(true);
+      await setReducedMotion('reduce');
+      await waitUntil(
+        () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+        'the browser did not apply the reduced-motion preference',
+      );
+      await waitUntil(() => durations().every((value) => value < 0.01), 'reduced motion did not collapse the transition');
+      // A pressed state reached under the preference keeps the collapsed transition.
+      el.pressed = true;
+      await el.updateComplete;
+      expect(durations().every((value) => value < 0.01)).to.equal(true);
     } finally {
       await setReducedMotion('no-preference');
     }
+    await waitUntil(() => durations().every((value) => value > 0.01), 'the transition did not return without the preference');
   });
 
   it('keeps pressed, hover and disabled states perceivable under forced colours', async function () {

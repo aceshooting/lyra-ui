@@ -6,6 +6,7 @@ import { registerToolRenderer } from '../tool-result-view/registry.js';
 import { redactField, redactToolDetail } from '../tool-redaction.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -653,6 +654,25 @@ describe('<lr-tool-call-block>', () => {
     }
   });
 
+  it('returns focus to the header when a focused result stops overflowing', async () => {
+    const wide = uniqueName('wide-shrink');
+    registerToolRenderer(wide, { render: () => html`<div class="wide" style="inline-size: 900px">wide</div>` });
+    const wrapper = await fixture<HTMLElement>(html`<div style="inline-size: 320px">
+      <lr-tool-call-block .name=${wide} expanded .result=${{}}></lr-tool-call-block>
+    </div>`);
+    const el = wrapper.querySelector<Block>('lr-tool-call-block')!;
+    await settleChildren(el);
+    const result = part(el, 'result')!;
+    await waitUntil(() => result.getAttribute('tabindex') === '0', 'overflowing result becomes a stop');
+    await focusByKeyboard(header(el));
+    await sendKeys({ press: 'Tab' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('result');
+
+    wrapper.style.inlineSize = '2000px';
+    await waitUntil(() => !result.hasAttribute('tabindex'), 'the result stops being a stop once it fits');
+    await waitUntil(() => el.shadowRoot!.activeElement?.getAttribute('part') === 'header', 'focus returns to the header');
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     it(`keeps header text readable at rest, hover and press (${theme})`, async () => {
       const el = await fixture<Block>(html`<lr-tool-call-block
@@ -734,7 +754,9 @@ describe('<lr-tool-call-block>', () => {
         'lr-tool-status-spin',
         'lr-tool-status-pulse',
       ]);
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(false);
       await setReducedMotion('reduce');
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
       expect(glyphs.map((glyph) => getComputedStyle(glyph).animationName)).to.deep.equal(['none', 'none']);
     } finally {
       await setReducedMotion('no-preference');

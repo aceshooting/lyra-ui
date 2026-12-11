@@ -536,8 +536,8 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-period-picker'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-element-picker'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-histogram-core'));
-  assert.equal(state.metadata.assignments['published-stable'].length, 264);
-  assert.equal(state.metadata.assignments['published-experimental'].length, 25);
+  assert.equal(state.metadata.assignments['published-stable'].length, 289);
+  assert.equal(state.metadata.assignments['published-experimental'].length, 0);
   assert.equal(state.metadata.assignments['mapped-experimental'].length, 1);
   assert.equal(
     state.metadata.assignments['introduced-mapped-experimental'].length,
@@ -1211,15 +1211,15 @@ test('Storybook presentation exposes central maturity and structured deprecation
     index.get('lr-date-input')
   );
 
-  assert.equal(presentation.status, 'experimental');
+  assert.equal(presentation.status, 'stable');
   assert.equal(presentation.since, '4.0.0');
   assert.match(
     presentation.rationale,
-    /remains experimental under full semver protection/
+    /appears in a published Lyra release manifest/
   );
   assert.match(
     presentation.graduationCriteria,
-    /demonstrate sustained reliability/
+    /Already stable/
   );
   assert.deepEqual(
     presentation.deprecations.map((entry) => entry.subject),

@@ -934,7 +934,9 @@ Logical, so it mirrors under `dir="rtl"` with no separate rule.
 ### `lr-app-rail-group`
 
 A collapsible group with no heading names its toggle with the constant `appRailGroupToggle`
-string (`Navigation group`) in both states; `aria-expanded` carries the state.
+string (`Navigation group`) in both states; `aria-expanded` carries the state. A host `aria-label`
+names the group's `role="group"` container in place of the heading, and names the toggle of a
+group without a visible heading; removing it restores the heading as the name.
 
 Titles, and optionally collapses, a section of `<lr-app-rail-item>`s. Grouping is by composition —
 the group holds whatever it is given; there is no items array and no renderer callback, so it can

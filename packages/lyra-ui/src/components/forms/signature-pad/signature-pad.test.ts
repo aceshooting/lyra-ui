@@ -1,7 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import {
   SIGNATURE_PAD_MAX_POINTS,
   SIGNATURE_PAD_MAX_STROKES,
@@ -624,5 +625,191 @@ describe('signature pad cascade, export and focus edges', () => {
     await el.updateComplete;
     expect(el.strokes.length).to.equal(0);
     expect(focusedWhileDisabled).to.equal(false);
+  });
+});
+
+describe('signature pad motion and reset validity', () => {
+  /** Longest declared transition duration in milliseconds. */
+  const longestTransition = (element: Element): number =>
+    Math.max(...getComputedStyle(element).transitionDuration.split(',').map((entry) => {
+      const text = entry.trim();
+      return text.endsWith('ms') ? parseFloat(text) : parseFloat(text) * 1000;
+    }));
+
+  it('animates its surface and clear button feedback only without a reduced-motion preference', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad label="Signature" .strokes=${LINE}></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    const clear = part(el, 'clear-button');
+    try {
+      await setReducedMotion('no-preference');
+      await waitUntil(() => !matchMedia('(prefers-reduced-motion: reduce)').matches, 'motion preference is unset');
+      await nextFrame();
+      expect(longestTransition(surface)).to.be.greaterThan(10);
+      expect(longestTransition(clear)).to.be.greaterThan(10);
+      await setReducedMotion('reduce');
+      await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduced motion is emulated');
+      await nextFrame();
+      expect(longestTransition(surface)).to.be.lessThan(1);
+      expect(longestTransition(clear)).to.be.lessThan(1);
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('keeps a setCustomValidity() error through form reset while clearing strokes and interaction', async () => {
+    const form = await fixture<HTMLFormElement>(html`<form><lr-signature-pad name="signature"></lr-signature-pad></form>`);
+    const el = form.querySelector('lr-signature-pad')!;
+    el.strokes = LINE;
+    el.setCustomValidity('Signature rejected by the server');
+    expect(el.reportValidity()).to.equal(false);
+    expect(el.matches(':state(user-invalid)')).to.equal(true);
+    form.reset();
+    expect(el.strokes.length).to.equal(0);
+    expect(el.validity.customError).to.equal(true);
+    expect(el.validationMessage).to.equal('Signature rejected by the server');
+    expect(el.matches(':state(invalid)')).to.equal(true);
+    expect(el.matches(':state(user-invalid)')).to.equal(false);
+    el.setCustomValidity('');
+    expect(el.checkValidity()).to.equal(true);
+  });
+});
+
+describe('signature pad uncaptured gestures and focus continuity', () => {
+  const pointer = (target: EventTarget, type: string, pointerId: number, [clientX, clientY]: [number, number]): void => {
+    target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, composed: true, pointerId, pointerType: 'touch', isPrimary: true, button: 0, clientX, clientY,
+      buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1,
+    }));
+  };
+
+  it('commits a stroke whose pointer could not be captured when it ends outside the surface', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    const counts = countEvents(el);
+    // A synthetic pointer id is not active, so setPointerCapture() fails and nothing is captured.
+    pointer(surface, 'pointerdown', 41, at(el, 0.1, 0.5));
+    expect(surface.hasPointerCapture(41)).to.equal(false);
+    pointer(document.body, 'pointermove', 41, at(el, 0.6, 0.5));
+    pointer(document.body, 'pointerup', 41, at(el, 0.6, 0.5));
+    expect(el.strokes.length).to.equal(1);
+    expect(el.strokes[0]!.length).to.equal(2);
+    expect(counts).to.deep.equal({ change: 1, lrChange: 1 });
+    pointer(document.body, 'pointermove', 41, at(el, 0.9, 0.9));
+    pointer(surface, 'pointerdown', 42, at(el, 0.2, 0.2));
+    pointer(surface, 'pointerup', 42, at(el, 0.2, 0.2));
+    expect(el.strokes.length).to.equal(2);
+    expect(el.strokes[0]!.length).to.equal(2);
+    expect(counts).to.deep.equal({ change: 2, lrChange: 2 });
+  });
+
+  it('stops following an uncaptured gesture once the pad disconnects', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    const counts = countEvents(el);
+    const gestureTypes = new Set(['pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']);
+    const live = new Map<string, number>();
+    const { addEventListener: add, removeEventListener: remove } = window;
+    window.addEventListener = function (this: Window, type: string, ...rest: unknown[]) {
+      if (gestureTypes.has(type)) live.set(type, (live.get(type) ?? 0) + 1);
+      return (add as (...args: unknown[]) => void).call(this, type, ...rest);
+    } as typeof window.addEventListener;
+    window.removeEventListener = function (this: Window, type: string, ...rest: unknown[]) {
+      if (gestureTypes.has(type)) live.set(type, (live.get(type) ?? 0) - 1);
+      return (remove as (...args: unknown[]) => void).call(this, type, ...rest);
+    } as typeof window.removeEventListener;
+    try {
+      pointer(surface, 'pointerdown', 43, at(el, 0.1, 0.5));
+      expect([...gestureTypes].map((type) => live.get(type) ?? 0)).to.deep.equal([1, 1, 1, 1]);
+      const parent = el.parentNode!;
+      el.remove();
+      expect([...gestureTypes].map((type) => live.get(type) ?? 0)).to.deep.equal([0, 0, 0, 0]);
+      pointer(document.body, 'pointerup', 43, [0, 0]);
+      parent.appendChild(el);
+      expect(el.strokes.length).to.equal(0);
+      expect(counts).to.deep.equal({ change: 0, lrChange: 0 });
+    } finally {
+      window.addEventListener = add;
+      window.removeEventListener = remove;
+    }
+  });
+
+  it('measures each surface move of an uncaptured gesture once', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    pointer(surface, 'pointerdown', 45, at(el, 0.1, 0.5));
+    const target = at(el, 0.5, 0.5);
+    const { getBoundingClientRect: measure } = HTMLElement.prototype;
+    let reads = 0;
+    HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+      if (this === surface) reads++;
+      return measure.call(this);
+    };
+    try {
+      pointer(surface, 'pointermove', 45, target);
+    } finally {
+      HTMLElement.prototype.getBoundingClientRect = measure;
+    }
+    expect(reads).to.equal(1);
+    pointer(surface, 'pointerup', 45, at(el, 0.5, 0.5));
+    expect(el.strokes.length).to.equal(1);
+  });
+
+  it('ends an uncaptured gesture released where no pointerup reaches the page', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    const counts = countEvents(el);
+    // The button came up outside the window: the next hover move reports no pressed buttons.
+    pointer(surface, 'pointerdown', 46, at(el, 0.1, 0.5));
+    pointer(document.body, 'pointermove', 46, at(el, 0.5, 0.5));
+    document.body.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, composed: true, pointerId: 46, isPrimary: true, buttons: 0,
+      clientX: at(el, 0.9, 0.9)[0], clientY: at(el, 0.9, 0.9)[1],
+    }));
+    expect(el.strokes.length).to.equal(1);
+    expect(el.strokes[0]!.length).to.equal(2);
+    // A touch lifted over a frame never reports again; the next primary pointerdown settles it.
+    pointer(surface, 'pointerdown', 47, at(el, 0.1, 0.2));
+    pointer(surface, 'pointerdown', 48, at(el, 0.3, 0.3));
+    pointer(surface, 'pointerup', 48, at(el, 0.3, 0.3));
+    expect(el.strokes.length).to.equal(3);
+    expect(counts).to.deep.equal({ change: 3, lrChange: 3 });
+  });
+
+  it('maps a pointer against the surface position after the page scrolls mid-stroke', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="block-size: 300vh; padding-block-start: 40px">
+      <lr-signature-pad style="inline-size: 300px"></lr-signature-pad></div>`);
+    const el = wrapper.querySelector('lr-signature-pad')!;
+    const surface = part(el, 'surface');
+    const scrolling = document.scrollingElement!;
+    const before = scrolling.scrollTop;
+    try {
+      pointer(surface, 'pointerdown', 44, at(el, 0.2, 0.2));
+      scrolling.scrollTop = before + 20;
+      await waitUntil(() => scrolling.scrollTop === before + 20, 'the document scrolls');
+      pointer(surface, 'pointermove', 44, at(el, 0.6, 0.8));
+      pointer(surface, 'pointerup', 44, at(el, 0.6, 0.8));
+      const [, end] = el.strokes[0]!;
+      expect(end![0]).to.be.closeTo(0.6, 0.01);
+      expect(end![1]).to.be.closeTo(0.8, 0.01);
+    } finally {
+      scrolling.scrollTop = before;
+    }
+  });
+
+  it('moves focus from the clear button to the surface when clearing or readonly disables it', async () => {
+    for (const disable of ['clear', 'reset', 'readonly'] as const) {
+      const form = await fixture<HTMLFormElement>(html`<form><lr-signature-pad .strokes=${LINE}></lr-signature-pad></form>`);
+      const el = form.querySelector('lr-signature-pad')!;
+      const clear = part(el, 'clear-button') as HTMLButtonElement;
+      await focusByKeyboard(clear);
+      expect(el.shadowRoot!.activeElement === clear).to.equal(true);
+      if (disable === 'clear') el.clear();
+      else if (disable === 'reset') form.reset();
+      else el.readonly = true;
+      await el.updateComplete;
+      await nextFrame();
+      expect(clear.disabled, disable).to.equal(true);
+      expect(el.shadowRoot!.activeElement === part(el, 'surface'), disable).to.equal(true);
+    }
   });
 });

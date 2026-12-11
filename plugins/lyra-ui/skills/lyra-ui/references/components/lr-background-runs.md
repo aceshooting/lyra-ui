@@ -5,11 +5,11 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-background-runs.js';` (stable tag alias; registers the tag)
 - **Class** `LyraBackgroundRuns`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/background-runs/background-runs.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 13 parts, 4 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 13 parts, 5 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `base`: `--lr-panel-frame-bg`, `--lr-panel-frame-border-color`, `--lr-panel-frame-padding`, `--lr-panel-frame-radius`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -33,9 +33,12 @@ request cancellation. The component does not poll, schedule timers, start runs, 
 Assign a new `.runs` array after host updates; collection snapshots keep the first nonblank identity
 and mount no more than 100 rows. `disabled` gates every action. Host `aria-label` names the group.
 
+Set `--lr-decision-legend-font-size` to size the panel legend, as on the sibling panels.
+
 Tab enters the current row's actions. Up, Down, Home and End move between rows and keep the
 same action when available. A narrow layout stacks status and actions below the run label.
-A polite announcement accompanies the first transition past the 100-row display limit.
+A polite announcement accompanies the first transition past the 100-row display limit; a later
+locale or `.strings` change does not repeat it.
 
 **Statuses and events:** the shared active `AgentStatusKind` states `collecting`, `waiting-input`
 and `waiting-approval` render with the agent-run labels and, like `queued` and `running`, offer

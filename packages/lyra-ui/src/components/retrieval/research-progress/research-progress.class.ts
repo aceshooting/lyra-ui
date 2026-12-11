@@ -88,7 +88,7 @@ const STATUS_LABEL_KEY: Record<DisplayStep['status'], string> = {
  * @cssprop [--lr-progress-indicator-variant-color=var(--lr-color-brand-quiet)] - Progress indicator variant fill when no indicator color is supplied.
  * @cssprop [--lr-progress-track-color=var(--track-color, var(--lr-color-surface-raised))] - Progress track fill.
  * @cssprop [--lr-progress-track-radius=var(--lr-radius-xs)] - Progress track corner radius.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraResearchProgress extends LyraElement {

@@ -44,6 +44,12 @@ let defaultEntries: readonly SelectionCatalogEntry[] | undefined;
  *   label above the field, in top placement or a collapsed start row (default `var(--lr-space-xs)`).
  * @cssprop [--lr-form-control-label-collapse-inline-size=var(--lr-size-20rem)] - Control width
  *   below which `label-placement="start"` returns the label above the field.
+ * @cssprop [--lr-form-control-label-line-height=inherit] - Line height of the field label.
+ * @cssprop [--lr-form-control-label-text-align=inherit] - Text alignment of the field label.
+ * @cssprop [--lr-form-control-label-text-transform=inherit] - Text transform of the field label.
+ * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override for an unset
+ *   `positioningStrategy`, read from computed style when the list opens; an explicit
+ *   `positioning-strategy` on the instance always wins.
  * @csspart form-control-label - The field label.
  * @csspart select-trigger - The visible trigger or filter frame.
  * @csspart select-display-input - The committed name or optional filter input.
@@ -79,7 +85,7 @@ let defaultEntries: readonly SelectionCatalogEntry[] | undefined;
  * @event lr-invalid - Native invalid alias. Cancelable: preventDefault suppresses validation UI.
  * @event {FocusEvent} focus - Re-dispatched from the visible control, bubbling and composed.
  * @event {FocusEvent} blur - Re-dispatched from the visible control, bubbling and composed.
- * @status experimental
+ * @status stable
  * @since 25.5.0
  */
 export class LyraTimeZonePicker extends LyraCatalogPickerBase {

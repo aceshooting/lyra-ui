@@ -14,7 +14,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          'Experimental. Independent panels of rich, interactive content anchored to coordinates of their `lr-map`, each opened, moved and closed by its own owner. The content stays the caller\'s own light DOM, so listeners and component state survive camera moves, hiding, style replacement and reconnects. Overlapping panels paint in the order they were last opened, focused or pressed. Import `lr-map-anchor.js` alongside `lr-map.js`.',
+          'Independent panels of rich, interactive content anchored to coordinates of their `lr-map`, each opened, moved and closed by its own owner. The content stays the caller\'s own light DOM, so listeners and component state survive camera moves, hiding, style replacement and reconnects. Overlapping panels paint in the order they were last opened, focused or pressed. Import `lr-map-anchor.js` alongside `lr-map.js`.',
       },
     },
   },

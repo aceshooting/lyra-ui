@@ -4030,11 +4030,12 @@ export type LyraTransferResumeEvent = LyraTransferManagerEventMap['lr-transfer-r
 export type LyraTransferRetryEvent = LyraTransferManagerEventMap['lr-transfer-retry'];
 
 /**
- * `lr-validity-change` — dispatched by 4 components: `<lr-filter-bar>`,
- * `<lr-graph-query-builder>`, `<lr-rubric-form>`, `<lr-tool-param-form>`; detail union of 4, e.g.
- * `LyraFilterBarEventMap['lr-validity-change']`.
+ * `lr-validity-change` — dispatched by 5 components: `<lr-agent-question>`, `<lr-filter-bar>`,
+ * `<lr-graph-query-builder>`, `<lr-rubric-form>`, `<lr-tool-param-form>`; detail union of 5, e.g.
+ * `LyraAgentQuestionEventMap['lr-validity-change']`.
  */
 export type LyraValidityChangeEvent =
+  | LyraAgentQuestionEventMap['lr-validity-change']
   | LyraFilterBarEventMap['lr-validity-change']
   | LyraGraphQueryBuilderEventMap['lr-validity-change']
   | LyraRubricFormEventMap['lr-validity-change']

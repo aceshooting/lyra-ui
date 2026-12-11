@@ -56,7 +56,7 @@ export interface LyraDropZoneEventMap {
 }
 
 /**
- * `<lr-drop-zone>` -- a drag-and-drop region wrapper with no file input of its own. Wrap it around
+ * `<lr-drop-zone>` — a drag-and-drop region wrapper with no file input of its own. Wrap it around
  * an arbitrary region (a chat composer, a whole conversation viewport, a panel far larger than any
  * single control) to make that entire region a file-drop target: it owns the drag-session state,
  * renders a themeable drag-over overlay, applies `accept`/size/count limits, and emits the same
@@ -129,7 +129,7 @@ export interface LyraDropZoneEventMap {
  * `[part="overlay"][data-drag-state="reject"]`.
  * @cssprop [--lr-drop-zone-reject-bg=color-mix(in srgb, var(--lr-color-danger) 12%, transparent)] -
  * Background of `[part="overlay"][data-drag-state="reject"]`.
- * @status experimental
+ * @status stable
  * @since 16.0.0
  */
 export class LyraDropZone extends LyraElement<LyraDropZoneEventMap> {

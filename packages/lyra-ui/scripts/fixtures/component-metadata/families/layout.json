@@ -9,6 +9,7 @@
       "lr-accordion",
       "lr-accordion-item",
       "lr-app-rail",
+      "lr-app-rail-group",
       "lr-app-rail-item",
       "lr-breadcrumb",
       "lr-breadcrumb-item",
@@ -39,9 +40,7 @@
       "lr-virtual-list",
       "lr-widget"
     ],
-    "published-experimental": [
-      "lr-app-rail-group"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],

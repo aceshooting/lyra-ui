@@ -115,7 +115,7 @@ type MapAnchorDetachment = 'map' | 'slot' | 'nested';
  * @cssprop --lr-map-popup-close-button-hover-color - Hover foreground of `close-button`; defaults to `--lr-color-brand`.
  * @cssprop --lr-positioner-available-block-size - Available block size the positioner publishes on the floating popup; caps the popup height.
  * @cssprop --lr-positioner-available-inline-size - Available inline size the positioner publishes on the floating popup; caps the popup width.
- * @status experimental
+ * @status stable
  * @since 30.1.0
  */
 export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {

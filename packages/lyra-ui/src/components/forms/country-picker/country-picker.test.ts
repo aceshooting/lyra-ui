@@ -231,3 +231,80 @@ it('sizes popup flags like the trigger flag without a consumer part rule', async
   expect(flags().map((flag) => getComputedStyle(flag).display)).to.deep.equal(['inline-flex', 'inline-flex']);
   child.open = false;
 });
+
+// After the registration test above: this one loads the searchable filter.
+describe('lr-country-picker narrow allocation', () => {
+  it('fits a 320px allocation with long localized names, flags and doubled text in both modes', async () => {
+    for (const searchable of [false, true]) {
+      const host = await fixture<HTMLDivElement>(html`<div style="inline-size:320px;font-size:200%">
+        <lr-country-picker label="Country of tax residence for the account holder" hint="Used for withholding statements"
+          lang="en" ?searchable=${searchable} clearable value="GS" .countries=${['GS', 'UM', 'VC']}></lr-country-picker>
+      </div>`);
+      const el = host.querySelector<LyraCountryPicker>('lr-country-picker')!;
+      await el.updateComplete;
+      const control = el.shadowRoot!.querySelector<LyraSelect<false> | LyraCombobox<false>>(searchable ? 'lr-combobox' : 'lr-select')!;
+      await control.updateComplete;
+      const frame = control.shadowRoot!.querySelector<HTMLElement>(searchable ? '[part~="combobox"]' : '[part="trigger"]')!;
+      expect(frame.getBoundingClientRect().width).to.be.at.most(host.getBoundingClientRect().width + 1);
+      expect(host.scrollWidth).to.be.at.most(host.clientWidth + 1);
+      const bodyWidth = document.body.scrollWidth;
+      await control.show();
+      const listbox = control.shadowRoot!.querySelector<HTMLElement>('[part~="listbox"]')!;
+      await waitUntil(() => listbox.getBoundingClientRect().width > 0 && getComputedStyle(listbox).opacity === '1');
+      expect(listbox.scrollWidth).to.be.at.most(listbox.clientWidth + 1);
+      expect(document.body.scrollWidth).to.be.at.most(bodyWidth + 1);
+      expect(control.shadowRoot!.querySelectorAll('[part~="option"]').length).to.equal(3);
+      await expect(el).to.be.accessible();
+      host.remove();
+    }
+  });
+});
+
+describe('lr-country-picker unavailable committed value', () => {
+  it('keeps a host description beside the unavailable note on the compact trigger', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div><p id="residence-note">Used for tax forms</p>
+      <lr-country-picker label="Country" aria-describedby="residence-note" value="FR"
+        .countries=${[{ code: 'FR', disabled: true }, 'DE']}></lr-country-picker></div>`);
+    const el = wrapper.querySelector<LyraCountryPicker>('lr-country-picker')!;
+    const select = el.shadowRoot!.querySelector<LyraSelect>('lr-select')!;
+    await el.updateComplete;
+    await select.updateComplete;
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    await waitUntil(() => (trigger.ariaDescribedByElements ?? []).length >= 2, 'both descriptions reach the trigger');
+    const texts = (trigger.ariaDescribedByElements ?? []).map((node) => node.textContent?.trim());
+    expect(texts.includes('Used for tax forms')).to.equal(true);
+    expect(texts.includes('not in catalog')).to.equal(true);
+  });
+
+  /** Whether any composed (slot-aware) ancestor hides the node from assistive technology. */
+  const hiddenFromAt = (node: Element): boolean => {
+    for (let current: Element | null = node; current;) {
+      if (current.getAttribute('aria-hidden') === 'true' || current.hasAttribute('inert')) return true;
+      current = current.assignedSlot ?? current.parentElement ?? ((current.parentNode as ShadowRoot | null)?.host ?? null);
+    }
+    return false;
+  };
+
+  for (const searchable of [false, true]) {
+    it(`exposes the unavailable note of a committed disabled country to assistive technology in ${searchable ? 'search' : 'compact'} mode`, async () => {
+      const el = await fixture<LyraCountryPicker>(html`<lr-country-picker label="Country" ?searchable=${searchable} value="FR"
+        .countries=${[{ code: 'FR', disabled: true }, 'DE']}></lr-country-picker>`);
+      await el.updateComplete;
+      const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(searchable ? 'lr-combobox' : 'lr-select')!;
+      await control.updateComplete;
+      const notes = [...el.shadowRoot!.querySelectorAll('*'), ...control.shadowRoot!.querySelectorAll('*')]
+        .filter((node) => node.children.length === 0 && node.textContent?.trim() === 'not in catalog' && node.getClientRects().length > 0);
+      expect(notes.length).to.equal(1);
+      // Either the note is in the accessibility tree, or the focusable control names it as a description.
+      const anchor = searchable ? el.input! : control.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+      const described = (anchor.ariaDescribedByElements ?? []).includes(notes[0]!) ||
+        (anchor.getAttribute('aria-describedby') ?? '').split(/\s+/).some((id) => id && notes[0]!.id === id && notes[0]!.getRootNode() === anchor.getRootNode());
+      expect(!hiddenFromAt(notes[0]!) || described).to.equal(true);
+      el.countries = ['FR', 'DE'];
+      await el.updateComplete;
+      await control.updateComplete;
+      expect(el.shadowRoot!.querySelector('#unavailable') === null).to.equal(true);
+      expect((anchor.ariaDescribedByElements ?? []).some((node) => node.textContent?.trim() === 'not in catalog')).to.equal(false);
+    });
+  }
+});

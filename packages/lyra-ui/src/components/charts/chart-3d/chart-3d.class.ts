@@ -139,7 +139,7 @@ function readonlySnapshot(source: ReadonlySet<number>): ReadonlySet<number> {
  * @cssprop [--lr-chart-3d-height=24rem] - Block size of the graphical viewport.
  * @cssprop [--lr-chart-3d-point-size=0.5rem] - Diameter of uniform scatter and line points.
  * @cssprop [--lr-chart-3d-line-width=1px] - Width of graphical lines.
- * @status experimental
+ * @status stable
  * @since 30.0.0
  */
 export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {

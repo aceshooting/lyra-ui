@@ -47,8 +47,9 @@ export const styles = css`
     border-radius: var(--lr-radius-xs);
   }
 
+  /* Important, so a fallen-back viewport leaves layout even when a ::part(engine) rule sets display. */
   [part='engine'][hidden] {
-    display: none;
+    display: none !important;
   }
 
   [part='toolbar'],

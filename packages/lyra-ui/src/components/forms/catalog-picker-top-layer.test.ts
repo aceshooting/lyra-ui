@@ -29,7 +29,8 @@ async function mount(template: TemplateResult, name: string) {
   const listbox = child.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
   child.open = true;
   await child.updateComplete;
-  await waitUntil(() => child.open && listbox.getBoundingClientRect().height > 0 && listbox.style.left !== '', 'the listbox is placed');
+  // The first placement in a fresh page can outlast the default wait on a loaded runner.
+  await waitUntil(() => child.open && listbox.getBoundingClientRect().height > 0 && listbox.style.left !== '', 'the listbox is placed', { timeout: 5000 });
   return { el, child, sibling, listbox };
 }
 

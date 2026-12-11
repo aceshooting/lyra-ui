@@ -3,6 +3,8 @@ import '../../lr-change-review.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sendKeys } from '@web/test-runner-commands';
 import type { ChangeReviewFile, LyraChangeReview } from './change-review.class.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 const files: readonly ChangeReviewFile[] = [{ id: 'file', path: 'src/example.ts', hunks: [
   { id: 'hunk', before: 'old value', after: 'new value' },
@@ -179,4 +181,126 @@ it('omits the visible heading for a blank label while keeping [part="base"] name
   const el = await fixture<LyraChangeReview>(html`<lr-change-review label="   " .files=${files}></lr-change-review>`);
   expect(el.shadowRoot!.querySelector('[part="heading"]') === null).to.equal(true);
   expect(el.shadowRoot!.querySelector('[part="base"]')?.getAttribute('aria-label')).to.equal('Review changes');
+});
+
+it('omits files whose hunks fall entirely past the render cap instead of showing them as empty', async () => {
+  const hunks = (count: number) => Array.from({ length: count }, (_, index) => ({ id: String(index), before: '', after: 'x' }));
+  const input: ChangeReviewFile[] = [
+    { id: 'first', path: 'first.ts', hunks: hunks(150) },
+    { id: 'second', path: 'second.ts', hunks: hunks(100) },
+    { id: 'third', path: 'third.ts', hunks: hunks(1) },
+  ];
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${input}></lr-change-review>`);
+  const rendered = [...el.shadowRoot!.querySelectorAll('[part="file"]')];
+  expect(rendered.map((file) => file.querySelectorAll('[part="hunk"]').length)).to.deep.equal([150, 50]);
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.include('200');
+});
+
+it('still renders a supplied file that has no hunks while the cap is not reached', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${[
+    { id: 'empty', path: 'empty.ts', hunks: [] },
+    ...files,
+  ]}></lr-change-review>`);
+  expect(el.shadowRoot!.querySelectorAll('[part="file"]').length).to.equal(2);
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});
+
+it('eases the file header paint by default and stops it under reduced motion', async () => {
+  const longest = (element: Element): number => Math.max(...getComputedStyle(element).transitionDuration.split(',')
+    .map((value) => parseFloat(value) / (value.trim().endsWith('ms') ? 1000 : 1)));
+  await setReducedMotion('no-preference');
+  try {
+    const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${files}></lr-change-review>`);
+    const header = el.shadowRoot!.querySelector('[part="file-header"]')!;
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(false);
+    expect(longest(header)).to.be.greaterThan(0.05);
+    await setReducedMotion('reduce');
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+    expect(longest(header)).to.be.below(0.01);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
+});
+
+it('never loads the optional shiki highlighter peer, so a failing loader leaves every plain diff readable', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${files}></lr-change-review>`);
+  // No language or grammar ever reaches the composed diff, so its highlighter path stays closed
+  // from the first render on.
+  for (const view of el.shadowRoot!.querySelectorAll('lr-diff-view')) {
+    const inputs = view as unknown as { language: unknown; languages: unknown; languageLoaders: unknown };
+    expect(inputs.language).to.equal('');
+    expect(inputs.languages === undefined || Object.keys(inputs.languages as object).length === 0).to.equal(true);
+    expect(inputs.languageLoaders).to.equal(undefined);
+  }
+  let loads = 0;
+  for (const view of el.shadowRoot!.querySelectorAll('lr-diff-view')) {
+    (view as unknown as { loadHighlighterCore: () => Promise<unknown> }).loadHighlighterCore = () => {
+      loads += 1;
+      return Promise.reject(new Error('optional peer failed to load'));
+    };
+  }
+  el.files = [{ ...files[0]!, hunks: [{ ...files[0]!.hunks[0]!, decision: 'keep' }] }];
+  await el.updateComplete;
+  const view = el.shadowRoot!.querySelector('lr-diff-view') as HTMLElement & { updateComplete: Promise<unknown> };
+  await view.updateComplete;
+  expect(loads).to.equal(0);
+  expect(view.shadowRoot!.textContent).to.contain('old value');
+  expect(view.shadowRoot!.textContent).to.contain('new value');
+  expect(el.shadowRoot!.querySelector('[role="alert"]') === null).to.equal(true);
+});
+
+it('renders markup in paths, labels and diff text as inert text, never through unsafeHTML', async () => {
+  const markup = '<img src="x" onerror="globalThis.__changeReviewInjected = true">';
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${[{
+    id: 'markup', path: `${markup}.ts`, previousPath: `<b>old</b>.ts`,
+    hunks: [{ id: 'h', label: '<em>label</em>', before: markup, after: '<script>bad()</script>' }],
+  }]}></lr-change-review>`);
+  const view = el.shadowRoot!.querySelector('lr-diff-view') as HTMLElement & { updateComplete: Promise<unknown> };
+  await view.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('img, b, em, script').length).to.equal(0);
+  expect(view.shadowRoot!.querySelectorAll('img, script').length).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[part="file-header"]')?.textContent).to.include(markup);
+  expect(el.shadowRoot!.querySelector('[part="hunk-header"]')?.textContent).to.include('<em>label</em>');
+  expect(view.shadowRoot!.textContent).to.include('<script>bad()</script>');
+  expect((globalThis as { __changeReviewInjected?: boolean }).__changeReviewInjected).to.equal(undefined);
+});
+
+it('renders nothing past the hunk cap, not even a later file without hunks', async () => {
+  const input: ChangeReviewFile[] = [
+    { id: 'full', path: 'full.ts', hunks: Array.from({ length: 200 }, (_, index) => ({ id: String(index), before: '', after: 'x' })) },
+    { id: 'empty', path: 'empty.ts', hunks: [] },
+  ];
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${input}></lr-change-review>`);
+  expect(el.shadowRoot!.querySelectorAll('[part="file"]').length).to.equal(1);
+  expect(el.shadowRoot!.querySelector('[part="limit"]') !== null).to.equal(true);
+});
+
+it('moves focus to a neighbouring file header when the focused file falls past the cap', async () => {
+  const hunks = (count: number) => Array.from({ length: count }, (_, index) => ({ id: String(index), before: '', after: 'x' }));
+  const input: ChangeReviewFile[] = [
+    { id: 'first', path: 'first.ts', hunks: hunks(1) },
+    { id: 'second', path: 'second.ts', hunks: hunks(1) },
+  ];
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${input}></lr-change-review>`);
+  const headers = (): HTMLElement[] => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="file-header"]')];
+  await focusByKeyboard(headers()[1]!);
+  el.files = [{ ...input[0]!, hunks: hunks(200) }, input[1]!];
+  await el.updateComplete;
+  expect(headers()).to.have.lengthOf(1);
+  expect(el.shadowRoot!.activeElement === headers()[0]).to.equal(true);
+
+  el.files = [];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+});
+
+it('does not announce the render cap again when only its localized text changes', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review></lr-change-review>`);
+  el.files = Array.from({ length: 201 }, (_, index) => ({ id: String(index), path: `file-${index}.ts`, hunks: [] }));
+  await el.updateComplete;
+  expect(sinkTexts()).to.have.lengthOf(1);
+  el.strings = { changeReviewLimit: 'Only {count} changes are listed.' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 200 changes are listed.');
+  expect(sinkTexts()).to.have.lengthOf(1);
 });

@@ -12,6 +12,7 @@
       "lr-av-player",
       "lr-avatar",
       "lr-avatar-group",
+      "lr-drop-zone",
       "lr-file-icon",
       "lr-file-input",
       "lr-flag",
@@ -20,14 +21,12 @@
       "lr-lightbox",
       "lr-lightbox-item",
       "lr-map",
+      "lr-map-anchor",
       "lr-media-card",
       "lr-qr-code",
       "lr-zoomable-frame"
     ],
-    "published-experimental": [
-      "lr-drop-zone",
-      "lr-map-anchor"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [
       "lr-video",

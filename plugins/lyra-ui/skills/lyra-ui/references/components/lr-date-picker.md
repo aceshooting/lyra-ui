@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-date-picker.js';` (stable tag alias; registers the tag)
 - **Class** `LyraDatePicker`, also available unregistered from `@aceshooting/lyra-ui/components/forms/date-picker/date-picker.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -43,7 +43,7 @@ Style the `lr-date-input` label with `--lr-form-control-label-font-size`, `--lr-
 `--lr-form-control-label-color`.
 
 Mirrors the `<wa-date-picker>`/`<wa-date-input>` 3.11 public API under `lr-`. Both
-components are **experimental since 3.8**. Values use ISO 8601: `YYYY-MM-DD` (single) or
+components are **stable**. Values use ISO 8601: `YYYY-MM-DD` (single) or
 `YYYY-MM-DD/YYYY-MM-DD` (range).
 
 The date-picker class module also exports three helpers from

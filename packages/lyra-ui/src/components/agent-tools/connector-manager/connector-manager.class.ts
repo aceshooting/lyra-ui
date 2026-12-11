@@ -7,6 +7,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { contextualActionName, normalizeLabel } from '../../../internal/accessible-name.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { isolateText } from '../../../internal/bidi.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { styles } from './connector-manager.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
@@ -41,6 +42,11 @@ type NormalizedConnector = Omit<AgentConnector, 'kind' | 'status'> & {
 
 function admittedId(row: AgentConnector): string | undefined {
   return typeof row.name === 'string' ? row.id : undefined;
+}
+
+/** The name spoken for a connector: its visible name, or its id when that name is blank. */
+function connectorName(connector: NormalizedConnector): string {
+  return normalizeLabel(connector.name) ?? connector.id;
 }
 
 const normalizedByAdmitted = new WeakMap<readonly AgentConnector[], NormalizedConnector[]>();
@@ -94,6 +100,8 @@ const ACTION_ACCESSIBLE_LABEL_KEY: Record<ConnectorAction, string> = {
  * Rows are keyed by id. An acted-on connector's status changes are announced, and focus on its
  * vanished action waits on its `status` until the next action appears. A host-driven loss on any
  * other existing connector (`connected` to `disconnected`, or into `error`) is announced with its name.
+ * A blank `name` falls back to the connector `id`, shown isolated left-to-right in `name` and used
+ * in action names and announcements.
  *
  * @customElement lr-connector-manager
  * @event lr-connector-action - A connector action was requested. `detail: { connectorId, action }`.
@@ -124,7 +132,7 @@ const ACTION_ACCESSIBLE_LABEL_KEY: Record<ConnectorAction, string> = {
  * @csspart action-label - The action button's label wrapper (forwarded from `<lr-button>`).
  * @csspart empty - The empty state.
  * @csspart limit - Localized notice shown when more than 100 valid connectors are supplied.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventMap> {
@@ -226,7 +234,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
       if (!lost) continue;
       const errorText = current.status === 'error' ? normalizeLabel(current.error) : undefined;
       this.hostAnnouncements.push(this.localize('connectorManagerStatusChanged', undefined, {
-        name: current.name,
+        name: connectorName(current),
         status: errorText ?? this.localize(STATUS_LABEL_KEY[current.status]),
       }));
     }
@@ -243,7 +251,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     const limit = this.limitText();
-    this.sink.transition('limit', limit ? 'limited' : 'complete', limit, 'polite');
+    this.sink.transition('limit', limit ? 'limited' : 'complete', limit, 'polite', true);
     for (const text of this.hostAnnouncements.splice(0)) this.sink.announcePolite(text);
     const id = this.focusedRowId;
     this.focusedRowId = null;
@@ -305,7 +313,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
     return html`
       <div part="connector" role="listitem" data-connector-id=${connector.id}>
         <div part="connector-copy">
-          <span part="name">${connector.name}</span>
+          <span part="name">${normalizeLabel(connector.name) === undefined ? isolateText(connector.id, 'ltr') : connector.name}</span>
           ${connector.kind ? html`<span part="kind">${this.localize(KIND_LABEL_KEY[connector.kind])}</span>` : nothing}
           ${connector.description ? html`<span part="description">${connector.description}</span>` : nothing}
           ${connector.error ? html`<span part="error">${connector.error}</span>` : nothing}
@@ -319,7 +327,7 @@ export class LyraConnectorManager extends LyraElement<LyraConnectorManagerEventM
                 appearance="outlined"
                 type="button"
                 exportparts="base:action-base, label:action-label"
-                aria-label=${contextualActionName(actionText, this.localize(ACTION_ACCESSIBLE_LABEL_KEY[action], undefined, { name: connector.name }))}
+                aria-label=${contextualActionName(actionText, this.localize(ACTION_ACCESSIBLE_LABEL_KEY[action], undefined, { name: connectorName(connector) }))}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestAction(connector, action)}
               >${actionText}</lr-button>`

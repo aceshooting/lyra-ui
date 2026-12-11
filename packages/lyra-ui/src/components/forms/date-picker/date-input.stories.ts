@@ -9,11 +9,11 @@ import type { LyraAppearance } from '../../../internal/variants.js';
 const meta: Meta = {
   title: 'DatePicker/WithInput',
   component: 'lr-date-input',
-  tags: ['autodocs', 'experimental'],
+  tags: ['autodocs'],
   parameters: {
     docs: {
       description: {
-        component: 'Experimental form-associated date input with single/range values, a positioned calendar, mapped lifecycle events, and SSR slot hints.',
+        component: 'Form-associated date input with single/range values, a positioned calendar, mapped lifecycle events, and SSR slot hints.',
       },
     },
   },

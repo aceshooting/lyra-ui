@@ -11,7 +11,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { literalSetConverter } from '../../../internal/converters.js';
-import type { FlatToolParamSchema, LyraToolParamForm, ToolParamFormValue } from '../tool-param-form/tool-param-form.class.js';
+import type { FlatToolParamSchema, LyraToolParamForm, LyraToolParamFormEventMap, ToolParamFormValue } from '../tool-param-form/tool-param-form.class.js';
 import { snapshotFormValue } from '../tool-param-form/tool-param-snapshot.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
 import { AGENT_QUESTION_CHILDREN } from './agent-question-children.js';
@@ -33,6 +33,7 @@ export type AgentQuestionResponse =
 export interface LyraAgentQuestionEventMap {
   'lr-question-input': CustomEvent<LyraEventDetailSnapshot<{ requestId: string; value: ToolParamFormValue }>>;
   'lr-question-response': CustomEvent<LyraEventDetailSnapshot<AgentQuestionResponse>>;
+  'lr-validity-change': LyraToolParamFormEventMap['lr-validity-change'];
 }
 const QUESTION_STATUS = literalSetConverter<AgentQuestionStatus>(['pending', 'submitted'], 'pending');
 const EMPTY_SCHEMA: FlatToolParamSchema = Object.freeze({ type: 'object', properties: Object.freeze({}) });
@@ -61,6 +62,8 @@ const PROPERTY_KEYS = new Set(['type', 'enum', 'description', 'title', 'default'
  * @event lr-question-input - Draft edit. `detail: { requestId, value }`.
  * @event lr-question-response - One response. Accepted responses include validated `content`;
  *   decline/cancel responses omit it. `detail: { requestId, action, content? }`.
+ * @event lr-validity-change - Passthrough from the composed parameter form when its effective
+ *   validity or errors change. `detail: { valid, errors }`.
  * @csspart base - The named question group.
  * @csspart heading - The question heading.
  * @csspart message - Caller-provided question text.
@@ -70,7 +73,7 @@ const PROPERTY_KEYS = new Set(['type', 'enum', 'description', 'title', 'default'
  * @csspart status - The submitted-state message. Receives focus if submission disables the focused
  *   response control and focus has not moved elsewhere.
  * @csspart error - Unsupported-schema explanation, or the notice that the response form could not load.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {

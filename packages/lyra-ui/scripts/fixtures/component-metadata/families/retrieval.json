@@ -26,6 +26,7 @@
       "lr-provenance-panel",
       "lr-rag-answer",
       "lr-rag-eval-dashboard",
+      "lr-research-progress",
       "lr-retrieval-compare",
       "lr-retrieval-results",
       "lr-retrieval-search",
@@ -34,9 +35,7 @@
       "lr-source-list",
       "lr-source-picker"
     ],
-    "published-experimental": [
-      "lr-research-progress"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],

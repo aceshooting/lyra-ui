@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-toggle.js';` (stable tag alias; registers the tag)
 - **Class** `LyraToggle`, also available unregistered from `@aceshooting/lyra-ui/components/forms/toggle/toggle.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -67,8 +67,9 @@ row width. Text-bearing adornments remain capped so they leave space for the lab
 Both toggle events carry `detail: { pressed, value }` (`LyraToggleChangeDetail`). On the request,
 `pressed` is the proposed state while the property still holds the old one; `preventDefault()` keeps
 the current state and no `lr-change` follows, and a listener may instead resolve the request by
-assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way.
-Neither fires for a programmatic write or while disabled. The toggle never emits the library's
+assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way;
+a listener that disables or removes the toggle also drops the commit. Neither fires for a
+programmatic write or while disabled. The toggle never emits the library's
 disclosure events `lr-toggle` or `lr-toggle-request`; its own request is named by the boolean-control
 family rule (`lr-switch-toggle-request`, `lr-checkbox-toggle-request`). **Inside an
 `lr-toggle-group` the group consumes both toggle events** and republishes them under its own names,

@@ -78,7 +78,7 @@
     "visualEnrolled": 96,
     "forcedColorsEnrolled": 9,
     "assistiveTechnologyVerified": 0,
-    "scaleMeasured": 97
+    "scaleMeasured": 103
   },
   "components": [
     {
@@ -916,7 +916,7 @@
     {
       "tag": "lr-agent-question",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -924,8 +924,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -944,6 +942,12 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/agent-tools/agent-question/agent-question.test.ts",
+              "test": "keeps long caller text, the form and the actions inside a 320px RTL allocation",
+              "target": "el",
+              "state": "populated"
+            },
             {
               "file": "src/components/agent-tools/agent-question/agent-question.test.ts",
               "test": "renders an accessible question and English actions",
@@ -966,9 +970,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/agent-question/agent-question.test.ts",
+              "test": "keeps long caller text, the form and the actions inside a 320px RTL allocation",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -978,9 +987,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/agent-question/agent-question.test.ts",
+              "test": "keeps long caller text, the form and the actions inside a 320px RTL allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -1058,9 +1072,7 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -2554,7 +2566,7 @@
     {
       "tag": "lr-app-rail-group",
       "family": "layout",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -2562,8 +2574,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -2605,6 +2615,12 @@
               "test": "keeps a heading landmark for a collapsible group whose heading slot holds a heading element",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
+              "test": "lets a host aria-label name the group over its heading, reactively and reversibly",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -2633,15 +2649,25 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
+              "test": "turns the chevron and fades header actions only without a reduced-motion preference",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/layout/app-rail-group/app-rail-group.test.ts",
+              "line": 802,
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -2719,8 +2745,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -4763,14 +4787,13 @@
     {
       "tag": "lr-background-runs",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -4779,11 +4802,18 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "n=1000 runs"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -4912,7 +4942,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -4927,6 +4957,7 @@
         "tests": [
           "src/components/agent-tools/background-runs/background-runs-contracts.test.ts",
           "src/components/agent-tools/background-runs/background-runs-immediate-disabled.test.ts",
+          "src/components/agent-tools/background-runs/background-runs-scale.test.ts",
           "src/components/agent-tools/background-runs/background-runs.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -7158,7 +7189,7 @@
     {
       "tag": "lr-budget-meter",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -7291,7 +7322,7 @@
           "evidence": [
             {
               "file": "src/components/agent-tools/budget-meter/budget-meter.class.ts",
-              "line": 121,
+              "line": 123,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -7330,7 +7361,7 @@
         "tests": [
           "src/components/agent-tools/budget-meter/budget-meter-contracts.test.ts",
           "src/components/agent-tools/budget-meter/budget-meter-formatter.test.ts",
-          "src/components/agent-tools/budget-meter/budget-meter-w13b-value-color.test.ts",
+          "src/components/agent-tools/budget-meter/budget-meter-value-color.test.ts",
           "src/components/agent-tools/budget-meter/budget-meter.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -9277,18 +9308,14 @@
     {
       "tag": "lr-change-review",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
-          "reducedMotion",
           "visual",
-          "peerFailure",
-          "security",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -9296,11 +9323,18 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "n=1000 files"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -9339,9 +9373,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/change-review/change-review.test.ts",
+              "test": "eases the file header paint by default and stops it under reduced motion",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -9402,14 +9441,26 @@
         },
         "peerFailure": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/change-review/change-review.test.ts",
+              "test": "never loads the optional shiki highlighter peer, so a failing loader leaves every plain diff readable",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
           "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/change-review/change-review.test.ts",
+              "test": "renders markup in paths, labels and diff text as inert text, never through unsafeHTML",
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
           "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
@@ -9429,8 +9480,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -9443,6 +9493,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/agent-tools/change-review/change-review-remediation.test.ts",
+          "src/components/agent-tools/change-review/change-review-scale.test.ts",
           "src/components/agent-tools/change-review/change-review.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -9877,7 +9928,7 @@
     {
       "tag": "lr-chart-3d",
       "family": "charts",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -15069,15 +15120,13 @@
     {
       "tag": "lr-connector-manager",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
-          "keyboard",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -15086,11 +15135,18 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "n=1000 connectors"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -15107,9 +15163,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/connector-manager/connector-manager.test.ts",
+              "test": "tabs through the actionable rows in order and requests the focused action with Enter and Space",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -15214,8 +15275,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -15228,6 +15288,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/connector-manager/connector-manager-scale.test.ts",
           "src/components/agent-tools/connector-manager/connector-manager.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -16803,14 +16864,13 @@
     {
       "tag": "lr-country-picker",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -16849,6 +16909,12 @@
               "test": "forwards naming, descriptions and editing assistance through the composed field",
               "target": "el",
               "state": "populated"
+            },
+            {
+              "file": "src/components/forms/country-picker/country-picker.test.ts",
+              "test": "fits a 320px allocation with long localized names, flags and doubled text in both modes",
+              "target": "el",
+              "state": "populated"
             }
           ],
           "exemption": null
@@ -16883,9 +16949,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/country-picker/country-picker.test.ts",
+              "line": 236,
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -16964,7 +17035,6 @@
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -17201,7 +17271,7 @@
     {
       "tag": "lr-currency-picker",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -18089,7 +18159,7 @@
     {
       "tag": "lr-date-input",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -18300,6 +18370,7 @@
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-reduced-motion.test.ts",
           "src/components/forms/date-picker/date-reporting-zone.test.ts",
           "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
@@ -18311,7 +18382,7 @@
     {
       "tag": "lr-date-picker",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -18576,6 +18647,7 @@
           "src/components/forms/date-picker/date-picker-rendering-a11y.test.ts",
           "src/components/forms/date-picker/date-picker-select-request.test.ts",
           "src/components/forms/date-picker/date-picker.test.ts",
+          "src/components/forms/date-picker/date-reduced-motion.test.ts",
           "src/components/forms/date-picker/date-reporting-zone.test.ts",
           "src/components/forms/date-picker/date-selection-period.property.test.ts",
           "src/components/forms/date-picker/positioning-strategy.test.ts"
@@ -21722,7 +21794,7 @@
     {
       "tag": "lr-drop-zone",
       "family": "media",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -21730,7 +21802,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -21795,9 +21866,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/media/drop-zone/drop-zone.test.ts",
+              "test": "fades the overlay verdict only without a reduced-motion preference",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -21887,7 +21963,6 @@
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
         "No component-owned interactive surface was detected; applicability is re-evaluated when the source changes.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -27879,7 +27954,7 @@
     {
       "tag": "lr-funnel",
       "family": "data",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -36715,7 +36790,7 @@
     {
       "tag": "lr-map-anchor",
       "family": "media",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -40817,7 +40892,7 @@
     {
       "tag": "lr-model-viewer",
       "family": "viewers",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -40825,7 +40900,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -40937,9 +41011,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/viewers/model-viewer/model-viewer.test.ts",
+              "test": "passes the live reduced-motion preference to the engine and refreshes it when the preference changes",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -41040,7 +41119,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -45381,7 +45459,7 @@
     {
       "tag": "lr-permission-grant",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -45389,7 +45467,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "keyboard",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -45425,9 +45502,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/permission-grant/permission-grant.test.ts",
+              "test": "tabs through the decisions in order, decides with Enter and Space, and lands on the settled status",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -45533,7 +45615,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -45555,15 +45636,13 @@
     {
       "tag": "lr-permission-rules",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
-          "keyboard",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -45572,11 +45651,18 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "n=1000 rules"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -45593,9 +45679,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/permission-rules/permission-rules.test.ts",
+              "test": "tabs through the decision selects in rule order and offers no stop when disabled or readonly",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -45700,8 +45791,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -45714,6 +45804,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/agent-tools/permission-rules/permission-rules-scale.test.ts",
           "src/components/agent-tools/permission-rules/permission-rules.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -52072,7 +52163,7 @@
     {
       "tag": "lr-research-progress",
       "family": "retrieval",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -56038,7 +56129,7 @@
     {
       "tag": "lr-signature-pad",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -56046,7 +56137,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -56116,9 +56206,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/signature-pad/signature-pad.test.ts",
+              "test": "animates its surface and clear button feedback only without a reduced-motion preference",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -56207,7 +56302,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -59208,10 +59302,6 @@
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "keyboard",
-          "narrowAllocation",
-          "peerFailure",
-          "security",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -59248,9 +59338,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "activates an internal link from the keyboard and reports it instead of navigating",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -59276,9 +59371,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "keeps long unbroken ${mode} content inside a 320px allocation, also as a shrinking flex item",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -59339,14 +59439,26 @@
         },
         "peerFailure": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "fails closed to visible plain text, never raw HTML, when the DOMPurify sanitizer peer cannot load",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
           "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "fails closed to visible plain text, never raw HTML, when the DOMPurify sanitizer peer cannot load",
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
           "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
@@ -59367,8 +59479,6 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "Automated captures are enrolled, but complete human visual approval is not recorded.",
@@ -59381,6 +59491,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/conversation/streaming-text/markdown-detection.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core.test.ts",
           "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
           "src/components/conversation/streaming-text/streaming-text-scale.test.ts",
@@ -59393,18 +59504,14 @@
     {
       "tag": "lr-streaming-text-core",
       "family": "conversation",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "keyboard",
-          "narrowAllocation",
           "visual",
-          "peerFailure",
-          "security",
           "forcedColors",
           "assistiveTechnology"
         ]
@@ -59447,9 +59554,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "activates an internal link from the keyboard and reports it instead of navigating",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -59475,9 +59587,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "keeps long unbroken ${mode} content inside a 320px allocation, also as a shrinking flex item",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -59527,14 +59644,26 @@
         },
         "peerFailure": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "fails closed to visible plain text, never raw HTML, when the DOMPurify sanitizer peer cannot load",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
           "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
         },
         "security": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
+              "test": "fails closed to visible plain text, never raw HTML, when the DOMPurify sanitizer peer cannot load",
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
           "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
         },
         "forcedColors": {
@@ -59555,8 +59684,6 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -59569,6 +59696,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/conversation/streaming-text/markdown-detection.test.ts",
+          "src/components/conversation/streaming-text/streaming-text-core-boundaries.test.ts",
           "src/components/conversation/streaming-text/streaming-text-core.test.ts",
           "src/components/conversation/streaming-text/streaming-text-language-loaders.test.ts",
           "src/components/conversation/streaming-text/streaming-text-scale.test.ts",
@@ -64371,15 +64499,13 @@
     {
       "tag": "lr-time-zone-picker",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "keyboard",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -64407,6 +64533,12 @@
           "evidence": [
             {
               "file": "src/components/forms/time-zone-picker/time-zone-picker.test.ts",
+              "test": "fits a 320px allocation with long zone names and doubled text, closed and open",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/time-zone-picker/time-zone-picker.test.ts",
               "test": "renders populated named choices accessibly and supports an explicitly empty catalog",
               "target": "el",
               "state": "populated"
@@ -64416,9 +64548,14 @@
         },
         "keyboard": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Interactive implementation detected without a recorded component keyboard-test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/time-zone-picker/time-zone-picker.test.ts",
+              "test": "commits by closed type-ahead and listbox keys, and Escape keeps focus on the trigger",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
         },
         "rtl": {
           "applicability": "applicable",
@@ -64439,9 +64576,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/time-zone-picker/time-zone-picker.test.ts",
+              "test": "fits a 320px allocation with long zone names and doubled text, closed and open",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -64519,9 +64661,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "Interactive implementation detected without a recorded component keyboard-test signal.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -65581,7 +65721,7 @@
     {
       "tag": "lr-toggle",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -65589,7 +65729,6 @@
         "reviewedAt": null,
         "evidenceGaps": [
           "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -65659,9 +65798,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/toggle/toggle.test.ts",
+              "test": "animates its state paint without a motion preference and collapses it under reduced motion",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -65750,7 +65894,6 @@
       },
       "knownLimitations": [
         "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -65774,14 +65917,13 @@
     {
       "tag": "lr-toggle-group",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -65790,11 +65932,19 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "n=200 arrow move",
+            "n=200 value write"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -65918,7 +66068,7 @@
           "evidence": [
             {
               "file": "src/components/forms/toggle-group/toggle-group.class.ts",
-              "line": 642,
+              "line": 578,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -65941,7 +66091,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "No component-owned motion declaration or programmatic animation was detected.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
@@ -65958,6 +66108,7 @@
           "src/components/forms/toggle-group/toggle-group-foreign-children.test.ts",
           "src/components/forms/toggle-group/toggle-group-late-definition.test.ts",
           "src/components/forms/toggle-group/toggle-group-pending-value.test.ts",
+          "src/components/forms/toggle-group/toggle-group-scale.test.ts",
           "src/components/forms/toggle-group/toggle-group.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -66365,15 +66516,13 @@
     {
       "tag": "lr-tool-call-block",
       "family": "agent-tools",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "scale",
-          "reducedMotion",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -66382,11 +66531,18 @@
       "dimensions": {
         "scale": {
           "applicability": "applicable",
-          "status": "unmeasured",
-          "scenarios": [],
-          "measuredAt": null,
-          "evidence": [],
-          "limitation": "No deterministic scale budget has been measured for this tag."
+          "status": "measured",
+          "scenarios": [
+            "collapsed 10000-key payload"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
         },
         "accessibility": {
           "applicability": "applicable",
@@ -66449,9 +66605,14 @@
         },
         "reducedMotion": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "Component-owned motion is present without a recorded two-branch reduced-motion test signal."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/agent-tools/tool-call-block/tool-call-block.test.ts",
+              "test": "animates running and pending glyphs and stops them under reduced motion",
+              "kind": "reduced-motion test signal"
+            }
+          ]
         },
         "narrowAllocation": {
           "applicability": "applicable",
@@ -66539,8 +66700,7 @@
         }
       },
       "knownLimitations": [
-        "No deterministic scale budget has been measured for this tag.",
-        "Component-owned motion is present without a recorded two-branch reduced-motion test signal.",
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",
@@ -66554,6 +66714,7 @@
         "tests": [
           "src/components/agent-tools/tool-call-block/tool-call-block-coverage.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-loading.test.ts",
+          "src/components/agent-tools/tool-call-block/tool-call-block-scale.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block-toggle-request.test.ts",
           "src/components/agent-tools/tool-call-block/tool-call-block.test.ts"
         ],
@@ -69618,15 +69779,13 @@
     {
       "tag": "lr-unit-picker",
       "family": "forms",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
         "reviewer": null,
         "reviewedAt": null,
         "evidenceGaps": [
-          "rtl",
-          "narrowAllocation",
           "visual",
           "forcedColors",
           "assistiveTechnology"
@@ -69655,6 +69814,12 @@
           "evidence": [
             {
               "file": "src/components/forms/unit-picker/unit-picker.test.ts",
+              "test": "fits a 320px allocation with long unit names and doubled text in both modes",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/unit-picker/unit-picker.test.ts",
               "test": "renders localized populated choices accessibly with no implicit unit change",
               "target": "el",
               "state": "populated"
@@ -69675,9 +69840,14 @@
         },
         "rtl": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local rendered RTL assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/unit-picker/unit-picker.test.ts",
+              "test": "keeps keyboard selection, layout direction and isolated symbols in an inherited RTL field",
+              "kind": "rendered RTL test signal"
+            }
+          ]
         },
         "reducedMotion": {
           "applicability": "not-applicable",
@@ -69687,9 +69857,14 @@
         },
         "narrowAllocation": {
           "applicability": "applicable",
-          "status": "not-recorded",
-          "evidence": [],
-          "limitation": "No component-local 320px allocation assertion is recorded."
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/unit-picker/unit-picker.test.ts",
+              "test": "fits a 320px allocation with long unit names and doubled text in both modes",
+              "kind": "320px allocation test signal"
+            }
+          ]
         },
         "engines": {
           "applicability": "applicable",
@@ -69767,9 +69942,7 @@
       },
       "knownLimitations": [
         "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
-        "No component-local rendered RTL assertion is recorded.",
         "No component-owned motion declaration or programmatic animation was detected.",
-        "No component-local 320px allocation assertion is recorded.",
         "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
         "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
         "No visual-regression story is enrolled for this tag.",

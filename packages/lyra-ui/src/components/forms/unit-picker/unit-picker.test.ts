@@ -10,6 +10,8 @@ import '../../../translations/fr/forms.js';
 import '../../../translations/fr/shared.js';
 import '../../../translations/ja/forms.js';
 import '../../../translations/ja/shared.js';
+import '../../../translations/ar/forms.js';
+import '../../../translations/ar/shared.js';
 
 describe('<lr-unit-picker>', () => {
   it('offers standard measurement units without choosing or converting a value', async () => {
@@ -193,5 +195,63 @@ describe('unit-picker popup strategy', () => {
     el.positioningStrategy = undefined;
     await el.updateComplete;
     expect(select.positioningStrategy).to.equal('absolute');
+  });
+});
+
+describe('lr-unit-picker direction and allocation', () => {
+  const UNITS = [{ code: 'meter', label: 'متر', symbol: 'm' }, { code: 'kilometer', label: 'كيلومتر', symbol: 'km' },
+    { code: 'mile', label: 'ميل', symbol: 'mi' }];
+
+  it('keeps keyboard selection, layout direction and isolated symbols in an inherited RTL field', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div dir="rtl" lang="ar"><lr-unit-picker label="الوحدة" .units=${UNITS}></lr-unit-picker></div>`);
+    const el = host.querySelector<LyraUnitPicker>('lr-unit-picker')!;
+    const select = el.shadowRoot!.querySelector('lr-select')!;
+    await select.updateComplete;
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(getComputedStyle(trigger).direction).to.equal('rtl');
+    await focusByKeyboard(el);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => select.open, 'ArrowDown opens the RTL listbox');
+    const listbox = select.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => listbox.getBoundingClientRect().width > 0 && getComputedStyle(listbox).opacity === '1');
+    const sub = select.shadowRoot!.querySelector<HTMLElement>('[part~="option-sub"]')!;
+    expect(getComputedStyle(sub).unicodeBidi).to.equal('isolate');
+    expect(getComputedStyle(listbox).direction).to.equal('rtl');
+    await sendKeys({ press: 'End' });
+    await sendKeys({ press: 'ArrowUp' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => el.value === 'kilometer' && !select.open, 'End, ArrowUp and Enter commit the second unit');
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => select.open);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !select.open);
+    expect(el.value).to.equal('kilometer');
+    expect(select.shadowRoot!.activeElement === trigger).to.equal(true);
+  });
+
+  it('fits a 320px allocation with long unit names and doubled text in both modes', async () => {
+    const long = 'Kilowatt-hour equivalent of thermal energy delivered by the district heating network';
+    for (const searchable of [false, true]) {
+      const host = await fixture<HTMLDivElement>(html`<div style="inline-size:320px;font-size:200%">
+        <lr-unit-picker label="Unit used for every metered energy reading" hint="Readings keep their original unit"
+          ?searchable=${searchable} value="kwh-thermal" .units=${[{ code: 'kwh-thermal', label: long, symbol: 'kWh(th)' }, 'meter']}></lr-unit-picker>
+      </div>`);
+      const el = host.querySelector<LyraUnitPicker>('lr-unit-picker')!;
+      await el.updateComplete;
+      const control = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown>; show(): Promise<void> }>(searchable ? 'lr-combobox' : 'lr-select')!;
+      await control.updateComplete;
+      const frame = control.shadowRoot!.querySelector<HTMLElement>(searchable ? '[part~="combobox"]' : '[part="trigger"]')!;
+      expect(frame.getBoundingClientRect().width).to.be.at.most(host.getBoundingClientRect().width + 1);
+      expect(host.scrollWidth).to.be.at.most(host.clientWidth + 1);
+      const bodyWidth = document.body.scrollWidth;
+      await control.show();
+      const listbox = control.shadowRoot!.querySelector<HTMLElement>('[part~="listbox"]')!;
+      await waitUntil(() => listbox.getBoundingClientRect().width > 0 && getComputedStyle(listbox).opacity === '1');
+      expect(listbox.scrollWidth).to.be.at.most(listbox.clientWidth + 1);
+      expect(document.body.scrollWidth).to.be.at.most(bodyWidth + 1);
+      expect(control.shadowRoot!.querySelectorAll('[part~="option"]').length).to.equal(2);
+      await expect(el).to.be.accessible();
+      host.remove();
+    }
   });
 });

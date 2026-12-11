@@ -336,6 +336,29 @@ describe('<lr-toggle-group>', () => {
     expect(changes).to.equal(0);
   });
 
+  for (const retire of ['aria-disabled', 'hidden', 'moved out'] as const) {
+    it(`drops the commit when a request listener makes the option unavailable (${retire})`, async () => {
+      const group = await mount(html`<lr-toggle-group label="Filters">
+        <lr-toggle value="a">A</lr-toggle>
+        <lr-toggle value="b">B</lr-toggle>
+      </lr-toggle-group>`);
+      const [a, b] = owned(group);
+      let changes = 0;
+      group.addEventListener('lr-change', () => {
+        changes += 1;
+      });
+      group.addEventListener('lr-toggle-group-toggle-request', () => {
+        if (retire === 'aria-disabled') b!.setAttribute('aria-disabled', 'true');
+        else if (retire === 'hidden') b!.hidden = true;
+        else group.after(b!);
+      });
+      control(b!).click();
+      await settle();
+      expect(pressed([a!, b!])).to.deep.equal([]);
+      expect(changes).to.equal(0);
+    });
+  }
+
   it('lets a request listener resolve the change by assigning value, suppressing the commit', async () => {
     const group = await mount(html`<lr-toggle-group label="Filters">
       <lr-toggle value="a">A</lr-toggle>

@@ -110,3 +110,24 @@ it('keeps sub-cent amounts distinct in the visible total and accessible meter', 
   expect(value.textContent).to.equal('0.13 of 1 USD');
   expect(meter.getAttribute('aria-valuetext')).to.equal(value.textContent);
 });
+
+it('reports the actual percentage used past the limit while the fill clamps', async () => {
+  const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="125" limit="100"></lr-budget-meter>`);
+  expect(el.shadowRoot!.querySelector('[part="percent"]')?.textContent?.trim()).to.equal('125% used');
+  expect((el.shadowRoot!.querySelector('[part="fill"]') as HTMLElement).style.inlineSize).to.equal('100%');
+  el.used = 99.95;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="percent"]')?.textContent?.trim()).to.equal('99.95% used');
+  el.used = 100.4;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="percent"]')?.textContent?.trim()).to.equal('100.4% used');
+  expect(el.shadowRoot!.querySelector('[part="exceeded"]') !== null).to.equal(true);
+});
+
+it('does not read as 100% used when the usage ratio overflows', async () => {
+  const el = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="1e308" limit="1e-10"></lr-budget-meter>`);
+  const percent = el.shadowRoot!.querySelector('[part="percent"]')?.textContent?.trim() ?? '';
+  expect(percent).to.not.equal('100% used');
+  expect(percent).to.contain('∞');
+  expect(el.shadowRoot!.querySelector('[part="exceeded"]') !== null).to.equal(true);
+});

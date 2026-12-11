@@ -5,12 +5,12 @@ import type { LyraSizeStep } from "../../../internal/variants.js";
 const meta: Meta = {
   title: "DatePicker/Inline",
   component: "lr-date-picker",
-  tags: ["autodocs", "experimental"],
+  tags: ["autodocs"],
   parameters: {
     docs: {
       description: {
         component:
-          "Experimental date-picker surface, including range constraints, calendar views, custom day content, and week numbers.",
+          "Inline date-picker surface, including range constraints, calendar views, custom day content, and week numbers.",
       },
     },
   },

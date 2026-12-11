@@ -189,4 +189,34 @@ describe('catalog picker supporting content and naming', () => {
       prototype.resolveRows = original;
     }
   });
+
+  it('keeps resolved rows through fieldset disablement and user interaction, and refreshes on request', async () => {
+    const prototype = LyraCountryPickerClass.prototype as unknown as { resolveRows(this: LyraCountryPicker): readonly unknown[] };
+    const original = prototype.resolveRows;
+    let resolved = 0;
+    prototype.resolveRows = function (this: LyraCountryPicker) {
+      resolved++;
+      return original.call(this);
+    };
+    try {
+      const fieldset = await fixture<HTMLFieldSetElement>(html`<fieldset><lr-country-picker label="Country"
+        .countries=${['FR', 'DE', 'LU']}></lr-country-picker><button type="button">Next</button></fieldset>`);
+      const el = fieldset.querySelector<LyraCountryPicker>('lr-country-picker')!;
+      await focusByKeyboard(el);
+      await waitUntil(() => childOf(el).querySelectorAll('lr-option').length === 3, 'options mount on focus');
+      await sendKeys({ press: 'Tab' });
+      await el.updateComplete;
+      expect(el.matches(':state(user-valid)')).to.equal(true);
+      fieldset.disabled = true;
+      await el.updateComplete;
+      fieldset.disabled = false;
+      await el.updateComplete;
+      expect(resolved).to.equal(1);
+      el.requestUpdate();
+      await el.updateComplete;
+      expect(resolved).to.equal(2);
+    } finally {
+      prototype.resolveRows = original;
+    }
+  });
 });

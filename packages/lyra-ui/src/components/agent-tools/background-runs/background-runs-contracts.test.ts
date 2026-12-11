@@ -150,3 +150,19 @@ it('preserves activeRunId when focusin fires inside the list without a run-id an
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector<HTMLButtonElement>('[data-run-id="a"] [part="open"]')!.tabIndex).to.equal(0);
 });
+
+it('sizes its legend from the shared panel legend token', async () => {
+  const el = await fixture<LyraBackgroundRuns>(html`<lr-background-runs style="--lr-decision-legend-font-size: 30px" .runs=${runs}></lr-background-runs>`);
+  expect(getComputedStyle(el.shadowRoot!.querySelector('[part="legend"]')!).fontSize).to.equal('30px');
+});
+
+it('does not announce the render cap again when only its localized text changes', async () => {
+  const el = await fixture<LyraBackgroundRuns>(html`<lr-background-runs .runs=${many(3)}></lr-background-runs>`);
+  el.runs = many(101);
+  await el.updateComplete;
+  expect(sinkTexts()).to.have.lengthOf(1);
+  el.strings = { backgroundRunsLimit: 'Only {count} runs are listed.' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 100 runs are listed.');
+  expect(sinkTexts()).to.have.lengthOf(1);
+});

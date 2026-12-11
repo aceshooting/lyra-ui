@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-toggle-group.js';` (stable tag alias; registers the tag)
 - **Class** `LyraToggleGroup`, also available unregistered from `@aceshooting/lyra-ui/components/forms/toggle-group/toggle-group.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -49,7 +49,8 @@ when `detail.value.length === 0`.
   silently; in `single` mode only the first owned toggle matching the first listed value that names
   any toggle is pressed. An assignment none of whose values names an owned toggle yet (made before
   any toggle exists, or while the toggles still lack their `value`s) is held and applied once a
-  toggle carrying one of those values arrives; a later assignment or press drops it.
+  toggle carrying one of those values arrives, whether that value is set as an attribute or as a
+  property; a later assignment or press drops it.
 - `disabled: boolean` (reflected, default `false`) — disables every owned toggle without changing any
   toggle's own `disabled`, leaving zero tab stops; re-enabling restores each toggle's own state.
 - `orientation: LyraOrientation` (reflected, default `'horizontal'`) — arrow-key axis and layout.
@@ -69,7 +70,8 @@ when `detail.value.length === 0`.
 The request's `detail: { value, previousValue, option }` (`LyraToggleGroupToggleRequestDetail`) is
 the group value that **would** result, the value as it stands, and the toggle the user acted on (kept
 by identity). `preventDefault()` keeps every toggle unchanged and no `lr-change` follows; assigning the
-group's `value` from a listener resolves the request the same way. `lr-change` carries
+group's `value` from a listener resolves the request the same way, and a listener that disables the
+group, or moves the option out of it or makes it unavailable, drops the change. `lr-change` carries
 `{ value, previousValue, option }`. Both details are detached, frozen snapshots. The group **consumes each owned
 toggle's `lr-toggle-toggle-request` and `lr-change`** and republishes them as these two events, so an
 ancestor never receives two differently shaped sequences for one interaction, and a listener on an

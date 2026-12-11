@@ -1,6 +1,9 @@
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-permission-rules.js';
 import type { LyraPermissionRules, PermissionRule } from './permission-rules.class.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 
 const rules: PermissionRule[] = [
   { id: 'read', label: 'Read records', description: 'Read account data', scope: 'accounts:read', decision: 'ask' },
@@ -253,4 +256,138 @@ it('resyncs a mutated select option back to the controlled decision on update', 
   el.requestUpdate();
   await el.updateComplete;
   expect(select.value).to.equal('ask');
+});
+
+it('tabs through the decision selects in rule order and offers no stop when disabled or readonly', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  const before = document.createElement('button');
+  before.textContent = 'Before';
+  el.before(before);
+  try {
+    await focusByKeyboard(before);
+    const visited: (string | null | undefined)[] = [];
+    for (let step = 0; step < 2; step += 1) {
+      await sendKeys({ press: 'Tab' });
+      visited.push(el.shadowRoot!.activeElement?.getAttribute('aria-label'));
+    }
+    expect(visited).to.deep.equal(['Decision for Read records', 'Decision for Update records']);
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(el.shadowRoot!.activeElement?.getAttribute('aria-label')).to.equal('Decision for Read records');
+
+    for (const state of ['disabled', 'readonly'] as const) {
+      el.disabled = state === 'disabled';
+      el.readonly = state === 'readonly';
+      await el.updateComplete;
+      await focusByKeyboard(before);
+      await sendKeys({ press: 'Tab' });
+      expect(el.shadowRoot!.activeElement === null, state).to.equal(true);
+    }
+  } finally {
+    before.remove();
+  }
+});
+
+const manyRules = (count: number): PermissionRule[] => Array.from({ length: count }, (_, index) => ({
+  id: `rule-${index}`, label: `Rule ${index}`, scope: `scope:${index}`, decision: 'ask' as const,
+}));
+const decisionSelects = (el: LyraPermissionRules): HTMLSelectElement[] =>
+  [...el.shadowRoot!.querySelectorAll<HTMLSelectElement>('select[part="decision"]')];
+
+it('keeps keyboard focus inside the rules when the focused decision is removed, made readonly or disabled', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  await focusByKeyboard(decisionSelects(el)[0]!);
+  el.rules = rules.slice(1);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === decisionSelects(el)[0]).to.equal(true);
+
+  el.readonly = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('legend');
+
+  el.readonly = false;
+  await el.updateComplete;
+  await focusByKeyboard(decisionSelects(el)[0]!);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('legend');
+});
+
+it('leaves focus outside the rules alone when the decisions change', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  const outside = document.createElement('button');
+  outside.textContent = 'Outside';
+  el.after(outside);
+  try {
+    await focusByKeyboard(outside);
+    el.readonly = true;
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+  } finally {
+    outside.remove();
+  }
+});
+
+it('exposes the render cap as a note and announces it once when it starts truncating', async () => {
+  await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(101)}></lr-permission-rules>`);
+  expect(sinkTexts()).to.deep.equal([]);
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(3)}></lr-permission-rules>`);
+  el.rules = manyRules(101);
+  await el.updateComplete;
+  const limit = el.shadowRoot!.querySelector('[part="limit"]');
+  expect(limit?.getAttribute('role')).to.equal('note');
+  expect(sinkTexts()).to.deep.equal([limit?.textContent?.trim()]);
+  el.rules = manyRules(102);
+  await el.updateComplete;
+  expect(sinkTexts()).to.have.lengthOf(1);
+});
+
+it('suppresses lr-permission-rule-change when a request listener removes the element', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  const parent = el.parentNode!;
+  let changes = 0;
+  el.addEventListener('lr-permission-rule-change-request', () => el.remove());
+  el.addEventListener('lr-permission-rule-change', () => { changes += 1; });
+  const select = decisionSelects(el)[0]!;
+  select.value = 'allow';
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(changes).to.equal(0);
+  expect(select.value).to.equal('ask');
+  parent.appendChild(el);
+});
+
+it('moves focus to the previous rule when the focused last rule is removed', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${rules}></lr-permission-rules>`);
+  await focusByKeyboard(decisionSelects(el)[1]!);
+  el.rules = rules.slice(0, 1);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === decisionSelects(el)[0]).to.equal(true);
+});
+
+it('falls back to the named group, not a blank legend, when no decision remains operable', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules label="" .rules=${rules}></lr-permission-rules>`);
+  expect(el.shadowRoot!.querySelector('[part="legend"]')!.hasAttribute('tabindex')).to.equal(false);
+  await focusByKeyboard(decisionSelects(el)[0]!);
+  el.readonly = true;
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  expect(el.shadowRoot!.activeElement === base).to.equal(true);
+  expect(base.getAttribute('aria-label')).to.equal('Permission rules');
+
+  el.readonly = false;
+  await el.updateComplete;
+  await focusByKeyboard(decisionSelects(el)[0]!);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('list');
+});
+
+it('announces the render cap once and not again when only its localized text changes', async () => {
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${manyRules(3)}></lr-permission-rules>`);
+  el.rules = manyRules(101);
+  await el.updateComplete;
+  expect(sinkTexts()).to.have.lengthOf(1);
+  el.strings = { permissionRulesLimit: 'Only {count} rules are listed.' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 100 rules are listed.');
+  expect(sinkTexts()).to.have.lengthOf(1);
 });

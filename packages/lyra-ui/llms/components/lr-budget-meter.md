@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-budget-meter.js';` (stable tag alias; registers the tag)
 - **Class** `LyraBudgetMeter`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/budget-meter/budget-meter.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -17,7 +17,8 @@
 ## `lr-budget-meter`
 
 `lr-budget-meter` presents host-supplied `used`, `limit`, and optional `unit` values. The visible
-text preserves the actual quantities while the fill clamps at the limit. A zero or invalid limit
+value and percentage text preserve the actual quantities (`125% used` over budget; an overflowing
+ratio reads as an infinite percentage) while the fill clamps at the limit. A zero or invalid limit
 shows an unavailable state; usage above the limit shows an exceeded state. `--lr-budget-meter-value-color` (default `var(--lr-color-text-quiet)`) colours the used-of-limit readout. The component does not
 price usage or enforce a budget. Assign `used`, `limit`, `unit`, and `label` as properties when
 values are not plain attribute strings. A host `aria-label` names the group and its meter. Hiding the heading with `label=""` preserves
@@ -71,7 +72,7 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | `meter` | Budget meter (`role="meter"`), present only for a positive finite limit. |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
-| `percent` | Localized percentage text. |
+| `percent` | Localized percentage of the limit used, unclamped above 100%. |
 | `value` | Actual localized used and limit quantities. |
 | `unavailable` | State for a zero or invalid limit. |
 | `exceeded` | Localized over-budget state. |
@@ -79,13 +80,3 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 ```html
 <lr-budget-meter used="72000" limit="100000" unit="tokens"></lr-budget-meter>
 ```
-
-`lr-tool-param-form` publishes native `input` and typed `lr-input` after live field edits, followed
-by native `change` and typed `lr-change` when an edit commits. Discrete choices publish both pairs.
-The typed events contain the complete effective `{ value }` snapshot, including schema defaults;
-child value events remain contained. Programmatic value changes and form reset remain silent.
-
-The dataset search field and other small internal editors intentionally use native controls to
-keep granular imports lean. They share native field surface, focus, sizing, editing, and accessible
-relationship helpers while retaining their existing parts and geometry tokens. Composing a full
-form control is appropriate when its public validation, selection, or form behavior is needed.

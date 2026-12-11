@@ -71,6 +71,14 @@ export const styles = css`
     background: ${activeFill('var(--lr-color-surface-raised)')};
   }
 
+  /* no-hover-state: these focus fallbacks take focus only by script, when no decision remains operable. */
+  [part='legend']:focus-visible,
+  [part='base']:focus-visible,
+  [part='list']:focus-visible,
+  [part='empty']:focus-visible {
+    ${focusRing}
+  }
+
   [part='decision']:focus-visible {
     ${focusRing}
   }

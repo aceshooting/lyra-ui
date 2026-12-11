@@ -19,6 +19,7 @@
       "lr-highlight-layer",
       "lr-html-viewer",
       "lr-include",
+      "lr-model-viewer",
       "lr-notebook-viewer",
       "lr-page-rail",
       "lr-pdf-viewer",
@@ -27,9 +28,7 @@
       "lr-svg-viewer",
       "lr-xml-viewer"
     ],
-    "published-experimental": [
-      "lr-model-viewer"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],

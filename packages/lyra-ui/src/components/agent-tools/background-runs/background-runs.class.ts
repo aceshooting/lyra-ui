@@ -77,6 +77,8 @@ const CANCELLABLE_STATUSES: ReadonlySet<NormalizedRun['status']> = new Set(['que
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
+ * @cssprop --lr-decision-legend-font-size - Font size of the panel legend, shared with the other
+ *   fieldset panels of this family.
  * @csspart legend - The visible component label.
  * @csspart list - The run rows.
  * @csspart run - One run row, keyed by `data-run-id`.
@@ -89,7 +91,7 @@ const CANCELLABLE_STATUSES: ReadonlySet<NormalizedRun['status']> = new Set(['que
  * @csspart cancel - The native cancel button, present only for active runs.
  * @csspart empty - The empty state.
  * @csspart limit - Localized notice shown when more than 100 valid runs are supplied.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> {
@@ -172,7 +174,7 @@ export class LyraBackgroundRuns extends LyraElement<LyraBackgroundRunsEventMap> 
     this.focusedRow = undefined;
     if (hadFocus) restoreComposedFocus(this, true, focusedRow?.querySelector<HTMLElement>('[part="open"]') ?? null);
     const limited = this.normalizedRuns.length > MAX_RENDERED_RUNS;
-    this.announcements.transition('limit', limited ? 'limited' : 'complete', limited ? this.limitText() : '', 'polite');
+    this.announcements.transition('limit', limited ? 'limited' : 'complete', limited ? this.limitText() : '', 'polite', true);
   }
 
   private limitText(): string {

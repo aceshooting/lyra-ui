@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-permission-rules.js';` (stable tag alias; registers the tag)
 - **Class** `LyraPermissionRules`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/permission-rules/permission-rules.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -34,7 +34,13 @@ rule has a stable `id`, visible `label`, optional `description`, visible caller-
 and `decision: 'allow' | 'ask' | 'deny'`. The native select emits
 `lr-permission-rule-change` with `{ ruleId, decision }`; the component never evaluates policy or
 changes the supplied decision. Reassign a new `.rules` array after host updates. Blank identities
-are skipped, duplicate identities retain the first valid item, and at most 100 rows are mounted.
+are skipped, duplicate identities retain the first valid item, and at most 100 rows are mounted;
+reaching that cap after mount is announced politely and the `limit` notice is a `role="note"`. A rule
+without a string `label` and `scope`, or whose `decision` is outside `allow | ask | deny`, is omitted.
+Tab visits each decision select in rule order. When an update removes, disables or makes readonly
+the focused select, focus moves to the same rule's select, then a neighbouring rule's, then the
+legend while it has visible text, then the group itself (`base`), or the rule list while `disabled`;
+these fallbacks carry `tabindex="-1"`. A locale or `.strings` change does not re-announce the limit.
 `disabled` removes the decision selects from interaction; `readonly` renders each decision as plain
 text (no select, so nothing reads as operable), and refuses every change. A blank rule `label` names its select from the
 `scope`. `label` names the visible group; host `aria-label` overrides the internal fieldset name.
@@ -44,7 +50,7 @@ text (no select, so nothing reads as operable), and refuses every change. A blan
 | Part | Purpose |
 | --- | --- |
 | `base` | Fieldset and permission-rule group. |
-| `legend` | Visible group label. |
+| `legend` | Visible group label; while nonblank, the first focus fallback when no decision select remains operable. |
 | `list` | Rendered rule rows. |
 | `rule` | One rule row. |
 | `rule-label` | Host-supplied rule label. |

@@ -88,7 +88,7 @@ export interface LyraStreamingTextCoreEventMap extends StreamingTextRuntimeEvent
  * @event lr-copy - Passthrough successful Markdown source-copy outcome.
  * @event lr-copy-error - Passthrough failed Markdown source-copy outcome.
  * @csspart streaming-tail - The current uncommitted text during progressive streaming.
- * @status experimental
+ * @status stable
  * @since 16.0.0
  */
 export class LyraStreamingTextCore extends StreamingTextRuntimeBase {

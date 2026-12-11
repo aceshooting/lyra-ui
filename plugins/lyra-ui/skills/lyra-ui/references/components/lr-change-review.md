@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-change-review.js';` (stable tag alias; registers the tag)
 - **Class** `LyraChangeReview`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/change-review/change-review.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `shiki` — see `llms/peers.md`
@@ -16,7 +16,7 @@
 
 ## `lr-change-review`
 
-Import `@aceshooting/lyra-ui/components/lr-change-review.js`. Experimental multi-file review of
+Import `@aceshooting/lyra-ui/components/lr-change-review.js`. Multi-file review of
 already-separated hunks. Bind `.files` to `ChangeReviewFile[]`: `{ id, path, previousPath?, hunks }`,
 where each hunk is `{ id, label?, before, after, decision?: 'pending' | 'keep' | 'discard' }`.
 Files and per-file hunks need nonblank, unique ids; malformed duplicates normalize first-wins.
@@ -24,7 +24,11 @@ An unlabeled hunk shows `changeReviewHunk` (`Change {index}`); while several fil
 region and keep/discard names use `changeReviewHunkInFile` (`Change {index} in {file}`) so they
 stay distinguishable across files. The accessible action name also includes the visible localized
 button wording when an override changes it.
-At most 200 files and 200 hunks total render, with a visible limit notice. Diff inputs use
+At most 200 files and 200 hunks total render, with a visible limit notice; a file whose hunks all
+fall past that cap is omitted rather than shown empty, and nothing renders once the cap is spent.
+When an update removes the focused file header, focus moves to the same file's header, then a
+neighbouring file's, then the review group. The limit notice is announced once when it first
+appears, not again when only its localized text changes. Diff inputs use
 `lr-diff-view`'s own line limit. Arrays are clone-owned snapshots: reassign after changes.
 
 `lr-change-decision-request` provides `{ fileId, hunkId, decision }`. The host acknowledges by replacing

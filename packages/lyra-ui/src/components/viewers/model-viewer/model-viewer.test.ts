@@ -371,11 +371,13 @@ describe('camera controls', () => {
   it('passes the live reduced-motion preference to the engine and refreshes it when the preference changes', async () => {
     await setReducedMotion('reduce');
     try {
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
       const viewer = await fixture<LyraModelViewer>(html`<lr-model-viewer src=${source} format="obj"></lr-model-viewer>`); await ready(viewer);
       const reduced = () => (styles.at(-1) as { reducedMotion: boolean }).reducedMotion;
       const transition = () => Number.parseFloat(getComputedStyle(toolbarButtons(viewer)[0]!).transitionDuration);
       expect(reduced()).to.equal(true); expect(transition()).to.be.lessThan(0.001);
       await setReducedMotion('no-preference'); await waitUntil(() => reduced() === false);
+      expect(matchMedia('(prefers-reduced-motion: no-preference)').matches).to.equal(true);
       expect(transition()).to.be.greaterThan(0.001);
     } finally { await setReducedMotion('no-preference'); }
   });

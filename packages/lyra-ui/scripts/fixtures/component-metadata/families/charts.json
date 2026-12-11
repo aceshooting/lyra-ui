@@ -9,6 +9,7 @@
       "lr-box-plot",
       "lr-bubble-chart",
       "lr-chart",
+      "lr-chart-3d",
       "lr-doughnut-chart",
       "lr-histogram",
       "lr-line-chart",
@@ -18,9 +19,7 @@
       "lr-radar-chart",
       "lr-scatter-chart"
     ],
-    "published-experimental": [
-      "lr-chart-3d"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],

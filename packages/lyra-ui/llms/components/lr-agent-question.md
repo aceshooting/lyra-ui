@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-agent-question.js';` (stable tag alias; registers the tag)
 - **Class** `LyraAgentQuestion`, also available unregistered from `@aceshooting/lyra-ui/components/agent-tools/agent-question/agent-question.class.js`
 - **Family** `components/agent-tools/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `22.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -16,7 +16,7 @@
 
 ## `lr-agent-question`
 
-Import `@aceshooting/lyra-ui/components/lr-agent-question.js`. Experimental structured questions
+Import `@aceshooting/lyra-ui/components/lr-agent-question.js`. Structured questions
 and MCP form-elicitation actions. Set `request-id`, `requester` (server/agent provenance), `message`,
 `.schema: FlatToolParamSchema`, and optional `.value: ToolParamFormValue`. `label` overrides the
 localized heading; `disabled` defaults false and `status` defaults `'pending'`.
@@ -62,9 +62,9 @@ the composed parameter form owns field validation. Collection values and emitted
 | `error` | Unsupported-schema explanation, or the notice that the response form could not load. |
 
 
-The nested parameter form exposes `lr-validity-change` for synchronous validation observers. A blank heading preserves the localized group name.
+The nested parameter form's `lr-validity-change` (`detail: { valid, errors }`) passes through the host for synchronous validation observers; its other field events stay contained. A blank heading preserves the localized group name.
 
-**Events:** non-cancelable `lr-question-input` (`detail: { requestId, value }`) reports draft edits. Non-cancelable `lr-question-response` (`detail: { requestId, action, content? }`) reports a response; accepted content contains validated fields, while decline/cancel omit `content`.
+**Events:** non-cancelable `lr-question-input` (`detail: { requestId, value }`) reports draft edits. Non-cancelable `lr-question-response` (`detail: { requestId, action, content? }`) reports a response; accepted content contains validated fields, while decline/cancel omit `content`. Non-cancelable `lr-validity-change` (`detail: { valid, errors }`) passes through from the nested parameter form.
 ```html
 <lr-agent-question request-id="contact" requester="Research server"
   message="How should we contact you?"></lr-agent-question>

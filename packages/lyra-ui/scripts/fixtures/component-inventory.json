@@ -3426,12 +3426,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -3649,6 +3649,12 @@
             "type": "CustomEvent<LyraEventDetailSnapshot<AgentQuestionResponse>>",
             "cancelable": "never",
             "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-validity-change",
+            "type": "LyraToolParamFormEventMap['lr-validity-change']",
+            "cancelable": "never",
+            "composed": true
           }
         ],
         "parts": [
@@ -8100,12 +8106,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "16.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -12951,12 +12957,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -12965,7 +12971,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -13137,6 +13143,11 @@
           }
         ],
         "cssProperties": [
+          {
+            "name": "--lr-decision-legend-font-size",
+            "deprecated": null,
+            "hasDefault": false
+          },
           {
             "name": "--lr-panel-frame-bg",
             "deprecated": null,
@@ -18371,12 +18382,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -23110,12 +23121,12 @@
         "shiki"
       ],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -23124,7 +23135,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -24971,12 +24982,12 @@
         "@aceshooting/lyra-3d"
       ],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "30.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -41250,12 +41261,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -41264,7 +41275,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -44688,12 +44699,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "25.5.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -46259,12 +46270,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "25.5.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -50135,12 +50146,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "4.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -52447,12 +52458,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "4.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -62294,12 +62305,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "16.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -77247,12 +77258,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "12.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -103758,12 +103769,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "30.1.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -112811,12 +112822,12 @@
         "@aceshooting/lyra-3d"
       ],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "30.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -126399,12 +126410,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -126710,12 +126721,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -126724,7 +126735,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -146235,12 +146246,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "22.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -155866,12 +155877,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "26.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -164594,12 +164605,12 @@
         "shiki"
       ],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "16.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -179329,12 +179340,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "25.5.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -180134,6 +180145,29 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-positioning-strategy",
+            "deprecated": null,
+            "hasDefault": false
           }
         ],
         "cssStates": [
@@ -182000,12 +182034,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "21.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -182411,12 +182445,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "21.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -182425,7 +182459,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -184877,12 +184911,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "21.0.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -184891,7 +184925,7 @@
         "reviewer": null,
         "reviewedAt": null,
         "accessibility": "automated",
-        "scale": "unmeasured",
+        "scale": "measured",
         "ledger": "scripts/fixtures/component-qualification.json"
       },
       "dependencies": {
@@ -192133,12 +192167,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "25.5.0",
         "deprecated": null,
-        "profile": "published-experimental",
-        "rationale": "This exact tag already appears in published Lyra versions and remains experimental under full semver protection while its public API and usage patterns mature.",
-        "graduationCriteria": "Eligible for stable status once its documented API, populated accessibility states, cross-browser behavior, and compatibility contract demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -192938,6 +192972,24 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "30%"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
           },
           {
             "name": "--lr-positioning-strategy",

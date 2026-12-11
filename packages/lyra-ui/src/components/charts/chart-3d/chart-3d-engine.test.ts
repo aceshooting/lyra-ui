@@ -182,6 +182,27 @@ describe('lr-chart-3d optional renderer', () => {
       expect(Array.from(part(el, 'engine-notice')!.querySelectorAll('p')).map((p) => p.textContent)).to.deep.equal(['Pas de graphiques 3D', 'Liste affichée']);
     });
 
+    it('keeps a fallen-back viewport out of layout even when an author part rule sets its display', async () => {
+      chart3dEngineEnvironment.available = () => false;
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('lr-chart-3d::part(engine) { display: block; }');
+      const adopted = document.adoptedStyleSheets;
+      document.adoptedStyleSheets = [...adopted, sheet];
+      try {
+        const el = await chart('');
+        const fallback = oneEvent(el, 'lr-engine-fallback');
+        el.engine = 'webgl';
+        await fallback;
+        await el.updateComplete;
+        const engine = part(el, 'engine')!;
+        expect(engine.hasAttribute('hidden')).to.equal(true);
+        expect(getComputedStyle(engine).display).to.equal('none');
+        expect(engine.getBoundingClientRect().height).to.equal(0);
+      } finally {
+        document.adoptedStyleSheets = adopted;
+      }
+    });
+
     it('reports a missing companion as unavailable and keeps the table', async () => {
       expectDevWarning('lyra-3d-points-unavailable');
       chart3dPointsLoader.override(async () => { throw new Error('missing'); });

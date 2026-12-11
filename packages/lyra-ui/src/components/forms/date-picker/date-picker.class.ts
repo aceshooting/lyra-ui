@@ -478,7 +478,7 @@ function canonicalDateRangePresets(
  * @cssstate disabled - Matches while date selection and navigation are disabled.
  * @cssstate range - Matches while `mode="range"` is active.
  * @cssstate readonly - Matches while selection is read-only.
- * @status experimental
+ * @status stable
  * @since 4.0.0
  */
 export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {

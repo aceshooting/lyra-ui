@@ -125,7 +125,7 @@ interface ResolvedStage {
  * @cssprop [--lr-funnel-comparison-color=var(--lr-color-border-strong)] - Outline of the comparison bars.
  * @cssprop [--lr-funnel-track-color=var(--lr-color-surface-raised)] - Background of the bar track.
  * @cssprop [--lr-funnel-bar-size=var(--lr-size-1-5rem)] - Thickness of a stage's track.
- * @status experimental
+ * @status stable
  * @since 12.0.0
  */
 export class LyraFunnel extends LyraElement {

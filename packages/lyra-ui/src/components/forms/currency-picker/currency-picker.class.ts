@@ -94,7 +94,7 @@ export interface LyraCurrencyPickerEventMap extends LyraCatalogPickerEventMap {}
  * @event lr-invalid - Native invalid alias. Cancelable: preventDefault() suppresses validation UI.
  * @event {FocusEvent} focus - Re-dispatched from the visible control as a bubbling, composed event.
  * @event {FocusEvent} blur - Re-dispatched from the visible control as a bubbling, composed event.
- * @status experimental
+ * @status stable
  * @since 25.5.0
  */
 export class LyraCurrencyPicker extends LyraCatalogPickerBase {

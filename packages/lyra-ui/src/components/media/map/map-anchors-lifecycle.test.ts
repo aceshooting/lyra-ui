@@ -413,4 +413,24 @@ describe('lr-map-anchor lifecycle and content identity', () => {
     await waitUntil(() => clicks === 1, 'the control still responds');
     expect(canvasPresses).to.equal(0); expect(engine.center).to.deep.equal(camera); expect(isPlaced(back)).to.equal(true);
   });
+
+  it('stays hidden and unfocusable while the map engine peer fails to load, and still closes', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    const map = document.createElement('lr-map');
+    map.engine = 'maplibre'; map.mapStyle = LYRA_MAP_EMPTY_STYLE; map.style.inlineSize = '320px'; map.style.blockSize = '240px';
+    (map as unknown as { loadLibrary: () => Promise<unknown> }).loadLibrary = async () => { throw new Error('peer unavailable'); };
+    const anchor = addAnchor(map, { closable: true, label: 'Station' });
+    wrapper.append(map);
+    await waitUntil(() => map.shadowRoot?.querySelector('[part="error"]') != null, 'the map renders its fallback');
+    await anchor.updateComplete;
+    // The map owns the localized fail-closed fallback; the anchor never paints over it.
+    expect(map.shadowRoot!.querySelector('[part="error"]')!.textContent!.trim().length).to.be.above(0);
+    expect([base(anchor).hidden, anchor.matches(':state(placed)'), isPlaced(anchor)]).to.deep.equal([true, false, false]);
+    expect(anchor.focusContent()).to.equal(false);
+    expect(anchor.querySelector('button')!.getBoundingClientRect().width).to.equal(0);
+    const closes = captureCloses(anchor);
+    expect(anchor.close()).to.equal(true);
+    expect(anchor.open).to.equal(false);
+    expect(closes.order).to.deep.equal(['request:api', 'close:api']);
+  });
 });

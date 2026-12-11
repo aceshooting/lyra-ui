@@ -2,6 +2,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
+import { resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { repairComposedFocus } from '../../../internal/focus-navigation.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -44,7 +45,8 @@ export interface LyraAppRailGroupEventMap {
  * The group names itself with a real heading landmark (`role="heading"` plus a settable
  * `aria-level`, not a hard-wired `<h3>` whose level would be wrong in half the pages that embed a
  * rail), and labels its own `role="group"` container from that same heading — so a screen-reader
- * user reaches "Workspaces, group" instead of an unnamed run of links.
+ * user reaches "Workspaces, group" instead of an unnamed run of links. A host `aria-label` names the
+ * group instead, and also names the collapse control of a group without a visible heading.
  *
  * `collapsible` opts in the standard disclosure shape: the heading's own text becomes a button
  * carrying `aria-expanded` and `aria-controls`, exactly as the accordion pattern prescribes,
@@ -128,7 +130,7 @@ export interface LyraAppRailGroupEventMap {
  *   </lr-app-rail-group>
  * </lr-app-rail>
  * ```
- * @status experimental
+ * @status stable
  * @since 16.0.0
  */
 export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
@@ -333,6 +335,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     // Fallback renders until the browser has resolved the slot, so server markup keeps it.
     const hasHeadingSlot = this.slots.hasResolved('heading');
     const named = hasHeadingSlot || (this.heading?.trim() ?? '') !== '';
+    // A host aria-label names the group in place of the heading, and an unnamed toggle with it.
+    const authoredName = resolveAccessibleName(this);
     this.slottedHeadingSemantics = slotHoldsHeading(this, 'heading');
     // A slotted heading element owns the semantics; wrapping it in a second heading would nest
     // them. Inside the collapse button it is only the button's text, so the wrapper keeps them.
@@ -345,7 +349,12 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
       ></span
     >`;
     return html`
-      <div part="base" role="group" aria-labelledby=${named ? this.headingId : nothing}>
+      <div
+        part="base"
+        role="group"
+        aria-label=${authoredName ?? nothing}
+        aria-labelledby=${!authoredName && named ? this.headingId : nothing}
+      >
         <div part="header">
           <div
             part="heading"
@@ -361,7 +370,7 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
                   aria-controls=${this.contentId}
                   aria-label=${named
                     ? nothing
-                    : this.localize('appRailGroupToggle')}
+                    : authoredName ?? this.localize('appRailGroupToggle')}
                   @click=${this.onToggleClick}
                 >
                   <span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span>${headingContent}

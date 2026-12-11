@@ -3,6 +3,7 @@ import '../../lr-drop-zone.js';
 import '../../lr-file-input.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { contrastRatio, toRgba } from '../../../../test/color-contrast.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import type { LyraFileInput } from '../../lr-file-input.js';
 import type { LyraDropZone, LyraDropZoneFilesDetail, LyraDropZoneFilesEvent } from '../../lr-drop-zone.js';
 
@@ -1090,4 +1091,44 @@ it('keeps a long rejected file name inside a 320px RTL allocation with its list 
   const itemRect = item.getBoundingClientRect();
   expect(listRect.right - itemRect.right).to.be.greaterThan(1);
   expect(Math.abs(itemRect.left - listRect.left)).to.be.lessThan(1);
+});
+
+it('keeps the overlay up while the drag crosses into nested content, ending only on the last leave', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone><div class="outer"><p class="inner">region</p></div></lr-drop-zone>`);
+  const outer = el.querySelector<HTMLElement>('.outer')!;
+  const inner = el.querySelector<HTMLElement>('.inner')!;
+  dragEnterWith(outer, [makeFile('a.txt')]);
+  // Entering a child fires its dragenter before the parent's dragleave.
+  dragEnterWith(inner, [makeFile('a.txt')]);
+  outer.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect([el.dragging, el.matches(':state(dragging)')]).to.deep.equal([true, true]);
+  inner.dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  expect([el.dragging, el.matches(':state(dragging)')]).to.deep.equal([false, false]);
+});
+
+it('fades the overlay verdict only without a reduced-motion preference', async () => {
+  const el = await fixture<LyraDropZone>(html`<lr-drop-zone accept="image/*"><div>region</div></lr-drop-zone>`);
+  const overlay = el.shadowRoot!.querySelector<HTMLElement>('[part="overlay"]')!;
+  const longest = (value: string): number =>
+    Math.max(...value.split(',').map((entry) => Number.parseFloat(entry) || 0));
+  try {
+    await setReducedMotion('no-preference');
+    expect(matchMedia('(prefers-reduced-motion: no-preference)').matches).to.equal(true);
+    dragEnterWith(base(el), [makeFile('photo.png', 'image/png')]);
+    await el.updateComplete;
+    expect(longest(getComputedStyle(overlay).transitionDuration)).to.be.above(0.01);
+
+    await setReducedMotion('reduce');
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+    expect(longest(getComputedStyle(overlay).transitionDuration)).to.be.below(0.01);
+    // The verdict still lands at once with motion reduced.
+    dragEnterWith(base(el), [makeFile('doc.pdf', 'application/pdf')]);
+    await el.updateComplete;
+    expect(overlay.dataset['dragState']).to.equal('reject');
+    expect(overlay.hidden).to.equal(false);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
 });

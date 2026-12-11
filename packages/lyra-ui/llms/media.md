@@ -3527,7 +3527,7 @@ set the panel text color, stacking order, overflow and the close button's size a
 
 The popup is sized by the shared positioner through `--lr-positioner-available-block-size` and `--lr-positioner-available-inline-size`. It is the recommended container for a rich card with a fixed header and scrolling details: the close button owns its own column at the block-start, inline-end corner, so a slotted header never runs under it, and `body` scrolls. `--lr-map-anchor-close-reservation` (default `0px`) adds inline-end padding to `body` for a close button moved over the content through `::part(close-button)`. Its built-in close button is themed with `--lr-map-popup-close-button-hover-bg`, `--lr-map-popup-close-button-hover-color`, `--lr-map-popup-close-button-active-bg` and `--lr-map-popup-close-button-active-color`.
 
-Experimental. An independent panel of rich, interactive content anchored to a coordinate of its
+An independent panel of rich, interactive content anchored to a coordinate of its
 `lr-map`. Whoever owns it opens, moves and closes it without touching the map's other anchors or
 its `anchor` slot, so several feature-detail panels, owned by separate modules, can be open at once.
 The content stays your own light-DOM nodes, never cloned, serialized or moved, so their listeners,
@@ -3695,7 +3695,8 @@ make that entire region a file-drop target: it owns the drag-session state, rend
 drag-over overlay, applies `accept`/size/count limits, and emits the same `lr-files` event shape
 `lr-file-input` does. It never renders a native file picker, a selected-file list, or any focusable
 control of its own; wrap `lr-file-input` itself (or any other focusable content) inside it when the
-region also needs a click-to-browse affordance. It can also sit beside a region that already exists
+region also needs a click-to-browse affordance. Dragging has no keyboard equivalent, so a page that
+accepts files only through a drop zone must also offer such a keyboard-operable picker. It can also sit beside a region that already exists
 in the page instead of wrapping it (`for`/`target`, below). The drag-session mechanics are the exact ones
 `lr-file-input` uses, shared through `internal/drop-session-controller.ts` rather than
 reimplemented.

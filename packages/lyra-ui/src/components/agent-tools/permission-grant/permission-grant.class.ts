@@ -63,7 +63,7 @@ const DECISION_LABEL_KEY: Record<PermissionGrantDecision, string> = {
  * @csspart decision - One decision `<lr-button>`, themed through the shared `--lr-button-*` tokens.
  * @csspart decision-base - The decision button's internal control (forwarded from `<lr-button>`).
  * @csspart decision-label - The decision button's label wrapper (forwarded from `<lr-button>`).
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraPermissionGrant extends LyraElement<LyraPermissionGrantEventMap> {

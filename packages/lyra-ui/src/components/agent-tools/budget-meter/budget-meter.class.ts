@@ -27,7 +27,8 @@ export type BudgetMeterValueFormatter = (value: number, context: BudgetMeterForm
 
 /**
  * `<lr-budget-meter>` — a presentation-only view of a host-supplied quantity and limit. Its visual
- * fill clamps at the limit while the localized value text retains the actual quantities. It does
+ * fill clamps at the limit while the localized value and percentage text retain the actual
+ * quantities (`125%` over budget). It does
  * not price usage, enforce limits, or take action when the budget is exceeded.
  *
  * @customElement lr-budget-meter
@@ -42,11 +43,11 @@ export type BudgetMeterValueFormatter = (value: number, context: BudgetMeterForm
  * @csspart meter - The budget meter, present only for a positive finite limit.
  * @csspart track - The meter track.
  * @csspart fill - The clamped visual fill.
- * @csspart percent - The localized percentage text.
+ * @csspart percent - The localized percentage of the limit used, unclamped above 100%.
  * @csspart value - The actual localized used and limit quantities.
  * @csspart unavailable - The unavailable state for a zero or invalid limit.
  * @csspart exceeded - The localized over-budget state.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraBudgetMeter extends LyraElement {
@@ -77,7 +78,8 @@ export class LyraBudgetMeter extends LyraElement {
   @property() unit?: string;
   /** Level of the visible title: `'1'`-`'6'`, or `'none'` for no heading semantics. */
   @property({ attribute: 'heading-level' }) headingLevel: LyraHeadingLevel = '2';
-  /** Accessible group name and visible label. */
+  /** Visible heading and the meter's accessible name; omission uses the localized default. A host
+   *  `aria-label` names the group and the meter instead. */
   @property() label?: string;
 
   /**
@@ -180,16 +182,21 @@ export class LyraBudgetMeter extends LyraElement {
     const hostLabel = resolveAccessibleName(this);
     const available = limit > 0;
     const ratio = available ? finiteRatio(used, 0, limit) : 0;
+    // The fill clamps at the limit; the percentage text, like the value text, keeps actual usage.
+    // Both operands are finite and the limit positive, so an overflowing ratio is +Infinity, which
+    // Intl formats as an infinite percentage rather than a misleading 100%.
+    const usage = available ? used / limit : 0;
     const percentage = available ? getNumberFormat(this.effectiveLocale, {
       style: 'percent',
-      ...(ratio > 0 && ratio < 0.01
+      ...(usage > 0 && usage < 0.01
         ? { maximumSignificantDigits: 3 }
         : {
-            maximumFractionDigits: ratio > 0.99 && ratio < 1
-              ? Math.min(16, Math.max(1, significantFractionDigits((1 - ratio) * 100, 2)))
+            // Just under or just over the limit keeps enough precision not to read as exactly 100%.
+            maximumFractionDigits: usage > 0.99 && usage < 1.01 && usage !== 1
+              ? Math.min(16, Math.max(1, significantFractionDigits(Math.abs(1 - usage) * 100, 2)))
               : 0,
           }),
-    }).format(ratio) : '';
+    }).format(usage) : '';
     const ariaValueNow = Math.min(used, limit);
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`

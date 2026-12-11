@@ -1391,6 +1391,16 @@ contained at the form boundary; consumers receive the form-level `lr-input`/`lr-
 parameter form fails a native validity check; preventing it also prevents the native `invalid`
 event's default validation UI.
 
+`lr-tool-param-form` publishes native `input` and typed `lr-input` after live field edits, followed
+by native `change` and typed `lr-change` when an edit commits. Discrete choices publish both pairs.
+The typed events contain the complete effective `{ value }` snapshot, including schema defaults;
+child value events remain contained. Programmatic value changes and form reset remain silent.
+
+The dataset search field and other small internal editors intentionally use native controls to
+keep granular imports lean. They share native field surface, focus, sizing, editing, and accessible
+relationship helpers while retaining their existing parts and geometry tokens. Composing a full
+form control is appropriate when its public validation, selection, or form behavior is needed.
+
 **Slots:** none.
 
 **The required marker.** A field whose key is listed in `schema.required` marks its `[part="label"]`
@@ -5191,7 +5201,8 @@ before server rendering.
 **Keyboard:** Tab reaches the header; Enter or Space toggles it. When expanded, Tab continues into
 the arguments viewer, then to the `result` section — which is a keyboard stop (`tabindex="0"`)
 only while a wide custom renderer overflows it, so it can be scrolled — then into the result's own
-controls. Collapsing while focus is inside the details returns focus to the header.
+controls. If a focused `result` stops overflowing, focus returns to the header. Collapsing while
+focus is inside the details returns focus to the header.
 
 **CSS parts:** `base` (the card), `header` (the disclosure `<button>`), `toggle` (the chevron,
 first in the header), `icon` (status glyph wrapper), `label`, `status-text` (only while `label` is
@@ -5232,7 +5243,7 @@ The running glyph spins at `--lr-duration-ambient` and the pending glyph pulses 
 
 ## `lr-change-review`
 
-Import `@aceshooting/lyra-ui/components/lr-change-review.js`. Experimental multi-file review of
+Import `@aceshooting/lyra-ui/components/lr-change-review.js`. Multi-file review of
 already-separated hunks. Bind `.files` to `ChangeReviewFile[]`: `{ id, path, previousPath?, hunks }`,
 where each hunk is `{ id, label?, before, after, decision?: 'pending' | 'keep' | 'discard' }`.
 Files and per-file hunks need nonblank, unique ids; malformed duplicates normalize first-wins.
@@ -5240,7 +5251,11 @@ An unlabeled hunk shows `changeReviewHunk` (`Change {index}`); while several fil
 region and keep/discard names use `changeReviewHunkInFile` (`Change {index} in {file}`) so they
 stay distinguishable across files. The accessible action name also includes the visible localized
 button wording when an override changes it.
-At most 200 files and 200 hunks total render, with a visible limit notice. Diff inputs use
+At most 200 files and 200 hunks total render, with a visible limit notice; a file whose hunks all
+fall past that cap is omitted rather than shown empty, and nothing renders once the cap is spent.
+When an update removes the focused file header, focus moves to the same file's header, then a
+neighbouring file's, then the review group. The limit notice is announced once when it first
+appears, not again when only its localized text changes. Diff inputs use
 `lr-diff-view`'s own line limit. Arrays are clone-owned snapshots: reassign after changes.
 
 `lr-change-decision-request` provides `{ fileId, hunkId, decision }`. The host acknowledges by replacing
@@ -5288,7 +5303,7 @@ review.addEventListener('lr-change-decision-request', ({ detail }) => {
 
 ## `lr-agent-question`
 
-Import `@aceshooting/lyra-ui/components/lr-agent-question.js`. Experimental structured questions
+Import `@aceshooting/lyra-ui/components/lr-agent-question.js`. Structured questions
 and MCP form-elicitation actions. Set `request-id`, `requester` (server/agent provenance), `message`,
 `.schema: FlatToolParamSchema`, and optional `.value: ToolParamFormValue`. `label` overrides the
 localized heading; `disabled` defaults false and `status` defaults `'pending'`.
@@ -5334,9 +5349,9 @@ the composed parameter form owns field validation. Collection values and emitted
 | `error` | Unsupported-schema explanation, or the notice that the response form could not load. |
 
 
-The nested parameter form exposes `lr-validity-change` for synchronous validation observers. A blank heading preserves the localized group name.
+The nested parameter form's `lr-validity-change` (`detail: { valid, errors }`) passes through the host for synchronous validation observers; its other field events stay contained. A blank heading preserves the localized group name.
 
-**Events:** non-cancelable `lr-question-input` (`detail: { requestId, value }`) reports draft edits. Non-cancelable `lr-question-response` (`detail: { requestId, action, content? }`) reports a response; accepted content contains validated fields, while decline/cancel omit `content`.
+**Events:** non-cancelable `lr-question-input` (`detail: { requestId, value }`) reports draft edits. Non-cancelable `lr-question-response` (`detail: { requestId, action, content? }`) reports a response; accepted content contains validated fields, while decline/cancel omit `content`. Non-cancelable `lr-validity-change` (`detail: { valid, errors }`) passes through from the nested parameter form.
 ```html
 <lr-agent-question request-id="contact" requester="Research server"
   message="How should we contact you?"></lr-agent-question>
@@ -5372,7 +5387,13 @@ rule has a stable `id`, visible `label`, optional `description`, visible caller-
 and `decision: 'allow' | 'ask' | 'deny'`. The native select emits
 `lr-permission-rule-change` with `{ ruleId, decision }`; the component never evaluates policy or
 changes the supplied decision. Reassign a new `.rules` array after host updates. Blank identities
-are skipped, duplicate identities retain the first valid item, and at most 100 rows are mounted.
+are skipped, duplicate identities retain the first valid item, and at most 100 rows are mounted;
+reaching that cap after mount is announced politely and the `limit` notice is a `role="note"`. A rule
+without a string `label` and `scope`, or whose `decision` is outside `allow | ask | deny`, is omitted.
+Tab visits each decision select in rule order. When an update removes, disables or makes readonly
+the focused select, focus moves to the same rule's select, then a neighbouring rule's, then the
+legend while it has visible text, then the group itself (`base`), or the rule list while `disabled`;
+these fallbacks carry `tabindex="-1"`. A locale or `.strings` change does not re-announce the limit.
 `disabled` removes the decision selects from interaction; `readonly` renders each decision as plain
 text (no select, so nothing reads as operable), and refuses every change. A blank rule `label` names its select from the
 `scope`. `label` names the visible group; host `aria-label` overrides the internal fieldset name.
@@ -5382,7 +5403,7 @@ text (no select, so nothing reads as operable), and refuses every change. A blan
 | Part | Purpose |
 | --- | --- |
 | `base` | Fieldset and permission-rule group. |
-| `legend` | Visible group label. |
+| `legend` | Visible group label; while nonblank, the first focus fallback when no decision select remains operable. |
 | `list` | Rendered rule rows. |
 | `rule` | One rule row. |
 | `rule-label` | Host-supplied rule label. |
@@ -5492,6 +5513,10 @@ keyed by id. `disabled` gates every action. Host `aria-label` names the internal
 connector's status changes are announced, and focus on its vanished action waits on `status` until
 the next action appears. A host-driven loss on any other existing connector (`connected` to
 `disconnected`, or into `error`) is announced politely with its name (`connectorManagerStatusChanged`).
+A blank `name` falls back to the connector `id`, shown isolated left-to-right in `name` and used in
+action names and announcements. The 100-row limit is announced once when it first applies, not again
+when only its localized text changes. Tab visits each
+row's action in order; a `connecting` or unknown row has none.
 
 **Properties:** `label?: string` (attribute `label`) — visible fieldset legend; when omitted or
 `null`, the component uses the localized `connectorManagerLabel`, while an explicit empty string
@@ -5552,9 +5577,12 @@ request cancellation. The component does not poll, schedule timers, start runs, 
 Assign a new `.runs` array after host updates; collection snapshots keep the first nonblank identity
 and mount no more than 100 rows. `disabled` gates every action. Host `aria-label` names the group.
 
+Set `--lr-decision-legend-font-size` to size the panel legend, as on the sibling panels.
+
 Tab enters the current row's actions. Up, Down, Home and End move between rows and keep the
 same action when available. A narrow layout stacks status and actions below the run label.
-A polite announcement accompanies the first transition past the 100-row display limit.
+A polite announcement accompanies the first transition past the 100-row display limit; a later
+locale or `.strings` change does not repeat it.
 
 **Statuses and events:** the shared active `AgentStatusKind` states `collecting`, `waiting-input`
 and `waiting-approval` render with the agent-run labels and, like `queued` and `running`, offer
@@ -5602,7 +5630,8 @@ element.addEventListener('lr-run-cancel', (event) => {
 ## `lr-budget-meter`
 
 `lr-budget-meter` presents host-supplied `used`, `limit`, and optional `unit` values. The visible
-text preserves the actual quantities while the fill clamps at the limit. A zero or invalid limit
+value and percentage text preserve the actual quantities (`125% used` over budget; an overflowing
+ratio reads as an infinite percentage) while the fill clamps at the limit. A zero or invalid limit
 shows an unavailable state; usage above the limit shows an exceeded state. `--lr-budget-meter-value-color` (default `var(--lr-color-text-quiet)`) colours the used-of-limit readout. The component does not
 price usage or enforce a budget. Assign `used`, `limit`, `unit`, and `label` as properties when
 values are not plain attribute strings. A host `aria-label` names the group and its meter. Hiding the heading with `label=""` preserves
@@ -5656,7 +5685,7 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 | `meter` | Budget meter (`role="meter"`), present only for a positive finite limit. |
 | `track` | Meter track. |
 | `fill` | Fill clamped at the limit. |
-| `percent` | Localized percentage text. |
+| `percent` | Localized percentage of the limit used, unclamped above 100%. |
 | `value` | Actual localized used and limit quantities. |
 | `unavailable` | State for a zero or invalid limit. |
 | `exceeded` | Localized over-budget state. |
@@ -5664,16 +5693,6 @@ meter.valueFormatter = (value, { locale }) => formatBytes(value, locale) ?? '';
 ```html
 <lr-budget-meter used="72000" limit="100000" unit="tokens"></lr-budget-meter>
 ```
-
-`lr-tool-param-form` publishes native `input` and typed `lr-input` after live field edits, followed
-by native `change` and typed `lr-change` when an edit commits. Discrete choices publish both pairs.
-The typed events contain the complete effective `{ value }` snapshot, including schema defaults;
-child value events remain contained. Programmatic value changes and form reset remain silent.
-
-The dataset search field and other small internal editors intentionally use native controls to
-keep granular imports lean. They share native field surface, focus, sizing, editing, and accessible
-relationship helpers while retaining their existing parts and geometry tokens. Composing a full
-form control is appropriate when its public validation, selection, or form behavior is needed.
 
 ## `lr-gen-view`
 

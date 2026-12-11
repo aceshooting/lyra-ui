@@ -554,7 +554,8 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraAgentQuestionEventMap;
     eventNames:       | 'lr-question-input'
-      | 'lr-question-response';
+      | 'lr-question-response'
+      | 'lr-validity-change';
     cssNames: never;
     attributeAliases: {
       'heading-level'?: LyraAgentQuestion['headingLevel'];
@@ -1440,7 +1441,8 @@ export interface LyraComponentTypeMap {
     events: LyraBackgroundRunsEventMap;
     eventNames:       | 'lr-run-activate'
       | 'lr-run-cancel';
-    cssNames:       | '--lr-panel-frame-bg'
+    cssNames:       | '--lr-decision-legend-font-size'
+      | '--lr-panel-frame-bg'
       | '--lr-panel-frame-border-color'
       | '--lr-panel-frame-padding'
       | '--lr-panel-frame-radius';
@@ -16539,7 +16541,11 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-label-font-size'
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
-      | '--lr-form-control-label-inline-size';
+      | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraTimeZonePicker['accessibleLabel'];
       'custom-error'?: LyraTimeZonePicker['customError'];
@@ -17677,6 +17683,9 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-label-font-weight'
       | '--lr-form-control-label-gap'
       | '--lr-form-control-label-inline-size'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
       | '--lr-positioning-strategy';
     attributeAliases: {
       'aria-label'?: LyraUnitPicker['accessibleLabel'];

@@ -189,16 +189,31 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
     return selectionCatalogTruncation(this.entries) ? this.localize('catalogPickerInputLimit') : '';
   }
   private rowPresentationEpoch = 0;
+  /** Set while an inherited form-state change requests an argument-less update, which is not the
+   *  consumer's catalog refresh and must keep the resolved rows. */
+  private formStateUpdate = false;
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     const name = args[0];
-    if (name === undefined && this.hasUpdated) {
+    const refresh = name === undefined && !this.formStateUpdate;
+    if (refresh && this.hasUpdated) {
       this.resolvedRows.delete(this.entries);
       this.resolvedSingleRows.delete(this.entries);
     }
-    if (name === undefined || !LyraCatalogPickerBase.nonPresentationProps.has(String(name))) {
+    if (refresh || (name !== undefined && !LyraCatalogPickerBase.nonPresentationProps.has(String(name)))) {
       this.rowPresentationEpoch = (this.rowPresentationEpoch ?? 0) + 1;
     }
     super.requestUpdate(...args);
+  }
+  private withFormStateUpdate(change: () => void): void {
+    const previous = this.formStateUpdate;
+    this.formStateUpdate = true;
+    try { change(); } finally { this.formStateUpdate = previous; }
+  }
+  override formDisabledCallback(disabled: boolean): void {
+    this.withFormStateUpdate(() => super.formDisabledCallback(disabled));
+  }
+  protected override interactionChanged(): void {
+    this.withFormStateUpdate(() => super.interactionChanged());
   }
   private requestInternalUpdate(reason: string): void {
     // Pass a sentinel oldValue distinct from `undefined` so Lit schedules an update while keeping
@@ -559,6 +574,9 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       'listbox:select-listbox,option:select-option,option-overflow:select-option-overflow,option-sub:select-option-sub,group-label:select-group-label,clear-button:select-clear-button,flag,hint,error',
     ].join(',');
     const effectiveStrategy = this.positioningStrategy ?? this.inheritedStrategy;
+    // The select keeps its end adornments out of the accessibility tree, so the compact trigger
+    // names the unavailable note as a description; the filter input already exposes it.
+    const unavailable = Boolean(current?.disabled);
     return html`<${controlTag}
       exportparts=${exportParts}
       .positioningStrategy=${effectiveStrategy ?? noChange}
@@ -568,6 +586,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       .hint=${this.slots.has('hint') ? '' : this.hint} .errorText=${this.slots.has('error') ? '' : this.errorText}
       .placeholder=${this.placeholder ?? this.localize('select')}
       aria-label=${hostAriaLabel(this) ?? (hasLabel ? nothing : this.pickerLabel)}
+      aria-describedby=${unavailable && !this.usingCombobox ? 'unavailable' : nothing}
       .required=${this.required} .disabled=${this.effectiveDisabled} .size=${this.size}
       .clearable=${this.clearable} .topLayer=${this.topLayer}
       .maxRender=${Math.min((this.optionsMounted ? optionRows.length : this.entries.length) || 1, MAX_RENDERED_OPTION_ROWS)}
@@ -589,7 +608,7 @@ export abstract class LyraCatalogPickerBase extends FormAssociated(CatalogPicker
       ${this.slots.has('start') ? html`<slot name="start" slot="start"></slot>` : nothing}
       ${this.slots.has('end') ? html`<slot name="end" slot="end"></slot>` : nothing}
       ${current ? this.renderStart(current) : nothing}
-      ${current?.disabled ? html`<span slot="end">${this.localize('notInCatalog')}</span>` : nothing}
+      ${unavailable ? html`<span id="unavailable" slot="end">${this.localize('notInCatalog')}</span>` : nothing}
       ${this.slots.has('label') ? html`<slot name="label" slot="label"></slot>` : nothing}
       ${this.slots.has('hint') ? html`<slot name="hint" slot="hint"></slot>` : nothing}
       ${this.slots.has('error') ? html`<slot name="error" slot="error"></slot>` : nothing}

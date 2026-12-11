@@ -1,12 +1,16 @@
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { ltrIsolate } from '../../../internal/bidi.js';
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { liveBooleanProperty } from '../../../internal/native-boolean-property.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { styles } from './permission-rules.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
 import type { LyraFrame } from '../../../internal/variants.js';
@@ -51,20 +55,28 @@ const DECISION_LABEL_KEY: Record<PermissionRuleDecision, string> = {
  * keyboard-operable decision select for each rule. It emits `lr-permission-rule-change` requests
  * and never evaluates policy or applies the selected decision. Reassign a new `rules` array after
  * host changes; assigned collections are detached snapshots. Blank identities and duplicate ids
- * are omitted with the first valid occurrence winning, and at most 100 rows are rendered.
+ * are omitted with the first valid occurrence winning, and at most 100 rows are rendered; a rule
+ * without a string `label` and `scope`, or whose `decision` is outside `allow | ask | deny`, is
+ * omitted too. Reaching the render cap after mount is announced politely. When an update removes,
+ * disables or makes readonly the focused decision select, focus moves to the same rule's select,
+ * then a neighbouring rule's, then the visible legend, then the group itself (or, while disabled,
+ * the rule list).
  *
  * @customElement lr-permission-rules
- * @event lr-permission-rule-change-request - Cancelable before notifying the host of a proposed decision.
+ * @event lr-permission-rule-change-request - A decision change is about to be reported.
+ *   `detail: { ruleId, decision }`. Cancelable: `preventDefault()` restores the select to the
+ *   controlled decision and suppresses `lr-permission-rule-change`.
  * @event lr-permission-rule-change - A decision change was requested. `detail: { ruleId, decision }`.
  *   The collection remains controlled by the host; programmatic assignment is silent.
- * @csspart base - The fieldset and overall group.
+ * @csspart base - The fieldset and overall group (`tabindex="-1"`, a focus fallback).
  * @cssprop [--lr-panel-frame-bg=var(--lr-color-surface)] - Fill of `[part='base']`. Shared by every
  *   fieldset panel of this family, so one declaration retunes them together.
  * @cssprop [--lr-panel-frame-border-color=var(--lr-color-border)] - Border colour of `[part='base']`.
  * @cssprop [--lr-panel-frame-radius=var(--lr-radius-xs)] - Corner radius of `[part='base']`.
  * @cssprop [--lr-panel-frame-padding=var(--lr-space-s)] - Padding of `[part='base']`.
  * @cssprop --lr-decision-legend-font-size - Font size of the decision panel legend.
- * @csspart legend - The visible group label.
+ * @csspart legend - The visible group label; while nonblank, the first focus fallback
+ *   (`tabindex="-1"`) when no decision select remains operable.
  * @csspart list - The rendered rule rows.
  * @csspart rule - One rule row.
  * @csspart rule-label - The host-supplied rule label.
@@ -74,7 +86,7 @@ const DECISION_LABEL_KEY: Record<PermissionRuleDecision, string> = {
  * @csspart decision - The native decision select, or the decision as plain text while `readonly`.
  * @csspart empty - The empty state.
  * @csspart limit - Localized notice shown when more than 100 valid rules are supplied.
- * @status experimental
+ * @status stable
  * @since 22.0.0
  */
 export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap> {
@@ -118,6 +130,61 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
   }
 
   private decisionDispatching = false;
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  /** The decision select focused before an update, with its rule id and row position. */
+  private focusedDecision?: { control: HTMLElement; ruleId: string; index: number };
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.focusedDecision = undefined;
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    const active = shadowFocusTarget(this);
+    const row = isHtmlElement(active) && active.matches('select[part="decision"]')
+      ? active.closest<HTMLElement>('[part="rule"]')
+      : null;
+    this.focusedDecision = row && isHtmlElement(active)
+      ? {
+          control: active,
+          ruleId: row.dataset['ruleId'] ?? '',
+          index: [...this.renderRoot.querySelectorAll('[part="rule"]')].indexOf(row),
+        }
+      : undefined;
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    const focused = this.focusedDecision;
+    this.focusedDecision = undefined;
+    if (focused) {
+      const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="rule"]')];
+      const select = (row: HTMLElement | undefined): HTMLElement | null | undefined =>
+        row?.querySelector<HTMLElement>('select[part="decision"]');
+      repairUnavailableControlFocus(focused.control, [
+        select(rows.find((row) => row.dataset['ruleId'] === focused.ruleId)),
+        select(rows[focused.index]),
+        select(rows[focused.index - 1]),
+        this.renderRoot.querySelector<HTMLElement>('[part="legend"][tabindex]'),
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+        this.renderRoot.querySelector<HTMLElement>('[part="list"], [part="empty"]'),
+      ]);
+    }
+    const limited = this.normalizedRules.length > MAX_RENDERED_RULES;
+    this.announcements.transition('limit', limited ? 'limited' : 'complete', limited ? this.limitText() : '', 'polite', true);
+  }
+
+  private limitText(): string {
+    return this.localize('permissionRulesLimit', undefined, {
+      count: this.formatLocaleNumber(MAX_RENDERED_RULES),
+    });
+  }
 
   private onDecisionChange(rule: PermissionRule, event: Event): void {
     const select = event.currentTarget as HTMLSelectElement;
@@ -133,6 +200,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
       const request = this.emit('lr-permission-rule-change-request', detail, { cancelable: true });
       if (
         !request.defaultPrevented
+        && this.isConnected
         && !this.disabled
         && !this.readonly
         && this.normalizedRules.find((candidate) => candidate.id === rule.id) === rule
@@ -149,7 +217,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
 
   private renderRule(rule: PermissionRule): TemplateResult {
     return html`
-      <div part="rule">
+      <div part="rule" data-rule-id=${rule.id}>
         <div part="rule-copy">
           <span part="rule-label">${rule.label}</span>
           ${rule.description ? html`<span part="description">${rule.description}</span>` : nothing}
@@ -178,15 +246,13 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     const truncated = rules.length > MAX_RENDERED_RULES;
     const visibleRules = truncated ? rules.slice(0, MAX_RENDERED_RULES) : rules;
     return html`
-      <fieldset part="base" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
-        <legend part="legend">${visibleLabel}</legend>
+      <fieldset part="base" tabindex="-1" aria-label=${groupName ?? nothing} ?disabled=${this.disabled}>
+        <legend part="legend" tabindex=${normalizeLabel(visibleLabel) === undefined ? nothing : '-1'}>${visibleLabel}</legend>
         ${rules.length === 0
-          ? html`<p part="empty">${this.localize('permissionRulesEmpty')}</p>`
-          : html`<div part="list">${repeat(visibleRules, (rule) => rule.id, (rule) => this.renderRule(rule))}</div>`}
+          ? html`<p part="empty" tabindex="-1">${this.localize('permissionRulesEmpty')}</p>`
+          : html`<div part="list" tabindex="-1">${repeat(visibleRules, (rule) => rule.id, (rule) => this.renderRule(rule))}</div>`}
         ${truncated
-          ? html`<p part="limit">${this.localize('permissionRulesLimit', undefined, {
-              count: this.formatLocaleNumber(MAX_RENDERED_RULES),
-            })}</p>`
+          ? html`<p part="limit" role="note">${this.limitText()}</p>`
           : nothing}
       </fieldset>
     `;

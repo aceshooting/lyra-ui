@@ -604,7 +604,7 @@ const DATE_PICKER_EXPORT_PARTS = [
  * `reportValidity()`, or a submission attempt.
  * @cssstate user-invalid - `invalid` after that same interaction. Style validation errors with this
  * rather than `invalid`, so a pristine required field is not painted red before the user acts.
- * @status experimental
+ * @status stable
  * @since 4.0.0
  */
 export class LyraDateInput extends FormAssociated(LyraDateInputBase) {

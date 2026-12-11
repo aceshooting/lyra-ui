@@ -298,3 +298,36 @@ it('treats a schema with unknown top-level keys or no properties object as unsup
     expect(action(el, 'decline').disabled).to.equal(false);
   }
 });
+
+describe('lr-agent-question narrow right-to-left allocation', () => {
+  it('keeps long caller text, the form and the actions inside a 320px RTL allocation', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl" style="inline-size: 320px">
+      <lr-agent-question request-id="q" .label=${'Deployment target confirmation '.repeat(4)}
+        .requester=${'research-server-'.repeat(12)} .message=${'An unbroken question '.concat('x'.repeat(240))}
+        .schema=${schema}></lr-agent-question>
+    </div>`);
+    const el = wrapper.querySelector<LyraAgentQuestion>('lr-agent-question')!;
+    await el.updateComplete;
+    await form(el).updateComplete;
+    const host = el.getBoundingClientRect();
+    expect(host.width).to.be.at.most(320);
+    expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
+    for (const name of ['base', 'heading', 'requester', 'message', 'actions']) {
+      const node = el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`)!;
+      const rect = node.getBoundingClientRect();
+      expect(node.scrollWidth, name).to.be.at.most(node.clientWidth + 1);
+      expect(rect.left, name).to.be.at.least(host.left - 1);
+      expect(rect.right, name).to.be.at.most(host.right + 1);
+    }
+    const formRect = form(el).getBoundingClientRect();
+    expect(formRect.left).to.be.at.least(host.left - 1);
+    expect(formRect.right).to.be.at.most(host.right + 1);
+    // The actions follow the inline direction: the first response sits at the inline start.
+    const accept = action(el, 'accept').getBoundingClientRect();
+    const decline = action(el, 'decline').getBoundingClientRect();
+    expect(getComputedStyle(el.shadowRoot!.querySelector('[part="actions"]')!).direction).to.equal('rtl');
+    expect(decline.right <= accept.left + 1 || decline.top >= accept.bottom - 1).to.equal(true);
+    expect(host.right - accept.right).to.be.below(2);
+    await expect(el).to.be.accessible();
+  });
+});

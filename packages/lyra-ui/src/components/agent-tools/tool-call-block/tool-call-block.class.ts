@@ -103,7 +103,8 @@ function argsPresent(args: unknown): boolean {
  * whole branch) with the same bounded, fail-closed rules as `<lr-tool-timeline>`.
  *
  * The result section becomes a keyboard stop (`tabindex="0"`) only while its content overflows,
- * so a wide custom renderer stays reachable by keyboard.
+ * so a wide custom renderer stays reachable by keyboard. If it stops overflowing while focused,
+ * focus returns to the header.
  *
  * `<lr-message-parts tool-display="block">` renders each paired tool-call/tool-result through one
  * of these blocks.
@@ -146,7 +147,7 @@ function argsPresent(args: unknown): boolean {
  * @cssprop [--lr-tool-call-block-error-color=var(--lr-color-danger)] - Error section text colour.
  * @cssprop [--lr-tool-call-block-header-hover-bg=var(--lr-color-brand-quiet)] - Hover background of `[part="header"]`.
  * @cssprop --lr-tool-call-block-header-active-bg - Pressed background of the header. Defaults to the hover background mixed by the press step.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
@@ -325,8 +326,14 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
   private syncResultScrollStop(): void {
     const result = this.renderRoot?.querySelector<HTMLElement>('[part="result"]');
     if (!result) return;
-    if (result.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)) result.setAttribute('tabindex', '0');
-    else result.removeAttribute('tabindex');
+    if (result.hasAttribute(SCROLL_OVERFLOW_ATTRIBUTE)) {
+      result.setAttribute('tabindex', '0');
+    } else if (result.hasAttribute('tabindex')) {
+      // A result that stops overflowing while focused can no longer hold focus; keep it in the block.
+      const focused = shadowFocusTarget(this) === result;
+      result.removeAttribute('tabindex');
+      if (focused) this.headerButton?.focus();
+    }
   }
 
   private readonly onHeaderClick = (): void => {

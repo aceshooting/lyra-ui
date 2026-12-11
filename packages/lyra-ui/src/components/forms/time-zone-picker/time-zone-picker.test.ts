@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraTimeZonePicker } from './time-zone-picker.class.js';
 import type { LyraCombobox } from '../combobox/combobox.class.js';
 import { getTimeZoneCodes } from '../../../time-zones.js';
@@ -19,6 +21,8 @@ describe('<lr-time-zone-picker>', () => {
     for (const searchable of [false, true]) {
       el.searchable = searchable;
       const tag = searchable ? 'lr-combobox' : 'lr-select';
+      // updateComplete also waits for the lazily loaded filter control.
+      await el.updateComplete;
       await waitUntil(() => !!el.shadowRoot!.querySelector(tag)?.shadowRoot);
       const root = el.shadowRoot!.querySelector(tag)!.shadowRoot!;
       for (const name of ['start', 'end']) {
@@ -160,4 +164,59 @@ it('isolates zone identifiers in an RTL listbox', async () => {
   await waitUntil(() => select.shadowRoot!.querySelector('[part="option-label"] bdi') !== null);
   const label = select.shadowRoot!.querySelector('[part="option-label"] bdi')!;
   expect(`${label.getAttribute('dir')}:${label.textContent}`).to.equal('auto:Etc/GMT+5');
+});
+
+describe('lr-time-zone-picker keyboard and allocation', () => {
+  const ZONES = ['UTC', 'America/New_York', 'Asia/Beirut', 'Europe/Paris'];
+
+  it('commits by closed type-ahead and listbox keys, and Escape keeps focus on the trigger', async () => {
+    const el = await fixture<LyraTimeZonePicker>(html`<lr-time-zone-picker label="Time zone" .timeZones=${ZONES}></lr-time-zone-picker>`);
+    const select = el.shadowRoot!.querySelector('lr-select')!;
+    await select.updateComplete;
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    const events: string[] = [];
+    for (const name of ['change', 'lr-change']) el.addEventListener(name, () => events.push(`${name}:${el.value}`));
+    await focusByKeyboard(el);
+    expect(select.shadowRoot!.activeElement === trigger).to.equal(true);
+    await waitUntil(() => el.shadowRoot!.querySelectorAll('lr-option').length === ZONES.length, 'options mount on focus');
+    await sendKeys({ type: 'eu' });
+    await waitUntil(() => el.value === 'Europe/Paris', 'closed type-ahead commits the readable zone name');
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => select.open, 'ArrowDown opens the listbox');
+    await sendKeys({ press: 'Home' });
+    await sendKeys({ press: 'Enter' });
+    await waitUntil(() => el.value === 'UTC' && !select.open, 'Home and Enter commit the first zone');
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => select.open);
+    await sendKeys({ press: 'End' });
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !select.open, 'Escape closes without committing');
+    expect(el.value).to.equal('UTC');
+    expect(select.shadowRoot!.activeElement === trigger).to.equal(true);
+    expect(events).to.deep.equal(['change:Europe/Paris', 'lr-change:Europe/Paris', 'change:UTC', 'lr-change:UTC']);
+  });
+
+  it('fits a 320px allocation with long zone names and doubled text, closed and open', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="inline-size:320px;font-size:200%">
+      <lr-time-zone-picker label="Time zone used for scheduling every reminder" hint="Pick the zone in which recurring reminders fire"
+        value="America/Argentina/ComodRivadavia" .timeZones=${['America/Argentina/ComodRivadavia', 'America/North_Dakota/New_Salem', 'UTC']}></lr-time-zone-picker>
+    </div>`);
+    const el = host.querySelector<LyraTimeZonePicker>('lr-time-zone-picker')!;
+    const select = el.shadowRoot!.querySelector('lr-select')!;
+    await select.updateComplete;
+    const trigger = select.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    expect(trigger.getBoundingClientRect().width).to.be.at.most(host.getBoundingClientRect().width + 1);
+    expect(host.scrollWidth).to.be.at.most(host.clientWidth + 1);
+    const bodyWidth = document.body.scrollWidth;
+    await focusByKeyboard(el);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => select.open);
+    const listbox = select.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]')!;
+    await waitUntil(() => listbox.getBoundingClientRect().width > 0 && getComputedStyle(listbox).opacity === '1');
+    expect(listbox.scrollWidth).to.be.at.most(listbox.clientWidth + 1);
+    expect(document.body.scrollWidth).to.be.at.most(bodyWidth + 1);
+    expect(select.shadowRoot!.querySelectorAll('[part~="option"]').length).to.equal(3);
+    await expect(el).to.be.accessible();
+    await sendKeys({ press: 'Escape' });
+  });
 });

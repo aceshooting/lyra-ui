@@ -24,6 +24,7 @@
       "lr-flow-controls",
       "lr-flow-minimap",
       "lr-flow-node",
+      "lr-funnel",
       "lr-gauge",
       "lr-graph-query-builder",
       "lr-heatmap",
@@ -37,9 +38,7 @@
       "lr-tree",
       "lr-word-cloud"
     ],
-    "published-experimental": [
-      "lr-funnel"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [
       "lr-data-grid"
     ],

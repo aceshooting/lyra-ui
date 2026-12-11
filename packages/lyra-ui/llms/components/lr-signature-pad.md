@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-signature-pad.js';` (stable tag alias; registers the tag)
 - **Class** `LyraSignaturePad`, also available unregistered from `@aceshooting/lyra-ui/components/forms/signature-pad/signature-pad.class.js`
 - **Family** `components/forms/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `26.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `26.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -80,13 +80,19 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 **Methods:** `clear()` removes every stroke without firing events. `checkValidity()`,
 `reportValidity()` and `setCustomValidity(message)` follow the native contract. `focus(options?)`
 and `click()` focus the drawing surface (both do nothing while disabled), and `blur()` blurs it.
+When emptying the pad (the Clear button, `clear()`, a reset or restore, or assigning empty
+`strokes`) or `readonly` disables a
+focused Clear button, focus moves to the drawing surface instead of dropping to the page.
 
 **Events:**
 
 - `lr-clear` follows the change pair when the user empties the pad with its Clear button.
 - `change` — native event, after the user finishes a stroke or clears the pad. Releasing the
-  pointer, cancelling it, or losing capture commits the portion drawn so far exactly once. Lifting
-  the keyboard pen also commits the stroke.
+  pointer, cancelling it, or losing capture commits the portion drawn so far exactly once. A
+  pointer the browser cannot capture still ends its stroke wherever it is released; released
+  outside the page, its stroke ends on its next buttonless move or the next pointer press. Points
+  are measured against the surface's current position, so a scroll mid-stroke keeps the ink under
+  the pointer. Lifting the keyboard pen also commits the stroke.
 - `lr-change` — not cancelable, no detail; fired with every `change`.
 - `lr-invalid` — cancelable; the validity alias.
 

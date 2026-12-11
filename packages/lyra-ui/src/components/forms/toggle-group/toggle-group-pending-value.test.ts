@@ -30,6 +30,23 @@ describe('<lr-toggle-group> value held for toggles that lack values', () => {
     });
   }
 
+  for (const mode of ['multiple', 'single'] as const) {
+    it(`${mode}: applies a held value once the toggles receive their values as properties`, async () => {
+      const group = await fixture<LyraToggleGroup>(html`<lr-toggle-group label="Format" selection-mode=${mode}>
+        <lr-toggle>Bold</lr-toggle><lr-toggle>Italic</lr-toggle>
+      </lr-toggle-group>`);
+      group.value = ['italic'];
+      const toggles = [...group.querySelectorAll<LyraToggle>('lr-toggle')];
+      // A framework property binding writes `value` without an attribute the group could observe.
+      toggles[0]!.value = 'bold';
+      toggles[1]!.value = 'italic';
+      await settle(group);
+      expect(toggles.map((toggle) => toggle.pressed)).to.deep.equal([false, true]);
+      expect([...group.value]).to.deep.equal(['italic']);
+      expect(toggles.every((toggle) => !toggle.hasAttribute('value'))).to.equal(true);
+    });
+  }
+
   it('a press before the values arrive drops the held value', async () => {
     const group = await fixture<LyraToggleGroup>(html`<lr-toggle-group label="Format">
       <lr-toggle>Bold</lr-toggle><lr-toggle>Italic</lr-toggle>

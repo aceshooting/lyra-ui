@@ -1,4 +1,5 @@
 import { fixture, expect, html, oneEvent } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-permission-grant.js';
 import type { LyraPermissionGrant } from './permission-grant.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -187,5 +188,62 @@ describe('lr-permission-grant bidi', () => {
   it('renders the scope as left-to-right text in a right-to-left host', async () => {
     const el = await fixture<LyraPermissionGrant>(html`<lr-permission-grant dir="rtl" scope="accounts:read"></lr-permission-grant>`);
     expect(getComputedStyle(el.shadowRoot!.querySelector('[part="scope"]')!).direction).to.equal('ltr');
+  });
+});
+
+describe('lr-permission-grant keyboard', () => {
+  it('tabs through the decisions in order, decides with Enter and Space, and lands on the settled status', async () => {
+    const el = await fixture<LyraPermissionGrant>(html`<lr-permission-grant .requestId=${request.requestId}
+      .scope=${request.scope}></lr-permission-grant>`);
+    await Promise.all([...el.shadowRoot!.querySelectorAll<HTMLElement & { updateComplete: Promise<unknown> }>('lr-button')]
+      .map((button) => button.updateComplete));
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    el.before(before);
+    const decisions: string[] = [];
+    el.addEventListener('lr-permission-decision', (event) => {
+      decisions.push((event as CustomEvent<{ decision: string }>).detail.decision);
+    });
+    const focused = (): string | null | undefined => el.shadowRoot!.activeElement?.getAttribute('data-decision');
+    try {
+      await focusByKeyboard(before);
+      const visited: (string | null | undefined)[] = [];
+      for (let step = 0; step < 3; step += 1) {
+        await sendKeys({ press: 'Tab' });
+        visited.push(focused());
+      }
+      // The status text is a programmatic focus target only, never a Tab stop.
+      expect(visited).to.deep.equal(['allow-once', 'allow-session', 'deny']);
+      await sendKeys({ press: 'Shift+Tab' });
+      await sendKeys({ press: 'Enter' });
+      await sendKeys({ press: 'Space' });
+      expect(decisions).to.deep.equal(['allow-session', 'allow-session']);
+      expect(el.status).to.equal('pending');
+
+      el.status = 'approved';
+      await el.updateComplete;
+      expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('status');
+    } finally {
+      before.remove();
+    }
+  });
+
+  it('offers no Tab stop while the request has no identity or the control is disabled', async () => {
+    for (const template of [
+      html`<lr-permission-grant scope="files:read"></lr-permission-grant>`,
+      html`<lr-permission-grant disabled request-id="r" scope="files:read"></lr-permission-grant>`,
+    ]) {
+      const el = await fixture<LyraPermissionGrant>(template);
+      const before = document.createElement('button');
+      before.textContent = 'Before';
+      el.before(before);
+      try {
+        await focusByKeyboard(before);
+        await sendKeys({ press: 'Tab' });
+        expect(el.shadowRoot!.activeElement === null).to.equal(true);
+      } finally {
+        before.remove();
+      }
+    }
   });
 });

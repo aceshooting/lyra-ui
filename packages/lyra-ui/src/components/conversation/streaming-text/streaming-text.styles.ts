@@ -1,10 +1,13 @@
 import { css } from 'lit';
 import { forcedColorsDivider } from '../../../internal/forced-colors.styles.js';
+import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = [css`
+  /* anywhere, not break-word: only anywhere lowers the min-content size, so a long unbroken token
+     still wraps when the host is a shrinking flex or grid item. */
   :host {
-    display: block;
-    overflow-wrap: break-word;
+    ${blockHost}
+    overflow-wrap: anywhere;
   }
 
   [part='base'] {
