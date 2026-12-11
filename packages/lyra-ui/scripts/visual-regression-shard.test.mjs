@@ -22,8 +22,8 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
   );
 
   assert.equal(new Set(captures.map(({ story }) => story.id)).size, 116);
-  assert.equal(captures.length, 339);
-  assert.equal(evidenceOnly.length, 237);
+  assert.equal(captures.length, 340);
+  assert.equal(evidenceOnly.length, 238);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -76,7 +76,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [113, 113, 113]);
+  assert.deepEqual(shards.map((shard) => shard.length), [114, 113, 113]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

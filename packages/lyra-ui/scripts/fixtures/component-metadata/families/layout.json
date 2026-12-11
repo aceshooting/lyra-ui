@@ -26,6 +26,10 @@
       "lr-filter-bar",
       "lr-menu",
       "lr-menu-item",
+      "lr-menubar",
+      "lr-menubar-item",
+      "lr-navigation-menu",
+      "lr-navigation-menu-item",
       "lr-reorder-item",
       "lr-reorder-list",
       "lr-responsive-panel",
@@ -36,11 +40,7 @@
       "lr-widget"
     ],
     "published-experimental": [
-      "lr-app-rail-group",
-      "lr-menubar",
-      "lr-menubar-item",
-      "lr-navigation-menu",
-      "lr-navigation-menu-item"
+      "lr-app-rail-group"
     ],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],

@@ -10,6 +10,7 @@
       "lr-callout",
       "lr-chip",
       "lr-chip-group",
+      "lr-context-menu",
       "lr-dialog",
       "lr-drawer",
       "lr-dropdown",
@@ -26,9 +27,7 @@
       "lr-toast-item",
       "lr-tooltip"
     ],
-    "published-experimental": [
-      "lr-context-menu"
-    ],
+    "published-experimental": [],
     "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],

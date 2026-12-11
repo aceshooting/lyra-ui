@@ -5,6 +5,8 @@
  * member that would become permanent public API.
  */
 
+import { composedContains, observeOverlayStack, type OverlayStackEntrySnapshot } from '../../../internal/overlay-stack.js';
+
 /** How the owning menu currently lays its items out. */
 export type NavigationMenuLayout = 'bar' | 'stacked';
 
@@ -113,4 +115,17 @@ export function navigationMenuOwner(item: HTMLElement): NavigationMenuOwnerConte
     return undefined;
   }
   return context;
+}
+
+/**
+ * Whether the shared overlay stack's topmost entry is an overlay nested inside `container`. An
+ * in-flow panel's Escape listener sits on its host, so it runs before the stack's document-level
+ * listener; when any overlay open inside the panel (popover, dropdown, dialog, tooltip) is
+ * topmost, that Escape is the nested overlay's to take, and the panel must leave it alone.
+ */
+export function nestedOverlayOwnsEscape(container: Element): boolean {
+  let entries: readonly OverlayStackEntrySnapshot[] = [];
+  observeOverlayStack(container.ownerDocument, (snapshot) => { entries = snapshot.entries; })();
+  const top = entries[entries.length - 1];
+  return !!top && top.host !== container && composedContains(container, top.host);
 }

@@ -687,3 +687,116 @@ describe('lr-menubar-item label, focus and ignored menu content', () => {
     expect(extra.getAttribute('hidden')).to.equal('until-found');
   });
 });
+
+describe('lr-menubar rendered right-to-left', () => {
+  async function inheritedRtl(): Promise<{ wrapper: HTMLElement; bar: LyraMenubar }> {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div dir="rtl" style="inline-size: 32rem">
+        <lr-menubar data-lr-theme-scope label="Application" style="--lr-transition-fast:0ms">
+          <lr-menubar-item id="file"><span id="rtl-file-label">File</span><lr-menu slot="menu"><lr-menu-item id="new">New</lr-menu-item><lr-menu-item id="open">Open</lr-menu-item></lr-menu></lr-menubar-item>
+          <lr-menubar-item id="edit">Edit<lr-menu slot="menu"><lr-menu-item id="undo">Undo</lr-menu-item></lr-menu></lr-menubar-item>
+          <lr-menubar-item id="locked" disabled>Locked</lr-menubar-item>
+          <lr-menubar-item id="help">Help</lr-menubar-item>
+        </lr-menubar>
+      </div>`);
+    const bar = wrapper.querySelector<LyraMenubar>('lr-menubar')!;
+    await waitUntil(() => item(bar, 'file').hasMenu && item(bar, 'file').tabIndex === 0);
+    return { wrapper, bar };
+  }
+
+  it('lays titles out from the inline-start edge and moves with the visual arrows under an inherited direction', async () => {
+    const { bar } = await inheritedRtl();
+    const [file, edit, help] = [item(bar, 'file'), item(bar, 'edit'), item(bar, 'help')];
+    // The first title sits at the right-hand (inline-start) edge, the next one to its left.
+    expect(file.getBoundingClientRect().left).to.be.greaterThan(edit.getBoundingClientRect().right - 1);
+    const base = bar.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!.getBoundingClientRect();
+    expect(Math.abs(base.right - file.getBoundingClientRect().right)).to.be.lessThan(base.width / 4);
+    await focusByKeyboard(file);
+    await sendKeys({ press: 'ArrowLeft' });
+    await waitUntil(() => active() === 'edit', 'ArrowLeft moves to the visually next title');
+    // The disabled title is skipped, so the next stop is Help.
+    await sendKeys({ press: 'ArrowLeft' });
+    await waitUntil(() => active() === 'help', 'ArrowLeft skips the disabled title');
+    await sendKeys({ press: 'ArrowLeft' });
+    await waitUntil(() => active() === 'file', 'ArrowLeft wraps from the last title');
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => active() === 'help', 'ArrowRight moves to the visually previous title');
+    expect([file, edit, help].map(entry => entry.tabIndex)).to.deep.equal([-1, -1, 0]);
+  });
+
+  it('carries an open menu with ArrowLeft and keeps its popup aligned to the inline-start edge', async () => {
+    const { bar } = await inheritedRtl();
+    const [file, edit] = [item(bar, 'file'), item(bar, 'edit')];
+    await focusByKeyboard(file);
+    await sendKeys({ press: 'ArrowDown' });
+    await waitUntil(() => active() === 'new', 'ArrowDown opens the menu on its first row');
+    await opened(file);
+    await sendKeys({ press: 'ArrowLeft' });
+    await opened(edit);
+    expect(active()).to.equal('edit');
+    expect(file.menuOpen).to.equal(false);
+    await waitUntil(() => surface(edit).getBoundingClientRect().top >= edit.getBoundingClientRect().bottom - 1);
+    expect(Math.abs(surface(edit).getBoundingClientRect().right - edit.getBoundingClientRect().right)).to.be.lessThan(1.1);
+    await sendKeys({ press: 'ArrowRight' });
+    await opened(file);
+    expect(active()).to.equal('file');
+  });
+
+  it('follows a direction change made while mounted', async () => {
+    const { wrapper, bar } = await inheritedRtl();
+    const file = item(bar, 'file');
+    await focusByKeyboard(file);
+    wrapper.dir = 'ltr';
+    await waitUntil(() => file.getBoundingClientRect().right < item(bar, 'edit').getBoundingClientRect().left + 1, 'titles re-lay out left-to-right');
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => active() === 'edit', 'ArrowRight now moves forward');
+    wrapper.dir = 'rtl';
+    await nextFrame();
+    await sendKeys({ press: 'ArrowRight' });
+    await waitUntil(() => active() === 'file', 'ArrowRight moves backward again once right-to-left');
+  });
+
+  it('is accessible with the menu open', async () => {
+    const { bar } = await inheritedRtl();
+    item(bar, 'file').click();
+    await opened(item(bar, 'file'));
+    await expect(bar).to.be.accessible({ ignoredRules: ['label-content-name-mismatch'] });
+    await expectLabelInName(bar, [
+      { target: item(bar, 'file'), label: [bar.querySelector('#rtl-file-label')!], reason: 'The menu title File does not include its separate open menu actions.' },
+    ]);
+  });
+});
+
+describe('lr-menubar keyboard stop across ancestor visibility', () => {
+  const stops = (bar: Element): number => bar.querySelectorAll('lr-menubar-item[tabindex="0"]').length;
+
+  it('keeps one keyboard stop after a hidden ancestor is shown', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div hidden><lr-menubar label="App">
+      <lr-menubar-item id="file">File</lr-menubar-item><lr-menubar-item id="edit">Edit</lr-menubar-item>
+    </lr-menubar></div>`);
+    const bar = wrap.querySelector<LyraMenubar>('lr-menubar')!;
+    await waitUntil(() => bar.querySelectorAll('lr-menubar-item[tabindex]').length === 2, 'items never took part');
+    await nextFrame();
+    wrap.hidden = false;
+    await nextFrame();
+    expect(stops(bar)).to.equal(1);
+    await focusByKeyboard(item(bar, 'file'));
+    expect(active()).to.equal('file');
+  });
+
+  it('keeps one keyboard stop when a title changes state under an inert ancestor', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`<div><lr-menubar label="App">
+      <lr-menubar-item id="file">File</lr-menubar-item><lr-menubar-item id="edit">Edit</lr-menubar-item>
+    </lr-menubar></div>`);
+    const bar = wrap.querySelector<LyraMenubar>('lr-menubar')!;
+    await waitUntil(() => item(bar, 'file').tabIndex === 0, 'first title never took the stop');
+    wrap.inert = true;
+    item(bar, 'edit').disabled = true;
+    await item(bar, 'edit').updateComplete;
+    await nextFrame();
+    wrap.inert = false;
+    await nextFrame();
+    expect(stops(bar)).to.equal(1);
+    expect(item(bar, 'file').tabIndex).to.equal(0);
+  });
+});

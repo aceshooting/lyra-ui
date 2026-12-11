@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-menubar.js';` (stable tag alias; registers the tag)
 - **Class** `LyraMenubar`, also available unregistered from `@aceshooting/lyra-ui/components/layout/menubar/menubar.class.js`
 - **Family** `components/layout/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `21.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none

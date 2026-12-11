@@ -17,6 +17,7 @@ import { maxCssTime } from '../../../internal/css-motion-time.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import {
   activateNonmodalOverlay,
@@ -32,6 +33,7 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import type { LyraDetailsToggleSource } from '../details/details.class.js';
 import {
   navigationMenuOwner,
+  nestedOverlayOwnsEscape,
   registerNavigationMenuItemController,
   type NavigationMenuCloseOptions,
   type NavigationMenuItemMode,
@@ -143,7 +145,7 @@ const SHOW_OFFSET = 'translateY(var(--lr-size-neg-0-25rem))';
  * @cssprop [--lr-overlay-shadow-anchored=var(--lr-shadow-m)] - Elevation of the floating panel.
  * @cssprop --lr-positioning-strategy - Cascading `absolute`/`fixed` override read when the panel
  *   is positioned. The panel is `fixed` when it is unset.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEventMap> {
@@ -632,7 +634,9 @@ export class LyraNavigationMenuItem extends LyraElement<LyraNavigationMenuItemEv
    * would otherwise have no keyboard-dismiss path at all.
    */
   private readonly onHostKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || event.defaultPrevented || !this._open || this.ownerContext) return;
+    if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event) || !this._open || this.ownerContext) return;
+    // Any overlay open inside the panel (popover, dropdown, dialog, tooltip) takes this Escape through the overlay stack.
+    if (nestedOverlayOwnsEscape(this)) return;
     event.preventDefault();
     this.onOverlayEscape();
   };

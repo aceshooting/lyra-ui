@@ -8,6 +8,10 @@ import type {
   LyraNavigationMenuToggleDetail,
 } from './navigation-menu-item.class.js';
 import '../../lr-navigation-menu-item.js';
+import '../../lr-popover.js';
+import type { LyraPopover } from '../../overlays/overlay/popover.class.js';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 ignoreResizeObserverLoopErrors('collapse toggles host block size');
 
@@ -280,6 +284,55 @@ describe('<lr-navigation-menu-item>', () => {
     expect(() =>
       el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true })),
     ).to.not.throw();
+    await settle(el);
+    expect(el.open).to.equal(false);
+  });
+
+  it('leaves modified and composing Escape presses in an unowned panel alone', async () => {
+    const el = await fixture<LyraNavigationMenuItem>(html`
+      <lr-navigation-menu-item>
+        Products
+        <div slot="panel"><input id="search" aria-label="Search" /></div>
+      </lr-navigation-menu-item>
+    `);
+    await settle(el);
+    base(el).click();
+    await settle(el);
+    const input = el.querySelector<HTMLInputElement>('#search')!;
+    for (const init of [{ isComposing: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true, ...init });
+      input.dispatchEvent(event);
+      await settle(el);
+      expect(el.open, JSON.stringify(init)).to.equal(true);
+      expect(event.defaultPrevented, JSON.stringify(init)).to.equal(false);
+    }
+  });
+
+  it('leaves Escape to a popover open inside an unowned panel, then closes the panel', async () => {
+    const el = await fixture<LyraNavigationMenuItem>(html`
+      <lr-navigation-menu-item>
+        Products
+        <div slot="panel">
+          <lr-popover id="item-nested"
+            ><button slot="trigger" id="item-nested-trigger">More</button>
+            <button id="item-nested-inner">Inner</button></lr-popover
+          >
+        </div>
+      </lr-navigation-menu-item>
+    `);
+    await settle(el);
+    base(el).click();
+    await settle(el);
+    const nested = el.querySelector<LyraPopover>('#item-nested')!;
+    await nested.show();
+    await waitUntil(() => nested.open, 'nested popover never opened');
+    await focusByKeyboard(el.querySelector<HTMLElement>('#item-nested-inner')!);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !nested.open, 'the nested popover kept Escape from closing it');
+    await settle(el);
+    expect(el.open, 'the panel closed together with the nested popover').to.equal(true);
+    await focusByKeyboard(el.querySelector<HTMLElement>('#item-nested-trigger')!);
+    await sendKeys({ press: 'Escape' });
     await settle(el);
     expect(el.open).to.equal(false);
   });

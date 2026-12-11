@@ -1319,7 +1319,10 @@ describe('<lr-navigation-menu> positioning and indicator', () => {
 });
 
 describe('<lr-navigation-menu> motion', () => {
-  it('animates a switch between panels', async () => {
+  it('animates a switch between panels without a reduced-motion preference', async () => {
+    await setReducedMotion('no-preference');
+    await nextFrame();
+    expect(matchMedia('(prefers-reduced-motion: no-preference)').matches).to.equal(true);
     const menu = await menuFixture(html`<lr-navigation-menu>${items()}</lr-navigation-menu>`);
     const products = item(menu, 'products');
     const resources = item(menu, 'resources');
@@ -1338,6 +1341,7 @@ describe('<lr-navigation-menu> motion', () => {
     try {
       // WebKit applies the emulated preference on the next rendering update.
       await nextFrame();
+      expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
       const menu = await menuFixture(html`<lr-navigation-menu indicator>${items()}</lr-navigation-menu>`);
       const products = item(menu, 'products');
       const resources = item(menu, 'resources');
@@ -1668,6 +1672,42 @@ describe('<lr-navigation-menu> collapse', () => {
     await settle(menu);
     expect(menu.expanded).to.equal(false);
     expect(menu.shadowRoot!.activeElement?.getAttribute('part')).to.equal('toggle');
+  });
+
+  it('leaves Escape to a popover open inside the stacked panel, then closes the panel', async () => {
+    const menu = await menuFixture(html`
+      <div style="inline-size: 320px">
+        <lr-navigation-menu mobile-breakpoint="40rem" expanded>
+          <lr-navigation-menu-item id="products"
+            >Products<div slot="panel">
+              <lr-popover id="stacked-nested"
+                ><button slot="trigger" id="stacked-nested-trigger">More</button>
+                <button id="stacked-nested-inner">Inner</button></lr-popover
+              >
+            </div></lr-navigation-menu-item
+          >
+        </lr-navigation-menu>
+      </div>
+    `);
+    await waitUntil(() => menu.collapsed, 'menu never collapsed');
+    await settle(menu);
+    const products = item(menu, 'products');
+    base(products).click();
+    await settle(menu);
+    const nested = menu.querySelector<LyraPopover>('#stacked-nested')!;
+    await nested.show();
+    await waitUntil(() => nested.open, 'nested popover never opened');
+    await focusByKeyboard(menu.querySelector<HTMLElement>('#stacked-nested-inner')!);
+    await sendKeys({ press: 'Escape' });
+    await waitUntil(() => !nested.open, 'the nested popover kept Escape from closing it');
+    await settle(menu);
+    expect(products.open, 'the panel closed together with the nested popover').to.equal(true);
+    expect(menu.expanded).to.equal(true);
+    await focusByKeyboard(menu.querySelector<HTMLElement>('#stacked-nested-trigger')!);
+    await sendKeys({ press: 'Escape' });
+    await settle(menu);
+    expect(products.open).to.equal(false);
+    expect(menu.expanded).to.equal(true);
   });
 
   it('renders the English toggle label and honours a strings override', async () => {

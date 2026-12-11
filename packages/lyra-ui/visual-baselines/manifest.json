@@ -285,7 +285,7 @@
     },
     {
       "id": "overlay-context-menu--open",
-      "profile": "standard",
+      "profile": "forced-colors-state",
       "comparisonPolicy": "evidence-only",
       "comparisonReason": "New forced-open context-menu fixture enrolled as automated evidence pending human visual review."
     },

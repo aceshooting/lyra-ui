@@ -253,6 +253,11 @@
         "assignments": 2
       }
     },
+    "lr-context-menu": {
+      "open with 1000 unrelated mutations and scrolls": {
+        "anchorReads": 0
+      }
+    },
     "lr-country-picker": {
       "admitted-resolution@512": {
         "reads": 0

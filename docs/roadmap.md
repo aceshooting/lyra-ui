@@ -51,8 +51,8 @@ Work below is sequenced for the 36.x minors.
    A2UI v1.0 once upstream stabilizes.
 3. **Graduating mature experimental primitives:**
    graduate proven core controls currently marked `experimental` (`lr-data-grid`, `lr-date-picker`,
-   `lr-date-input`, `lr-toggle`, `lr-toggle-group`, `lr-menubar`, `lr-navigation-menu`,
-   `lr-context-menu`) once their remaining contracts and qualification criteria are met.
+   `lr-date-input`, `lr-toggle`, `lr-toggle-group`) once their remaining contracts and qualification
+   criteria are met.
 4. **Editable `lr-data-grid`:**
    add inline cell editing, cell-range selection, Excel-compatible clipboard copy/paste, and
    undo/redo to `lr-data-grid` (covering most application spreadsheet workflows without GPLv3

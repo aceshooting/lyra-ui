@@ -48,7 +48,7 @@ export interface LyraMenubarEventMap {
  * @cssprop [--lr-menubar-shadow=var(--lr-shadow-xs)] - Shadow of the card frame.
  * @cssprop --lr-menu-min-inline-size - Inherited minimum width of every slotted menu.
  * @cssprop --lr-menu-max-inline-size - Inherited maximum width of every slotted menu.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
@@ -159,6 +159,13 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     return isRovingTargetAvailable(item);
   }
 
+  /** Whether a title may hold the bar's one tab stop, judged by its own state only. A hidden or
+   *  inert ancestor makes every title unreachable alike, and nothing re-syncs the stop when that
+   *  ancestor is shown again, so judging by it would leave the bar with no stop at all. */
+  private canHoldStop(item: LyraMenubarItem): boolean {
+    return isRovingTargetAvailable(item, item);
+  }
+
   private observeItems(): void {
     this.itemObserver.clear();
     for (const item of this.items) this.itemObserver.observe(item, {
@@ -180,14 +187,14 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
     this.items = assigned;
     for (const item of this.items) item[menubarItemOwner](this.owner);
     this.observeItems();
-    if (previous && assignedItems.has(previous) && this.isNavigable(previous)) this.setActive(previous);
+    if (previous && assignedItems.has(previous) && this.canHoldStop(previous)) this.setActive(previous);
     else this.rehome(oldIndex, heldFocus);
     if (this.expandedItem && !assignedItems.has(this.expandedItem)) this.collapse();
   };
 
   private rehome(index: number, focus: boolean): void {
-    const successor = this.items.find((item, current) => current >= Math.max(0, index) && this.isNavigable(item)) ??
-      this.items.slice(0, Math.max(0, index)).reverse().find(item => this.isNavigable(item));
+    const successor = this.items.find((item, current) => current >= Math.max(0, index) && this.canHoldStop(item)) ??
+      this.items.slice(0, Math.max(0, index)).reverse().find(item => this.canHoldStop(item));
     if (successor) { this.setActive(successor, focus); return; }
     this.activeIndex = -1;
     for (const item of this.items) item.tabIndex = -1;
@@ -208,14 +215,14 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   private syncItemState(): void {
     const active = this.items[this.activeIndex];
-    if (!active || !this.isNavigable(active)) {
+    if (!active || !this.canHoldStop(active)) {
       this.rehome(this.activeIndex, !!active && this.heldFocus(active));
     }
     if (this.expandedItem && (!this.isNavigable(this.expandedItem) || !this.expandedItem.hasMenu)) this.collapse();
   }
 
   private setActive(item: LyraMenubarItem, focus = false): void {
-    if (!this.isNavigable(item)) return;
+    if (!this.canHoldStop(item)) return;
     this.activeIndex = this.items.indexOf(item);
     for (const candidate of this.items) {
       const next = candidate === item ? 0 : -1;

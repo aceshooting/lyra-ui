@@ -41,7 +41,7 @@ export interface LyraMenubarItemEventMap {
  * @cssprop [--lr-menubar-item-active-color=var(--lr-color-text)] - Text color of a pressed title.
  * @cssprop [--lr-menubar-item-hover-bg=var(--lr-color-brand-quiet)] - Hover, focus-visible and open fill.
  * @cssprop [--lr-menubar-item-active-bg=color-mix(in oklab, var(--lr-menubar-item-hover-bg, var(--lr-color-brand-quiet)), var(--lr-color-mix-partner) var(--lr-color-mix-active))] - Pressed fill.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {

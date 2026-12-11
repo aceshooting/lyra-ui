@@ -30,6 +30,7 @@ import { tag } from '../../../internal/prefix.js';
 import {
   bindNavigationMenuItem,
   navigationMenuItemController,
+  nestedOverlayOwnsEscape,
   releaseNavigationMenuItem,
   type NavigationMenuCloseOptions,
   type NavigationMenuItemController,
@@ -202,7 +203,7 @@ function layoutInlineBox(el: HTMLElement, view: Window): { content: number; bord
  * @cssstate compact - Present while the intermediate compact row is active.
  * @cssstate actions-compact - Present while the compact presentation of slotted actions is active.
  * @cssstate collapsed - Present while the collapsed layout is active.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> {
@@ -1058,6 +1059,8 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   }
 
   private handleStackedEscape(event: KeyboardEvent): void {
+    // Any overlay open inside the list (popover, dropdown, dialog, tooltip) takes this Escape through the overlay stack.
+    if (nestedOverlayOwnsEscape(this)) return;
     const open = this.openItem;
     const active = deepActiveElement(this.ownerDocument);
     if (open && active && composedContains(open, active)) {

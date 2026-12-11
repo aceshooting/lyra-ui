@@ -144,8 +144,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-menu` · lr-menu.js · `stable` since `4.0.0` · ~69 KiB gzip — the inline semantic controller mapped from `<sl-menu>`.
 - `lr-menu-item` · lr-menu-item.js · `stable` since `4.0.0` · ~40 KiB gzip — a single action row inside `<lr-menu>`'s default slot.
 - `lr-dropdown-item` · lr-dropdown-item.js · `stable` since `4.0.0` · ~71 KiB gzip — the Web Awesome-compatible name for a menu item.
-- `lr-menubar` · lr-menubar.js · `experimental` since `21.0.0` · ~78 KiB gzip — Horizontal application menubar with roving focus, RTL-aware arrow navigation, typeahead and hover switching.
-- `lr-menubar-item` · lr-menubar-item.js · `experimental` since `21.0.0` · ~72 KiB gzip — A menu title or plain action in an application menubar.
+- `lr-menubar` · lr-menubar.js · `stable` since `21.0.0` · ~78 KiB gzip — Horizontal application menubar with roving focus, RTL-aware arrow navigation, typeahead and hover switching.
+- `lr-menubar-item` · lr-menubar-item.js · `stable` since `21.0.0` · ~72 KiB gzip — A menu title or plain action in an application menubar.
 - `lr-dock-panel` · lr-dock-panel.js · `stable` since `4.0.0` · ~34 KiB gzip — a single panel docked to one edge of whatever contains it, resizable by dragging its inner edge.
 - `lr-card` · lr-card.js · `stable` since `4.0.0` · ~40 KiB gzip — a generic, styled bordered content container: the "small bordered surface with padding" idiom common to hero highlights, clickable grid...
 - `lr-command-palette` · lr-command-palette.js · `stable` since `4.0.0` · ~59 KiB gzip — searchable application command menu with keyboard navigation.
@@ -158,8 +158,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-drilldown-panel` · lr-drilldown-panel.js · `stable` since `4.1.0` · ~151 KiB gzip — a controlled navigation and category shell for related evidence, documents, entities, and host-rendered agent runs.
 - `lr-filter-bar` · lr-filter-bar.js · `stable` since `4.1.0` · ~217 KiB gzip — a row of dashboard filters, each declared by the host (`filters`) rather than invented by this component: every filter composes an...
 - `lr-page` · lr-page.js · `stable` since `8.0.0` · ~53 KiB gzip — a semantic application/page shell that derives its mobile or desktop presentation from its own allocated inline size.
-- `lr-navigation-menu` · lr-navigation-menu.js · `experimental` since `21.0.0` · ~73 KiB gzip — a site-header navigation bar following the WAI-ARIA disclosure navigation pattern: a `nav` landmark holding a list of...
-- `lr-navigation-menu-item` · lr-navigation-menu-item.js · `experimental` since `21.0.0` · ~60 KiB gzip — one entry of an `<lr-navigation-menu>` bar: a link, a disclosure trigger with a flyout panel, or a plain button.
+- `lr-navigation-menu` · lr-navigation-menu.js · `stable` since `21.0.0` · ~73 KiB gzip — a site-header navigation bar following the WAI-ARIA disclosure navigation pattern: a `nav` landmark holding a list of...
+- `lr-navigation-menu-item` · lr-navigation-menu-item.js · `stable` since `21.0.0` · ~60 KiB gzip — one entry of an `<lr-navigation-menu>` bar: a link, a disclosure trigger with a flyout panel, or a plain button.
 - `lr-section-nav` · lr-section-nav.js · `experimental` since `35.0.0` · ~30 KiB gzip — A sticky navigation landmark for sections in a same-root container.
 
 ## Overlays, status & feedback — `components/overlays/` (24)
@@ -177,7 +177,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-popover` · lr-popover.js · `stable` since `4.0.0` · ~65 KiB gzip — a light-dismiss floating surface, click-triggered by default.
 - `lr-tooltip` · lr-tooltip.js · `stable` since `4.0.0` · ~66 KiB gzip — a localized tooltip for a consumer-owned trigger.
 - `lr-dropdown` · lr-dropdown.js · `stable` since `4.0.0` · ~89 KiB gzip — a trigger-owned action menu.
-- `lr-context-menu` · lr-context-menu.js · `experimental` since `21.0.0` · ~91 KiB gzip — turns any slotted region into a context-menu target.
+- `lr-context-menu` · lr-context-menu.js · `stable` since `21.0.0` · ~91 KiB gzip — turns any slotted region into a context-menu target.
 - `lr-spinner` · lr-spinner.js · `stable` since `4.0.0` · ~32 KiB gzip — an indeterminate busy indicator.
 - `lr-progress-bar` · lr-progress-bar.js · `stable` since `4.0.0` · ~34 KiB gzip — a determinate or indeterminate progress indicator.
 - `lr-progress-ring` · lr-progress-ring.js · `stable` since `4.0.0` · ~34 KiB gzip — a circular determinate or indeterminate progress indicator.

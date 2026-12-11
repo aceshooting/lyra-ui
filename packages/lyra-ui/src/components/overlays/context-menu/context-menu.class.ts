@@ -194,7 +194,7 @@ function isContextMenuKey(event: KeyboardEvent): boolean {
  *   `--lr-overlay-min-inline-size`, so a menu can be floored without widening other popups.
  * @cssprop [--lr-overlay-min-inline-size=0px] - Shared minimum inline size of anchored popups,
  *   read when `--lr-context-menu-min-inline-size` is unset.
- * @status experimental
+ * @status stable
  * @since 21.0.0
  */
 export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {

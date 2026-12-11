@@ -15,7 +15,8 @@ import type { LyraDropdown } from '../overlay/dropdown.class.js';
 import type { LyraDialog } from '../dialog/dialog.class.js';
 import type { LyraMenuItem } from '../../layout/menu/menu-item.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 const GAP = 2;
 (customElements.get('lr-context-menu') as unknown as { longPressDelayMs: number }).longPressDelayMs = 100;
@@ -1861,5 +1862,39 @@ describe('<lr-context-menu>', () => {
         await setViewport(original);
       }
     });
+  });
+});
+
+describe('<lr-context-menu> forced colors', () => {
+  it('keeps the popup edge, the keyboard-focused row and the separator visible', async function () {
+    try {
+      await setForcedColors('active');
+      // WebKit applies an emulated media preference on the next rendering update.
+      await nextFrame();
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await basic();
+      await focusByKeyboard(byId(el, 'btn'));
+      const shown = oneEvent(el, 'lr-after-show');
+      await sendKeys({ press: 'Shift+F10' });
+      await shown;
+      await waitUntil(() => deepActiveId() === 'copy', 'first row focused');
+      const edge = getComputedStyle(popup(el));
+      expect(edge.borderTopStyle).to.equal('solid');
+      expect(parseFloat(edge.borderTopWidth)).to.be.greaterThan(0);
+      // A real arrow key, so every engine treats the row focus as keyboard focus.
+      await sendKeys({ press: 'ArrowDown' });
+      await waitUntil(() => deepActiveId() === 'paste', 'second row focused');
+      const focusedRow = byId(el, 'paste').shadowRoot!.querySelector('[part~="base"]')!;
+      expect(getComputedStyle(focusedRow).outlineStyle).to.equal('solid');
+      expect(parseFloat(getComputedStyle(focusedRow).outlineWidth)).to.be.greaterThan(0);
+      const restingRow = byId(el, 'copy').shadowRoot!.querySelector('[part~="base"]')!;
+      expect(getComputedStyle(restingRow).outlineStyle).to.equal('none');
+      const separator = getComputedStyle(byId(el, 'sep'));
+      expect(separator.borderTopStyle).to.not.equal('none');
+      expect(parseFloat(separator.borderTopWidth)).to.be.greaterThan(0);
+      await el.hide({ focusTrigger: false });
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

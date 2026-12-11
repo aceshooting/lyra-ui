@@ -5,7 +5,7 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-navigation-menu.js';` (stable tag alias; registers the tag)
 - **Class** `LyraNavigationMenu`, also available unregistered from `@aceshooting/lyra-ui/components/layout/navigation-menu/navigation-menu.class.js`
 - **Family** `components/layout/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `21.0.0` — see the maturity and deprecation policy in `llms/shared.md`
+- **Status** `stable` since `21.0.0` — see the maturity and deprecation policy in `llms/shared.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
@@ -175,7 +175,9 @@ inline fallbacks, so they can be set on the menu or any ancestor.
 visible text is the localized `menuLabel`) shows and hides the items as a column. Items stretch to
 the full width and each panel opens in flow below its trigger, indented with a decorative subtle
 rule. Hover and arrow keys are off; Escape first closes an open panel (focus to its trigger), then
-collapses the list (focus to the toggle). The same nodes serve both layouts; nothing moves between
+collapses the list (focus to the toggle). Any library overlay open inside the list (a popover,
+dropdown, dialog or tooltip) takes Escape before either, as does one open inside a standalone item's
+panel; Escape with Ctrl, Alt or Meta, or during input-method composition, closes nothing. The same nodes serve both layouts; nothing moves between
 containers, so the collapse never drops focus. Crossing the breakpoint closes the open panel
 (source `programmatic`) and repairs focus. For a drawer, place the menu inside `lr-drawer` or
 `lr-page`'s `navigation` slot.
