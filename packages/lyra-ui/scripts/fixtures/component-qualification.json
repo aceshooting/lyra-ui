@@ -284,8 +284,10 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/details/accordion-item-coverage-description.test.ts",
           "src/components/layout/details/accordion.test.ts",
           "src/components/layout/details/details-coverage.test.ts",
+          "src/components/layout/details/details-host-click.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
           "src/components/layout/details/details-lazy.test.ts",
@@ -502,8 +504,10 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/details/accordion-item-coverage-description.test.ts",
           "src/components/layout/details/accordion.test.ts",
           "src/components/layout/details/details-coverage.test.ts",
+          "src/components/layout/details/details-host-click.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
           "src/components/layout/details/details-lazy.test.ts",
@@ -3987,6 +3991,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/media/attachment-trigger/attachment-trigger-caller-inputs.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-composition.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-immediate-disabled.test.ts",
           "src/components/media/attachment-trigger/attachment-trigger-partition-cost.test.ts",
@@ -7951,8 +7956,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/calendar/calendar-custom-content.test.ts",
-              "test": "keeps arrow-key grid navigation (mirrored under RTL) with content present",
+              "file": "src/components/data/calendar/calendar-coverage-focus-continuity.test.ts",
+              "test": "hands month content the same frozen event list while focus roves the year",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -8073,6 +8078,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/calendar/calendar-coverage-focus-continuity.test.ts",
           "src/components/data/calendar/calendar-custom-content.test.ts",
           "src/components/data/calendar/calendar-day-parts.test.ts",
           "src/components/data/calendar/calendar-event-dates.test.ts",
@@ -12568,6 +12574,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/citation-badge/citation-badge-host-click.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-overlay-lifecycle.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-remediation.test.ts",
           "src/components/retrieval/citation-badge/citation-badge-slot-lifecycle.test.ts",
@@ -15479,6 +15486,7 @@
           "src/components/viewers/contact-viewer/contact-viewer-fetch-abort-ownership.test.ts",
           "src/components/viewers/contact-viewer/contact-viewer-load-lifecycle.test.ts",
           "src/components/viewers/contact-viewer/contact-viewer.test.ts",
+          "src/components/viewers/contact-viewer/vcard-folded-limits.test.ts",
           "src/components/viewers/contact-viewer/vcard.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -18168,6 +18176,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/data-view/data-view-coverage-settings.test.ts",
           "src/components/data/data-view/data-view-model.property.test.ts",
           "src/components/data/data-view/data-view-model.test.ts",
           "src/components/data/data-view/data-view.test.ts"
@@ -19472,8 +19481,10 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/layout/details/accordion-item-coverage-description.test.ts",
           "src/components/layout/details/accordion.test.ts",
           "src/components/layout/details/details-coverage.test.ts",
+          "src/components/layout/details/details-host-click.test.ts",
           "src/components/layout/details/details-icon-tokens.test.ts",
           "src/components/layout/details/details-interaction.test.ts",
           "src/components/layout/details/details-lazy.test.ts",
@@ -22697,6 +22708,7 @@
           "src/components/layout/menu/menu-coverage-gaps.test.ts",
           "src/components/layout/menu/menu-coverage.test.ts",
           "src/components/layout/menu/menu-density-tokens.test.ts",
+          "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
@@ -24442,6 +24454,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/entity-chip/entity-chip-host-click.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-overlay-lifecycle.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-remediation.test.ts",
           "src/components/retrieval/entity-chip/entity-chip-slot-lifecycle.test.ts",
@@ -28576,6 +28589,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/gauge/gauge-hostile-length.test.ts",
           "src/components/data/gauge/gauge-markers.test.ts",
           "src/components/data/gauge/gauge-remediation-b09.test.ts",
           "src/components/data/gauge/gauge-remediation.test.ts",
@@ -28952,7 +28966,8 @@
           "src/components/viewers/geojson-view/geojson-view-peer-contract.test.ts",
           "src/components/viewers/geojson-view/geojson-view-scale.test.ts",
           "src/components/viewers/geojson-view/geojson-view.test.ts",
-          "src/components/viewers/geojson-view/geojson-viewer-data.test.ts"
+          "src/components/viewers/geojson-view/geojson-viewer-data.test.ts",
+          "src/components/viewers/geojson-view/geojson-viewer-proto-key.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -31876,6 +31891,7 @@
           "src/components/utility/icon/icon-library-bootstrap.test.ts",
           "src/components/utility/icon/icon-library-font-awesome.property.test.ts",
           "src/components/utility/icon/icon-library-font-awesome.test.ts",
+          "src/components/utility/icon/icon-resource-raster.test.ts",
           "src/components/utility/icon/icon-resource.test.ts",
           "src/components/utility/icon/icon-superseded-loads.test.ts",
           "src/components/utility/icon/icon.test.ts"
@@ -33962,8 +33978,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/kanban/kanban-review.test.ts",
-              "test": "never counts a same-column reorder against the limit",
+              "file": "src/components/data/kanban/kanban-keyboard-boundaries.test.ts",
+              "test": "stays on the edge card when navigation runs out of cards, columns or meaning",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -34111,6 +34127,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/kanban/kanban-keyboard-boundaries.test.ts",
           "src/components/data/kanban/kanban-model.property.test.ts",
           "src/components/data/kanban/kanban-review.test.ts",
           "src/components/data/kanban/kanban.test.ts"
@@ -38378,6 +38395,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/forms/markdown-editor/markdown-editor-coverage-surface.test.ts",
           "src/components/forms/markdown-editor/markdown-editor-editing.test.ts",
           "src/components/forms/markdown-editor/markdown-editor-format.property.test.ts",
           "src/components/forms/markdown-editor/markdown-editor-format.test.ts",
@@ -39469,6 +39487,7 @@
           "src/components/layout/menu/menu-coverage-gaps.test.ts",
           "src/components/layout/menu/menu-coverage.test.ts",
           "src/components/layout/menu/menu-density-tokens.test.ts",
+          "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
@@ -39732,6 +39751,7 @@
           "src/components/layout/menu/menu-coverage-gaps.test.ts",
           "src/components/layout/menu/menu-coverage.test.ts",
           "src/components/layout/menu/menu-density-tokens.test.ts",
+          "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
@@ -39939,6 +39959,7 @@
           "src/components/layout/menu/menu-coverage-gaps.test.ts",
           "src/components/layout/menu/menu-coverage.test.ts",
           "src/components/layout/menu/menu-density-tokens.test.ts",
+          "src/components/layout/menu/menu-description-adoption.test.ts",
           "src/components/layout/menu/menu-edge-interactions.test.ts",
           "src/components/layout/menu/menu-item-color-token.test.ts",
           "src/components/layout/menu/menu-item-late-registration.test.ts",
@@ -45403,6 +45424,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/pagination/pagination-blank-labels.test.ts",
+          "src/components/data/pagination/pagination-hostile-options.test.ts",
           "src/components/data/pagination/pagination-intrinsic-layout.test.ts",
           "src/components/data/pagination/pagination-offset.test.ts",
           "src/components/data/pagination/pagination-page-jump.test.ts",
@@ -47174,8 +47196,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/pivot-table/pivot-table-builder.test.ts",
-              "test": "moves focus with arrow keys, swapping left and right under RTL",
+              "file": "src/components/data/pivot-table/pivot-table-builder-edges.test.ts",
+              "test": "walks back along a zone and leaves unbound, shifted and field-zone keys alone",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -47321,6 +47343,8 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/pivot-table/pivot-table-adoption.test.ts",
+          "src/components/data/pivot-table/pivot-table-builder-edges.test.ts",
           "src/components/data/pivot-table/pivot-table-builder.test.ts",
           "src/components/data/pivot-table/pivot-table-model.property.test.ts",
           "src/components/data/pivot-table/pivot-table-model.test.ts",
@@ -55628,8 +55652,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/scheduler/scheduler-interaction.test.ts",
-              "test": "keeps hidden lanes out of keyboard navigation",
+              "file": "src/components/data/scheduler/scheduler-coverage-keyboard.test.ts",
+              "test": "walks events backwards, jumps to the first event and pages the period from an event",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -55767,8 +55791,10 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/data/scheduler/scheduler-coverage-keyboard.test.ts",
           "src/components/data/scheduler/scheduler-interaction.test.ts",
           "src/components/data/scheduler/scheduler-layout.property.test.ts",
+          "src/components/data/scheduler/scheduler-pickup-focus.test.ts",
           "src/components/data/scheduler/scheduler.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -56666,6 +56692,7 @@
           "src/components/forms/select/select-closed-layout.test.ts",
           "src/components/forms/select/select-composition.test.ts",
           "src/components/forms/select/select-form-lifecycle.test.ts",
+          "src/components/forms/select/select-hostile-value.test.ts",
           "src/components/forms/select/select-initial-and-unknown-boundaries.test.ts",
           "src/components/forms/select/select-interaction.test.ts",
           "src/components/forms/select/select-live-option-writes.test.ts",
@@ -58286,6 +58313,7 @@
       "provenance": {
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
+          "src/components/retrieval/source-list/source-list-host-click.test.ts",
           "src/components/retrieval/source-list/source-list.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -64591,6 +64619,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/agent-tools/thinking-panel/thinking-panel-contracts.test.ts",
+          "src/components/agent-tools/thinking-panel/thinking-panel-host-click.test.ts",
           "src/components/agent-tools/thinking-panel/thinking-panel.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -65046,6 +65075,7 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/tile-map/tile-layouts.property.test.ts",
+          "src/components/data/tile-map/tile-map-hostile-tiles.test.ts",
           "src/components/data/tile-map/tile-map.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
@@ -65988,8 +66018,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/timeline/timeline-item.test.ts",
-              "test": "constrains the host and wraps long timestamps cleanly inside narrow allocations",
+              "file": "src/components/data/timeline/timeline-coverage-adoption.test.ts",
+              "test": "re-measures an auto orientation in the document it moves into, and again on return",
               "kind": "320px allocation test signal"
             }
           ]
@@ -66090,6 +66120,7 @@
         "tests": [
           "src/components/data/timeline/timeline-cluster-boundaries.test.ts",
           "src/components/data/timeline/timeline-cluster.property.test.ts",
+          "src/components/data/timeline/timeline-coverage-adoption.test.ts",
           "src/components/data/timeline/timeline-forced-colors.test.ts",
           "src/components/data/timeline/timeline-item-variant.test.ts",
           "src/components/data/timeline/timeline-item.test.ts",
@@ -66207,8 +66238,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/timeline/timeline-item.test.ts",
-              "test": "constrains the host and wraps long timestamps cleanly inside narrow allocations",
+              "file": "src/components/data/timeline/timeline-coverage-adoption.test.ts",
+              "test": "re-measures an auto orientation in the document it moves into, and again on return",
               "kind": "320px allocation test signal"
             }
           ]
@@ -66309,6 +66340,7 @@
         "tests": [
           "src/components/data/timeline/timeline-cluster-boundaries.test.ts",
           "src/components/data/timeline/timeline-cluster.property.test.ts",
+          "src/components/data/timeline/timeline-coverage-adoption.test.ts",
           "src/components/data/timeline/timeline-forced-colors.test.ts",
           "src/components/data/timeline/timeline-item-variant.test.ts",
           "src/components/data/timeline/timeline-item.test.ts",

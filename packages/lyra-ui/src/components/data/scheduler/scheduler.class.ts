@@ -468,12 +468,14 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     super();
     new ThemeWatcher(this, () => { if (this.foregrounds.clear()) this.requestUpdate(); });
     // A focused event removed by new data hands focus to the events' tab stop, then the slot grid's.
+    // Never to a neighbor in its old day column: a picked-up event moved to another day is
+    // re-rendered there as the tab stop, and focusing a neighbor would drop the pick-up.
     repairControlFocusOnUpdate(this, () => [
       this.renderRoot.querySelector<HTMLElement>('[data-event-key][tabindex="0"]'),
       this.renderRoot.querySelector<HTMLElement>('[part~="slot"][tabindex="0"]'),
       this.renderRoot.querySelector<HTMLElement>('[part~="today-button"]'),
       this.renderRoot.querySelector<HTMLElement>('[part~="day-header"][data-active="true"]'),
-    ]);
+    ], { siblings: false });
   }
 
   override connectedCallback(): void {

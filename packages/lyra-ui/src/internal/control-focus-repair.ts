@@ -5,6 +5,15 @@ import { repairUnavailableControlFocus } from './focus-navigation.js';
 
 type FocusFallback = HTMLElement | null | undefined;
 
+export interface ControlFocusRepairOptions {
+  /**
+   * Whether the focused button's own sibling buttons are tried before `extra(control)` (default
+   * `true`). Pass `false` when `extra` is the host's complete, ordered fallback list: a button that
+   * moves to another container is then re-found through it instead of focusing a neighbor.
+   */
+  readonly siblings?: boolean;
+}
+
 /**
  * Keeps keyboard focus inside a host whose focused shadow `<button>` ends an update disabled or
  * removed (a pager reaching its last page, a zoom button reaching its limit). The focused button is
@@ -20,6 +29,7 @@ export class ControlFocusRepairController implements ReactiveController {
   constructor(
     private readonly host: ReactiveControllerHost & Element,
     private readonly extra: (control: HTMLElement) => Iterable<FocusFallback> = () => [],
+    private readonly options: ControlFocusRepairOptions = {},
   ) {
     host.addController(this);
   }
@@ -37,7 +47,7 @@ export class ControlFocusRepairController implements ReactiveController {
     this.focused = undefined;
     this.focusedParent = undefined;
     if (!control) return;
-    const siblings = parent
+    const siblings = parent && this.options.siblings !== false
       ? [...parent.children].filter((child): child is HTMLElement => child.localName === 'button' && isHtmlElement(child))
       : [];
     repairUnavailableControlFocus(control, [...siblings, ...this.extra(control)]);
@@ -48,6 +58,7 @@ export class ControlFocusRepairController implements ReactiveController {
 export function repairControlFocusOnUpdate(
   host: ReactiveControllerHost & Element,
   extra?: (control: HTMLElement) => Iterable<FocusFallback>,
+  options?: ControlFocusRepairOptions,
 ): ControlFocusRepairController {
-  return new ControlFocusRepairController(host, extra);
+  return new ControlFocusRepairController(host, extra, options);
 }
