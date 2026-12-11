@@ -424,7 +424,13 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  already-frozen `DataGridRequest` snapshot -- none of the three has a structural clone the
    *  generic event-detail snapshotter can produce, so their identity is preserved instead of
    *  being walked (which would otherwise omit the whole detail down to `null`). */
-  protected static override readonly identityEventDetailProperties = Object.freeze({
+  // The declared type stays the published three-event shape so subclasses that override this
+  // member keep compiling; the frozen value also carries the cell-event entries read at runtime.
+  protected static override readonly identityEventDetailProperties: Readonly<{
+    'lr-request': readonly string[];
+    request: readonly string[];
+    'lr-data-error': readonly string[];
+  }> = Object.freeze({
     'lr-request': Object.freeze(['signal']),
     request: Object.freeze(['signal']),
     'lr-data-error': Object.freeze(['error', 'request']),

@@ -1,5 +1,5 @@
 /** Pasted text beyond this many characters is ignored past the limit. */
-export const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
+const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
 /** At most this many pasted cells are read. */
 export const DATA_GRID_PASTE_CELL_LIMIT = 100_000;
 
