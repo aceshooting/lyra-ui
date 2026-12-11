@@ -217,6 +217,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-permission-rules': ['lr-permission-rules'],
   'lr-phone-input': ['lr-flag', 'lr-phone-input', 'lr-skeleton'],
   'lr-pie-chart': ['lr-chart', 'lr-pie-chart', 'lr-skeleton'],
+  'lr-pivot-table': ['lr-pivot-table'],
   'lr-polar-area-chart': ['lr-chart', 'lr-polar-area-chart', 'lr-skeleton'],
   'lr-policy-summary': ['lr-badge', 'lr-details', 'lr-empty', 'lr-policy-summary'],
   'lr-poll-status': ['lr-live-region', 'lr-poll-status'],

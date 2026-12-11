@@ -23,8 +23,8 @@ import { downloadIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
-import { buildCsv, downloadBlob, type LyraCsvColumn } from '../../../internal/csv.js';
-import { getNumberFormat } from '../../../internal/intl-cache.js';
+import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
+import { exportDecimalConverter } from '../../../internal/export-text-converters.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './export-button.styles.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -50,6 +50,9 @@ export type LyraExportFormat = 'csv' | 'json';
 
 /** Field separator of the built-in CSV download; `'auto'` picks `';'` when the effective locale's decimal separator is a comma, else `','`. */
 export type LyraExportDelimiter = ',' | ';' | '\t' | 'auto';
+
+/** Decimal mark of numbers in the built-in CSV download; `'auto'` uses the effective locale's. */
+export type LyraExportDecimal = '.' | ',' | 'auto';
 
 /** Row terminator of the built-in CSV download. */
 export type LyraExportLineEnding = '\n' | '\r\n';
@@ -340,6 +343,14 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  A field containing the active delimiter, a quote, CR or LF is quoted. Unknown values behave
    *  as `','`. Never applies to JSON. */
   @property({ converter: EXPORT_DELIMITER }) delimiter: LyraExportDelimiter = ',';
+  /** Decimal mark of numbers in the built-in CSV download: `'.'`, `','` or `'auto'` (the effective
+   *  locale's, the same lookup `delimiter="auto"` uses). Unset (the default; also a blank or
+   *  unknown value) follows `delimiter`: `'auto'` with the auto delimiter, otherwise `'.'`, so an
+   *  explicit delimiter keeps its established output. Only finite numbers in `rows` change: they
+   *  are written without digit grouping and stay numeric cells (a negative is never formula
+   *  guarded); strings are written as given. A comma decimal under a comma delimiter is quoted.
+   *  Never applies to JSON. */
+  @property({ converter: exportDecimalConverter }) decimal?: LyraExportDecimal | undefined;
   /** Row terminator of the built-in CSV download: `'\r\n'` (default, attribute `crlf`) or `'\n'`
    *  (attribute `lf`). Never applies to JSON. */
   @property({ attribute: 'line-ending', converter: EXPORT_LINE_ENDING }) lineEnding: LyraExportLineEnding = '\r\n';
@@ -879,6 +890,16 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     }
   }
 
+  /** The built-in CSV download's delimiter and decimal mark, with `'auto'` resolved. */
+  private resolveCsvOptions(): { delimiter: string; decimal: '.' | ',' } {
+    const d = this.delimiter;
+    const decimal = this.decimal;
+    return resolveCsvTextOptions({
+      delimiter: d === ';' || d === '\t' || d === 'auto' ? d : ',',
+      decimal: decimal === '.' || decimal === ',' || decimal === 'auto' ? decimal : undefined,
+    }, this.effectiveLocale);
+  }
+
   /** Falls back to the union of the rows' own keys when `columns` is left at
    *  its default empty array, so an unconfigured export still produces a
    *  proper header + data file instead of blank lines. Both `rowsForExport()`
@@ -886,18 +907,6 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  only the JSON path having one. Takes the rows the current download resolved rather than
    *  reading `this.rows`, so a lazy `getRows` source derives its own header row instead of one
    *  built from a stale eager property. */
-  private resolveCsvDelimiter(): string {
-    const d = this.delimiter;
-    if (d === ';' || d === '\t') return d;
-    if (d !== 'auto') return ',';
-    try {
-      const decimal = getNumberFormat(this.effectiveLocale).formatToParts(1.1).find((p) => p.type === 'decimal');
-      return decimal?.value === ',' ? ';' : ',';
-    } catch {
-      return ',';
-    }
-  }
-
   private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[]): readonly Readonly<LyraCsvColumn>[] {
     if (this.columns.length > 0) return this.columns;
     const keys = new Set<string>();
@@ -972,7 +981,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       const contents = csv
         ? buildCsv(this.rowsForExport(rows, columns), columns, {
           bom: this.bom,
-          delimiter: this.resolveCsvDelimiter(),
+          ...this.resolveCsvOptions(),
           lineEnding: this.lineEnding === '\n' ? '\n' : '\r\n',
         })
         : JSON.stringify(this.rowsForExport(rows, columns), null, 2);

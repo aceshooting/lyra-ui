@@ -71,7 +71,7 @@ import {
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { HeatmapLabelCache } from './heatmap-label-cache.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -737,11 +737,13 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
    * preserves finite numeric values without display rounding or locale formatting. Text cells
    * remain guarded against spreadsheet formulas. It omits no-data cells (the `-1`/non-finite
    * sentinel `isNoData()` already honors for painting),
-   * the same way the canvas draw path skips them. `options.delimiter` (default `,`) and
-   * `options.lineEnding` (default CRLF) shape the CSV text; PNG ignores them.
+   * the same way the canvas draw path skips them. `options.delimiter` (default `,`; `'auto'`
+   * follows the effective locale), `options.decimal` (`'.'`, `','` or `'auto'`; defaults to
+   * `'auto'` with the auto delimiter, else `'.'`) and `options.lineEnding` (default CRLF) shape the
+   * CSV text; PNG ignores them.
    */
   exportData(format: LyraHeatmapExportFormat, options: LyraCsvTextOptions = {}): string {
-    if (format === 'csv') return this.exportCsv(options);
+    if (format === 'csv') return this.exportCsv(resolveCsvTextOptions(options, this.effectiveLocale));
     if (this.matrixSource && (!this.matrixController || this.matrixController!.loading || this.matrixController!.error || this.sourceNeedsConfigure)) return '';
     if (format !== 'png' || !this.canvasHasContent || this.drawDirty || !this.canvas) return '';
     if (this.canvas.width <= 0 || this.canvas.height <= 0) return '';
@@ -768,7 +770,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
 
   /** `exportData('csv')`'s worker: one header row plus one data row per real (non-no-data) cell,
    *  reading `data` directly rather than any bounded render cache. */
-  private exportCsv(options: LyraCsvTextOptions): string {
+  private exportCsv(options: LyraResolvedCsvTextOptions): string {
     if (this.matrixSource) return this.matrixController && this.sourceView ? this.sourceView.sourceCsv(this as unknown as HeatmapSourceHost, options) : '';
     const data = this.data;
     // Unbounded by the render cap, but read through the same guarded own-data descriptors as the

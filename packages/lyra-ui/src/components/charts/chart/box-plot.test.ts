@@ -1,3 +1,4 @@
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { renderedChartTextBox as renderedBox } from '../../../../test/chart-rendered-box.js';
 import { testLegendVisibilityEvents } from '../../../../test/chart-legend-visibility.js';
@@ -2597,4 +2598,16 @@ it('keeps slotted and generated data available when the rendering peer fails', a
   plot.append(custom);
   await waitUntil(() => root.querySelector('table') === null);
   expect(root.querySelector<HTMLSlotElement>('slot[name="data-table"]')?.assignedElements().includes(custom)).to.equal(true);
+});
+
+describe('csv decimal mark', () => {
+  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+
+  it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot lang="fr-FR"></lr-box-plot>`);
+    el.labels = ['A'];
+    el.datasets = [{ label: 'S', data: [{ min: -1.5, q1: 2, median: 3.25, q3: 4, max: 1234.5 }] }];
+    expect(el.exportData('csv').split('\r\n')[1]).to.equal('A,S,-1.5,2,3.25,4,1234.5');
+    expect(el.exportData('csv', { delimiter: 'auto' }).split('\r\n')[1]).to.equal('A;S;-1,5;2;3,25;4;1234,5');
+  });
 });

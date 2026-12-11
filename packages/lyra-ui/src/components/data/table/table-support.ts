@@ -3,7 +3,7 @@ import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { sanitizeCssDeclarationValue } from '../../../internal/safe-css.js';
 // Type-only: registration (and the code) of the composed `<lr-empty>` comes from `lr-table.ts`.
 import { literalSetConverter } from '../../../internal/converters.js';
-import { normalizeSize, type LyraSize, type LyraSizeStep } from '../../../internal/variants.js';
+import { normalizeSize, type LyraLabelDisplay, type LyraSize, type LyraSizeStep } from '../../../internal/variants.js';
 
 /** How `loading` renders. `'spinner'` (the default) replaces the grid with an indeterminate
  *  spinner; `'skeleton'` keeps the real grid — `<colgroup>`, `<thead>`, filter field, pagination
@@ -316,6 +316,8 @@ export const TABLE_STACK_LAYOUT = literalSetConverter<TableStackLayout>(['lines'
  *  A header left out of the strip stays in the accessibility tree and is shown while it has focus. */
 export type TableStackHeader = 'visible' | 'sortable' | 'hidden';
 export const TABLE_STACK_HEADER = literalSetConverter<TableStackHeader>(['visible', 'sortable', 'hidden'], 'visible');
+/** Whether the `caption` renders on screen, from the form controls' shared `label-display` set. */
+export const TABLE_CAPTION_DISPLAY = literalSetConverter<LyraLabelDisplay>(['visible', 'hidden'], 'visible');
 export const TABLE_PAGINATION_FORMAT = literalSetConverter<LyraPaginationFormat>(['standard', 'compact'], 'compact');
 
 /** `columns[].wrap` values, named after the CSS `flex-wrap` keywords `--lr-table-filter-wrap` uses. */

@@ -334,6 +334,7 @@
     "tile-map": "data",
     "time-strip": "data",
     "period-picker": "forms",
-    "element-picker": "utility"
+    "element-picker": "utility",
+    "pivot-table": "data"
   }
 }

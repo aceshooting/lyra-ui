@@ -2451,6 +2451,56 @@ describe('lr-export-button delimiter and line ending', () => {
     el.columns = columns;
     expect(await exportedCsv(el)).to.equal("ID;Name\r\n'=1+1;ok");
   });
+
+  describe('decimal mark', () => {
+    const amounts = [{ id: 'a', amount: 1234.5 }, { id: 'b', amount: -12.5 }, { id: 'c', amount: '=1+1' }];
+    const amountColumns = [{ key: 'id', label: 'ID' }, { key: 'amount', label: 'Amount' }];
+    before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+
+    async function exported(markup: ReturnType<typeof html>): Promise<{ el: LyraExportButton; csv: string }> {
+      const el = (await fixture(markup)) as LyraExportButton;
+      el.rows = amounts;
+      el.columns = amountColumns;
+      return { el, csv: await exportedCsv(el) };
+    }
+
+    it('writes the locale decimal comma with the auto delimiter and keeps negatives unguarded', async () => {
+      const { el, csv } = await exported(html`<lr-export-button delimiter="auto" lang="fr-FR"></lr-export-button>`);
+      expect(el.decimal).to.equal(undefined);
+      expect(csv).to.equal("ID;Amount\r\na;1234,5\r\nb;-12,5\r\nc;'=1+1");
+    });
+
+    it('keeps the point under an explicit delimiter or an English auto delimiter', async () => {
+      expect((await exported(html`<lr-export-button delimiter=";" lang="fr-FR"></lr-export-button>`)).csv)
+        .to.equal("ID;Amount\r\na;1234.5\r\nb;-12.5\r\nc;'=1+1");
+      expect((await exported(html`<lr-export-button delimiter="auto" lang="en"></lr-export-button>`)).csv)
+        .to.equal("ID,Amount\r\na,1234.5\r\nb,-12.5\r\nc,'=1+1");
+    });
+
+    it('honors an explicit decimal and quotes a comma decimal under a comma delimiter', async () => {
+      const { el, csv } = await exported(html`<lr-export-button decimal="," lang="en"></lr-export-button>`);
+      expect(el.decimal).to.equal(',');
+      expect(csv).to.equal('ID,Amount\r\na,"1234,5"\r\nb,"-12,5"\r\nc,\'=1+1');
+      expect((await exported(html`<lr-export-button delimiter="auto" decimal="." lang="fr-FR"></lr-export-button>`)).csv)
+        .to.equal("ID;Amount\r\na;1234.5\r\nb;-12.5\r\nc;'=1+1");
+      expect((await exported(html`<lr-export-button delimiter="tab" decimal="auto" lang="fr-FR"></lr-export-button>`)).csv)
+        .to.equal("ID\tAmount\r\na\t1234,5\r\nb\t-12,5\r\nc\t'=1+1");
+    });
+
+    it('treats a blank, unknown or removed decimal attribute as unset', async () => {
+      const { el } = await exported(html`<lr-export-button delimiter="auto" decimal="  AUTO " lang="fr-FR"></lr-export-button>`);
+      expect(el.decimal).to.equal('auto');
+      el.setAttribute('decimal', 'comma');
+      expect(el.decimal).to.equal(undefined);
+      el.setAttribute('decimal', '');
+      expect(el.decimal).to.equal(undefined);
+      el.decimal = '.';
+      el.removeAttribute('decimal');
+      expect(el.decimal).to.equal(undefined);
+      el.decimal = 'bogus' as never;
+      expect(await exportedCsv(el)).to.equal("ID;Amount\r\na;1234,5\r\nb;-12,5\r\nc;'=1+1");
+    });
+  });
 });
 
 it('skips collection when a request removes the offered format', async () => {

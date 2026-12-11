@@ -470,6 +470,8 @@ export type LyraPhoneInputReactProps = LyraReactElementProps<'lr-phone-input'>;
 
 export type LyraPieChartReactProps = LyraReactElementProps<'lr-pie-chart'>;
 
+export type LyraPivotTableReactProps = LyraReactElementProps<'lr-pivot-table'>;
+
 export type LyraPolarAreaChartReactProps = LyraReactElementProps<'lr-polar-area-chart'>;
 
 export type LyraPolicySummaryReactProps = LyraReactElementProps<'lr-policy-summary'>;
@@ -935,6 +937,7 @@ export interface LyraReactIntrinsicElements {
   'lr-permission-rules': LyraPermissionRulesReactProps;
   'lr-phone-input': LyraPhoneInputReactProps;
   'lr-pie-chart': LyraPieChartReactProps;
+  'lr-pivot-table': LyraPivotTableReactProps;
   'lr-polar-area-chart': LyraPolarAreaChartReactProps;
   'lr-policy-summary': LyraPolicySummaryReactProps;
   'lr-poll-status': LyraPollStatusReactProps;

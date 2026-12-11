@@ -2,7 +2,7 @@ import { html, nothing, type PropertyValues, type ReactiveControllerHost, type T
 import { styleMap } from '../../../internal/style-map.js';
 import { activeElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
@@ -345,7 +345,7 @@ function sourceCellLabel(h: HeatmapSourceHost, cell: MatrixExactRecord, current:
   return cellText?.call(h, { row: cell.row, col: cell.col }, cell.value ?? Number.NaN) ??
     h.localize('heatmapMatrixCellLabel', undefined, { row: cell.rowLabel, col: cell.columnLabel, value: sourceValueLabel(h, cell.value) });
 }
-export function sourceCsv(h: HeatmapSourceHost, options: LyraCsvTextOptions = {}): string {
+export function sourceCsv(h: HeatmapSourceHost, options: Partial<LyraResolvedCsvTextOptions> = {}): string {
   const controller = h.matrixController!;
   if (controller.loading || controller.error || !controller.tiles.length) return '';
   const header = csvRow(['rowStart', 'rowEnd', 'columnStart', 'columnEnd', 'count', 'validCount', 'min', 'max', 'sum',

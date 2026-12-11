@@ -615,18 +615,23 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   without emitting the user-only row events.
 - `copySelectedRows(options?: DataGridCopyOptions)` copies selected rows (or all processed rows
   when selection is empty) as TSV by default and returns the copied row count. Its options include
-  `columnIds`, `includeHeaders`, `format: 'tsv' | 'csv'`, `escapeFormulas`, and `delimiter`.
-  A non-empty delimiter overrides the one selected by `format`. Clipboard settlement is
+  `columnIds`, `includeHeaders`, `format: 'tsv' | 'csv'`, `escapeFormulas`, `delimiter`, and
+  `decimal` (as for `getDataAsCsv`). A non-empty delimiter overrides the one selected by `format`. Clipboard settlement is
   asynchronous: `lr-copy` fires only after the owning context's write fulfills (including a
   successful legacy textarea fallback), while rejection emits `lr-error` plus `lr-copy-error` and
   announces the localized `copyFailed` string. Copy intent alone is never reported as success.
 - `exportDataAsCsv(options?: DataGridExportOptions)` downloads formula-safe delimited data (CSV by
   default); `getDataAsCsv(options?: DataGridCsvOptions)` returns it without downloading. Options include `delimiter`,
-  `includeHeaders`, `columnIds`, `escapeFormulas`, and `fileName`. The Lyra-only `columns` and
+  `decimal`, `includeHeaders`, `columnIds`, `escapeFormulas`, and `fileName`. The Lyra-only `columns` and
   `filename` aliases were **removed in 9.0.0** — rename them to `columnIds` and `fileName` (the
   spellings `wa-data-grid` uses); an unrenamed call silently falls back to every visible column and
   `data.csv`. An empty delimiter uses the default separator. Formula escaping applies to text
   cells by default. Finite numbers retain numeric text and are quoted if they include the separator.
+  `delimiter: 'auto'` picks `;` when the grid's effective locale writes a decimal comma, else `,`.
+  `decimal: '.' | ',' | 'auto'` sets the decimal mark of finite numeric cells (`'auto'`: the
+  effective locale's); it defaults to `'auto'` with the auto delimiter, else `'.'`. Numbers are never
+  digit-grouped; formatter-supplied text is written as given; a comma decimal under a comma
+  delimiter is quoted.
 - `focus(options?)` focuses the current roving header/cell stop.
 - `getColumnFacets(columnId)` returns `{ uniqueValues: Map, minMax? }`, computed after every other
   filter but before the named column's own filter. Server mode returns an empty map.
@@ -1097,6 +1102,17 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   to act on; rows, selection, editing, expansion, sticky columns, priority hiding and the footer
   keep working. Name the grid with `caption` or a host `aria-label`. Same spelling as
   `lr-csv-viewer`'s `without-header-row`.
+- `captionDisplay: 'visible' | 'hidden' = 'visible'` (`caption-display`, reflected) — whether the
+  `caption` renders on screen, with the form controls' `label-display` values. `'hidden'` keeps the
+  `<caption>` in the accessibility tree, still naming the grid, but takes it out of the layout: use it
+  when a surrounding container already shows the same title, instead of dropping `caption`. Blank,
+  unsupported and removed values read as `'visible'`; no effect without a `caption`.
+
+  ```html
+  <lr-widget label="Quarterly revenue">
+    <lr-table caption="Quarterly revenue" caption-display="hidden"></lr-table>
+  </lr-widget>
+  ```
 - `rowAttributes?: (row, index) => Record<string, string | number | boolean | null | undefined> | undefined`
   (property only) — extra attributes for each body `<tr part="row">`; `index` is the row's 0-based
   position among the rows currently rendered (after sorting, filtering and pagination). Only
@@ -1699,8 +1715,8 @@ declaration to retheme every internal scroll container in the library, including
 - Single/multiple selection both use `selectedRowKeys`. No checkbox column is synthesized;
   implement bulk selection through `headerCell()`/`cell()`.
 - Host `aria-label` (or native `ariaLabel`) names the internal `<table role="grid">`. An explicitly empty string suppresses the name. Whitespace-only values fall back to the caption. `caption: string = ''` supplies an
-  optional visible `<caption>` (`caption` part); without a host label it also names the grid through
-  `aria-labelledby`.
+  optional `<caption>` (`caption` part), visible unless `caption-display="hidden"`; without a host
+  label it also names the grid through `aria-labelledby`.
   Without either name, first render issues one development-only `console.warn`; production and
   unknown/unbundled runtimes stay silent.
 - `revealColumnsLabel`/`columnsHideLabel` only label `[part='reveal-columns-button']`, which
@@ -3269,7 +3285,7 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
   `true`. A caption-only stop (no `color`) is already excluded regardless of this flag.
 
 **Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
-underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
+underlying matrix/calendar values (`options.delimiter` defaults to `,`, `'auto'` picking `;` for a decimal-comma effective locale; `options.decimal` (`'.'`, `','` or `'auto'`) defaults to `'auto'` with the auto delimiter, else `'.'`; `options.lineEnding` defaults to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
 numeric record for a date owns it and a later duplicate is not exported again. Malformed records
@@ -6588,10 +6604,12 @@ These named interfaces and helper signatures are available to typed integrations
     readonly format?: 'tsv' | 'csv';
     readonly escapeFormulas?: boolean;
     readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimalOption;
   }`
   Import: `@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js`.
   `DataGridCsvOptions {
     readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimalOption;
     readonly includeHeaders?: boolean;
     readonly columnIds?: readonly string[];
     readonly escapeFormulas?: boolean;
@@ -6611,6 +6629,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly fileName?: string;
     // Inherited from DataGridCsvOptions.
     readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimalOption;
     readonly includeHeaders?: boolean;
     readonly columnIds?: readonly string[];
     readonly escapeFormulas?: boolean;
@@ -6988,6 +7007,50 @@ These named interfaces and helper signatures are available to typed integrations
     readonly page: number;
     readonly pageSize: number;
     readonly offset: number;
+  }`
+
+- **`components-data-pivot-table-pivot-table-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotConfigDetail {
+    readonly rows: readonly string[];
+    readonly columns: readonly string[];
+    readonly measures: readonly LyraPivotMeasure[];
+    readonly field: string;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotSortDetail {
+    readonly sort: LyraPivotSort | null;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotToggleDetail {
+    readonly key: string;
+    readonly path: readonly unknown[];
+    readonly expanded: boolean;
+  }`
+
+- **`components-data-pivot-table-pivot-table-model-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotField<R = any> {
+    readonly id: string;
+    readonly label?: string;
+    readonly type?: LyraPivotFieldType;
+    readonly timeZone?: string;
+    readonly accessor?: (record: R) => unknown;
+    readonly format?: (value: unknown) => string;
+    readonly order?: LyraPivotMemberOrder;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotMeasure {
+    readonly id: string;
+    readonly aggregation: LyraPivotAggregation;
+    readonly field?: string;
+    readonly label?: string;
+    readonly format?: Intl.NumberFormatOptions;
+  }`
+  Import: `@aceshooting/lyra-ui/components/data/pivot-table/pivot-table.class.js`.
+  `LyraPivotSort {
+    readonly measure: string;
+    readonly direction: LyraPivotSortDirection;
   }`
 
 - **`components-data-sequence-strip-sequence-strip-contracts`** — Supporting data types and helpers for this component family.
@@ -8028,3 +8091,149 @@ The legend uses the minimum and maximum plotted values, including negative value
 ### CSS parts
 
 `base` is the figure, `plot` is the SVG grid, and `tile` styles each square. Use `legend` for the scale and `table` for the ranked values. `empty` is the localized message shown when no region can be plotted.
+
+## `lr-pivot-table`
+
+A read-only cross-tab (BI pivot table) that aggregates host records into row and column dimensions
+and measures, with subtotals, grand totals, collapsible row groups, sorting by a measure, an optional
+field builder, and CSV/TSV export and clipboard copy. Everything runs in the browser; there is no
+server engine and no optional peer. Import the types from the registration entry or the package
+root:
+`LyraPivotField { readonly id: string; readonly label?: string; readonly type?: 'string' | 'number' | 'date'; readonly timeZone?: string; readonly accessor?: (record) => unknown; readonly format?: (value: unknown) => string; readonly order?: 'asc' | 'desc' | 'source' }`,
+`LyraPivotMeasure { readonly id: string; readonly aggregation: 'sum' | 'count' | 'avg' | 'min' | 'max' | 'distinct'; readonly field?: string; readonly label?: string; readonly format?: Intl.NumberFormatOptions }`,
+`LyraPivotSort { readonly measure: string; readonly direction: 'asc' | 'desc' }`,
+`LyraPivotConfigDetail { readonly rows: readonly string[]; readonly columns: readonly string[]; readonly measures: readonly LyraPivotMeasure[]; readonly field: string }`,
+`LyraPivotSortDetail { readonly sort: LyraPivotSort | null }`,
+`LyraPivotToggleDetail { readonly key: string; readonly path: readonly unknown[]; readonly expanded: boolean }`,
+`LyraPivotExportFormat` (`'csv' | 'tsv'`) and `LyraPivotZone` (`'fields' | 'rows' | 'columns' | 'values'`).
+
+| Property | Attribute | Purpose |
+| --- | --- | --- |
+| `data` | — | `readonly unknown[]`, default `[]`. The records; never mutated. Assign a new array to re-aggregate. |
+| `fields` | — | `readonly LyraPivotField[]`, default `[]`. `accessor` defaults to the record's own property named `id`; `type: 'date'` groups into calendar days in `timeZone` (default `'UTC'`); `type: 'number'` groups and orders numeric strings as numbers. |
+| `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first. |
+| `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first. |
+| `measures` | — | `readonly LyraPivotMeasure[]`, default `[]`. Empty counts records. |
+| `sort` | — | `LyraPivotSort \| null`, default `null`. Orders row members within each parent by that measure's row total. |
+| `collapsedKeys` | — | `readonly string[]`, default `[]`. Keys of collapsed row groups, stable across data changes. |
+| `label` | `label` | Names the table and its scroll region. A host `aria-label` wins. |
+| `withBuilder` | `with-builder` | Shows the field builder. Defaults to `false`; reflects. |
+| `maxRenderedRows` | `max-rendered-rows` | Most row members rendered (the grand-total row is extra). Defaults to `500`; at least 1. |
+| `maxRenderedColumns` | `max-rendered-columns` | Most value columns rendered, counting each measure. The grand-total columns always render. Defaults to `100`; at least 1. |
+
+**Methods:** `exportData(format: 'csv' | 'tsv', options?: LyraCsvTextOptions): string`
+serializes the rendered grid: one header row per column field plus a measure row, one leading column
+per row field, raw numbers, and guarded spreadsheet formulas. CSV accepts the `delimiter`,
+`decimal`, and `lineEnding` options. `delimiter: 'auto'` uses the effective locale's decimal
+mark to choose a separator. TSV keeps its tab separator and accepts the same decimal and
+line-ending options.
+`copy(format = 'tsv'): Promise<LyraClipboardWriteOutcome>` writes it to the clipboard.
+
+**Events:** `lr-pivot-config-request` (cancelable, `{ rows, columns, measures, field }`) and
+`lr-pivot-config-change`; `lr-pivot-sort-request` (cancelable, `{ sort }`) and `lr-pivot-sort-change`;
+`lr-pivot-toggle-request` (cancelable, `{ key, path, expanded }`) and `lr-pivot-toggle`; `lr-copy`
+(`{ ok: true, text }`), or `lr-error` then `lr-copy-error` (`{ ok: false, text, reason, error }`).
+
+**CSS parts:** `base`, `builder`, `zone`, `zone-drop-target`, `zone-label`, `zone-list`,
+`zone-empty`, `chip`, `chip-dragging`, `chip-label`, `aggregations`, `aggregation-field`,
+`aggregation-label`, `aggregation`, `scroller`, `table`, `corner`,
+`row-fields-header`, `column-header`, `column-header-subtotal`, `column-header-total`,
+`measure-header`, `measure-header-sorted`, `sort-button`, `sort-icon`, `row`, `row-group`,
+`row-total`, `row-header`, `row-header-total`, `toggle`, `toggle-icon`, `row-label`, `cell`,
+`cell-total`, `cell-empty`, `limit`, `empty`.
+
+**CSS custom properties:** `--lr-pivot-table-max-block-size` (default `none`),
+`--lr-pivot-table-border-color` (`var(--lr-color-border-subtle)`), `--lr-pivot-table-cell-padding`
+(`var(--lr-space-xs) var(--lr-space-s)`), `--lr-pivot-table-header-bg`
+(`var(--lr-color-surface-raised)`), `--lr-pivot-table-surface` (`var(--lr-color-surface)`),
+`--lr-pivot-table-total-bg` (`var(--lr-color-neutral-fill-quiet)`), `--lr-pivot-table-indent`
+(`var(--lr-space-m)`), `--lr-pivot-table-control-hover-bg` (`var(--lr-color-brand-quiet)`),
+`--lr-pivot-table-chip-bg` (`var(--lr-color-surface)`), `--lr-pivot-table-chip-hover-bg`
+(`var(--lr-color-surface-raised)`), `--lr-pivot-table-chip-dragging-bg`
+(`var(--lr-color-brand-fill-quiet)`) and `--lr-pivot-table-zone-drop-bg`
+(`var(--lr-color-brand-quiet)`).
+
+Aggregation: missing values (`null`, `undefined`, `NaN` and the empty string) are skipped by every
+aggregation and grouped into one localized `(blank)` member, ordered last, also under a measure sort.
+`sum`, `avg`, `min` and `max` read finite numbers only; numeric strings, infinities and bigints are
+skipped whatever the field's `type`, and a cell where nothing qualifies is empty instead of showing a
+zero. `count` without a `field` counts records; with one it counts present values. `distinct` counts
+distinct present values (Dates by exact time). Totals and subtotals aggregate the underlying records,
+so an average total is the average of the records. Only a sum whose true total lies beyond the number
+range saturates, in whatever order the records come. Members sort ascending (numbers numerically, text
+with the locale's collation) unless the field's `order` says otherwise. At most 100,000 records are
+aggregated, with a localized note.
+
+Members keep `1` and `'1'` apart and fold `-0` into `0`. In a `type: 'number'` field numeric strings
+join the equal number, and other text keeps its own member after the numbers. Dates (a
+`type: 'date'` field, or any Date object) group into calendar days. An instant (a Date, epoch
+milliseconds, or a string with an offset) falls on its day in the field's `timeZone`, an IANA name that
+defaults to `'UTC'`; an unknown zone also means UTC. An ISO date or date-time string without an offset
+keeps the day it spells. The label names that day wherever the viewer is. Dates built from local
+parts, such as `new Date(2025, 1, 1)`, need `timeZone` set to the zone they were built in, for example
+`Intl.DateTimeFormat().resolvedOptions().timeZone`. A `format` callback receives the day as a Date at
+midnight UTC. Group by month or year with an `accessor`.
+
+Validation: fields without a nonblank string id, repeated ids, unknown or repeated `rows`/`columns`
+ids (a field listed in both keeps its row placement), measures with an unknown aggregation or field,
+and `sum`/`avg`/`min`/`max`/`distinct` measures without a field are skipped. A throwing accessor
+reads as a missing value; non-object records are skipped.
+
+The table is a native `<table>` with one header row per column field plus a measure row, and one
+row-header column indented by depth. Every data cell carries a `headers` list naming its row, its
+ancestor rows, every column level and its measure; ids are generated, never taken from your data.
+Group rows show their subtotals and a disclosure button with `aria-expanded`; with at least two
+column fields, every outer column member also gets a subtotal column. The disclosure buttons share
+one tab stop: ArrowUp/ArrowDown and Home/End move between them, ArrowRight expands, ArrowLeft
+collapses or moves to the parent (swapped under right-to-left layout), and Enter or Space toggles.
+The measure headers of the grand-total column sort the rows (none, ascending, descending) and carry
+`aria-sort`. The header row and row-header column stay pinned inside the table's own scroller, which
+becomes a labelled, keyboard-scrollable region while it overflows; a narrow allocation scrolls there
+instead of widening the page. Numbers format with the element's locale and each measure's `format`
+(counts default to whole numbers, other values to at most two fraction digits). Member labels use
+the field's `format`, else the locale's number or medium date format (localized words for booleans),
+inside `<bdi>`.
+
+Every user change is proposed first. Unless a request listener calls `preventDefault()`, the table
+assigns a NEW value to `rows`/`columns`/`measures`, `sort` or `collapsedKeys` (your arrays are never
+mutated) and fires the settled event. A host that prevents a request can apply it itself by
+assigning the property, now or after saving. A listener that disconnects the table or reassigns the
+property cancels the proposal. Builder proposals carry only the valid ids.
+
+With `with-builder`, the field builder lists Fields, Rows, Columns and Values as chips with one tab
+stop. Arrow keys move between chips (left and right within an area, swapped under right-to-left
+layout; up and down to the neighbouring area). Control or Command with ArrowUp or ArrowDown moves a
+chip to the previous or next area; with ArrowLeft or ArrowRight it reorders the chip within its
+area. Delete or Backspace removes it. A field moved into Values becomes a `sum` (number fields) or
+`count` measure with id `<field>:<aggregation>`, and shows in Fields again. Each area is a `listbox`
+of `option` chips, so screen readers pass the keys through; the Values area adds one labelled
+aggregation `<select>` per field-backed measure beside its chips. Removing the measure `sort` refers
+to also clears `sort` and fires `lr-pivot-sort-change`. Chips also drag by mouse, pen or touch, so a
+touch that starts on a chip moves it instead of scrolling the page; Escape, a cancelled
+pointer or a lost capture abandons the drag. Each applied change is announced through the shared
+polite live region, and a prevented one the host did not apply is announced as not applied.
+
+For a visible copy control, compose `lr-copy-button` and let the table supply the text:
+
+```html
+<lr-copy-button id="copy" copy-label="Copy table"></lr-copy-button>
+<lr-pivot-table id="sales" label="Revenue by region"></lr-pivot-table>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-pivot-table.js';
+  import '@aceshooting/lyra-ui/components/lr-copy-button.js';
+  const table = document.querySelector('#sales');
+  table.fields = [
+    { id: 'region', label: 'Region' },
+    { id: 'year', label: 'Year', type: 'number' },
+    { id: 'revenue', label: 'Revenue', type: 'number' },
+  ];
+  table.data = [
+    { region: 'North', year: 2024, revenue: 120 },
+    { region: 'South', year: 2025, revenue: 95 },
+  ];
+  table.rows = ['region'];
+  table.columns = ['year'];
+  table.measures = [{ id: 'revenue', field: 'revenue', aggregation: 'sum' }];
+  document.querySelector('#copy').valueProvider = () => table.exportData('tsv');
+</script>
+```

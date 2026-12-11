@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 325
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 326
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -6989,6 +6989,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-permission-rules': LyraPermissionRulesReactProps;
   'lr-phone-input': LyraPhoneInputReactProps;
   'lr-pie-chart': LyraPieChartReactProps;
+  'lr-pivot-table': LyraPivotTableReactProps;
   'lr-polar-area-chart': LyraPolarAreaChartReactProps;
   'lr-policy-summary': LyraPolicySummaryReactProps;
   'lr-poll-status': LyraPollStatusReactProps;
@@ -7465,6 +7466,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-permission-rules': LyraComponentTypeMap['lr-permission-rules']['element'];
   'lr-phone-input': LyraComponentTypeMap['lr-phone-input']['element'];
   'lr-pie-chart': LyraComponentTypeMap['lr-pie-chart']['element'];
+  'lr-pivot-table': LyraComponentTypeMap['lr-pivot-table']['element'];
   'lr-polar-area-chart': LyraComponentTypeMap['lr-polar-area-chart']['element'];
   'lr-policy-summary': LyraComponentTypeMap['lr-policy-summary']['element'];
   'lr-poll-status': LyraComponentTypeMap['lr-poll-status']['element'];
@@ -7807,6 +7809,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-permission-rules': LyraPermissionRulesSvelteProps;
   'lr-phone-input': LyraPhoneInputSvelteProps;
   'lr-pie-chart': LyraPieChartSvelteProps;
+  'lr-pivot-table': LyraPivotTableSvelteProps;
   'lr-polar-area-chart': LyraPolarAreaChartSvelteProps;
   'lr-policy-summary': LyraPolicySummarySvelteProps;
   'lr-poll-status': LyraPollStatusSvelteProps;
@@ -8395,6 +8398,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-permission-rules': LyraPermissionRulesVueProps;
   'lr-phone-input': LyraPhoneInputVueProps;
   'lr-pie-chart': LyraPieChartVueProps;
+  'lr-pivot-table': LyraPivotTableVueProps;
   'lr-polar-area-chart': LyraPolarAreaChartVueProps;
   'lr-policy-summary': LyraPolicySummaryVueProps;
   'lr-poll-status': LyraPollStatusVueProps;

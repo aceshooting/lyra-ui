@@ -55,7 +55,10 @@ import { getDateTimeFormat, getListFormat, getNumberFormat } from '../../../inte
 import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { isEditableKeyEventTarget } from '../../../internal/hotkey.js';
 import { decimalPlaces, finiteAdd, finiteCount, finiteNumber, finiteRange } from '../../../internal/numbers.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { PngSnapshotController, type LyraChartSnapshotOptions, type SnapshotLegendCompositor } from '../../../internal/png-snapshot.js';
+export type { LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
+import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox, svgRasterSupported } from '../../../internal/svg-raster.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
@@ -212,7 +215,8 @@ const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined
   },
 };
 
-export type LyraLiteChartExportFormat = 'csv' | 'svg';
+/** `exportData()` formats: spreadsheet-safe CSV, the serialized SVG markup, or a PNG data URL. */
+export type LyraLiteChartExportFormat = 'csv' | 'svg' | 'png';
 
 export type LyraLiteChartTableCellKind = 'value' | 'total';
 
@@ -2301,23 +2305,78 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
   }
 
+  private readonly snapshots = new PngSnapshotController();
+
+  /**
+   * Renders the current plot, data and theme to a PNG data URL on a detached canvas, preserving
+   * page focus, scroll position and the live SVG. It waits for pending updates first. Omitted
+   * dimensions use the rendered plot size at one device pixel per CSS pixel; a supplied size
+   * scales the current view uniformly and centres it rather than re-laying it out. `background`
+   * paints a resolved CSS color under the image (transparent when omitted) and `includeLegend`
+   * appends the rendered legend below the plot. Colors are the computed theme values and text
+   * uses the document's loaded fonts; a web font still loading paints in its fallback. Slotted center content
+   * and the overview strip are not reproduced. Rejects with
+   * `InvalidStateError` for a disconnected chart, unavailable data or a plot without a layout
+   * box, `NotSupportedError` where the browser cannot rebuild SVG geometry, `RangeError` for
+   * invalid dimensions or background, and `OperationError` when the canvas cannot draw or encode.
+   */
+  snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    return this.snapshots.capture(this, options, {
+      ready: async () => {
+        await this.updateComplete;
+        if (this.svgEl && this.awaitingFitMeasurement() && svgRasterBox(this.svgEl)) {
+          // A first update can mount the sized viewport before ResizeObserver delivers its
+          // content box. Render the marks at that allocation before reading their geometry.
+          const style = this.ownerDocument.defaultView!.getComputedStyle(this.svgEl);
+          this.plotWidth = finiteNumber(Number.parseFloat(style.inlineSize), 0);
+          this.plotHeight = finiteNumber(Number.parseFloat(style.blockSize), 0);
+          await this.updateComplete;
+        }
+        if (this.loading || this.preparedInvalid || this.preparedPending || this.preparedRequestFailed || !this.svgEl) {
+          throw new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
+        }
+        if (this.awaitingFitMeasurement() || !svgRasterBox(this.svgEl)) throw new DOMException('The chart has no rendered plot to rasterize.', 'InvalidStateError');
+        return svgRasterSupported(this.svgEl) ? this.svgEl : undefined;
+      },
+      allocation: () => this.svgEl && svgRasterBox(this.svgEl),
+      draw: (svg, canvas, encode) => {
+        const context = canvas.getContext('2d');
+        if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
+        paintSvgToCanvas(svg, context, canvas.width, canvas.height);
+        return encode();
+      },
+      legend: async (): Promise<SnapshotLegendCompositor> => (await import('./chart-snapshot-legend.js')).appendSnapshotLegend,
+    });
+  }
+
   /**
    * Returns a spreadsheet-safe CSV snapshot over the complete canonical record domain: the
    * greatest of the label count and every series' data count. Missing labels and values become
    * empty aligned cells, so a longer or ragged series is never truncated or shifted. Prepared
    * ordered series export each displayed observation on a separate row, with original index
    * and coordinates in its label and empty cells for other series. No source read is started.
-   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
-   * SVG ignores them.
+   * `options.delimiter` (default `,`; `'auto'` follows the effective locale), `options.decimal`
+   * (`'.'`, `','` or `'auto'`; defaults to `'auto'` with the auto delimiter, else `'.'`) and
+   * `options.lineEnding` (default CRLF) shape the CSV text; SVG and PNG ignore them. `'png'`
+   * returns a PNG data URL of the rendered plot at its CSS size times `devicePixelRatio`, with a
+   * transparent background; it is empty while an update is pending, before the plot has a layout
+   * box, or when the browser cannot draw or encode it. Use `snapshotPng()` for a settled, sized or
+   * backgrounded image.
    */
   exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
+    if (format === 'png') {
+      if (this.isUpdatePending || this.awaitingFitMeasurement() || !this.svgEl || this.loading || this.preparedPending || this.preparedRequestFailed) return '';
+      try { return rasterizeSvgPng(this.svgEl, this.ownerDocument.defaultView?.devicePixelRatio || 1); }
+      catch { return ''; }
+    }
     if (format === 'svg') {
       const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
       if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
       return new XMLSerializerCtor().serializeToString(this.svgEl);
     }
     this.refreshPreparedModel();
-    const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)], options);
+    const csv = resolveCsvTextOptions(options, this.effectiveLocale);
+    const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)], csv);
     if (this.preparedModel?.kind === 'series') {
       const rows: string[] = [];
       this.preparedModel.series.forEach((entry, datasetIndex) => entry.samples.forEach((point, index) => {
@@ -2325,9 +2384,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         const label = this.datumLabel(datasetIndex, index);
         const value = callerFormatterCell(this.formatter, { value: point.y, surface: 'export', datasetIndex, index,
           label, seriesLabel: entry.label, axis: 'y' }) ?? point.y;
-        rows.push(csvRow([label, ...this.displayDatasets.map((_series, position) => position === datasetIndex ? value : '')], options));
+        rows.push(csvRow([label, ...this.displayDatasets.map((_series, position) => position === datasetIndex ? value : '')], csv));
       }));
-      return csvLines([header, ...rows], options);
+      return csvLines([header, ...rows], csv);
     }
     const canonicalCategories = this.preparedModel?.kind === 'categories' ? this.preparedModel.series : undefined;
     const rows = Array.from({ length: this.recordCount() }, (_, index) => {
@@ -2348,9 +2407,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
               }) ?? value
             : '';
         }),
-      ], options);
+      ], csv);
     });
-    return csvLines([header, ...rows], options);
+    return csvLines([header, ...rows], csv);
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
@@ -2456,6 +2515,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.snapshots.disconnect();
     this.detached.schedule();
   }
 

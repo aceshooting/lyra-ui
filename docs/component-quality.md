@@ -9,12 +9,12 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **340**
-- Exact same-test/same-instance populated or open axe evidence: **339**
+- Public tags: **341**
+- Exact same-test/same-instance populated or open axe evidence: **340**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
-- Visual-regression enrollment: **96** tags
-- Forced-colors visual enrollment: **9** tags
+- Visual-regression enrollment: **97** tags
+- Forced-colors visual enrollment: **10** tags
 - Manually verified assistive-technology pairings: **0**
 - Scale counter budgets: **103** tags
 
@@ -282,6 +282,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-permission-rules`](component-integration.md#lr-permission-rules) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | measured |
 | [`lr-phone-input`](component-integration.md#lr-phone-input) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-pie-chart`](component-integration.md#lr-pie-chart) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | complete | source signal | source signal | visual enrolled | not verified | measured |
+| [`lr-pivot-table`](component-integration.md#lr-pivot-table) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | complete | N/A | source signal | visual enrolled | not verified | unmeasured |
 | [`lr-polar-area-chart`](component-integration.md#lr-polar-area-chart) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | complete | source signal | source signal | not enrolled | not verified | measured |
 | [`lr-policy-summary`](component-integration.md#lr-policy-summary) | stable | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-poll-status`](component-integration.md#lr-poll-status) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |

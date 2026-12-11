@@ -87,6 +87,14 @@ export const styles = css`
     color: var(--lr-table-caption-color, inherit);
     padding: var(--lr-table-caption-padding, 0);
   }
+  /* caption-display='hidden': the caption leaves the eye and the layout but keeps naming the grid.
+     The base is its containing block, so the hidden box never extends a scrolling ancestor. */
+  :host([caption-display='hidden']) [part='base'] {
+    position: relative;
+  }
+  :host([caption-display='hidden']) [part='caption'] {
+    ${visuallyHidden}
+  }
   [part='filter-label'] {
     display: flex;
     /* Opt-in stacked label: --lr-table-filter-wrap: wrap with a --lr-table-filter-basis lets the

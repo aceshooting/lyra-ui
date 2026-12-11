@@ -528,6 +528,7 @@ export type { LyraFunnelStage } from './components/data/funnel/funnel.class.js';
 export type { LyraCategoryBarMarker, LyraCategoryBarValueFormatter, LyraCategoryBarValueRole } from './components/data/category-bar/category-bar.class.js';
 export type {
   LyraExportButtonAppearance,
+  LyraExportDecimal,
   LyraExportDelimiter,
   LyraExportFormat,
   LyraExportFormatDescriptor,
@@ -540,7 +541,7 @@ export {
   buildCsv,
   downloadBlob,
 } from './components/utility/export-button/csv.js';
-export type { LyraCsvColumn } from './components/utility/export-button/csv.js';
+export type { LyraCsvColumn, LyraCsvDecimal } from './components/utility/export-button/csv.js';
 export type {
   LyraMultiSplitCollapseChangeDetail,
   LyraMultiSplitCollapseMode,
@@ -738,6 +739,7 @@ export type {
   LyraChartType,
   LyraChartValueFormatter,
   LyraChartValueFormatterContext,
+  LyraCsvDecimalOption,
   LyraCsvTextOptions,
 } from './components/charts/chart/chart.class.js';
 export { preloadCharts } from './components/charts/chart/chart-preload.js';
@@ -2434,6 +2436,21 @@ export type {
   LyraTodoListEventMap,
   LyraTodoSeverity,
 } from './components/data/todo-list/todo-list.class.js';
+export type {
+  LyraPivotAggregation,
+  LyraPivotConfigDetail,
+  LyraPivotExportFormat,
+  LyraPivotField,
+  LyraPivotFieldType,
+  LyraPivotMeasure,
+  LyraPivotMemberOrder,
+  LyraPivotSort,
+  LyraPivotSortDetail,
+  LyraPivotSortDirection,
+  LyraPivotTableEventMap,
+  LyraPivotToggleDetail,
+  LyraPivotZone,
+} from './components/data/pivot-table/pivot-table.class.js';
 export type { LyraTableEventMap } from './components/data/table/table.class.js';
 export type { LyraTabGroupEventMap } from './components/layout/tab-group/tab-group.class.js';
 export type { LyraTextareaEventMap } from './components/forms/textarea/textarea.class.js';

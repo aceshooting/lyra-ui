@@ -30,9 +30,9 @@ webfont swap-in, wall-clock reads, the browser's default timezone, and the defau
 `system-ui`/`ui-monospace` font stacks resolving to whatever substitution the capturing host
 happens to have installed are all pinned (see `../scripts/visual-regression.mjs`'s header
 comment). The font substitution gap alone once cascaded into a 3.6% diff for word-cloud's
-spiral-search layout. The configured matrix is 116 stories and 339 live captures, spanning
+spiral-search layout. The configured matrix is 117 stories and 344 live captures, spanning
 light, dark, and RTL plus targeted forced-colors and narrow axes. While human review is pending,
-102 captures compare with retained tracked baselines and 237 are semantic, nonblank, or
+102 captures compare with retained tracked baselines and 242 are semantic, nonblank, or
 painted-pixel evidence only. `manifest.json` computes
 that matrix and records every exemption. The CI step (`.github/workflows/ci.yml`) remains blocking:
 semantic errors, console errors, missing reviewed baselines, and mismatches outside an explicit
@@ -99,9 +99,9 @@ exemption. To extend coverage, add another `<title>--<name>` story id from
 blocking `new` result; an evidence-only capture runs its assertions and stays under
 `.visual-diff-output/evidence/` until a human explicitly promotes that axis.
 
-The runner expands the 116 stories into 339 capture axes before partitioning. Its three CI shards
-contain 113 captures each. The blocking unit/config tests prove the shards are deterministic,
-disjoint, exhaustive, and balanced without changing the 102 retained-baseline plus 237
+The runner expands the 117 stories into 344 capture axes before partitioning. Its three CI shards
+contain 115, 115, and 114 captures. The blocking unit/config tests prove the shards are deterministic,
+disjoint, exhaustive, and balanced without changing the 102 retained-baseline plus 242
 evidence-only policy.
 
 Before any PNG is compared or retained as evidence, the harness recursively checks rendered shadow

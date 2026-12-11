@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 116);
-  assert.equal(captures.length, 340);
-  assert.equal(evidenceOnly.length, 238);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 117);
+  assert.equal(captures.length, 344);
+  assert.equal(evidenceOnly.length, 242);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -51,6 +51,7 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
         'message-parts--narrow-error-retry',
         'charts-chart--annotations-canary',
         'charts-litechart--logarithmic-scale-canary',
+        'data-display-pivot-table--subtotals-and-measures',
       ].map((storyId) => [storyId, axesByStory.get(storyId)?.sort()]),
     ),
     {
@@ -66,6 +67,7 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
       'message-parts--narrow-error-retry': ['narrow'],
       'charts-chart--annotations-canary': ['dark', 'forced-colors', 'light', 'rtl'],
       'charts-litechart--logarithmic-scale-canary': ['dark', 'light', 'rtl'],
+      'data-display-pivot-table--subtotals-and-measures': ['dark', 'forced-colors', 'light', 'rtl'],
     },
   );
 });
@@ -76,7 +78,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [114, 113, 113]);
+  assert.deepEqual(shards.map((shard) => shard.length), [115, 115, 114]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

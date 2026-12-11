@@ -41,13 +41,13 @@ import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { DEV_DIAGNOSTICS, devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { rowAttributes as applyRowAttributes } from './table-row-attributes.js';
-import { optionalSizeConverter, type LyraSize } from '../../../internal/variants.js';
+import { optionalSizeConverter, type LyraLabelDisplay, type LyraSize } from '../../../internal/variants.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { ColumnResizePointerSession, columnResizeAriaValues, columnResizeKeyboardWidth, columnResizePointerWidth, columnResizeWidth } from '../../../internal/column-resize.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { renderDataState } from '../../../internal/data-state-renderer.js';
-import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, frozenArray, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_PAGINATION_FORMAT, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
+import { DEFAULT_SKELETON_ROWS, TABLE_OVERRIDE_MESSAGE_KEYS, MAX_SKELETON_ROWS, MAX_PAGE_SIZE, MAX_TABLE_COLLECTION_ENTRIES, MAX_TABLE_ROWS, TABLE_SCROLL_OVERFLOW_TOLERANCE_PX, DEFAULT_RESIZE_MIN_WIDTH_PX, MISSING_CELL_RENDERER_WARNING, MISSING_ACCESSIBLE_NAME_WARNING, INERT_PRIORITY_COLUMN_CONFIG_WARNING, RESERVED_CELL_PART_WARNING, REJECTED_ROW_ATTRIBUTE_WARNING, HEADER_CELL_SELECTOR, BODY_CELL_SELECTOR, reservedCellPartNames, normalizeRowAttributes, frozenArray, keySet, storedKeySetFacade, isCompactEmptySize, TABLE_LAYOUT, TABLE_STACK, TABLE_STACK_LAYOUT, TABLE_STACK_HEADER, TABLE_CAPTION_DISPLAY, TABLE_PAGINATION_FORMAT, cellContentPartNames, stickyDirection, columnWrap, sanitizeCellStyle, normalizedEditTrigger, encodeKey, isImmutableSearchRow, createFilterStringifier, eventInteractiveTarget, type TableLoadingAppearance, type OwnedAnimationFrame, type TableResizeState, type TableRovingFocusSnapshot, type TableRowEntry, type TableSelectionMode, type TableExpansionMode, type TableSortMode, type TableSortIndicators, type TableScrollMode, type TableSortDirection, type TableStackMode, type TableStackLayout, type TableStackHeader, type TableRowAttributes, type TableGroupFooter, type TableColumn, type LyraTableEventMap } from './table-support.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn, LYRA_DEFAULT_showAllColumns, LYRA_DEFAULT_showFewerColumns, LYRA_DEFAULT_tableAdditionalColumns, LYRA_DEFAULT_tableEditCell, LYRA_DEFAULT_tableEditCellInRow, LYRA_DEFAULT_tableFilterLabel, LYRA_DEFAULT_tableFilterPlaceholder, LYRA_DEFAULT_tableLoading, LYRA_DEFAULT_tableLoadingMore, LYRA_DEFAULT_tableRowLimit, LYRA_DEFAULT_tableRowTotal } from '../../../internal/default-strings/data.generated.js';
@@ -143,7 +143,7 @@ const EMPTY_CELL_STYLE: Readonly<Record<string, string>> = Object.freeze({});
  * @cssprop [--lr-table-bar-min-inline-size=var(--lr-space-2xl)] - Minimum bar track length.
  * @csspart base - The root wrapper around the `<table>` and its footer controls.
  * @csspart table - The `<table role="grid">` element.
- * @csspart caption - The `<caption>` element, rendered only when `caption` is set.
+ * @csspart caption - The `<caption>` element, rendered only when `caption` is set; visually hidden under `caption-display="hidden"`.
  * @csspart head - The `<thead>` element; not rendered while `without-header-row` is set.
  * @csspart header-cell - Each `<th>` header cell.
  * @csspart resize-handle - The focusable separator used to resize a `resizable` column. Its
@@ -692,10 +692,29 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   /** The canonical host accessible name. Presence wins, including an explicitly empty string. */
   @property({ attribute: 'aria-label' }) private hostAccessibleLabel: string | null = null;
 
-  /** Optional visible caption rendered as the table's `<caption>`. Also names the grid (via
-   *  `aria-labelledby`) when no host `aria-label` is set. Consumer-supplied
-   *  text, not localized. */
+  /** Optional caption rendered as the table's `<caption>`. Also names the grid (via
+   *  `aria-labelledby`) when no host `aria-label` is set. Shown on screen unless `captionDisplay`
+   *  is `'hidden'`. Consumer-supplied text, not localized. */
   @property() caption = '';
+
+  private _captionDisplay: LyraLabelDisplay = 'visible';
+  /** Whether the `caption` renders on screen, with the same values as the form controls'
+   *  `label-display`. `'hidden'` keeps the `<caption>` in the accessibility tree, still naming the
+   *  grid, but takes it out of the layout -- for a table inside a container whose own header already
+   *  shows the same title. Blank, unsupported and removed values read as `'visible'`. Has no effect
+   *  without a `caption`.
+   *  @attr caption-display */
+  @property({ attribute: 'caption-display', reflect: true, converter: TABLE_CAPTION_DISPLAY })
+  get captionDisplay(): LyraLabelDisplay {
+    return this._captionDisplay;
+  }
+  set captionDisplay(next: LyraLabelDisplay) {
+    const normalized = TABLE_CAPTION_DISPLAY.normalizeReflected(this, 'caption-display', next);
+    const old = this._captionDisplay;
+    if (old === normalized) return;
+    this._captionDisplay = normalized;
+    this.requestUpdate('captionDisplay', old);
+  }
 
   /** Stable id for the `<caption>`, so `aria-labelledby` can point at it. */
   private readonly captionId = nextId('lr-table-caption');

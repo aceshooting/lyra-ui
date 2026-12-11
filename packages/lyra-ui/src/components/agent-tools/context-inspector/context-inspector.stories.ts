@@ -75,7 +75,7 @@ export const ExportFormatMenu: Story = {
   `,
 };
 
-/** CSV delimiter, line ending and BOM forwarded to the embedded export button. */
+/** CSV delimiter, decimal mark, line ending and BOM forwarded to the embedded export button. */
 export const SpreadsheetCsvExport: Story = {
   name: 'Semicolon CSV with BOM',
   render: () => html`
@@ -85,6 +85,7 @@ export const SpreadsheetCsvExport: Story = {
       .segments=${SEGMENTS}
       .exportFormats=${['csv']}
       export-delimiter=";"
+      export-decimal=","
       export-line-ending="crlf"
       export-bom
     ></lr-context-inspector>

@@ -356,6 +356,22 @@ it('forwards the CSV delimiter, line ending and BOM to the export control, keepi
   expect(exportButton.delimiter).to.equal(';');
 });
 
+it('forwards the CSV decimal mark to the export control, keeping it unset by default', async () => {
+  const el = (await fixture(html`<lr-context-inspector
+    .segments=${[{ id: 's1', label: 'System', text: 'Prompt', tokens: 1 }]}></lr-context-inspector>`)) as LyraContextInspector;
+  const exportButton = el.shadowRoot!.querySelector('lr-export-button') as LyraExportButton;
+  expect([el.exportDecimal, exportButton.decimal]).to.deep.equal([undefined, undefined]);
+  el.setAttribute('export-decimal', ' Auto ');
+  await el.updateComplete;
+  expect([el.exportDecimal, exportButton.decimal]).to.deep.equal(['auto', 'auto']);
+  el.setAttribute('export-decimal', 'comma');
+  await el.updateComplete;
+  expect([el.exportDecimal, exportButton.decimal]).to.deep.equal([undefined, undefined]);
+  el.exportDecimal = ',';
+  await el.updateComplete;
+  expect(exportButton.decimal).to.equal(',');
+});
+
 it('renders the default English built-in copy with no locale registered and no .strings override', async () => {
   const el = (await fixture(html`<lr-context-inspector></lr-context-inspector>`)) as LyraContextInspector;
   expect(el.shadowRoot!.querySelector('lr-empty')!.getAttribute('heading')).to.equal('No context segments');

@@ -7,6 +7,7 @@
       "lr-chord",
       "lr-choropleth",
       "lr-description-list",
+      "lr-pivot-table",
       "lr-radial-bar",
       "lr-sankey",
       "lr-tile-map",

@@ -71,12 +71,12 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 340,
-    "automatedAccessibility": 339,
+    "componentCount": 341,
+    "automatedAccessibility": 340,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
-    "visualEnrolled": 96,
-    "forcedColorsEnrolled": 9,
+    "visualEnrolled": 97,
+    "forcedColorsEnrolled": 10,
     "assistiveTechnologyVerified": 0,
     "scaleMeasured": 103
   },
@@ -5477,6 +5477,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -6045,6 +6046,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -7158,6 +7160,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -9897,6 +9900,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -17878,7 +17882,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2426,
+              "line": 2427,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21394,6 +21398,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -25274,7 +25279,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 950,
+              "line": 959,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -30867,6 +30872,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -31195,6 +31201,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -35328,6 +35335,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -35786,6 +35794,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -46348,6 +46357,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -46371,6 +46381,227 @@
           "src/components/charts/chart/scatter-chart-color-scale.test.ts",
           "src/components/charts/chart/scatter-color-scale.property.test.ts",
           "src/components/charts/chart/subclasses.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
+      "tag": "lr-pivot-table",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/pivot-table/pivot-table-builder.test.ts",
+              "test": "exposes each area as a listbox of options with the roving chip selected",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pivot-table/pivot-table-builder.test.ts",
+              "test": "renders four labelled zones with one roving tab stop and is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pivot-table/pivot-table.test.ts",
+              "test": "caps rendered rows and value columns with localized notes and keeps both grand totals",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pivot-table/pivot-table.test.ts",
+              "test": "collapses and expands row groups from one roving tab stop, swapping arrows under RTL",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/pivot-table/pivot-table.test.ts",
+              "test": "renders an accessible cross-tab with subtotals and grand totals in English with no locale registered",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/pivot-table/pivot-table-builder.test.ts",
+              "test": "moves focus with arrow keys, swapping left and right under RTL",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/pivot-table/pivot-table-builder.test.ts",
+              "test": "moves focus with arrow keys, swapping left and right under RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/pivot-table/pivot-table.test.ts",
+              "test": "shows a localized empty state without data and keeps a 320px allocation scrolling inside",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "complete",
+          "stories": [
+            "data-display-pivot-table--subtotals-and-measures"
+          ],
+          "axes": [
+            "dark",
+            "forced-colors",
+            "light",
+            "rtl"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "automated screenshot enrollment"
+            }
+          ],
+          "reviewer": "maintainer",
+          "reviewedAt": "2026-12-08",
+          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/pivot-table/pivot-table.class.ts",
+              "line": 505,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "enrolled-automated-visual",
+          "stories": [
+            "data-display-pivot-table--subtotals-and-measures"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "forced-colors emulated screenshot axis"
+            }
+          ],
+          "limitation": "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/pivot-table/pivot-table-builder.test.ts",
+          "src/components/data/pivot-table/pivot-table-model.property.test.ts",
+          "src/components/data/pivot-table/pivot-table-model.test.ts",
+          "src/components/data/pivot-table/pivot-table.test.ts"
         ],
         "visual": "visual-baselines/manifest.json",
         "ssr": "src/ssr.ts"
@@ -46698,6 +46929,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -49609,6 +49841,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -54589,6 +54822,7 @@
           "src/components/charts/chart/lite-chart-missing-categories.test.ts",
           "src/components/charts/chart/lite-chart-null-style.test.ts",
           "src/components/charts/chart/lite-chart-performance-scale.test.ts",
+          "src/components/charts/chart/lite-chart-png-export.test.ts",
           "src/components/charts/chart/lite-chart-polar.property.test.ts",
           "src/components/charts/chart/lite-chart-polar.test.ts",
           "src/components/charts/chart/lite-chart-prepared-data-scale.test.ts",
@@ -61883,6 +62117,18 @@
               "state": "populated"
             },
             {
+              "file": "src/components/data/table/table-caption-display.test.ts",
+              "test": "stays visually hidden while rows are stacked",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/table/table-caption-display.test.ts",
+              "test": "visually hides the caption, takes no layout and keeps it as the grid name",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/data/table/table-cell-link.test.ts",
               "test": "renders a real anchor per row with the content inside and no rel for a same-tab link",
               "target": "el",
@@ -62098,8 +62344,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/data/table/table-cell-tokens.test.ts",
-              "test": "wraps a nowrap column while stacked so a card never scrolls sideways, LTR and RTL at 320px",
+              "file": "src/components/data/table/table-caption-display.test.ts",
+              "test": "keeps the hidden caption inside the table without inflating a scroller (${dir}, 320px)",
               "kind": "320px allocation test signal"
             }
           ]
@@ -62209,6 +62455,7 @@
           "src/components/data/table/table-auto-sizing.test.ts",
           "src/components/data/table/table-bar-value.test.ts",
           "src/components/data/table/table-boundaries.test.ts",
+          "src/components/data/table/table-caption-display.test.ts",
           "src/components/data/table/table-cell-content.test.ts",
           "src/components/data/table/table-cell-link.test.ts",
           "src/components/data/table/table-cell-tokens.test.ts",

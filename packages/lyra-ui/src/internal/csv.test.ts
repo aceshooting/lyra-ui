@@ -1,5 +1,14 @@
 import { expect } from '@open-wc/testing';
-import { escapeCsvField, escapeDelimitedField, buildCsv, downloadBlob } from './csv.js';
+import {
+  escapeCsvField,
+  escapeDelimitedField,
+  buildCsv,
+  csvRow,
+  downloadBlob,
+  formatCsvNumber,
+  localeDecimalMark,
+  resolveCsvTextOptions,
+} from './csv.js';
 
 /** Spelled via `fromCharCode` rather than a source literal so no invisible character sits in
  *  this file. */
@@ -156,4 +165,55 @@ it('quotes a finite number whose text contains the delimiter and never exports O
   class Row { get total(): number { return 3; } }
   expect(buildCsv([{}, new Row() as unknown as Record<string, unknown>, { constructor: 'own' }], columns))
     .to.equal('C,T,N\r\n,,\r\n,,3\r\nown,,');
+});
+
+describe('csv decimal mark', () => {
+  it('writes a comma decimal mark without grouping and keeps the point by default', () => {
+    expect(formatCsvNumber(1234.5, ',')).to.equal('1234,5');
+    expect(formatCsvNumber(1234567.25, ',')).to.equal('1234567,25');
+    expect(formatCsvNumber(1234.5)).to.equal('1234.5');
+    expect(formatCsvNumber(1234.5, '.')).to.equal('1234.5');
+    // Exponent forms keep JavaScript's notation with the same decimal mark.
+    expect(formatCsvNumber(1.5e-7, ',')).to.equal('1,5e-7');
+    expect(formatCsvNumber(2.5e21, ',')).to.equal('2,5e+21');
+    expect(formatCsvNumber(-0, ',')).to.equal('0');
+  });
+
+  it('keeps a negative comma-decimal number an unguarded numeric cell', () => {
+    expect(escapeDelimitedField(-1234.5, { delimiter: ';', decimal: ',' })).to.equal('-1234,5');
+    expect(escapeDelimitedField(12.5, { delimiter: '\t', decimal: ',' })).to.equal('12,5');
+    // Caller strings keep their formula guard and are never rewritten.
+    expect(escapeDelimitedField('-12.5', { delimiter: ';', decimal: ',' })).to.equal("'-12.5");
+  });
+
+  it('quotes a comma-decimal number under a comma delimiter', () => {
+    expect(escapeDelimitedField(1234.5, { delimiter: ',', decimal: ',' })).to.equal('"1234,5"');
+    expect(escapeDelimitedField(-3.25, { decimal: ',' })).to.equal('"-3,25"');
+    expect(escapeDelimitedField(7, { decimal: ',' })).to.equal('7');
+    expect(csvRow(['a', 1.5], { delimiter: ',', decimal: ',' })).to.equal('a,"1,5"');
+  });
+
+  it('buildCsv applies the decimal mark and leaves the default output unchanged', () => {
+    const columns = [{ key: 'id', label: 'ID' }, { key: 'v', label: 'V' }];
+    const rows = [{ id: 'a', v: 1234.5 }, { id: 'b', v: -12.5 }];
+    expect(buildCsv(rows, columns, { delimiter: ';', decimal: ',' })).to.equal('ID;V\r\na;1234,5\r\nb;-12,5');
+    expect(buildCsv(rows, columns, { delimiter: ';' })).to.equal('ID;V\r\na;1234.5\r\nb;-12.5');
+    expect(buildCsv(rows, columns)).to.equal('ID,V\r\na,1234.5\r\nb,-12.5');
+  });
+
+  it('resolves auto from the locale and defaults the decimal mark from the delimiter setting', () => {
+    expect(localeDecimalMark('fr-FR')).to.equal(',');
+    expect(localeDecimalMark('de-DE')).to.equal(',');
+    expect(localeDecimalMark('en-US')).to.equal('.');
+    expect(localeDecimalMark('not a locale')).to.equal('.');
+    expect(resolveCsvTextOptions({ delimiter: 'auto' }, 'fr-FR')).to.deep.equal({ delimiter: ';', decimal: ',', lineEnding: '\r\n' });
+    expect(resolveCsvTextOptions({ delimiter: 'auto' }, 'en-US')).to.deep.equal({ delimiter: ',', decimal: '.', lineEnding: '\r\n' });
+    // An explicit delimiter keeps the established point unless the decimal mark is requested.
+    expect(resolveCsvTextOptions({ delimiter: ';' }, 'fr-FR')).to.deep.equal({ delimiter: ';', decimal: '.', lineEnding: '\r\n' });
+    expect(resolveCsvTextOptions({}, 'fr-FR')).to.deep.equal({ delimiter: ',', decimal: '.', lineEnding: '\r\n' });
+    expect(resolveCsvTextOptions({ decimal: 'auto', lineEnding: '\n' }, 'de-DE')).to.deep.equal({ delimiter: ',', decimal: ',', lineEnding: '\n' });
+    expect(resolveCsvTextOptions({ delimiter: 'auto', decimal: '.' }, 'fr-FR')).to.deep.equal({ delimiter: ';', decimal: '.', lineEnding: '\r\n' });
+    // Unknown decimal values fall back to the point.
+    expect(resolveCsvTextOptions({ decimal: 'x' as never }, 'fr-FR').decimal).to.equal('.');
+  });
 });

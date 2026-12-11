@@ -720,6 +720,12 @@
       "comparisonReason": "The expanded list with its task details is enrolled as automated evidence pending human visual review."
     },
     {
+      "id": "data-display-pivot-table--subtotals-and-measures",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The sorted cross-tab with subtotals is enrolled as automated evidence pending human visual review."
+    },
+    {
       "id": "table--default",
       "profile": "standard",
       "comparisonPolicy": "evidence-only",
@@ -969,6 +975,9 @@
     ],
     "lr-pie-chart": [
       "charts-pie--default"
+    ],
+    "lr-pivot-table": [
+      "data-display-pivot-table--subtotals-and-measures"
     ],
     "lr-polar-area-chart": [
       "charts-polararea--default"

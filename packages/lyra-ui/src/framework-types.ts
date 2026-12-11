@@ -115,6 +115,7 @@ import type { LyraGauge } from './components/data/gauge/gauge.class.js';
 import type { LyraGraphQueryBuilder, LyraGraphQueryBuilderEventMap } from './components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmap, LyraHeatmapEventMap } from './components/data/heatmap/heatmap.class.js';
 import type { LyraPagination, LyraPaginationEventMap } from './components/data/pagination/pagination.class.js';
+import type { LyraPivotTable, LyraPivotTableEventMap } from './components/data/pivot-table/pivot-table.class.js';
 import type { LyraRadialBar } from './components/data/radial-bar/radial-bar.class.js';
 import type { LyraSankey, LyraSankeyEventMap } from './components/data/sankey/sankey.class.js';
 import type { LyraSequenceStrip, LyraSequenceStripEventMap } from './components/data/sequence-strip/sequence-strip.class.js';
@@ -4082,6 +4083,7 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraContextInspector,
       | 'exportBom'
+      | 'exportDecimal'
       | 'exportDelimiter'
       | 'exportFilename'
       | 'exportFormats'
@@ -4108,6 +4110,7 @@ export interface LyraComponentTypeMap {
     cssNames: never;
     attributeAliases: {
       'export-bom'?: LyraContextInspector['exportBom'];
+      'export-decimal'?: LyraContextInspector['exportDecimal'];
       'export-delimiter'?: LyraContextInspector['exportDelimiter'];
       'export-filename'?: LyraContextInspector['exportFilename'];
       'export-line-ending'?: LyraContextInspector['exportLineEnding'];
@@ -6657,6 +6660,7 @@ export interface LyraComponentTypeMap {
       | 'appearance'
       | 'bom'
       | 'columns'
+      | 'decimal'
       | 'delimiter'
       | 'disabled'
       | 'filename'
@@ -12015,6 +12019,53 @@ export interface LyraComponentTypeMap {
       'zoom-axis'?: LyraPieChart['zoomAxis'];
     };
   };
+  'lr-pivot-table': {
+    element: LyraPivotTable;
+    properties: LyraElementProperties<
+      LyraPivotTable,
+      | 'collapsedKeys'
+      | 'columns'
+      | 'data'
+      | 'fields'
+      | 'label'
+      | 'locale'
+      | 'maxRenderedColumns'
+      | 'maxRenderedRows'
+      | 'measures'
+      | 'rows'
+      | 'sort'
+      | 'strings'
+      | 'withBuilder',
+      {}
+    >;
+    events: LyraPivotTableEventMap;
+    eventNames:       | 'lr-copy'
+      | 'lr-copy-error'
+      | 'lr-error'
+      | 'lr-pivot-config-change'
+      | 'lr-pivot-config-request'
+      | 'lr-pivot-sort-change'
+      | 'lr-pivot-sort-request'
+      | 'lr-pivot-toggle'
+      | 'lr-pivot-toggle-request';
+    cssNames:       | '--lr-pivot-table-border-color'
+      | '--lr-pivot-table-cell-padding'
+      | '--lr-pivot-table-chip-bg'
+      | '--lr-pivot-table-chip-dragging-bg'
+      | '--lr-pivot-table-chip-hover-bg'
+      | '--lr-pivot-table-control-hover-bg'
+      | '--lr-pivot-table-header-bg'
+      | '--lr-pivot-table-indent'
+      | '--lr-pivot-table-max-block-size'
+      | '--lr-pivot-table-surface'
+      | '--lr-pivot-table-total-bg'
+      | '--lr-pivot-table-zone-drop-bg';
+    attributeAliases: {
+      'max-rendered-columns'?: LyraPivotTable['maxRenderedColumns'];
+      'max-rendered-rows'?: LyraPivotTable['maxRenderedRows'];
+      'with-builder'?: LyraPivotTable['withBuilder'];
+    };
+  };
   'lr-polar-area-chart': {
     element: LyraPolarAreaChart;
     properties: LyraElementProperties<
@@ -15571,6 +15622,7 @@ export interface LyraComponentTypeMap {
       | 'autoCorrect'
       | 'canExpand'
       | 'caption'
+      | 'captionDisplay'
       | 'columns'
       | 'columnsHideLabel'
       | 'defaultSortDir'
@@ -15753,6 +15805,7 @@ export interface LyraComponentTypeMap {
     attributeAliases: {
       'aria-label'?: LyraAttributeValue<string | null>;
       'autocorrect'?: LyraTable['autoCorrect'];
+      'caption-display'?: LyraTable['captionDisplay'];
       'columns-hide-label'?: LyraTable['columnsHideLabel'];
       'default-sort-dir'?: LyraTable['defaultSortDir'];
       'empty-columns-description'?: LyraTable['emptyColumnsDescription'];

@@ -211,9 +211,11 @@ const coreRawBudget = {
   // graduation of the remaining experimental tags and their fixes bring it to 6,654,244 raw bytes;
   // the next 64-byte boundary is 6,654,272. Opt-in data-grid editing and pptx speaker notes grow
   // the graph to 21 files and 6,702,427 raw bytes; the next 64-byte boundary is 6,702,464.
-  reviewedCoreMeasurementBytes: 6_702_427,
+  // The pivot table, localized CSV options, table captions and SVG snapshot rendering bring the
+  // 22-file graph to 6,760,796 raw bytes. The next 64-byte boundary is 6,760,832.
+  reviewedCoreMeasurementBytes: 6_760_796,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 37,
+  selectedRegressionHeadroomBytes: 36,
 };
 
 /**

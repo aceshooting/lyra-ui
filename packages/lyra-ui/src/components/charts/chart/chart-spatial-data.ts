@@ -2,7 +2,7 @@ import type { LyraChartInstance } from './chart-types.js';
 import type { SpatialSourceController } from '../../../internal/spatial-source-controller.js';
 export { SpatialSourceController, spatialContains } from '../../../internal/spatial-source-controller.js';
 import type { LyraSpatialBounds, LyraSpatialBin, LyraSpatialChartPoint, LyraSpatialChartSeries } from '../../../utilities/data-spatial.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, type LyraResolvedCsvTextOptions } from '../../../internal/csv.js';
 
 /** Resolve an exact visible point against the same source that accepted the lookup. */
 export async function revealSpatialViewport(
@@ -79,7 +79,7 @@ export function spatialCsv(
   points: readonly LyraSpatialChartPoint[],
   bins: readonly LyraSpatialBin[],
   format?: SpatialCsvNumericFormatter,
-  options: LyraCsvTextOptions = {},
+  options: Partial<LyraResolvedCsvTextOptions> = {},
 ): string {
   if (series.length > 1000 || points.length + bins.length > 1000) {
     throw new RangeError('Spatial export exceeds its record budget.');

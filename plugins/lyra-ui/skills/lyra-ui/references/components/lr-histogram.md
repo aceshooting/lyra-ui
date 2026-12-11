@@ -112,7 +112,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
   `1000`, range 2–1,000), `chartArea` (readonly).
 
-**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
+**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited.
+With `renderer="builtin"`, `exportData('png')` and `snapshotPng()` rasterize the SVG plot under
+`lr-lite-chart`'s PNG contract instead of rejecting. `appendSamples(values,
 maxSamples?)` appends finite raw samples and keeps a rolling window of the newest `maxSamples`
 (at most 10,000, also the default; an assigned `values` array longer than that keeps its newest
 10,000 samples, with a localized `limit` notice). The bounded immutable window reuses existing

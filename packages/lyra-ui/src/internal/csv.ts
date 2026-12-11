@@ -1,3 +1,5 @@
+import { getNumberFormat } from './intl-cache.js';
+
 /**
  * Guard every common ASCII and fullwidth formula sigil. Spreadsheet engines vary in whether
  * leading '-' is interpreted as a formula, leading whitespace is stripped before the cell is
@@ -18,11 +20,40 @@ export function escapeCsvField(value: unknown): string {
   return escapeDelimitedField(value);
 }
 
+/** Decimal mark of the finite numbers written into delimited text. */
+export type LyraCsvDecimal = '.' | ',';
+
+/** A requested decimal mark: `'auto'` uses the effective locale's (see {@link localeDecimalMark}). */
+export type LyraCsvDecimalOption = LyraCsvDecimal | 'auto';
+
+/**
+ * Writes a finite number for a spreadsheet cell: JavaScript's shortest round-trip text (no digit
+ * grouping, ASCII digits and sign, exponent form for very large or small magnitudes such as
+ * `1e+21` or `1.5e-7`), with `decimal` as the decimal mark (`1234,5`, `1,5e-7`). Comma-decimal
+ * spreadsheet locales read the comma form as a number and the point form as text or a date.
+ */
+export function formatCsvNumber(value: number, decimal: LyraCsvDecimal = '.'): string {
+  const text = String(value);
+  return decimal === ',' ? text.replace('.', ',') : text;
+}
+
+/** The decimal mark `locale` writes: `','` when its decimal separator is a comma, else `'.'`. */
+export function localeDecimalMark(locale: string): LyraCsvDecimal {
+  try {
+    const decimal = getNumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal');
+    return decimal?.value === ',' ? ',' : '.';
+  } catch {
+    return '.';
+  }
+}
+
 export interface LyraDelimitedFieldOptions {
   /** Field separator; an empty string falls back to `,`. Defaults to `,`. */
   readonly delimiter?: string;
   /** Text-prefixes a caller string whose first character is a formula sigil. Defaults to `true`. */
   readonly escapeFormulas?: boolean;
+  /** Decimal mark of a finite number; defaults to `'.'`. Caller strings are never rewritten. */
+  readonly decimal?: LyraCsvDecimal | undefined;
 }
 
 /** {@link escapeCsvField} for any delimiter and formula policy: quotes a field containing the
@@ -32,7 +63,7 @@ export function escapeDelimitedField(value: unknown, options: LyraDelimitedField
   // strings, where a leading minus is data rather than trusted numeric type information.
   const delimiter = options.delimiter || ',';
   if (typeof value === 'number' && Number.isFinite(value)) {
-    const text = String(value);
+    const text = formatCsvNumber(value, options.decimal);
     // A delimiter that can occur in a number (`.`, `-`, a digit) would otherwise split the cell.
     return text.includes(delimiter) ? `"${text}"` : text;
   }
@@ -60,6 +91,9 @@ export interface LyraBuildCsvOptions {
   readonly bom?: boolean | undefined;
   /** Field separator; an empty string falls back to `,`. Defaults to `,`. */
   readonly delimiter?: string | undefined;
+  /** Decimal mark of finite numbers: `'.'` (default) or `','` (no digit grouping). A comma decimal
+   *  under a comma delimiter is quoted, so the cell is never split. */
+  readonly decimal?: LyraCsvDecimal | undefined;
   /** Row terminator. Defaults to CRLF (`\r\n`). */
   readonly lineEnding?: string | undefined;
 }
@@ -81,7 +115,8 @@ export function buildCsv(
 ): string {
   const delimiter = options?.delimiter || ',';
   const lineEnding = options?.lineEnding || '\r\n';
-  const field = (value: unknown): string => escapeDelimitedField(value, { delimiter });
+  const decimal = options?.decimal;
+  const field = (value: unknown): string => escapeDelimitedField(value, { delimiter, decimal });
   const header = columns.map((c) => field(c.label)).join(delimiter);
   const body = rows.map((row) => columns.map((c) => field(rowValue(row, c.key))).join(delimiter));
   const csv = [header, ...body].join(lineEnding);
@@ -110,23 +145,49 @@ export function downloadBlob(
   }
 }
 
-/** Delimiter and row terminator of a component's `exportData('csv', options)` text. */
+/** Delimiter, decimal mark and row terminator of a component's `exportData('csv', options)` text. */
 export interface LyraCsvTextOptions {
-  /** Field separator; an empty string falls back to `,`. Defaults to `,`. A field containing it,
-   *  a quote or a line break is quoted. */
+  /** Field separator; an empty string falls back to `,`. Defaults to `,`. `'auto'` picks `';'` when
+   *  the component's effective locale writes a decimal comma, else `','`. A field containing the
+   *  separator, a quote or a line break is quoted. */
   readonly delimiter?: string | undefined;
+  /** Decimal mark of finite numbers: `'.'`, `','` or `'auto'` (the effective locale's). Defaults to
+   *  `'auto'` when `delimiter` is `'auto'`, else `'.'`. Numbers are never digit-grouped; a comma
+   *  decimal under a comma delimiter is quoted. Formatter-supplied text is written as given. */
+  readonly decimal?: LyraCsvDecimalOption | undefined;
   /** Row terminator; an empty string falls back to CRLF. Defaults to CRLF (`\r\n`). */
   readonly lineEnding?: string | undefined;
 }
 
+/** {@link LyraCsvTextOptions} with every `'auto'` resolved against a locale. */
+export interface LyraResolvedCsvTextOptions {
+  readonly delimiter: string;
+  readonly decimal: LyraCsvDecimal;
+  readonly lineEnding: string;
+}
+
+/** Resolves `'auto'` delimiter and decimal settings against `locale`, applying the defaults. An
+ *  unknown decimal value behaves as `'.'`. */
+export function resolveCsvTextOptions(options: LyraCsvTextOptions, locale: string): LyraResolvedCsvTextOptions {
+  const autoDelimiter = options.delimiter === 'auto';
+  const requested = options.decimal ?? (autoDelimiter ? 'auto' : '.');
+  const localeMark = autoDelimiter || requested === 'auto' ? localeDecimalMark(locale) : '.';
+  return {
+    delimiter: autoDelimiter ? (localeMark === ',' ? ';' : ',') : options.delimiter || ',',
+    decimal: requested === 'auto' ? localeMark : requested === ',' ? ',' : '.',
+    lineEnding: options.lineEnding || '\r\n',
+  };
+}
+
 /** Joins already-raw values into one escaped CSV row (no trailing line break), separated by
- *  `options.delimiter` (default `,`). */
-export function csvRow(values: readonly unknown[], options: LyraCsvTextOptions = {}): string {
+ *  `options.delimiter` (default `,`) with finite numbers using `options.decimal` (default `.`).
+ *  Takes resolved options, so a component resolves `'auto'` first ({@link resolveCsvTextOptions}). */
+export function csvRow(values: readonly unknown[], options: Partial<LyraResolvedCsvTextOptions> = {}): string {
   const delimiter = options.delimiter || ',';
-  return values.map((value) => escapeDelimitedField(value, { delimiter })).join(delimiter);
+  return values.map((value) => escapeDelimitedField(value, { delimiter, decimal: options.decimal })).join(delimiter);
 }
 
 /** Joins CSV rows with `options.lineEnding` (default CRLF). */
-export function csvLines(rows: readonly string[], options: LyraCsvTextOptions = {}): string {
+export function csvLines(rows: readonly string[], options: Partial<LyraResolvedCsvTextOptions> = {}): string {
   return rows.join(options.lineEnding || '\r\n');
 }

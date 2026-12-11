@@ -465,6 +465,8 @@ export type LyraPhoneInputVueProps = LyraVueCustomElement<'lr-phone-input'>;
 
 export type LyraPieChartVueProps = LyraVueCustomElement<'lr-pie-chart'>;
 
+export type LyraPivotTableVueProps = LyraVueCustomElement<'lr-pivot-table'>;
+
 export type LyraPolarAreaChartVueProps = LyraVueCustomElement<'lr-polar-area-chart'>;
 
 export type LyraPolicySummaryVueProps = LyraVueCustomElement<'lr-policy-summary'>;
@@ -930,6 +932,7 @@ export interface LyraVueGlobalComponents {
   'lr-permission-rules': LyraPermissionRulesVueProps;
   'lr-phone-input': LyraPhoneInputVueProps;
   'lr-pie-chart': LyraPieChartVueProps;
+  'lr-pivot-table': LyraPivotTableVueProps;
   'lr-polar-area-chart': LyraPolarAreaChartVueProps;
   'lr-policy-summary': LyraPolicySummaryVueProps;
   'lr-poll-status': LyraPollStatusVueProps;

@@ -1,3 +1,5 @@
+import { resolveCsvTextOptions } from '../../../internal/csv.js';
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-data-grid.js';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
@@ -196,6 +198,7 @@ it("honors exact CSV/copy/export options, compatibility aliases, and formula esc
 it("no longer resolves the removed `columns`/`filename` export option spellings", async () => {
   const element = await dataGrid(html`
     <lr-data-grid
+      lang="en"
       label="Export people"
       row-key="id"
       .columns=${columns}
@@ -213,7 +216,11 @@ it("no longer resolves the removed `columns`/`filename` export option spellings"
   expect(element.getDataAsCsv({ columnIds: ["team"] })).to.not.equal(
     element.getDataAsCsv({})
   );
-  expect(rowsAsDelimited(rows.slice(0, 1), columns, legacyCsvOptions)).to.equal(
+  const resolvedLegacyOptions = {
+    ...legacyCsvOptions,
+    ...resolveCsvTextOptions(legacyCsvOptions, element.lang),
+  };
+  expect(rowsAsDelimited(rows.slice(0, 1), columns, resolvedLegacyOptions)).to.equal(
     rowsAsDelimited(rows.slice(0, 1), columns, {})
   );
 
@@ -279,6 +286,14 @@ it("honors an explicit copy delimiter over the format default", async () => {
     })).to.equal(1);
     await Promise.resolve();
     expect(copied).to.equal('Ada\t7');
+    element.data = [{ id: 1, name: 'Ada', team: 'x', score: -12.5 }];
+    await element.updateComplete;
+    element.copySelectedRows({ columnIds: ['name', 'score'], includeHeaders: false });
+    await Promise.resolve();
+    expect(copied).to.equal('Ada\t-12.5');
+    element.copySelectedRows({ columnIds: ['name', 'score'], includeHeaders: false, decimal: ',' });
+    await Promise.resolve();
+    expect(copied).to.equal('Ada\t-12,5');
   } finally {
     if (clipboardDescriptor)
       Object.defineProperty(navigator, "clipboard", clipboardDescriptor);
@@ -836,4 +851,21 @@ it("copies with a fallback textarea even when the owner document has no body", a
     else Reflect.deleteProperty(frame.contentWindow!.navigator, "clipboard");
     frame.remove();
   }
+});
+
+it("writes the locale decimal comma into CSV on request and keeps the point by default", async () => {
+  registerLyraLocale("fr-FR", { ...LYRA_DEFAULT_STRINGS });
+  const amounts: Person[] = [
+    { id: 1, name: "Ada", team: "-1.5", score: 1234.5 },
+    { id: 2, name: "Lin", team: "x", score: -12.5 },
+  ];
+  const element = await dataGrid(html`
+    <lr-data-grid lang="fr-FR" label="Amounts" row-key="id" .columns=${columns} .data=${amounts}></lr-data-grid>
+  `);
+  const options = { columnIds: ["team", "score"], includeHeaders: false } as const;
+  expect(element.getDataAsCsv(options)).to.equal("'-1.5,1234.5\r\nx,-12.5");
+  expect(element.getDataAsCsv({ ...options, delimiter: "auto" })).to.equal("'-1.5;1234,5\r\nx;-12,5");
+  expect(element.getDataAsCsv({ ...options, delimiter: ";", decimal: "auto" })).to.equal("'-1.5;1234,5\r\nx;-12,5");
+  expect(element.getDataAsCsv({ ...options, decimal: "," })).to.equal("'-1.5,\"1234,5\"\r\nx,\"-12,5\"");
+  expect(rowsAsDelimited(amounts, columns, { ...options, delimiter: "\t", decimal: "," })).to.equal("'-1.5\t1234,5\r\nx\t-12,5");
 });

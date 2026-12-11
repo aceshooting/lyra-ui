@@ -20,6 +20,7 @@ export * from '../lr-graph-query-builder.js';
 export * from '../lr-heatmap.js';
 export * from '../lr-pagination.js';
 export * from '../lr-condition-builder.js';
+export * from '../lr-pivot-table.js';
 export * from '../lr-radial-bar.js';
 export * from '../lr-sankey.js';
 export * from '../lr-sequence-strip.js';

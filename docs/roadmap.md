@@ -60,8 +60,7 @@ Work below is sequenced for the 36.x minors.
      beyond month/agenda-only `lr-calendar` and read-only `lr-time-strip`.
    - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
      `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
-   - **Specialist follow-ups (after the above):** `lr-pivot-table` / BI cross-tab builder and
-     `lr-audio-waveform` trimmer/player.
+   - **Specialist follow-up (after the above):** `lr-audio-waveform` trimmer/player.
 4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and map adoption:**
    ship the reusable generic network-monitoring showcase and finish maintained consumer-app
    migrations off raw-engine workarounds ([map-adoption.md](roadmap/map-adoption.md)).

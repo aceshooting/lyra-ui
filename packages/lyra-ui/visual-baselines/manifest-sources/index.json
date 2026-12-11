@@ -432,6 +432,10 @@
       "family": "data"
     },
     {
+      "id": "data-display-pivot-table--subtotals-and-measures",
+      "family": "data"
+    },
+    {
       "id": "table--default",
       "family": "data"
     },
@@ -536,6 +540,7 @@
     "lr-pdf-viewer",
     "lr-phone-input",
     "lr-pie-chart",
+    "lr-pivot-table",
     "lr-polar-area-chart",
     "lr-popover",
     "lr-popup",

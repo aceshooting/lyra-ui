@@ -472,6 +472,8 @@ export type LyraPhoneInputSvelteProps = LyraSvelteElementProps<'lr-phone-input'>
 
 export type LyraPieChartSvelteProps = LyraSvelteElementProps<'lr-pie-chart'>;
 
+export type LyraPivotTableSvelteProps = LyraSvelteElementProps<'lr-pivot-table'>;
+
 export type LyraPolarAreaChartSvelteProps = LyraSvelteElementProps<'lr-polar-area-chart'>;
 
 export type LyraPolicySummarySvelteProps = LyraSvelteElementProps<'lr-policy-summary'>;
@@ -937,6 +939,7 @@ export interface LyraSvelteElements {
   'lr-permission-rules': LyraPermissionRulesSvelteProps;
   'lr-phone-input': LyraPhoneInputSvelteProps;
   'lr-pie-chart': LyraPieChartSvelteProps;
+  'lr-pivot-table': LyraPivotTableSvelteProps;
   'lr-polar-area-chart': LyraPolarAreaChartSvelteProps;
   'lr-policy-summary': LyraPolicySummarySvelteProps;
   'lr-poll-status': LyraPollStatusSvelteProps;
@@ -1280,6 +1283,7 @@ export interface LyraElementTagNameMap {
   'lr-permission-rules': LyraComponentTypeMap['lr-permission-rules']['element'];
   'lr-phone-input': LyraComponentTypeMap['lr-phone-input']['element'];
   'lr-pie-chart': LyraComponentTypeMap['lr-pie-chart']['element'];
+  'lr-pivot-table': LyraComponentTypeMap['lr-pivot-table']['element'];
   'lr-polar-area-chart': LyraComponentTypeMap['lr-polar-area-chart']['element'];
   'lr-policy-summary': LyraComponentTypeMap['lr-policy-summary']['element'];
   'lr-poll-status': LyraComponentTypeMap['lr-poll-status']['element'];

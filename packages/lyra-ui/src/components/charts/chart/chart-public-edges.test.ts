@@ -1,3 +1,4 @@
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -330,5 +331,25 @@ describe('lr-chart spatial point names', () => {
     await element.updateComplete;
     expect(button()!.textContent!.startsWith('Untitled: p,')).to.equal(true);
     expect(button()!.textContent!.endsWith('(series hidden)')).to.equal(true);
+  });
+});
+
+describe('csv decimal mark', () => {
+  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+
+  it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
+    const element = await fixture<LyraChart>(html`<lr-chart type="bar" without-animation lang="fr-FR"
+      .labels=${['a', 'b']} .datasets=${[{ label: 'S', data: [1234.5, -12.5] }]}></lr-chart>`);
+    expect(element.exportData('csv')).to.equal('label,S\r\na,1234.5\r\nb,-12.5');
+    expect(element.exportData('csv', { delimiter: ';' })).to.equal('label;S\r\na;1234.5\r\nb;-12.5');
+    expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('label;S\r\na;1234,5\r\nb;-12,5');
+    expect(element.exportData('csv', { delimiter: ';', decimal: 'auto' })).to.equal('label;S\r\na;1234,5\r\nb;-12,5');
+    expect(element.exportData('csv', { decimal: ',' })).to.equal('label,S\r\na,"1234,5"\r\nb,"-12,5"');
+  });
+
+  it('writes point coordinates with the locale decimal comma', async () => {
+    const element = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation lang="fr-FR"
+      .datasets=${[{ label: 'P', points: [{ x: 0.5, y: -2.25 }] }]}></lr-chart>`);
+    expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('label;P x;P y\r\n;0,5;-2,25');
   });
 });

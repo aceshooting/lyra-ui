@@ -2,12 +2,12 @@
   "locale": "es-419",
   "direction": "ltr",
   "source": {
-    "keyCount": 1963,
-    "sha256": "sha256:634886005e006f66f3800504b25ed28a2235611476777f85f90e66d289a52c29"
+    "keyCount": 1996,
+    "sha256": "sha256:aa17404bdc198addb169ac577d750b088e91071667b225ff8da666e38473143a"
   },
   "catalog": {
-    "keyCount": 1963,
-    "sha256": "sha256:f5615865f8dceea0bec3ee55936a8207ee0094207347c24d5c291f3095bfa0d4"
+    "keyCount": 1996,
+    "sha256": "sha256:f02129fe13922914294ce1b3c6bf857eed429b0be25c50820dcd354d1ebecd80"
   },
   "translator": {
     "status": "complete-original",

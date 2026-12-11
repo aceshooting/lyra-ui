@@ -5,6 +5,7 @@ import type {
   LyraClipboardWriteSuccess,
 } from '../../../internal/clipboard.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
+import type { LyraCsvDecimalOption } from '../../../internal/csv.js';
 
 /** A stable identity used by selection and expansion state. */
 export type DataGridKey = string | number;
@@ -255,7 +256,13 @@ export interface DataGridState extends DataGridColumnState {
 }
 
 export interface DataGridCsvOptions {
+  /** Field separator; defaults to `,`. `'auto'` picks `';'` when the grid's effective locale writes
+   *  a decimal comma, else `','`. */
   readonly delimiter?: string | undefined;
+  /** Decimal mark of finite numeric cells: `'.'`, `','` or `'auto'` (the effective locale's).
+   *  Defaults to `'auto'` with the auto delimiter, else `'.'`. Numbers are never digit-grouped; a
+   *  comma decimal under a comma delimiter is quoted. Formatter-supplied text is written as given. */
+  readonly decimal?: LyraCsvDecimalOption | undefined;
   readonly includeHeaders?: boolean | undefined;
   readonly columnIds?: readonly string[] | undefined;
   readonly escapeFormulas?: boolean | undefined;
@@ -266,8 +273,11 @@ export interface DataGridCopyOptions {
   readonly includeHeaders?: boolean | undefined;
   readonly format?: 'tsv' | 'csv' | undefined;
   readonly escapeFormulas?: boolean | undefined;
-  /** Overrides the delimiter that `format` would otherwise select. */
+  /** Overrides the delimiter that `format` would otherwise select; `'auto'` as in
+   *  {@link DataGridCsvOptions.delimiter}. */
   readonly delimiter?: string | undefined;
+  /** Decimal mark of finite numeric cells, as in {@link DataGridCsvOptions.decimal}. */
+  readonly decimal?: LyraCsvDecimalOption | undefined;
 }
 
 export interface DataGridExportOptions extends DataGridCsvOptions {

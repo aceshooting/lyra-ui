@@ -673,10 +673,13 @@ scroll position and the live chart. The returned image contains the plot and axe
 Supply `width` or `height` in integer pixels to override the corresponding allocated plot dimension.
 For a chart with no layout allocation (for example inside a hidden panel), supply both.
 An export supports up to 16,384 pixels per side and 16,777,216 total pixels.
+`background` paints a CSS color under the whole image, legend included; it is resolved in the
+chart's theme scope, so `var(--lr-color-surface)` works. Omitted, the PNG stays transparent.
 `InvalidStateError` indicates a disconnected chart, unavailable data, or a missing allocated dimension.
-`NotSupportedError` indicates a missing canvas renderer, including the histogram's built-in SVG mode.
-Invalid explicit dimensions reject with `RangeError`; canvas or encoding errors reject the promise.
-The Chart.js chart subclasses and `lr-box-plot` support the same method.
+`NotSupportedError` indicates a missing renderer. Invalid explicit dimensions or an invalid
+`background` reject with `RangeError`; a canvas that cannot draw or encode rejects with `OperationError`.
+The Chart.js chart subclasses, `lr-box-plot`, `lr-lite-chart` and the histogram's built-in SVG mode
+support the same method.
 
 Pass `{ includeLegend: true }` to append the rendered legend below the plot. The key uses the
 formatted dataset or slice labels, current swatches, text color and direction. Hidden entries

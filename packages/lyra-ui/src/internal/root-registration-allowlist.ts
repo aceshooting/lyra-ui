@@ -208,6 +208,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-permission-grant',
   'lr-permission-rules',
   'lr-phone-input',
+  'lr-pivot-table',
   'lr-policy-summary',
   'lr-poll-status',
   'lr-popover',

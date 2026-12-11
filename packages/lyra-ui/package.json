@@ -268,6 +268,7 @@
     "./components/data/graph-query-builder/graph-query-builder.class.js": "./dist/components/data/graph-query-builder/graph-query-builder.class.js",
     "./components/data/heatmap/heatmap.class.js": "./dist/components/data/heatmap/heatmap.class.js",
     "./components/data/pagination/pagination.class.js": "./dist/components/data/pagination/pagination.class.js",
+    "./components/data/pivot-table/pivot-table.class.js": "./dist/components/data/pivot-table/pivot-table.class.js",
     "./components/data/radial-bar/radial-bar.class.js": "./dist/components/data/radial-bar/radial-bar.class.js",
     "./components/data/sankey/sankey.class.js": "./dist/components/data/sankey/sankey.class.js",
     "./components/data/sequence-strip/sequence-strip.class.js": "./dist/components/data/sequence-strip/sequence-strip.class.js",
@@ -1238,6 +1239,10 @@
     "./components/lr-pie-chart.js": {
       "types": "./dist/components/lr-pie-chart.d.ts",
       "default": "./dist/components/lr-pie-chart.js"
+    },
+    "./components/lr-pivot-table.js": {
+      "types": "./dist/components/lr-pivot-table.d.ts",
+      "default": "./dist/components/lr-pivot-table.js"
     },
     "./components/lr-polar-area-chart.js": {
       "types": "./dist/components/lr-polar-area-chart.d.ts",

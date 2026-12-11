@@ -5,4 +5,4 @@ export {
   downloadBlob,
   escapeCsvField,
 } from '../../../internal/csv.js';
-export type { LyraBuildCsvOptions, LyraCsvColumn } from '../../../internal/csv.js';
+export type { LyraBuildCsvOptions, LyraCsvColumn, LyraCsvDecimal } from '../../../internal/csv.js';

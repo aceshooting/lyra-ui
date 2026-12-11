@@ -90,6 +90,7 @@ import type { LyraFlowControlsEventMap } from './components/data/flow-controls/f
 import type { LyraGraphQueryBuilderEventMap } from './components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmapEventMap } from './components/data/heatmap/heatmap-model.js';
 import type { LyraPaginationEventMap } from './components/data/pagination/pagination.class.js';
+import type { LyraPivotTableEventMap } from './components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from './components/data/sankey/sankey.class.js';
 import type { LyraSequenceStripEventMap } from './components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from './components/data/table/table-support.js';
@@ -1017,13 +1018,13 @@ export type LyraContentSettledEvent =
   | LyraStreamingTextEventMap['lr-content-settled'];
 
 /**
- * `lr-copy` — dispatched by 22 components: `<lr-artifact-panel>`, `<lr-code-block-core>`,
+ * `lr-copy` — dispatched by 23 components: `<lr-artifact-panel>`, `<lr-code-block-core>`,
  * `<lr-code-block>`, `<lr-commit-card>`, `<lr-context-inspector>`, `<lr-copy-button>`,
  * `<lr-data-grid>`, `<lr-diff-view>`, `<lr-document-compare>`, `<lr-env-list>`,
  * `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`,
- * `<lr-message-parts>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-streaming-text-core>`,
- * `<lr-streaming-text>`, `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union
- * of 17, e.g. `LyraArtifactPanelEventMap['lr-copy']`.
+ * `<lr-message-parts>`, `<lr-pivot-table>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`,
+ * `<lr-streaming-text-core>`, `<lr-streaming-text>`, `<lr-terminal>`, `<lr-tool-call-block>`,
+ * `<lr-xml-viewer>`; detail union of 18, e.g. `LyraArtifactPanelEventMap['lr-copy']`.
  */
 export type LyraCopyEvent =
   | LyraArtifactPanelEventMap['lr-copy']
@@ -1038,6 +1039,7 @@ export type LyraCopyEvent =
   | LyraMarkdownCoreEventMap['lr-copy']
   | LyraMarkdownEventMap['lr-copy']
   | LyraMessageActionsEventMap['lr-copy']
+  | LyraPivotTableEventMap['lr-copy']
   | LyraSelectionToolbarEventMap['lr-copy']
   | LyraStackTraceEventMap['lr-copy']
   | LyraStreamingTextEventMap['lr-copy']
@@ -1045,13 +1047,13 @@ export type LyraCopyEvent =
   | LyraXmlViewerEventMap['lr-copy'];
 
 /**
- * `lr-copy-error` — dispatched by 22 components: `<lr-artifact-panel>`, `<lr-code-block-core>`,
+ * `lr-copy-error` — dispatched by 23 components: `<lr-artifact-panel>`, `<lr-code-block-core>`,
  * `<lr-code-block>`, `<lr-commit-card>`, `<lr-context-inspector>`, `<lr-copy-button>`,
  * `<lr-data-grid>`, `<lr-diff-view>`, `<lr-document-compare>`, `<lr-env-list>`,
  * `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`,
- * `<lr-message-parts>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-streaming-text-core>`,
- * `<lr-streaming-text>`, `<lr-terminal>`, `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union
- * of 17, e.g. `LyraArtifactPanelEventMap['lr-copy-error']`.
+ * `<lr-message-parts>`, `<lr-pivot-table>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`,
+ * `<lr-streaming-text-core>`, `<lr-streaming-text>`, `<lr-terminal>`, `<lr-tool-call-block>`,
+ * `<lr-xml-viewer>`; detail union of 18, e.g. `LyraArtifactPanelEventMap['lr-copy-error']`.
  */
 export type LyraCopyErrorEvent =
   | LyraArtifactPanelEventMap['lr-copy-error']
@@ -1066,6 +1068,7 @@ export type LyraCopyErrorEvent =
   | LyraMarkdownCoreEventMap['lr-copy-error']
   | LyraMarkdownEventMap['lr-copy-error']
   | LyraMessageActionsEventMap['lr-copy-error']
+  | LyraPivotTableEventMap['lr-copy-error']
   | LyraSelectionToolbarEventMap['lr-copy-error']
   | LyraStackTraceEventMap['lr-copy-error']
   | LyraStreamingTextEventMap['lr-copy-error']
@@ -1311,13 +1314,14 @@ export type LyraEntitySelectEvent =
   | LyraProvenancePanelEventMap['lr-entity-select'];
 
 /**
- * `lr-error` — dispatched by 24 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
+ * `lr-error` — dispatched by 25 components: `<lr-animated-image>`, `<lr-artifact-panel>`,
  * `<lr-avatar>`, `<lr-code-block-core>`, `<lr-code-block>`, `<lr-commit-card>`,
  * `<lr-context-inspector>`, `<lr-copy-button>`, `<lr-data-grid>`, `<lr-diff-view>`,
  * `<lr-document-compare>`, `<lr-env-list>`, `<lr-icon>`, `<lr-image-editor>`, `<lr-include>`,
  * `<lr-json-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-message-actions>`,
- * `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-terminal>`, `<lr-tool-call-block>`,
- * `<lr-xml-viewer>`; detail union of 21, e.g. `LyraAnimatedImageEventMap['lr-error']`.
+ * `<lr-pivot-table>`, `<lr-selection-toolbar>`, `<lr-stack-trace>`, `<lr-terminal>`,
+ * `<lr-tool-call-block>`, `<lr-xml-viewer>`; detail union of 22, e.g.
+ * `LyraAnimatedImageEventMap['lr-error']`.
  */
 export type LyraErrorEvent =
   | LyraAnimatedImageEventMap['lr-error']
@@ -1337,6 +1341,7 @@ export type LyraErrorEvent =
   | LyraMarkdownCoreEventMap['lr-error']
   | LyraMarkdownEventMap['lr-error']
   | LyraMessageActionsEventMap['lr-error']
+  | LyraPivotTableEventMap['lr-error']
   | LyraSelectionToolbarEventMap['lr-error']
   | LyraStackTraceEventMap['lr-error']
   | LyraTerminalEventMap['lr-error']
@@ -2710,6 +2715,42 @@ export type LyraPinChangeEvent = LyraKnowledgeGraphExplorerEventMap['lr-pin-chan
  * `LyraKnowledgeGraphExplorerEventMap['lr-pin-change-request']`.
  */
 export type LyraPinChangeRequestEvent = LyraKnowledgeGraphExplorerEventMap['lr-pin-change-request'];
+
+/**
+ * `lr-pivot-config-change` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-config-change']`.
+ */
+export type LyraPivotConfigChangeEvent = LyraPivotTableEventMap['lr-pivot-config-change'];
+
+/**
+ * `lr-pivot-config-request` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-config-request']`.
+ */
+export type LyraPivotConfigRequestEvent = LyraPivotTableEventMap['lr-pivot-config-request'];
+
+/**
+ * `lr-pivot-sort-change` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-sort-change']`.
+ */
+export type LyraPivotSortChangeEvent = LyraPivotTableEventMap['lr-pivot-sort-change'];
+
+/**
+ * `lr-pivot-sort-request` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-sort-request']`.
+ */
+export type LyraPivotSortRequestEvent = LyraPivotTableEventMap['lr-pivot-sort-request'];
+
+/**
+ * `lr-pivot-toggle` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-toggle']`.
+ */
+export type LyraPivotToggleEvent = LyraPivotTableEventMap['lr-pivot-toggle'];
+
+/**
+ * `lr-pivot-toggle-request` — dispatched by `<lr-pivot-table>`; detail
+ * `LyraPivotTableEventMap['lr-pivot-toggle-request']`.
+ */
+export type LyraPivotToggleRequestEvent = LyraPivotTableEventMap['lr-pivot-toggle-request'];
 
 /**
  * `lr-play` — dispatched by 3 components: `<lr-animated-image>`, `<lr-av-player>`,
@@ -4548,6 +4589,12 @@ export interface LyraGlobalEventMap {
   'lr-permission-rule-change-request': LyraPermissionRuleChangeRequestEvent;
   'lr-pin-change': LyraPinChangeEvent;
   'lr-pin-change-request': LyraPinChangeRequestEvent;
+  'lr-pivot-config-change': LyraPivotConfigChangeEvent;
+  'lr-pivot-config-request': LyraPivotConfigRequestEvent;
+  'lr-pivot-sort-change': LyraPivotSortChangeEvent;
+  'lr-pivot-sort-request': LyraPivotSortRequestEvent;
+  'lr-pivot-toggle': LyraPivotToggleEvent;
+  'lr-pivot-toggle-request': LyraPivotToggleRequestEvent;
   'lr-play': LyraPlayEvent;
   'lr-point-activate': LyraPointActivateEvent;
   'lr-point-select': LyraPointSelectEvent;

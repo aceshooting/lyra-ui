@@ -79,8 +79,6 @@ it('rejects unavailable or incompatible renderers and a disconnected in-flight r
   el.remove();
   try { expect(await interrupted).to.equal('InvalidStateError'); }
   finally { resolve(null); }
-  const svg = await fixture<LyraChart>(html`<lr-histogram renderer="builtin" .values=${[1, 2]}></lr-histogram>`);
-  expect(await failure(svg.snapshotPng({ width: 200, height: 120 }))).to.equal('NotSupportedError');
 });
 
 it('keeps a visible chart usable after a failed snapshot', async () => {

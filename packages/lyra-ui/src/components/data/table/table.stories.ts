@@ -1282,6 +1282,15 @@ export const StackedWithCompactSortStrip: Story = {
   </div>`,
 };
 
+/** Inside a container whose header already shows the title, `caption-display="hidden"` keeps the
+ *  caption as the grid's accessible name without painting it a second time. */
+export const HiddenCaptionInWidget: Story = {
+  render: () => html`<lr-widget label="Quarterly accounts">
+    <lr-table caption="Quarterly accounts" caption-display="hidden"
+      .columns=${statusColumns} .rows=${rows} .rowKey=${(r: DemoRow) => r.id}></lr-table>
+  </lr-widget>`,
+};
+
 /** `rowHeader` names each row from its first cell, `without-header-row` drops the column headings,
  *  and `rowAttributes` adds a `data-*` hook for row styling. */
 export const RowHeadersWithoutHeaderRow: Story = {

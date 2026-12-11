@@ -218,6 +218,7 @@ export const AUTOLOADER_TAGS = [
   'lr-permission-rules',
   'lr-phone-input',
   'lr-pie-chart',
+  'lr-pivot-table',
   'lr-polar-area-chart',
   'lr-policy-summary',
   'lr-poll-status',

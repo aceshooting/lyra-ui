@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "39e7b9f5c3c6fcc45a3e",
+      "fingerprint": "f8fbf02248262448af13",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "22e7fde0d3cef1cdb50f",
+      "fingerprint": "c42095d6522dc95403c3",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "182b0fc8f75fbd05272b",
+      "fingerprint": "59ef49d2786740f4d77a",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "eeb760a61d3c6a2e1fae",
+      "fingerprint": "8af8159844843a111782",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -3693,6 +3693,132 @@
       }
     },
     {
+      "module": "src/components/data/pivot-table/pivot-table-model.ts",
+      "exportName": "LyraPivotField",
+      "kind": "interface",
+      "fingerprint": "2c507edf06bef5ba7c47",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-model-contracts",
+        "declaration": "LyraPivotField"
+      }
+    },
+    {
+      "module": "src/components/data/pivot-table/pivot-table-model.ts",
+      "exportName": "LyraPivotMeasure",
+      "kind": "interface",
+      "fingerprint": "e5ce805244c2e62a9696",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-model-contracts",
+        "declaration": "LyraPivotMeasure"
+      }
+    },
+    {
+      "module": "src/components/data/pivot-table/pivot-table-model.ts",
+      "exportName": "LyraPivotSort",
+      "kind": "interface",
+      "fingerprint": "5c90fb49abc2589157b1",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-model-contracts",
+        "declaration": "LyraPivotSort"
+      }
+    },
+    {
+      "module": "src/components/data/pivot-table/pivot-table.class.ts",
+      "exportName": "LyraPivotConfigDetail",
+      "kind": "interface",
+      "fingerprint": "930983c7529f57c33ab2",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-contracts",
+        "declaration": "LyraPivotConfigDetail"
+      }
+    },
+    {
+      "module": "src/components/data/pivot-table/pivot-table.class.ts",
+      "exportName": "LyraPivotSortDetail",
+      "kind": "interface",
+      "fingerprint": "f0d7da8bd216815ba659",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-contracts",
+        "declaration": "LyraPivotSortDetail"
+      }
+    },
+    {
+      "module": "src/components/data/pivot-table/pivot-table.class.ts",
+      "exportName": "LyraPivotToggleDetail",
+      "kind": "interface",
+      "fingerprint": "160d08e2c0df6954844f",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/pivot-table/pivot-table.class.ts",
+        "src/components/lr-pivot-table.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-pivot-table-pivot-table-contracts",
+        "declaration": "LyraPivotToggleDetail"
+      }
+    },
+    {
       "module": "src/components/data/radial-bar/radial-bar.class.ts",
       "exportName": "LyraRadialBarSegment",
       "kind": "interface",
@@ -3836,6 +3962,31 @@
         "kind": "utility",
         "name": "components-conversation-code-block-code-block-shared-contracts",
         "declaration": "LyraCodeBlockToggleDetail"
+      }
+    },
+    {
+      "module": "src/internal/png-snapshot.ts",
+      "exportName": "LyraChartSnapshotOptions",
+      "kind": "interface",
+      "fingerprint": "e17c2cddcfe2a6190c24",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/box-plot.class.ts",
+        "src/components/charts/chart/chart.class.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-box-plot.ts",
+        "src/components/lr-chart.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-chart-contracts",
+        "declaration": "LyraChartSnapshotOptions"
       }
     },
     {
@@ -5477,7 +5628,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCopyOptions",
       "kind": "interface",
-      "fingerprint": "db382ad41e63c8ffa9b8",
+      "fingerprint": "801ea8e80a48652a6fce",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5498,7 +5649,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCsvOptions",
       "kind": "interface",
-      "fingerprint": "bc759418e081bc04cd23",
+      "fingerprint": "1728af867ecda3779f05",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5561,7 +5712,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridExportOptions",
       "kind": "interface",
-      "fingerprint": "53c4651ff77373ac25df",
+      "fingerprint": "b7ddeb49e9d1f1ac1f35",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -12666,7 +12817,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "buildCsv",
       "kind": "function",
-      "fingerprint": "9d5705c5852524475592",
+      "fingerprint": "506ad51266edb2161d00",
       "routes": [
         "src/all.ts",
         "src/components/utility/export-button/csv.ts",
@@ -12723,7 +12874,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "LyraBuildCsvOptions",
       "kind": "interface",
-      "fingerprint": "ff0164390598dcc8c5cd",
+      "fingerprint": "ecd837377196b5a0ad5d",
       "routes": [
         "src/components/utility/export-button/csv.ts"
       ],
@@ -14897,7 +15048,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "75eb915dc2f48e87c3e2",
+      "fingerprint": "98fabd0b3bc89d24f170",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15843,7 +15994,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "420ccb956b640b05c048",
+      "fingerprint": "084d61958664ff26613c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15977,7 +16128,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "bd2f4789f9426b750666",
+      "fingerprint": "0c811a0e3cf535dd836f",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16579,7 +16730,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "aee1d622a5230dbde659",
+      "fingerprint": "56565d09e373f0817d96",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16595,7 +16746,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "9eebbd7c4bea56107eb6",
+      "fingerprint": "d949f2a408c13e8bc19f",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16611,7 +16762,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "c2e2e52435bf7cec2a9f",
+      "fingerprint": "23ccf3824b28a85703d4",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -17187,7 +17338,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "b3ce0d5631342da04000",
+      "fingerprint": "1e10a439820f21df4dba",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17204,7 +17355,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "b7cb573d0b742ff3215b",
+      "fingerprint": "8fc73679880ac554905c",
       "routes": [
         "src/localization.ts"
       ],
@@ -17220,7 +17371,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "74392034bb849f6e19cf",
+      "fingerprint": "525f663dc1d18957c7bc",
       "routes": [
         "src/vue.ts"
       ],
@@ -17612,7 +17763,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "d1ba16ad00b33d7bc3ab",
+      "fingerprint": "c3bb0be5d26821abcfbf",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17637,7 +17788,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "83dac77864568caf0351",
+      "fingerprint": "afe901e60b413aee3b6f",
       "routes": [
         "src/localization.ts"
       ],
@@ -23680,7 +23831,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "86cc4004a17e6686687e",
+      "fingerprint": "e481fba42d9700fa6913",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24159,7 +24310,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "LyraCsvTextOptions",
       "kind": "interface",
-      "fingerprint": "50f8943f6888586e3ae8",
+      "fingerprint": "99af93c164ff2dfaebc8",
       "routes": [
         "src/all.ts",
         "src/components/charts/chart/chart.class.ts",
@@ -24724,29 +24875,6 @@
         "kind": "utility",
         "name": "components-charts-chart-lite-chart-contracts",
         "declaration": "LyraLiteChartCategoryActivateDetail"
-      }
-    },
-    {
-      "module": "src/components/charts/chart/chart-snapshot.ts",
-      "exportName": "LyraChartSnapshotOptions",
-      "kind": "interface",
-      "fingerprint": "3e8dd749da15597ad999",
-      "routes": [
-        "src/all.ts",
-        "src/components/charts/chart/box-plot.class.ts",
-        "src/components/charts/chart/chart.class.ts",
-        "src/components/charts/index.ts",
-        "src/components/lr-box-plot.ts",
-        "src/components/lr-chart.ts",
-        "src/lyra.ts",
-        "src/ssr/all.ts"
-      ],
-      "document": "llms/charts.md",
-      "family": "charts",
-      "locator": {
-        "kind": "utility",
-        "name": "components-charts-chart-chart-contracts",
-        "declaration": "LyraChartSnapshotOptions"
       }
     },
     {

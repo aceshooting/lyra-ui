@@ -3,7 +3,7 @@ import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-fe
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
-import { downloadBlob, UNSAFE_LEADING } from '../../../internal/csv.js';
+import { downloadBlob, resolveCsvTextOptions, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -2410,7 +2410,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       },
       hidden: false,
     }));
-    return rowsAsDelimited(rows, active, options);
+    const { delimiter, decimal } = resolveCsvTextOptions(options, this.effectiveLocale);
+    return rowsAsDelimited(rows, active, { ...options, delimiter, decimal });
   }
 
   /** Advanced by every copy and by disconnect/adoption, so only the newest write, in the browsing

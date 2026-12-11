@@ -41947,6 +41947,15 @@
             "default": false
           },
           {
+            "name": "export-decimal",
+            "property": "exportDecimal",
+            "type": "LyraExportDecimal | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "export-delimiter",
             "property": "exportDelimiter",
             "type": "LyraExportDelimiter",
@@ -42016,6 +42025,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "exportDecimal",
+            "attribute": "export-decimal",
+            "type": "LyraExportDecimal | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "exportDelimiter",
@@ -70936,6 +70954,15 @@
             "default": false
           },
           {
+            "name": "decimal",
+            "property": "decimal",
+            "type": "LyraExportDecimal | undefined | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "delimiter",
             "property": "delimiter",
             "type": "LyraExportDelimiter",
@@ -71078,6 +71105,15 @@
             "name": "columns",
             "attribute": null,
             "type": "readonly Readonly<LyraCsvColumn>[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "decimal",
+            "attribute": "decimal",
+            "type": "LyraExportDecimal | undefined | undefined",
             "readonly": false,
             "reflects": false,
             "deprecated": null,
@@ -99475,6 +99511,23 @@
                   }
                 ],
                 "returnType": "Promise<boolean>"
+              }
+            ]
+          },
+          {
+            "name": "snapshotPng",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "LyraChartSnapshotOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "Promise<string>"
               }
             ]
           }
@@ -129950,6 +130003,553 @@
             "labels",
             "type"
           ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-pivot-table",
+      "family": "data",
+      "classModule": "src/components/data/pivot-table/pivot-table.class.ts",
+      "registrationModule": "src/components/lr-pivot-table.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string | null | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max-rendered-columns",
+            "property": "maxRenderedColumns",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
+            "name": "max-rendered-rows",
+            "property": "maxRenderedRows",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 500
+          },
+          {
+            "name": "with-builder",
+            "property": "withBuilder",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "collapsedKeys",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "columns",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "data",
+            "attribute": null,
+            "type": "readonly unknown[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "fields",
+            "attribute": null,
+            "type": "readonly LyraPivotField[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string | null | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "maxRenderedColumns",
+            "attribute": "max-rendered-columns",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
+            "name": "maxRenderedRows",
+            "attribute": "max-rendered-rows",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 500
+          },
+          {
+            "name": "measures",
+            "attribute": null,
+            "type": "readonly LyraPivotMeasure[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "rows",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "sort",
+            "attribute": null,
+            "type": "LyraPivotSort | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "withBuilder",
+            "attribute": "with-builder",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-copy",
+            "type": "CustomEvent<LyraClipboardWriteSuccess>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-copy-error",
+            "type": "CustomEvent<LyraClipboardWriteFailure>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-error",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-config-change",
+            "type": "CustomEvent<LyraPivotConfigDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-config-request",
+            "type": "CustomEvent<LyraPivotConfigDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-sort-change",
+            "type": "CustomEvent<LyraPivotSortDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-sort-request",
+            "type": "CustomEvent<LyraPivotSortDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-toggle",
+            "type": "CustomEvent<LyraPivotToggleDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pivot-toggle-request",
+            "type": "CustomEvent<LyraPivotToggleDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "aggregation",
+            "deprecated": null
+          },
+          {
+            "name": "aggregation-field",
+            "deprecated": null
+          },
+          {
+            "name": "aggregation-label",
+            "deprecated": null
+          },
+          {
+            "name": "aggregations",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "builder",
+            "deprecated": null
+          },
+          {
+            "name": "cell",
+            "deprecated": null
+          },
+          {
+            "name": "cell-empty",
+            "deprecated": null
+          },
+          {
+            "name": "cell-total",
+            "deprecated": null
+          },
+          {
+            "name": "chip",
+            "deprecated": null
+          },
+          {
+            "name": "chip-dragging",
+            "deprecated": null
+          },
+          {
+            "name": "chip-label",
+            "deprecated": null
+          },
+          {
+            "name": "column-header",
+            "deprecated": null
+          },
+          {
+            "name": "column-header-subtotal",
+            "deprecated": null
+          },
+          {
+            "name": "column-header-total",
+            "deprecated": null
+          },
+          {
+            "name": "corner",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "measure-header",
+            "deprecated": null
+          },
+          {
+            "name": "measure-header-sorted",
+            "deprecated": null
+          },
+          {
+            "name": "row",
+            "deprecated": null
+          },
+          {
+            "name": "row-fields-header",
+            "deprecated": null
+          },
+          {
+            "name": "row-group",
+            "deprecated": null
+          },
+          {
+            "name": "row-header",
+            "deprecated": null
+          },
+          {
+            "name": "row-header-total",
+            "deprecated": null
+          },
+          {
+            "name": "row-label",
+            "deprecated": null
+          },
+          {
+            "name": "row-total",
+            "deprecated": null
+          },
+          {
+            "name": "scroller",
+            "deprecated": null
+          },
+          {
+            "name": "sort-button",
+            "deprecated": null
+          },
+          {
+            "name": "sort-icon",
+            "deprecated": null
+          },
+          {
+            "name": "table",
+            "deprecated": null
+          },
+          {
+            "name": "toggle",
+            "deprecated": null
+          },
+          {
+            "name": "toggle-icon",
+            "deprecated": null
+          },
+          {
+            "name": "zone",
+            "deprecated": null
+          },
+          {
+            "name": "zone-drop-target",
+            "deprecated": null
+          },
+          {
+            "name": "zone-empty",
+            "deprecated": null
+          },
+          {
+            "name": "zone-label",
+            "deprecated": null
+          },
+          {
+            "name": "zone-list",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-pivot-table-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
+          },
+          {
+            "name": "--lr-pivot-table-cell-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs) var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-pivot-table-chip-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-pivot-table-chip-dragging-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-fill-quiet)"
+          },
+          {
+            "name": "--lr-pivot-table-chip-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-pivot-table-control-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-pivot-table-header-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-pivot-table-indent",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-m)"
+          },
+          {
+            "name": "--lr-pivot-table-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "--lr-pivot-table-surface",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-pivot-table-total-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-neutral-fill-quiet)"
+          },
+          {
+            "name": "--lr-pivot-table-zone-drop-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "copy",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "format",
+                    "type": "LyraPivotExportFormat",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "tsv"
+                  }
+                ],
+                "returnType": "Promise<LyraClipboardWriteOutcome>"
+              }
+            ]
+          },
+          {
+            "name": "exportData",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "format",
+                    "type": "LyraPivotExportFormat",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "string"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
           "methods": []
         },
         "native": {
@@ -169383,6 +169983,16 @@
             "default": ""
           },
           {
+            "name": "caption-display",
+            "property": "captionDisplay",
+            "type": "LyraLabelDisplay",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
             "name": "columns-hide-label",
             "property": "columnsHideLabel",
             "type": "string | undefined",
@@ -169939,6 +170549,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "captionDisplay",
+            "attribute": "caption-display",
+            "type": "LyraLabelDisplay",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
           },
           {
             "name": "columns",

@@ -71,10 +71,14 @@ export function appendSnapshotLegend(host: HTMLElement, plot: HTMLCanvasElement)
     const swatch = item.querySelector<HTMLElement>('[part~="legend-swatch"]');
     if (!swatch || button.display === 'none' || button.visibility !== 'visible') continue;
     const paint = view.getComputedStyle(swatch);
-    const labelElement = item.lastElementChild;
+    // A key whose label is the entry's own text (optionally followed by a legend-text value)
+    // reads the entry; otherwise the label is its last element.
+    const labelElement = item.lastElementChild === swatch || item.querySelector('[part~="legend-text"]')
+      ? item : item.lastElementChild;
     if (!labelElement) continue;
     // The DOM key isolates each placeholder in a localized label/value sentence.
     const label = Array.from(labelElement.childNodes, node =>
+      node === swatch ? '' :
       node.nodeType === 1 ? isolateCanvasText(node.textContent ?? '', direction) :
         node.nodeType === 3 ? node.textContent ?? '' : '').join('').trim();
     const pad = pixels(button.paddingInlineStart);

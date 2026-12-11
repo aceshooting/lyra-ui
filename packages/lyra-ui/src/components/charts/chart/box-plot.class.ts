@@ -57,7 +57,7 @@ import {
   bidiStyles,
   isolateHtml,
 } from './chart-bidi.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import type {
   LyraChartValueFormatter,
   LyraChartValueFormatterContext,
@@ -1031,13 +1031,15 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   /** Returns a spreadsheet-safe CSV snapshot or the current canvas PNG data URL.
    * CSV preserves raw summary precision unless `formatter` or `valueFormatter` supplies text.
-   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
-   * PNG ignores them. */
+   * `options.delimiter` (default `,`; `'auto'` follows the effective locale), `options.decimal`
+   * (`'.'`, `','` or `'auto'`; defaults to `'auto'` with the auto delimiter, else `'.'`) and
+   * `options.lineEnding` (default CRLF) shape the CSV text; PNG ignores them. */
   exportData(format: 'csv' | 'png', options: LyraCsvTextOptions = {}): string {
     if (format === 'png') {
       return (this.chart as BoxPlotChartRuntime & { toBase64Image?(): string } | undefined)
         ?.toBase64Image?.() ?? '';
     }
+    const csv = resolveCsvTextOptions(options, this.effectiveLocale);
     const header = csvRow([
       'category',
       'series',
@@ -1046,7 +1048,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       'median',
       'q3',
       'max',
-    ], options);
+    ], csv);
     const rows: string[] = [];
     this.datasets.forEach((series, datasetIndex) => {
       series.data.forEach((point, index) => {
@@ -1066,10 +1068,10 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
           this.formatValue(point.median, 'export', { ...metadata, statistic: 'median' }),
           this.formatValue(point.q3, 'export', { ...metadata, statistic: 'q3' }),
           this.formatValue(point.max, 'export', { ...metadata, statistic: 'max' }),
-        ], options));
+        ], csv));
       });
     });
-    return csvLines([header, ...rows], options);
+    return csvLines([header, ...rows], csv);
   }
 
   private descriptionMemo?: { keys: readonly unknown[]; value: string };

@@ -3379,6 +3379,9 @@ end: number; reason?: string }` marks character ranges within `text` that are re
   `exportLineEnding: LyraExportLineEnding = '\r\n'` (attribute `export-line-ending`: `crlf`/`lf`)
   and `exportBom: boolean = false` (attribute `export-bom`) — forwarded to `lr-export-button`'s
   `delimiter`/`lineEnding`/`bom`; they shape a CSV download only
+- `exportDecimal?: '.' | ',' | 'auto'` (attribute `export-decimal`; default unset) — forwarded to
+  `lr-export-button`'s `decimal`: the decimal mark of numbers in a CSV download; unset follows
+  `exportDelimiter` (the locale's mark with `'auto'`, otherwise `'.'`)
 
 **Events:** `lr-citation-activate` (`detail: { sourceId: string; index: number }`, surfaced by a
 segment's embedded `lr-citation-badge`), `lr-citation-open` (`detail: { sourceId: string; index:

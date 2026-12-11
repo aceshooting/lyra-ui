@@ -726,10 +726,13 @@ scroll position and the live chart. The returned image contains the plot and axe
 Supply `width` or `height` in integer pixels to override the corresponding allocated plot dimension.
 For a chart with no layout allocation (for example inside a hidden panel), supply both.
 An export supports up to 16,384 pixels per side and 16,777,216 total pixels.
+`background` paints a CSS color under the whole image, legend included; it is resolved in the
+chart's theme scope, so `var(--lr-color-surface)` works. Omitted, the PNG stays transparent.
 `InvalidStateError` indicates a disconnected chart, unavailable data, or a missing allocated dimension.
-`NotSupportedError` indicates a missing canvas renderer, including the histogram's built-in SVG mode.
-Invalid explicit dimensions reject with `RangeError`; canvas or encoding errors reject the promise.
-The Chart.js chart subclasses and `lr-box-plot` support the same method.
+`NotSupportedError` indicates a missing renderer. Invalid explicit dimensions or an invalid
+`background` reject with `RangeError`; a canvas that cannot draw or encode rejects with `OperationError`.
+The Chart.js chart subclasses, `lr-box-plot`, `lr-lite-chart` and the histogram's built-in SVG mode
+support the same method.
 
 Pass `{ includeLegend: true }` to append the rendered legend below the plot. The key uses the
 formatted dataset or slice labels, current swatches, text color and direction. Hidden entries
@@ -1736,8 +1739,8 @@ target received the click.
 - `lr-legend-visibility-change` publishes the committed snapshot after an accepted toggle updates
   `hiddenDatasets`. Programmatic assignments are silent.
 
-**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the full x range; `revealSourcePoint(ref)` locates and activates a prepared source observation; `exportData('csv' | 'svg', options?)` returns a spreadsheet-safe CSV snapshot or the current SVG
-markup. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
+**Methods:** `appendData(label, values, maxPoints?)` appends a category and per-series values; `resetZoom()` restores the full x range; `revealSourcePoint(ref)` locates and activates a prepared source observation; `exportData('csv' | 'svg' | 'png', options?)` returns a spreadsheet-safe CSV snapshot, the current SVG
+markup, or a PNG data URL of the rendered plot. With `preparedData = null`, CSV rows cover the canonical record count — the maximum of `labels.length` and every
 `dataset.data.length` — and use empty cells for missing labels/values, so a longer or ragged series
 is never truncated or shifted. The method does not download a file; pair it with
 `lr-export-button` for download UX. Prepared exports synchronously serialize the current bounded
@@ -1746,6 +1749,20 @@ column schema: each observation gets a row labelled with its original index and 
 coordinates, a value in its own series column, and empty cells for other series. `skipZero` may
 hide a zero bar but does not omit that admitted value from CSV. SVG exports the current rendered
 view. Complete raw-source export remains host-owned.
+
+`exportData('png')` synchronously rasterizes the rendered plot at its CSS size times
+`devicePixelRatio` with a transparent background, like the canvas charts' current-canvas PNG. It
+returns `''` while an update is pending, before the plot has a layout box, or when the canvas
+cannot draw or encode. `snapshotPng(options?: LyraChartSnapshotOptions): Promise<string>` follows
+`lr-chart`'s contract: it waits for pending updates, defaults to the rendered plot size at one
+pixel per CSS pixel, and takes `width`, `height`, `includeLegend` and `background`. A supplied
+size scales the current view uniformly and centres it rather than laying the plot out again, and
+the plot needs a layout box even then (a chart in a `display: none` panel rejects with
+`InvalidStateError`). The image is drawn from the live SVG and its computed styles, never from
+serialized markup: theme tokens arrive as resolved colors, forced-colors textures are kept, label
+text is drawn as text, and each tick keeps its own reading direction under RTL. Text uses the
+document's loaded fonts, so a web font still loading paints in its fallback. Slotted `center`
+content, the overview strip, gradients and filters are not reproduced.
 
 Axis titles retain their complete `xLabel`/`yLabel` values and accessible names. In the browser,
 visible titles fit their plot allocation using the rendered SVG font; long titles end with an
@@ -2285,7 +2302,9 @@ Bins numeric values or categorized samples and renders the counts as a bar chart
   (`with-data-table`), `dataTableToggle` (`data-table-toggle`), `maxRecords` (`max-records`, default
   `1000`, range 2–1,000), `chartArea` (readonly).
 
-**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited; `appendSamples(values,
+**Methods:** `exportData('csv' | 'png', options?)`, `snapshotPng(options?)`, `seriesPalette()`, `resetZoom()`, `refreshTheme()`, and `renderChart()` are inherited.
+With `renderer="builtin"`, `exportData('png')` and `snapshotPng()` rasterize the SVG plot under
+`lr-lite-chart`'s PNG contract instead of rejecting. `appendSamples(values,
 maxSamples?)` appends finite raw samples and keeps a rolling window of the newest `maxSamples`
 (at most 10,000, also the default; an assigned `values` array longer than that keeps its newest
 10,000 samples, with a localized `limit` notice). The bounded immutable window reuses existing
@@ -2895,17 +2914,23 @@ controls.
 newest `maxPoints` points (at most 10,000 per series, also the default, so a stream never freezes on
 its oldest data); when existing series lengths differ, missing cells are padded before the new
 category so labels and values remain aligned. `lr-histogram.appendSamples(values, maxSamples?)`
-appends finite raw samples and rebins the retained window of at most 10,000 samples. `lr-lite-chart.exportData('csv' | 'svg')` returns a spreadsheet-safe CSV snapshot
-or the current SVG markup. `lr-chart.exportData('csv' | 'png')` returns a CSV snapshot or Chart.js's
+appends finite raw samples and rebins the retained window of at most 10,000 samples. `lr-lite-chart.exportData('csv' | 'svg' | 'png')` returns a spreadsheet-safe CSV snapshot,
+the current SVG markup or a PNG data URL. `lr-chart.exportData('csv' | 'png')` returns a CSV snapshot or Chart.js's
 current PNG data URL when the optional peer is loaded; point datasets expand x/y and optional
 radius/point-label columns. `lr-box-plot.exportData('csv'|'png')` exports all five summary values.
 Its default CSV cells preserve numeric precision without display rounding or locale formatting.
 An explicit `formatter` still receives the `export` surface and takes precedence over the legacy
 `valueFormatter` (`table` context); returned text, including empty strings, is preserved and guarded
 against spreadsheet formulas. Every CSV `exportData` takes an optional
-`LyraCsvTextOptions { delimiter?: string; lineEnding?: string }`: `delimiter` defaults to `,` and
-`lineEnding` to CRLF (`\r\n`), an empty string keeps the default, and a field containing the
-delimiter, a quote or a line break is quoted. Pass `{ delimiter: ';' }` for a comma-decimal locale.
+`LyraCsvTextOptions { delimiter?: string; decimal?: '.' | ',' | 'auto'; lineEnding?: string }`:
+`delimiter` defaults to `,` and `lineEnding` to CRLF (`\r\n`), an empty string keeps the default,
+and a field containing the delimiter, a quote or a line break is quoted. `delimiter: 'auto'` picks
+`;` when the element's effective locale writes a decimal comma, else `,`. `decimal` is the decimal
+mark of finite numeric cells: `'auto'` uses the effective locale's, and it defaults to `'auto'` with
+the auto delimiter, else `'.'` (the established output). Pass `{ delimiter: 'auto' }` for a file
+that comma-decimal spreadsheets open with numbers as numbers (`fr-FR`: `1234,5` under `;`). Numbers
+are never digit-grouped and stay unguarded numeric cells; formatter-supplied text is written as
+given; a comma decimal under a comma delimiter is quoted.
 Spatial CSV follows the same options; PNG/SVG ignore them.
 
 Across `lr-chart`, `lr-lite-chart` and `lr-box-plot`, a caller formatter (`formatter`,
@@ -3102,6 +3127,7 @@ These named interfaces and helper signatures are available to typed integrations
     readonly width?: number | undefined;
     readonly height?: number | undefined;
     readonly includeLegend?: boolean | undefined;
+    readonly background?: string | undefined;
   }`
   `LyraChartAnnotation {
     readonly axis?: LyraChartIndexAxis;
@@ -3283,11 +3309,16 @@ These named interfaces and helper signatures are available to typed integrations
     readonly bandOpacity?: number;
   }`
   Import: `@aceshooting/lyra-ui/components/charts/chart/chart.class.js`.
+  `LyraCsvDecimalOption = LyraCsvDecimal | 'auto'` — selects a decimal point, a decimal comma,
+  or the effective locale's decimal mark.
   `LyraCsvTextOptions {
     readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimalOption;
     readonly lineEnding?: string;
-  }` — the `exportData('csv', options)` shape of `lr-chart`, `lr-lite-chart`, `lr-box-plot` and
-  `lr-heatmap`; `delimiter` defaults to `,`, `lineEnding` to CRLF.
+  }` — CSV export options for `lr-chart`, `lr-lite-chart`, `lr-box-plot`, `lr-heatmap` and
+  `lr-pivot-table`. The delimiter defaults to `,` and `'auto'` follows the effective locale.
+  The decimal mark defaults to `'auto'` with the auto delimiter and `'.'` otherwise. The
+  line ending defaults to CRLF.
 
 - **`components-charts-chart-histogram-bin-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui`.
@@ -3322,6 +3353,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly value: number | null;
   }`
   `LyraLiteChartBarInteraction = 'point' | 'category'`
+  `LyraLiteChartExportFormat = 'csv' | 'svg' | 'png'`
+  The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;
     readonly label: string;

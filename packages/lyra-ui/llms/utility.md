@@ -44,6 +44,15 @@ The format menu follows the [shared surface treatment](shared/styles-and-tokens.
   (attribute `tab` also means a tab). `'auto'` is `';'` when the effective locale's decimal
   separator is a comma, else `','`. A field containing the active delimiter, a quote, CR or LF is
   quoted; formula guarding is unchanged. Never applies to JSON
+- `decimal?: '.' | ',' | 'auto'` (default unset) — decimal mark of finite numbers in the built-in
+  CSV download. `'auto'` uses the effective locale's mark (the lookup `delimiter="auto"` uses);
+  unset (also a blank or unknown attribute) follows `delimiter`: the locale's mark with
+  `delimiter="auto"`, otherwise `'.'`, so an explicit delimiter keeps its established output. With
+  `delimiter="auto"` in `fr-FR` or `de-DE`, `1234.5` is written `1234,5` and `-12.5` `-12,5`, which
+  comma-decimal spreadsheets read as numbers rather than text or dates. Numbers are never
+  digit-grouped, keep JavaScript's exponent form for very large or small magnitudes (`1,5e-7`), and
+  stay unguarded numeric cells; strings are written as given. A comma decimal under a comma
+  delimiter is quoted. Never applies to JSON
 - `lineEnding: '\r\n' | '\n' = '\r\n'` (attribute `line-ending`, also `lf`/`crlf`) — CSV row
   terminator
 - `formats: readonly LyraExportFormatOption[] = ['csv']` (attribute: false; shallow frozen
@@ -187,7 +196,7 @@ escapeCsvField, buildCsv, downloadBlob } from
 
 ```ts
 escapeCsvField(value: unknown): string   // quotes/escapes; neutralizes leading whitespace and ASCII/fullwidth =,+,-,@ formula prefixes with an apostrophe
-buildCsv(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[], options?: LyraBuildCsvOptions): string  // CRLF-joined, header row included; options.bom prepends a UTF-8 byte-order mark, options.delimiter / options.lineEnding override `,` / CRLF
+buildCsv(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[], options?: LyraBuildCsvOptions): string  // CRLF-joined, header row included; options.bom prepends a UTF-8 byte-order mark, options.delimiter / options.lineEnding override `,` / CRLF, options.decimal: ',' writes finite numbers with a decimal comma (default '.')
 downloadBlob(content: string, filename: string, mime: string, ownerDocument?: Document): void // triggers a browser download in the supplied document realm
 ```
 
@@ -208,7 +217,8 @@ downloadBlob(content: string, filename: string, mime: string, ownerDocument?: Do
   for that handler, not automatic filename handling.
 - CSV formula-injection guarding and the deferred (5s) `URL.revokeObjectURL` (works around Safari
   cancelling in-flight downloads on immediate revoke) are genuine, safe-to-rely-on strengths.
-  Finite JavaScript numbers remain numeric CSV cells (including negative and decimal values);
+  Finite JavaScript numbers remain numeric CSV cells (including negative and decimal values, in
+  the `decimal` mark);
   caller-supplied strings such as `"-12"` still take the formula-safe text path. `NaN` and
   infinities are non-numeric values and are escaped as text.
 - `bom` addresses an Excel-on-Windows-specific defect: Excel ignores a downloaded file's MIME
@@ -2651,6 +2661,7 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraBuildCsvOptions {
     readonly bom?: boolean;
     readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimal;
     readonly lineEnding?: string;
   }`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
@@ -2658,8 +2669,13 @@ These named interfaces and helper signatures are available to typed integrations
     readonly key: string;
     readonly label: string;
   }`
+  Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
+  `LyraCsvDecimal = '.' | ','` — the decimal mark for finite numbers passed to `buildCsv()`.
 
 - **`components-utility-export-button-export-button-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/utility/export-button/export-button.class.js`.
+  `LyraExportDecimal = '.' | ',' | 'auto'` — the built-in CSV download's decimal mark.
+  `'auto'` uses the effective locale.
   Import: `@aceshooting/lyra-ui/components/utility/export-button/export-button.class.js`.
   `LyraExportFormatDescriptor {
     readonly formatId: string;

@@ -1,0 +1,259 @@
+import { expect } from '@open-wc/testing';
+import {
+  aggregateValues,
+  buildPivotGrid,
+  buildPivotModel,
+  pivotMatrix,
+  type LyraPivotField,
+  type LyraPivotMeasure,
+  type PivotInput,
+  type PivotModel,
+  type PivotNode,
+} from './pivot-table-model.js';
+
+const fields: LyraPivotField[] = [
+  { id: 'region', label: 'Region' },
+  { id: 'city', label: 'City' },
+  { id: 'year', label: 'Year', type: 'number' },
+  { id: 'quarter', label: 'Quarter' },
+  { id: 'revenue', label: 'Revenue', type: 'number' },
+];
+const sales = [
+  { region: 'North', city: 'Oslo', year: 2024, quarter: 'Q1', revenue: 10 },
+  { region: 'North', city: 'Oslo', year: 2025, quarter: 'Q2', revenue: 20 },
+  { region: 'North', city: 'Bergen', year: 2024, quarter: 'Q1', revenue: 5 },
+  { region: 'South', city: 'Rome', year: 2025, quarter: 'Q1', revenue: 40 },
+  { region: 'South', city: 'Rome', year: 2025, quarter: 'Q2', revenue: null },
+];
+const sum: LyraPivotMeasure = { id: 'rev', field: 'revenue', aggregation: 'sum' };
+
+function model(overrides: Partial<PivotInput> = {}): PivotModel {
+  return buildPivotModel({
+    data: sales,
+    fields,
+    rows: ['region', 'city'],
+    columns: ['year'],
+    measures: [sum],
+    sort: null,
+    locale: 'en',
+    ...overrides,
+  });
+}
+const labels = (nodes: readonly PivotNode[]): string[] => nodes.map((node) => (node.blank ? '(blank)' : String(node.value)));
+const caps = { maxRows: 500, maxColumns: 100 };
+
+describe('pivot-table model', () => {
+  it('aggregates sum, count, avg, min, max and distinct over finite numbers only', () => {
+    const values = [3, null, undefined, Number.NaN, '7', Number.POSITIVE_INFINITY, -1, 3, 10n];
+    expect(aggregateValues('sum', values, values.length)).to.equal(5);
+    expect(aggregateValues('avg', values, values.length)).to.be.closeTo(5 / 3, 1e-12);
+    expect(aggregateValues('min', values, values.length)).to.equal(-1);
+    expect(aggregateValues('max', values, values.length)).to.equal(3);
+    // Count with a field counts non-missing values: '7', Infinity, 10n, 3, -1, 3.
+    expect(aggregateValues('count', values, values.length)).to.equal(6);
+    expect(aggregateValues('distinct', values, values.length)).to.equal(5);
+    // No qualifying number: an empty cell, never a fabricated zero.
+    expect(aggregateValues('sum', [null, 'x'], 2)).to.equal(null);
+    expect(aggregateValues('avg', [], 0)).to.equal(null);
+    // A non-empty cell with nothing to count is a measured zero.
+    expect(aggregateValues('count', [null], 1)).to.equal(0);
+    // Sum saturates instead of overflowing; the mean never overflows.
+    expect(aggregateValues('sum', [Number.MAX_VALUE, Number.MAX_VALUE], 2)).to.equal(Number.MAX_VALUE);
+    expect(aggregateValues('avg', [Number.MAX_VALUE, Number.MAX_VALUE], 2)).to.equal(Number.MAX_VALUE);
+    expect(aggregateValues('avg', [Number.MAX_VALUE, -Number.MAX_VALUE], 2)).to.equal(0);
+  });
+
+  it('builds ordered member trees with margins computed from the records, not child aggregates', () => {
+    const m = model({ measures: [{ id: 'avg', field: 'revenue', aggregation: 'avg' }] });
+    expect(labels(m.rowRoot.children)).to.deep.equal(['North', 'South']);
+    expect(labels(m.rowRoot.children[0]!.children)).to.deep.equal(['Bergen', 'Oslo']);
+    expect(labels(m.colRoot.children)).to.deep.equal(['2024', '2025']);
+    const grid = buildPivotGrid(m, new Set(), caps);
+    const total = grid.columns.at(-1)!;
+    // North average over its three records (35 / 3), not the mean of the city means.
+    expect(grid.value(m.rowRoot.children[0]!, total, 0)).to.be.closeTo(35 / 3, 1e-12);
+    // Grand total: (10 + 20 + 5 + 40) / 4, the null revenue skipped.
+    expect(grid.value(m.rowRoot, total, 0)).to.equal(18.75);
+    const y2024 = grid.columns.find((column) => column.kind === 'member' && column.node.value === 2024)!;
+    expect(grid.value(m.rowRoot.children[1]!, y2024, 0)).to.equal(null);
+  });
+
+  it('validates fields, layout ids and measures, and falls back to an implicit record count', () => {
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const m = buildPivotModel({
+      data: [null, 7, revoked.proxy, { kind: 'a' }, { kind: 'a' }, { kind: 'b', toString: 1 }],
+      fields: [null, { id: '' }, { id: 'kind' }, { id: 'kind', label: 'Duplicate' }, { id: 'boom', accessor: () => { throw new Error('x'); } }] as unknown as LyraPivotField[],
+      rows: ['kind', 'missing', 'kind', 'boom'],
+      columns: ['kind', 'boom'],
+      measures: [{ id: 'bad', aggregation: 'median' }, { id: 's', aggregation: 'sum' }, { id: 'u', field: 'nope', aggregation: 'count' }] as unknown as LyraPivotMeasure[],
+      sort: null,
+      locale: 'en',
+    });
+    expect(m.rowFields.map((field) => field.id)).to.deep.equal(['kind', 'boom']);
+    expect(m.columnFields.map((field) => field.id)).to.deep.equal([]);
+    expect(m.measures.length).to.equal(1);
+    expect(m.implicitCount).to.equal(true);
+    // The revoked proxy is a record whose fields all read as missing.
+    expect(labels(m.rowRoot.children)).to.deep.equal(['a', 'b', '(blank)']);
+    // The throwing accessor yields one blank member per parent.
+    expect(m.rowRoot.children[0]!.children.map((node) => node.blank)).to.deep.equal([true]);
+    const grid = buildPivotGrid(m, new Set(), caps);
+    expect(grid.value(m.rowRoot, grid.columns[0]!, 0)).to.equal(4);
+  });
+
+  it('keeps 1 and "1" apart, folds -0 into 0, groups missing values as one blank member ordered last', () => {
+    const m = buildPivotModel({
+      data: [{ k: 1 }, { k: '1' }, { k: -0 }, { k: 0 }, { k: null }, { k: '' }, { k: Number.NaN }, {}],
+      fields: [{ id: 'k' }], rows: ['k'], columns: [], measures: [], sort: null, locale: 'en',
+    });
+    expect(m.rowRoot.children.map((node) => [node.blank, node.records])).to.deep.equal([
+      [false, 2], [false, 1], [false, 1], [true, 4],
+    ]);
+    expect(new Set(m.rowRoot.children.map((node) => node.key)).size).to.equal(4);
+  });
+
+  it('orders date members by time and honours desc and source member order', () => {
+    const data = [{ d: '2025-02-01', s: 'b' }, { d: new Date(Date.UTC(2024, 0, 1)), s: 'a' }, { d: 'not a date', s: 'c' }];
+    const m = buildPivotModel({
+      data,
+      fields: [{ id: 'd', type: 'date' }, { id: 's', order: 'desc' }],
+      rows: ['d'], columns: ['s'], measures: [], sort: null, locale: 'en',
+    });
+    expect(m.rowRoot.children.map((node) => node.blank ? null : (node.value as Date).toISOString().slice(0, 10)))
+      .to.deep.equal(['2024-01-01', '2025-02-01', null]);
+    expect(labels(m.colRoot.children)).to.deep.equal(['c', 'b', 'a']);
+    const source = buildPivotModel({
+      data, fields: [{ id: 's', order: 'source' }], rows: ['s'], columns: [], measures: [], sort: null, locale: 'en',
+    });
+    expect(labels(source.rowRoot.children)).to.deep.equal(['b', 'a', 'c']);
+  });
+
+  it('sorts row members within each parent by a measure total, missing values last both ways', () => {
+    const data = [
+      { g: 'x', k: 'a', v: 1 }, { g: 'x', k: 'b', v: 5 }, { g: 'x', k: 'c', v: null },
+      { g: 'y', k: 'd', v: 9 }, { g: 'y', k: 'e', v: 2 },
+    ];
+    const input = { data, fields: [{ id: 'g' }, { id: 'k' }, { id: 'v', type: 'number' as const }], rows: ['g', 'k'], columns: [],
+      measures: [{ id: 'sv', field: 'v', aggregation: 'sum' as const }], locale: 'en' };
+    const desc = buildPivotModel({ ...input, sort: { measure: 'sv', direction: 'desc' } });
+    expect(labels(desc.rowRoot.children)).to.deep.equal(['y', 'x']);
+    expect(labels(desc.rowRoot.children[1]!.children)).to.deep.equal(['b', 'a', 'c']);
+    const asc = buildPivotModel({ ...input, sort: { measure: 'sv', direction: 'asc' } });
+    expect(labels(asc.rowRoot.children[0]!.children)).to.deep.equal(['a', 'b', 'c']);
+    const unknown = buildPivotModel({ ...input, sort: { measure: 'nope', direction: 'desc' } });
+    expect(labels(unknown.rowRoot.children)).to.deep.equal(['x', 'y']);
+  });
+
+  it('lays out member, subtotal and grand-total columns and honours collapse with stable keys', () => {
+    const m = model({ rows: ['region', 'city'], columns: ['year', 'quarter'] });
+    const grid = buildPivotGrid(m, new Set(), caps);
+    expect(grid.columns.map((column) => column.kind === 'total' ? 'total' : `${column.kind}:${column.node.depth}`)).to.deep.equal([
+      'member:2', 'subtotal:1', 'member:2', 'member:2', 'subtotal:1', 'total',
+    ]);
+    expect(grid.rows.map((node) => node.depth)).to.deep.equal([1, 2, 2, 1, 2]);
+    const north = m.rowRoot.children[0]!;
+    const collapsed = buildPivotGrid(m, new Set([north.key]), caps);
+    expect(collapsed.rows.map((node) => node.depth)).to.deep.equal([1, 1, 2]);
+    // A rebuilt model keeps the same key for the same member path.
+    expect(model({ data: [...sales] }).rowRoot.children[0]!.key).to.equal(north.key);
+  });
+
+  it('caps rendered rows and value columns while keeping the grand total, and reports the totals', () => {
+    const data = Array.from({ length: 30 }, (_, i) => ({ r: `r${String(i).padStart(2, '0')}`, c: `c${i % 12}`, v: i }));
+    const m = buildPivotModel({ data, fields: [{ id: 'r' }, { id: 'c' }, { id: 'v', type: 'number' }], rows: ['r'], columns: ['c'],
+      measures: [{ id: 's', field: 'v', aggregation: 'sum' }, { id: 'n', aggregation: 'count' }], sort: null, locale: 'en' });
+    const grid = buildPivotGrid(m, new Set(), { maxRows: 10, maxColumns: 7 });
+    expect(grid.rows.length).to.equal(10);
+    expect(grid.totalRows).to.equal(30);
+    expect(grid.columns.length).to.equal(3);
+    expect(grid.columns.at(-1)!.kind).to.equal('total');
+    expect(grid.totalValueColumns).to.equal(26);
+    expect(grid.shownValueColumns).to.equal(6);
+    expect(grid.value(m.rowRoot, grid.columns.at(-1)!, 0)).to.equal(435);
+  });
+
+  it('aggregates at most the record cap and reports the source size', () => {
+    const m = buildPivotModel({ data: [{}, {}, {}], fields: [], rows: [], columns: [], measures: [], sort: null, locale: 'en', recordLimit: 2 });
+    expect(m.recordLimited).to.equal(true);
+    expect(m.sourceCount).to.equal(3);
+    expect(buildPivotGrid(m, new Set(), caps).value(m.rowRoot, buildPivotGrid(m, new Set(), caps).columns[0]!, 0)).to.equal(2);
+  });
+
+  it('serializes the rendered grid with raw numbers and labelled header rows', () => {
+    const m = model({ rows: ['region'], columns: ['year'] });
+    const grid = buildPivotGrid(m, new Set(), caps);
+    const matrix = pivotMatrix(m, grid, {
+      member: (node) => String(node.value),
+      measure: () => 'Sum',
+      field: (field) => field.label ?? field.id,
+      grandTotal: 'Grand total',
+      subtotal: (label) => `${label} total`,
+    });
+    expect(matrix).to.deep.equal([
+      ['', '2024', '2025', 'Grand total'],
+      ['Region', 'Sum', 'Sum', 'Sum'],
+      ['North', 15, 20, 35],
+      ['South', null, 40, 40],
+      ['Grand total', 15, 60, 75],
+    ]);
+  });
+
+  it('buckets date members into calendar days in the field time zone, UTC by default', () => {
+    const data = [
+      { d: '2025-02-01' },
+      { d: '2025-02-01T23:30:00Z' },
+      { d: '2025-02-01T03:00:00Z' },
+      { d: Date.UTC(2025, 1, 2, 1) },
+    ];
+    const utc = buildPivotModel({ data, fields: [{ id: 'd', type: 'date' }], rows: ['d'], columns: [], measures: [], sort: null, locale: 'en' });
+    expect(utc.rowRoot.children.map((node) => [(node.value as Date).toISOString(), node.records])).to.deep.equal([
+      ['2025-02-01T00:00:00.000Z', 3], ['2025-02-02T00:00:00.000Z', 1],
+    ]);
+    const west = buildPivotModel({ data, fields: [{ id: 'd', type: 'date', timeZone: 'America/Los_Angeles' }], rows: ['d'],
+      columns: [], measures: [], sort: null, locale: 'en' });
+    // A date-only string is a calendar day, never shifted; instants fall on their Los Angeles day.
+    expect(west.rowRoot.children.map((node) => [(node.value as Date).toISOString().slice(0, 10), node.records])).to.deep.equal([
+      ['2025-01-31', 1], ['2025-02-01', 3],
+    ]);
+    // An offset-less date-time keeps the day it spells, whatever the viewer or field zone.
+    const wall = buildPivotModel({ data: [{ d: '2025-02-01T00:30' }, { d: '2025-02-01 23:30:00' }, { d: '2025-02-30' }, { d: new Date(Number.NaN) }],
+      fields: [{ id: 'd', timeZone: 'America/Los_Angeles', type: 'date' }], rows: ['d'], columns: [], measures: [], sort: null, locale: 'en' });
+    expect(wall.rowRoot.children.map((node) => [node.blank ? null : (node.value as Date).toISOString().slice(0, 10), node.records]))
+      .to.deep.equal([['2025-02-01', 2], [null, 2]]);
+    const bad = buildPivotModel({ data, fields: [{ id: 'd', type: 'date', timeZone: 'Not/AZone' }], rows: ['d'], columns: [], measures: [], sort: null, locale: 'en' });
+    expect(bad.rowRoot.children.length).to.equal(2);
+  });
+
+  it('groups and orders numeric strings of a number field as numbers', () => {
+    const m = buildPivotModel({ data: [{ k: '10' }, { k: 9 }, { k: ' 2 ' }, { k: 10 }, { k: 'x' }], fields: [{ id: 'k', type: 'number' }],
+      rows: ['k'], columns: [], measures: [], sort: null, locale: 'en' });
+    expect(m.rowRoot.children.map((node) => [node.blank ? null : node.value, node.records])).to.deep.equal([[2, 1], [9, 1], [10, 2], ['x', 1]]);
+  });
+
+  it('treats an empty string as missing for count and distinct, as it is for grouping', () => {
+    expect(aggregateValues('count', ['', 'a', 'a'], 3)).to.equal(2);
+    expect(aggregateValues('distinct', ['', 'a', 'a'], 3)).to.equal(1);
+  });
+
+  it('saturates a sum independently of record order', () => {
+    const max = Number.MAX_VALUE;
+    expect(aggregateValues('sum', [max, max, -max, -max], 4)).to.equal(0);
+    expect(aggregateValues('sum', [max, -max, max, -max], 4)).to.equal(0);
+    expect(aggregateValues('sum', [max, max, 1, -max, -max], 5)).to.equal(1);
+    expect(aggregateValues('avg', [max, max, -max, -max], 4)).to.equal(0);
+    expect(aggregateValues('sum', [max, max, -max], 3)).to.equal(max);
+    expect(aggregateValues('sum', [-max, -max, 1], 3)).to.equal(-max);
+    expect(aggregateValues('sum', [0.1, 0.2, 0.3], 3)).to.equal(0.6);
+  });
+
+  it('keeps the blank member last under a measure sort in both directions', () => {
+    const data = [{ g: 'a', v: 1 }, { g: null, v: 1000 }, { g: 'b', v: 5 }];
+    const input = { data, fields: [{ id: 'g' }, { id: 'v', type: 'number' as const }], rows: ['g'], columns: [],
+      measures: [{ id: 's', field: 'v', aggregation: 'sum' as const }], locale: 'en' };
+    for (const direction of ['asc', 'desc'] as const) {
+      const m = buildPivotModel({ ...input, sort: { measure: 's', direction } });
+      expect(m.rowRoot.children.at(-1)!.blank).to.equal(true);
+    }
+  });
+});

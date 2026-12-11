@@ -2,6 +2,8 @@ import type { ComplexAttributeConverter } from 'lit';
 
 /** Field separator a component forwards to its embedded `<lr-export-button>`. */
 type ExportDelimiter = ',' | ';' | '\t' | 'auto';
+/** Decimal mark a component forwards to its embedded `<lr-export-button>`. */
+type ExportDecimal = '.' | ',' | 'auto';
 /** Row terminator a component forwards to its embedded `<lr-export-button>`. */
 type ExportLineEnding = '\n' | '\r\n';
 
@@ -12,6 +14,15 @@ export const exportDelimiterConverter: ComplexAttributeConverter<ExportDelimiter
     const v = (value ?? '').trim().toLowerCase();
     if (v === 'tab' || v === '\t') return '\t';
     return v === ';' || v === 'auto' ? v : ',';
+  },
+};
+
+/** Attribute converter for a CSV decimal mark: `.`, `,` or `auto` (any ASCII case, trimmed);
+ *  blank, removed or anything else is unset -- the reading `<lr-export-button decimal>` applies. */
+export const exportDecimalConverter: ComplexAttributeConverter<ExportDecimal | undefined> = {
+  fromAttribute: (value) => {
+    const v = (value ?? '').trim().toLowerCase();
+    return v === '.' || v === ',' || v === 'auto' ? v : undefined;
   },
 };
 

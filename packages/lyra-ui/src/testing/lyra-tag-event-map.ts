@@ -95,6 +95,7 @@ import type { LyraFlowControlsEventMap } from '../components/data/flow-controls/
 import type { LyraGraphQueryBuilderEventMap } from '../components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmapEventMap } from '../components/data/heatmap/heatmap-model.js';
 import type { LyraPaginationEventMap } from '../components/data/pagination/pagination.class.js';
+import type { LyraPivotTableEventMap } from '../components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.js';
 import type { LyraSequenceStripEventMap } from '../components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from '../components/data/table/table-support.js';
@@ -471,6 +472,7 @@ export interface LyraTagEventTypes {
   'lr-permission-rules': LyraPermissionRulesEventMap;
   'lr-phone-input': LyraPhoneInputEventMap;
   'lr-pie-chart': LyraChartEventMap;
+  'lr-pivot-table': LyraPivotTableEventMap;
   'lr-polar-area-chart': LyraChartEventMap;
   'lr-poll-status': LyraPollStatusEventMap;
   'lr-popover': LyraPopoverEventMap;
@@ -669,6 +671,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-permission-rules': { 'lr-permission-rule-change-request': true },
   'lr-phone-input': { 'lr-invalid': true },
   'lr-pie-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
+  'lr-pivot-table': { 'lr-pivot-config-request': true, 'lr-pivot-sort-request': true, 'lr-pivot-toggle-request': true },
   'lr-polar-area-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-popover': { 'lr-hide': true, 'lr-show': true },
   'lr-prompt-input': { 'lr-attachment-preview-request': true },

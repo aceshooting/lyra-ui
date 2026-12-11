@@ -43,6 +43,20 @@ export const SemicolonDelimiter: Story = {
   `,
 };
 
+/** Decimal-comma CSV for a French spreadsheet: `delimiter="auto"` picks `;` and, with `decimal` unset, writes `92,5`. */
+export const LocaleDecimalComma: Story = {
+  render: () => html`
+    <lr-export-button
+      filename="demo"
+      lang="fr-FR"
+      delimiter="auto"
+      bom
+      .rows=${rows.map((row) => ({ ...row, score: row.score + 0.5 }))}
+      .columns=${columns}
+    ></lr-export-button>
+  `,
+};
+
 /** Empty caller-owned visible copy keeps the localized default as the native button's name. */
 export const EmptyVisibleLabel: Story = {
   parameters: {

@@ -218,6 +218,7 @@ import '../components/lr-permission-grant.js';
 import '../components/lr-permission-rules.js';
 import '../components/lr-phone-input.js';
 import '../components/lr-pie-chart.js';
+import '../components/lr-pivot-table.js';
 import '../components/lr-polar-area-chart.js';
 import '../components/lr-policy-summary.js';
 import '../components/lr-poll-status.js';

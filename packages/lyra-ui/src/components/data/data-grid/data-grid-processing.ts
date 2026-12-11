@@ -3,7 +3,7 @@ import { foldSearchText } from '../../../internal/search-haystack.js';
 import { parseIsoDate, localDate } from '../../../internal/calendar-date.js';
 import { isDateObject } from '../../../internal/dom-guards.js';
 import { getCollator, resolveIntlLocale } from '../../../internal/intl-cache.js';
-import { escapeDelimitedField } from '../../../internal/csv.js';
+import { escapeDelimitedField, type LyraCsvDecimal } from '../../../internal/csv.js';
 import type {
   DataGridAggregation,
   DataGridColumn,
@@ -412,12 +412,13 @@ export function aggregateValues<Row>(
 export function rowsAsDelimited<Row>(
   rows: readonly Row[],
   columns: readonly DataGridColumn<Row>[],
-  options: DataGridCsvOptions = {},
+  // `'auto'` is resolved against the grid's locale by the caller.
+  options: Omit<DataGridCsvOptions, 'decimal'> & { readonly decimal?: LyraCsvDecimal | undefined } = {},
 ): string {
   const delimiter = options.delimiter || ',';
   const includeHeaders = options.includeHeaders ?? true;
   const bodyOptions = { delimiter, escapeFormulas: options.escapeFormulas ?? true };
-  const textOptions = { delimiter, escapeFormulas: false };
+  const textOptions = { delimiter, escapeFormulas: false, decimal: options.decimal };
   const requested = options.columnIds ? new Set(options.columnIds) : undefined;
   const visible = columns.filter(
     (column, index) => column.hidden !== true && (!requested || requested.has(columnId(column, index))),
@@ -430,9 +431,10 @@ export function rowsAsDelimited<Row>(
   for (const row of rows) {
     lines.push(visible.map((column) => {
       const value = columnValue(column, row);
-      // Numeric cells still need quoting when their text contains the separator.
-      const finiteNumeric = typeof value === 'number' && Number.isFinite(value);
-      return escapeDelimitedField(comparableText(value), finiteNumeric ? textOptions : bodyOptions);
+      // A finite number stays an unguarded numeric cell in the requested decimal mark; it is still
+      // quoted when its text contains the separator.
+      if (typeof value === 'number' && Number.isFinite(value)) return escapeDelimitedField(value, textOptions);
+      return escapeDelimitedField(comparableText(value), bodyOptions);
     }).join(delimiter));
   }
   return lines.join('\r\n');

@@ -1,3 +1,4 @@
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
 import { renderedChartTextBox as renderedBox } from '../../../../test/chart-rendered-box.js';
@@ -5171,5 +5172,18 @@ describe('bidi isolation of formatted labels', () => {
         svgBox.left + svgBox.width / 2,
       );
     }
+  });
+});
+
+describe('csv decimal mark', () => {
+  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+
+  it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
+    const element = await fixture<LyraLiteChart>(html`<lr-lite-chart lang="fr-FR"
+      .labels=${['a', 'b']} .datasets=${[{ label: 'S', data: [1234.5, -12.5] }]}></lr-lite-chart>`);
+    expect(element.exportData('csv')).to.equal('label,S\r\na,1234.5\r\nb,-12.5');
+    expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('label;S\r\na;1234,5\r\nb;-12,5');
+    expect(element.exportData('csv', { delimiter: '\t', decimal: 'auto' })).to.equal('label\tS\r\na\t1234,5\r\nb\t-12,5');
+    expect(element.exportData('csv', { decimal: ',' })).to.equal('label,S\r\na,"1234,5"\r\nb,"-12,5"');
   });
 });

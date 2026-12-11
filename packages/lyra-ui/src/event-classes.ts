@@ -3364,6 +3364,72 @@ export class LyraPinChangeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraG
 }
 
 /**
+ * Class of every `lr-pivot-config-change` event; `event instanceof LyraPivotConfigChangeEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraPivotConfigChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-config-change']>> {
+  static override readonly eventName = 'lr-pivot-config-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-config-change']>, options?: LyraEventOptions) {
+    super('lr-pivot-config-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-pivot-config-request` event; `event instanceof LyraPivotConfigRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraPivotConfigRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-config-request']>> {
+  static override readonly eventName = 'lr-pivot-config-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-config-request']>, options?: LyraEventOptions) {
+    super('lr-pivot-config-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-pivot-sort-change` event; `event instanceof LyraPivotSortChangeEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraPivotSortChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-sort-change']>> {
+  static override readonly eventName = 'lr-pivot-sort-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-sort-change']>, options?: LyraEventOptions) {
+    super('lr-pivot-sort-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-pivot-sort-request` event; `event instanceof LyraPivotSortRequestEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraPivotSortRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-sort-request']>> {
+  static override readonly eventName = 'lr-pivot-sort-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-sort-request']>, options?: LyraEventOptions) {
+    super('lr-pivot-sort-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-pivot-toggle` event; `event instanceof LyraPivotToggleEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraPivotToggleEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-toggle']>> {
+  static override readonly eventName = 'lr-pivot-toggle';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-toggle']>, options?: LyraEventOptions) {
+    super('lr-pivot-toggle', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-pivot-toggle-request` event; `event instanceof LyraPivotToggleRequestEvent`
+ * is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraPivotToggleRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-toggle-request']>> {
+  static override readonly eventName = 'lr-pivot-toggle-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pivot-toggle-request']>, options?: LyraEventOptions) {
+    super('lr-pivot-toggle-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-play` event; `event instanceof LyraPlayEvent` is true for the events
  * components dispatch and narrows `detail`.
  */

@@ -773,3 +773,20 @@ export const LongHistory: Story = {
       .datasets=${[{ label: 'Demand', data: demand }, { label: 'Supply', data: supply }]}></lr-lite-chart>`;
   },
 };
+
+/** `snapshotPng()` draws the rendered SVG plot, its legend and the resolved theme into a PNG on a
+ *  detached canvas; `exportData('png')` returns the current view synchronously. */
+export const ExportPng: Story = {
+  render: () => html`<section>
+    <button type="button" @click=${async (event: Event) => {
+      const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
+      const chart = section.querySelector<LyraLiteChart>('[data-export-source]')!;
+      const preview = section.querySelector('img')!;
+      preview.src = await chart.snapshotPng({ width: 480, height: 200, includeLegend: true, background: 'var(--lr-color-surface)' });
+      preview.hidden = false;
+    }}>Preview PNG</button>
+    <lr-lite-chart data-export-source type="bar" with-legend height="12rem" style="inline-size: 24rem"
+      .labels=${['Q1', 'Q2', 'Q3']} .datasets=${[{ label: 'Orders', data: [25, 50, 35] }, { label: 'Returns', data: [4, 6, 3] }]}></lr-lite-chart>
+    <img hidden alt="Exported quarterly orders and returns chart">
+  </section>`,
+};

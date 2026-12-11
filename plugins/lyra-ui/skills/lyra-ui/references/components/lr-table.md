@@ -266,6 +266,17 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   to act on; rows, selection, editing, expansion, sticky columns, priority hiding and the footer
   keep working. Name the grid with `caption` or a host `aria-label`. Same spelling as
   `lr-csv-viewer`'s `without-header-row`.
+- `captionDisplay: 'visible' | 'hidden' = 'visible'` (`caption-display`, reflected) — whether the
+  `caption` renders on screen, with the form controls' `label-display` values. `'hidden'` keeps the
+  `<caption>` in the accessibility tree, still naming the grid, but takes it out of the layout: use it
+  when a surrounding container already shows the same title, instead of dropping `caption`. Blank,
+  unsupported and removed values read as `'visible'`; no effect without a `caption`.
+
+  ```html
+  <lr-widget label="Quarterly revenue">
+    <lr-table caption="Quarterly revenue" caption-display="hidden"></lr-table>
+  </lr-widget>
+  ```
 - `rowAttributes?: (row, index) => Record<string, string | number | boolean | null | undefined> | undefined`
   (property only) — extra attributes for each body `<tr part="row">`; `index` is the row's 0-based
   position among the rows currently rendered (after sorting, filtering and pagination). Only
@@ -868,8 +879,8 @@ declaration to retheme every internal scroll container in the library, including
 - Single/multiple selection both use `selectedRowKeys`. No checkbox column is synthesized;
   implement bulk selection through `headerCell()`/`cell()`.
 - Host `aria-label` (or native `ariaLabel`) names the internal `<table role="grid">`. An explicitly empty string suppresses the name. Whitespace-only values fall back to the caption. `caption: string = ''` supplies an
-  optional visible `<caption>` (`caption` part); without a host label it also names the grid through
-  `aria-labelledby`.
+  optional `<caption>` (`caption` part), visible unless `caption-display="hidden"`; without a host
+  label it also names the grid through `aria-labelledby`.
   Without either name, first render issues one development-only `console.warn`; production and
   unknown/unbundled runtimes stay silent.
 - `revealColumnsLabel`/`columnsHideLabel` only label `[part='reveal-columns-button']`, which

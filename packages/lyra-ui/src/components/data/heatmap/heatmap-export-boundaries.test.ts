@@ -1,3 +1,4 @@
+import { LYRA_DEFAULT_STRINGS, registerLyraLocale } from '../../../internal/localization.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-heatmap.js';
 import type { LyraHeatmap } from '../../lr-heatmap.js';
@@ -131,4 +132,17 @@ it('returns an empty snapshot when the browser cannot provide a surface to compo
     prototype.getContext = original;
   }
   expect(element.exportData('png')).to.match(/^data:image\/png/);
+});
+
+describe('csv decimal mark', () => {
+  before(() => registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS }));
+
+  it('writes the fr-FR decimal comma on request and keeps the established point by default', async () => {
+    const element = await fixture<LyraHeatmap>(html`<lr-heatmap lang="fr-FR" style="inline-size:400px" .data=${{
+      kind: 'matrix', rowLabels: ['Row'], colLabels: ['Column'], values: [[1234.5]],
+    }}></lr-heatmap>`);
+    expect(element.exportData('csv')).to.equal('row,column,value\r\nRow,Column,1234.5');
+    expect(element.exportData('csv', { delimiter: 'auto' })).to.equal('row;column;value\r\nRow;Column;1234,5');
+    expect(element.exportData('csv', { decimal: ',' })).to.equal('row,column,value\r\nRow,Column,"1234,5"');
+  });
 });

@@ -368,3 +368,24 @@ it('honors --fill-color-1 for unzoned bars when zones are set in Chart.js mode',
   expect(bg[0]).to.equal('rgb(11, 22, 33)');
   expect(bg[1]).to.equal('rgb(99, 88, 77)');
 });
+
+it('rejects a builtin PNG snapshot before the histogram has ever connected', async () => {
+  const el = document.createElement('lr-histogram');
+  el.renderer = 'builtin';
+  let outcome: unknown;
+  void el.snapshotPng().then(() => { outcome = 'resolved'; }, (error: unknown) => { outcome = error; });
+  await waitUntil(() => outcome !== undefined, 'the disconnected snapshot stayed pending', { timeout: 500 });
+  expect(outcome).to.be.instanceOf(DOMException).with.property('name', 'InvalidStateError');
+});
+
+it('cancels a builtin PNG snapshot when the histogram is detached and reinserted in the same task', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    renderer="builtin" height="180px" .values=${[1, 2, 3]}
+  ></lr-histogram>`);
+  const wrapper = el.parentElement!;
+  const outcome = el.snapshotPng().then(() => 'resolved', (error: unknown) => error);
+  el.remove();
+  wrapper.append(el);
+  expect(await outcome).to.be.instanceOf(DOMException).with.property('name', 'InvalidStateError');
+  expect(await el.snapshotPng()).to.match(/^data:image\/png;base64,/);
+});

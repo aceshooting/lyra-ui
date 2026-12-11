@@ -81,7 +81,7 @@ import { styles } from './chart.styles.js';
 import { chartSurfaceStyles } from './chart-surface.styles.js';
 import { getListFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { callerFormatterCell, callerFormatterResult, callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
-import { csvLines, csvRow, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from '../../../internal/csv.js';
 import { finiteAdd, finiteNumber } from '../../../internal/numbers.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { showChartActiveDatum } from './chart-active-datum.js';
@@ -308,7 +308,7 @@ export type LyraChartTooltipGroupFormatter = (
 
 export type LyraChartExportFormat = 'csv' | 'png';
 // The `exportData('csv', options)` shape shared by the chart family and `lr-heatmap`.
-export type { LyraCsvTextOptions } from '../../../internal/csv.js';
+export type { LyraCsvDecimalOption, LyraCsvTextOptions } from '../../../internal/csv.js';
 
 interface ChartLegendItem {
   [key: string]: unknown;
@@ -2132,15 +2132,18 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /**
    * Returns a spreadsheet-safe CSV snapshot of the effective chart data. Point datasets expand to
    * x/y and, when present, radius/per-point-label columns so export never flattens point meaning.
-   * `options.delimiter` (default `,`) and `options.lineEnding` (default CRLF) shape the CSV text;
+   * `options.delimiter` (default `,`; `'auto'` follows the effective locale), `options.decimal`
+   * (`'.'`, `','` or `'auto'`; defaults to `'auto'` with the auto delimiter, else `'.'`) and
+   * `options.lineEnding` (default CRLF) shape the CSV text;
    * PNG ignores them.
    */
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'png') return this.chart?.toBase64Image?.() ?? '';
+    const csv = resolveCsvTextOptions(options, this.effectiveLocale);
     if (this.spatialActive) return spatialTools!.spatialCsv(this.spatial.binding?.chart?.series ?? [], this.spatialPoints(), this.spatial.result?.bins ?? [], (value, record, column) => {
       const datasetIndex = 'seriesId' in record ? this.spatial.binding!.chart!.series.findIndex(series => series.id === record.seriesId) : undefined;
       return this.formatExportValue(value, { datasetIndex, ...('sourceIndex' in record ? { index: record.sourceIndex, label: record.label } : {}), ...(column === 'x' || column === 'y' || column === 'radius' ? { statistic: column === 'radius' ? 'r' : column } : {}) });
-    }, options);
+    }, csv);
     const effective = this.effectiveData();
     const columns = effective.datasets.map((dataset, datasetIndex) => {
       const values = this.datasetValues(dataset);
@@ -2174,7 +2177,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             ]
           : [column.label]
       ),
-    ], options);
+    ], csv);
     let rowCount = effective.labels.length;
     for (const dataset of effective.datasets) {
       rowCount = Math.max(rowCount, this.datasetValues(dataset).length);
@@ -2228,9 +2231,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
               : []),
           ];
         }),
-      ], options);
+      ], csv);
     });
-    return csvLines([header, ...rows], options);
+    return csvLines([header, ...rows], csv);
   }
 
   /** True until the lazy-loaded `chart.js` peer dependency has settled (success or failure). */

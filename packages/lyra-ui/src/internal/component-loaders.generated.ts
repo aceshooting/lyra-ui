@@ -220,6 +220,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-permission-rules': () => import('../components/agent-tools/permission-rules/permission-rules.class.js').then((module) => module.LyraPermissionRules),
   'lr-phone-input': () => import('../components/forms/phone-input/phone-input.class.js').then((module) => module.LyraPhoneInput),
   'lr-pie-chart': () => import('../components/charts/chart/pie-chart.class.js').then((module) => module.LyraPieChart),
+  'lr-pivot-table': () => import('../components/data/pivot-table/pivot-table.class.js').then((module) => module.LyraPivotTable),
   'lr-polar-area-chart': () => import('../components/charts/chart/polar-area-chart.class.js').then((module) => module.LyraPolarAreaChart),
   'lr-policy-summary': () => import('../components/agent-tools/policy-summary/policy-summary.class.js').then((module) => module.LyraPolicySummary),
   'lr-poll-status': () => import('../components/utility/poll-status/poll-status.class.js').then((module) => module.LyraPollStatus),

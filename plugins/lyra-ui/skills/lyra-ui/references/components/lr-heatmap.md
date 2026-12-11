@@ -594,7 +594,7 @@ color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one
   `true`. A caption-only stop (no `color`) is already excluded regardless of this flag.
 
 **Getters/methods:** `exportData('csv'|'png', options?: LyraCsvTextOptions)` returns a spreadsheet-safe CSV snapshot of the
-underlying matrix/calendar values (`options.delimiter` defaults to `,`, `options.lineEnding` to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
+underlying matrix/calendar values (`options.delimiter` defaults to `,`, `'auto'` picking `;` for a decimal-comma effective locale; `options.decimal` (`'.'`, `','` or `'auto'`) defaults to `'auto'` with the auto delimiter, else `'.'`; `options.lineEnding` defaults to CRLF; PNG ignores them) or a PNG data URL for the most recently completed canvas paint.
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
 numeric record for a date owns it and a later duplicate is not exported again. Malformed records

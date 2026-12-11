@@ -70,6 +70,7 @@
       "lr-number-ticker",
       "lr-openapi-viewer",
       "lr-period-picker",
+      "lr-pivot-table",
       "lr-radial-bar",
       "lr-recurrence-input",
       "lr-sankey",
@@ -45742,7 +45743,7 @@
     "current": {
       "version": "36.1.0",
       "sourceCommit": null,
-      "manifestSha256": "ab6314cbc72db1641f3fdeca5a9118fd8544b8a5f236758120afcceb2d443d2d",
+      "manifestSha256": "61d92b681b66c56b19b8e8453151d7d1f5276b92ee1b4c5fb2e05a810673a88c",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -45960,6 +45961,7 @@
         "lr-permission-rules",
         "lr-phone-input",
         "lr-pie-chart",
+        "lr-pivot-table",
         "lr-polar-area-chart",
         "lr-policy-summary",
         "lr-poll-status",

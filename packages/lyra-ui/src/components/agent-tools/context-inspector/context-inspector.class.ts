@@ -11,12 +11,13 @@ import type { ContextMeterSegment, ContextMeterTone } from '../../data/context-m
 import type { LyraCitationBadgeEventMap } from '../../retrieval/citation-badge/citation-badge.class.js';
 import type { LyraCopyButtonEventMap } from '../../utility/copy-button/copy-button.class.js';
 import type {
+  LyraExportDecimal,
   LyraExportDelimiter,
   LyraExportFormatOption,
   LyraExportButtonEventMap,
   LyraExportLineEnding,
 } from '../../utility/export-button/export-button.class.js';
-import { exportDelimiterConverter, exportLineEndingConverter } from '../../../internal/export-text-converters.js';
+import { exportDecimalConverter, exportDelimiterConverter, exportLineEndingConverter } from '../../../internal/export-text-converters.js';
 import { styles } from './context-inspector.styles.js';
 import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
@@ -235,6 +236,12 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
   @property({ attribute: 'export-delimiter', converter: exportDelimiterConverter })
   exportDelimiter: LyraExportDelimiter = ',';
 
+  /** CSV decimal mark passed through to `<lr-export-button>`'s `decimal`: `'.'`, `','` or
+   *  `'auto'`. Unset (the default) follows `exportDelimiter`: the locale's mark with `'auto'`,
+   *  otherwise `'.'`. Applies only to a CSV entry in `exportFormats`. */
+  @property({ attribute: 'export-decimal', converter: exportDecimalConverter })
+  exportDecimal?: LyraExportDecimal;
+
   /** CSV row terminator passed through to `<lr-export-button>`'s `lineEnding`: `'\r\n'` (default,
    *  attribute `crlf`) or `'\n'` (attribute `lf`). Applies only to a CSV entry in `exportFormats`. */
   @property({ attribute: 'export-line-ending', converter: exportLineEndingConverter })
@@ -389,6 +396,7 @@ export class LyraContextInspector extends LyraElement<LyraContextInspectorEventM
             .formats=${this.exportFormats}
             filename=${this.exportFilename}
             .delimiter=${this.exportDelimiter}
+            .decimal=${this.exportDecimal}
             .lineEnding=${this.exportLineEnding}
             ?bom=${this.exportBom}
           ></lr-export-button>

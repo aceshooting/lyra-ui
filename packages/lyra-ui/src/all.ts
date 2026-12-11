@@ -206,6 +206,7 @@ import './components/lr-period-picker.js';
 import './components/lr-permission-grant.js';
 import './components/lr-permission-rules.js';
 import './components/lr-phone-input.js';
+import './components/lr-pivot-table.js';
 import './components/lr-policy-summary.js';
 import './components/lr-poll-status.js';
 import './components/lr-popover.js';

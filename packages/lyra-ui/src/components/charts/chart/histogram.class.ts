@@ -7,9 +7,13 @@ import {
   LyraChart,
   type LyraChartConfiguration,
   type LyraChartDatumActivateDetail,
+  type LyraChartExportFormat,
   type LyraChartLegendVisibilityChangeDetail,
   type LyraChartSeries,
+  type LyraChartSnapshotOptions,
+  type LyraCsvTextOptions,
 } from './chart.class.js';
+import type { LyraLiteChart } from './lite-chart.class.js';
 import { lockChartType } from './chart-type-lock.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
@@ -255,6 +259,61 @@ export class LyraHistogram extends LyraChart {
 
   protected override binColors(): readonly string[] | undefined {
     return histogramZoneColors(this);
+  }
+
+  private get builtinPlot(): LyraLiteChart | undefined {
+    const plot = this.renderRoot?.querySelector<LyraLiteChart>(tag('lite-chart'));
+    return !this.builtinUnavailable && plot?.matches(':defined') ? plot : undefined;
+  }
+
+  /** Returns a spreadsheet-safe CSV snapshot or the current plot's PNG data URL. Both renderers
+   * support PNG, which is empty until the current view has rendered. For CSV, `options.delimiter`
+   * defaults to `','` and `'auto'` follows the effective locale. `options.decimal` accepts `'.'`,
+   * `','` or `'auto'` and defaults to `'auto'` with the auto delimiter and `'.'` otherwise.
+   * `options.lineEnding` defaults to CRLF. */
+  override exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
+    if (format !== 'png' || this.usesChartJs) return super.exportData(format, options);
+    return this.isUpdatePending ? '' : this.builtinPlot?.exportData('png') ?? '';
+  }
+
+  private builtinSnapshots?: AbortController;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.builtinSnapshots?.abort(new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError'));
+    this.builtinSnapshots = undefined;
+  }
+
+  /** Renders the current histogram and theme to a PNG data URL without changing the live view.
+   * Omitted dimensions use the allocated plot size. The builtin renderer scales its rendered SVG
+   * plot, so it must have a layout box even when dimensions are supplied. */
+  override async snapshotPng(options: LyraChartSnapshotOptions = {}): Promise<string> {
+    if (this.usesChartJs) return super.snapshotPng(options);
+    if (!this.isConnected) throw new DOMException('The chart must remain connected to take a snapshot.', 'InvalidStateError');
+
+    const { signal } = this.builtinSnapshots ??= new AbortController();
+    let cancel!: () => void;
+    const interrupted = new Promise<never>((_, reject) => {
+      cancel = () => reject(signal.reason);
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+    try {
+      return await Promise.race([this.captureBuiltinSnapshot(options, signal), interrupted]);
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
+  }
+
+  private async captureBuiltinSnapshot(options: LyraChartSnapshotOptions, signal: AbortSignal): Promise<string> {
+    await this.updateComplete;
+    signal.throwIfAborted();
+    const plot = this.builtinPlot;
+    if (!plot) {
+      throw this.builtinUnavailable
+        ? new DOMException('The builtin renderer is unavailable.', 'NotSupportedError')
+        : new DOMException('Chart data is unavailable for the snapshot.', 'InvalidStateError');
+    }
+    return plot.snapshotPng(options);
   }
 
   private builtinCache?: HistogramBuiltinSeries;
