@@ -5160,7 +5160,7 @@
         "status": "measured",
         "bytes": 49758,
         "kib": 48.6,
-        "bundleSha256": "cbb86dabd671106ed457566f3f0266885686c7965c09bf30fd35ca13d58accfb",
+        "bundleSha256": "54a54174794aafefda04657185176aca58374c537d5b35f5f29f01966dc759bb",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },

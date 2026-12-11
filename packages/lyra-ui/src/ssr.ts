@@ -482,6 +482,7 @@ export const LYRA_SSR_AUDITED_STATIC_SAFE_TAGS = Object.freeze([
   'lr-permission-grant',
   'lr-permission-rules',
   'lr-phone-input',
+  'lr-pivot-table',
   'lr-policy-summary',
   'lr-poll-status',
   'lr-popover',

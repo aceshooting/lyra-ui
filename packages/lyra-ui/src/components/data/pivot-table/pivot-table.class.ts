@@ -822,12 +822,11 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
       const label = shared ? chip.label : this.fieldLabel(field);
       const options = field.type === 'number' ? NUMERIC_AGGREGATIONS : TEXT_AGGREGATIONS;
       const choices = options.includes(measure.aggregation) ? options : [measure.aggregation, ...options];
-      // live() compares with the DOM, so a prevented choice returns to the current aggregation.
+      // The selected attribute sets the server default. The select's live value restores a vetoed choice.
       return html`<label part="aggregation-field"><span part="aggregation-label">${bdi(label)}</span><select part="aggregation"
-        aria-label=${this.localize('pivotTableAggregationLabel', undefined, { field: label })}
+        aria-label=${this.localize('pivotTableAggregationLabel', undefined, { field: label })} .value=${live(measure.aggregation)}
         @change=${(event: Event) => this.changeAggregation(measure, (event.currentTarget as HTMLSelectElement).value)}
-        >${choices.map((aggregation) => html`<option value=${aggregation} ?selected=${aggregation === measure.aggregation}
-          .selected=${live(aggregation === measure.aggregation)}>${this.localize(AGGREGATION_LABEL_KEYS[aggregation])}</option>`)}</select></label>`;
+        >${choices.map((aggregation) => html`<option value=${aggregation} ?selected=${aggregation === measure.aggregation}>${this.localize(AGGREGATION_LABEL_KEYS[aggregation])}</option>`)}</select></label>`;
     })}</div>`;
   }
 
