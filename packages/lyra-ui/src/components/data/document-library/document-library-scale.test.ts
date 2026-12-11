@@ -16,10 +16,10 @@ it('reuses sorting and table rows across selection and loading at n=10000', asyn
   const table = el.shadowRoot!.querySelector<LyraTable>('lr-table')!;
   const rows = table.rows;
   const columns = table.columns;
-  const tableSeam = table as unknown as { admitRows(rows: readonly unknown[], sourceLength: number): void };
+  const tableSeam = table as unknown as { admitRows(rows: readonly unknown[], sourceLength: number, assignment: number): void };
   const admitRows = tableSeam.admitRows;
   let rowsAdmissions = 0;
-  tableSeam.admitRows = function (value, sourceLength) { rowsAdmissions++; admitRows.call(this, value, sourceLength); };
+  tableSeam.admitRows = function (...admission) { rowsAdmissions++; admitRows.apply(this, admission); };
   let comparisons = 0;
   seam.compareDocuments = function (a, b) { comparisons++; return original.call(this, a, b); };
   try {

@@ -851,6 +851,44 @@
       "narrowProbe": "viewport-fit",
       "comparisonPolicy": "evidence-only",
       "comparisonReason": "Long Arabic and unbroken event titles share a narrow right-to-left day view. Human visual review is pending."
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "A highlight, note and rectangle overlay the page text. Human visual review is pending."
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate-narrow-320",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The annotation toolbar and page share a 320px allocation. Human visual review is pending."
+    },
+    {
+      "id": "documentviewer-pdfviewer--forms",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Text and signature fields sit on the page at their document coordinates. Human visual review is pending."
+    },
+    {
+      "id": "media-files-audio-waveform--trim",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The waveform, playhead and trim handles share the playback surface. Human visual review is pending."
+    },
+    {
+      "id": "media-files-audio-waveform--narrow",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The player and its trim handles share a 320px allocation. Human visual review is pending."
+    },
+    {
+      "id": "media-files-audio-waveform--source-error",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The unavailable source displays the localized error state. Human visual review is pending."
     }
   ],
   "tagCoverage": {
@@ -1031,7 +1069,10 @@
       "media-pan-zoom--slotted-content"
     ],
     "lr-pdf-viewer": [
-      "documentviewer-pdfviewer--default"
+      "documentviewer-pdfviewer--default",
+      "documentviewer-pdfviewer--annotate",
+      "documentviewer-pdfviewer--annotate-narrow-320",
+      "documentviewer-pdfviewer--forms"
     ],
     "lr-phone-input": [
       "forms-phoneinput--default"
@@ -1187,6 +1228,11 @@
     "lr-scheduler": [
       "data-display-scheduler--week",
       "data-display-scheduler--narrow-rtl"
+    ],
+    "lr-audio-waveform": [
+      "media-files-audio-waveform--trim",
+      "media-files-audio-waveform--narrow",
+      "media-files-audio-waveform--source-error"
     ]
   },
   "untaggedStories": {

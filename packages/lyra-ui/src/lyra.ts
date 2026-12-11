@@ -1795,6 +1795,17 @@ export type { LyraHtmlViewerEventMap } from './components/viewers/html-viewer/ht
 export type { LyraDatasetViewerEventMap } from './components/viewers/dataset-viewer/dataset-viewer.class.js';
 export type { LyraContactViewerEventMap } from './components/viewers/contact-viewer/contact-viewer.class.js';
 export type {
+  LyraPdfAnnotation,
+  LyraPdfAnnotationChangeDetail,
+  LyraPdfAnnotationKind,
+  LyraPdfAnnotationRequestDetail,
+  LyraPdfAnnotationRequestSource,
+  LyraPdfAnnotationTool,
+  LyraPdfFormFieldChangeDetail,
+  LyraPdfFormValue,
+  LyraPdfFormValues,
+  LyraPdfPoint,
+  LyraPdfRect,
   PdfOutlineItem,
   LyraPdfViewerEventMap,
   LyraPdfViewerFit,
@@ -1819,6 +1830,12 @@ export type {
   LyraAvCueChangeDetail,
   LyraAvPlayerEventMap,
 } from './components/media/av-player/av-player.class.js';
+export type {
+  LyraAudioWaveformErrorSource,
+  LyraAudioWaveformEventMap,
+  LyraAudioWaveformPreload,
+  LyraAudioWaveformRange,
+} from './components/media/audio-waveform/audio-waveform.class.js';
 export type {
   LyraVideoControls,
   LyraVideoAspectRatio,

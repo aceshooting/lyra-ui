@@ -1274,3 +1274,17 @@ it('announces the large-workspace transition once without re-announcing on furth
   await el.updateComplete;
   expect(sinkTexts().some((text) => text.includes('502'))).to.equal(false);
 });
+
+it('returns keyboard focus to Add message when the last message is removed', async () => {
+  const studio = await fixture<LyraPromptStudio>(html`<lr-prompt-studio
+    .messages=${[{ id: 'one', role: 'user', content: 'Last message' }]}
+  ></lr-prompt-studio>`);
+  const remove = studio.shadowRoot!.querySelector<HTMLButtonElement>('[part="remove-message"]')!;
+  const changes: string[][] = [];
+  studio.addEventListener('lr-change', event => changes.push(event.detail.messages.map(message => message.id)));
+  await focusByKeyboard(remove);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => studio.shadowRoot!.activeElement?.getAttribute('part') === 'add-message');
+  expect(studio.messages.length).to.equal(0);
+  expect(changes).to.deep.equal([[]]);
+});

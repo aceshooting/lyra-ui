@@ -2360,6 +2360,30 @@ describe('hostile notebook snapshot boundaries', () => {
     });
   });
 
+  for (const encoding of ['string', 'chunks'] as const) {
+    it(`reports a lower-bound search result for oversized rich output encoded as ${encoding}`, async () => {
+      const el = document.createElement('lr-notebook-viewer') as LyraNotebookViewer;
+      const parts = ['<strong>Early result</strong>', '<!--', 'x'.repeat(4_000_000), '--><em>Later result</em>'];
+      const rich = encoding === 'chunks' ? parts : parts.join('');
+      el.notebook = {
+        nbformat: 4, nbformat_minor: 5,
+        cells: [
+          { cell_type: 'code', id: 'output', source: '', outputs: [
+            { output_type: 'display_data', data: { 'text/html': rich } },
+          ] },
+          { cell_type: 'raw', id: 'next', source: 'Early result and Later result' },
+        ],
+      } as typeof el.notebook;
+
+      let searchChange: { matchCount: number; matchCountExact?: boolean; activeIndex: number } | undefined;
+      el.addEventListener('lr-search-change', (event) => { searchChange = event.detail; });
+      expect(await el.search('early result')).to.equal(1);
+      expect(searchChange).to.deep.include({ matchCount: 1, matchCountExact: false, activeIndex: 0 });
+      expect(await el.search('later result')).to.equal(0);
+      expect(searchChange).to.deep.include({ matchCount: 0, matchCountExact: false, activeIndex: -1 });
+    });
+  }
+
   it('keeps stale, duplicate, and unloaded private transitions inert', async () => {
     const el = document.createElement('lr-notebook-viewer') as LyraNotebookViewer;
     const target = el as unknown as {

@@ -1,4 +1,5 @@
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
@@ -10,7 +11,7 @@ import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { OwnedTimeout } from '../../../internal/owned-timer.js';
+import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
 import { tag } from '../../../internal/prefix.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import type { LyraMapAnchorBoundary, LyraMapAnchorCloseDetail, LyraMapAnchorCloseReason, LyraMapAnchorDisconnectDetail, LyraMapAnchorSafeArea } from './map-anchor-options.js';
@@ -168,6 +169,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   private owner?: MapAnchorOwner;
   private detachment?: MapAnchorDetachment;
   private autofocusPending = false;
+  private readonly reattachmentFrame = new OwnedFrame(this);
   private attachmentRevision = 0;
   private connectionOwner?: MapAnchorOwner;
   private formerOwner?: MapAnchorOwner;
@@ -186,6 +188,10 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
   private scrollRegions?: ReturnType<typeof trackScrollRegions>;
 
   override connectedCallback(): void {
+    const active = this.attachmentRevision > 0 && this.open && !this.autofocusPending
+      ? deepActiveElementIn(this.ownerDocument) : null;
+    const preserveOutsideFocus = active && active !== this.ownerDocument.body &&
+      !composedContains(this, active) && this.querySelector('[autofocus]');
     this.disconnectNotice.cancel();
     this.formerOwner = undefined;
     this.attachmentRevision += 1;
@@ -200,10 +206,18 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     if (!this.hasAttribute('slot') && parent && parent.localName !== this.localName && (parent.localName === tag('map') || typeof parent[MAP_ANCHOR_SEAM] === 'function')) {
       this.slot = 'anchors';
     }
-    this.refreshOwner();
+    if (preserveOutsideFocus && this.ownerDocument.defaultView) {
+      // Let the browser process any native autofocus candidates while this panel is still hidden.
+      // The next placement publishes the panel and its interaction together.
+      this.reattachmentFrame.schedule(() => {
+        this.refreshOwner();
+        if (!this.owner) this.requestUpdate();
+      });
+    } else this.refreshOwner();
   }
 
   override disconnectedCallback(): void {
+    this.reattachmentFrame.cancel();
     this.formerOwner = this.owner ?? this.connectionOwner;
     this.connectionOwner = undefined;
     this.removedWithMap = this.formerOwner?.isConnected === false;
@@ -243,6 +257,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
 
   /** The first map slot on the flattened path decides: a map's `anchors` slot attaches the anchor. */
   private refreshOwner(): void {
+    if (this.reattachmentFrame.pending) return;
     let owner: MapAnchorOwner | undefined, detachment: MapAnchorDetachment = 'map';
     for (let node = this.isConnected ? flattenedParentElement(this) : null; node; node = flattenedParentElement(node)) {
       if (node.localName === this.localName) { detachment = 'nested'; break; }
@@ -303,7 +318,7 @@ export class LyraMapAnchor extends LyraElement<LyraMapAnchorEventMap> {
     super.updated(changed);
     if (changed.has('open')) this.autofocusPending = this.open;
     this.owner?.[MAP_ANCHOR_SEAM](this, changed.has('lngLat') || (changed.has('open') && this.open) ? 'request' : 'sync');
-    if (!litDevWarnings() || !this.open || this.owner) return;
+    if (!litDevWarnings() || !this.open || this.owner || this.reattachmentFrame.pending) return;
     // A map that upgrades or renders after this anchor attaches it through its slotchange first.
     this.unattachedWarning.schedule(0, () => {
       if (this.open && !this.owner && this.detachment) {

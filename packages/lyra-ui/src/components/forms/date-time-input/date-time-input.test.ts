@@ -388,3 +388,28 @@ it('contains internal focus and blur transfers between the date and time editors
   await focusByKeyboard(outside);
   expect(events, 'leaving the field emits one blur').to.deep.equal(['focus', 'blur']);
 });
+
+it('honors a pre-render host focus call only while the date-time input can be operated', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <button type="button">Outside</button><fieldset></fieldset>
+  </form>`);
+  const fieldset = form.querySelector('fieldset')!;
+  const outside = form.querySelector('button')!;
+  await focusByKeyboard(outside);
+  const el = document.createElement('lr-date-time-input');
+  el.label = 'Starts';
+  fieldset.append(el);
+  // Exercise the documented focus method before a nested date control exists.
+  el.focus();
+  await el.updateComplete;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await waitUntil(() => date.shadowRoot?.activeElement === date.input);
+  expect(document.activeElement === el).to.equal(true);
+
+  await focusByKeyboard(outside);
+  fieldset.disabled = true;
+  el.focus();
+  await el.updateComplete;
+  expect(document.activeElement === outside).to.equal(true);
+  expect(el.matches(':focus-within')).to.equal(false);
+});

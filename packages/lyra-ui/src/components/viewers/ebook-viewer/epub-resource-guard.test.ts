@@ -58,6 +58,21 @@ describe('EPUB resource guard', () => {
     });
   }
 
+  it('reads the chapter manifest when editorial notes and XML instructions precede it', async () => {
+    const zip = new JSZip();
+    zip.file('META-INF/container.xml', '<?xml version="1.0"?><container><rootfile full-path="book.opf"/></container>\n');
+    zip.file('book.opf', '<?xml version="1.0"?><?editor reviewed?>'
+      + '<package><!-- Print edition <2010> --><metadata><description><![CDATA[One < two.]]></description></metadata>'
+      + '<manifest><item href="chapter.dat" media-type="application/xhtml+xml"/></manifest></package>\n');
+    zip.file('chapter.dat', '<html><body><p>First chapter</p></body></html>');
+    const bytes = await zip.generateAsync({ type: 'arraybuffer' });
+    await assertEpubArchiveWithinLimits(bytes, 10, 10_000, { maxXmlNodes: 25 });
+    zip.file('chapter.dat', `<html><body>${'<p>Chapter paragraph</p>'.repeat(30)}</body></html>`);
+    await expectResourceLimit(async () => assertEpubArchiveWithinLimits(
+      await zip.generateAsync({ type: 'arraybuffer' }), 10, 10_000, { maxXmlNodes: 25 },
+    ));
+  });
+
   it('accepts an archive within both ceilings', async () => {
     await assertEpubArchiveWithinLimits(zipWithDeclaredSizes([10, 20]), 2, 30);
   });

@@ -1725,6 +1725,21 @@ describe('lr-video-playlist remediation', () => {
     expect(inside).to.equal(true);
   });
 
+  it('moves focus to the final current row after two immediate video changes', async () => {
+    const el = await fixture<LyraVideoPlaylist>(html`<lr-video-playlist>
+      <lr-video title="First"></lr-video><lr-video title="Second"></lr-video><lr-video title="Third"></lr-video>
+    </lr-video-playlist>`);
+    await settle(el);
+    const first = childVideos(el)[0]!;
+    const play = first.shadowRoot!.querySelector<HTMLButtonElement>('[data-control="play"], [part="poster-play-button"]')!;
+    await focusByKeyboard(play);
+    el.next();
+    el.next();
+    await settle(el);
+    await waitUntil(() => el.shadowRoot!.activeElement === items(el)[2], 'focus follows the final active video');
+    expect(childVideos(el).map(video => video.hidden)).to.deep.equal([true, true, false]);
+  });
+
   it('isolates the row title direction and clamps arrow keys at the ends', async () => {
     const el = await fixture<LyraVideoPlaylist>(pair());
     await settle(el);

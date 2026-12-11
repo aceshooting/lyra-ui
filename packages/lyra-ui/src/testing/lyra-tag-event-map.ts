@@ -183,6 +183,7 @@ import type { LyraAnimatedImageEventMap } from '../components/media/animated-ima
 import type { LyraAnimationEventMap } from '../components/media/animation/animation.class.js';
 import type { LyraAttachmentChipEventMap } from '../components/media/attachment-chip/attachment-chip.class.js';
 import type { LyraAttachmentTriggerEventMap } from '../components/media/attachment-trigger/attachment-trigger.class.js';
+import type { LyraAudioWaveformEventMap } from '../components/media/audio-waveform/audio-waveform.class.js';
 import type { LyraAvPlayerEventMap } from '../components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroupEventMap } from '../components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatarEventMap } from '../components/media/avatar/avatar.class.js';
@@ -310,6 +311,7 @@ export interface LyraTagEventTypes {
   'lr-artifact-panel': LyraArtifactPanelEventMap;
   'lr-attachment-chip': LyraAttachmentChipEventMap;
   'lr-attachment-trigger': LyraAttachmentTriggerEventMap;
+  'lr-audio-waveform': LyraAudioWaveformEventMap;
   'lr-av-player': LyraAvPlayerEventMap;
   'lr-avatar': LyraAvatarEventMap;
   'lr-avatar-group': LyraAvatarGroupEventMap;
@@ -678,6 +680,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-otp-input': { 'lr-complete': true, 'lr-invalid': true },
   'lr-page': { 'lr-nav-toggle-request': true },
   'lr-pagination': { 'lr-before-page-change': true, 'lr-before-page-size-change': true },
+  'lr-pdf-viewer': { 'lr-annotation-create': true, 'lr-annotation-delete': true, 'lr-annotation-update': true },
   'lr-period-picker': { 'lr-change-request': true },
   'lr-permission-rules': { 'lr-permission-rule-change-request': true },
   'lr-phone-input': { 'lr-invalid': true },

@@ -908,3 +908,49 @@ it('restarts from the first batch of the same-turn replacement provider', async 
   expect(first.requests.map(request => request.cursor)).to.deep.equal([null]);
   expect(replacement.requests.map(request => request.cursor)).to.deep.equal([null]);
 });
+
+it('retires a queued cursor provider while an aborted counted request still owns the physical permit', async () => {
+  const original = exactSource();
+  const counted = deferred<LyraPageResult<LibraryDocument>>();
+  const exactRequests: Array<LyraPageRequest<DocumentLibrarySourceQuery>> = [];
+  original.query = (request) => {
+    exactRequests.push(request);
+    return counted.promise;
+  };
+  const skipped = recordingSource(() => page(['retired-cursor'], 'obsolete-token'), 'retired-scope');
+  const current = recordingSource(({ cursor }) => cursor === null
+    ? page(['current-first'], 'current-token')
+    : page(['current-last'], null), 'current-scope');
+  const element = await fixture<CursorLibrary>(html`<lr-document-library .dataSource=${original}></lr-document-library>`);
+  try {
+    await waitUntil(() => exactRequests.length === 1);
+    element.dataSource = undefined;
+    element.cursorSource = skipped.source;
+    await settle(element);
+    expect(exactRequests[0]!.signal.aborted).to.equal(true);
+    expect(element.cursorNavigation.status).to.equal('loading');
+    expect(skipped.requests.length).to.equal(0);
+
+    element.cursorSource = current.source;
+    await settle(element);
+    expect(skipped.requests.length).to.equal(0);
+    expect(current.requests.length).to.equal(0);
+    expect(grid(element).rows.length).to.equal(0);
+    counted.resolve({
+      total: 1,
+      rows: [{ key: 'retired-counted', order: 0, value: { id: 'retired-counted', name: 'Retired counted' } }],
+      tags: { total: 0, values: [], unavailableSelected: [] },
+    });
+
+    await ready(element, 'current-first');
+    expect(element.sourceTotal).to.equal(null);
+    expect(skipped.requests.length).to.equal(0);
+    expect(current.requests.map(request => request.cursor)).to.deep.equal([null]);
+    expect(await element.nextCursorPage()).to.equal(true);
+    await ready(element, 'current-last');
+    expect(element.cursorNavigation.atEnd).to.equal(true);
+    expect(current.requests.map(request => request.cursor)).to.deep.equal([null, 'current-token']);
+  } finally {
+    counted.resolve({ total: 0, rows: [], tags: { total: 0, values: [], unavailableSelected: [] } });
+  }
+});

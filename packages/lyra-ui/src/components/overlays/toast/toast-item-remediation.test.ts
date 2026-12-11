@@ -98,3 +98,33 @@ describe('lr-toast-item remediation', () => {
     expect(document.activeElement === origin).to.equal(false);
   });
 });
+
+it('updates the close name when projected message content upgrades and changes inside its shadow root', async () => {
+  const item = await fixture<LyraToastItem>(html`<lr-toast-item duration="0"><toast-delivery-message>Sending</toast-delivery-message></lr-toast-item>`);
+  const closeName = () => item.shadowRoot!.querySelector('[part="close-button"]')?.getAttribute('aria-label');
+  await waitUntil(() => closeName()?.includes('Sending') === true, 'the initial message names its close action');
+  customElements.define('toast-delivery-message', class extends HTMLElement {
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' }).textContent = 'Delivered';
+    }
+  });
+  await waitUntil(() => closeName()?.includes('Delivered') === true, 'the upgraded message names its close action');
+  item.querySelector('toast-delivery-message')!.shadowRoot!.textContent = 'Received';
+  await waitUntil(() => closeName()?.includes('Received') === true, 'the upgraded shadow content remains observed');
+});
+
+it('moves focus past a separator to the next visible notification when the current toast closes', async () => {
+  const stack = await fixture<HTMLElement>(html`<section>
+    <lr-toast-item duration="0">First notification</lr-toast-item>
+    <hr>
+    <lr-toast-item duration="0">Second notification</lr-toast-item>
+  </section>`);
+  const [first, second] = [...stack.querySelectorAll<LyraToastItem>('lr-toast-item')];
+  await waitUntil(() => first!.hasAttribute('data-visible') && second!.hasAttribute('data-visible'));
+  const close = (item: LyraToastItem) => item.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+  await focusByKeyboard(close(first!));
+  await first!.hide();
+  expect(first!.isConnected).to.equal(false);
+  expect(second!.shadowRoot!.activeElement === close(second!)).to.equal(true);
+});

@@ -307,3 +307,54 @@ describe('lr-pivot-table builder', () => {
     expect(sorts).to.deep.equal([null]);
   });
 });
+
+it('keeps measure identities and accessible names distinct when a field is added again and reordered', async () => {
+  const existing: LyraPivotMeasure[] = [
+    { id: 'year:sum', field: 'year', aggregation: 'avg', label: 'Mean year' },
+    { id: 'year:sum-2', field: 'year', aggregation: 'count', label: 'Reported years' },
+  ];
+  const el = await builder(['region'], ['year'], existing);
+  await focusByKeyboard(chip(el, 'columns', 'Year'));
+  await sendKeys({ press: 'Control+ArrowDown' });
+  await el.updateComplete;
+  expect(el.measures.map(measure => measure.id)).to.deep.equal(['year:sum', 'year:sum-2', 'year:sum-3']);
+  expect([...zone(el, 'values').querySelectorAll('select')].map(select => select.getAttribute('aria-label')))
+    .to.deep.equal(['Aggregation for Mean year', 'Aggregation for Reported years', 'Aggregation for Sum of Year']);
+  await sendKeys({ press: 'Control+ArrowLeft' });
+  await el.updateComplete;
+  expect(el.measures.map(measure => measure.id)).to.deep.equal(['year:sum', 'year:sum-3', 'year:sum-2']);
+  expect(focusedChip(el)).to.equal('Sum of Year');
+  await sendKeys({ press: 'Home' });
+  expect(focusedChip(el)).to.equal('City');
+  await sendKeys({ press: 'End' });
+  expect(focusedChip(el)).to.equal('Reported years');
+  await sendKeys({ press: 'Control+ArrowUp' });
+  await el.updateComplete;
+  expect(el.columns).to.deep.equal(['year']);
+  expect(el.measures.map(measure => measure.id)).to.deep.equal(['year:sum', 'year:sum-3']);
+  expect(focusedChip(el)).to.equal('Year');
+});
+
+it('cancels a pen drag whose primary button is released between pointer events', async () => {
+  const el = await builder();
+  let requests = 0;
+  el.addEventListener('lr-pivot-config-request', () => { requests++; });
+  const source = chip(el, 'fields', 'City');
+  const from = source.getBoundingClientRect();
+  const to = zone(el, 'rows').getBoundingClientRect();
+  const event = (type: string, x: number, y: number, buttons: number) =>
+    new PointerEvent(type, { bubbles: true, composed: true, isPrimary: true, pointerId: 7, pointerType: 'pen', button: 0, buttons, clientX: x, clientY: y });
+  source.dispatchEvent(event('pointerdown', from.left + 2, from.top + 2, 1));
+  el.dispatchEvent(event('pointermove', from.left + 3, from.top + 2, 1));
+  await el.updateComplete;
+  expect(source.getAttribute('part')).not.to.contain('chip-dragging');
+  el.dispatchEvent(event('pointermove', to.left + 4, to.top + 4, 1));
+  await el.updateComplete;
+  expect(source.getAttribute('part')).to.contain('chip-dragging');
+  el.dispatchEvent(event('pointermove', to.left + 4, to.top + 4, 0));
+  el.dispatchEvent(event('pointerup', to.left + 4, to.top + 4, 0));
+  await el.updateComplete;
+  expect(root(el).querySelectorAll('[part~="chip-dragging"], [part~="zone-drop-target"]').length).to.equal(0);
+  expect(requests).to.equal(0);
+  expect(el.rows).to.deep.equal(['region']);
+});

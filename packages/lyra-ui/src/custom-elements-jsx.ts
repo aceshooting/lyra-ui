@@ -78,6 +78,8 @@ export type LyraAttachmentTriggerReactProps = LyraReactElementProps<'lr-attachme
 
 export type LyraAudioVisualizerReactProps = LyraReactElementProps<'lr-audio-visualizer'>;
 
+export type LyraAudioWaveformReactProps = LyraReactElementProps<'lr-audio-waveform'>;
+
 export type LyraAvPlayerReactProps = LyraReactElementProps<'lr-av-player'>;
 
 export type LyraAvatarReactProps = LyraReactElementProps<'lr-avatar'>;
@@ -749,6 +751,7 @@ export interface LyraReactIntrinsicElements {
   'lr-attachment-chip': LyraAttachmentChipReactProps;
   'lr-attachment-trigger': LyraAttachmentTriggerReactProps;
   'lr-audio-visualizer': LyraAudioVisualizerReactProps;
+  'lr-audio-waveform': LyraAudioWaveformReactProps;
   'lr-av-player': LyraAvPlayerReactProps;
   'lr-avatar': LyraAvatarReactProps;
   'lr-avatar-group': LyraAvatarGroupReactProps;

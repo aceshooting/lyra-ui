@@ -1174,6 +1174,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipReactProps;
   'lr-attachment-trigger': LyraAttachmentTriggerReactProps;
   'lr-audio-visualizer': LyraAudioVisualizerReactProps;
+  'lr-audio-waveform': LyraAudioWaveformReactProps;
   'lr-av-player': LyraAvPlayerReactProps;
   'lr-avatar': LyraAvatarReactProps;
   'lr-avatar-group': LyraAvatarGroupReactProps;
@@ -1655,6 +1656,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraComponentTypeMap['lr-attachment-chip']['element'];
   'lr-attachment-trigger': LyraComponentTypeMap['lr-attachment-trigger']['element'];
   'lr-audio-visualizer': LyraComponentTypeMap['lr-audio-visualizer']['element'];
+  'lr-audio-waveform': LyraComponentTypeMap['lr-audio-waveform']['element'];
   'lr-av-player': LyraComponentTypeMap['lr-av-player']['element'];
   'lr-avatar': LyraComponentTypeMap['lr-avatar']['element'];
   'lr-avatar-group': LyraComponentTypeMap['lr-avatar-group']['element'];
@@ -2002,6 +2004,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipSvelteProps;
   'lr-attachment-trigger': LyraAttachmentTriggerSvelteProps;
   'lr-audio-visualizer': LyraAudioVisualizerSvelteProps;
+  'lr-audio-waveform': LyraAudioWaveformSvelteProps;
   'lr-av-player': LyraAvPlayerSvelteProps;
   'lr-avatar': LyraAvatarSvelteProps;
   'lr-avatar-group': LyraAvatarGroupSvelteProps;
@@ -2595,6 +2598,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipVueProps;
   'lr-attachment-trigger': LyraAttachmentTriggerVueProps;
   'lr-audio-visualizer': LyraAudioVisualizerVueProps;
+  'lr-audio-waveform': LyraAudioWaveformVueProps;
   'lr-av-player': LyraAvPlayerVueProps;
   'lr-avatar': LyraAvatarVueProps;
   'lr-avatar-group': LyraAvatarGroupVueProps;

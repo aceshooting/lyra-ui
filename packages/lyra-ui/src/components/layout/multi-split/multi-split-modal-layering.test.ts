@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { twoFrames } from '../../../../test/frames.js';
 import { observeOverlayStack } from '../../../internal/overlay-stack.js';
 import type { LyraDialog } from '../../lr-dialog.js';
@@ -167,4 +169,45 @@ it('follows a shrinking definite parent instead of retaining the opening frame h
   expect(frame.height).to.be.closeTo(160, 1);
   expect(frame.width).to.be.closeTo(280, 1);
   expect(split.children[0]!.getBoundingClientRect().height).to.be.closeTo(160, 1);
+});
+
+it('releases drawer geometry and restores the opener after a nested dialog dismisses first', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="inline-size:320px">
+    <button id="open-tools">Tools</button>
+    <lr-multi-split collapse="start" for="open-tools" style="block-size:210px" .sizes=${[35, 65]}>
+      <section aria-label="Tools"><button id="settings">Settings</button>
+        <lr-dialog label="Settings"><button>Done</button></lr-dialog>
+      </section>
+      <section>Document</section>
+    </lr-multi-split>
+  </div>`);
+  const split = wrapper.querySelector<LyraMultiSplit>('lr-multi-split')!;
+  const opener = wrapper.querySelector<HTMLButtonElement>('#open-tools')!;
+  const settings = wrapper.querySelector<HTMLButtonElement>('#settings')!;
+  const dialog = wrapper.querySelector<LyraDialog>('lr-dialog')!;
+  await waitUntil(() => split.collapseState === 'floating');
+  opener.addEventListener('click', () => split.expandPane());
+  await focusByKeyboard(opener);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => split.open && document.activeElement === settings);
+  const frame = split.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const drawer = settings.parentElement!;
+  await dialog.show({ returnFocusTo: settings });
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !dialog.open && document.activeElement === settings);
+  expect(split.open).to.equal(true);
+  expect(drawer.getAttribute('aria-modal')).to.equal('true');
+  wrapper.style.inlineSize = '280px';
+  await waitUntil(() => Math.abs(frame.getBoundingClientRect().width - 280) < 1);
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !split.open && document.activeElement === opener);
+  expect(frame.style.position).to.equal('');
+  expect(drawer.hasAttribute('aria-modal')).to.equal(false);
+  expect(split.sizes).to.deep.equal([35, 65]);
+  split.remove();
+  wrapper.style.inlineSize = '1400px';
+  wrapper.append(split);
+  await waitUntil(() => split.collapseState === 'wide');
+  expect(split.sizes).to.deep.equal([35, 65]);
+  expect(drawer.getBoundingClientRect().width).to.be.greaterThan(400);
 });

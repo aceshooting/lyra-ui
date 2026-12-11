@@ -1,5 +1,6 @@
 export type {} from '../../overlays/badge/badge.class.js';
 export type {} from '../../overlays/empty/empty.class.js';
+import { captureFocusContinuity } from '../../../internal/active-element.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { captureComposedFocusRepair } from '../../../internal/focus-navigation.js';
 import { restoreComposedFocus } from '../../../internal/focus-repair.js';
@@ -401,9 +402,10 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
 
   private focusRow(row: SubagentRow | undefined): void {
     if (!row) return;
+    const focusIsCurrent = captureFocusContinuity(this);
     this.focusedId = row.run.id;
     void this.updateComplete.then(() => {
-      if (!this.isConnected || this.navigationRuns !== null || this.focusedId !== row.run.id) return;
+      if (!focusIsCurrent() || this.navigationRuns !== null || this.focusedId !== row.run.id) return;
       this.runElement(row.run.id)?.focus();
     });
   }

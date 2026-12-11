@@ -9,9 +9,9 @@ const AXES = 'mode look surface density';
 type ControlName = 'mode' | 'look' | 'surface' | 'density' | 'reset';
 
 /** Mounts a launcher whose trigger sits at the inline end, so the dialog opens across the page. */
-async function openDesign(style: string): Promise<{ panel: LyraStylePanel; dialog: LyraPopover }> {
+async function openDesign(style: string, actions = html``): Promise<{ panel: LyraStylePanel; dialog: LyraPopover }> {
   const holder = await fixture<HTMLElement>(html`<div style="display: flex; justify-content: flex-end">
-    <lr-style-panel layout="launcher" axes=${AXES} without-language style=${style}></lr-style-panel></div>`);
+    <lr-style-panel layout="launcher" axes=${AXES} without-language style=${style}>${actions}</lr-style-panel></div>`);
   const panel = holder.querySelector('lr-style-panel')!;
   await panel.updateComplete;
   const dialog = panel.shadowRoot!.querySelector<LyraPopover>('lr-popover:not(.accent-popover)')!;
@@ -74,6 +74,18 @@ describe('<lr-style-panel> launcher design dialog columns', () => {
     const { dialog: wide } = await openDesign('--lr-style-panel-columns: 2; --lr-style-panel-dialog-max-inline-size: 40rem');
     expect(popupWidth(wide)).to.be.greaterThan(20 * rem() + 1);
     expect(popupWidth(wide)).to.be.at.most(40 * rem() + 1);
+  });
+
+  it('keeps the design dialog cap out of nested action popovers', async () => {
+    const { panel } = await openDesign('--lr-style-panel-dialog-max-inline-size: 10rem', html`
+      <lr-popover slot="design-actions">
+        <button slot="trigger">Actions</button>
+        <div>More actions</div>
+      </lr-popover>`);
+    const nested = panel.querySelector<LyraPopover>('lr-popover')!;
+    await nested.updateComplete;
+    const popup = nested.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
+    expect(parseFloat(getComputedStyle(popup).maxInlineSize)).to.be.closeTo(20 * rem(), 1);
   });
 
   it('keeps the default dialog cap when the width token is unset', async () => {

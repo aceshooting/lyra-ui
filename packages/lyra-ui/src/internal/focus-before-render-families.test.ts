@@ -44,6 +44,12 @@ import '../components/lr-copy-button.js';
 import '../components/lr-export-button.js';
 import '../components/lr-known-date.js';
 
+import '../components/lr-thinking-panel.js';
+import '../components/lr-app-rail-group.js';
+import '../components/lr-citation-badge.js';
+import '../components/lr-entity-chip.js';
+import '../components/lr-source-list.js';
+
 /**
  * Delegating controls outside the forms family. Each case marks the control with `data-probe`;
  * `data-focus-root` marks the element that must contain focus when that is not the control
@@ -146,6 +152,26 @@ for (const [family, cases] of Object.entries(CASES)) {
         expect(root.matches(':focus-within'), `${name} contains focus`).to.equal(expected);
       });
     }
+  });
+}
+
+const buttonTargets = [
+  ['thinking-panel', html`<lr-thinking-panel data-probe>Working notes</lr-thinking-panel>`, 'header'],
+  ['app-rail-group', html`<lr-app-rail-group data-probe collapsible heading="Reports"></lr-app-rail-group>`, 'toggle'],
+  ['citation-badge', html`<lr-citation-badge data-probe source-id="report" index="2"></lr-citation-badge>`, 'base'],
+  ['entity-chip', html`<lr-entity-chip data-probe entity-id="project" text="Project"></lr-entity-chip>`, 'base'],
+  ['source-list', html`<lr-source-list data-probe label="References"></lr-source-list>`, 'header'],
+] as const;
+
+for (const [name, template, part] of buttonTargets) {
+  it(`${name} forwards an initial focus request to its ${part} button`, async () => {
+    const { el } = mount(await container(), template);
+    expect(el.hasUpdated).to.equal(false);
+    el.focus({ preventScroll: true });
+    await settle(el);
+    const button = el.shadowRoot!.querySelector<HTMLButtonElement>(`button[part~="${part}"]`);
+    expect(button !== null && el.shadowRoot!.activeElement === button).to.equal(true);
+    expect(document.activeElement === el).to.equal(true);
   });
 }
 

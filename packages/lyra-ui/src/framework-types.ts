@@ -221,6 +221,7 @@ import type { LyraAnimatedImage, LyraAnimatedImageEventMap } from './components/
 import type { LyraAnimation, LyraAnimationEventMap } from './components/media/animation/animation.class.js';
 import type { LyraAttachmentChip, LyraAttachmentChipEventMap } from './components/media/attachment-chip/attachment-chip.class.js';
 import type { LyraAttachmentTrigger, LyraAttachmentTriggerEventMap } from './components/media/attachment-trigger/attachment-trigger.class.js';
+import type { LyraAudioWaveform, LyraAudioWaveformEventMap } from './components/media/audio-waveform/audio-waveform.class.js';
 import type { LyraAvPlayer, LyraAvPlayerEventMap } from './components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroup, LyraAvatarGroupEventMap } from './components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatar, LyraAvatarEventMap } from './components/media/avatar/avatar.class.js';
@@ -1303,6 +1304,73 @@ export interface LyraComponentTypeMap {
       | '--lr-audio-visualizer-quiet-color';
     attributeAliases: {
       'bar-count'?: LyraAudioVisualizer['barCount'];
+    };
+  };
+  'lr-audio-waveform': {
+    element: LyraAudioWaveform;
+    properties: LyraElementProperties<
+      LyraAudioWaveform,
+      | 'currentTime'
+      | 'data'
+      | 'decode'
+      | 'disabled'
+      | 'label'
+      | 'locale'
+      | 'loop'
+      | 'maxBytes'
+      | 'muted'
+      | 'peaks'
+      | 'preload'
+      | 'src'
+      | 'strings'
+      | 'trim'
+      | 'trimEnd'
+      | 'trimStart'
+      | 'trimStep',
+      {}
+    >;
+    events: LyraAudioWaveformEventMap;
+    eventNames:       | 'ended'
+      | 'error'
+      | 'loadedmetadata'
+      | 'lr-load'
+      | 'lr-pause'
+      | 'lr-peaks-load'
+      | 'lr-play'
+      | 'lr-render-error'
+      | 'lr-time-change'
+      | 'lr-trim-change'
+      | 'lr-trim-input'
+      | 'pause'
+      | 'play'
+      | 'timeupdate'
+      | 'volumechange';
+    cssNames:       | '--lr-audio-waveform-handle-active-color'
+      | '--lr-audio-waveform-handle-color'
+      | '--lr-audio-waveform-handle-hover-color'
+      | '--lr-audio-waveform-height'
+      | '--lr-audio-waveform-played-color'
+      | '--lr-audio-waveform-playhead-color'
+      | '--lr-audio-waveform-seek-active-bg'
+      | '--lr-audio-waveform-seek-hover-bg'
+      | '--lr-audio-waveform-selection-bg'
+      | '--lr-audio-waveform-track-bg'
+      | '--lr-audio-waveform-wave-color'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius';
+    attributeAliases: {
+      'max-bytes'?: LyraAudioWaveform['maxBytes'];
+      'trim-end'?: LyraAudioWaveform['trimEnd'];
+      'trim-start'?: LyraAudioWaveform['trimStart'];
+      'trim-step'?: LyraAudioWaveform['trimStep'];
     };
   };
   'lr-av-player': {
@@ -11806,11 +11874,17 @@ export interface LyraComponentTypeMap {
     element: LyraPdfViewer;
     properties: LyraElementProperties<
       LyraPdfViewer,
+      | 'activeAnnotationId'
       | 'activeHighlightId'
       | 'anchor'
+      | 'annotate'
+      | 'annotations'
+      | 'annotationTool'
       | 'data'
       | 'fill'
       | 'fit'
+      | 'forms'
+      | 'formValues'
       | 'highlights'
       | 'locale'
       | 'maxHeight'
@@ -11826,6 +11900,13 @@ export interface LyraComponentTypeMap {
     >;
     events: LyraPdfViewerEventMap;
     eventNames:       | 'lr-anchor-result'
+      | 'lr-annotation-activate'
+      | 'lr-annotation-change'
+      | 'lr-annotation-create'
+      | 'lr-annotation-delete'
+      | 'lr-annotation-update'
+      | 'lr-form-field-change'
+      | 'lr-form-field-input'
       | 'lr-highlight-activate'
       | 'lr-load'
       | 'lr-page-change'
@@ -11835,7 +11916,13 @@ export interface LyraComponentTypeMap {
       | 'lr-text-select'
       | 'lr-viewer-diagnostic'
       | 'lr-zoom-change';
-    cssNames:       | '--lr-pdf-viewer-height'
+    cssNames:       | '--lr-pdf-viewer-annotation-active-color'
+      | '--lr-pdf-viewer-annotation-highlight-color'
+      | '--lr-pdf-viewer-annotation-ink-color'
+      | '--lr-pdf-viewer-annotation-note-color'
+      | '--lr-pdf-viewer-annotation-signature-color'
+      | '--lr-pdf-viewer-form-field-bg'
+      | '--lr-pdf-viewer-height'
       | '--lr-pdf-viewer-search-match-active-bg'
       | '--lr-pdf-viewer-search-match-bg'
       | '--lr-pdf-viewer-text-selection-bg'
@@ -11843,7 +11930,9 @@ export interface LyraComponentTypeMap {
       | '--lr-pdf-viewer-toolbar-button-hover-bg'
       | '--lr-viewer-pager-button-hover-bg';
     attributeAliases: {
+      'active-annotation-id'?: LyraPdfViewer['activeAnnotationId'];
       'active-highlight-id'?: LyraPdfViewer['activeHighlightId'];
+      'annotation-tool'?: LyraPdfViewer['annotationTool'];
       'max-height'?: LyraPdfViewer['maxHeight'];
       'worker-src'?: LyraPdfViewer['workerSrc'];
     };

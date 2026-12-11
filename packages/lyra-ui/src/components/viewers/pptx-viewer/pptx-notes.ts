@@ -231,7 +231,7 @@ export async function readPptxSpeakerNotes(
   const slideRels = await reader.read(new Set(order.map(relationshipsPathOf)));
   // Per slide: the notes part path, '' for a slide without notes, or null when that is unknowable.
   const notesPathBySlide = new Map<string, string | null>();
-  for (const slide of order) {
+  for (const slide of new Set(order)) {
     const relsPath = relationshipsPathOf(slide);
     if (!reader.names.has(relsPath)) {
       notesPathBySlide.set(slide, '');
@@ -246,15 +246,14 @@ export async function readPptxSpeakerNotes(
     notesPathBySlide.set(slide, notes ? resolveTarget(directoryOf(slide), notes.target) : '');
   }
   const notesParts = await reader.read(new Set([...notesPathBySlide.values()].filter((path): path is string => !!path)));
+  const textByPart = new Map<string, string | null>();
+  for (const [path, bytes] of notesParts) {
+    const doc = parseXml(bytes);
+    textByPart.set(path, doc ? notesText(doc) : null);
+  }
   const bySlidePath = new Map<string, string | null>();
-  for (const slide of order) {
-    const path = notesPathBySlide.get(slide) ?? null;
-    if (!path) {
-      bySlidePath.set(slide, path);
-      continue;
-    }
-    const doc = parseXml(notesParts.get(path));
-    bySlidePath.set(slide, doc ? notesText(doc) : null);
+  for (const [slide, path] of notesPathBySlide) {
+    bySlidePath.set(slide, path ? textByPart.get(path) ?? null : path);
   }
   return { order, bySlidePath };
 }

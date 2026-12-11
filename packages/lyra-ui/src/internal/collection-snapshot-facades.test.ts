@@ -129,3 +129,23 @@ it('publishes the retained prefix and reports its size if a collection iterator 
     expect(source.size).to.equal(2);
   }
 });
+
+it('reports when scanning sparse entries exhausts the work available for a nested collection', () => {
+  const rows = new Array<unknown>(4);
+  rows[2] = ['nested'];
+  let laterReads = 0;
+  Object.defineProperty(rows, '3', { get() { laterReads++; return 'unreachable'; } });
+  const losses: unknown[] = [];
+  const results: unknown[] = [];
+  const saved = snapshotPublicCollection(rows, undefined, {
+    limits: { nodes: 2 },
+    onResult: result => results.push(result),
+    onTruncate: loss => losses.push(loss),
+  }) as unknown[];
+  expect(saved.length).to.equal(2);
+  expect(Object.keys(saved)).to.deep.equal([]);
+  expect(saved).to.be.frozen;
+  expect(laterReads).to.equal(0);
+  expect(losses).to.deep.equal([{ kept: 'oldest', retained: 2, source: 4 }]);
+  expect(results).to.deep.equal([{ invalid: false, truncated: true }]);
+});

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { html } from 'lit';
-import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
+import { annotatedExample, formExample } from '../../../../test/fixtures/pdf-viewer-examples.js';
+import type { LyraPdfAnnotationRequestDetail, LyraPdfViewer } from '../../lr-pdf-viewer.js';
 import '../../lr-pdf-viewer.js';
 import '../../../../../../.storybook/pdfjs-worker.js';
 
@@ -60,6 +61,41 @@ export const Narrow320: Story = {
 
 export const FitPage: Story = {
   render: () => html`<lr-pdf-viewer src=${SAMPLE_PDF_URL} name="sample.pdf" fit="page" toolbar="compact"></lr-pdf-viewer>`,
+};
+
+/** Annotation tools over a host-owned array. Pick a tool, then draw, select text, or place a note. */
+export const Annotate: Story = {
+  render: () => annotatedExample(),
+};
+
+/** The host saves each new annotation before displaying it on the originating document. */
+export const HostOwnedAnnotations: Story = {
+  render: () => html`<lr-pdf-viewer
+    annotate
+    annotation-tool="rect"
+    src=${SAMPLE_PDF_URL}
+    name="sample.pdf"
+    @lr-annotation-create=${(event: CustomEvent<LyraPdfAnnotationRequestDetail>) => {
+      event.preventDefault();
+      const viewer = event.currentTarget as LyraPdfViewer;
+      const source = viewer.data ?? viewer.src;
+      const { annotation } = event.detail;
+      setTimeout(() => {
+        if (viewer.isConnected && (viewer.data ?? viewer.src) === source) {
+          viewer.annotations = [...viewer.annotations, annotation];
+        }
+      }, 300);
+    }}
+  ></lr-pdf-viewer>`,
+};
+
+/** AcroForm fields render as native controls; signature fields open a signature pad. */
+export const Forms: Story = {
+  render: () => formExample(),
+};
+
+export const AnnotateNarrow320: Story = {
+  render: () => html`<div style="max-inline-size:320px">${annotatedExample(true)}</div>`,
 };
 
 export const LocalFile: Story = {

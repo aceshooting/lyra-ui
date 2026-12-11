@@ -69,3 +69,24 @@ it('removes an explicitly unavailable selected facet before reloading the unfilt
   expect(facets.map(value => value.selected)).to.deep.equal([false]);
   expect(host.examples.length).to.equal(0);
 });
+
+it('settles an out-of-range request at the last available page without querying it twice', async () => {
+  const pages: number[] = [];
+  const provider: EvalDatasetSource = {
+    revision: 1,
+    query: async ({ page }) => {
+      pages.push(page);
+      return { total: 1, rows: page === 0 ? rows : [], tags: available };
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+  const host = await fixture<LyraEvalDataset>(html`<lr-eval-dataset .sourcePage=${9} .dataSource=${provider}></lr-eval-dataset>`);
+  const table = host.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
+  await waitUntil(() => table.rows[0]?.id === 'example');
+  await host.updateComplete;
+  expect(host.sourcePage).to.equal(0);
+  expect(table.page).to.equal(1);
+  expect(host.sourceTotal).to.equal(1);
+  expect(pages).to.deep.equal([9, 0]);
+});

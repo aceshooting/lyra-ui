@@ -175,6 +175,40 @@ it('reserves the open corner for the legend at 320px in either direction and rem
   expect(root.querySelectorAll('[part="layers-control"]').length).to.equal(0);
 });
 
+it('retires an empty layer directory and restores only the newly supplied choices', async () => {
+  const map = await mount(layers);
+  const root = map.shadowRoot!;
+  const changes: LyraMapLayerChangeDetail[] = [];
+  map.addEventListener('lr-map-layer-change', event => changes.push(event.detail));
+  root.querySelector<HTMLElement>('[part="layers-trigger"]')!.click();
+  const previous = root.querySelector<HTMLInputElement>('input[name="basemap"]:not(:checked)')!;
+  const group = { id: 'networks', label: 'Networks' };
+  const entry = { id: 'coverage', label: 'Coverage', toggle: false as const };
+  map.controls = { attribution: false, layers: { groups: [
+    { ...group, overlays: [{ ...entry, picker: { choices: [] } }] },
+  ] } };
+  await map.updateComplete;
+  await waitUntil(() => !previous.isConnected);
+  expect(root.querySelector('[part="layers-trigger"]') === null).to.equal(true);
+  previous.click();
+  expect(changes).to.deep.equal([]);
+  map.controls = { attribution: false, layers: { groups: [
+    { ...group, overlays: [{ ...entry, picker: { value: 'all', choices: [
+      { id: 'all', label: 'All areas' }, { id: 'local', label: 'Local area' },
+    ] } }] },
+  ] } };
+  await map.updateComplete;
+  const trigger = root.querySelector<HTMLElement>('[part="layers-trigger"]')!;
+  trigger.click();
+  const picker = root.querySelector<HTMLDetailsElement>('details.map-layers-picker')!;
+  picker.querySelector('summary')!.click();
+  const choices = [...picker.querySelectorAll<HTMLInputElement>('input')];
+  expect(choices.map(choice => choice.checked)).to.deep.equal([true, false]);
+  choices[1]!.click();
+  expect(changes).to.have.length(1);
+  expect(changes[0]).to.deep.equal({ kind: 'picker', id: 'coverage', value: 'local' });
+});
+
 const PIN = { path: 'M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z', mode: 'stroke' as const };
 const settings = (pois: boolean, kinds: readonly string[], tier = 'auto'): LyraMapLayersControlOptions => ({
   basemap: 'map',

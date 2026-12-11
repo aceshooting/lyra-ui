@@ -29,6 +29,10 @@ interface PdfRenderTaskApi {
 export interface PdfViewportApi {
   width: number;
   height: number;
+  /** Scale the viewport was created at. */
+  scale?: number;
+  /** Affine `[a, b, c, d, e, f]` from PDF user space to viewport pixels, including the page's rotation. */
+  transform?: unknown;
 }
 
 export interface PdfPageApi {
@@ -36,6 +40,8 @@ export interface PdfPageApi {
   getTextContent(): Promise<{ items: unknown[] }>;
   streamTextContent?(): unknown;
   render(options: Record<string, unknown>): PdfRenderTaskApi;
+  /** Annotation data, including AcroForm widget fields; read only while `forms` is enabled. */
+  getAnnotations?(options?: { intent?: string }): Promise<unknown>;
 }
 
 export interface PdfOutlineEntryApi {

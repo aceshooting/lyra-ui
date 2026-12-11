@@ -205,3 +205,30 @@ it('opens the picker only on an available Alt+ArrowDown shortcut', async () => {
   expect(shows).to.equal(2);
   expect(input.value).to.equal('08:14');
 });
+
+it('roves between AM and PM and commits only when the focused period is activated', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-time-input name="meeting" hour-format="12" value="00:14"></lr-time-input>
+  </form>`);
+  const el = form.querySelector('lr-time-input')!;
+  await el.show();
+  const am = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column="dayPeriod"][data-value="am"]')!;
+  const pm = el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column="dayPeriod"][data-value="pm"]')!;
+  await focusByKeyboard(am);
+  const changes: string[] = [];
+  el.addEventListener('lr-change', event => changes.push(event.detail.value));
+  await sendKeys({ press: 'End' });
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === pm).to.equal(true);
+  expect([am.tabIndex, pm.tabIndex]).to.deep.equal([-1, 0]);
+  expect(am.getAttribute('aria-selected')).to.equal('true');
+  expect(new FormData(form).get('meeting')).to.equal('00:14');
+  expect(changes).to.deep.equal([]);
+
+  await sendKeys({ press: 'Enter' });
+  await el.updateComplete;
+  expect(el.value).to.equal('12:14');
+  expect(new FormData(form).get('meeting')).to.equal('12:14');
+  expect(changes).to.deep.equal(['12:14']);
+  expect(el.shadowRoot!.activeElement?.getAttribute('data-segment')).to.equal('dayPeriod');
+});

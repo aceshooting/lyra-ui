@@ -459,6 +459,10 @@
       "types": "./dist/components/lr-audio-visualizer.d.ts",
       "default": "./dist/components/lr-audio-visualizer.js"
     },
+    "./components/lr-audio-waveform.js": {
+      "types": "./dist/components/lr-audio-waveform.d.ts",
+      "default": "./dist/components/lr-audio-waveform.js"
+    },
     "./components/lr-av-player.js": {
       "types": "./dist/components/lr-av-player.d.ts",
       "default": "./dist/components/lr-av-player.js"
@@ -1769,6 +1773,7 @@
     "./components/media/attachment-chip/attachment-chip.class.js": "./dist/components/media/attachment-chip/attachment-chip.class.js",
     "./components/media/attachment-chip/file-size.js": "./dist/components/media/attachment-chip/file-size.js",
     "./components/media/attachment-trigger/attachment-trigger.class.js": "./dist/components/media/attachment-trigger/attachment-trigger.class.js",
+    "./components/media/audio-waveform/audio-waveform.class.js": "./dist/components/media/audio-waveform/audio-waveform.class.js",
     "./components/media/av-player/av-player.class.js": "./dist/components/media/av-player/av-player.class.js",
     "./components/media/avatar-group/avatar-group.class.js": "./dist/components/media/avatar-group/avatar-group.class.js",
     "./components/media/avatar/avatar.class.js": "./dist/components/media/avatar/avatar.class.js",

@@ -245,4 +245,74 @@ describe('lr-map drawing native recovery', () => {
     expect(peer.sources.size).to.equal(0);
   });
 
+  it('keeps an edit started from cancellation independent of its preceding gesture', async () => {
+    const { element, peer } = await mount();
+    await arm(element);
+    await vertex(element, peer, 0);
+    const changes = capture(element, 'lr-map-draw-change');
+    const completions = capture(element, 'lr-map-draw-complete');
+    let accepted = false;
+    element.addEventListener('lr-map-draw-cancel', () => { accepted = element.editDrawing(completed()); }, { once: true });
+    expect(element.cancelDrawing()).to.equal(true);
+    expect(accepted).to.equal(true);
+    await settle(element, peer);
+    expect(handles(element).length).to.equal(3);
+    expect(element.undoDrawing()).to.equal(false);
+    expect(changes.length).to.equal(0);
+    expect(element.completeDrawing()).to.equal(true);
+    await settle(element, peer);
+    expect(completions.map(state => state.vertices)).to.deep.equal([completed().vertices]);
+    expect(peer.zoomGesture).to.equal(true);
+    expect(peer.sources.size).to.equal(0);
+  });
+
+  it('can draw again if the cancellation listener clears the inert state that interrupted drawing', async () => {
+    const { element, peer } = await mount();
+    const wrapper = element.parentElement!;
+    await arm(element);
+    await vertex(element, peer, 0);
+    const reasons: string[] = [];
+    element.addEventListener('lr-map-draw-cancel', event => {
+      reasons.push(event.detail.reason);
+      wrapper.inert = false;
+    });
+    wrapper.inert = true;
+    await waitUntil(() => reasons.length === 1);
+    expect(reasons).to.deep.equal(['disabled']);
+    expect(peer.zoomGesture).to.equal(true);
+    await arm(element);
+    await vertex(element, peer, 5);
+    await vertex(element, peer, 10);
+    const completed = capture(element, 'lr-map-draw-complete');
+    expect(element.completeDrawing()).to.equal(true);
+    await settle(element, peer);
+    expect(completed[0]?.vertices).to.deep.equal([[5, 0], [10, 0]]);
+    expect(reasons).to.deep.equal(['disabled']);
+  });
+
+  it('rejects an overlapping edit while releasing native zoom and accepts a keyboard-completable edit afterward', async () => {
+    const { element, peer } = await mount();
+    expect(element.editDrawing(completed())).to.equal(true);
+    await settle(element, peer);
+    let reopened = false;
+    peer.afterZoomEnable = () => {
+      peer.afterZoomEnable = undefined;
+      reopened = element.editDrawing(completed());
+    };
+    const completions = capture(element, 'lr-map-draw-complete');
+    expect(element.cancelDrawing()).to.equal(true);
+    expect(reopened).to.equal(false);
+    expect(peer.zoomGesture).to.equal(true);
+    expect(element.editDrawing(completed())).to.equal(true);
+    await settle(element, peer);
+    await waitUntil(() => handles(element).length === 3);
+    peer.canvas.tabIndex = 0;
+    await focusByKeyboard(peer.canvas);
+    await sendKeys({ press: 'Enter' });
+    await settle(element, peer);
+    expect(completions.map(state => state.vertices)).to.deep.equal([completed().vertices]);
+    expect(peer.sources.size).to.equal(0);
+    expect(peer.zoomGesture).to.equal(true);
+  });
+
 });

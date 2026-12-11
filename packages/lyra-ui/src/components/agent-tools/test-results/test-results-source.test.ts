@@ -358,3 +358,32 @@ it('stops obsolete source descriptor capture when an early field replaces the pr
   expect(laterReads).to.equal(0); expect(el.shadowRoot!.textContent).not.to.include('obsolete');
   expect(el.shadowRoot!.querySelector('[part="source-retry"]') === null).to.equal(true);
 });
+
+it('rejects a row outside the requested statuses and keeps the filter on retry', async () => {
+  const queries: string[][] = [];
+  let incorrect = true;
+  const source = provider(async ({ query }) => {
+    queries.push([...query.statuses]);
+    const page = result('Current failure');
+    return {
+      ...page,
+      rows: page.rows.map(row => ({ ...row, value: {
+        ...row.value, test: { ...row.value.test, status: incorrect ? 'passed' : 'failed' },
+      } })),
+      summary: { total: 2, passed: 1, failed: 1, skipped: 0, running: 0 },
+    };
+  });
+  const host = await fixture<LyraTestResults>(html`<lr-test-results .statusFilter=${['failed']}
+    .dataSource=${source} .strings=${{ tableLoadFailed: 'Cannot load filtered results' }}
+  ></lr-test-results>`);
+  const retry = () => host.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]');
+  await waitUntil(() => !!retry());
+  expect(host.shadowRoot!.textContent).to.include('Cannot load filtered results');
+  expect(host.shadowRoot!.querySelectorAll('[part="test"]').length).to.equal(0);
+  incorrect = false;
+  retry()!.click();
+  await ready(host);
+  expect(queries).to.deep.equal([['failed'], ['failed']]);
+  expect(host.sourceTotal).to.equal(1);
+  expect(host.shadowRoot!.querySelector('[part="test-name"]')?.textContent?.trim()).to.equal('Current failure');
+});

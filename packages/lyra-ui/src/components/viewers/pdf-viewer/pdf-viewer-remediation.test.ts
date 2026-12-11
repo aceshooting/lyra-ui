@@ -1,6 +1,7 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { twoFrames } from '../../../../test/frames.js';
 import '../../lr-pdf-viewer.js';
+import type { LyraHighlightLayer } from '../../lr-highlight-layer.js';
 import type { LyraPdfViewer } from '../../lr-pdf-viewer.js';
 
 class FakeTextLayer {
@@ -131,6 +132,132 @@ describe('lr-pdf-viewer remediation', () => {
       await twoFrames();
       expect(activated).to.equal(0);
     } finally { getSelection()!.removeAllRanges(); }
+  });
+
+  it('discards a failed search after the query is cleared and retries the page text', async () => {
+    let failRead: (() => void) | undefined;
+    let attempts = 0;
+    const appendixPage = 20;
+    const source = doc(appendixPage + 1);
+    const el = await loaded([{
+      ...source,
+      getPage: async (number: number) => ({
+        ...await source.getPage(number),
+        streamTextContent: () => new ReadableStream({
+          pull(controller) {
+            if (number === appendixPage && attempts++ === 0) {
+              return new Promise<void>((resolve) => {
+                failRead = () => { controller.error(new Error('Text stream interrupted')); resolve(); };
+              });
+            }
+            controller.enqueue({ items: [{ str: number === 1 ? 'Selectable page text' : 'Appendix' }] });
+            controller.close();
+            return undefined;
+          },
+        }),
+      }),
+    }]);
+    const pending = el.search('Appendix');
+    await waitUntil(() => !!failRead, 'the unmounted appendix text read did not start');
+    el.clearSearch();
+    failRead!();
+    expect(await pending).to.equal(0);
+    expect(await el.searchNext()).to.equal(false);
+    expect((await el.getPageText(appendixPage)).trim()).to.equal('Appendix');
+    expect(attempts).to.equal(2);
+    expect(await el.search('Selectable')).to.equal(1);
+    expect(listRoot(el).querySelector('mark[part~="search-match-active"]')?.textContent).to.equal('Selectable');
+    expect(await el.scrollToAnchor({ kind: 'text-quote', page: 1, quote: 'page text' })).to.equal(true);
+  });
+
+  it('keeps the replacement document text when the previous page lookup finishes late', async () => {
+    const source = doc(66);
+    let release: (() => void) | undefined;
+    const replacement = {
+      ...source,
+      getPage: async (number: number) => ({
+        ...await source.getPage(number),
+        streamTextContent: () => new ReadableStream({
+          start(controller) {
+            controller.enqueue({ items: [{ str: 'Revised appendix' }] });
+            controller.close();
+          },
+        }),
+      }),
+    };
+    const el = await loaded([{
+      ...source,
+      getPage: async (number: number) => {
+        if (number === 66) await new Promise<void>((resolve) => { release = resolve; });
+        return source.getPage(number);
+      },
+    }, replacement]);
+    const retired = el.getPageText(66).then(() => '', (error: Error) => error.name);
+    await waitUntil(() => !!release, 'the old appendix lookup did not start');
+    const next = oneEvent(el, 'lr-load');
+    el.src = 'https://example.test/revised.pdf';
+    await next;
+    expect((await el.getPageText(66)).trim()).to.equal('Revised appendix');
+    release!();
+    expect(await retired).to.equal('AbortError');
+    expect((await el.getPageText(66)).trim()).to.equal('Revised appendix');
+  });
+
+  it('reports an unresolved quote when extracted text has no corresponding selectable run', async () => {
+    const appendix = 20;
+    const source = doc(appendix);
+    const el = await loaded([{
+      ...source,
+      getPage: async (number: number) => ({
+        ...await source.getPage(number),
+        streamTextContent: () => new ReadableStream({
+          start(controller) {
+            controller.enqueue({ items: [{ str: number === appendix ? 'Unpainted OCR text' : 'Selectable page text' }] });
+            controller.close();
+          },
+        }),
+      }),
+    }]);
+    expect((await el.getPageText(appendix)).trim()).to.equal('Unpainted OCR text');
+    const resolved = oneEvent(el, 'lr-anchor-result');
+    expect(await el.scrollToAnchor({ kind: 'text-quote', page: appendix, quote: 'OCR text' })).to.equal(false);
+    expect((await resolved).detail.found).to.equal(false);
+  });
+
+  it('preserves the displayed orientation of a landscape page in its thumbnail and region navigation', async () => {
+    const source = doc(1);
+    const el = await loaded([{
+      ...source,
+      getPage: async (number: number) => ({
+        ...await source.getPage(number),
+        getViewport: ({ scale }: { scale: number }) => ({ width: 300 * scale, height: 200 * scale, scale, rotation: 90 }),
+      }),
+    }]);
+    const thumbnail = document.createElement('canvas');
+    expect(await el.renderPageThumbnail(1, thumbnail, { width: 150 })).to.equal(true);
+    expect(thumbnail.style.width).to.equal('150px');
+    expect(thumbnail.style.height).to.equal('100px');
+    expect(await el.scrollToAnchor({ kind: 'region', page: 1, rect: { x: 70, y: 10, width: 20, height: 15 } })).to.equal(true);
+    expect(el.page).to.equal(1);
+  });
+
+  it('defers quote rectangles until the page canvas is measurable', async () => {
+    const el = await loaded([doc(1)]);
+    await waitUntil(() => !!listRoot(el).querySelector('[part="text-layer"] span'));
+    const root = listRoot(el);
+    const layer = () => root.querySelector<LyraHighlightLayer>('lr-highlight-layer')!;
+    const quote = { id: 'quote', anchor: { kind: 'text-quote', quote: 'Selectable page', page: 1 } } as const;
+    const pageMark = { id: 'page', anchor: { kind: 'page', page: 1 } } as const;
+    const canvas = root.querySelector('canvas')!;
+    canvas.style.display = 'none';
+    expect(canvas.getBoundingClientRect().width).to.equal(0);
+    el.highlights = [quote, pageMark];
+    await waitUntil(() => layer().items.some((item) => item.id === 'page'));
+    expect(layer().items.map((item) => item.id)).to.deep.equal(['page']);
+    canvas.style.removeProperty('display');
+    await waitUntil(() => canvas.getBoundingClientRect().width > 0);
+    el.highlights = [pageMark, quote];
+    await waitUntil(() => layer().items.some((item) => item.id === 'quote' && item.rects.length > 0));
   });
 
   it('lets the host shrink and dims disabled toolbar buttons with the shared affordance', async () => {

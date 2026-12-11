@@ -2,6 +2,7 @@ export * from '../lr-animated-image.js';
 export * from '../lr-animation.js';
 export * from '../lr-attachment-chip.js';
 export * from '../lr-attachment-trigger.js';
+export * from '../lr-audio-waveform.js';
 export * from '../lr-av-player.js';
 export * from '../lr-avatar.js';
 export * from '../lr-avatar-group.js';

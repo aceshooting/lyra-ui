@@ -2140,10 +2140,21 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   exportData(format: LyraChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'png') return this.chart?.toBase64Image?.() ?? '';
     const csv = resolveCsvTextOptions(options, this.effectiveLocale);
-    if (this.spatialActive) return spatialTools!.spatialCsv(this.spatial.binding?.chart?.series ?? [], this.spatialPoints(), this.spatial.result?.bins ?? [], (value, record, column) => {
-      const datasetIndex = 'seriesId' in record ? this.spatial.binding!.chart!.series.findIndex(series => series.id === record.seriesId) : undefined;
-      return this.formatExportValue(value, { datasetIndex, ...('sourceIndex' in record ? { index: record.sourceIndex, label: record.label } : {}), ...(column === 'x' || column === 'y' || column === 'radius' ? { statistic: column === 'radius' ? 'r' : column } : {}) });
-    }, csv);
+    const formatters = { formatter: this.formatter, valueFormatter: this.valueFormatter };
+    const formatValue = (value: number, metadata: LyraChartFormatterMetadata): string | number =>
+      this.formatExportValue(value, metadata, formatters) ?? value;
+    if (this.spatialActive) {
+      // The formatter can synchronously replace preparedData and retire the spatial binding.
+      const series = this.spatial.binding?.chart?.series ?? [];
+      return spatialTools!.spatialCsv(series, this.spatialPoints(), this.spatial.result?.bins ?? [], (value, record, column) => {
+        const datasetIndex = 'seriesId' in record ? series.findIndex(entry => entry.id === record.seriesId) : undefined;
+        return formatValue(value, {
+          datasetIndex,
+          ...('sourceIndex' in record ? { index: record.sourceIndex, label: record.label } : {}),
+          ...(column === 'x' || column === 'y' || column === 'radius' ? { statistic: column === 'radius' ? 'r' : column } : {}),
+        });
+      }, csv);
+    }
     const effective = this.effectiveData();
     const columns = effective.datasets.map((dataset, datasetIndex) => {
       const values = this.datasetValues(dataset);
@@ -2185,7 +2196,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const exportCell = (value: unknown,
       metadata: LyraChartFormatterMetadata): unknown => {
       if (typeof value !== 'number' || !Number.isFinite(value)) return value ?? '';
-      return this.formatExportValue(value, metadata) ?? value;
+      return formatValue(value, metadata);
     };
     const rows = Array.from({ length: rowCount }, (_, index) => {
       const firstPoint = effective.datasets
@@ -5559,9 +5570,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private formatExportValue(
     value: number,
     metadata: LyraChartFormatterMetadata = {},
+    formatters: Pick<LyraChart, 'formatter' | 'valueFormatter'> = this,
   ): string | number | undefined {
-    return callerFormatterCell(this.formatter, { value, surface: 'export', ...metadata }) ??
-      callerFormatterCell(this.valueFormatter, value, 'table');
+    return callerFormatterCell(formatters.formatter, { value, surface: 'export', ...metadata }) ??
+      callerFormatterCell(formatters.valueFormatter, value, 'table');
   }
 
   /** The `'spoken'` surface, for the live announcement a keyboard user hears. Falls back to the

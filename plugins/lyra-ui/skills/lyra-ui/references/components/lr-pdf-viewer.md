@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** `pdfjs-dist` — see `llms/peers.md`
-- **Themeable via** 20 parts, 7 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 40 parts, 13 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `text-span`: `--lr-pdf-viewer-text-selection-bg`; `toolbar`: `--lr-pdf-viewer-toolbar-bg`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -98,6 +98,16 @@ height. For example, `x: 25` starts one quarter of the way across the page from 
 - `lr-page-viewer-state-change` — `detail.snapshot` is the same immutable atomic state exposed by
   `pageViewerSnapshot` (`identity`, `status`, `page`, `pageCount`). `identity` changes for every load,
   including same-count replacements.
+- `lr-annotation-create` — cancelable request to add `detail.annotation`; `detail: { annotation,
+  source, image? }`. See Annotations and AcroForm fields below.
+- `lr-annotation-update` — cancelable request to replace `detail.previous` with `detail.annotation`.
+- `lr-annotation-delete` — cancelable request to remove `detail.annotation`.
+- `lr-annotation-change` — `detail: { annotations, action, annotation, source }` — a request was
+  committed.
+- `lr-annotation-activate` — `detail: { annotationId }` — an annotation was activated, or the active
+  one cleared (`null`).
+- `lr-form-field-input` — `detail: { name, value, values }` — a form field is being edited.
+- `lr-form-field-change` — `detail: { name, value, values }` — a form field value was committed.
 
 **`lr-page-change`/`lr-zoom-change` are state broadcasts, not user-intent signals.** This differs
 deliberately from the same-named `<lr-pagination>` event and from `<lr-pan-zoom>`'s `lr-zoom-change`,
@@ -154,7 +164,13 @@ text layer around one search match), `search-match-active` (the currently active
 once per page and document), `page-error-visible`, `spinner`, `error`, and `anchor-live-region` (an
 aria-hidden, non-live shadow mirror of the latest anchor-jump message; the spoken copy is appended
 to the shared document-level polite sink only while the viewer and its composed ancestors are
-exposed to the accessibility tree). Search painting is best-effort: a page outside the virtualized
+exposed to the accessibility tree). The annotation and form parts are `annotation-toolbar`,
+`annotation-tool`, `annotation-tool-pressed`, `comment-editor`, `annotation-error`,
+`annotation-layer`, `annotation-highlight`, `annotation-ink`, `annotation-rect`, `annotation-note`,
+`annotation-signature`, `annotation-active`, `annotation-targets`, `annotation`,
+`annotation-surface`, `annotation-draft`, `annotation-marker`, `form-layer`, `form-field` (with
+`form-field-text`, `form-field-checkbox`, `form-field-radio`, `form-field-choice` or
+`form-field-signature`) and `form-limit`; see Annotations and AcroForm fields below. Search painting is best-effort: a page outside the virtualized
 render window is skipped and repainted once its text layer mounts, and a match spanning a text-layer
 span boundary that `Range.surroundContents()` can't wrap stays unpainted (still reachable via
 `searchNext()`). While loading, `spinner` shows the shared visible loading treatment; later
@@ -237,3 +253,116 @@ PDF resources are capped at 25 MiB. Exceeding the limit surfaces the localized
 
 Anchor navigation is generation-guarded: a newer anchor, document replacement, or disconnect
 prevents stale page/text/region work from scrolling or reporting success.
+
+### Annotations and AcroForm fields
+
+`annotate: boolean = false` (reflected) adds an annotation toolbar (`[part="annotation-toolbar"]`,
+`role="toolbar"`) with the tools `select`, `highlight`, `ink`, `rect`, `note` and `signature`, plus
+highlight selection, comment, delete, undo and redo. `annotationTool: LyraPdfAnnotationTool = 'select'`
+(attribute `annotation-tool`, reflected) picks the tool; an unknown value acts as `select`.
+`annotations: readonly LyraPdfAnnotation[] = []` is property-only plain data, and existing entries
+paint and stay keyboard-activatable without `annotate`:
+
+```ts
+import type { LyraPdfAnnotation } from '@aceshooting/lyra-ui/components/lr-pdf-viewer.js';
+
+const saved: LyraPdfAnnotation[] = [
+  { id: 'a1', kind: 'highlight', page: 1, rects: [[72, 700, 300, 714]], text: 'Revenue grew' },
+  { id: 'a2', kind: 'rect', page: 2, rect: [100, 100, 250, 180] },
+  { id: 'a3', kind: 'note', page: 2, point: [320, 540], text: 'Check this figure' },
+  { id: 'a4', kind: 'ink', page: 3, strokes: [[[50, 50], [80, 90], [120, 60]]] },
+];
+viewer.annotations = saved;
+```
+
+Coordinates are PDF user space (points, origin bottom-left, before the page's own `/Rotate`) on a
+1-based `page`, so annotations keep their place across zoom, `fit` and reloads. `rect` is
+`[x1, y1, x2, y2]`, normalized to min/max. `signature` entries carry `rect` plus `strokes` normalized
+to 0–1 inside it (origin top-left, as `lr-signature-pad` reports them) and an optional `field`.
+Assignment stores a validated, deeply frozen copy and fires nothing; it keeps the first 1,000 valid
+entries with unique ids and announces a localized notice for dropped ones. Reassigning the same
+array, or the getter's value, is a no-op.
+
+Every user change dispatches a cancelable request: `lr-annotation-create`, `lr-annotation-update`
+(a comment edit) or `lr-annotation-delete`, with `detail: { annotation, previous?, source, image? }`.
+`source` is `user`, `undo` or `redo`; `image` is a new signature's PNG data URL. Unless a listener
+calls `preventDefault()` or assigns `annotations` while handling it, the viewer commits a new frozen
+array (the host's array is never mutated) and fires
+`lr-annotation-change` with `{ annotations, action, annotation, source }`. To own the data, prevent
+the request and save against the application's selected document record. When the save finishes,
+update that record and refresh the viewer if it still displays it:
+
+```ts
+viewer.addEventListener('lr-annotation-create', async (event) => {
+  event.preventDefault();
+  const record = selectedDocument;
+  const saved = await api.save(record.id, event.detail.annotation);
+  record.annotations = [...record.annotations, saved];
+  if (viewer.isConnected && selectedDocument === record) viewer.annotations = record.annotations;
+});
+```
+
+`undo()` and `redo()` (both return whether a change was committed) and `deleteAnnotation(id)` go
+through the same requests. History keeps 100 changes and is cleared by assigning `annotations` or
+loading another document. `activeAnnotationId: string | null = null` (attribute
+`active-annotation-id`) follows `lr-annotation-activate` (`{ annotationId }`, `null` when cleared).
+
+Keyboard: each page's annotations are one tab stop (`[part="annotation"]` buttons named like
+`Highlight 1, page 1`, with the comment as description). Arrows move between them (Left/Right swap
+under RTL), Enter/Space activates, Delete/Backspace requests deletion (focus moves to the next
+annotation) and Escape clears the active one. With a drawing tool, each page gets a focusable
+`[part="annotation-surface"]`: arrows move a marker in physical directions (a PDF page never
+mirrors), Shift moves farther, Enter starts and finishes a drawing or rectangle and places a note or
+signature, and Escape cancels. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y redoes, except
+in text fields. `pointercancel` or a lost capture abandons a stroke. Drawing tools cover the page;
+`select` and `highlight` leave text selection and form fields reachable. With `highlight`, each
+finished text selection becomes one highlight per page it covers.
+
+`forms: boolean = false` (reflected) reads AcroForm widgets through pdf.js `getAnnotations()` and
+renders text (single-line, multiline, password), checkbox, radio, choice (combo, list,
+multi-select) and signature fields as native controls in `[part="form-layer"]`, and stops pdf.js
+painting the widget appearances underneath. Field names, values and options are untrusted and render
+only as text; radio group names are generated. The accessible name is the field's alternate name,
+else its name, else `Form field N`. At most 500 fields per page are shown, with a visible notice.
+`formValues: LyraPdfFormValues` (property-only) holds every assigned or edited value keyed by field
+name: a string for text and single choices (a radio group's selected on-value), a boolean for
+checkboxes, a string list for multi-selects. Fields absent from it show the PDF's own value.
+Assignment stores a frozen null-prototype copy and fires nothing. Edits fire `lr-form-field-input`
+(while typing) and `lr-form-field-change` (on commit), both with `{ name, value, values }`.
+
+A signature field (or the `signature` tool) opens an `lr-dialog` containing `lr-signature-pad`;
+placing it creates a `signature` annotation through `lr-annotation-create`. The result is an image of
+a drawn mark, not a cryptographic signature. Focus returns to the control that opened the dialog.
+
+The host can store the annotation array as JSON with the document and assign it to a fresh viewer
+on reopen. To embed overlays and signature strokes in PDF bytes, use a PDF writer such as `pdf-lib`.
+
+For text fields, open the same document with pdf.js and match each text widget’s `fieldName` to
+the key in `viewer.formValues`. Pass the widget’s pdf.js `id` to `annotationStorage.setValue()`.
+A field may have widgets on several pages. Once all edits are applied, `saveDocument()` returns the
+updated PDF bytes.
+
+```ts
+const values = viewer.formValues;
+for (let index = 1; index <= pdf.numPages; index++) {
+  const page = await pdf.getPage(index);
+  for (const widget of await page.getAnnotations()) {
+    const value = values[widget.fieldName];
+    if (widget.fieldType === 'Tx' && typeof value === 'string') {
+      pdf.annotationStorage.setValue(widget.id, { value });
+    }
+  }
+}
+const bytes = await pdf.saveDocument();
+```
+
+The viewer includes the data model that snapshots assigned `annotations` and `formValues`
+synchronously. It loads the drawing and form runtime when you enable `annotate` or `forms`, or
+supply a nonempty annotations list. If the runtime cannot load, the viewer shows a localized
+`[part="annotation-error"]` notice once the document is ready. Opening the signature dialog loads
+`lr-dialog` and `lr-signature-pad`.
+
+Tokens:
+`--lr-pdf-viewer-annotation-highlight-color`, `--lr-pdf-viewer-annotation-ink-color`,
+`--lr-pdf-viewer-annotation-note-color`, `--lr-pdf-viewer-annotation-signature-color`,
+`--lr-pdf-viewer-annotation-active-color` and `--lr-pdf-viewer-form-field-bg`.

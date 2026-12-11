@@ -112,3 +112,27 @@ it('starts list navigation from the directional edge when no slotted row owns fo
     expect(rows[1]!.shadowRoot!.activeElement?.getAttribute('part')).to.equal('select-button');
   } finally { outside.remove(); }
 });
+
+it('moves to an unmounted final thread without a frame from the owner document', async () => {
+  const threads = Array.from({ length: 60 }, (_, index) => ({ id: `thread-${index}`, title: `Thread ${index}` }));
+  const root = await fixture<HTMLElement>(html`<div>
+    <style>lr-thread-list::part(row) { block-size: 48px; overflow: hidden; }</style>
+    <lr-thread-list style="block-size:200px;inline-size:360px" grouping="none" .threads=${threads}></lr-thread-list>
+  </div>`);
+  const list = root.querySelector<LyraThreadList>('lr-thread-list')!;
+  await waitUntil(() => list.itemElement('thread-0') !== null, 'the first thread is mounted');
+  expect(list.itemElement('thread-59') === null).to.equal(true);
+  const first = list.itemElement('thread-0')!;
+  await first.updateComplete;
+  await focusByKeyboard(first.shadowRoot!.querySelector<HTMLElement>('[part="select-button"]')!);
+  const hidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  try {
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => list.itemElement('thread-59')?.shadowRoot?.activeElement?.getAttribute('part') === 'select-button',
+      'the final thread receives focus without waiting for a visible-document frame', { timeout: 3500 });
+  } finally {
+    if (hidden) Object.defineProperty(document, 'hidden', hidden);
+    else Reflect.deleteProperty(document, 'hidden');
+  }
+});

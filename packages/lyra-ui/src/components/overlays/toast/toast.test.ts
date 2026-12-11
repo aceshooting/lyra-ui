@@ -1195,3 +1195,60 @@ describe('stack region landmark', () => {
     item.remove();
   });
 });
+
+it('reports a burst of queue overflows while its document is hidden', async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+  const previous = Object.getOwnPropertyDescriptor(document, 'hidden');
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  try {
+    const overflow = oneEvent(region, 'lr-toast-overflow');
+    const items = await Promise.all(Array.from({ length: 25 }, (_, index) =>
+      region.create(`Hidden document message ${index}`, { duration: 0 })));
+    expect((await overflow).detail).to.deep.equal({ count: 2 });
+    expect(items.filter(item => item.isConnected).length).to.equal(23);
+  } finally {
+    if (previous) Object.defineProperty(document, 'hidden', previous);
+    else Reflect.deleteProperty(document, 'hidden');
+  }
+});
+
+it('recovers when a document rejects promotion of the toast region to the top layer', async () => {
+  const region = getToastRegion('bottom-center');
+  const nativeShow = region.showPopover;
+  let attempts = 0;
+  region.showPopover = () => {
+    attempts++;
+    throw new DOMException('Document is inactive', 'InvalidStateError');
+  };
+  try {
+    const item = await getToastRegion('bottom-center').create('Saved locally', { duration: 0 });
+    expect(attempts).to.equal(1);
+    expect(item.parentElement === region).to.equal(true);
+    expect(item.textContent).to.include('Saved locally');
+  } finally {
+    region.showPopover = nativeShow;
+  }
+  expect(getToastRegion('bottom-center') === region).to.equal(true);
+  expect(region.matches(':popover-open')).to.equal(true);
+});
+
+it('pauses every dismissal timer when pointer devices leave in succession and hover resumes', async () => {
+  const region = await fixture<LyraToast>(html`<lr-toast></lr-toast>`);
+  const item = await region.create('Keep this notification', { duration: 600 });
+  await waitUntil(() => item.hasAttribute('data-visible'), 'toast becomes visible');
+  const surface = item.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+  const pointer = (kind: string, type: string, pointerId: number) =>
+    surface.dispatchEvent(new PointerEvent(kind, { pointerType: type, pointerId }));
+  pointer('pointerenter', 'mouse', 1);
+  pointer('pointerenter', 'pen', 2);
+  pointer('pointerleave', 'mouse', 1);
+  pointer('pointerleave', 'pen', 2);
+  pointer('pointerenter', 'mouse', 1);
+  // wait-reason: an earlier resumed timer must not expire while a pointer holds the toast open.
+  await aTimeout(800);
+  expect(item.isConnected).to.equal(true);
+  const hidden = oneEvent(item, 'lr-after-hide');
+  pointer('pointerleave', 'mouse', 1);
+  await hidden;
+  expect(item.isConnected).to.equal(false);
+});

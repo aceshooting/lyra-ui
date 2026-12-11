@@ -31,10 +31,10 @@ function fakeEngine(gate?: Promise<void>) {
   };
   return { engine, data, appearances, cameras, positions, screens, states, callbacks: () => host!, disposals: () => disposals };
 }
-function setup(options: { available?: boolean; gate?: Promise<void> } = {}) {
+function setup(options: { available?: boolean; gate?: Promise<void>; firstMountOnly?: boolean } = {}) {
   let probes = 0, loads = 0;
   const created: ReturnType<typeof fakeEngine>[] = [];
-  const services: GraphEngineAdapterServices = { available() { probes++; return options.available ?? true; }, async create() { loads++; const value = fakeEngine(options.gate); created.push(value); return value.engine; } };
+  const services: GraphEngineAdapterServices = { available() { probes++; return options.available ?? true; }, async create() { loads++; const value = fakeEngine(options.firstMountOnly && loads > 1 ? undefined : options.gate); created.push(value); return value.engine; } };
   class InjectedSpatial extends GraphSpatialController {
     constructor(...args: ConstructorParameters<typeof GraphSpatialController>) { super(args[0], { ...args[1], engineServices: services }); }
   }
@@ -516,6 +516,99 @@ describe('graph optional engine component integration', () => {
       const engine = value.created[0]!; value.graph.remove(); gate.resolve(); await nextFrame();
       expect(engine.disposals()).to.equal(1); engine.callbacks().pick(0, { ctrl: false, shift: false, double: false }); expect(activations).to.equal(0);
     } finally { gate.resolve(); value.graph.remove(); }
+  });
+
+  it('keeps the replacement world and camera when a retired companion finishes mounting', async () => {
+    const gate = deferred();
+    const value = setup({ gate: gate.promise, firstMountOnly: true });
+    const { graph } = value;
+    graph.engine = 'webgl'; graph.view = '3d'; graph.selectionMode = 'multiple';
+    const activations: string[] = [], selections: (readonly string[])[] = [], cameraChanges: LyraGraphCamera[] = [];
+    graph.addEventListener('lr-node-activate', event => activations.push(event.detail.nodeId));
+    graph.addEventListener('lr-selection-change', event => selections.push(event.detail.selectedNodeIds));
+    graph.addEventListener('lr-camera-change', event => cameraChanges.push(event.detail.camera));
+    const modifiers = { ctrl: false, shift: false, double: false };
+    try {
+      await fixture(graph);
+      await waitUntil(() => value.created.length === 1 && !!value.created[0]!.callbacks(), 'the first mount is pending');
+      const retired = value.created[0]!;
+      graph.engine = 'builtin';
+      graph.nodes = [{ id: 'replacement', position: { x: 7, y: 8, z: 9 } }];
+      graph.edges = [];
+      await settle(graph);
+      graph.engine = 'webgl';
+      await waitUntil(() => value.created.length === 2 && value.created[1]!.data.length > 0, 'replacement renderer receives the new scene');
+      const current = value.created[1]!;
+      expect(await graph.focusNode('replacement')).to.equal(true);
+      await settle(graph);
+      const cameraBefore = cameraChanges.length;
+      gate.resolve();
+      await settle(graph);
+      retired.callbacks().pick(0, modifiers);
+      retired.callbacks().camera({ ...camera(), yaw: 2 });
+      await settle(graph);
+      expect(retired.disposals()).to.equal(1);
+      expect(retired.data.length).to.equal(0);
+      expect(current.disposals()).to.equal(0);
+      expect(cameraChanges).to.have.lengthOf(cameraBefore);
+      expect(current.cameras.at(-1)?.target).to.deep.equal({ x: 7, y: 8, z: 9 });
+      expect(activations).to.deep.equal([]);
+      expect(selections).to.deep.equal([]);
+      expect(graph.getNodePosition3d('local-a')).to.equal(undefined);
+      current.callbacks().pick(0, modifiers);
+      expect(activations).to.deep.equal(['replacement']);
+      expect(selections).to.deep.equal([['replacement']]);
+    } finally { gate.resolve(); graph.remove(); }
+  });
+
+  it('withholds an edge label while the companion has no live source position and restores it afterward', async () => {
+    const value = setup(); const { graph } = value;
+    graph.engine = 'webgl'; graph.view = '3d'; graph.camera = camera();
+    graph.nodeLabels = 'none'; graph.withEdgeLabels = true; graph.edgeLabelMinZoom = 0.001;
+    graph.edges = [{ id: 'local-edge', source: 'local-a', target: 'local-b', label: 'Relationship' }];
+    await fixture(graph);
+    const engine = await mounted(value);
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[data-graph-labels]')!;
+    const context = canvas.getContext('2d')!;
+    const fillText = context.fillText;
+    const position = engine.engine.positionOf!;
+    const labels: string[] = [];
+    context.fillText = (...args) => { labels.push(args[0]); fillText.apply(context, args); };
+    try {
+      graph.camera = { ...camera(), yaw: 0.1 };
+      await waitUntil(() => labels.includes('Relationship'), 'the active edge has a visible label');
+      labels.length = 0;
+      engine.engine.positionOf = row => row === 0 ? null : position.call(engine.engine, row);
+      graph.camera = { ...camera(), yaw: 0.2 };
+      await settle(graph);
+      expect(engine.cameras.at(-1)?.yaw).to.be.closeTo(0.2, 0.001);
+      expect(labels).to.deep.equal([]);
+      expect(graph.getNodePosition3d('local-a')).to.deep.equal({ x: 10, y: 20, z: 30 });
+      engine.engine.positionOf = position;
+      graph.camera = { ...camera(), yaw: 0.3 };
+      await waitUntil(() => labels.includes('Relationship'), 'live source geometry returns');
+      expect(engine.disposals()).to.equal(0);
+    } finally { context.fillText = fillText; engine.engine.positionOf = position; }
+  });
+
+  it('leaves horizontal wheel scrolling to the page on the focused WebGL surface', async () => {
+    const value = setup(); value.graph.engine = 'webgl'; value.graph.view = '3d';
+    await fixture(value.graph);
+    const engine = await mounted(value);
+    const surface = value.graph.shadowRoot!.querySelector<HTMLElement>('[data-webgl-host]')!;
+    await focusByKeyboard(surface);
+    const cameraCount = engine.cameras.length;
+    const horizontal = new WheelEvent('wheel', { deltaX: 24, deltaMode: WheelEvent.DOM_DELTA_LINE, bubbles: true, cancelable: true });
+    surface.dispatchEvent(horizontal);
+    await settle(value.graph);
+    expect(horizontal.defaultPrevented).to.equal(false);
+    expect(engine.cameras).to.have.lengthOf(cameraCount);
+    const vertical = new WheelEvent('wheel', { deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_PAGE, bubbles: true, cancelable: true });
+    surface.dispatchEvent(vertical);
+    await settle(value.graph);
+    expect(vertical.defaultPrevented).to.equal(true);
+    expect(engine.cameras).to.have.lengthOf(cameraCount + 1);
+    expect(engine.cameras.at(-1)!.distance).to.be.lessThan(engine.cameras[cameraCount - 1]!.distance);
   });
 
   it('reports unsupported fallback without loading and keeps context-loss callbacks inactive until restore', async () => {

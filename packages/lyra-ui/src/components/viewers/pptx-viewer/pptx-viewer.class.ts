@@ -759,7 +759,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   private isFullscreenElement(): boolean {
     if (!this.isConnected) return false;
     try {
-      return (this.getRootNode() as Document | ShadowRoot).fullscreenElement === this;
+      // The outer root also reports this host when a shadow descendant is fullscreen.
+      return (this.getRootNode() as Document | ShadowRoot).fullscreenElement === this &&
+        !this.shadowRoot?.fullscreenElement;
     } catch {
       return false;
     }

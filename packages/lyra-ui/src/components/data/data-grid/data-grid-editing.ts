@@ -42,14 +42,6 @@ const DRAG_SCROLL_STEP = 24;
 /** A select editor keeps at most this many options. */
 const EDITOR_OPTION_LIMIT = 10_000;
 
-/** One committed edit batch, stored in the direction it was first made. */
-type HistoryBatch = readonly Readonly<{
-  rowKey: DataGridKey;
-  columnId: string;
-  previousValue: unknown;
-  value: unknown;
-}>[];
-
 interface CellTarget<Row> {
   readonly item: DataDisplayRow<Row>;
   readonly id: string;
@@ -67,9 +59,11 @@ interface Proposal {
   readonly rowKey: DataGridKey;
   readonly columnId: string;
   readonly value: unknown;
-  /** Undo/redo only: the value the cell must still hold for the step to apply. */
-  readonly expected?: { readonly value: unknown };
+  /** Replay only: the stored value required to apply this step, and the argument for the opposite step. */
+  readonly history?: { readonly expected: unknown; readonly reverse: unknown };
 }
+
+type HistoryBatch = readonly Proposal[];
 
 /** What a data cell renders while editing or cell selection is on. */
 export interface DataGridEditingCellState {
@@ -400,12 +394,7 @@ export class DataGridEditingController<Row> {
     const stack = source === 'undo' ? this.undoStack : this.redoStack;
     const batch = stack[stack.length - 1];
     if (!batch || !this.host.editable) return false;
-    const { outcome } = this.commitCellValues(
-      batch.map((change) => source === 'undo'
-        ? { rowKey: change.rowKey, columnId: change.columnId, value: change.previousValue, expected: { value: change.value } }
-        : { rowKey: change.rowKey, columnId: change.columnId, value: change.value, expected: { value: change.previousValue } }),
-      source,
-    );
+    const { outcome } = this.commitCellValues(batch, source);
     if (outcome === 'empty' && stack[stack.length - 1] === batch) stack.pop();
     return outcome === 'committed';
   }
@@ -419,22 +408,25 @@ export class DataGridEditingController<Row> {
   private commitCellValues(
     proposals: readonly Proposal[],
     source: DataGridEditSource,
-    isCurrent?: () => boolean,
+    isCutCurrent?: () => boolean,
   ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
     const data = this.host.data;
     const rows = this.editableRows;
-    const changes: Array<DataGridCellChange<Row> & { readonly column: DataGridColumn<Row> }> = [];
+    const changes: Array<DataGridCellChange<Row> & { column: DataGridColumn<Row>; reverse: unknown }> = [];
     for (const proposal of proposals) {
       const original = rows.get(this.kit.typedKey(proposal.rowKey));
       const column = this.access.column(proposal.columnId);
       if (original === undefined || !column || !this.cellEditable(original, proposal.rowKey, column)) continue;
       const previousValue = this.kit.columnValue(column, original);
-      if (proposal.expected && !Object.is(previousValue, proposal.expected.value)) continue;
+      if (proposal.history && !Object.is(previousValue, proposal.history.expected)) continue;
       if (Object.is(previousValue, proposal.value)) continue;
-      changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, row: original, previousValue, value: proposal.value, column });
+      changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, row: original, previousValue, value: proposal.value, column,
+        reverse: proposal.history ? proposal.history.reverse : previousValue });
     }
-    if (changes.length === 0 || isCurrent?.() === false) return { outcome: 'empty', count: 0 };
+    if (changes.length === 0 || isCutCurrent?.() === false) return { outcome: 'empty', count: 0 };
     const { editable, rowKey } = this.host;
+    const isCurrent = () => this.host.isConnected && this.host.data === data && this.host.editable === editable &&
+      this.host.rowKey === rowKey && isCutCurrent?.() !== false;
     const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
       Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
     let committed: readonly DataGridCommittedCellChange<Row>[] = [];
@@ -444,12 +436,11 @@ export class DataGridEditingController<Row> {
       commit: () => {
         // A listener that replaced the rows, disconnected the grid or turned editing off retired
         // this proposal: it was computed from the earlier state.
-        if (!this.host.isConnected || this.host.data !== data || this.host.editable !== editable || this.host.rowKey !== rowKey ||
-          isCurrent?.() === false) return;
+        if (!isCurrent()) return;
         // Setters run only after the request is accepted, each on a copy, so a mutating setter
         // cannot change the caller's row before (or despite) a veto.
         const replaced = new Map<Row, Row>();
-        const applied: DataGridCommittedCellChange<Row>[] = [];
+        const applied: typeof changes = [];
         for (const change of changes) {
           const current = replaced.get(change.row) ?? change.row;
           let next: Row | undefined;
@@ -462,17 +453,10 @@ export class DataGridEditingController<Row> {
           } catch {
             next = undefined;
           }
-          if (isCurrent?.() === false) return;
+          if (isCutCurrent?.() === false) return;
           if (next === null || (typeof next !== 'object' && typeof next !== 'function')) continue;
           replaced.set(change.row, next);
-          applied.push(Object.freeze({
-            rowKey: change.rowKey,
-            columnId: change.columnId,
-            row: change.row,
-            previousValue: change.previousValue,
-            value: change.value,
-            nextRow: next,
-          }));
+          applied.push(change);
         }
         if (applied.length === 0) return;
         let nextData: Row[];
@@ -481,11 +465,26 @@ export class DataGridEditingController<Row> {
         } catch {
           return;
         }
-        if (isCurrent?.() === false) return;
+        if (isCutCurrent?.() === false) return;
+        const inverse: Proposal[] = [];
+        const nextChanges = applied.map(({ rowKey, columnId, row, previousValue, value, column, reverse }) => {
+          const nextRow = replaced.get(row)!;
+          if (this.host.undoLimit !== 0) {
+            // A setter may normalize its input or update a sibling field. Read from the final row.
+            try {
+              const expected = this.kit.columnValue(column, nextRow);
+              inverse.push({ rowKey, columnId, value: reverse, history: { expected, reverse: value } });
+            } catch {
+              // An unreadable value cannot be replayed safely; other cells retain their history.
+            }
+          }
+          return Object.freeze({ rowKey, columnId, row, previousValue, value, nextRow });
+        });
+        if (!isCurrent()) return;
+        committed = nextChanges;
         for (const [original, next] of replaced) this.access.transferRowIdentity(original, next);
         this.access.setData(nextData);
-        committed = applied.map((change) => Object.freeze({ ...change, nextRow: replaced.get(change.row)! }));
-        this.recordHistory(committed, source);
+        this.recordHistory(inverse, source);
         // `data` is the whole replacement source, rows past `maxRows` included, for the host to persist.
         this.access.emitEdit(Object.freeze({ source, changes: this.kit.freezeSnapshot(committed), data: Object.freeze(nextData) }));
       },
@@ -493,25 +492,12 @@ export class DataGridEditingController<Row> {
     return { outcome: committed.length > 0 ? 'committed' : 'vetoed', count: committed.length };
   }
 
-  private recordHistory(changes: readonly DataGridCellChange<Row>[], source: DataGridEditSource): void {
+  private recordHistory(inverse: HistoryBatch, source: DataGridEditSource): void {
     const limit = this.kit.finiteInteger(this.host.undoLimit, 100, 0, 1000);
-    // Batches are stored in the direction they were first made; undo and redo move the batch they
-    // just applied between the two stacks.
-    if (source === 'undo') {
-      const batch = this.undoStack.pop();
-      if (batch) this.redoStack.push(batch);
-    } else if (source === 'redo') {
-      const batch = this.redoStack.pop();
-      if (batch) this.undoStack.push(batch);
-    } else {
-      this.undoStack.push(Object.freeze(changes.map((change) => Object.freeze({
-        rowKey: change.rowKey,
-        columnId: change.columnId,
-        previousValue: change.previousValue,
-        value: change.value,
-      }))));
-      this.redoStack = [];
-    }
+    if (source === 'undo') this.undoStack.pop();
+    else if (source === 'redo') this.redoStack.pop();
+    else this.redoStack = [];
+    if (inverse.length) (source === 'undo' ? this.redoStack : this.undoStack).push(inverse);
     while (this.undoStack.length > limit) this.undoStack.shift();
     while (this.redoStack.length > limit) this.redoStack.shift();
   }

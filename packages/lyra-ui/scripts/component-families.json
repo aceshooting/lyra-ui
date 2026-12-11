@@ -339,6 +339,7 @@
     "data-view": "data",
     "kanban": "data",
     "markdown-editor": "forms",
-    "scheduler": "data"
+    "scheduler": "data",
+    "audio-waveform": "media"
   }
 }

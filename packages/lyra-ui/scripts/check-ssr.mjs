@@ -4,6 +4,7 @@ import { render } from '@lit-labs/ssr';
 import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { html } from 'lit';
 import { assertAgenticSsrFixtures } from './ssr-agentic-fixtures.mjs';
+import { assertPublicSsrInputFixtures } from './ssr-public-input-fixtures.mjs';
 import { replaceHtmlComments } from './html-comments.mjs';
 import {
   currencyPickerSsrTemplate,
@@ -1630,6 +1631,8 @@ assert.match(
   /class="fallback-code"/,
   'lr-markdown SSR fallback lost its fenced-code segment while streaming and streaming-render="progressive" are combined'
 );
+
+await assertPublicSsrInputFixtures(animatedImageContext.elementRenderers);
 
 assert.equal(
   globalThis.window,

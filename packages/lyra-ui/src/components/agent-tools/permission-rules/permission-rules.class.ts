@@ -170,7 +170,7 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
       repairUnavailableControlFocus(focused.control, [
         select(rows.find((row) => row.dataset['ruleId'] === focused.ruleId)),
         select(rows[focused.index]),
-        select(rows[focused.index - 1]),
+        select(rows[Math.min(focused.index - 1, rows.length - 1)]),
         this.renderRoot.querySelector<HTMLElement>('[part="legend"][tabindex]'),
         this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
         this.renderRoot.querySelector<HTMLElement>('[part="list"], [part="empty"]'),

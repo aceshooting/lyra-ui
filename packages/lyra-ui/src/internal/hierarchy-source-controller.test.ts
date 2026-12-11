@@ -1,5 +1,6 @@
 import { hierarchyKey } from './hierarchy-source-controller.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { deepActiveElementIn } from './active-element.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../data-sources.js';
@@ -265,5 +266,27 @@ it('keeps focus on the row while a focused source toggle waits for its projectio
     await waitUntil(() => toggle.disabled && deepActiveElementIn(document)?.getAttribute('data-source-key') === 'n0');
   } finally {
     release();
+  }
+});
+
+it('navigates to the last enabled row when animation frames are suspended in a background document', async () => {
+  const source = provider();
+  const project = source.project;
+  source.project = async request => {
+    const result = await project(request);
+    return { ...result, rows: { ...result.rows, itemAt: (index: number) => ({ ...row(index), disabled: index === 9 }) } };
+  };
+  const el = await fixture<LyraTree>(html`<lr-tree label="Background navigation" .treeSource=${source}></lr-tree>`);
+  await ready(el);
+  await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="n0"]')!);
+  const ownHidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  try {
+    await sendKeys({ press: 'End' });
+    await waitUntil(() => deepActiveElementIn(document)?.getAttribute('data-source-key') === 'n8');
+    expect(el.shadowRoot!.querySelector('[data-source-key="n8"]')?.getAttribute('tabindex')).to.equal('0');
+  } finally {
+    if (ownHidden) Object.defineProperty(document, 'hidden', ownHidden);
+    else Reflect.deleteProperty(document, 'hidden');
   }
 });

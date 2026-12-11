@@ -68,6 +68,30 @@ describe('intersection observer capability boundaries', () => {
     }
   });
 
+  it('releases class ownership after exit and preserves a later author-applied class', async () => {
+    const wrapper = await fixture<LyraIntersectionObserver>(html`
+      <lr-intersection-observer intersect-class="inside visible" threshold="0.25 0.75"><div></div></lr-intersection-observer>
+    `);
+    await aTimeout(0);
+    const observer = latestObserver();
+    expect(observer.thresholds).to.deep.equal([0.25, 0.75]);
+    const target = wrapper.firstElementChild!;
+    const visible = entry(target);
+    const outside = { ...visible, isIntersecting: false, intersectionRatio: 0 };
+    observer.callback([outside, visible], observer);
+    expect([...target.classList]).to.deep.equal(['inside', 'visible']);
+    observer.callback([outside], observer);
+    expect(target.className).to.equal('');
+    target.classList.add('visible');
+    wrapper.intersectClass = 'different';
+    await wrapper.updateComplete;
+    await aTimeout(0);
+    expect(target.className).to.equal('visible');
+    const changed = latestObserver();
+    changed.callback([visible], changed);
+    expect([...target.classList]).to.deep.equal(['visible', 'different']);
+  });
+
   it('consumes a once target within a batch and preserves other entries', async () => {
     const wrapper = await fixture<LyraIntersectionObserver>(html`
       <lr-intersection-observer once intersect-class="visible"><div>First</div><div>Second</div></lr-intersection-observer>

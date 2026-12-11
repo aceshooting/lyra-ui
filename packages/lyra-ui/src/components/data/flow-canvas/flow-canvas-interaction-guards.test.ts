@@ -1,5 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import '../../lr-flow-canvas.js';
+import '../../lr-flow-node.js';
+import type { LyraFlowNode } from '../../lr-flow-node.js';
 import type { LyraFlowCanvas, FlowNode } from '../../lr-flow-canvas.js';
 import { FLOW_PALETTE_MIME_TYPE } from '../../lr-flow-canvas.js';
 
@@ -186,6 +189,39 @@ describe('lr-flow-canvas keyboard connect boundaries', () => {
 });
 
 describe('lr-flow-canvas pointer and drop boundaries', () => {
+  it('draws a connection between native handles and publishes it only on release', async () => {
+    const canvas = await fixture<LyraFlowCanvas>(html`
+      <lr-flow-canvas connectable style="width:600px;height:340px"
+        .nodes=${pair.map((node) => ({ ...node, position: { x: node.id === 'a' ? 45 : 340, y: 120 } }))}>
+      </lr-flow-canvas>
+    `);
+    const connects = countEvents(canvas, 'lr-connect');
+    const card = (id: string) => wrapper(canvas, id).querySelector<LyraFlowNode>('lr-flow-node')!;
+    const first = card('a');
+    const second = card('b');
+    await Promise.all([first.updateComplete, second.updateComplete]);
+    const output = first.shadowRoot!.querySelector<HTMLElement>('[part~="handle-output"]')!;
+    const input = second.shadowRoot!.querySelector<HTMLElement>('[part~="handle-input"]')!;
+    try {
+      await hoverUntilMatched(output, 'reach the visible output handle');
+      await sendMouse({ type: 'down' });
+      const line = () => canvas.shadowRoot!.querySelector<SVGPathElement>('[part="connection-line"]');
+      await waitUntil(() => Boolean(line()?.getAttribute('d')), 'draw the initial connection');
+      const path = line()!.getAttribute('d');
+      const bounds = input.getBoundingClientRect();
+      await sendMouse({ type: 'move', position: [Math.round(bounds.left + bounds.width / 2),
+        Math.round(bounds.top + bounds.height / 2)] });
+      await settlePointer();
+      expect(line()!.getAttribute('d')).not.to.equal(path);
+      expect(connects.count).to.equal(0);
+      await sendMouse({ type: 'up' });
+      await waitUntil(() => line() === null, 'retire the released connection preview');
+      expect(connects.details).to.deep.equal([{ source: 'a', target: 'b', sourceHandle: 'out', targetHandle: 'in' }]);
+    } finally {
+      await resetMouse();
+    }
+  });
+
   it('keeps an edge connection bound to the pointer that started it', async () => {
     const canvas = await fixture<LyraFlowCanvas>(html`
       <lr-flow-canvas connectable style="width:400px;height:300px" .nodes=${pair}></lr-flow-canvas>

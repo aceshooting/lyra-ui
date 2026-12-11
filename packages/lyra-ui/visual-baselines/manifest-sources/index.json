@@ -518,6 +518,30 @@
     {
       "id": "data-display-scheduler--narrow-rtl",
       "family": "data"
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate",
+      "family": "viewers"
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate-narrow-320",
+      "family": "viewers"
+    },
+    {
+      "id": "documentviewer-pdfviewer--forms",
+      "family": "viewers"
+    },
+    {
+      "id": "media-files-audio-waveform--trim",
+      "family": "media"
+    },
+    {
+      "id": "media-files-audio-waveform--narrow",
+      "family": "media"
+    },
+    {
+      "id": "media-files-audio-waveform--source-error",
+      "family": "media"
     }
   ],
   "tagOrder": [
@@ -621,6 +645,7 @@
     "lr-locale-picker",
     "lr-kanban",
     "lr-markdown-editor",
-    "lr-scheduler"
+    "lr-scheduler",
+    "lr-audio-waveform"
   ]
 }

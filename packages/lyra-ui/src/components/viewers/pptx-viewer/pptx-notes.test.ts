@@ -30,7 +30,7 @@ function notesSlide(body: string): string {
     + `${shape('sldImg', '')}${body}${shape('sldNum', '<a:p><a:r><a:t>7</a:t></a:r></a:p>')}</p:spTree></p:cSld></p:notes>`;
 }
 
-async function deck(files: Record<string, string>): Promise<ArrayBuffer> {
+async function deck(files: Record<string, string | Uint8Array>): Promise<ArrayBuffer> {
   const zip = new JSZip();
   for (const [name, text] of Object.entries(files)) zip.file(name, text);
   return zip.generateAsync({ type: 'arraybuffer', compression: 'DEFLATE' });
@@ -70,6 +70,29 @@ describe('readPptxSpeakerNotes', () => {
     // A slide without a notes relationship has empty notes; a dangling one is unreadable.
     expect(notes.bySlidePath.get('ppt/slides/slide1.xml')).to.equal('');
     expect(notes.bySlidePath.get('ppt/slides/slide2.xml')).to.equal(null);
+  });
+
+  it('parses each shared notes part once while preserving slide order', async () => {
+    const source = await sampleDeck({
+      'ppt/presentation.xml': presentation(['rId3', 'rId1', 'rId3']),
+      'ppt/slides/_rels/slide1.xml.rels': rels([['rId1', 'notesSlide', '../notesSlides/notesSlide9.xml']]),
+    });
+    const parsed: string[] = [];
+    const Parser = globalThis.DOMParser;
+    globalThis.DOMParser = class extends Parser {
+      override parseFromString(input: string, type: DOMParserSupportedType): Document {
+        parsed.push(input);
+        return super.parseFromString(input, type);
+      }
+    };
+    try {
+      const notes = await readPptxSpeakerNotes(source);
+      expect(notes.order).to.deep.equal(['ppt/slides/slide3.xml', 'ppt/slides/slide1.xml', 'ppt/slides/slide3.xml']);
+      expect(notes.bySlidePath.get(notes.order[0]!)).to.equal(notes.bySlidePath.get(notes.order[1]!));
+      expect(parsed.length).to.equal(new Set(parsed).size);
+    } finally {
+      globalThis.DOMParser = Parser;
+    }
   });
 
   it('ignores slide-number, image and other placeholders and keeps empty body notes empty', async () => {
@@ -126,6 +149,50 @@ describe('readPptxSpeakerNotes', () => {
     }));
     expect(notes.order).to.deep.equal(['ppt/slides/slide 1.xml']);
     expect(notes.bySlidePath.get('ppt/slides/slide 1.xml')).to.equal('Decoded');
+  });
+
+  it('reads both UTF-16 byte orders and root-level slide relationships', async () => {
+    const text = notesSlide(shape('body', '<a:p><a:r><a:t>Résumé 東京</a:t></a:r></a:p>'))
+      .replace('UTF-8', 'UTF-16');
+    const files: Record<string, string | Uint8Array> = {
+      'ppt/presentation.xml': presentation(['rId1', 'rId2']),
+      'ppt/_rels/presentation.xml.rels': rels([['rId1', 'slide', '/left.xml'], ['rId2', 'slide', '/right.xml']]),
+    };
+    for (const [slide, littleEndian] of [['left', true], ['right', false]] as const) {
+      const bytes = new Uint8Array(2 + text.length * 2);
+      const view = new DataView(bytes.buffer);
+      view.setUint16(0, 0xfeff, littleEndian);
+      for (let index = 0; index < text.length; index++) view.setUint16(2 + index * 2, text.charCodeAt(index), littleEndian);
+      files[`${slide}.xml`] = `<p:sld xmlns:p="${P}"/>`;
+      files[`_rels/${slide}.xml.rels`] = rels([['rId1', 'notesSlide', `notes/${slide}.xml`]]);
+      files[`notes/${slide}.xml`] = bytes;
+    }
+    const notes = await readPptxSpeakerNotes(await deck(files));
+    expect(notes.order).to.deep.equal(['left.xml', 'right.xml']);
+    expect([...notes.bySlidePath.values()]).to.deep.equal(['Résumé 東京', 'Résumé 東京']);
+  });
+
+  it('preserves slide order and distinguishes unreadable relationships from absent notes', async () => {
+    const notes = await readPptxSpeakerNotes(await sampleDeck({
+      'ppt/presentation.xml': presentation(['rId1', 'rId2', 'rId3']).replace('<p:sldIdLst>', '<p:sldIdLst><p:extLst/><p:sldId/>'),
+      'ppt/slides/_rels/slide2.xml.rels': '<Relationships',
+      'ppt/slides/_rels/slide3.xml.rels': rels([['rId1', 'notesSlide', '../notesSlides/100%.xml']]),
+      'ppt/notesSlides/100%.xml': notesSlide(shape('body', '<a:p><a:r><a:t>Complete</a:t></a:r></a:p>')),
+    }));
+    expect(notes.order).to.deep.equal(['ppt/slides/slide1.xml', 'ppt/slides/slide2.xml', 'ppt/slides/slide3.xml']);
+    expect(notes.order.map((path) => notes.bySlidePath.get(path))).to.deep.equal(['', null, 'Complete']);
+  });
+
+  it('omits incomplete package relationships without discarding readable slides', async () => {
+    const notes = await readPptxSpeakerNotes(await sampleDeck({
+      'ppt/presentation.xml': '<presentation/>',
+      'ppt/_rels/presentation.xml.rels': rels([['rId3', 'slide', 'slides/slide3.xml']])
+        .replace('</Relationships>', '<Relationship/><Relationship Id="unused"/></Relationships>'),
+    }));
+    expect(notes.order).to.deep.equal(['ppt/slides/slide3.xml']);
+    expect(notes.bySlidePath.get('ppt/slides/slide3.xml')).to.include('Open with');
+    const unresolved = await readPptxSpeakerNotes(await sampleDeck({ 'ppt/_rels/presentation.xml.rels': '<Relationships' }));
+    expect(alignPptxSpeakerNotes(unresolved, null, 3)).to.equal(null);
   });
 
   it('stops reading notes once the 8 MiB total is spent and marks the rest unreadable', async () => {

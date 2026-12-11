@@ -1,0 +1,1224 @@
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { property, query, state } from 'lit/decorators.js';
+import { keyed } from 'lit/directives/keyed.js';
+import { ref } from 'lit/directives/ref.js';
+import { LyraElement } from '../../../internal/lyra-element.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { DEFAULT_CANVAS_COLOR, resolveCanvasColor } from '../../../internal/canvas-color.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
+import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
+import { DocumentObjectUrl } from '../../../internal/document-object-url.js';
+import { pauseIcon, playIcon } from '../../../internal/icons.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { NativeMediaController, safeNativeMediaSource } from '../../../internal/media-controller.js';
+import { formatMediaTimePrecise, mediaTimeFractionDigits } from '../../../internal/media-time.js';
+import { prefersReducedMotion } from '../../../internal/motion.js';
+import { observeReducedMotion } from '../../../internal/motion-observer.js';
+import { booleanProperty } from '../../../internal/native-boolean-property.js';
+import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
+import { OwnedResizeObserver, VisibilityGate, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { RangeDragController, rangeKeyAction, rangePointerRatio } from '../../../internal/range-drag.js';
+import { DEFAULT_MAX_RESOURCE_BYTES, isAbortError, LyraResourceLimitError, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
+import { clampSteppedValue } from '../../../internal/step-value.js';
+import { styleMap } from '../../../internal/style-map.js';
+import { ThemeWatcher } from '../../../internal/theme-watcher.js';
+import { getLocalSourceBlob, ViewerSourceController } from '../../../internal/viewer-source-controller.js';
+import { admitWaveformPeaks, paintWaveformBars, reduceWaveformPeaks } from '../../../internal/waveform-peaks.js';
+import { decodeAudioPeaks, MAX_DECODE_SECONDS } from './audio-waveform-decode.js';
+import { styles } from './audio-waveform.styles.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: START
+import type { LyraLocaleStrings } from '../../../internal/localization.js';
+import { LYRA_DEFAULT_audioWaveformEmpty, LYRA_DEFAULT_audioWaveformLabel, LYRA_DEFAULT_audioWaveformSelection, LYRA_DEFAULT_audioWaveformTrimEnd, LYRA_DEFAULT_audioWaveformTrimStart, LYRA_DEFAULT_audioWaveformUnavailable, LYRA_DEFAULT_avPlayerFailedToLoad, LYRA_DEFAULT_avPlayerPosition, LYRA_DEFAULT_avPlayerTimeline, LYRA_DEFAULT_play } from '../../../internal/default-strings/media.generated.js';
+import { LYRA_DEFAULT_loading, LYRA_DEFAULT_pause } from '../../../internal/default-strings/shared.generated.js';
+// GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+
+/** How much of the clip the browser fetches before playback. */
+export type LyraAudioWaveformPreload = 'none' | 'metadata' | 'auto';
+/** Which half of the component an `lr-render-error` describes. */
+export type LyraAudioWaveformErrorSource = 'media' | 'waveform';
+/** A selected time range in seconds; `start <= end`. */
+export interface LyraAudioWaveformRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface LyraAudioWaveformEventMap {
+  ended: Event;
+  error: Event;
+  loadedmetadata: Event;
+  pause: Event;
+  play: Event;
+  timeupdate: Event;
+  volumechange: Event;
+  'lr-load': CustomEvent<{ duration: number }>;
+  'lr-play': CustomEvent<null>;
+  'lr-pause': CustomEvent<null>;
+  'lr-time-change': CustomEvent<{ currentTime: number }>;
+  'lr-trim-input': CustomEvent<LyraAudioWaveformRange>;
+  'lr-trim-change': CustomEvent<LyraAudioWaveformRange>;
+  'lr-peaks-load': CustomEvent<{ peaks: readonly number[]; duration: number }>;
+  'lr-render-error': CustomEvent<{ error: unknown; source: LyraAudioWaveformErrorSource }>;
+}
+
+type TrimHandle = 'start' | 'end';
+type DragTarget = TrimHandle | 'seek';
+type WaveformStatus = 'none' | 'loading' | 'error';
+type DecodeState = 'idle' | 'loading' | 'ready' | 'error';
+
+const PRELOAD = literalSetConverter<LyraAudioWaveformPreload>(['none', 'metadata', 'auto'], 'metadata');
+const TIME_CHANGE_THROTTLE_MS = 250;
+const MAX_CANVAS_DIMENSION = 4096;
+const MAX_CANVAS_PIXELS = 8_388_608;
+/** The local-data ceiling for playback alone; decoding applies the smaller `max-bytes`. */
+const MAX_PLAYBACK_BYTES = 250 * 1024 * 1024;
+const TIME_EPSILON = 1e-6;
+/** Distance short of the media end that a native seek stops at (see `writeTime()`). */
+const END_SEEK_GUARD = 0.001;
+const EMPTY_PEAKS: readonly number[] = Object.freeze([]);
+/** Decode ceiling while the media reports no finite duration (some recorder output). */
+const UNKNOWN_DURATION_DECODE_BYTES = 4 * 1024 * 1024;
+
+/** Attribute text for a time: no binary noise such as `1.4000000000000001`. */
+function timeAttribute(seconds: number): string {
+  return String(Math.round(finiteNumber(seconds, 0) * 1e6) / 1e6);
+}
+
+function positive(value: number): number {
+  const finite = finiteNumber(value, 1);
+  return finite > 0 ? finite : 1;
+}
+
+/**
+ * `<lr-audio-waveform>` — a compact player for one audio clip: its waveform, a play/pause button,
+ * seeking along the waveform, and an optional trim selection whose range the host reads. Playback
+ * runs on a native `<audio>` element without browser chrome. Nothing is edited or exported: the
+ * selection is reported, and the host does the cutting.
+ *
+ * **Waveform source.** Supply `peaks` (normalized `0..1` amplitudes spanning the whole clip) for an
+ * immediate, network-free waveform. With `decode` set and no `peaks`, the component derives them in
+ * the browser once the clip's metadata has loaded and the element is on screen: it reads the bytes
+ * again (`data` directly, `src` through the shared safe-fetch gate under the `max-bytes` ceiling)
+ * and decodes them in an `OfflineAudioContext`, which never produces sound. A clip longer than 15
+ * minutes is not decoded, nor more than 4 MiB of a clip whose duration is unknown.
+ * `lr-peaks-load` hands the result over so a host can cache it. Without
+ * either, a plain rail stands in for the waveform.
+ *
+ * **Trim.** `trim` shows two handles. The range is `trimStart`..`trimEnd` (null means the end of the
+ * clip), read back through `trimRange`. Handles move in `trim-step` increments and never cross; a
+ * drag reports `lr-trim-input` live and `lr-trim-change` once on release, a keyboard change on key
+ * release or blur. A cancelled pointer restores the range it started from. Programmatic writes are
+ * silent. Changing the active clip resets the range unless the same update also writes it. A new
+ * fallback `src` takes effect once local `data` is cleared.
+ * While trimming, playback starts at the selection start when the playhead is outside it, stops at
+ * the selection end, and with `loop` repeats the selection.
+ *
+ * **Time axis.** The waveform is a physical left-to-right time axis in every text direction, like
+ * native media controls: ArrowLeft and ArrowRight move earlier and later under `dir="rtl"` too.
+ * Seek arrows step a twentieth of the clip (at most five seconds), Page keys a tenth, Home and End
+ * the ends; Space on the seek slider toggles playback.
+ *
+ * **Accessibility.** The group is named by a host `aria-label`, then `label`, then a localized
+ * default. The seek slider and both trim handles are separate sliders with time `aria-valuetext`;
+ * the visible position, duration and selection text form the text alternative. A media failure is
+ * announced assertively once, a waveform failure politely; playback itself is never announced.
+ * Under reduced motion the playhead steps with the media's time updates instead of every frame.
+ *
+ * A clip whose duration the browser reports as unknown (some streams and recorder output) keeps
+ * seeking and trimming disabled until a finite duration arrives or a decode supplies one.
+ *
+ * @customElement lr-audio-waveform
+ * @event ended - Relayed native media event; non-bubbling and non-composed.
+ * @event error - Relayed native media event; non-bubbling and non-composed.
+ * @event loadedmetadata - Relayed native media event; non-bubbling and non-composed.
+ * @event pause - Relayed native media event; non-bubbling and non-composed.
+ * @event play - Relayed native media event; non-bubbling and non-composed.
+ * @event timeupdate - Relayed native media event; non-bubbling and non-composed.
+ * @event volumechange - Relayed native media event; non-bubbling and non-composed.
+ * @event lr-load - The clip's metadata loaded. `detail: { duration }` (0 while unknown).
+ * @event lr-play - Playback started.
+ * @event lr-pause - Playback paused, including at the end of a trim selection.
+ * @event lr-time-change - `detail: { currentTime }`, at most four per second while playing, plus one
+ *   for every seek.
+ * @event lr-trim-input - The selection changed during a drag or key press. `detail: { start, end }`.
+ * @event lr-trim-change - A selection change was committed. `detail: { start, end }`.
+ * @event lr-peaks-load - A decode finished. `detail: { peaks, duration }`, peaks frozen.
+ * @event lr-render-error - The clip or its waveform failed. `detail: { error, source }`, `source`
+ *   `'media'` or `'waveform'`.
+ * @csspart base - The labelled group around the player.
+ * @csspart track - The waveform area; a physical left-to-right time axis.
+ * @csspart waveform - The canvas painting the unplayed waveform.
+ * @csspart waveform-played - The canvas painting the played part of the waveform.
+ * @csspart rail - The plain rail shown instead of a waveform.
+ * @csspart rail-played - The played part of the rail.
+ * @csspart selection - The highlighted trim selection.
+ * @csspart playhead - The line marking the current position.
+ * @csspart seek - The seek slider covering the track.
+ * @csspart trim-start - The selection start handle (a slider).
+ * @csspart trim-end - The selection end handle (a slider).
+ * @csspart controls - The row holding the play button and time text.
+ * @csspart play-button - The play/pause button.
+ * @csspart time - The visible position and duration.
+ * @csspart selection-text - The visible selection range, while trimming.
+ * @csspart empty - The notice shown when there is no source.
+ * @csspart error - The notice shown when the clip cannot be played.
+ * @csspart waveform-status - Waveform loading or unavailable notice; playback is unaffected.
+ * @cssprop [--lr-audio-waveform-height=var(--lr-size-4rem)] - Block size of the track.
+ * @cssprop [--lr-audio-waveform-track-bg=var(--lr-color-surface-raised)] - Track background.
+ * @cssprop [--lr-audio-waveform-wave-color=var(--lr-color-text-quiet)] - Unplayed waveform and rail color.
+ * @cssprop [--lr-audio-waveform-played-color=var(--lr-color-brand)] - Played waveform and rail color.
+ * @cssprop [--lr-audio-waveform-playhead-color=var(--lr-color-text)] - Playhead color.
+ * @cssprop [--lr-audio-waveform-selection-bg=color-mix(in srgb, var(--lr-color-brand) 16%, transparent)] -
+ *   Fill of the trim selection.
+ * @cssprop [--lr-audio-waveform-handle-color=var(--lr-color-brand)] - Trim handle grip color.
+ * @cssprop --lr-audio-waveform-handle-hover-color - Hovered trim handle grip. Defaults to a hover mix of
+ *   the handle color.
+ * @cssprop --lr-audio-waveform-handle-active-color - Pressed trim handle grip. Defaults to a press mix
+ *   of the handle color.
+ * @cssprop --lr-audio-waveform-seek-hover-bg - Wash over the hovered track. Defaults to a hover tint of
+ *   the text color.
+ * @cssprop --lr-audio-waveform-seek-active-bg - Wash over the pressed track. Defaults to a press tint of
+ *   the text color.
+ * @cssprop --lr-icon-button-bg - Resting background of the play button.
+ * @cssprop --lr-icon-button-hover-bg - Hover background of the play button.
+ * @cssprop --lr-icon-button-active-bg - Pressed background of the play button.
+ * @cssprop --lr-icon-button-border - Resting border of the play button.
+ * @cssprop --lr-icon-button-hover-border - Hover border of the play button.
+ * @cssprop --lr-icon-button-active-border - Pressed border of the play button.
+ * @cssprop --lr-icon-button-color - Resting foreground of the play button.
+ * @cssprop --lr-icon-button-hover-color - Hover foreground of the play button.
+ * @cssprop --lr-icon-button-active-color - Pressed foreground of the play button.
+ * @cssprop --lr-icon-button-radius - Corner radius of the play button.
+ * @status experimental
+ * @since unreleased
+ */
+export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
+  // GENERATED DEFAULT-STRING SLICE: START
+  /** @internal */
+  protected static override readonly defaultStrings: Readonly<LyraLocaleStrings> = {
+    ...super.defaultStrings,
+    audioWaveformEmpty: LYRA_DEFAULT_audioWaveformEmpty,
+    audioWaveformLabel: LYRA_DEFAULT_audioWaveformLabel,
+    audioWaveformSelection: LYRA_DEFAULT_audioWaveformSelection,
+    audioWaveformTrimEnd: LYRA_DEFAULT_audioWaveformTrimEnd,
+    audioWaveformTrimStart: LYRA_DEFAULT_audioWaveformTrimStart,
+    audioWaveformUnavailable: LYRA_DEFAULT_audioWaveformUnavailable,
+    avPlayerFailedToLoad: LYRA_DEFAULT_avPlayerFailedToLoad,
+    avPlayerPosition: LYRA_DEFAULT_avPlayerPosition,
+    avPlayerTimeline: LYRA_DEFAULT_avPlayerTimeline,
+    loading: LYRA_DEFAULT_loading,
+    pause: LYRA_DEFAULT_pause,
+    play: LYRA_DEFAULT_play,
+  };
+  // GENERATED DEFAULT-STRING SLICE: END
+
+  static override styles = [LyraElement.styles, styles];
+
+  /** The decoded peaks array crosses the event boundary as an immutable snapshot. */
+  protected static override collectionSupport = eventCollectionSupport;
+  protected static override readonly immutableEventDetails = Object.freeze(['lr-peaks-load']);
+
+  /** Audio URL, validated before it reaches the `<audio>` element. Ignored while `data` is set. */
+  @property({ useDefault: true }) src = '';
+  /** Local audio bytes (a recording `Blob`, a `File` or an `ArrayBuffer`); takes precedence over `src`. */
+  @property({ attribute: false }) data: Blob | ArrayBuffer | null = null;
+  /** Derive peaks by decoding the clip in the browser when `peaks` is empty. Off by default: it reads
+   *  the bytes a second time and briefly holds the decoded audio. */
+  @property({ type: Boolean }) decode = false;
+  /** Byte ceiling for the decode read, from one byte to 250 MiB (default 25 MiB). Playback is not
+   *  limited by it. */
+  // numeric-guard-exempt: resolveMaxResourceBytes() clamps it to 1 byte–250 MiB before any read.
+  @property({ converter: blankNumberConverter(DEFAULT_MAX_RESOURCE_BYTES), attribute: 'max-bytes' })
+  maxBytes: number = DEFAULT_MAX_RESOURCE_BYTES;
+  /** How much of the clip the browser fetches before playback: `none`, `metadata` (default) or `auto`. */
+  @property({ converter: PRELOAD }) preload: LyraAudioWaveformPreload = 'metadata';
+  /** Accessible name of the player group when the host has no `aria-label`. Omitted or blank uses
+   *  the localized default; an empty string clears the name. */
+  @property() label?: string;
+  /** Show the trim selection handles. */
+  @property({ type: Boolean, reflect: true }) trim = false;
+  /** Selection start in seconds, clamped to the clip. */
+  @property({ converter: blankNumberConverter(0), attribute: 'trim-start' }) trimStart = 0;
+  /** Selection end in seconds; `null` means the end of the clip. */
+  @property({ converter: blankNumberConverter(null), attribute: 'trim-end' }) trimEnd: number | null = null;
+  /** Increment of handle moves, in seconds (default 0.1). The handles stay at least one step apart. */
+  @property({ converter: blankNumberConverter(0.1), attribute: 'trim-step' }) trimStep = 0.1;
+  /** Repeat the clip, or the selection while trimming. */
+  @property({ type: Boolean }) loop = false;
+  /** Mute the audio. */
+  @property({ type: Boolean }) muted = false;
+  /** Disable playback controls, seeking and trimming. Playback already running continues. */
+  @property({ type: Boolean, reflect: true }) disabled = false;
+
+  private peaksInput: unknown = EMPTY_PEAKS;
+  private _peaks: readonly number[] = EMPTY_PEAKS;
+  @state() private peaksInvalid = false;
+  /** Normalized `0..1` amplitudes spanning the whole clip, at most 65,536. Non-finite entries read
+   *  as silence in place; a longer array is rejected and shown as unavailable. Assign a new array to
+   *  change the waveform. Takes precedence over `decode`. */
+  @property({ attribute: false })
+  get peaks(): readonly number[] {
+    return this._peaks;
+  }
+  set peaks(value: readonly number[]) {
+    if (value === this.peaksInput) return;
+    this.peaksInput = value;
+    const previous = this._peaks;
+    const admitted = admitWaveformPeaks(value);
+    this._peaks = admitted.peaks;
+    this.peaksInvalid = admitted.invalid;
+    if (this.decodeState === 'loading' && (admitted.invalid || admitted.peaks.length > 0)) this.resetDecode();
+    this.requestUpdate('peaks', previous);
+  }
+
+  @state() private metadataLoaded = false;
+  @state() private mediaDuration = 0;
+  @state() private currentTimeState = 0;
+  @state() private playing = false;
+  @state() private mediaError = false;
+  @state() private decodeState: DecodeState = 'idle';
+  @state() private decodedPeaks: readonly number[] = EMPTY_PEAKS;
+  @state() private decodedDuration = 0;
+  @state() private mediaUrl: string | null = null;
+  @state() private sourceUnsafe = false;
+
+  @query('[part="track"]') private trackEl?: HTMLElement;
+  @query('[part="waveform"]') private waveformCanvas?: HTMLCanvasElement;
+  @query('[part="waveform-played"]') private playedCanvas?: HTMLCanvasElement;
+
+  private localBlob: Blob | null = null;
+  private localBlobFailed = false;
+  private readonly objectUrl = new DocumentObjectUrl();
+  private pendingSourceError?: unknown;
+  private pendingDecodeError?: unknown;
+  private decodePending = false;
+  private decodeTicket = 0;
+  private lastTimeChangeAt = 0;
+  private lastEmittedTime: number | null = null;
+  private reducedMotion = false;
+  private stopMotionWatch?: () => void;
+  private stopDprWatch?: () => void;
+  private paintDirty = true;
+  private paintedPeaks?: readonly number[];
+  private paintedSize = '';
+  private hostDisconnecting = false;
+  private trimKeyboardChanged = false;
+  private dragOrigin?: { start: number; end: number | null };
+  /** Pixels between the grab point and the handle's own time, so a grab never moves the handle. */
+  private dragOffset = 0;
+
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['assertive', 'polite'] });
+  private readonly frame = new OwnedFrame(this);
+  private readonly detached = new DeferredTeardown(() => this.releaseConnection());
+  private readonly mediaController = new NativeMediaController(this, {
+    onEvent: (event) => this.onMediaEvent(event),
+  });
+  private readonly drags = new RangeDragController<DragTarget>(
+    this,
+    (event) => this.onDragMove(event),
+    (event) => this.onDragEnd(event),
+  );
+  private readonly resizeObserver = new OwnedResizeObserver(this, () => this.paint());
+  private readonly visibility = new VisibilityGate(this, {
+    onVisible: (visible) => {
+      if (!visible) return;
+      if (this.paintDirty) this.paint();
+      // A decode waits for the element to be on screen.
+      this.requestUpdate();
+    },
+  });
+  private readonly peakSource: ViewerSourceController;
+
+  constructor() {
+    super();
+    const host = this;
+    this.peakSource = new ViewerSourceController(this, {
+      get maxBytes(): number {
+        // Compressed bytes bound decoded memory only together with a known duration.
+        const ceiling = resolveMaxResourceBytes(host.maxBytes);
+        return host.mediaDuration > 0 ? ceiling : Math.min(ceiling, UNKNOWN_DURATION_DECODE_BYTES);
+      },
+      retainAcrossMove: () => true,
+      load: async (response, token) => {
+        const bytes = await this.peakSource.readArrayBuffer(response);
+        if (this.peakSource.isStale(token)) return;
+        const decoded = await decodeAudioPeaks(token.view, bytes, () => !this.peakSource.isStale(token));
+        if (this.peakSource.isStale(token)) return;
+        this.decodedPeaks = decoded.peaks;
+        this.decodedDuration = decoded.duration;
+        this.decodeState = 'ready';
+        this.emit('lr-peaks-load', { peaks: decoded.peaks, duration: decoded.duration });
+      },
+      onError: (error) => this.failDecode(error),
+    });
+    new ThemeWatcher(this, () => this.paint(true));
+  }
+
+  /** Effective duration in seconds: the media's own when finite, else a decoded one, else 0. */
+  get duration(): number {
+    return this.mediaDuration > 0 ? this.mediaDuration : this.decodedDuration;
+  }
+
+  /** Whether playback is paused (true before the clip loads). */
+  get paused(): boolean {
+    return this.mediaController.element?.paused ?? true;
+  }
+
+  /** Playback position in seconds. Setting it seeks silently; `seek()` also reports the move. */
+  get currentTime(): number {
+    return this.readTime();
+  }
+  set currentTime(value: number) {
+    this.writeTime(value);
+    this.currentTimeState = this.readTime();
+  }
+
+  /** The effective selection, clamped to the clip, whether or not `trim` is shown. */
+  get trimRange(): LyraAudioWaveformRange {
+    const duration = this.duration;
+    const max = duration > 0 ? duration : Number.MAX_VALUE;
+    const start = finiteRange(this.trimStart, 0, 0, max);
+    const fallbackEnd = duration > 0 ? duration : start;
+    const end = this.trimEnd == null ? fallbackEnd : finiteRange(this.trimEnd, fallbackEnd, 0, max);
+    return Object.freeze({ start: Math.min(start, end), end: Math.max(start, end) });
+  }
+
+  /** Starts playback, from the selection start when trimming and the playhead is outside the
+   *  selection. Resolves with the native promise; immediately when there is nothing to play. */
+  play(): Promise<void> {
+    if (!this.mediaController.element || !this.canPlay) return Promise.resolve();
+    if (this.selectionEnforced) {
+      const { start, end } = this.trimRange;
+      const time = this.readTime();
+      if (time < start || time >= end) this.currentTime = start;
+    }
+    return this.mediaController.play();
+  }
+
+  /** Pauses playback. */
+  pause(): void {
+    this.mediaController.pause();
+  }
+
+  /** Plays when paused, pauses when playing. A refused play is reported with `lr-render-error`. */
+  toggle(): void {
+    if (!this.paused) {
+      this.pause();
+      return;
+    }
+    const generation = this.mediaController.generation;
+    this.play().catch((error: unknown) => {
+      // Pausing or replacing the clip while a play is pending aborts that play; nothing failed.
+      if (isAbortError(error) || !this.isConnected || !this.mediaController.isCurrentGeneration(generation)) return;
+      // A browser autoplay refusal is not a broken clip: report it without the failure state.
+      this.emit('lr-render-error', { error, source: 'media' });
+    });
+  }
+
+  /** Seeks to `seconds` (clamped to the clip) and reports it with `lr-time-change`. */
+  seek(seconds: number): void {
+    this.currentTime = seconds;
+    this.emitTimeChange(true);
+  }
+
+  /** Retries a failed clip or waveform: reloads the media and repeats a decode. */
+  reload(): void {
+    this.resetDecode();
+    this.mediaError = false;
+    this.metadataLoaded = false;
+    this.mediaDuration = 0;
+    if (this.sourceUnsafe && this.localBlob) this.refreshMediaSource();
+    this.mediaController.load();
+    this.requestUpdate();
+  }
+
+  /** Focuses the play button (the seek slider when the button is unavailable). */
+  override focus(options?: FocusOptions): void {
+    if (this.deferFocusUntilRendered(options)) return;
+    const button = this.shadowRoot?.querySelector<HTMLButtonElement>('[part="play-button"]');
+    if (button && !button.disabled) button.focus(options);
+    else this.shadowRoot?.querySelector<HTMLElement>('[part="seek"]')?.focus(options);
+  }
+
+  /** Removes focus from whichever internal control holds it. */
+  override blur(): void {
+    const active = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
+    active?.blur();
+  }
+
+  /** Activates the play button, so a host `click()` toggles playback. */
+  override click(): void {
+    this.shadowRoot?.querySelector<HTMLButtonElement>('[part="play-button"]')?.click();
+  }
+
+  private get hasSource(): boolean {
+    return this.data != null || (typeof this.src === 'string' && this.src.trim() !== '');
+  }
+
+  private get mediaFailed(): boolean {
+    return this.sourceUnsafe || this.mediaError;
+  }
+
+  private get canPlay(): boolean {
+    return !this.disabled && this.hasSource && !this.mediaFailed && this.mediaUrl !== null;
+  }
+
+  private get canSeek(): boolean {
+    return !this.disabled && !this.mediaFailed && this.duration > 0;
+  }
+
+  private get trimShown(): boolean {
+    return this.trim && this.duration > 0 && !this.mediaFailed;
+  }
+
+  private get selectionEnforced(): boolean {
+    if (!this.trim || !(this.duration > 0)) return false;
+    const { start, end } = this.trimRange;
+    return end > start;
+  }
+
+  private get trimStepSeconds(): number {
+    const step = finiteNumber(this.trimStep, 0.1);
+    return step > 0 ? Math.max(0.001, step) : 0.1;
+  }
+
+  private get waveformPeaks(): readonly number[] {
+    if (this.peaksInvalid) return EMPTY_PEAKS;
+    return this._peaks.length ? this._peaks : this.decodedPeaks;
+  }
+
+  private get waveformStatus(): WaveformStatus {
+    if (this.peaksInvalid) return 'error';
+    if (this._peaks.length) return 'none';
+    if (this.decodeState === 'loading') return 'loading';
+    return this.decodeState === 'error' ? 'error' : 'none';
+  }
+
+  private clampTime(seconds: number): number {
+    const duration = this.duration;
+    return finiteRange(seconds, 0, 0, duration > 0 ? duration : Number.MAX_VALUE);
+  }
+
+  /** WebKit never completes a seek to exactly the media duration, and then reverts the next seek
+   *  back to the end. Native writes therefore stop just short of the end; {@link readTime} snaps
+   *  that position back so the end still reads as the end. */
+  private writeTime(seconds: number): void {
+    let time = this.clampTime(seconds);
+    const end = this.mediaDuration;
+    if (end > 0 && time > end - END_SEEK_GUARD) time = Math.max(0, end - END_SEEK_GUARD);
+    this.mediaController.currentTime = time;
+  }
+
+  private readTime(): number {
+    const time = this.mediaController.currentTime;
+    const end = this.mediaDuration;
+    return end > 0 && end - time <= END_SEEK_GUARD + TIME_EPSILON ? end : time;
+  }
+
+  // ---- lifecycle -------------------------------------------------------------------------------
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.reducedMotion = prefersReducedMotion(this);
+    this.stopMotionWatch = observeReducedMotion(this, (reduced) => {
+      this.reducedMotion = reduced;
+      if (reduced) this.frame.cancel();
+      else this.scheduleFrame();
+    });
+    this.stopDprWatch = watchDevicePixelRatio(this.ownerDocument.defaultView, () => this.paint(true));
+    if (this.hasUpdated) this.resizeObserver.resume();
+    this.paintDirty = true;
+    // A same-task move keeps the clip loaded and playing; only the frame loop restarts.
+    if (this.detached.cancel()) {
+      this.scheduleFrame();
+      return;
+    }
+    this.mediaController.reconnect();
+    this.refreshMediaSource();
+    this.requestUpdate();
+  }
+
+  override disconnectedCallback(): void {
+    this.hostDisconnecting = true;
+    try {
+      super.disconnectedCallback();
+    } finally {
+      this.hostDisconnecting = false;
+    }
+    this.stopMotionWatch?.();
+    this.stopMotionWatch = undefined;
+    this.stopDprWatch?.();
+    this.stopDprWatch = undefined;
+    this.resizeObserver.disconnect();
+    this.frame.cancel();
+    this.abortGestures();
+    this.detached.schedule();
+  }
+
+  override adoptedCallback(): void {
+    this.detached.flush();
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
+
+  private releaseConnection(): void {
+    this.mediaController.disconnect();
+    this.peakSource.cancel();
+    if (this.decodeState === 'loading') this.decodeState = 'idle';
+    this.objectUrl.clear();
+    this.playing = false;
+  }
+
+  protected override firstUpdated(changed: PropertyValues): void {
+    super.firstUpdated(changed);
+    if (this.trackEl) this.resizeObserver.observe(this.trackEl);
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (changed.has('preload')) this.preload = PRELOAD.normalize(this.preload);
+    if (changed.has('data')) this.snapshotLocalData();
+    if (changed.has('data') || (changed.has('src') && this.data == null)) {
+      // A late pointer release from the previous clip cannot restore its trim range on this one.
+      this.abortGestures('source-change');
+      this.refreshMediaSource();
+      if (this.hasUpdated) {
+        this.resetDecode();
+        if (!changed.has('trimStart') && !changed.has('trimEnd')) {
+          this.trimStart = 0;
+          this.trimEnd = null;
+        }
+        if (this.sourceUnsafe && this.isConnected) {
+          this.pendingSourceError = new TypeError('The media source is unavailable.');
+        }
+      }
+    }
+    if ((changed.has('decode') || changed.has('maxBytes')) && this.hasUpdated && this.decodeState !== 'ready') {
+      this.resetDecode();
+    }
+    if (changed.has('decode') && !this.decode && this.decodeState !== 'idle') this.resetDecode();
+    if (changed.has('disabled') && this.disabled) this.abortGestures();
+    else if (changed.has('trim') && !this.trim) this.abortGestures('trim-off');
+    this.planDecode();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    if (changed.has('muted')) this.mediaController.muted = this.muted;
+    if (this.pendingSourceError !== undefined) {
+      const error = this.pendingSourceError;
+      this.pendingSourceError = undefined;
+      this.emit('lr-render-error', { error, source: 'media' });
+    }
+    this.announcements.transition(
+      'media',
+      this.mediaFailed ? 'error' : 'ok',
+      this.mediaFailed ? this.localize('avPlayerFailedToLoad') : '',
+      'assertive',
+      true,
+    );
+    const status = this.waveformStatus;
+    this.announcements.transition(
+      'waveform',
+      status,
+      status === 'error' ? this.localize('audioWaveformUnavailable') : '',
+      'polite',
+      true,
+    );
+    if (this.paintedPeaks !== this.waveformPeaks || this.paintDirty) this.paint();
+    if (this.pendingDecodeError !== undefined) {
+      const error = this.pendingDecodeError;
+      this.pendingDecodeError = undefined;
+      this.emit('lr-render-error', { error, source: 'waveform' });
+    }
+    if (this.decodePending) {
+      this.decodePending = false;
+      // The read can fail synchronously (a byte ceiling), and its failure writes state: start it
+      // after this update rather than inside it. A reset before then retires the ticket.
+      const ticket = this.decodeTicket;
+      queueMicrotask(() => {
+        if (ticket !== this.decodeTicket || this.decodeState !== 'loading' || !this.isConnected) return;
+        void this.peakSource.begin(this.data == null ? this.src.trim() : undefined, this.localBlob);
+      });
+    }
+  }
+
+  // ---- sources -------------------------------------------------------------------------------
+
+  private snapshotLocalData(): void {
+    this.localBlob = null;
+    this.localBlobFailed = false;
+    if (this.data == null) return;
+    try {
+      this.localBlob = getLocalSourceBlob(this.data, MAX_PLAYBACK_BYTES);
+    } catch {
+      this.localBlobFailed = true;
+    }
+  }
+
+  private refreshMediaSource(): void {
+    let url: string | null = null;
+    let unsafe = false;
+    if (this.data != null) {
+      unsafe = this.localBlobFailed;
+      if (this.localBlob && this.isConnected) {
+        try {
+          url = this.objectUrl.get(this.ownerDocument.defaultView, this.localBlob) || null;
+        } catch {
+          url = null;
+        }
+        unsafe = url === null;
+      }
+    } else {
+      const authored = typeof this.src === 'string' ? this.src.trim() : '';
+      if (authored) {
+        url = safeNativeMediaSource(authored);
+        unsafe = url === null;
+      }
+      this.objectUrl.clear();
+    }
+    this.sourceUnsafe = unsafe;
+    if (url !== this.mediaUrl) {
+      this.mediaUrl = url;
+      this.resetMediaState();
+    }
+  }
+
+  private resetMediaState(): void {
+    this.metadataLoaded = false;
+    this.mediaDuration = 0;
+    this.currentTimeState = 0;
+    this.playing = false;
+    this.mediaError = false;
+    this.lastEmittedTime = null;
+    this.lastTimeChangeAt = 0;
+    this.frame.cancel();
+  }
+
+  private resetDecode(): void {
+    this.decodeTicket += 1;
+    this.decodePending = false;
+    this.pendingDecodeError = undefined;
+    this.peakSource.cancel();
+    this.decodeState = 'idle';
+    this.decodedPeaks = EMPTY_PEAKS;
+    this.decodedDuration = 0;
+  }
+
+  /** Decides in `willUpdate()` whether a decode starts, so its loading state renders in the same
+   *  update; `updated()` then begins the read. */
+  private planDecode(): void {
+    if (
+      !this.decode || this._peaks.length > 0 || this.peaksInvalid || this.decodeState !== 'idle' ||
+      !this.hasSource || this.mediaFailed || !this.metadataLoaded || !this.isConnected || !this.visibility.visible
+    ) return;
+    if (this.mediaDuration > MAX_DECODE_SECONDS) {
+      this.decodeState = 'error';
+      this.pendingDecodeError = new LyraResourceLimitError('The audio is too long to decode.');
+      return;
+    }
+    this.decodeState = 'loading';
+    this.decodePending = true;
+  }
+
+  private failDecode(error: unknown): void {
+    this.decodeState = 'error';
+    this.decodedPeaks = EMPTY_PEAKS;
+    this.emit('lr-render-error', { error, source: 'waveform' });
+  }
+
+  // ---- media -----------------------------------------------------------------------------------
+
+  private mediaRef = (element?: Element): void => {
+    // A host disconnect also unsets the ref; the deferred teardown owns that release so a same-task
+    // move keeps the element attached and playing.
+    if (!element && this.hostDisconnecting) return;
+    this.mediaController.attach(element?.localName === 'audio' ? (element as HTMLAudioElement) : undefined);
+  };
+
+  private onMediaEvent(event: Event): void {
+    switch (event.type) {
+      case 'loadedmetadata':
+        this.metadataLoaded = true;
+        this.mediaDuration = this.mediaController.duration;
+        this.currentTimeState = this.readTime();
+        this.emit('lr-load', { duration: this.duration });
+        break;
+      case 'durationchange':
+        this.mediaDuration = this.mediaController.duration;
+        break;
+      case 'play':
+        this.playing = true;
+        this.emit('lr-play', null);
+        this.scheduleFrame();
+        break;
+      case 'pause':
+        this.playing = false;
+        this.frame.cancel();
+        this.currentTimeState = this.readTime();
+        this.emit('lr-pause', null);
+        break;
+      case 'ended':
+        this.playing = false;
+        this.frame.cancel();
+        if (this.loop && this.selectionEnforced) {
+          this.currentTime = this.trimRange.start;
+          void this.mediaController.play().catch(() => undefined);
+        }
+        this.emitTimeChange(true);
+        break;
+      case 'timeupdate':
+        this.currentTimeState = this.readTime();
+        this.enforceSelection();
+        this.emitTimeChange(false);
+        break;
+      case 'seeked':
+        this.currentTimeState = this.readTime();
+        break;
+      case 'error':
+        if (this.mediaError) break;
+        this.mediaError = true;
+        this.playing = false;
+        this.frame.cancel();
+        this.emit('lr-render-error', {
+          error: this.mediaController.element?.error ?? new Error('The media failed to load.'),
+          source: 'media',
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Stops (or loops) playback at the selection end. Runs per frame and on every time update, so a
+   *  background tab whose frames are throttled still stops at the end. */
+  private enforceSelection(): void {
+    if (!this.selectionEnforced || this.paused) return;
+    const { start, end } = this.trimRange;
+    if (this.readTime() < end) return;
+    if (this.loop) {
+      this.writeTime(start);
+    } else {
+      this.mediaController.pause();
+      this.writeTime(end);
+    }
+    this.currentTimeState = this.readTime();
+    this.emitTimeChange(true);
+  }
+
+  private scheduleFrame(): void {
+    if (this.reducedMotion || !this.playing || this.frame.pending) return;
+    this.frame.schedule(() => {
+      if (!this.playing) return;
+      this.currentTimeState = this.readTime();
+      this.enforceSelection();
+      this.emitTimeChange(false);
+      this.scheduleFrame();
+    });
+  }
+
+  private emitTimeChange(force: boolean): void {
+    const now = Date.now();
+    const time = this.readTime();
+    this.currentTimeState = time;
+    if (!force && (now - this.lastTimeChangeAt < TIME_CHANGE_THROTTLE_MS || time === this.lastEmittedTime)) return;
+    this.lastTimeChangeAt = now;
+    this.lastEmittedTime = time;
+    this.emit('lr-time-change', { currentTime: time });
+  }
+
+  // ---- trim ------------------------------------------------------------------------------------
+
+  /** Writes one handle, snapped to the step and kept a step away from the other. */
+  private setTrim(handle: TrimHandle, seconds: number): boolean {
+    const duration = this.duration;
+    if (!(duration > 0)) return false;
+    const step = this.trimStepSeconds;
+    const gap = Math.min(step, duration);
+    const { start, end } = this.trimRange;
+    let next = clampSteppedValue(seconds, 0, duration, step);
+    next = handle === 'start' ? Math.min(next, Math.max(0, end - gap)) : Math.max(next, Math.min(duration, start + gap));
+    next = Math.round(next * 1e6) / 1e6;
+    if (handle === 'start') {
+      if (next === start) return false;
+      this.trimStart = next;
+    } else {
+      if (next === end) return false;
+      this.trimEnd = next;
+    }
+    return true;
+  }
+
+  private emitTrim(type: 'lr-trim-input' | 'lr-trim-change'): void {
+    this.emit(type, this.trimRange);
+  }
+
+  private onTrimKeyDown(handle: TrimHandle, event: KeyboardEvent): void {
+    if (this.disabled || shouldIgnoreNavigationKey(event) || !(this.duration > 0)) return;
+    // The time axis is physical: rangeKeyAction() without the RTL swap keeps ArrowRight later.
+    const action = rangeKeyAction(event.key, false);
+    if (action === undefined) return;
+    event.preventDefault();
+    const duration = this.duration;
+    const gap = Math.min(this.trimStepSeconds, duration);
+    const { start, end } = this.trimRange;
+    let target: number;
+    if (action === 'min') target = handle === 'start' ? 0 : start + gap;
+    else if (action === 'max') target = handle === 'start' ? end - gap : duration;
+    else target = (handle === 'start' ? start : end) + action * this.trimStepSeconds;
+    if (this.setTrim(handle, target)) {
+      this.trimKeyboardChanged = true;
+      this.emitTrim('lr-trim-input');
+    }
+  }
+
+  private onTrimKeyUp = (event: KeyboardEvent): void => {
+    if (rangeKeyAction(event.key, false) !== undefined) this.finishTrimKeyboard();
+  };
+
+  private onTrimBlur = (): void => {
+    this.finishTrimKeyboard();
+  };
+
+  private finishTrimKeyboard(): void {
+    if (!this.trimKeyboardChanged) return;
+    this.trimKeyboardChanged = false;
+    this.emitTrim('lr-trim-change');
+  }
+
+  // ---- pointer ---------------------------------------------------------------------------------
+
+  private beginDrag(target: DragTarget, event: PointerEvent): boolean {
+    const track = this.trackEl;
+    if (event.button !== 0 || !track || (target === 'seek' ? !this.canSeek : this.disabled || !(this.duration > 0))) return false;
+    const started = this.drags.begin(event, {
+      handle: target,
+      changed: false,
+      captureTarget: event.currentTarget as HTMLElement,
+      rect: track.getBoundingClientRect(),
+      rtl: false,
+    });
+    return started !== undefined;
+  }
+
+  private onSeekPointerDown = (event: PointerEvent): void => {
+    if (!this.beginDrag('seek', event)) return;
+    const drag = this.drags.active.get(event.pointerId);
+    if (drag?.rect) this.seek(rangePointerRatio(event.clientX, 0, drag.rect, false) * this.duration);
+    (event.currentTarget as HTMLElement).focus();
+  };
+
+  private onTrimPointerDown(handle: TrimHandle, event: PointerEvent): void {
+    // One handle at a time: a second pointer would overwrite the range a cancel restores.
+    if (this.dragOrigin || !this.beginDrag(handle, event)) return;
+    this.dragOrigin = { start: this.trimStart, end: this.trimEnd };
+    const rect = this.drags.active.get(event.pointerId)?.rect;
+    this.dragOffset = rect ? event.clientX - (rect.left + (this.trimRange[handle] / this.duration) * rect.width) : 0;
+  }
+
+  private onDragMove(event: PointerEvent): void {
+    const drag = this.drags.active.get(event.pointerId);
+    if (!drag?.rect) return;
+    if (this.disabled) {
+      this.abortGestures();
+      return;
+    }
+    const x = event.clientX - (drag.handle === 'seek' ? 0 : this.dragOffset);
+    const seconds = rangePointerRatio(x, 0, drag.rect, false) * this.duration;
+    if (drag.handle === 'seek') {
+      this.currentTime = seconds;
+      this.emitTimeChange(false);
+      return;
+    }
+    if (this.setTrim(drag.handle, seconds)) {
+      drag.changed = true;
+      this.emitTrim('lr-trim-input');
+    }
+  }
+
+  private onDragEnd(event: PointerEvent): void {
+    const drag = this.drags.end(event.pointerId);
+    if (!drag) return;
+    if (drag.handle === 'seek') {
+      this.emitTimeChange(true);
+      return;
+    }
+    const origin = this.dragOrigin;
+    this.dragOrigin = undefined;
+    if (event.type === 'pointerup') {
+      if (drag.changed) this.emitTrim('lr-trim-change');
+      return;
+    }
+    // An interrupted drag puts the range back where it began.
+    if (drag.changed && origin) {
+      this.trimStart = origin.start;
+      this.trimEnd = origin.end;
+      this.emitTrim('lr-trim-input');
+    }
+  }
+
+  /** Retires input, restoring a trim preview only while its original clip still owns the range. */
+  private abortGestures(reason: 'cancel' | 'source-change' | 'trim-off' = 'cancel'): void {
+    this.trimKeyboardChanged = false;
+    if (reason !== 'source-change' && this.dragOrigin) {
+      this.trimStart = this.dragOrigin.start;
+      this.trimEnd = this.dragOrigin.end;
+    }
+    this.dragOrigin = undefined;
+    if (reason === 'trim-off') {
+      // Removing the handles leaves the independent seek slider available.
+      for (const [pointerId, drag] of this.drags.active) {
+        if (drag.handle !== 'seek') this.drags.end(pointerId);
+      }
+    } else this.drags.abort();
+  }
+
+  private onSeekKeyDown = (event: KeyboardEvent): void => {
+    if (this.disabled || shouldIgnoreNavigationKey(event)) return;
+    if (event.key === ' ') {
+      event.preventDefault();
+      if (!isRepeatedActivationKey(event) && this.canPlay) this.toggle();
+      return;
+    }
+    if (!this.canSeek) return;
+    const duration = this.duration;
+    const step = Math.min(5, Math.max(0.1, duration / 20));
+    const page = Math.max(step, duration / 10);
+    const now = this.currentTime;
+    let target: number;
+    switch (event.key) {
+      // policy-allow(rtl-arrow-keys): the time axis is pinned left-to-right like native media
+      // controls (direction: ltr on [part='track']), so arrows follow the physical strip.
+      case 'ArrowRight':
+      case 'ArrowUp':
+        target = now + step;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+        target = now - step;
+        break;
+      case 'PageUp':
+        target = now + page;
+        break;
+      case 'PageDown':
+        target = now - page;
+        break;
+      case 'Home':
+        target = 0;
+        break;
+      case 'End':
+        target = duration;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.seek(target);
+  };
+
+  // ---- painting --------------------------------------------------------------------------------
+
+  /** Paints both waveform canvases. Only data, size, theme and pixel-ratio changes repaint; the
+   *  played portion is a clip of the second canvas, so playback never repaints. */
+  private paint(force = false): void {
+    const peaks = this.waveformPeaks;
+    const base = this.waveformCanvas;
+    const played = this.playedCanvas;
+    if (!peaks.length || !base || !played) {
+      this.paintedPeaks = peaks;
+      this.paintDirty = false;
+      return;
+    }
+    const view = this.ownerDocument.defaultView;
+    if (!this.isConnected || !view || !this.visibility.visible) {
+      this.paintDirty = true;
+      return;
+    }
+    const width = positive(base.clientWidth);
+    const height = positive(base.clientHeight);
+    const dpr = positive(view.devicePixelRatio);
+    const size = `${width}x${height}@${dpr}`;
+    if (!force && !this.paintDirty && this.paintedPeaks === peaks && this.paintedSize === size) return;
+    this.paintDirty = false;
+    this.paintedPeaks = peaks;
+    this.paintedSize = size;
+    const allocation = resolveBoundedCanvasAllocation({
+      cssWidth: width,
+      cssHeight: height,
+      desiredScale: dpr,
+      maxDimension: MAX_CANVAS_DIMENSION,
+      maxPixels: MAX_CANVAS_PIXELS,
+    });
+    const fallback = view.getComputedStyle(this).color || DEFAULT_CANVAS_COLOR;
+    const colors = [
+      resolveCanvasColor(this, 'var(--lr-audio-waveform-wave-color, var(--lr-color-text-quiet))', fallback),
+      resolveCanvasColor(this, 'var(--lr-audio-waveform-played-color, var(--lr-color-brand))', fallback),
+    ];
+    const bars = reduceWaveformPeaks(peaks, allocation.pixelWidth);
+    [base, played].forEach((canvas, index) => {
+      canvas.width = allocation.pixelWidth;
+      canvas.height = allocation.pixelHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = colors[index]!;
+      paintWaveformBars(ctx, bars, width, height, allocation.scaleX);
+    });
+  }
+
+  // ---- rendering -------------------------------------------------------------------------------
+
+  /** The visible position text. A clip whose keyboard step is under a second shows tenths, so every
+   *  step changes both the text and what a screen reader says. */
+  private positionText(current: number): string {
+    const duration = this.duration;
+    const digits = duration > 0 && duration < 20 ? 1 : 0;
+    const format = (seconds: number): string => formatMediaTimePrecise(seconds, this.effectiveLocale, digits);
+    return this.localize('avPlayerPosition', undefined, { current: format(current), duration: format(duration) });
+  }
+
+  private formatTrimTime(seconds: number): string {
+    return formatMediaTimePrecise(seconds, this.effectiveLocale, mediaTimeFractionDigits(this.trimStepSeconds));
+  }
+
+  private renderHandle(handle: TrimHandle, range: LyraAudioWaveformRange): TemplateResult {
+    const duration = this.duration;
+    const gap = Math.min(this.trimStepSeconds, duration);
+    const value = handle === 'start' ? range.start : range.end;
+    const min = handle === 'start' ? 0 : Math.min(duration, range.start + gap);
+    const max = handle === 'start' ? Math.max(0, range.end - gap) : duration;
+    const interactive = !this.disabled;
+    const label = this.localize(handle === 'start' ? 'audioWaveformTrimStart' : 'audioWaveformTrimEnd');
+    const ratio = value / duration;
+    const onPointerDown = (event: PointerEvent): void => this.onTrimPointerDown(handle, event);
+    const onKeyDown = (event: KeyboardEvent): void => this.onTrimKeyDown(handle, event);
+    // Literal part names, one template per handle, so the static part inventory can see both.
+    return handle === 'start'
+      ? html`<div
+          part="trim-start"
+          ?data-front=${ratio > 0.5}
+          role="slider"
+          tabindex=${interactive ? '0' : '-1'}
+          aria-label=${label}
+          aria-disabled=${interactive ? 'false' : 'true'}
+          aria-valuemin=${timeAttribute(min)}
+          aria-valuemax=${timeAttribute(max)}
+          aria-valuenow=${timeAttribute(value)}
+          aria-valuetext=${this.formatTrimTime(value)}
+          style=${styleMap({ '--_lr-audio-waveform-handle-ratio': String(ratio) })}
+          @pointerdown=${onPointerDown}
+          @keydown=${onKeyDown}
+          @keyup=${this.onTrimKeyUp}
+          @blur=${this.onTrimBlur}
+        ></div>`
+      : html`<div
+          part="trim-end"
+          role="slider"
+          tabindex=${interactive ? '0' : '-1'}
+          aria-label=${label}
+          aria-disabled=${interactive ? 'false' : 'true'}
+          aria-valuemin=${timeAttribute(min)}
+          aria-valuemax=${timeAttribute(max)}
+          aria-valuenow=${timeAttribute(value)}
+          aria-valuetext=${this.formatTrimTime(value)}
+          style=${styleMap({ '--_lr-audio-waveform-handle-ratio': String(ratio) })}
+          @pointerdown=${onPointerDown}
+          @keydown=${onKeyDown}
+          @keyup=${this.onTrimKeyUp}
+          @blur=${this.onTrimBlur}
+        ></div>`;
+  }
+
+  private renderTrack(): TemplateResult {
+    const duration = this.duration;
+    const peaks = this.waveformPeaks;
+    const progress = duration > 0 ? finiteRange((this.currentTimeState / duration) * 100, 0, 0, 100) : 0;
+    const range = this.trimRange;
+    const trimShown = this.trimShown;
+    const interactive = this.canSeek;
+    const nowValue = this.playing ? Math.floor(this.currentTimeState) : this.currentTimeState;
+    return html`<div part="track" style=${styleMap({ '--_lr-audio-waveform-progress': `${progress}%` })}>
+      ${peaks.length
+        ? html`<canvas part="waveform" aria-hidden="true"></canvas><canvas part="waveform-played" aria-hidden="true"></canvas>`
+        : html`<div part="rail" aria-hidden="true"><div part="rail-played"></div></div>`}
+      ${trimShown
+        ? html`<div
+            part="selection"
+            aria-hidden="true"
+            style=${styleMap({
+              '--_lr-audio-waveform-selection-start': `${(range.start / duration) * 100}%`,
+              '--_lr-audio-waveform-selection-size': `${((range.end - range.start) / duration) * 100}%`,
+            })}
+          ></div>`
+        : nothing}
+      ${duration > 0 ? html`<div part="playhead" aria-hidden="true"></div>` : nothing}
+      <div
+        part="seek"
+        role="slider"
+        tabindex=${interactive ? '0' : '-1'}
+        aria-label=${this.localize('avPlayerTimeline')}
+        aria-disabled=${interactive ? 'false' : 'true'}
+        aria-valuemin="0"
+        aria-valuemax=${timeAttribute(duration)}
+        aria-valuenow=${timeAttribute(nowValue)}
+        aria-valuetext=${this.positionText(nowValue)}
+        @pointerdown=${this.onSeekPointerDown}
+        @keydown=${this.onSeekKeyDown}
+      ></div>
+      ${trimShown ? html`${this.renderHandle('start', range)}${this.renderHandle('end', range)}` : nothing}
+    </div>`;
+  }
+
+  override render(): TemplateResult {
+    const explicit = hostAriaLabel(this);
+    const groupName = explicit ?? (this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('audioWaveformLabel'));
+    const range = this.trimRange;
+    const status = this.waveformStatus;
+    const preload = PRELOAD.normalize(this.preload);
+    return html`<div part="base" role="group" aria-label=${groupName}>
+      ${this.mediaUrl !== null
+        ? keyed(this.mediaUrl, html`<audio
+            src=${this.mediaUrl}
+            preload=${preload}
+            .muted=${booleanProperty(this.muted)}
+            .loop=${booleanProperty(this.loop && !this.selectionEnforced)}
+            ${ref(this.mediaRef)}
+          ></audio>`)
+        : nothing}
+      ${this.renderTrack()}
+      <div part="controls">
+        <button
+          part="play-button"
+          type="button"
+          ?disabled=${!this.canPlay}
+          aria-label=${this.localize(this.playing ? 'pause' : 'play')}
+          @click=${() => this.toggle()}
+        >${this.playing ? pauseIcon() : playIcon()}</button>
+        <span part="time">${this.positionText(this.currentTimeState)}</span>
+        ${this.trimShown
+          ? html`<span part="selection-text">${this.localize('audioWaveformSelection', undefined, {
+              start: this.formatTrimTime(range.start),
+              end: this.formatTrimTime(range.end),
+            })}</span>`
+          : nothing}
+      </div>
+      ${!this.hasSource ? html`<p part="empty">${this.localize('audioWaveformEmpty')}</p>` : nothing}
+      ${this.mediaFailed ? html`<p part="error">${this.localize('avPlayerFailedToLoad')}</p>` : nothing}
+      ${status !== 'none' && !this.mediaFailed
+        ? html`<p part="waveform-status">${this.localize(status === 'loading' ? 'loading' : 'audioWaveformUnavailable')}</p>`
+        : nothing}
+    </div>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'lr-audio-waveform': LyraAudioWaveform;
+  }
+}

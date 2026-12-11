@@ -82,6 +82,29 @@ it('uses global node hits independently of maxNodes and moves the XML cursor wit
   expect(details.at(-1)).to.include({ activeIndex: -1, matchCount: 0 });
 });
 
+it('searches a newly assigned XML source before its first render and retires a replaced source', async () => {
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings}></lr-xml-viewer>`);
+  const first = source(3).provider;
+  const second = source(3).provider;
+  const queries: string[] = [];
+  first.search = async ({ query }) => {
+    queries.push(query);
+    return { hits: [], total: 0, exhaustive: true };
+  };
+  second.search = async ({ query }) => {
+    queries.push(query);
+    return { hits: [{ key: 'k1' }], total: 1, exhaustive: true };
+  };
+  el.treeSource = first;
+  const retired = el.search('draft');
+  el.treeSource = second;
+  const current = el.search('final');
+  expect(await retired).to.equal(0);
+  expect(await current).to.equal(1);
+  expect(queries).to.deep.equal(['final']);
+  expect(el.shadowRoot!.querySelector('[data-source-key="k1"]')?.textContent).to.include('Value 1');
+});
+
 it('reports unavailable and partial search honestly and rejects oversized source queries', async () => {
   const { provider } = source(10);
   const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings} .treeSource=${provider}></lr-xml-viewer>`);

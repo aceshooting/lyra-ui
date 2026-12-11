@@ -33,32 +33,40 @@ actually proves for each:
   </a>
 </p>
 
-**Build live dashboards for AI agents with Lyra Gen.**
+Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
+interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-An agent can answer a question with a dashboard people can use. Ask for sales by region, then
-change the date range to refresh the chart and table from your application's data. Lyra Gen
-validates generated views against the components you choose. Your application connects the model,
-authorizes data access and actions, and decides which dashboards to save.
+The core package, `@aceshooting/lyra-ui`, provides 346 MIT-licensed custom elements that you import
+one at a time. The optional companion `@aceshooting/lyra-gen` adds generative UI: it can render an
+AI answer as an interactive dashboard. For example, ask for sales by region, then change the date
+range, and the chart and table refresh from your application's data. Your application keeps control
+of the model request, the data, and which actions are allowed.
 
-[Build a live dashboard](./packages/lyra-gen/docs/dashboard-composition.md) ·
-[Try the scripted demo with sample data](./packages/lyra-gen/docs/guided-demo.md)
+**[Try the live demo](https://www.lyra-ui.com/demo/)** ·
+**[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
+**[Browse components](https://www.lyra-ui.com/components/)** ·
+**[Build with AI agents](https://www.lyra-ui.com/guides/ai-agents/)**
 
-Lyra UI provides 345 free web components for dashboards, chat, tool approvals, document workflows,
-maps, and accessible forms. Build with Lit, React, Vue, Angular, Svelte, or plain JavaScript.
-
-**[Browse the live docs site →](https://aceshooting.github.io/lyra-ui/)** — every component with
-a live example, source code, and API reference.
+Source: [`packages/lyra-ui`](./packages/lyra-ui) ·
+API reference: [Storybook docs](https://www.lyra-ui.com/docs/) ·
+Integration guides: [frameworks](#framework-integration-react-vue-angular-svelte),
+[SSR](#ssr--declarative-shadow-dom),
+[migrating from Web Awesome or Shoelace](./packages/lyra-ui/README.md#migrating-from-web-awesome-or-shoelace),
+[Lyra Gen](./packages/lyra-gen/README.md)
 
 <p align="center">
-  <a href="https://aceshooting.github.io/lyra-ui/"><img src=".github/readme/preview-chat.png" width="32%" alt="Lyra UI Conversation & Agent UI example: a chat message thread" /></a>
-  <a href="https://aceshooting.github.io/lyra-ui/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI sortable table example" /></a>
-  <a href="https://aceshooting.github.io/lyra-ui/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart example" /></a>
+  <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chat.png" width="32%" alt="Lyra UI chat thread: a user asks why a nightly build failed and the assistant explains" /></a>
+  <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI table with Name and Score columns" /></a>
+  <a href="https://www.lyra-ui.com/components/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart of sessions and errors from January to May" /></a>
 </p>
-<p align="center"><sub>A few of 345 custom elements — <a href="https://aceshooting.github.io/lyra-ui/">browse them all live →</a></sub></p>
+<p align="center"><sub>Three of 346 custom elements. <a href="https://www.lyra-ui.com/components/">Browse them all with live previews</a>.</sub></p>
 
 ## Table of Contents
 
 - [Quick Start](#quick-start)
+  - [Build a generative dashboard](#build-a-generative-dashboard-with-lyra-gen)
+  - [Using Lyra with coding agents](#using-lyra-with-coding-agents)
+- [About Lyra and its packages](#about-lyra-and-its-packages)
 - [Highlights](#highlights)
 - [Upgrading](./packages/lyra-ui/README.md#upgrading)
 - [Principles & Guidelines](#principles--guidelines)
@@ -70,8 +78,121 @@ a live example, source code, and API reference.
 - [Built with](#built-with)
 - [Documentation](#documentation)
 - [Codex and Claude Code plugin](#codex-and-claude-code-plugin)
+- [Developing this repository](#developing-this-repository)
 - [Status](#status)
 - [License](#license)
+
+## Quick Start
+
+### Install and render a component
+
+Package tooling and server rendering need Node.js 22 or later (`engines.node`). The example uses a
+bundler that handles CSS imports, such as [Vite](https://vite.dev/).
+
+```bash
+npm install @aceshooting/lyra-ui
+```
+
+```js
+// main.js
+import '@aceshooting/lyra-ui/theme.css'; // design tokens and the light/dark base, loaded once
+import '@aceshooting/lyra-ui/components/lr-combobox.js'; // registers <lr-combobox>
+import '@aceshooting/lyra-ui/components/lr-option.js'; // registers <lr-option>
+```
+
+```html
+<!-- index.html -->
+<lr-combobox label="Fruit" clearable>
+  <lr-option value="apple">Apple</lr-option>
+  <lr-option value="banana">Banana</lr-option>
+</lr-combobox>
+<script type="module" src="/main.js"></script>
+```
+
+[Expected result](https://www.lyra-ui.com/guides/quickstart/#result): a labelled "Fruit" combobox that opens a list with Apple and Banana. No backend is
+needed. Each component is registered by its own import; the package root registers nothing.
+
+- **No build step?** Load everything from one script tag with
+  [`@aceshooting/lyra-cdn`](./packages/lyra-cdn/README.md) (pin an exact version in production;
+  [full HTML page](https://www.lyra-ui.com/guides/quickstart/#html)):
+
+  ```html
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn/dist/theme.css">
+  <script type="module" src="https://cdn.jsdelivr.net/npm/@aceshooting/lyra-cdn/dist/lyra-ui.loader.js"></script>
+  <lr-button variant="brand">Save</lr-button>
+  ```
+
+- **React, Vue, Svelte:** a [React 19 walkthrough](https://www.lyra-ui.com/guides/quickstart/#react) and complete Vite apps in
+  [`examples/frameworks/`](./examples/frameworks/)
+  ([React 19](./examples/frameworks/react/), [Vue](./examples/frameworks/vue/),
+  [Svelte](./examples/frameworks/svelte/)); Angular and binding rules are in
+  [Framework integration](#framework-integration-react-vue-angular-svelte).
+- **Page templates:** copy-paste [starter templates](https://www.lyra-ui.com/guides/starter-templates/)
+  (sign-in, settings, dashboard, list-detail) and the
+  [core components guide](https://www.lyra-ui.com/guides/core-components/).
+- **Install details:** optional peers, the [signature starter](./packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter),
+  [fonts](./packages/lyra-ui/llms/shared/styles-and-tokens.md#fonts-are-not-bundled) and the guarded
+  [autoloader](./packages/lyra-ui/README.md#optional-autoloader-and-cdn-entry) for server or CMS markup:
+  [package README](./packages/lyra-ui/README.md#install).
+
+### Build a generative dashboard with Lyra Gen
+
+Lyra Gen is a separate, optional package with its own version line and
+[compatibility profile](./packages/lyra-gen/docs/compatibility.md). It validates a model's
+structured answer against a component catalog you choose, then renders it with Lyra components.
+Your application connects the model, authorizes data access and actions, and decides which
+dashboards to save.
+
+```bash
+npm install @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+1. [Render a validated view](./packages/lyra-gen/README.md#render-a-validated-view): the smallest
+   runnable example, no model required.
+2. [Live dashboard composition](./packages/lyra-gen/docs/dashboard-composition.md): filters,
+   bound data and refreshes.
+3. [Interactive chat](./packages/lyra-gen/docs/interactive-chat.md) and the
+   [saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md).
+
+The [live demo](https://www.lyra-ui.com/demo/) runs the same flow with scripted answers and sample
+data, and the [quickstart recreates it](https://www.lyra-ui.com/guides/quickstart/#dashboard) step by step; its source is the [guided demo](./packages/lyra-gen/docs/guided-demo.md).
+
+### Using Lyra with coding agents
+
+Coding agents can build with Lyra from exact, versioned API references. The
+[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) has a runnable example for each typical request:
+
+- **[Streaming chat](https://www.lyra-ui.com/guides/ai-agents/#chat):** [`lr-chat-viewport`](./packages/lyra-ui/llms/components/lr-chat-viewport.md),
+  [`lr-chat-message`](./packages/lyra-ui/llms/components/lr-chat-message.md) and
+  [`lr-streaming-text`](./packages/lyra-ui/llms/components/lr-streaming-text.md), with the
+  provider-neutral [stream types](./packages/lyra-ui/llms/shared/ai-and-peers.md).
+- **[Human approval for tool calls](https://www.lyra-ui.com/guides/ai-agents/#approval):** [`lr-tool-approval-dialog`](./packages/lyra-ui/llms/components/lr-tool-approval-dialog.md)
+  and [`lr-approval-queue`](./packages/lyra-ui/llms/components/lr-approval-queue.md).
+- **[Interactive dashboards](https://www.lyra-ui.com/guides/ai-agents/#dashboard):** [Lyra Gen dashboard composition](./packages/lyra-gen/docs/dashboard-composition.md)
+  or a hand-built [`lr-dashboard-grid`](./packages/lyra-ui/llms/components/lr-dashboard-grid.md).
+
+**In a project that already uses Lyra**, [install the skills](https://www.lyra-ui.com/guides/ai-agents/#skills) bundled with the installed version, so
+the agent reads documentation that matches your `node_modules`:
+
+```bash
+npm install @aceshooting/lyra-ui
+npx lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
+```
+
+It links the bundled `lyra-ui` and `compose-lyra-interfaces` skills into `.agents/skills/` (and
+`.claude/skills/` for Claude Code) and adds a short marked block to `AGENTS.md`. Re-running is safe;
+`npx lyra-ui init-agents --help` lists every option. The installed
+`node_modules/@aceshooting/lyra-ui/llms.txt` indexes the same references.
+
+**To evaluate components or look up an exact API without installing**, follow
+[Look things up without installing](https://www.lyra-ui.com/guides/ai-agents/#lookup): the public
+[`llms.txt`](https://www.lyra-ui.com/llms.txt), the
+[component search guide](https://www.lyra-ui.com/features/component-discovery/), and the public MCP
+server at `https://www.lyra-ui.com/mcp` (streamable HTTP, no authentication; setup steps are in that
+section). Its component search and API lookup tools are read-only.
+Plugin-marketplace installs are in [Codex and Claude Code plugin](#codex-and-claude-code-plugin).
+
+## About Lyra and its packages
 
 **Lyra UI is a free, independent alternative to Shoelace and Web Awesome.** It is an MIT-licensed,
 framework-agnostic web-component library built with Lit, for use with Lit, React, Vue, Angular, Svelte,
@@ -104,57 +225,6 @@ See each package's own README for full install/usage details. For generated inte
 [Lyra Gen quickstart](./packages/lyra-gen/README.md#render-a-validated-view),
 [chat integration](./packages/lyra-gen/docs/interactive-chat.md), or
 [saved-dashboard host example](./packages/lyra-gen/examples/saved-dashboard/README.md).
-
-## Quick Start
-
-### Use with AI coding agents
-
-Run `npx lyra-ui init-agents` in your project (add `--agent <name>` if not auto-detected, `--json` for machine-readable
-output) to install the bundled `lyra-ui` and `compose-lyra-interfaces` skills for Claude Code, Codex, OpenCode, Cursor,
-Gemini CLI, GitHub Copilot, Amp and Windsurf; re-running is safe. Options and the marketplace route:
-[package README](./packages/lyra-ui/README.md#quick-start) and [Codex and Claude Code plugin](#codex-and-claude-code-plugin).
-
-### Manual setup
-
-```bash
-npm install @aceshooting/lyra-ui
-```
-
-```js
-import '@aceshooting/lyra-ui/theme.css'; // the token stylesheet first (or tokens-root.css, or a <link>)
-import '@aceshooting/lyra-ui/components/lr-combobox.js';
-import '@aceshooting/lyra-ui/components/lr-option.js';
-```
-
-```html
-<lr-combobox label="Fruit" clearable>
-  <lr-option value="a">Apple</lr-option>
-  <lr-option value="b">Banana</lr-option>
-</lr-combobox>
-```
-
-Per-component optional peers and the tree-shakeable import patterns:
-[`packages/lyra-ui/README.md#install`](./packages/lyra-ui/README.md#install).
-For new apps, start from the [Lyra signature starter](./packages/lyra-ui/llms/shared/styles-and-tokens.md#lyra-signature-starter)
-(Lyra ships no font files: [self-host or choose the fonts](./packages/lyra-ui/llms/shared/styles-and-tokens.md#fonts-are-not-bundled));
-for arbitrary server/CMS markup, use the guarded
-[autoloader](./packages/lyra-ui/README.md#optional-autoloader-and-cdn-entry).
-
-🔗 **[Open in StackBlitz](https://stackblitz.com/github/aceshooting/lyra-ui)** — try it in-browser, no local install.
-
-For local development of this monorepo:
-
-```bash
-pnpm install
-pnpm build        # builds every package
-pnpm test         # tests every package
-pnpm lint         # contract-policy, source checks, TypeScript, and type-surface tests
-pnpm docs         # Storybook docs site demoing every component
-pnpm run migrate-wa --help  # print migration tool usage
-pnpm run test:migrate-wa     # run migration fixture/tests
-```
-
-Contributors and AI coding agents working on this repo: see [AGENTS.md](./AGENTS.md).
 
 ## Highlights
 
@@ -192,7 +262,7 @@ and [archive](./docs/changelog) for the full release history.
 
 ## Components
 
-345 custom elements across eleven component families. Every tag has a live, interactive example on the
+346 custom elements across eleven component families. Every tag has a live, interactive example on the
 [docs site](https://aceshooting.github.io/lyra-ui/); for the full per-tag reference (Web Awesome
 mirror, props, events, slots, parts) see
 [`packages/lyra-ui/README.md#components`](./packages/lyra-ui/README.md#components).
@@ -217,7 +287,7 @@ the entry stays valid if the component's internal family changes. Import
 
 ## Theming, internationalization & RTL
 
-All 345 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
+All 346 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
 re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md#theme-scopes); a light/dark base in `theme.css`, optional looks, and an independent style API for look, surface, density, mode and accent;
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`
@@ -298,7 +368,7 @@ records per-tag results.
 ## Codex and Claude Code plugin
 
 The npm package already bundles both skills and the command playbooks under `skills/`;
-`npx lyra-ui init-agents` installs them into a project (see [Use with AI coding agents](#use-with-ai-coding-agents)).
+`npx lyra-ui init-agents` installs them into a project (see [Using Lyra with coding agents](#using-lyra-with-coding-agents)).
 The repository is also a shared [Codex](https://learn.chatgpt.com/docs/plugins) and
 [Claude Code](https://claude.com/claude-code) plugin marketplace, generated from the same source in
 [`plugins/lyra-ui`](./plugins/lyra-ui), for users who prefer a marketplace install; the marketplace
@@ -307,6 +377,25 @@ commands are in the [package README Quick Start](./packages/lyra-ui/README.md#qu
 without a plugin install. The plugin also includes `$compose-lyra-interfaces`, a focused workflow
 for turning product intent into responsive, accessible Lyra component compositions while the
 main `$lyra-ui` skill remains the exact API reference.
+
+## Developing this repository
+
+From the repository root, with the pnpm version pinned in `package.json` and the Node version in
+`.nvmrc`:
+
+```bash
+pnpm install
+pnpm build        # builds every package
+pnpm test         # tests every package
+pnpm lint         # contract-policy, source checks, TypeScript, and type-surface tests
+pnpm docs         # Storybook docs site demoing every component
+pnpm run migrate-wa --help  # print migration tool usage
+pnpm run test:migrate-wa     # run migration fixture/tests
+```
+
+Contributors and AI coding agents working on this repo: see [AGENTS.md](./AGENTS.md).
+
+To explore the repository without a local install, [open it in StackBlitz](https://stackblitz.com/github/aceshooting/lyra-ui).
 
 ## Status
 
@@ -323,6 +412,9 @@ release. A deprecation names its replacement, rationale, deprecation version, an
 version, and remains available for the entire following major release line. The full policy is in
 [`packages/lyra-ui/llms/shared.md#component-status-versioning-and-deprecation`](./packages/lyra-ui/llms/shared.md#component-status-versioning-and-deprecation).
 Every release passes the same CI gate as every PR.
+
+If Lyra UI works for you after trying it, a star on the
+[GitHub repository](https://github.com/aceshooting/lyra-ui) helps other developers find it.
 
 ## License
 

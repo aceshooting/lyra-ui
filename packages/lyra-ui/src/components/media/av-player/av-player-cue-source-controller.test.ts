@@ -244,3 +244,24 @@ for (const withdrawal of ['rebind', 'revoke'] as const) {
     } finally { reject?.(new Error('Dispose pending active cue')); test.dispose(); }
   });
 }
+
+it('keeps a replacement transcript search available when the previous provider rejects late', async () => {
+  const queries: string[] = [];
+  const test = setup(async () => true, { searchChanged: detail => { queries.push(detail.query); } });
+  let rejectOld: ((error: Error) => void) | undefined;
+  try {
+    test.control.bind(source({ search: query => query === 'Old'
+      ? new Promise((_resolve, reject) => { rejectOld = reject; })
+      : { count: 1, getMatch: () => ({ index: 0, cue }) } }), () => true);
+    const old = test.control.search('Old', 'en');
+    await waitUntil(() => rejectOld !== undefined);
+    const next = test.control.search('Matching', 'en');
+    expect(await old).to.equal(0);
+    expect(await test.control.navigate(1)).to.equal(false);
+    rejectOld!(new Error('Retired query'));
+    expect(await next).to.equal(1);
+    expect(test.control.selected?.cue.cueId).to.equal('cue-0');
+    expect(test.control.searchUnavailable).to.equal(false);
+    expect(queries).to.deep.equal(['Matching']);
+  } finally { test.dispose(); }
+});

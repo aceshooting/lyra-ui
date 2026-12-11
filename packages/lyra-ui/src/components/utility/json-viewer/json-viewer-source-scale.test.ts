@@ -76,6 +76,21 @@ it('uses global node hits independently of maxNodes and moves the JSON cursor wi
   expect(details.at(-1)).to.include({ activeIndex: -1, matchCount: 0 });
 });
 
+it('searches a newly assigned source immediately and reveals its retained hit', async () => {
+  const { provider } = source(3);
+  const queries: string[] = [];
+  provider.search = async request => {
+    queries.push(request.query);
+    return { hits: [{ key: 'k2' }], total: 1, exhaustive: true };
+  };
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer></lr-json-viewer>`);
+  el.treeSource = provider;
+  expect(await el.runSearch('two')).to.equal(1);
+  expect(queries).to.deep.equal(['two']);
+  expect(await el.searchNext()).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-source-key="k2"]')?.textContent).to.include('Value 2');
+});
+
 it('reports unavailable and partial search honestly and rejects oversized source queries', async () => {
   const { provider } = source(10);
   const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer .strings=${strings} .treeSource=${provider}></lr-json-viewer>`);
@@ -437,4 +452,40 @@ it('keeps the provider tree across a same-task DOM move and reprojects after a r
   host.append(el);
   await waitUntil(() => counters.projects > projects, 'a real disconnect reprojects on reconnect');
   await ready(el);
+});
+
+it('uses mirrored arrows for a source row copy action and leaves modified arrows to the application', async () => {
+  const { provider } = source(1);
+  provider.copy = async () => 'Value 0';
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer dir="rtl" copyable .treeSource=${provider}></lr-json-viewer>`);
+  await ready(el);
+  const target = el.shadowRoot!.querySelector<HTMLElement>('[data-source-key="k0"]')!;
+  const button = target.querySelector<HTMLButtonElement>('[part="copy-button"]')!;
+  await focusByKeyboard(target);
+  await sendKeys({ press: 'Shift+ArrowLeft' });
+  expect(el.shadowRoot!.activeElement === target).to.equal(true);
+  await sendKeys({ press: 'ArrowLeft' });
+  expect(el.shadowRoot!.activeElement === button).to.equal(true);
+  await sendKeys({ press: 'ArrowRight' });
+  expect(el.shadowRoot!.activeElement === target).to.equal(true);
+});
+
+it('drops an immediate provider search superseded by a replacement before the first projection', async () => {
+  const previous = source(1).provider;
+  const replacement = source(1).provider;
+  let previousSearches = 0;
+  previous.search = async () => {
+    previousSearches++;
+    return { hits: [], total: 0, exhaustive: true };
+  };
+  replacement.search = async () => ({ hits: [{ key: 'k0' }], total: 1, exhaustive: true });
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer></lr-json-viewer>`);
+  el.treeSource = previous;
+  const retired = el.runSearch('before');
+  el.treeSource = replacement;
+  const current = el.runSearch('after');
+  expect(await retired).to.equal(0);
+  expect(await current).to.equal(1);
+  expect(previousSearches).to.equal(0);
+  expect(el.query).to.equal('after');
 });

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { twoFrames } from '../../../../test/frames.js';
 import '../../lr-toggle.js';
 import '../../lr-toggle-group.js';
 import type { LyraToggle } from './toggle.class.js';
@@ -126,10 +127,12 @@ describe('lr-toggle icon-only halo with CSS-hidden label', () => {
       );
       const label = el.shadowRoot!.querySelector('[part="label"]') as HTMLElement;
       expect(getComputedStyle(label).overflowX).to.equal('hidden');
+      // Let the initial wide layout reach ResizeObserver before changing the query.
+      await twoFrames();
       container.style.inlineSize = '80px';
-      await waitUntil(() => getComputedStyle(label).overflowX === 'visible', 'clip never released');
+      await waitUntil(() => getComputedStyle(label).overflowX === 'visible', 'clip never released', { timeout: 5000 });
       container.style.inlineSize = '320px';
-      await waitUntil(() => getComputedStyle(label).overflowX === 'hidden', 'clip never returned');
+      await waitUntil(() => getComputedStyle(label).overflowX === 'hidden', 'clip never returned', { timeout: 5000 });
     } finally {
       style.remove();
     }

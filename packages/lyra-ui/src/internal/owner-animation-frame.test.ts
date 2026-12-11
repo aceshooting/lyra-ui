@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { OwnerAnimationFrameWaiter } from './owner-animation-frame.js';
+import { afterFrameOrHidden, OwnerAnimationFrameWaiter, scheduleFrameOrHidden } from './owner-animation-frame.js';
 
 describe('OwnerAnimationFrameWaiter', () => {
   it('resolves true after a frame while the host stays connected', async () => {
@@ -26,4 +26,37 @@ describe('OwnerAnimationFrameWaiter', () => {
     expect(await Promise.all(results)).to.deep.equal([false, false]);
     waiter.cancel();
   });
+});
+
+
+it('settles headless DOM work after queued writes and cancels work that lost its owner', async () => {
+  const owner = document.implementation.createHTMLDocument('Detached content');
+  const rendered = owner.createElement('p');
+  owner.body.append(rendered);
+  const retired = scheduleFrameOrHidden(owner, () => { rendered.textContent = 'Old'; });
+  retired();
+  queueMicrotask(() => { rendered.textContent = 'Replacement'; });
+  await afterFrameOrHidden(owner);
+  expect(rendered.textContent).to.equal('Replacement');
+});
+
+it('completes hidden-document work without a frame and can cancel the timer on disconnect', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Background content"></iframe>`);
+  const owner = frame.contentDocument!;
+  Object.defineProperty(owner, 'hidden', { value: true, configurable: true });
+  try {
+    const host = owner.createElement('p');
+    owner.body.append(host);
+    const waiter = new OwnerAnimationFrameWaiter(host);
+    expect(await waiter.wait()).to.equal(true);
+    const retiring = waiter.wait();
+    host.remove();
+    waiter.cancel();
+    expect(await retiring).to.equal(false);
+    let completed = false;
+    const cancel = scheduleFrameOrHidden(owner, () => { completed = true; });
+    cancel();
+    await afterFrameOrHidden(owner);
+    expect(completed).to.equal(false);
+  } finally { Reflect.deleteProperty(owner, 'hidden'); }
 });

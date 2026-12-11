@@ -246,3 +246,31 @@ describe('createWidgetDocument binding records', () => {
     expect((resolved.children[0]!.props['value'] as string).length).to.equal(WIDGET_MAX_STRING_LENGTH);
   });
 });
+
+it('withdraws a mapped value removed from the document before the custom element upgrades', async () => {
+  const name = 'widget-deferred-caption';
+  const registry = createWidgetTypeRegistry([['caption', {
+    tag: name, interaction: 'none', props: { label: 'string' },
+  }]]);
+  const el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer .registry=${registry}
+    .document=${createWidgetDocument({ type: 'caption', props: { label: 'Temporary caption' } })}></lr-widget-renderer>`);
+  const original = el.shadowRoot!.querySelector(name)!;
+  expect(Reflect.get(original, 'label')).to.equal('Temporary caption');
+  el.document = createWidgetDocument({ type: 'caption' });
+  await el.updateComplete;
+  expect(Object.hasOwn(original, 'label')).to.equal(false);
+
+  class DeferredCaption extends ReactiveElement {
+    static override properties = { label: {} };
+    declare label: string;
+    constructor() {
+      super();
+      this.label = 'Default caption';
+    }
+  }
+  customElements.define(name, DeferredCaption);
+  const upgraded = el.shadowRoot!.querySelector(name) as DeferredCaption;
+  await upgraded.updateComplete;
+  expect(upgraded === original).to.equal(true);
+  expect(upgraded.label).to.equal('Default caption');
+});

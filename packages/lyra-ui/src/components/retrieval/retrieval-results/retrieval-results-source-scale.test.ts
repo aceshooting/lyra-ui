@@ -454,3 +454,32 @@ it('fails a provider page closed when an optional field is accessor-backed', asy
   await waitUntil(() => el.shadowRoot!.querySelector('[part="source-retry"]') !== null);
   expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
 });
+
+it('stops chasing a repeatedly shrinking total and retries the original page intent from the visible error', async () => {
+  const provider = source();
+  const pages: number[] = [];
+  let stable = false;
+  provider.query = async ({ page }) => {
+    pages.push(page);
+    if (!stable) return { total: page === 10 ? 4 : 2, rows: [] };
+    return { total: 2, rows: page < 2 ? [entry(page)] : [] };
+  };
+  const el = await fixture<LyraRetrievalResults>(html`<lr-retrieval-results
+    .sourcePage=${10} .sourcePageSize=${1} .dataSource=${provider}></lr-retrieval-results>`);
+  const retry = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="source-retry"]');
+  await waitUntil(() => retry() !== null);
+  expect(pages).to.deep.equal([10, 3]);
+  expect(el.sourceTotal).to.equal(null);
+  expect(el.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+  expect(el.shadowRoot!.textContent).not.to.contain('Inconsistent source page total');
+
+  stable = true;
+  await focusByKeyboard(retry()!);
+  await sendKeys({ press: 'Enter' });
+  const result = await list(el, 'c1');
+  expect(pages).to.deep.equal([10, 3, 10, 1]);
+  expect(el.sourceTotal).to.equal(2);
+  expect(el.sourcePage).to.equal(1);
+  expect(result.items.map(item => (item as RetrievalChunk).id)).to.deep.equal(['c1']);
+  expect(retry() === null).to.equal(true);
+});

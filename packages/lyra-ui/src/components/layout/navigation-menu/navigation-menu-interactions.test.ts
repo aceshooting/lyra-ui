@@ -504,3 +504,79 @@ describe('<lr-navigation-menu> collapsed indicator', () => {
       'the collapsed list showed the bar indicator').to.equal(true);
   });
 });
+
+it('rebinds a moved disclosure to the new bar and its keyboard direction after the old menu disconnects', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div>
+    <lr-navigation-menu id="old" mobile-breakpoint="9999px" expanded>${items()}</lr-navigation-menu>
+    <lr-navigation-menu id="new" dir="rtl" mobile-breakpoint="0" panel-anchor="item">
+      <lr-navigation-menu-item id="next" href="#next">Next</lr-navigation-menu-item>
+    </lr-navigation-menu>
+  </div>`);
+  const old = wrapper.querySelector<LyraNavigationMenu>('#old')!;
+  const next = wrapper.querySelector<LyraNavigationMenu>('#new')!;
+  const products = item(old, 'products');
+  await settle(old);
+  await settle(next);
+  base(products).click();
+  await waitUntil(() => old.collapsed && products.open);
+  const panel = products.shadowRoot!.querySelector<HTMLElement>('[part~="panel"]')!;
+  expect(getComputedStyle(panel).position).to.equal('static');
+  next.prepend(products);
+  old.remove();
+  await settle(next);
+  await focusByKeyboard(base(products));
+  products.open = false;
+  await products.updateComplete;
+  await sendKeys({ press: 'Enter' });
+  await sendKeys({ press: 'ArrowDown' });
+  await waitUntil(() => document.activeElement?.id === 'products-a', 'keyboard entry uses the new owner');
+  expect(getComputedStyle(panel).position).to.equal('fixed');
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !products.open && products.shadowRoot!.activeElement === base(products));
+  await sendKeys({ press: 'ArrowLeft' });
+  await waitUntil(() => document.activeElement?.id === 'next', 'the new RTL bar handles movement');
+});
+
+it('opens only the final disclosure when the application changes its selection twice before paint', async () => {
+  const menu = await menuFixture(html`<lr-navigation-menu panel-anchor="menu">${items()}</lr-navigation-menu>`);
+  const products = item(menu, 'products');
+  const resources = item(menu, 'resources');
+  const events = recordToggles(menu);
+  products.open = true;
+  resources.open = true;
+  await settle(menu);
+  expect(products.open).to.equal(false);
+  expect(base(products).getAttribute('aria-expanded')).to.equal('false');
+  expect(events).to.include('resources:open:programmatic');
+  expect(events).to.not.include('products:open:programmatic');
+  await focusByKeyboard(base(resources));
+  await sendKeys({ press: 'ArrowDown' });
+  await waitUntil(() => document.activeElement?.id === 'resources-a', 'the final panel owns keyboard entry');
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !resources.open && resources.shadowRoot!.activeElement === base(resources));
+});
+
+it('drops pending hover when a routed menu item leaves and keeps the remaining keyboard order', async () => {
+  const menu = await menuFixture(
+    html`<lr-navigation-menu show-delay="250" skip-delay="0">${items()}</lr-navigation-menu>`,
+  );
+  const products = item(menu, 'products');
+  const resources = item(menu, 'resources');
+  pointer(base(products), 'pointerover');
+  products.setAttribute('role', 'presentation');
+  products.remove();
+  await settle(menu);
+
+  await focusByKeyboard(base(resources));
+  await sendKeys({ press: 'End' });
+  expect(item(menu, 'docs').shadowRoot!.activeElement?.getAttribute('part')).to.contain('base');
+  // wait-reason: negative assertion, the removed item remains closed beyond its former hover delay.
+  await aTimeout(275);
+  expect(products.open).to.equal(false);
+  expect(products.getAttribute('role')).to.equal('presentation');
+  expect(resources.open).to.equal(false);
+  await focusByKeyboard(base(resources));
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => resources.open);
+  expect(base(resources).getAttribute('aria-expanded')).to.equal('true');
+});

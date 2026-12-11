@@ -91,6 +91,7 @@ const config = {
     { from: './lyra-mark.svg', to: './lyra-mark.svg' },
     { from: './story-image.svg', to: './fixtures/story-image.svg' },
     { from: '../packages/lyra-ui/src/components/viewers/pdf-viewer/fixtures/sample.pdf', to: './fixtures/sample.pdf' },
+    { from: '../packages/lyra-ui/src/components/viewers/pdf-viewer/fixtures/form.pdf', to: './fixtures/form.pdf' },
     // A synthetic (ffmpeg testsrc, no third-party content), silent 2s h264 clip -- MediaCard's
     // Video story used to point at an external MDN-hosted URL, which the release-time
     // `docs:check-show-code` sweep flagged with `net::ERR_ABORTED` (the browser aborting the

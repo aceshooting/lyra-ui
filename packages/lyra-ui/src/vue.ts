@@ -73,6 +73,8 @@ export type LyraAttachmentTriggerVueProps = LyraVueCustomElement<'lr-attachment-
 
 export type LyraAudioVisualizerVueProps = LyraVueCustomElement<'lr-audio-visualizer'>;
 
+export type LyraAudioWaveformVueProps = LyraVueCustomElement<'lr-audio-waveform'>;
+
 export type LyraAvPlayerVueProps = LyraVueCustomElement<'lr-av-player'>;
 
 export type LyraAvatarVueProps = LyraVueCustomElement<'lr-avatar'>;
@@ -744,6 +746,7 @@ export interface LyraVueGlobalComponents {
   'lr-attachment-chip': LyraAttachmentChipVueProps;
   'lr-attachment-trigger': LyraAttachmentTriggerVueProps;
   'lr-audio-visualizer': LyraAudioVisualizerVueProps;
+  'lr-audio-waveform': LyraAudioWaveformVueProps;
   'lr-av-player': LyraAvPlayerVueProps;
   'lr-avatar': LyraAvatarVueProps;
   'lr-avatar-group': LyraAvatarGroupVueProps;

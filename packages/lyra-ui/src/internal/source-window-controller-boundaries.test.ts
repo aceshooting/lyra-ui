@@ -189,3 +189,39 @@ for (const callback of ['normalize', 'keyOf', 'weightOf'] as const) {
     } finally { test.cleanup(); }
   });
 }
+
+
+for (const access of ['indexed', 'ranged'] as const) {
+  it(`evicts an out-of-view ${access} row to admit a weighted replacement`, async () => {
+    const test = setup({ maxWeight: 3, weightOf: () => 2 });
+    const row = (index: number) => ({ key: `row-${index}` });
+    try {
+      test.bind(access === 'indexed'
+        ? { count: 3, itemAt: row }
+        : { count: 3, read: async ({ offset }) => [row(offset)] });
+      test.control.requestRange(0, 1);
+      expect(await test.control.ensure(0)).to.equal(true);
+      expect(test.control.source.indexOfKey!('row-0')).to.equal(0);
+      test.control.requestRange(1, 2);
+      expect(await test.control.ensure(1)).to.equal(true);
+      expect(test.control.source.indexOfKey!('row-0')).to.equal(-1);
+      expect(test.control.source.indexOfKey!('row-1')).to.equal(1);
+    } finally { test.cleanup(); }
+  });
+}
+
+it('keeps the visible row when a second demanded row exceeds the total weight budget', async () => {
+  const test = setup({ maxWeight: 3, weightOf: () => 2 });
+  try {
+    test.bind({ count: 2, read: async ({ offset }) => [{ key: `row-${offset}` }] });
+    test.control.requestRange(0, 1);
+    expect(await test.control.ensure(0)).to.equal(true);
+    test.control.requestRange(0, 2);
+    expect(await test.control.ensure(1)).to.equal(false);
+    expect(test.control.source.itemAt(0).state).to.equal('ready');
+    expect(test.control.source.itemAt(1).state).to.equal('error');
+    test.control.requestRange(1, 2);
+    expect(await test.control.ensure(1)).to.equal(true);
+    expect(test.control.source.indexOfKey!('row-1')).to.equal(1);
+  } finally { test.cleanup(); }
+});

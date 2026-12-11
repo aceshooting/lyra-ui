@@ -6,6 +6,10 @@ export type { LyraSearchChangeDetail } from '../internal/text-viewer-target.js';
 export * from './viewers/pdf-viewer/pdf-viewer.class.js';
 import { html } from 'lit';
 import { LyraPdfViewer } from './viewers/pdf-viewer/pdf-viewer.class.js';
+// policy-allow(component-dependency: lr-icon): the signature dialog lazily registers <lr-dialog>,
+// whose lean entry composes <lr-icon-button> with a slotted close glyph and never sets its
+// `icon`/`src`, so <lr-icon> is unreachable; registering it here would add the icon implementation
+// to every viewer's graph.
 import { defineElement } from '../internal/prefix.js';
 import './lr-highlight-layer.js';
 import './lr-virtual-list.js';

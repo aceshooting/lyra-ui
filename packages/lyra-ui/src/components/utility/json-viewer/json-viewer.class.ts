@@ -588,7 +588,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (!force && binding && binding.source === source && binding.query === query && binding.locale === locale) return;
     const control = source === undefined ? this.provider : this.hierarchy;
     if (!control) return;
-    this.invalidateSourceSearch();
+    // A caller can already be waiting for this first binding to load.
+    if (binding) this.invalidateSourceSearch();
     control.update(source, locale, force, { search: query, hiddenKinds: [] });
     if (source === this.treeSource && query === (this.query ?? '') && locale === this.effectiveLocale)
       this.sourceBinding = { source, query, locale };
@@ -1356,19 +1357,17 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
   async runSearch(query: string): Promise<number> {
     if (this.treeSource !== undefined) {
       const source = this.treeSource;
+      const previousIntent = this.sourceSearchIntent;
+      this.query = query;
+      if (previousIntent === this.sourceSearchIntent) this.invalidateSourceSearch();
+      this.syncSource();
       if (!this.sourceRuntime.runtime) {
-        this.query = query;
-        this.invalidateSourceSearch();
-        this.syncSource();
         const bootIntent = this.sourceSearchIntent;
         const loaded = await this.sourceRuntime.ensure(() => this.treeSource === source && this.sourceSearchIntent === bootIntent);
         if (!loaded || this.treeSource !== source || this.sourceSearchIntent !== bootIntent) return 0;
         this.syncSource();
       }
       const search = this.sourceSearch!;
-      const intent = search.generation;
-      this.query = query;
-      if (intent === search.generation) this.invalidateSourceSearch();
       const currentIntent = search.generation;
       this.requestUpdate('sourceSearchIntent', null);
       await this.updateComplete;

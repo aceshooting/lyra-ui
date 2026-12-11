@@ -312,3 +312,25 @@ it('sends one select request while Enter is held on a source row', async () => {
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(selects).to.equal(1);
 });
+
+it('stops collapsing legacy branches when a collapse listener installs a hierarchy source', async () => {
+  const tree = await fixture<LyraTree>(html`
+    <lr-tree label="Outline">
+      <lr-tree-item label="First" expanded><lr-tree-item label="First detail"></lr-tree-item></lr-tree-item>
+      <lr-tree-item label="Second" expanded><lr-tree-item label="Second detail"></lr-tree-item></lr-tree-item>
+    </lr-tree>
+  `);
+  const [first, second] = [...tree.children] as LyraTreeItem[];
+  const collapsed: string[] = [];
+  first!.addEventListener('lr-collapse', () => { collapsed.push('first'); });
+  second!.addEventListener('lr-collapse', () => {
+    collapsed.push('second');
+    tree.treeSource = source(2);
+  }, { once: true });
+
+  await tree.collapseAll();
+  await waitUntil(() => tree.shadowRoot!.querySelectorAll('[part~="source-row"]').length === 2);
+  expect(collapsed).to.deep.equal(['second']);
+  expect(first!.expanded).to.equal(true);
+  expect(tree.shadowRoot!.querySelector('[data-source-key="n0"]')?.getAttribute('aria-posinset')).to.equal('1');
+});

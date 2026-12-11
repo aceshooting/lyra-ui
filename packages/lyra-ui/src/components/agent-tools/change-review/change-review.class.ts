@@ -169,7 +169,7 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
       repairUnavailableControlFocus(focused.control, [
         header(files.find((file) => file.dataset['fileId'] === focused.fileId)),
         header(files[focused.index]),
-        header(files[focused.index - 1]),
+        header(files[Math.min(focused.index - 1, files.length - 1)]),
         this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
       ]);
     }

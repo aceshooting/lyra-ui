@@ -944,6 +944,23 @@ describe('lr-animated-image remediation', () => {
     expect(el.shadowRoot!.querySelector('[part="play-button"]') !== null).to.equal(true);
   });
 
+  it('exposes the live image when frozen-frame capture fails and restores the canvas for the next source', async () => {
+    const el = await fixture<LyraAnimatedImage>(html`<lr-animated-image alt="Motion sample"></lr-animated-image>`);
+    const image = el.shadowRoot!.querySelector<HTMLImageElement>('[part="image"]')!;
+    const canvas = el.shadowRoot!.querySelector<HTMLCanvasElement>('[part="canvas"]')!;
+    const context = canvas.getContext('2d')!;
+    const draw = context.drawImage;
+    try {
+      context.drawImage = () => { throw new DOMException('Image cannot be drawn', 'InvalidStateError'); };
+      await loaded(el);
+      expect(image.getAttribute('aria-hidden')).to.equal(null);
+      expect(canvas.getAttribute('aria-hidden')).to.equal('true');
+    } finally { context.drawImage = draw; }
+    await loaded(el, OTHER_DATA_URI);
+    expect(image.getAttribute('aria-hidden')).to.equal('true');
+    expect(canvas.getAttribute('aria-hidden')).to.equal(null);
+  });
+
   it('treats a whitespace-only alt and aria-label as absent', async () => {
     const el = (await fixture(html`<lr-animated-image alt="   " aria-label="   "></lr-animated-image>`)) as LyraAnimatedImage;
     await loaded(el);

@@ -1,3 +1,4 @@
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { expectLabelInName } from '../../../../test/reviewed-labels.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -11,6 +12,7 @@ describe('lr-menubar-item', () => {
     const help = wrapper.querySelector<LyraMenubarItem>('#help')!;
     await waitUntil(() => file.hasMenu); file.click();
     await waitUntil(() => file.getAttribute('aria-expanded') === 'true');
+    await loadAnchoredOverlayRuntime();
     const surface = file.querySelector('lr-menu')!.shadowRoot!.querySelector<HTMLElement>('.submenu-surface')!;
     await waitUntil(() => getComputedStyle(surface).visibility === 'visible');
     expect(file.getAttribute('aria-expanded')).to.equal('true');

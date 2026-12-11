@@ -301,3 +301,34 @@ for (const navigation of ['seek', 'next'] as const) {
     expect(seeks).to.deep.equal([3500]);
   });
 }
+
+it('leaves index playback running when a time-based seek arrives without a duration', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback
+    item-count="4" current-index="2" interval-ms="60000"></lr-sequence-playback>`);
+  const seeks: number[] = [];
+  el.addEventListener('lr-sequence-seek', event => seeks.push(event.detail.timeMs));
+  el.play();
+  try {
+    el.seek(5000);
+    expect(el.playing).to.equal(true);
+    expect([el.currentIndex, el.currentTimeMs]).to.deep.equal([2, 0]);
+    expect(seeks).to.deep.equal([]);
+  } finally { el.pause(); }
+});
+
+it('preserves the time slider for unrelated keyboard input and resets an empty sequence to its origin on goTo', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback
+    duration-ms="60000" current-time-ms="30000"></lr-sequence-playback>`);
+  const seeks: number[] = [];
+  el.addEventListener('lr-sequence-seek', event => seeks.push(event.detail.timeMs));
+  const key = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+  slider(el).dispatchEvent(key);
+  expect(key.defaultPrevented).to.equal(false);
+  expect(el.currentTimeMs).to.equal(30000);
+  expect(seeks).to.deep.equal([]);
+  el.goTo(5);
+  await el.updateComplete;
+  expect([el.currentIndex, el.currentTimeMs]).to.deep.equal([0, 0]);
+  expect(slider(el).value).to.equal('0');
+  expect(seeks).to.deep.equal([0]);
+});

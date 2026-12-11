@@ -234,3 +234,33 @@ describe('lr-video failure, mute, select and timeline state', () => {
     expect(pauseCalls).to.equal(0);
   });
 });
+
+it('withdraws a scrub preview while the duration is unknown and restores it when metadata returns', async () => {
+  const sheet = new Blob([`WEBVTT\n\n00:00.000 --> 00:10.000\n${POSTER}\n`], { type: 'text/vtt' });
+  const url = URL.createObjectURL(sheet);
+  try {
+    const el = await fixture<LyraVideo>(html`<lr-video thumbnails=${url} style="inline-size: 400px"></lr-video>`);
+    const media = el.getVideoElement()!;
+    const setDuration = async (value: number): Promise<void> => {
+      Object.defineProperty(media, 'duration', { configurable: true, value });
+      media.dispatchEvent(new Event('durationchange'));
+      await el.updateComplete;
+    };
+    const timeline = el.shadowRoot!.querySelector<HTMLElement>('[part="timeline"]')!;
+    const move = (): void => {
+      const track = timeline.getBoundingClientRect();
+      timeline.dispatchEvent(new PointerEvent('pointermove', { clientX: track.left + track.width / 2 }));
+    };
+    const preview = (): HTMLImageElement | null => el.shadowRoot!.querySelector('[part="thumbnail"] img');
+    await setDuration(10);
+    await waitUntil(() => { move(); return preview()?.src === POSTER; }, 'the VTT cue supplies the preview');
+    await setDuration(NaN);
+    move();
+    await el.updateComplete;
+    expect(preview() === null).to.equal(true);
+    await setDuration(10);
+    move();
+    await el.updateComplete;
+    expect(preview()?.src).to.equal(POSTER);
+  } finally { URL.revokeObjectURL(url); }
+});

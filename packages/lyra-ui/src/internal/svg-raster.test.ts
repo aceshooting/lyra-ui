@@ -90,3 +90,88 @@ describe('svg-raster', () => {
     expect(image.naturalHeight).to.equal(16384);
   });
 });
+
+it('preserves the fill of outlined labels when the chart draws the stroke first', async () => {
+  const countInk = (ctx: CanvasRenderingContext2D, channel: number): number => {
+    const data = ctx.getImageData(0, 0, 100, 100).data;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + channel]! > 220 && data[i + 2 - channel]! < 30 && data[i + 3]! > 220) count++;
+    }
+    return count;
+  };
+  const outlined = (order: string) => paint(html`<div><svg style="width:100px;height:100px">
+    <text x="5" y="65" font-family="sans-serif" font-weight="bold" font-size="54" fill="red" stroke="blue"
+      stroke-width="6" paint-order=${order}><tspan>H</tspan>I</text></svg></div>`);
+  const strokeFirst = await outlined('stroke fill');
+  const fillFirst = await outlined('fill stroke');
+  expect(countInk(strokeFirst, 0)).to.be.greaterThan(countInk(fillFirst, 0));
+  expect(countInk(fillFirst, 2)).to.be.greaterThan(countInk(strokeFirst, 2));
+});
+
+it('uses a zero-area pattern’s fallback and preserves holes in an even-odd data shape', async () => {
+  const context = await paint(html`<div><svg viewBox="0 0 100 100" style="width:100px;height:100px">
+    <defs><pattern id="empty-tile" width="0" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="blue"></rect>
+    </pattern></defs>
+    <path d="M5 5H95V95H5Z M30 30H70V70H30Z" fill-rule="evenodd" fill="url(#empty-tile) lime"></path>
+    <g opacity="0"><rect width="100" height="100" fill="red"></rect></g>
+  </svg></div>`);
+  expect(rgba(context, 15, 15)).to.deep.equal([0, 255, 0, 255]);
+  expect(rgba(context, 50, 50)[3]).to.equal(0);
+});
+
+describe('chart annotation exports', () => {
+  it('exports the dash gaps and offset of a chart threshold line', async () => {
+    const context = await paint(html`<div><svg style="display:block;width:100px;height:100px">
+      <g fill="none" stroke="#2864c8" stroke-width="4" stroke-dasharray="8 4">
+        <line x2="96" y1="20" y2="20"></line>
+        <line x2="96" y1="40" y2="40" stroke-dashoffset="2"></line>
+        <line x2="96" y1="60" y2="60" stroke-dasharray="0 0"></line>
+      </g>
+    </svg></div>`);
+    const ink = [40, 100, 200, 255];
+    expect(rgba(context, 7, 20)).to.deep.equal(ink);
+    expect(rgba(context, 9, 20)[3]).to.equal(0);
+    expect(rgba(context, 7, 40)[3]).to.equal(0);
+    expect(rgba(context, 11, 40)).to.deep.equal(ink);
+    expect(rgba(context, 9, 60)).to.deep.equal(ink);
+  });
+
+  it('anchors RTL chart labels at the right and centers an x-height label on its tick', async () => {
+    const context = await paint(html`<div><svg style="display:block;width:100px;height:100px;font:20px sans-serif">
+      <text x="50" y="24" direction="rtl" text-anchor="start" style="unicode-bidi:plaintext">12</text>
+      <text x="50" y="54" direction="rtl" text-anchor="end" style="unicode-bidi:plaintext">12</text>
+      <text x="50" y="80" text-anchor="middle" dominant-baseline="middle">xxx</text>
+    </svg></div>`);
+    function inkIn(x: number, y: number, width: number, height: number): number {
+      const pixels = context.getImageData(x, y, width, height).data;
+      let count = 0;
+      for (let index = 3; index < pixels.length; index += 4) {
+        if (pixels[index]! > 64) count++;
+      }
+      return count;
+    }
+    expect(inkIn(0, 0, 50, 30)).to.be.greaterThan(15);
+    expect(inkIn(51, 0, 49, 30)).to.equal(0);
+    expect(inkIn(51, 32, 49, 26)).to.be.greaterThan(15);
+    expect(inkIn(0, 32, 49, 26)).to.equal(0);
+    const rows = Array.from({ length: 30 }, (_, index) => 65 + index).filter(y => inkIn(25, y, 50, 1));
+    expect((rows[0]! + rows.at(-1)!) / 2).to.be.closeTo(80, 1.5);
+  });
+
+  it('leaves empty marks and unpainted chart annotations transparent beside visible data', async () => {
+    const context = await paint(html`<div><svg style="display:block;width:100px;height:100px;font:16px sans-serif">
+      <circle cx="10" cy="10" r="0"></circle>
+      <ellipse cx="22" cy="22" rx="8" ry="0"></ellipse>
+      <path fill="red"></path>
+      <text x="10" y="45"><title>Missing value</title></text>
+      <text x="10" y="60" fill="none" stroke="none">Pending</text>
+      <rect x="10" y="75" width="12" height="12" fill="green"></rect>
+    </svg></div>`);
+    const pixels = context.getImageData(0, 0, 100, 70).data;
+    expect(pixels.some((value, index) => index % 4 === 3 && value > 0)).to.equal(false);
+    expect(rgba(context, 15, 80)).to.deep.equal([0, 128, 0, 255]);
+  });
+
+});

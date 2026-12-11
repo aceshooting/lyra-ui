@@ -448,3 +448,28 @@ describe('multi-split collapse and constraint contracts', () => {
     expect(getComputedStyle(divider).minInlineSize).to.equal('0px');
   });
 });
+
+it('reserves the actual gutter when a padded divider changes box sizing', async () => {
+  const split = await fixture<LyraMultiSplit>(html`<lr-multi-split
+    style="inline-size:608px;block-size:160px;--lr-multi-split-divider-target-size:40px"
+    .sizes=${[50, 50]} .panelConstraints=${[{ minPx: 300 }, { minPx: 260 }]}>
+    <div>Navigation</div><div>Content</div>
+  </lr-multi-split>`);
+  const divider = split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]')!;
+  const leadingPanel = split.children[0]!;
+  const trailingPanel = split.children[1]!;
+  divider.style.paddingInline = '4px';
+  divider.style.borderInline = '2px solid currentColor';
+  split.style.setProperty('--lr-multi-split-divider-target-size', '32px');
+  for (const [boxSizing, extent] of [['content-box', 44], ['border-box', 32]] as const) {
+    divider.style.boxSizing = boxSizing;
+    await waitUntil(() => {
+      const leading = leadingPanel.getBoundingClientRect().width;
+      const trailing = trailingPanel.getBoundingClientRect().width;
+      const gutter = divider.getBoundingClientRect().width;
+      return Math.abs(gutter - extent) < 0.1 && leading >= 299.9 && trailing >= 259.9 &&
+        Math.abs(leading + trailing + gutter - 608) < 0.2;
+    });
+    expect(split.sizes).to.deep.equal([50, 50]);
+  }
+});

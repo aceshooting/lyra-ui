@@ -349,3 +349,32 @@ describe('lr-combobox minimum query length', () => {
     }
   });
 });
+
+it('retires settled rich results below the minimum and shows only the next provider result', async () => {
+  const calls: string[] = [];
+  const source: ComboboxSource = async query => {
+    calls.push(query);
+    return query === 'north'
+      ? [{ value: 'north', label: 'North', html: '<b>North</b>' }]
+      : [{ value: 'south', label: 'South', html: '<i>South</i>' }];
+  };
+  const el = await fixture<LyraCombobox>(html`<lr-combobox label="Search" min-query-length="3" source-delay="0"
+    .source=${source}></lr-combobox>`);
+  el.inputValue = 'north';
+  await el.show();
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="option"] b')?.textContent === 'North');
+  el.inputValue = 'n';
+  await settle(el);
+  expectClosed(el);
+  expect(optionCount(el)).to.equal(0);
+  expect(el.sourceTotal).to.equal(0);
+  expect(input(el).value).to.equal('n');
+  expect(calls).to.deep.equal(['north']);
+
+  el.inputValue = 'south';
+  await el.show();
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="option"] i')?.textContent === 'South');
+  expect(optionCount(el)).to.equal(1);
+  expect(el.shadowRoot!.textContent).not.to.include('North');
+  expect(calls).to.deep.equal(['north', 'south']);
+});

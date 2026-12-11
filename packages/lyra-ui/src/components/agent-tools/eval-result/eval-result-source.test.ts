@@ -482,3 +482,30 @@ it('wraps cellPart, href, barValue, and editInvalid against original source reco
   grid.dispatchEvent(staleRetry);
   expect(staleRetry.defaultPrevented).to.equal(true);
 });
+
+it('retries the failed initial fallback lookup through the table action and restores the fallback review', async () => {
+  const { source, pages } = provider();
+  const query = source.query;
+  let fail = true;
+  source.query = request => {
+    if (fail) {
+      pages.push([request.page, request.pageSize]);
+      return Promise.reject(new Error('Provider failed'));
+    }
+    return query(request);
+  };
+  const host = await fixture<LyraEvalResult>(html`<lr-eval-result .dataSource=${source}
+    .sourcePage=${2} .sourcePageSize=${3} .strings=${{ tableLoadFailed: 'Cannot load runs', retry: 'Try again' }}
+  ></lr-eval-result>`);
+  const retry = () => host.shadowRoot?.querySelector('lr-table')?.shadowRoot?.querySelector<HTMLButtonElement>('[part="retry-button"]');
+  await waitUntil(() => !!retry(), 'initial result page displays a retry action');
+  expect(retry()?.textContent?.trim()).to.equal('Try again');
+  expect(host.sourceTotal).to.equal(null);
+  fail = false;
+  retry()!.click();
+  await table(host, 'r6');
+  await review(host, 'r0');
+  expect(pages).to.deep.equal([[0, 1], [0, 1], [2, 3]]);
+  expect(host.sourcePage).to.equal(2);
+  expect(host.sourceTotal).to.equal(12);
+});

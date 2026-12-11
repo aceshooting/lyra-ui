@@ -382,6 +382,28 @@ describe('document token layer: provider identity', () => {
     expect(constructedCopies(root), 'explicit adoption repairs the root').to.equal(1);
   });
 
+  it('restores scoped tokens when an application stylesheet stops matching and a new component connects', async () => {
+    const host = (await fixture(html`<app-token-shell></app-token-shell>`)) as AppShell;
+    host.markup = '<section class="lr-dark"><lr-layer-probe></lr-layer-probe></section>';
+    const root = host.shadowRoot!;
+    const provider = document.createElement('style');
+    provider.media = 'screen';
+    provider.textContent = DOCUMENT_TOKEN_CSS;
+    root.prepend(provider);
+    adoptLyraTokens(root);
+    const first = await probeIn(root);
+    expect(constructedCopies(root)).to.equal(0);
+    expect(surfaceOf(first)).to.deep.equal(DARK_SURFACE);
+
+    provider.media = 'print';
+    const next = document.createElement(tag('layer-probe')) as LayerProbe;
+    root.querySelector('section')!.append(next);
+    await next.updateComplete;
+    expect(constructedCopies(root)).to.equal(1);
+    expect(surfaceOf(first)).to.deep.equal(DARK_SURFACE);
+    expect(surfaceOf(next)).to.deep.equal(DARK_SURFACE);
+  });
+
   /**
    * A stylesheet that inlined theme.css mid-file, as Vite, Sass and postcss-import do with `@import`:
    * more application rules follow the layer than the tail look reads.

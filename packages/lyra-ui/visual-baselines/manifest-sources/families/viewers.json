@@ -30,6 +30,25 @@
     {
       "id": "archiveviewer--default",
       "profile": "standard"
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "A highlight, note and rectangle overlay the page text. Human visual review is pending."
+    },
+    {
+      "id": "documentviewer-pdfviewer--annotate-narrow-320",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The annotation toolbar and page share a 320px allocation. Human visual review is pending."
+    },
+    {
+      "id": "documentviewer-pdfviewer--forms",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Text and signature fields sit on the page at their document coordinates. Human visual review is pending."
     }
   ],
   "tagCoverage": {
@@ -52,7 +71,10 @@
       "documentviewer-pagerail--mediated"
     ],
     "lr-pdf-viewer": [
-      "documentviewer-pdfviewer--default"
+      "documentviewer-pdfviewer--default",
+      "documentviewer-pdfviewer--annotate",
+      "documentviewer-pdfviewer--annotate-narrow-320",
+      "documentviewer-pdfviewer--forms"
     ]
   }
 }

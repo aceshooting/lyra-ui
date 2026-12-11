@@ -1166,3 +1166,27 @@ it('ignores a second pointer moving or lifting while another pointer drives a co
   expect(requests).to.deep.equal([live[0]]);
   expect(handle.hasAttribute('data-resizing')).to.equal(false);
 });
+
+it('rolls back a canceled drag after its column is removed without resizing the replacement', async () => {
+  const el = await fixture<LyraTable<Row>>(html`<lr-table .rows=${rows}></lr-table>`);
+  el.columns = [{ ...columns[0]!, width: '120px', resizable: true }, columns[1]!];
+  await el.updateComplete;
+  const handle = el.shadowRoot!.querySelector<HTMLElement>('[part="resize-handle"]')!;
+  handle.setPointerCapture = () => {};
+  handle.releasePointerCapture = () => {};
+  const requests: string[] = [];
+  el.addEventListener('lr-column-resize-request', (event) => requests.push(event.detail.columnKey));
+  handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 7, clientX: 100 }));
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: 140 }));
+  expect(handle.hasAttribute('data-resizing')).to.equal(true);
+  el.columns = [{ ...columns[1]!, width: '90px', resizable: true }];
+  await el.updateComplete;
+  window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7 }));
+  await el.updateComplete;
+  expect(requests).to.deep.equal([]);
+  const remaining = el.shadowRoot!.querySelector<HTMLElement>('col[data-col-key="score"]')!;
+  expect(remaining.style.inlineSize).to.equal('90px');
+  el.columns = [{ ...columns[0]!, width: '120px', resizable: true }, columns[1]!];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector<HTMLElement>('col[data-col-key="name"]')!.style.inlineSize).to.equal('120px');
+});

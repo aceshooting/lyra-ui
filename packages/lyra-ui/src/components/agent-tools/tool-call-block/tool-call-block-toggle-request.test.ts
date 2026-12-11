@@ -54,6 +54,33 @@ describe('tool call block toggle request', () => {
     expect(log).to.deep.equal(['request:{"expanded":true,"callId":"c1","invocationId":"c1"}:false', 'toggle:true']);
     expect(clickTargets).to.deep.equal(['header']);
   });
+
+  it('leaves a replacement call collapsed when the old call retires during the request', async () => {
+    const el = await fixture<LyraToolCallBlock>(html`
+      <lr-tool-call-block name="Search" call-id="old-call" .result=${'Old result'}></lr-tool-call-block>
+    `);
+    const requests: string[] = [];
+    const toggles: string[] = [];
+    el.addEventListener('lr-toggle-request', event => { requests.push(event.detail.callId); });
+    el.addEventListener('lr-toggle-request', () => {
+      el.callId = 'new-call';
+      el.result = 'New result';
+    }, { once: true });
+    el.addEventListener('lr-toggle', event => { toggles.push(event.detail.callId); });
+
+    headerOf(el).click();
+    await el.updateComplete;
+    expect(requests).to.deep.equal(['old-call']);
+    expect(toggles).to.deep.equal([]);
+    expect(el.expanded).to.equal(false);
+    expect(headerOf(el).getAttribute('aria-expanded')).to.equal('false');
+
+    headerOf(el).click();
+    await el.updateComplete;
+    expect(requests).to.deep.equal(['old-call', 'new-call']);
+    expect(toggles).to.deep.equal(['new-call']);
+    expect(el.expanded).to.equal(true);
+  });
 });
 
 it('queues host focus until the disclosure renders without replaying an early click', async () => {

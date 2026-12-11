@@ -21,6 +21,9 @@ import '../components/lr-time-range.js';
 import '../components/lr-icon-button.js';
 import '../components/lr-swatch-picker.js';
 import '../components/lr-date-input.js';
+import '../components/lr-date-time-input.js';
+import '../components/lr-duration-input.js';
+import '../components/lr-period-picker.js';
 import '../components/lr-date-picker.js';
 import '../components/lr-radio.js';
 import '../components/lr-time-input.js';
@@ -36,6 +39,8 @@ const TARGETS = [
   ['textarea', '[part="textarea"]'],
   ['select', '[part="trigger"]'],
   ['combobox', '[part="combobox-input"]'],
+  ['duration-input', 'input[part="input"]'],
+  ['period-picker', 'button[part="trigger"]'],
 ] as const;
 
 class NeverRenders extends LyraElement {
@@ -64,6 +69,40 @@ for (const [name, selector] of TARGETS) {
     await Promise.resolve();
     expect(document.activeElement === el, 'host is the active element').to.be.true;
     expect(el.shadowRoot!.activeElement === el.shadowRoot!.querySelector(selector), 'inner target').to.be.true;
+  });
+}
+
+it('date-time-input forwards initial focus through its date field to the native input', async () => {
+  const host = await container();
+  const el = document.createElement('lr-date-time-input');
+  el.label = 'Appointment';
+  host.append(el);
+  expect(el.hasUpdated).to.equal(false);
+  el.focus({ preventScroll: true });
+  await el.updateComplete;
+  const date = el.shadowRoot!.querySelector('lr-date-input')!;
+  await date.updateComplete;
+  const input = date.shadowRoot!.querySelector<HTMLInputElement>('input[part="input"]');
+  expect(document.activeElement === el && el.shadowRoot!.activeElement === date).to.equal(true);
+  expect(input !== null && date.shadowRoot!.activeElement === input).to.equal(true);
+});
+
+for (const name of ['duration-input', 'period-picker', 'date-time-input'] as const) {
+  it(`${name} rechecks disabled before replaying focus and can be focused after re-enabling`, async () => {
+    const host = await container();
+    const outside = document.createElement('button');
+    host.append(outside);
+    outside.focus();
+    const el = document.createElement(`lr-${name}` as const);
+    host.append(el);
+    el.focus();
+    el.disabled = true;
+    await el.updateComplete;
+    expect(document.activeElement === outside).to.equal(true);
+    el.disabled = false;
+    await el.updateComplete;
+    el.focus();
+    expect(document.activeElement === el).to.equal(true);
   });
 }
 

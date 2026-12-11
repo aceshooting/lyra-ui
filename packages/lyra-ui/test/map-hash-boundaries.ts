@@ -62,6 +62,27 @@ export function mapHashBoundaryTests(direction: 'read' | 'write'): void {
         });
       }
     }
+    if (direction === 'read') {
+      it('avoids a redundant URL jump on a planar engine and applies a newly requested orientation', async () => {
+        const { element, peer } = await mountCameraPeerMap();
+        element.hash = true;
+        await element.updateComplete;
+        Reflect.set(peer, 'getBearing', undefined);
+        Reflect.set(peer, 'getPitch', undefined);
+        const camera = `${peer.zoom}/${peer.center[1]}/${peer.center[0]}`;
+        const jumps = () => peer.calls.filter(call => call === 'jumpTo').length;
+        const initial = jumps();
+        history.replaceState({ page: 2 }, '', `#section&map=${camera}`);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        expect(jumps()).to.equal(initial);
+        history.replaceState({ page: 2 }, '', `#section&map=${camera}/45/30`);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        expect(jumps()).to.equal(initial + 1);
+        expect([peer.bearing, peer.pitch]).to.deep.equal([45, 30]);
+        expect(location.hash).to.equal(`#section&map=${camera}/45/30`);
+        expect(history.state).to.deep.equal({ page: 2 });
+      });
+    }
     if (direction === 'write') {
       it('writes an unrotated, untilted URL camera for an engine without bearing or pitch readers', async () => {
         const { element, peer } = await mountCameraPeerMap();

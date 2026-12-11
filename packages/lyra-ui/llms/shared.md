@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 330
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 331
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -6793,6 +6793,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipReactProps;
   'lr-attachment-trigger': LyraAttachmentTriggerReactProps;
   'lr-audio-visualizer': LyraAudioVisualizerReactProps;
+  'lr-audio-waveform': LyraAudioWaveformReactProps;
   'lr-av-player': LyraAvPlayerReactProps;
   'lr-avatar': LyraAvatarReactProps;
   'lr-avatar-group': LyraAvatarGroupReactProps;
@@ -7274,6 +7275,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraComponentTypeMap['lr-attachment-chip']['element'];
   'lr-attachment-trigger': LyraComponentTypeMap['lr-attachment-trigger']['element'];
   'lr-audio-visualizer': LyraComponentTypeMap['lr-audio-visualizer']['element'];
+  'lr-audio-waveform': LyraComponentTypeMap['lr-audio-waveform']['element'];
   'lr-av-player': LyraComponentTypeMap['lr-av-player']['element'];
   'lr-avatar': LyraComponentTypeMap['lr-avatar']['element'];
   'lr-avatar-group': LyraComponentTypeMap['lr-avatar-group']['element'];
@@ -7621,6 +7623,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipSvelteProps;
   'lr-attachment-trigger': LyraAttachmentTriggerSvelteProps;
   'lr-audio-visualizer': LyraAudioVisualizerSvelteProps;
+  'lr-audio-waveform': LyraAudioWaveformSvelteProps;
   'lr-av-player': LyraAvPlayerSvelteProps;
   'lr-avatar': LyraAvatarSvelteProps;
   'lr-avatar-group': LyraAvatarGroupSvelteProps;
@@ -8214,6 +8217,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-attachment-chip': LyraAttachmentChipVueProps;
   'lr-attachment-trigger': LyraAttachmentTriggerVueProps;
   'lr-audio-visualizer': LyraAudioVisualizerVueProps;
+  'lr-audio-waveform': LyraAudioWaveformVueProps;
   'lr-av-player': LyraAvPlayerVueProps;
   'lr-avatar': LyraAvatarVueProps;
   'lr-avatar-group': LyraAvatarGroupVueProps;

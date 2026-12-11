@@ -98,6 +98,26 @@ async function chooseFormat(el: LyraDataView, format: string): Promise<void> {
 }
 
 describe('<lr-data-view>', () => {
+
+  it('keeps the most recent row source when a reactive array replaces itself during binding', async () => {
+    const el = await mount();
+    const replacement = [{ region: 'Replacement', sales: 3, visits: 6 }];
+    const previous = new Proxy([{ region: 'Previous', sales: 1, visits: 2 }], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') el.rows = replacement;
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    el.rows = previous;
+    await el.updateComplete;
+    const table = el.shadowRoot!.querySelector<HTMLElement>('[part="table"]')!;
+    const cells = Array.from(table.shadowRoot!.querySelectorAll('[part~="row"] [part~="cell"]'), cell => cell.textContent?.trim());
+    expect(cells).to.include('Replacement');
+    expect(cells).not.to.include('Previous');
+    const retained = el.rows;
+    el.rows = replacement;
+    expect(el.rows === retained).to.equal(true);
+  });
   it('shows every column and row in the table view by default, accessibly', async () => {
     const el = await mount();
     const table = el.shadowRoot!.querySelector<HTMLElement>('[part="table"]')!;
@@ -543,6 +563,47 @@ describe('<lr-data-view>', () => {
     expect(reads).to.equal(0);
   });
 
+  for (const outcome of ['ready', 'failed'] as const) {
+    it(`ignores a ${outcome} PNG snapshot after its source data changes`, async () => {
+      const el = await mount();
+      await showView(el, 'bar');
+      const originalChart = chart(el)!;
+      let finish!: (value: string) => void;
+      let fail!: (error: Error) => void;
+      let capturing = false;
+      const snapshot = new Promise<string>((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      });
+      const exportData = originalChart.exportData;
+      const snapshotPng = originalChart.snapshotPng;
+      const outcomes: string[] = [];
+      let downloads = 0;
+      const restore = stubAnchorClick(() => { downloads++; });
+      el.addEventListener('lr-export-complete', event => outcomes.push(event.type));
+      el.addEventListener('lr-export-error', event => outcomes.push(event.type));
+      try {
+        originalChart.exportData = () => '';
+        originalChart.snapshotPng = () => { capturing = true; return snapshot; };
+        await chooseFormat(el, 'png');
+        await waitUntil(() => capturing, 'the chart started the PNG snapshot');
+        el.rows = [{ region: 'West', sales: 7, visits: 2 }];
+        await el.updateComplete;
+        if (outcome === 'ready') finish('data:image/png;base64,iVBORw0KGgo=');
+        else fail(new Error('Previous snapshot canceled'));
+        await snapshot.catch(() => undefined);
+        expect(downloads).to.equal(0);
+        expect(outcomes).to.deep.equal([]);
+        expect(chart(el)!.labels).to.deep.equal(['West']);
+      } finally {
+        finish('');
+        originalChart.exportData = exportData;
+        originalChart.snapshotPng = snapshotPng;
+        restore();
+      }
+    });
+  }
+
   it('discards an image export if its request listener replaces the active view', async () => {
     const el = await mount();
     await showView(el, 'bar');
@@ -556,6 +617,64 @@ describe('<lr-data-view>', () => {
       el.view = 'table';
       expect(el.exportData('svg')).to.equal('');
     } finally { restore(); }
+  });
+
+  it('reports one CSV download error and lets the user retry with the chosen delimiter', async () => {
+    const el = await mount();
+    el.setAttribute('delimiter', 'tab');
+    el.filename = ' ';
+    await el.updateComplete;
+    const failure = new Error('Download unavailable');
+    const errors: unknown[] = [];
+    const completed: string[] = [];
+    el.addEventListener('lr-export-error', event => errors.push(event.detail));
+    el.addEventListener('lr-export-complete', event => completed.push(event.detail.format));
+    const restore = stubAnchorClick(() => { throw failure; });
+    try {
+      await chooseFormat(el, 'csv');
+      expect(errors).to.deep.equal([{ format: 'csv', error: failure }]);
+      expect(completed).to.deep.equal([]);
+      await waitUntil(() => announced().includes('Export failed'), 'download failure announced');
+    } finally { restore(); }
+    const saved = await captureDownload(() => chooseFormat(el, 'csv'));
+    expect(saved.name).to.equal('data.csv');
+    expect(saved.text.split('\r\n').slice(0, 2)).to.deep.equal(['Region\tSales\tVisits', 'North\t1234.5\t3']);
+    expect(completed).to.deep.equal(['csv']);
+    expect(errors).to.have.length(1);
+  });
+
+  it('keeps the previous value column when its requested replacement no longer fits the data', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    const pickerBefore = picker(el)!;
+    let changes = 0;
+    el.addEventListener('lr-data-view-column-change', () => { changes++; });
+    el.addEventListener('lr-data-view-column-change-request', () => {
+      el.columns = COLUMNS.filter(column => column.id !== 'visits');
+    }, { once: true });
+    await chooseOption(pickerBefore, 'visits');
+    await el.updateComplete;
+    expect(changes).to.equal(0);
+    expect(el.valueColumn).to.equal(null);
+    expect(el.resolvedValueColumn).to.equal('sales');
+    expect(chart(el)!.datasets[0]!.data).to.deep.equal([1234.5, 300, 200]);
+    expect(picker(el) === null).to.equal(true);
+  });
+
+  it('announces view changes in the new document after adoption', async () => {
+    const el = await mount();
+    el.strings = { dataViewViewChanged: 'Adopted panel now shows {view}' };
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Data panel"></iframe>`);
+    const destination = frame.contentDocument!;
+    try {
+      destination.body.append(destination.adoptNode(el));
+      await el.updateComplete;
+      await showView(el, 'bar');
+      await waitUntil(() => Array.from(destination.querySelectorAll('[data-lr-live-region]'))
+        .some(region => region.textContent?.includes('Adopted panel now shows Bar chart')), 'view announced in the new document');
+      expect(el.activeView).to.equal('bar');
+      expect(announced()).to.not.include('Adopted panel now shows');
+    } finally { el.remove(); }
   });
 
   it('uses the effective locale for automatic CSV delimiters and decimal marks', async () => {

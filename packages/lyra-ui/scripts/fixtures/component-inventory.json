@@ -11527,6 +11527,770 @@
       }
     },
     {
+      "tag": "lr-audio-waveform",
+      "family": "media",
+      "classModule": "src/components/media/audio-waveform/audio-waveform.class.ts",
+      "registrationModule": "src/components/lr-audio-waveform.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "decode",
+            "property": "decode",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "disabled",
+            "property": "disabled",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "loop",
+            "property": "loop",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "max-bytes",
+            "property": "maxBytes",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
+            "name": "muted",
+            "property": "muted",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "preload",
+            "property": "preload",
+            "type": "LyraAudioWaveformPreload",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "metadata"
+          },
+          {
+            "name": "src",
+            "property": "src",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "trim",
+            "property": "trim",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "trim-end",
+            "property": "trimEnd",
+            "type": "number | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "trim-start",
+            "property": "trimStart",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "trim-step",
+            "property": "trimStep",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0.1
+          }
+        ],
+        "properties": [
+          {
+            "name": "currentTime",
+            "attribute": null,
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "data",
+            "attribute": null,
+            "type": "Blob | ArrayBuffer | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "decode",
+            "attribute": "decode",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "disabled",
+            "attribute": "disabled",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "duration",
+            "attribute": null,
+            "type": "number",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "loop",
+            "attribute": "loop",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "maxBytes",
+            "attribute": "max-bytes",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 26214400
+          },
+          {
+            "name": "muted",
+            "attribute": "muted",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "paused",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "peaks",
+            "attribute": null,
+            "type": "readonly number[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "preload",
+            "attribute": "preload",
+            "type": "LyraAudioWaveformPreload",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "metadata"
+          },
+          {
+            "name": "src",
+            "attribute": "src",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "trim",
+            "attribute": "trim",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "trimEnd",
+            "attribute": "trim-end",
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "trimRange",
+            "attribute": null,
+            "type": "LyraAudioWaveformRange",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "trimStart",
+            "attribute": "trim-start",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "trimStep",
+            "attribute": "trim-step",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0.1
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "ended",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "error",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "loadedmetadata",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "lr-load",
+            "type": "CustomEvent<{ duration: number }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-pause",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-peaks-load",
+            "type": "CustomEvent<{ peaks: readonly number[]; duration: number }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-play",
+            "type": "CustomEvent<null>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-render-error",
+            "type": "CustomEvent<{ error: unknown; source: LyraAudioWaveformErrorSource }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-time-change",
+            "type": "CustomEvent<{ currentTime: number }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-trim-change",
+            "type": "CustomEvent<LyraAudioWaveformRange>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-trim-input",
+            "type": "CustomEvent<LyraAudioWaveformRange>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "pause",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "play",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "timeupdate",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          },
+          {
+            "name": "volumechange",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "bubbles": false,
+            "composed": false
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "controls",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "play-button",
+            "deprecated": null
+          },
+          {
+            "name": "playhead",
+            "deprecated": null
+          },
+          {
+            "name": "rail",
+            "deprecated": null
+          },
+          {
+            "name": "rail-played",
+            "deprecated": null
+          },
+          {
+            "name": "seek",
+            "deprecated": null
+          },
+          {
+            "name": "selection",
+            "deprecated": null
+          },
+          {
+            "name": "selection-text",
+            "deprecated": null
+          },
+          {
+            "name": "time",
+            "deprecated": null
+          },
+          {
+            "name": "track",
+            "deprecated": null
+          },
+          {
+            "name": "trim-end",
+            "deprecated": null
+          },
+          {
+            "name": "trim-start",
+            "deprecated": null
+          },
+          {
+            "name": "waveform",
+            "deprecated": null
+          },
+          {
+            "name": "waveform-played",
+            "deprecated": null
+          },
+          {
+            "name": "waveform-status",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-audio-waveform-handle-active-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-audio-waveform-handle-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-audio-waveform-handle-hover-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-audio-waveform-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-4rem)"
+          },
+          {
+            "name": "--lr-audio-waveform-played-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-audio-waveform-playhead-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-audio-waveform-seek-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-audio-waveform-seek-hover-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-audio-waveform-selection-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in srgb, var(--lr-color-brand) 16%, transparent)"
+          },
+          {
+            "name": "--lr-audio-waveform-track-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-audio-waveform-wave-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
+          {
+            "name": "--lr-icon-button-active-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-active-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-hover-border",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-hover-color",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-icon-button-radius",
+            "deprecated": null,
+            "hasDefault": false
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "pause",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "play",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "Promise<void>"
+              }
+            ]
+          },
+          {
+            "name": "reload",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "seek",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "seconds",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "toggle",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [
+            "disabled"
+          ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [
+            "ended",
+            "error",
+            "loadedmetadata",
+            "pause",
+            "play",
+            "timeupdate",
+            "volumechange"
+          ],
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus",
+            "pause",
+            "play"
+          ]
+        }
+      }
+    },
+    {
       "tag": "lr-av-player",
       "family": "media",
       "classModule": "src/components/media/av-player/av-player.class.ts",
@@ -127684,15 +128448,29 @@
       },
       "dependencies": {
         "direct": [
+          "lr-dialog",
           "lr-highlight-layer",
+          "lr-signature-pad",
           "lr-virtual-list"
         ],
-        "transitive": [],
+        "transitive": [
+          "lr-icon-button"
+        ],
         "ledger": "scripts/fixtures/component-integration.json"
       },
       "counterparts": [],
       "surface": {
         "attributes": [
+          {
+            "name": "active-annotation-id",
+            "property": "activeAnnotationId",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
           {
             "name": "active-highlight-id",
             "property": "activeHighlightId",
@@ -127702,6 +128480,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "annotate",
+            "property": "annotate",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "annotation-tool",
+            "property": "annotationTool",
+            "type": "LyraPdfAnnotationTool",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "select"
           },
           {
             "name": "fill",
@@ -127722,6 +128520,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "forms",
+            "property": "forms",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "locale",
@@ -127806,6 +128614,16 @@
         ],
         "properties": [
           {
+            "name": "activeAnnotationId",
+            "attribute": "active-annotation-id",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
             "name": "activeHighlightId",
             "attribute": "active-highlight-id",
             "type": "string | null",
@@ -127836,6 +128654,35 @@
             "default": "['page', 'text-quote', 'region']"
           },
           {
+            "name": "annotate",
+            "attribute": "annotate",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "annotations",
+            "attribute": null,
+            "type": "readonly LyraPdfAnnotation[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "annotationTool",
+            "attribute": "annotation-tool",
+            "type": "LyraPdfAnnotationTool",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "select"
+          },
+          {
             "name": "data",
             "attribute": null,
             "type": "Blob | ArrayBuffer | null",
@@ -127864,6 +128711,25 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "none"
+          },
+          {
+            "name": "forms",
+            "attribute": "forms",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "formValues",
+            "attribute": null,
+            "type": "LyraPdfFormValues",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "highlights",
@@ -127974,6 +128840,48 @@
             "constructor": "CustomEvent"
           },
           {
+            "name": "lr-annotation-activate",
+            "type": "CustomEvent<{ annotationId: string | null }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-annotation-change",
+            "type": "CustomEvent<LyraPdfAnnotationChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-annotation-create",
+            "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-annotation-delete",
+            "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-annotation-update",
+            "type": "CustomEvent<LyraPdfAnnotationRequestDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-form-field-change",
+            "type": "CustomEvent<LyraPdfFormFieldChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-form-field-input",
+            "type": "CustomEvent<LyraPdfFormFieldChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
             "name": "lr-highlight-activate",
             "type": "CustomEvent<HighlightActivateDetail>",
             "cancelable": "never",
@@ -128034,11 +128942,91 @@
             "deprecated": null
           },
           {
+            "name": "annotation",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-active",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-draft",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-error",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-highlight",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-ink",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-layer",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-marker",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-note",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-rect",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-signature",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-surface",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-targets",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-tool",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-tool-pressed",
+            "deprecated": null
+          },
+          {
+            "name": "annotation-toolbar",
+            "deprecated": null
+          },
+          {
             "name": "base",
             "deprecated": null
           },
           {
+            "name": "comment-editor",
+            "deprecated": null
+          },
+          {
             "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "form-field",
+            "deprecated": null
+          },
+          {
+            "name": "form-layer",
+            "deprecated": null
+          },
+          {
+            "name": "form-limit",
             "deprecated": null
           },
           {
@@ -128112,6 +129100,42 @@
         ],
         "cssProperties": [
           {
+            "name": "--lr-pdf-viewer-annotation-active-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-focus-ring-color)"
+          },
+          {
+            "name": "--lr-pdf-viewer-annotation-highlight-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-warning)"
+          },
+          {
+            "name": "--lr-pdf-viewer-annotation-ink-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-pdf-viewer-annotation-note-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-pdf-viewer-annotation-signature-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text)"
+          },
+          {
+            "name": "--lr-pdf-viewer-form-field-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
             "name": "--lr-pdf-viewer-height",
             "deprecated": null,
             "hasDefault": true,
@@ -128161,6 +129185,22 @@
               {
                 "parameters": [],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "deleteAnnotation",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "id",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
               }
             ]
           },
@@ -128220,6 +129260,15 @@
               {
                 "parameters": [],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "redo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
               }
             ]
           },
@@ -128298,6 +129347,15 @@
               {
                 "parameters": [],
                 "returnType": "Promise<boolean>"
+              }
+            ]
+          },
+          {
+            "name": "undo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
               }
             ]
           },

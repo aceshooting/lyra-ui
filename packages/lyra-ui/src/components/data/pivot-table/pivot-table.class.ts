@@ -20,7 +20,7 @@ import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from
 import { chevronIcon, sortIcon } from '../../../internal/icons.js';
 import { getDateTimeFormat, getListFormat, getMessageNumberFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { lyraLocaleCatalogVersion } from '../../../internal/localization-runtime.js';
-import { isRepeatedActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import {
   armClickSuppression,
@@ -845,6 +845,7 @@ export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
 
   private onBuilderKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.press) {
+      if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
       event.preventDefault();
       this.cancelDrag();
       return;

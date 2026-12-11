@@ -4,7 +4,7 @@ import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { activateOverlay } from '../../../internal/overlay-manager.js';
-import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
+import { __setAnchoredOverlayRuntimeLoaderForTesting, loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import type { AnchoredSurfaceOptions, PlacementResult } from '../../../internal/positioner.js';
 import '../../lr-map.js';
 import { LYRA_MAP_EMPTY_STYLE, type LyraMap } from '../../lr-map.js';
@@ -32,9 +32,12 @@ function content(): HTMLElement { const section = document.createElement('sectio
 function capture(element: LyraMap): unknown[] { const values: unknown[] = []; element.addEventListener('lr-map-anchor-close', event => { values.push((event as CustomEvent).detail); }); return values; }
 async function placed(element: LyraMap): Promise<void> {
   await element.updateComplete;
-  // The positioner loads asynchronously; parallel browser suites can delay that import beyond
-  // waitUntil's 1-second default even though the real placement completes successfully.
-  await waitUntil(() => { const panel = anchor(element); return !panel.hidden && panel.style.left !== '' && getComputedStyle(panel).visibility !== 'hidden'; }, 'anchor did not finish real placement', { timeout: 4000 });
+  // Wait for the shared positioner before polling for its first visible placement.
+  await loadAnchoredOverlayRuntime();
+  await waitUntil(() => {
+    const panel = anchor(element);
+    return !panel.hidden && panel.style.left !== '' && getComputedStyle(panel).visibility !== 'hidden';
+  }, 'anchor did not finish real placement', { timeout: 4000 });
 }
 async function open(configure?: (element: LyraMap) => void) {
   const slot = content(); const result = await mount(element => { element.append(slot); element.anchorLngLat = [0, 0]; configure?.(element); });
@@ -255,7 +258,11 @@ describe('lr-map anchor placement and close ownership', () => {
     const boundary = document.createElement('div'); boundary.style.cssText = `position:fixed;left:${map.left + 80}px;top:${map.top + 20}px;width:240px;height:240px;pointer-events:none`;
     wrapper.append(boundary); element.anchorBoundary = boundary; await placed(element);
     const clip = boundary.getBoundingClientRect(), panel = anchor(element).getBoundingClientRect(); expect(panel.left).to.be.at.least(clip.left + 7); expect(panel.right).to.be.at.most(clip.right - 7);
-    boundary.style.width = '180px'; peer.fire('resize'); await waitUntil(() => anchor(element).getBoundingClientRect().width <= 166);
+    boundary.style.width = '180px'; peer.fire('resize');
+    // ResizeObserver notifications arrive only in a rendering update. WebKit may not schedule one
+    // for this unpainted boundary while the test polls on timers, so request a frame first.
+    await nextFrame();
+    await waitUntil(() => anchor(element).getBoundingClientRect().width <= 166);
     const tighter = anchor(element).getBoundingClientRect(); expect(tighter.right).to.be.at.most(boundary.getBoundingClientRect().right - 7);
   });
   it('fails closed for throwing boundary geometry and preserves newer intent from geometry reentry', async () => {

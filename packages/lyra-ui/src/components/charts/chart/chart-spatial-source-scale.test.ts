@@ -45,6 +45,30 @@ it('renders bounded full-source density and original bubble radius through table
     tableCells: element.shadowRoot!.querySelectorAll('tbody td').length, domNodes: renderedNodeCount(element),
   });
 });
+it('finishes a spatial CSV snapshot when the first export formatter replaces the source', async () => {
+  const element = await mounted();
+  const replacement = { ...source(), revision: 'replacement' };
+  const formatted: number[] = [];
+  let replaced = false;
+  element.formatter = ({ surface, value, datasetIndex }) => {
+    if (surface !== 'export') return String(value);
+    if (!replaced) {
+      replaced = true;
+      element.preparedData = replacement;
+      element.formatter = () => 'replacement';
+    }
+    if (datasetIndex === 0) formatted.push(value);
+    return String(value);
+  };
+
+  const csv = element.exportData('csv');
+  expect(replaced).to.equal(true);
+  expect(formatted).to.deep.equal([500000, 0, 50, 10]);
+  expect(csv).to.include('point,s,Signal,middle,500000,Middle,0,50,10');
+  expect(csv).not.to.include('replacement');
+  await element.updateComplete;
+});
+
 it('activates stable point/bin identities with representative-only legacy events', async () => {
   const element = await mounted(); const events: unknown[] = []; const bins: unknown[] = []; let legacy = 0;
   element.addEventListener('lr-spatial-point-select', event => events.push((event as CustomEvent).detail));

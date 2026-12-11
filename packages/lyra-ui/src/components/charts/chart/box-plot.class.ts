@@ -989,23 +989,17 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     return normalizeLabel(series.label) ?? this.localize('chartSeriesLabel');
   }
 
-  private formatValue(value: number, surface: 'export', metadata?: LyraChartFormatterMetadata): string | number;
-  private formatValue(value: number, surface: Exclude<LyraChartFormatSurface, 'export'>, metadata?: LyraChartFormatterMetadata): string;
   private formatValue(
     value: number,
-    surface: LyraChartFormatSurface,
+    surface: Exclude<LyraChartFormatSurface, 'export'>,
     metadata: LyraChartFormatterMetadata = {},
-  ): string | number {
+  ): string {
     const legacyContext: LyraChartValueFormatterContext | undefined =
-      surface === 'export' || surface === 'spoken'
+      surface === 'spoken'
         ? 'table'
         : surface === 'visual'
           ? undefined
           : surface;
-    if (surface === 'export') {
-      return callerFormatterCell(this.formatter, { value, surface, ...metadata }) ??
-        callerFormatterCell(this.valueFormatter, value, 'table') ?? value;
-    }
     return callerFormatterText(this.formatter, { value, surface, ...metadata }) ??
       (legacyContext ? callerFormatterText(this.valueFormatter, value, legacyContext) : undefined) ??
       formatChartValue(value, this.effectiveLocale);
@@ -1049,25 +1043,28 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
       'q3',
       'max',
     ], csv);
+    const { labels, datasets, formatter, valueFormatter } = this;
+    const fallbackSeriesLabel = this.localize('chartSeriesLabel');
+    const statistics = ['min', 'q1', 'median', 'q3', 'max'] as const;
     const rows: string[] = [];
-    this.datasets.forEach((series, datasetIndex) => {
+    datasets.forEach((series, datasetIndex) => {
       series.data.forEach((point, index) => {
         if (!this.validPoint(point)) return;
         const metadata: LyraChartFormatterMetadata = {
           datasetIndex,
           index,
-          label: this.labels[index] || undefined,
+          label: labels[index] || undefined,
           seriesLabel: series.label,
           axis: 'y',
         };
         rows.push(csvRow([
-          this.labels[index] ?? '',
-          this.seriesDisplayLabel(series),
-          this.formatValue(point.min, 'export', { ...metadata, statistic: 'min' }),
-          this.formatValue(point.q1, 'export', { ...metadata, statistic: 'q1' }),
-          this.formatValue(point.median, 'export', { ...metadata, statistic: 'median' }),
-          this.formatValue(point.q3, 'export', { ...metadata, statistic: 'q3' }),
-          this.formatValue(point.max, 'export', { ...metadata, statistic: 'max' }),
+          labels[index] ?? '',
+          normalizeLabel(series.label) ?? fallbackSeriesLabel,
+          ...statistics.map(statistic => {
+            const value = point[statistic];
+            return callerFormatterCell(formatter, { value, surface: 'export', ...metadata, statistic }) ??
+              callerFormatterCell(valueFormatter, value, 'table') ?? value;
+          }),
         ], csv));
       });
     });

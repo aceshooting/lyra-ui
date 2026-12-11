@@ -22,6 +22,7 @@ import '../components/lr-artifact-panel.js';
 import '../components/lr-attachment-chip.js';
 import '../components/lr-attachment-trigger.js';
 import '../components/lr-audio-visualizer.js';
+import '../components/lr-audio-waveform.js';
 import '../components/lr-av-player.js';
 import '../components/lr-avatar.js';
 import '../components/lr-avatar-group.js';

@@ -577,7 +577,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     fileBudget.baseArtifactCeiling +
       fileBudget.stableTagAliasCount * fileBudget.emittedFilesPerAlias +
       fileBudget.measuredEntrypointRemainder,
-    3_511,
+    3_523,
     'the derivation must bind the reviewed complete package inventory',
   );
   assert.equal(
@@ -587,24 +587,36 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.equal(
     actualBudgets.maximum.fileCount,
-    3_518,
+    3_530,
     'the complete inventory retains exactly seven scaffold files',
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 29_089_280],
+    [9_999_999, 29_279_808],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
   assert.deepEqual(actualBudgets.unpackedBudgetPolicy, {
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
-    reviewedMeasurementBytes: 29_057_785,
-    headroomBytes: 31_495,
+    reviewedMeasurementBytes: 29_247_391,
+    headroomBytes: 32_417,
     targetAt25PercentBytes: 28_882_563,
   });
 
   const requiredAdditions = [
+    'dist/components/lr-audio-waveform.d.ts',
+    'dist/components/lr-audio-waveform.js',
+    'dist/components/media/audio-waveform/audio-waveform-decode.js',
+    'dist/components/media/audio-waveform/audio-waveform.class.d.ts',
+    'dist/components/media/audio-waveform/audio-waveform.class.js',
+    'dist/components/media/audio-waveform/audio-waveform.styles.js',
+    'dist/internal/waveform-peaks.js',
+    'llms/components/lr-audio-waveform.md',
+    'dist/components/viewers/pdf-viewer/pdf-annotation-model.d.ts',
+    'dist/components/viewers/pdf-viewer/pdf-annotation-model.js',
+    'dist/components/viewers/pdf-viewer/pdf-annotation-runtime.js',
+    'dist/internal/history-shortcut.js',
     'dist/components/data/kanban/kanban-model.d.ts',
     'dist/components/data/kanban/kanban-model.js',
     'dist/components/data/kanban/kanban.class.d.ts',
@@ -685,7 +697,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     'dist/utilities/element-from-point.js',
     'llms/components/lr-element-picker.md',
   ];
-  for (const fileCount of [3_511, 3_518, 3_519]) {
+  for (const fileCount of [3_523, 3_530, 3_531]) {
     const extraFiles = Array.from(
       { length: fileCount - requiredTarballFiles.length - requiredAdditions.length },
       (_, index) => `dist/required-entrypoint-${index}.js`,
@@ -698,7 +710,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     const findings = packageBudgetFindings(metrics, actualBudgets);
     assert.deepEqual(
       findings,
-      fileCount === 3_519 ? ['fileCount 3,519 exceeds hard budget 3,518'] : [],
+      fileCount === 3_531 ? ['fileCount 3,531 exceeds hard budget 3,530'] : [],
       'the measured package and exact reserve pass, while one additional artifact fails',
     );
   }
@@ -719,22 +731,22 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.unpackedBytes, 4_491_456);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-map'].maximum.fileCount, 698);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.packedBytes, 2_202_304);
-  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 9_964_736);
+  assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.unpackedBytes, 10_129_280);
   assert.equal(actualBudgets.companions['@aceshooting/lyra-translations'].maximum.fileCount, 1_121);
   assert.deepEqual(
     [actualBudgets.companions['@aceshooting/lyra-ide'].maximum.packedBytes, actualBudgets.companions['@aceshooting/lyra-ide'].maximum.unpackedBytes],
-    [2_197_504, 11_634_944],
+    [2_210_816, 11_699_328],
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 17_686_272, unpackedBytes: 66_812_288, fileCount: 2_798,
+    packedBytes: 17_749_888, unpackedBytes: 67_143_488, fileCount: 2_807,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));
   assert.deepEqual(companionBudgetFindings({ packedBytes: 1, unpackedBytes: 1, fileCount: 4, files: ide }, '@aceshooting/lyra-ide', actualBudgets), []);
   assert.deepEqual(
     companionBudgetFindings({ packedBytes: 1, unpackedBytes: 99_000_000, fileCount: 3, files: ide.slice(1) }, '@aceshooting/lyra-ide', actualBudgets),
-    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,634,944'],
+    ['published tarball is missing required file: custom-elements.json', 'unpackedBytes 99,000,000 exceeds hard budget 11,699,328'],
   );
   assert.throws(() => companionBudgetFindings({ files: [] }, '@example/other', actualBudgets), /no companion package budget/u);
   assert.deepEqual(parsePackageSizeArguments(['--package', '@aceshooting/lyra-translations', '--tarball', 'a.tgz']), { package: '@aceshooting/lyra-translations', tarball: 'a.tgz' });

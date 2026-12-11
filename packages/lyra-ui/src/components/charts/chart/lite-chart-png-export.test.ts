@@ -247,3 +247,10 @@ describe('lr-histogram builtin renderer PNG export', () => {
     expect(await pending).to.equal('InvalidStateError');
   });
 });
+
+it('rejects a blank snapshot background and exports the next image with its requested fill', async () => {
+  const el = await chart();
+  expect(await failure(el.snapshotPng({ background: '   ' }))).to.equal('RangeError');
+  const image = await imagePixels(await el.snapshotPng({ background: '#ff00ff', width: 120, height: 60 }));
+  expect(pixel(image, 0, 0)).to.deep.equal([255, 0, 255, 255]);
+});

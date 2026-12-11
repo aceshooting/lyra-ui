@@ -943,6 +943,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     const after = this.afterClones;
     if (!before || !after) return;
     const alignedSide = this.alignTarget?.dataset['carouselClone'];
+    const viewport = this.viewport;
+    const reachedEndcap = alignedSide && this.alignTarget && viewport &&
+      Math.abs(this.axisOffsetOf(this.alignTarget, viewport)) <= 2;
     before.replaceChildren();
     after.replaceChildren();
     const slides = this.slideElements();
@@ -959,11 +962,15 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     // A scroll still travelling to a replaced endcap follows its rebuilt twin (or the original
     // slide), so settling neither waits on a detached element nor stops adopting user scrolls.
     if ((alignedSide === 'before' || alignedSide === 'after') && this.alignIndex !== undefined) {
-      const target =
-        loopCloneFor(alignedSide === 'before' ? before : after, this.alignIndex) ??
-        slides[this.alignIndex];
-      if (target) this.alignTarget = target;
-      else this.clearAlignment();
+      const slide = slides[this.alignIndex];
+      const target = reachedEndcap ? slide :
+        loopCloneFor(alignedSide === 'before' ? before : after, this.alignIndex) ?? slide;
+      if (target) {
+        this.alignTarget = target;
+        // A browser can snap back to the previous real slide when its current endcap is removed.
+        // Re-home a completed wrap immediately, while an in-flight wrap keeps its rebuilt target.
+        if (reachedEndcap && viewport) this.scrollByAxis(viewport, this.axisOffsetOf(target, viewport), 'instant');
+      } else this.clearAlignment();
     }
   }
 

@@ -45,6 +45,7 @@ import { labelWithVisibleText, normalizeLabel } from '../../../internal/accessib
 import { styles } from './av-player.styles.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveBoundedCanvasAllocation } from '../../../internal/canvas.js';
+import { paintWaveformBars, reduceWaveformPeaks } from '../../../internal/waveform-peaks.js';
 import { sourceCount, sourceRevision } from '../../../internal/source-request-controller.js';
 import type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
 export type { LyraPreparedWaveform } from '../../../utilities/data-preparation.js';
@@ -228,31 +229,6 @@ interface OwnedAnimationFrame {
 function positiveFinite(value: number): number {
   const finite = finiteNumber(value, 1);
   return finite > 0 ? finite : 1;
-}
-
-/** Builds only the bars a canvas can physically display without changing the public source array.
- *  Each pre-endpoint bucket keeps its maximum so a narrow spike remains visible; the endpoint gets
- *  its own final column so it remains an exact sample rather than an accidental bucket maximum. */
-function waveformPaintPeaks(peaks: readonly number[], maxBars: number): readonly number[] {
-  const barCount = Math.max(1, Math.floor(finiteNumber(maxBars, 1)));
-  if (peaks.length <= barCount) return peaks;
-
-  const finalIndex = peaks.length - 1;
-  if (barCount === 1) return [finiteRange(peaks[finalIndex]!, 0, 0, 1)];
-
-  const result = new Array<number>(barCount);
-  const preEndpointBars = barCount - 1;
-  for (let barIndex = 0; barIndex < preEndpointBars; barIndex += 1) {
-    const start = Math.floor((barIndex * finalIndex) / preEndpointBars);
-    const end = Math.floor(((barIndex + 1) * finalIndex) / preEndpointBars);
-    let peak = 0;
-    for (let sampleIndex = start; sampleIndex < end; sampleIndex += 1) {
-      peak = Math.max(peak, finiteRange(peaks[sampleIndex]!, 0, 0, 1));
-    }
-    result[barIndex] = peak;
-  }
-  result[preEndpointBars] = finiteRange(peaks[finalIndex]!, 0, 0, 1);
-  return result;
 }
 
 export interface LyraAvPlayerEventMap {
@@ -1553,14 +1529,8 @@ export class LyraAvPlayer extends DocumentAnchorTarget(LyraAvPlayerBase) {
     ctx.fillStyle = resolveCanvasColor(this, 'var(--lr-color-brand)', ownerWindow.getComputedStyle(this).color);
     const peaks = this._waveform !== null && this.waveformSnapshot
       ? preparedWaveformPeaks(this.waveformSnapshot, canvas.width)
-      : waveformPaintPeaks(this.peaks, canvas.width);
-    const barWidth = width / peaks.length;
-    const physicalPixel = Math.min(barWidth, finiteNumber(1 / scaleX, barWidth));
-    const paintedBarWidth = Math.max(physicalPixel, barWidth - physicalPixel);
-    peaks.forEach((peak, i) => {
-      const barHeight = Math.max(1, finiteRange(peak, 0, 0, 1) * height);
-      ctx.fillRect(i * barWidth, (height - barHeight) / 2, paintedBarWidth, barHeight);
-    });
+      : reduceWaveformPeaks(this.peaks, canvas.width);
+    paintWaveformBars(ctx, peaks, width, height, scaleX);
   }
 
   /** Coalesces the one deferred paint when an off-screen waveform returns to view. */

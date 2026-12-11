@@ -217,3 +217,14 @@ describe('csv decimal mark', () => {
     expect(resolveCsvTextOptions({ decimal: 'x' as never }, 'fr-FR').decimal).to.equal('.');
   });
 });
+
+it('exports ungrouped decimal text if the platform cannot supply locale number parts', () => {
+  const parts = Intl.NumberFormat.prototype.formatToParts;
+  let csv: string;
+  try {
+    Intl.NumberFormat.prototype.formatToParts = () => { throw new RangeError('Number parts unavailable'); };
+    const options = resolveCsvTextOptions({ delimiter: 'auto', decimal: 'auto' }, 'de-DE');
+    csv = csvRow(['sample', -1234.5], options);
+  } finally { Intl.NumberFormat.prototype.formatToParts = parts; }
+  expect(csv).to.equal('sample,-1234.5');
+});

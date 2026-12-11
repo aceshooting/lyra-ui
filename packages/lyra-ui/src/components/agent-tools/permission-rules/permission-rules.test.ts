@@ -391,3 +391,12 @@ it('announces the render cap once and not again when only its localized text cha
   expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 100 rules are listed.');
   expect(sinkTexts()).to.have.lengthOf(1);
 });
+
+it('moves focus to the last surviving decision after several trailing rules are removed', async () => {
+  const input = manyRules(4);
+  const el = await fixture<LyraPermissionRules>(html`<lr-permission-rules .rules=${input}></lr-permission-rules>`);
+  await focusByKeyboard(decisionSelects(el)[3]!);
+  el.rules = input.slice(0, 2);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === decisionSelects(el)[1]).to.equal(true);
+});

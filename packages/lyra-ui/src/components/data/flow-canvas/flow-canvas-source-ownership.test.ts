@@ -418,3 +418,47 @@ it('restores the focused record when later pages contain only disabled records',
   expect(el.sourcePage).to.equal(0);
   expect(el.selectedNodeIds).to.deep.equal([]);
 });
+
+it('lets only the current records retry recover a failed graph source', async () => {
+  const failing = provider();
+  const replacement = provider(7);
+  const retryText = 'Retry records';
+  let rejectReplacement = false;
+  let newRequests = 0;
+  failing.records.query = async () => { throw new Error('Temporary request failure'); };
+  const query = replacement.records.query;
+  replacement.records.query = async (request) => {
+    newRequests++;
+    if (rejectReplacement) throw new Error('Replacement temporarily unavailable');
+    return query(request);
+  };
+  const canvas = await fixture<LyraFlowCanvas>(html`
+    <lr-flow-canvas .graphSource=${failing}
+      .strings=${{ graphSourceRecordsError: 'Records unavailable', retry: retryText }}></lr-flow-canvas>
+  `);
+  const retry = () => [...canvas.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="source-status"] button')]
+    .find((button) => button.textContent === retryText);
+  await waitUntil(() => Boolean(retry()), 'show the failing source retry');
+  const stale = retry()!;
+  canvas.graphSource = replacement;
+  await ready(canvas, 'node:7');
+  expect(retry() === undefined).to.equal(true);
+  rejectReplacement = true;
+  canvas.sourcePage = 1;
+  await waitUntil(() => Boolean(retry()), 'show a distinct retry for the replacement source');
+
+  const current = retry()!;
+  expect(stale.isConnected).to.equal(false);
+  const requestsAtFailure = newRequests;
+  rejectReplacement = false;
+  stale.click();
+  await canvas.updateComplete;
+  await nextFrame();
+  expect(newRequests, 'an obsolete retry cannot recover the current provider').to.equal(requestsAtFailure);
+
+  await focusByKeyboard(current);
+  await sendKeys({ press: 'Enter' });
+  await ready(canvas, 'node:7');
+  expect(newRequests).to.be.greaterThan(requestsAtFailure);
+  expect(canvas.shadowRoot!.textContent).not.to.include('Records unavailable');
+});

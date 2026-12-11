@@ -126,6 +126,29 @@ describe('<lr-image-editor> markup', () => {
     expect(redo.disabled).to.equal(true);
   });
 
+  for (const key of ['Enter', 'Escape']) {
+    it(`leaves a keyboard shape active when a legacy IME owns ${key}`, async () => {
+      const { el, root } = await editor();
+      root.querySelector<HTMLButtonElement>('[data-tool="rect"]')!.click();
+      await el.updateComplete;
+      const canvas = root.querySelector('canvas')!;
+      await focusByKeyboard(canvas);
+      await sendKeys({ press: 'Enter' });
+      await sendKeys({ press: 'Shift+ArrowRight' });
+      await sendKeys({ press: 'Shift+ArrowDown' });
+
+      const composing = new KeyboardEvent('keydown', { key, keyCode: 229, bubbles: true, cancelable: true });
+      expect(composing.isComposing).to.equal(false);
+      expect(composing.keyCode).to.equal(229);
+      canvas.dispatchEvent(composing);
+      expect(composing.defaultPrevented).to.equal(false);
+      expect(el.annotations.length).to.equal(0);
+
+      await sendKeys({ press: 'Enter' });
+      expect(el.annotations.map(({ tool }) => tool)).to.deep.equal(['rect']);
+    });
+  }
+
   it('escape abandons a keyboard shape without committing', async () => {
     const { el, root } = await editor();
     root.querySelector<HTMLButtonElement>('[data-tool="rect"]')!.click();

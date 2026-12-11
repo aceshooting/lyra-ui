@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { formatMediaTime, formatPlaybackRate, withCurrentRate } from './media-time.js';
+import { formatMediaTime, formatMediaTimePrecise, formatPlaybackRate, mediaTimeFractionDigits, withCurrentRate } from './media-time.js';
 
 it('formats whole media seconds, rounded down', () => {
   for (const [seconds, expected] of [
@@ -46,4 +46,23 @@ it('formats playback rates with two fraction digits, widening so a slow rate nev
   expect(formatPlaybackRate(1.5, 'en-US')).to.equal('1.5');
   expect(formatPlaybackRate(0.0625, 'en-US')).to.equal('0.0625');
   expect(formatPlaybackRate(0.004, 'en-US')).to.equal('0.004');
+});
+
+it('formats fractional media seconds truncated to the requested digits in the locale', () => {
+  expect(formatMediaTimePrecise(1.25, 'en-US', 1)).to.equal('0:01.2');
+  expect(formatMediaTimePrecise(0.3, 'en-US', 1)).to.equal('0:00.3');
+  expect(formatMediaTimePrecise(59.99, 'en-US', 2)).to.equal('0:59.99');
+  expect(formatMediaTimePrecise(3661.5, 'en-US', 1)).to.equal('1:01:01.5');
+  expect(formatMediaTimePrecise(Number.NaN, 'en-US', 1)).to.equal('0:00.0');
+  expect(formatMediaTimePrecise(7.9, 'en-US', 0)).to.equal('0:07');
+  expect(formatMediaTimePrecise(1.5, 'de-DE', 1)).to.equal('0:01,5');
+});
+
+it('derives the fraction digits a step needs, capped at milliseconds', () => {
+  expect(mediaTimeFractionDigits(1)).to.equal(0);
+  expect(mediaTimeFractionDigits(5)).to.equal(0);
+  expect(mediaTimeFractionDigits(0.1)).to.equal(1);
+  expect(mediaTimeFractionDigits(0.25)).to.equal(2);
+  expect(mediaTimeFractionDigits(0.0001)).to.equal(3);
+  expect(mediaTimeFractionDigits(Number.NaN)).to.equal(0);
 });

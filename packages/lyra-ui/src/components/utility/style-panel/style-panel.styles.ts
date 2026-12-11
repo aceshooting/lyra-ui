@@ -66,6 +66,8 @@ export const styles = css`
      bound them and auto-fit drops the columns that no longer fit. Unset, the declaration is invalid
      at computed time and the controls keep their content width. */
   .design-popover > .controls {
+    /* Keep the dialog cap from affecting popovers inside its controls or slotted actions. */
+    --_lr-overlay-max-inline-size-default: initial;
     inline-size: calc(
       var(--lr-style-panel-columns) * var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem))
       + (var(--lr-style-panel-columns) - 1) * var(--_lr-style-panel-gap)

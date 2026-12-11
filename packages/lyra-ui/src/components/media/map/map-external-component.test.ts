@@ -775,6 +775,29 @@ describe('lr-map external data layers and labels', () => {
     expect(peer.removed).to.equal(false);
   });
 
+  it('refreshes an edited choropleth in place and preserves its source across repeated refreshes', async () => {
+    const feature = { ...POINTS.features[0]!, id: 'district', properties: { density: 5 } };
+    const geojson = { ...POINTS, features: [feature] };
+    const { element, peer } = await mount(el => {
+      el.choropleth = { sourceId: 'density', geojson, field: 'density', stops: [[0, '#ffffff'], [100, '#102040']] };
+    });
+    await load(element, peer); await element.whenIdle();
+    const source = peer.sources.get('density')!;
+    const updates: unknown[] = [], replacements: unknown[] = [];
+    source.updateData = diff => { updates.push(diff); };
+    source.setData = data => { replacements.push(data); };
+    feature.properties.density = 25;
+    element.requestUpdate();
+    await element.updateComplete; await element.whenIdle();
+    expect(updates).to.deep.equal([{ update: [{ id: 'district', addOrUpdateProperties: [{ key: 'density', value: 25 }], removeProperties: [] }] }]);
+    element.requestUpdate();
+    await element.updateComplete; await element.whenIdle();
+    expect(updates.length).to.equal(1);
+    expect(replacements.length).to.equal(0);
+    expect(peer.sources.get('density') === source).to.equal(true);
+    expect(peer.order).to.deep.equal(['density-fill']);
+  });
+
   it('prepares missing-value line capability for a choropleth and retires it with the source', async () => {
     const density: LyraMapChoroplethLayer = { sourceId: 'density', geojson: POINTS, field: 'density',
       stops: [[0, '#ffffff'], [100, '#102040']], noData: { color: '#808080', strokeColor: '#202040', strokeWidth: 3 } };

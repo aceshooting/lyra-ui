@@ -1,3 +1,4 @@
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { expect, html, nextFrame, waitUntil } from '@open-wc/testing';
 import {
   headerFixture,
@@ -33,6 +34,7 @@ async function mount(topLayer: boolean) {
 
 async function openPlaced(item: LyraNavigationMenuItem, panel: HTMLElement): Promise<void> {
   item.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!.click();
+  await loadAnchoredOverlayRuntime();
   await waitUntil(
     () =>
       item.open &&

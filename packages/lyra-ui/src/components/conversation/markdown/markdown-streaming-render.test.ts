@@ -524,3 +524,25 @@ it('keeps committing progressive blocks after adoption into a document without a
   expect(root.querySelector('p strong')?.textContent).to.equal('settled paragraph');
   expect(root.querySelector('[part="streaming-tail"]')?.textContent).to.equal('Live tail');
 });
+
+it('bounds grammar requests while plain Markdown is streaming and keeps later fences visible', async () => {
+  const el = document.createElement('lr-markdown-core');
+  const requested: string[] = [];
+  const names = Array.from({ length: 18 }, (_, index) => `stream-budget-${index}`);
+  const fence = (name: string) => `~~~${name}\ncode for ${name}\n~~~\n`;
+  el.languages = Object.fromEntries(names.map(name => [name, async () => {
+    requested.push(name);
+    return jsonGrammar;
+  }]));
+  el.streaming = true;
+  el.streamingRender = 'plain';
+  el.content = [fence(names[0]!), ...names.map(fence)].join('\n');
+  mounted.push(el);
+  document.body.append(el);
+  await waitUntil(() => requested.length >= 16, 'the first sixteen distinct fence grammars are requested');
+  el.content += '\nFinal paragraph';
+  await el.updateComplete;
+  expect(requested).to.deep.equal(names.slice(0, 16));
+  expect(el.shadowRoot!.textContent).to.contain('code for stream-budget-17');
+  expect(el.shadowRoot!.textContent).to.contain('Final paragraph');
+});

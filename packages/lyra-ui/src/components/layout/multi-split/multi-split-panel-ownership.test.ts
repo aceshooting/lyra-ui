@@ -1,4 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import type { LyraMultiSplit } from './multi-split.class.js';
 import '../../lr-multi-split.js';
 
@@ -71,4 +73,43 @@ it('restores a removed fold marker while owned and preserves its removal after r
   expect(split.sizes).to.deep.equal([100, 0]);
   await releasePanel(split, panel);
   expect(panel.hasAttribute('data-panel-collapsed')).to.equal(false);
+});
+
+it('restores keyboard resizing with a new pair of panels after an empty responsive layout', async () => {
+  const split = await fixture<LyraMultiSplit>(html`<lr-multi-split collapse="start"
+    style="inline-size:1200px;block-size:180px" .sizes=${[40, 60]}>
+    <div panel-id="first">First</div><div panel-id="second">Second</div>
+  </lr-multi-split>`);
+  const divider = () => split.shadowRoot!.querySelector<HTMLElement>('[part="divider"]');
+  await waitUntil(() => split.collapseState === 'wide' && divider() !== null);
+  const slot = split.shadowRoot!.querySelector('slot')!;
+  const removed = oneEvent(slot, 'slotchange');
+  split.replaceChildren();
+  await removed;
+  await waitUntil(() => divider() === null);
+  split.collapseState = 'rail';
+  await split.updateComplete;
+  expect(divider() === null).to.equal(true);
+
+  const added = oneEvent(slot, 'slotchange');
+  for (const id of ['left', 'right']) {
+    const panel = document.createElement('div');
+    panel.setAttribute('panel-id', id);
+    panel.textContent = id;
+    split.append(panel);
+  }
+  split.collapseState = 'auto';
+  await added;
+  await waitUntil(() => split.collapseState === 'wide' && divider()?.getAttribute('aria-disabled') === 'false');
+  const before = [...split.sizes];
+  let commits = 0;
+  split.addEventListener('lr-resize-change', () => { commits += 1; });
+  split.addEventListener('lr-resize-request', event => event.preventDefault(), { once: true });
+  await focusByKeyboard(divider()!);
+  await sendKeys({ press: 'End' });
+  expect(split.sizes).to.deep.equal(before);
+  expect(commits).to.equal(0);
+  await sendKeys({ press: 'End' });
+  expect(split.sizes[0]).to.be.greaterThan(before[0]!);
+  expect(commits).to.equal(1);
 });

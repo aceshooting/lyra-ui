@@ -210,4 +210,55 @@ describe('lr-map camera reporting after native read retirement', () => {
     expect(views[0]!.center).to.deep.equal([31, 42]);
     expect(views[0]!.bounds).to.deep.equal([[-10, -20], [10, 20]]);
   });
+  it('discards a padded viewport if the renderer disconnects while projecting a corner', async () => {
+    const { element, peer, wrapper } = await mount();
+    let padding: unknown;
+    Object.assign(peer, { setPadding(value: unknown) { padding = value; } });
+    element.cameraPadding = { left: 12, right: 12, top: 8, bottom: 8 };
+    await element.updateComplete;
+    expect(padding).to.deep.equal(element.cameraPadding);
+    let corners = 0;
+    Object.assign(peer, { unproject() {
+      if (++corners === 2) element.remove();
+      return { lng: 1, lat: 2 };
+    } });
+    expect(element.getVisibleBounds()).to.equal(null);
+    expect(corners).to.equal(2);
+    await twoFrames();
+    wrapper.append(element);
+    await ready(element);
+    expect(element.getVisibleBounds({ padded: false })).to.deep.equal([[-10, -20], [10, 20]]);
+  });
+
+  for (const late of ['resolve', 'reject'] as const) {
+    it(`keeps the replacement renderer and camera when a previous library load settles by ${late}`, async () => {
+      const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+      const element = document.createElement('lr-map') as LyraMap;
+      element.initialization = 'eager'; element.mapStyle = LYRA_MAP_EMPTY_STYLE;
+      element.controls = { attribution: false };
+      let settleOld!: () => void;
+      const pending = new Promise((resolve, reject) => {
+        settleOld = late === 'resolve' ? () => resolve({ Map: ReadRetirementMap }) : () => reject(new Error('Previous renderer unavailable'));
+      });
+      let connections = 0;
+      (element as unknown as { loadLibrary(): Promise<unknown> }).loadLibrary = async () =>
+        ++connections === 1 ? pending : { Map: ReadRetirementMap };
+      let loads = 0;
+      element.addEventListener('lr-map-load', () => { loads++; });
+      wrapper.append(element);
+      await waitUntil(() => connections === 1);
+      element.remove();
+      await twoFrames();
+      element.center = [8, 9];
+      wrapper.append(element);
+      const replacement = await ready(element);
+      settleOld();
+      await twoFrames();
+      expect(element.map === replacement).to.equal(true);
+      expect(element.center).to.deep.equal([8, 9]);
+      expect(loads).to.equal(1);
+      expect(element.shadowRoot!.querySelectorAll('[part="error"]').length).to.equal(0);
+    });
+  }
+
 });

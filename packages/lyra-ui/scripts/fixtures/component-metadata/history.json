@@ -45334,7 +45334,7 @@
     "current": {
       "version": "36.1.0",
       "sourceCommit": null,
-      "manifestSha256": "307ceb03687133bbd83811a4b936250597ba42b6719cfc3c878a5ccc15793179",
+      "manifestSha256": "110bffbf91186f5494e44d72dbc1b6412d46cecda2872e234672281e48be68bc",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -45356,6 +45356,7 @@
         "lr-attachment-chip",
         "lr-attachment-trigger",
         "lr-audio-visualizer",
+        "lr-audio-waveform",
         "lr-av-player",
         "lr-avatar",
         "lr-avatar-group",

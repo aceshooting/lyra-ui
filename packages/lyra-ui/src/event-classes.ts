@@ -132,6 +132,17 @@ export class LyraAnnotatableChangeEvent extends LyraEvent<LyraEventDetailOf<Lyra
 }
 
 /**
+ * Class of every `lr-annotation-activate` event; `event instanceof LyraAnnotationActivateEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraAnnotationActivateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-activate']>> {
+  static override readonly eventName = 'lr-annotation-activate';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-activate']>, options?: LyraEventOptions) {
+    super('lr-annotation-activate', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-annotation-change` event; `event instanceof LyraAnnotationChangeEvent` is
  * true for the events components dispatch and narrows `detail`.
  */
@@ -150,6 +161,28 @@ export class LyraAnnotationCreateEvent extends LyraEvent<LyraEventDetailOf<LyraG
   static override readonly eventName = 'lr-annotation-create';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-create']>, options?: LyraEventOptions) {
     super('lr-annotation-create', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-annotation-delete` event; `event instanceof LyraAnnotationDeleteEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraAnnotationDeleteEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-delete']>> {
+  static override readonly eventName = 'lr-annotation-delete';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-delete']>, options?: LyraEventOptions) {
+    super('lr-annotation-delete', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-annotation-update` event; `event instanceof LyraAnnotationUpdateEvent` is
+ * true for the events components dispatch and narrows `detail`.
+ */
+export class LyraAnnotationUpdateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-update']>> {
+  static override readonly eventName = 'lr-annotation-update';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-annotation-update']>, options?: LyraEventOptions) {
+    super('lr-annotation-update', detail, options);
   }
 }
 
@@ -1751,6 +1784,28 @@ export class LyraForgetEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEvent
   static override readonly eventName = 'lr-forget';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-forget']>, options?: LyraEventOptions) {
     super('lr-forget', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-form-field-change` event; `event instanceof LyraFormFieldChangeEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraFormFieldChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-form-field-change']>> {
+  static override readonly eventName = 'lr-form-field-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-form-field-change']>, options?: LyraEventOptions) {
+    super('lr-form-field-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-form-field-input` event; `event instanceof LyraFormFieldInputEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraFormFieldInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-form-field-input']>> {
+  static override readonly eventName = 'lr-form-field-input';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-form-field-input']>, options?: LyraEventOptions) {
+    super('lr-form-field-input', detail, options);
   }
 }
 
@@ -3393,6 +3448,17 @@ export class LyraPauseChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobal
   static override readonly eventName = 'lr-pause-change';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-pause-change']>, options?: LyraEventOptions) {
     super('lr-pause-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-peaks-load` event; `event instanceof LyraPeaksLoadEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraPeaksLoadEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-peaks-load']>> {
+  static override readonly eventName = 'lr-peaks-load';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-peaks-load']>, options?: LyraEventOptions) {
+    super('lr-peaks-load', detail, options);
   }
 }
 
@@ -5405,6 +5471,28 @@ export class LyraTransferRetryEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
   static override readonly eventName = 'lr-transfer-retry';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-transfer-retry']>, options?: LyraEventOptions) {
     super('lr-transfer-retry', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-trim-change` event; `event instanceof LyraTrimChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTrimChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-trim-change']>> {
+  static override readonly eventName = 'lr-trim-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-trim-change']>, options?: LyraEventOptions) {
+    super('lr-trim-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-trim-input` event; `event instanceof LyraTrimInputEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTrimInputEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-trim-input']>> {
+  static override readonly eventName = 'lr-trim-input';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-trim-input']>, options?: LyraEventOptions) {
+    super('lr-trim-input', detail, options);
   }
 }
 

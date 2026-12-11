@@ -269,6 +269,37 @@ describe('lr-pptx-viewer presenter fullscreen', () => {
     }
   });
 
+  it('forwards fullscreen options to the platform and preserves its rejection', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    const options: FullscreenOptions = { navigationUI: 'hide' };
+    const denied = new TypeError('User activation required');
+    const prototype = HTMLElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(prototype, 'requestFullscreen');
+    const enabled = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
+    let calledOnViewer = false;
+    let received: FullscreenOptions | undefined;
+    try {
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+      Object.defineProperty(prototype, 'requestFullscreen', {
+        configurable: true,
+        value(this: HTMLElement, request?: FullscreenOptions) {
+          calledOnViewer = this === el;
+          received = request;
+          return Promise.reject(denied);
+        },
+      });
+      const outcome = await el.requestFullscreen(options).then(() => undefined, (error: unknown) => error);
+      expect(outcome).to.equal(denied);
+      expect(calledOnViewer).to.equal(true);
+      expect(received).to.equal(options);
+    } finally {
+      if (original) Object.defineProperty(prototype, 'requestFullscreen', original);
+      else Reflect.deleteProperty(prototype, 'requestFullscreen');
+      if (enabled) Object.defineProperty(document, 'fullscreenEnabled', enabled);
+      else Reflect.deleteProperty(document, 'fullscreenEnabled');
+    }
+  });
+
   it('reports no fullscreen and rejects asynchronously on an engine without element fullscreen', async () => {
     const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
     let owner: object | null = HTMLElement.prototype;
@@ -453,6 +484,26 @@ describe('lr-pptx-viewer presenter fullscreen', () => {
       other.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true }));
       expect(details).to.deep.equal([true, false]);
     } finally {
+      fullscreen.restore();
+    }
+  });
+
+  it('leaves presenter mode when a shadow descendant takes fullscreen', async () => {
+    const el = await fixture<LyraPptxViewer>(html`<lr-pptx-viewer></lr-pptx-viewer>`);
+    const fullscreen = stubFullscreen(el);
+    const details: boolean[] = [];
+    el.addEventListener('lr-fullscreen-change', (event) => { details.push(event.detail.fullscreen); });
+    try {
+      fullscreen.enter();
+      const descendant = part(el, 'base')!;
+      // The document retargets a fullscreen shadow descendant to the host.
+      Object.defineProperty(el.shadowRoot!, 'fullscreenElement', { configurable: true, get: () => descendant });
+      descendant.dispatchEvent(new Event('fullscreenchange', { bubbles: true, composed: true }));
+      expect(details).to.deep.equal([true, false]);
+      await el.exitFullscreen();
+      expect(fullscreen.exits()).to.equal(0);
+    } finally {
+      Reflect.deleteProperty(el.shadowRoot!, 'fullscreenElement');
       fullscreen.restore();
     }
   });

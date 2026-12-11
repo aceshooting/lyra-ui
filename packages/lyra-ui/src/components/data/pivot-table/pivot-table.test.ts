@@ -362,3 +362,40 @@ describe('lr-pivot-table', () => {
     expect(root(el).querySelectorAll('[part="builder"]').length).to.equal(0);
   });
 });
+
+it('shares parent headers across sibling columns and exports their raw measures when number formatting fails', async () => {
+  const el = await pivot(html`<lr-pivot-table .fields=${[{ id: 'year' }, { id: 'quarter' }, { id: 'amount' }]}
+    .columns=${['year', 'quarter']} .data=${[{ year: 'FY25', quarter: 'Q1', amount: 1.5 }, { year: 'FY25', quarter: 'Q2', amount: 2 }]}
+    .measures=${[{ id: 's', label: 'Value', field: 'amount', aggregation: 'sum', format: { style: 'currency', currency: 'invalid' } },
+      { id: 'n', label: 'Records', aggregation: 'count' }]}></lr-pivot-table>`);
+  const parent = [...root(el).querySelectorAll<HTMLTableCellElement>('thead th')].find(cell => text(cell) === 'FY25')!;
+  expect(parent.colSpan).to.equal(4);
+  const body = [...rowByLabel(el, 'Grand total').querySelectorAll('td')];
+  expect(body.slice(0, 4).map(cell => cell.headers.split(' ').includes(parent.id))).to.deep.equal([true, true, true, true]);
+  expect(body.slice(0, 4).map(text)).to.deep.equal(['1.5', '1', '2', '1']);
+  const rows = el.exportData('tsv', { lineEnding: '\n' }).split('\n').map(line => line.split('\t'));
+  expect(rows[0]!.slice(0, 5)).to.deep.equal(['', 'FY25', 'FY25', 'FY25', 'FY25']);
+  expect(rows[1]!.slice(0, 5)).to.deep.equal(['', 'Q1', 'Q1', 'Q2', 'Q2']);
+  expect(rows[2]!.slice(0, 5)).to.deep.equal(['', 'Value', 'Records', 'Value', 'Records']);
+  expect(rows.at(-1)!.slice(0, 5)).to.deep.equal(['Grand total', '1.5', '1', '2', '1']);
+});
+
+it('keeps host-controlled sort and collapse replacements assigned inside their request listeners', async () => {
+  const el = await pivot();
+  const expanded = toggles(el)[0]!;
+  let toggled = 0;
+  let sorted = 0;
+  el.addEventListener('lr-pivot-toggle', () => { toggled++; });
+  el.addEventListener('lr-pivot-sort-change', () => { sorted++; });
+  el.addEventListener('lr-pivot-toggle-request', () => { el.collapsedKeys = ['other']; }, { once: true });
+  expanded.click();
+  await el.updateComplete;
+  expect(el.collapsedKeys).to.deep.equal(['other']);
+  expect(expanded.getAttribute('aria-expanded')).to.equal('true');
+  const header = [...root(el).querySelectorAll<HTMLElement>('th[part~="measure-header"]')].at(-1)!;
+  el.addEventListener('lr-pivot-sort-request', () => { el.sort = { measure: 'rev', direction: 'desc' }; }, { once: true });
+  header.querySelector('button')!.click();
+  await el.updateComplete;
+  expect(header.getAttribute('aria-sort')).to.equal('descending');
+  expect([toggled, sorted]).to.deep.equal([0, 0]);
+});

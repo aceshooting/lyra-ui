@@ -80,6 +80,8 @@ export type LyraAttachmentTriggerSvelteProps = LyraSvelteElementProps<'lr-attach
 
 export type LyraAudioVisualizerSvelteProps = LyraSvelteElementProps<'lr-audio-visualizer'>;
 
+export type LyraAudioWaveformSvelteProps = LyraSvelteElementProps<'lr-audio-waveform'>;
+
 export type LyraAvPlayerSvelteProps = LyraSvelteElementProps<'lr-av-player'>;
 
 export type LyraAvatarSvelteProps = LyraSvelteElementProps<'lr-avatar'>;
@@ -751,6 +753,7 @@ export interface LyraSvelteElements {
   'lr-attachment-chip': LyraAttachmentChipSvelteProps;
   'lr-attachment-trigger': LyraAttachmentTriggerSvelteProps;
   'lr-audio-visualizer': LyraAudioVisualizerSvelteProps;
+  'lr-audio-waveform': LyraAudioWaveformSvelteProps;
   'lr-av-player': LyraAvPlayerSvelteProps;
   'lr-avatar': LyraAvatarSvelteProps;
   'lr-avatar-group': LyraAvatarGroupSvelteProps;
@@ -1099,6 +1102,7 @@ export interface LyraElementTagNameMap {
   'lr-attachment-chip': LyraComponentTypeMap['lr-attachment-chip']['element'];
   'lr-attachment-trigger': LyraComponentTypeMap['lr-attachment-trigger']['element'];
   'lr-audio-visualizer': LyraComponentTypeMap['lr-audio-visualizer']['element'];
+  'lr-audio-waveform': LyraComponentTypeMap['lr-audio-waveform']['element'];
   'lr-av-player': LyraComponentTypeMap['lr-av-player']['element'];
   'lr-avatar': LyraComponentTypeMap['lr-avatar']['element'];
   'lr-avatar-group': LyraComponentTypeMap['lr-avatar-group']['element'];

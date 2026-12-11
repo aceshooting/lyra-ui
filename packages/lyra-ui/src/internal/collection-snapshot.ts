@@ -1285,6 +1285,9 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
           source: retainedLoss.source,
         });
       }
+      // A reactive source can publish a replacement while its property descriptors are copied.
+      // Keep that newer assignment, including its source identity and truncation report.
+      if (lastAssignments.get(this) !== previous) return;
       recordCollectionTruncation(this, name, truncation, policy.limits);
       originalSet.call(this, snapshot);
       const source = normalizedCollectionWrites.get(this)?.has(name) && previous

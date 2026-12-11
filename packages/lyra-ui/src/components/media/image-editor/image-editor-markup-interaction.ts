@@ -3,6 +3,8 @@ import { resolveCanvasColor } from '../../../internal/canvas-color.js';
 import { capturePointer, releasePointer, togglePointerGesture } from '../../../internal/pointer-capture.js';
 import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
+import { historyShortcut } from '../../../internal/history-shortcut.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { editorBitmapBox } from './image-editor-bitmap-box.js';
 import { getEditorContext } from './image-editor-pixels.js';
 import { editorMarkupLineWidth, type LyraImageEditorAnnotation, type LyraImageEditorTool } from './image-editor-markup.js';
@@ -21,12 +23,7 @@ export interface EditorMarkupOptions {
 }
 
 /** Ctrl/Cmd+Z undoes; Ctrl/Cmd+Shift+Z and Ctrl+Y redo. */
-export function editorHistoryShortcut(event: KeyboardEvent): 'undo' | 'redo' | undefined {
-  if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return undefined;
-  const key = event.key.toLowerCase();
-  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
-  return key === 'y' && !event.shiftKey ? 'redo' : undefined;
-}
+export const editorHistoryShortcut = historyShortcut;
 
 type Point = readonly [number, number];
 const maxPenPoints = 4096;
@@ -219,7 +216,7 @@ export class EditorMarkupInteraction {
 
   private readonly key = (event: KeyboardEvent) => {
     const options = this.options;
-    if (!options || event.defaultPrevented || event.isComposing) return;
+    if (!options || isHandledOrComposingKey(event)) return;
     const history = editorHistoryShortcut(event);
     if (history) {
       event.preventDefault();

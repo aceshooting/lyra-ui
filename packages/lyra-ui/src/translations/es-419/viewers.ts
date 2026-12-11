@@ -13,6 +13,8 @@ const strings: LyraLocaleStrings = {
   pptxViewerRenderError: 'No se pudo representar esta presentación.',
   contactViewerNoContacts: 'No se encontraron contactos en este archivo.',
   contactViewerTypeCell: 'Celular',
+  pdfViewerAnnotationAdded: 'Anotación agregada',
+  pdfViewerSignatureDialog: 'Agregar firma',
   xmlViewerParseError: 'Este documento no se pudo analizar como XML.',
   documentCompareNoVersion: 'No se proporcionó ninguna versión.',
 };

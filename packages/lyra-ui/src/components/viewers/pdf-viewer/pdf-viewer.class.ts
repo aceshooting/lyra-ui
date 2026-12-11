@@ -44,6 +44,7 @@ import type { LyraVirtualList, LyraVirtualListIndexedSource } from '../../layout
 import { hasExpandedTextSelection } from '../../../internal/text-selection-observer.js';
 import { ViewerAnnouncementController } from '../viewer-announcements.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
 import { DeferredTeardown } from '../../../internal/deferred-teardown.js';
 import { ViewerSourceController, type ViewerSourceToken } from '../../../internal/viewer-source-controller.js';
 import { boundedViewerSearchQuery, VIEWER_SEARCH_MATCH_LIMIT, VIEWER_PAINTED_HIGHLIGHT_LIMIT, VIEWER_PAGE_COUNT_LIMIT } from '../viewer-search-limits.js';
@@ -76,12 +77,46 @@ import type { LyraSearchChangeDetail } from '../../../internal/text-viewer-targe
 import { ViewerSearchState } from '../../../internal/viewer-search.js';
 import { wrapTextRangeInMarks, unwrapTextMark, type TextMarkPaintBudget } from '../../../internal/text-highlights.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { requestThenCommit } from '../../../internal/request-commit.js';
+import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
+import { ensureLazyChildren } from '../../../internal/lazy-children.js';
+import { historyShortcut } from '../../../internal/history-shortcut.js';
+import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
+import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { scheduleDeferredFocusReturn } from '../../../internal/deferred-focus-return.js';
+import {
+  createPdfAnnotationId,
+  isPdfAnnotationTool,
+  PDF_ANNOTATION_LIMITS,
+  pdfViewportTransform,
+  snapshotPdfAnnotation,
+  snapshotPdfAnnotations,
+  snapshotPdfFormValues,
+  type LyraPdfAnnotation,
+  type LyraPdfAnnotationKind,
+  type LyraPdfAnnotationTool,
+  type LyraPdfFormValue,
+  type LyraPdfFormValues,
+  type LyraPdfPoint,
+  type LyraPdfRect,
+} from './pdf-annotation-model.js';
+import type { PdfDrawingController, PdfFormField, PdfFormFieldRead, PdfPageGeometry } from './pdf-annotation-runtime.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_pdfViewerLabel, LYRA_DEFAULT_pdfViewerMissingLibrary, LYRA_DEFAULT_pdfViewerNextPage, LYRA_DEFAULT_pdfViewerPageFailed, LYRA_DEFAULT_pdfViewerPageHighlights, LYRA_DEFAULT_pdfViewerPageOf, LYRA_DEFAULT_pdfViewerPreviousPage, LYRA_DEFAULT_pdfViewerZoomIn, LYRA_DEFAULT_pdfViewerZoomOut } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_cancel, LYRA_DEFAULT_documentPreviewEmpty, LYRA_DEFAULT_pdfViewerCurrentZoom, LYRA_DEFAULT_viewerSearchActiveMatch, LYRA_DEFAULT_viewerSearchMatchCount, LYRA_DEFAULT_viewerSearchNoMatches } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewTypeDocument, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_loadingDocument, LYRA_DEFAULT_pdfViewerAnnotationAdded, LYRA_DEFAULT_pdfViewerAnnotationHighlight, LYRA_DEFAULT_pdfViewerAnnotationInk, LYRA_DEFAULT_pdfViewerAnnotationLimit, LYRA_DEFAULT_pdfViewerAnnotationName, LYRA_DEFAULT_pdfViewerAnnotationNote, LYRA_DEFAULT_pdfViewerAnnotationRect, LYRA_DEFAULT_pdfViewerAnnotationRedone, LYRA_DEFAULT_pdfViewerAnnotationRemoved, LYRA_DEFAULT_pdfViewerAnnotationSignature, LYRA_DEFAULT_pdfViewerAnnotationTools, LYRA_DEFAULT_pdfViewerAnnotationUndone, LYRA_DEFAULT_pdfViewerAnnotationUpdated, LYRA_DEFAULT_pdfViewerAnnotationsOnPage, LYRA_DEFAULT_pdfViewerAnnotationsUnavailable, LYRA_DEFAULT_pdfViewerComment, LYRA_DEFAULT_pdfViewerDeleteAnnotation, LYRA_DEFAULT_pdfViewerDrawingInstructions, LYRA_DEFAULT_pdfViewerDrawingSurface, LYRA_DEFAULT_pdfViewerEditComment, LYRA_DEFAULT_pdfViewerFormFieldLimit, LYRA_DEFAULT_pdfViewerFormFieldUnnamed, LYRA_DEFAULT_pdfViewerFormFieldsOnPage, LYRA_DEFAULT_pdfViewerHighlightSelection, LYRA_DEFAULT_pdfViewerLabel, LYRA_DEFAULT_pdfViewerMissingLibrary, LYRA_DEFAULT_pdfViewerNextPage, LYRA_DEFAULT_pdfViewerNoTextSelected, LYRA_DEFAULT_pdfViewerPageFailed, LYRA_DEFAULT_pdfViewerPageHighlights, LYRA_DEFAULT_pdfViewerPageOf, LYRA_DEFAULT_pdfViewerPlaceSignature, LYRA_DEFAULT_pdfViewerPreviousPage, LYRA_DEFAULT_pdfViewerRedo, LYRA_DEFAULT_pdfViewerSaveComment, LYRA_DEFAULT_pdfViewerSignField, LYRA_DEFAULT_pdfViewerSignatureDialog, LYRA_DEFAULT_pdfViewerToolSelect, LYRA_DEFAULT_pdfViewerUndo, LYRA_DEFAULT_pdfViewerZoomIn, LYRA_DEFAULT_pdfViewerZoomOut } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+export type {
+  LyraPdfAnnotation,
+  LyraPdfAnnotationKind,
+  LyraPdfAnnotationTool,
+  LyraPdfFormValue,
+  LyraPdfFormValues,
+  LyraPdfPoint,
+  LyraPdfRect,
+} from './pdf-annotation-model.js';
 
 export type LyraPdfViewerFit = 'none' | 'width' | 'page';
 export type LyraPdfViewerToolbar = 'standard' | 'compact';
@@ -388,6 +423,73 @@ export interface LyraPdfViewerEventMap extends LyraAnchorTargetEventMap {
   'lr-load': CustomEvent<{ pageCount: number }>;
   'lr-search-change': CustomEvent<LyraSearchChangeDetail>;
   'lr-page-viewer-state-change': CustomEvent<LyraPageViewerStateChangeDetail>;
+  'lr-annotation-create': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-update': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-delete': CustomEvent<LyraPdfAnnotationRequestDetail>;
+  'lr-annotation-change': CustomEvent<LyraPdfAnnotationChangeDetail>;
+  'lr-annotation-activate': CustomEvent<{ annotationId: string | null }>;
+  'lr-form-field-input': CustomEvent<LyraPdfFormFieldChangeDetail>;
+  'lr-form-field-change': CustomEvent<LyraPdfFormFieldChangeDetail>;
+}
+
+/** What produced an annotation request: a user gesture, `undo()` or `redo()`. */
+export type LyraPdfAnnotationRequestSource = 'user' | 'undo' | 'redo';
+
+/** Detail of the cancelable `lr-annotation-create`/`-update`/`-delete` requests. */
+export interface LyraPdfAnnotationRequestDetail {
+  /** The annotation to add, its replacement, or the annotation to remove. */
+  readonly annotation: LyraPdfAnnotation;
+  /** The annotation an update replaces. */
+  readonly previous?: LyraPdfAnnotation | undefined;
+  readonly source: LyraPdfAnnotationRequestSource;
+  /** For a new signature: the pad's PNG data URL (black ink, transparent), for host-side export. */
+  readonly image?: string | undefined;
+}
+
+/** Detail of `lr-annotation-change`: the complete frozen array after the committed change. */
+export interface LyraPdfAnnotationChangeDetail {
+  readonly annotations: readonly LyraPdfAnnotation[];
+  readonly action: 'create' | 'update' | 'delete';
+  readonly annotation: LyraPdfAnnotation;
+  readonly source: LyraPdfAnnotationRequestSource;
+}
+
+/** Detail of `lr-form-field-input`/`lr-form-field-change`. */
+export interface LyraPdfFormFieldChangeDetail {
+  /** The PDF field name (untrusted document text). */
+  readonly name: string;
+  readonly value: LyraPdfFormValue;
+  /** Every assigned or edited value after this change. */
+  readonly values: LyraPdfFormValues;
+}
+
+type PdfAnnotationOperation =
+  | { readonly action: 'create'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
+  | { readonly action: 'delete'; readonly index?: number; readonly annotation: LyraPdfAnnotation }
+  | { readonly action: 'update'; readonly annotation: LyraPdfAnnotation; readonly previous: LyraPdfAnnotation };
+
+type PdfAnnotationRuntime = typeof import('./pdf-annotation-runtime.js');
+
+const PDF_SIGNATURE_CHILDREN = {
+  dialog: () => import('../../lr-dialog.js'),
+  'signature-pad': () => import('../../lr-signature-pad.js'),
+};
+
+const ANNOTATION_TOOLS: readonly LyraPdfAnnotationTool[] = ['select', 'highlight', 'ink', 'rect', 'note', 'signature'];
+const ANNOTATION_KIND_KEYS = {
+  highlight: 'pdfViewerAnnotationHighlight',
+  ink: 'pdfViewerAnnotationInk',
+  rect: 'pdfViewerAnnotationRect',
+  note: 'pdfViewerAnnotationNote',
+  signature: 'pdfViewerAnnotationSignature',
+} as const;
+
+function inverseOperation(operation: PdfAnnotationOperation): PdfAnnotationOperation {
+  switch (operation.action) {
+    case 'create': return { action: 'delete', annotation: operation.annotation };
+    case 'delete': return { action: 'create', index: operation.index, annotation: operation.annotation };
+    case 'update': return { action: 'update', annotation: operation.previous, previous: operation.annotation };
+  }
 }
 
 class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
@@ -411,6 +513,39 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  * text-quote.ts`'s own doc comment for the exact normalization rules). Non-Latin cMap-encoded fonts
  * get no special handling beyond whatever `pdfjs-dist` resolves on its own. A scanned or
  * image-only PDF has no text layer at all, so it has nothing to select or search.
+ *
+ * **Annotations (`annotate`).** An annotation toolbar offers select, highlight (from a text
+ * selection, or the current one through its highlight-selection button), freehand drawing,
+ * rectangle, note and signature tools, plus comment, delete, undo and redo. Every user change is a
+ * cancelable `lr-annotation-create`/`-update`/`-delete` request: unless a listener calls
+ * `preventDefault()` (or assigns `annotations` while handling it), the viewer commits a new frozen
+ * array -- it never mutates the array the host assigned -- and fires `lr-annotation-change`. A
+ * host that owns the data prevents the request and assigns `annotations` itself. Coordinates are PDF
+ * user space on a 1-based `page`, so annotations keep their place across zoom, fit, the page's own
+ * rotation and reloads. Undo history holds the last 100 committed changes and is cleared by
+ * assigning `annotations` and by loading another document. Drawing tools cover the page with a
+ * capture surface; the select and highlight tools leave text and form fields reachable. On the
+ * keyboard, each page's annotations form one tab stop: arrows move between them (Left/Right swap
+ * under RTL), Enter or Space activates, Delete or Backspace requests deletion and Escape clears the
+ * active one; on a drawing surface the arrows move a marker (the page itself never mirrors), Enter
+ * starts and finishes and Escape cancels. Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y
+ * redoes unless a text field has focus. At most 1,000 annotations are kept; malformed or excess
+ * entries are dropped with a polite notice.
+ *
+ * **Forms (`forms`).** AcroForm text, checkbox, radio, choice and signature widgets render as native
+ * controls over the page. Field names, values and options are untrusted document text and are only
+ * ever rendered as text. `formValues` holds the values assigned or edited, keyed by field name;
+ * other fields show the PDF's own value. A signature field (or the signature tool) opens a dialog
+ * with `<lr-signature-pad>`; placing creates a `signature` annotation through the same create
+ * request, whose detail also carries the PNG for export. The signature is an image of a drawn
+ * mark, not a cryptographic signature. At most 500 fields per page are shown.
+ *
+ * Nothing is written back into the PDF bytes. To save, the host applies the data itself: form
+ * values through pdf.js `annotationStorage` and `saveDocument()`, annotations and signature strokes
+ * through a PDF writer such as `pdf-lib`. The viewer includes the data model for synchronous
+ * annotation and form-value snapshots. It loads the drawing and form runtime when `annotate`
+ * or `forms` is enabled or the annotations list is populated. Opening the signature dialog
+ * loads `<lr-dialog>` and `<lr-signature-pad>`.
  *
  * @customElement lr-pdf-viewer
  * @event lr-render-error - Fired when fetching, parsing, or rendering fails, including synchronous
@@ -447,6 +582,18 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  *   when a page could not be read or any ceiling is reached).
  * @event lr-page-viewer-state-change - Correlated page lifecycle state. `detail.snapshot` is the
  *   same readonly value exposed by `pageViewerSnapshot`; its `identity` changes for every load.
+ * @event lr-annotation-create - Cancelable request to add `detail.annotation` (`detail.source` is
+ *   `user`, `undo` or `redo`; `detail.image` carries a new signature's PNG data URL).
+ * @event lr-annotation-update - Cancelable request to replace `detail.previous` with
+ *   `detail.annotation` (a comment edit, or undo/redo of one).
+ * @event lr-annotation-delete - Cancelable request to remove `detail.annotation`.
+ * @event lr-annotation-change - A request was committed. `detail: { annotations, action,
+ *   annotation, source }`; `annotations` is the new frozen array, also returned by `annotations`.
+ * @event lr-annotation-activate - An annotation was activated by pointer or keyboard, or the active
+ *   one was cleared (`annotationId: null`). `activeAnnotationId` follows it.
+ * @event lr-form-field-input - A form field's value is being edited. `detail: { name, value,
+ *   values }`.
+ * @event lr-form-field-change - A form field's value was committed. `detail: { name, value, values }`.
  * @csspart base - The named root viewer container with explicit `aria-busy`.
  * @csspart toolbar - Pagination and zoom controls.
  * @csspart previous-button - The previous-page button.
@@ -470,6 +617,33 @@ class LyraPdfViewerBase extends LyraElement<LyraPdfViewerEventMap> {}
  *   document-level assertive region.
  * @csspart spinner - The shared loading treatment; transitions announce through the shared
  *   document-level polite region.
+ * @csspart annotation-toolbar - The annotation tool row shown while `annotate` is set.
+ * @csspart annotation-tool - One annotation tool or action button.
+ * @csspart annotation-tool-pressed - The selected tool (also carries `annotation-tool`).
+ * @csspart comment-editor - The comment form shown while writing a note or editing a comment.
+ * @csspart annotation-error - The localized notice shown when the annotation tools cannot load.
+ * @csspart annotation-layer - The SVG painting a page's annotations.
+ * @csspart annotation-highlight - One painted highlight rectangle.
+ * @csspart annotation-ink - One painted drawing.
+ * @csspart annotation-rect - One painted rectangle.
+ * @csspart annotation-note - One painted note pin.
+ * @csspart annotation-signature - One painted signature.
+ * @csspart annotation-active - Added to the painted shapes of the active annotation.
+ * @csspart annotation-targets - The per-page group of annotation focus targets.
+ * @csspart annotation - One annotation's transparent keyboard focus target.
+ * @csspart annotation-surface - The capture surface a drawing tool lays over a page.
+ * @csspart annotation-draft - The in-progress drawing or rectangle.
+ * @csspart annotation-marker - The keyboard drawing marker.
+ * @csspart form-layer - The per-page group of AcroForm controls.
+ * @csspart form-field - One AcroForm control; also carries `form-field-text`, `form-field-checkbox`,
+ *   `form-field-radio`, `form-field-choice` or `form-field-signature`.
+ * @csspart form-limit - The notice shown when a page has more fields than are rendered.
+ * @cssprop [--lr-pdf-viewer-annotation-highlight-color=var(--lr-color-warning)] - Highlight fill.
+ * @cssprop [--lr-pdf-viewer-annotation-ink-color=var(--lr-color-danger)] - Drawing and rectangle stroke.
+ * @cssprop [--lr-pdf-viewer-annotation-note-color=var(--lr-color-brand)] - Note pin fill.
+ * @cssprop [--lr-pdf-viewer-annotation-signature-color=var(--lr-color-text)] - Signature ink.
+ * @cssprop [--lr-pdf-viewer-annotation-active-color=var(--lr-focus-ring-color)] - Outline of the active annotation.
+ * @cssprop [--lr-pdf-viewer-form-field-bg=var(--lr-color-brand-quiet)] - Fill of AcroForm controls.
  * @cssprop [--lr-pdf-viewer-height=var(--lr-size-24rem)] - Block size of the virtualized page list. Ignored while `fill` is set.
  *   Also settable via the `max-height` property, which sets this fixed height (not a cap).
  * @cssprop [--lr-pdf-viewer-toolbar-bg=var(--lr-color-brand-quiet)] - Background of the `toolbar`
@@ -496,20 +670,53 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     anchorJumped: LYRA_DEFAULT_anchorJumped,
     anchorJumpedToPage: LYRA_DEFAULT_anchorJumpedToPage,
     anchorNotFound: LYRA_DEFAULT_anchorNotFound,
+    cancel: LYRA_DEFAULT_cancel,
     documentPreviewEmpty: LYRA_DEFAULT_documentPreviewEmpty,
     documentPreviewFailedToLoad: LYRA_DEFAULT_documentPreviewFailedToLoad,
     documentPreviewResourceTooLarge: LYRA_DEFAULT_documentPreviewResourceTooLarge,
     documentPreviewTypeDocument: LYRA_DEFAULT_documentPreviewTypeDocument,
     documentPreviewUrlNotAllowed: LYRA_DEFAULT_documentPreviewUrlNotAllowed,
     loadingDocument: LYRA_DEFAULT_loadingDocument,
+    pdfViewerAnnotationAdded: LYRA_DEFAULT_pdfViewerAnnotationAdded,
+    pdfViewerAnnotationHighlight: LYRA_DEFAULT_pdfViewerAnnotationHighlight,
+    pdfViewerAnnotationInk: LYRA_DEFAULT_pdfViewerAnnotationInk,
+    pdfViewerAnnotationLimit: LYRA_DEFAULT_pdfViewerAnnotationLimit,
+    pdfViewerAnnotationName: LYRA_DEFAULT_pdfViewerAnnotationName,
+    pdfViewerAnnotationNote: LYRA_DEFAULT_pdfViewerAnnotationNote,
+    pdfViewerAnnotationRect: LYRA_DEFAULT_pdfViewerAnnotationRect,
+    pdfViewerAnnotationRedone: LYRA_DEFAULT_pdfViewerAnnotationRedone,
+    pdfViewerAnnotationRemoved: LYRA_DEFAULT_pdfViewerAnnotationRemoved,
+    pdfViewerAnnotationSignature: LYRA_DEFAULT_pdfViewerAnnotationSignature,
+    pdfViewerAnnotationTools: LYRA_DEFAULT_pdfViewerAnnotationTools,
+    pdfViewerAnnotationUndone: LYRA_DEFAULT_pdfViewerAnnotationUndone,
+    pdfViewerAnnotationUpdated: LYRA_DEFAULT_pdfViewerAnnotationUpdated,
+    pdfViewerAnnotationsOnPage: LYRA_DEFAULT_pdfViewerAnnotationsOnPage,
+    pdfViewerAnnotationsUnavailable: LYRA_DEFAULT_pdfViewerAnnotationsUnavailable,
+    pdfViewerComment: LYRA_DEFAULT_pdfViewerComment,
     pdfViewerCurrentZoom: LYRA_DEFAULT_pdfViewerCurrentZoom,
+    pdfViewerDeleteAnnotation: LYRA_DEFAULT_pdfViewerDeleteAnnotation,
+    pdfViewerDrawingInstructions: LYRA_DEFAULT_pdfViewerDrawingInstructions,
+    pdfViewerDrawingSurface: LYRA_DEFAULT_pdfViewerDrawingSurface,
+    pdfViewerEditComment: LYRA_DEFAULT_pdfViewerEditComment,
+    pdfViewerFormFieldLimit: LYRA_DEFAULT_pdfViewerFormFieldLimit,
+    pdfViewerFormFieldUnnamed: LYRA_DEFAULT_pdfViewerFormFieldUnnamed,
+    pdfViewerFormFieldsOnPage: LYRA_DEFAULT_pdfViewerFormFieldsOnPage,
+    pdfViewerHighlightSelection: LYRA_DEFAULT_pdfViewerHighlightSelection,
     pdfViewerLabel: LYRA_DEFAULT_pdfViewerLabel,
     pdfViewerMissingLibrary: LYRA_DEFAULT_pdfViewerMissingLibrary,
     pdfViewerNextPage: LYRA_DEFAULT_pdfViewerNextPage,
+    pdfViewerNoTextSelected: LYRA_DEFAULT_pdfViewerNoTextSelected,
     pdfViewerPageFailed: LYRA_DEFAULT_pdfViewerPageFailed,
     pdfViewerPageHighlights: LYRA_DEFAULT_pdfViewerPageHighlights,
     pdfViewerPageOf: LYRA_DEFAULT_pdfViewerPageOf,
+    pdfViewerPlaceSignature: LYRA_DEFAULT_pdfViewerPlaceSignature,
     pdfViewerPreviousPage: LYRA_DEFAULT_pdfViewerPreviousPage,
+    pdfViewerRedo: LYRA_DEFAULT_pdfViewerRedo,
+    pdfViewerSaveComment: LYRA_DEFAULT_pdfViewerSaveComment,
+    pdfViewerSignField: LYRA_DEFAULT_pdfViewerSignField,
+    pdfViewerSignatureDialog: LYRA_DEFAULT_pdfViewerSignatureDialog,
+    pdfViewerToolSelect: LYRA_DEFAULT_pdfViewerToolSelect,
+    pdfViewerUndo: LYRA_DEFAULT_pdfViewerUndo,
     pdfViewerZoomIn: LYRA_DEFAULT_pdfViewerZoomIn,
     pdfViewerZoomOut: LYRA_DEFAULT_pdfViewerZoomOut,
     viewerSearchActiveMatch: LYRA_DEFAULT_viewerSearchActiveMatch,
@@ -519,6 +726,27 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   // GENERATED DEFAULT-STRING SLICE: END
 
   static override styles = [LyraElement.styles, styles, viewerFrameStyles, srOnly, viewerLoadingStyles];
+
+  protected static override collectionSupport = collectionSupport;
+
+  protected static override readonly immutableEventDetails = Object.freeze([
+    'lr-annotation-create',
+    'lr-annotation-update',
+    'lr-annotation-delete',
+    'lr-annotation-change',
+    'lr-form-field-input',
+    'lr-form-field-change',
+  ]);
+
+  protected static override readonly identityEventDetailProperties = Object.freeze({
+    // Already the bounded, deeply frozen snapshots the getters return; keep that identity.
+    'lr-annotation-change': Object.freeze(['annotations', 'annotation']),
+    'lr-annotation-create': Object.freeze(['annotation']),
+    'lr-annotation-update': Object.freeze(['annotation', 'previous']),
+    'lr-annotation-delete': Object.freeze(['annotation']),
+    'lr-form-field-input': Object.freeze(['values', 'value']),
+    'lr-form-field-change': Object.freeze(['values', 'value']),
+  });
 
   /** URL to fetch and render as a PDF document. */
   @property() src = '';
@@ -577,6 +805,81 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
    *  worker for every viewer, is to import `pdfjs-dist` and set `GlobalWorkerOptions.workerSrc`
    *  directly during startup. */
   @property({ attribute: 'worker-src' }) workerSrc = '';
+
+  /** Shows the annotation toolbar and lets the user create, comment on, delete, undo and redo
+   *  annotations. Existing `annotations` paint and stay keyboard-activatable without it. */
+  @property({ type: Boolean, reflect: true }) annotate = false;
+  /** The active annotation tool while `annotate` is set. An unknown value acts as `select`. */
+  @property({ attribute: 'annotation-tool', reflect: true }) annotationTool: LyraPdfAnnotationTool = 'select';
+  /** Id of the active annotation, or `null`. Set by activation; assignable. */
+  @property({ attribute: 'active-annotation-id' }) activeAnnotationId: string | null = null;
+  /** Renders the document's AcroForm fields as native controls over the pages. */
+  @property({ type: Boolean, reflect: true }) forms = false;
+
+  private _annotations: readonly LyraPdfAnnotation[] = Object.freeze([]);
+  private annotationsSource: unknown = this._annotations;
+  private annotationsDropped = 0;
+  private annotationsMounted = false;
+  private readonly annotationGuard = new VetoWriteGuard();
+  /** Annotations over the document (see the class description for the model). Assignment stores a
+   *  validated, deeply frozen copy, clears undo history and fires nothing; assigning the same array
+   *  again, or the getter's own value, is a no-op. Entries with a malformed shape, a duplicate id or
+   *  beyond the first 1,000 are dropped. Annotations on pages past the end of the loaded document
+   *  are kept but not painted. */
+  @property({ attribute: false })
+  get annotations(): readonly LyraPdfAnnotation[] { return this._annotations; }
+  set annotations(value: readonly LyraPdfAnnotation[]) {
+    markVetoGuardWrite(this.annotationGuard);
+    if (value === this._annotations || value === this.annotationsSource) return;
+    const previous = this._annotations;
+    const snapshot = snapshotPdfAnnotations(value);
+    this.annotationsSource = value;
+    this._annotations = snapshot.annotations;
+    this.annotationsDropped = snapshot.dropped;
+    this.annotationHistory = [];
+    this.annotationHistoryIndex = 0;
+    this.requestUpdate('annotations', previous);
+  }
+
+  private _formValues: LyraPdfFormValues = snapshotPdfFormValues(null);
+  private formValuesSource: unknown = this._formValues;
+  /** AcroForm values keyed by field name: `string` for text and single choices (a radio group's
+   *  selected on-value, `''` for none), `boolean` for checkboxes, a string list for multi-selects.
+   *  Holds every assigned value plus every user edit; fields absent from it show the PDF's own
+   *  value. Assignment stores a frozen null-prototype copy and fires nothing. */
+  @property({ attribute: false })
+  get formValues(): LyraPdfFormValues { return this._formValues; }
+  set formValues(value: LyraPdfFormValues) {
+    if (value === this._formValues || value === this.formValuesSource) return;
+    const previous = this._formValues;
+    this.formValuesSource = value;
+    this._formValues = snapshotPdfFormValues(value);
+    this.requestUpdate('formValues', previous);
+  }
+
+  /** Not reactive: loading starts from `updated()`; settling requests its own update. */
+  private annotationRuntimeState: 'idle' | 'loading' | 'ready' | 'failed' = 'idle';
+  private annotationRuntime?: PdfAnnotationRuntime;
+  private drawingController?: PdfDrawingController;
+  private annotationHistory: PdfAnnotationOperation[] = [];
+  private annotationHistoryIndex = 0;
+  private readonly pageGeometries = new Map<number, PdfPageGeometry>();
+  private readonly pageFormFields = new Map<number, PdfFormFieldRead | 'failed'>();
+  private readonly radioGroups = new Map<string, string>();
+  private radioGroupDocument = 0;
+  @state() private commentEditor?: { readonly page: number; readonly point: LyraPdfPoint } | { readonly id: string };
+  @state() private signatureRequest?: {
+    readonly page: number;
+    readonly rect: LyraPdfRect;
+    readonly field?: string | undefined;
+    readonly opener: HTMLElement | null;
+    readonly mode: 'annotate' | 'forms';
+    open: boolean;
+  };
+  @state() private signatureDrawn = false;
+  @state() private annotationToolbarStop = 0;
+  private focusedAnnotationId: string | null = null;
+  private lastTextSelection?: Range;
 
   /** Anchor kinds this viewer resolves. `page` and page-addressed `region` anchors require an
    * integer within the loaded document's range; unlike the public `page` property, anchors are
@@ -686,6 +989,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.fittedZoom = undefined;
       for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
     }
+    if (changed.has('annotate') || changed.has('annotationTool') || changed.has('forms')) {
+      this.drawingController?.reset();
+      if (!this.annotate && this.commentEditor) this.closeCommentEditor();
+      if (this.signatureRequest && !this[this.signatureRequest.mode]) this.cancelSignature();
+      if (this.annotationRuntimeState === 'failed') this.annotationRuntimeState = 'idle';
+    }
+    // Widget appearances are painted only while no native control covers them.
+    if (changed.has('forms') && changed.get('forms') !== undefined && !changed.has('zoom')) this.rerenderMountedPages();
     if (changed.has('data') || (this.data == null && changed.has('src')) || changed.has('workerSrc')) {
       // Search match page/offset coordinates are only meaningful for the document they were found
       // in. Reset here (rather than after rendering) so the state belongs to this update; the
@@ -792,6 +1103,20 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         layer.activeHighlightId = this.activeHighlightId;
       }
     }
+    this.ensureAnnotationRuntime();
+    if (
+      changed.has('annotations') || changed.has('activeAnnotationId') || changed.has('annotate')
+      || changed.has('annotationTool') || changed.has('forms') || changed.has('formValues')
+    ) this.refreshPageRows();
+    // Not on the mounting update: a page that renders with bad data must not speak on load.
+    if (changed.has('annotations') && this.annotationsDropped > 0 && this.isConnected && this.annotationsMounted) {
+      this.announcements.announcePolite(this.localize('pdfViewerAnnotationLimit', undefined, {
+        count: getNumberFormat(this.effectiveLocale).format(PDF_ANNOTATION_LIMITS.annotations),
+      }));
+    }
+    if (changed.has('annotations')) this.annotationsDropped = 0;
+    if (this.signatureRequest) ensureLazyChildren(this, PDF_SIGNATURE_CHILDREN);
+    this.annotationsMounted = true;
     if (localeChanged && this.searchState.query.trim()) {
       this.scheduleAfterUpdate(() => { void this.search(this.searchState.query); }, 'pdf-search');
     }
@@ -824,6 +1149,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.fitViewport = undefined;
     this.textSelectionCleanup?.();
     this.textSelectionCleanup = undefined;
+    // An in-progress stroke cannot survive losing its pointer capture and listeners.
+    this.drawingController?.reset();
+    this.signatureRequest = undefined;
     this.announcements.disconnect();
     super.disconnectedCallback();
     this.detached.schedule();
@@ -850,6 +1178,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.resetSearchState();
     this.pendingSearchResetEvent = false;
     this.retireDocumentWork();
+    this.resetAnnotationDocumentState();
     this.pageCanvases.clear();
     this.failedPageFallbacks.clear();
     this.textLayerContainers.clear();
@@ -933,6 +1262,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.firstVisiblePage = 1;
     this.retirePendingDocument();
     this.retireDocumentWork();
+    this.resetAnnotationDocumentState();
     this.pageViewerState.advance();
     this.destroyLoadedDoc();
     if (!src) {
@@ -1346,6 +1676,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
     const pageNumber = this.pageForNode(range.startContainer);
     if (pageNumber == null) return null;
+    // The selection observer reports each finished selection once; a highlight spans every page it covers.
+    this.lastTextSelection = range.cloneRange();
+    if (this.effectiveAnnotationTool === 'highlight') this.highlightRange(range, range.toString());
     const container = this.textLayerContainers.get(pageNumber);
     if (!container?.contains(range.endContainer)) return null;
     if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
@@ -2263,6 +2596,10 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     // as collapsed (WebKit) during an active drag-selection.
     const base = this.shadowRoot?.querySelector('[part="base"]');
     if (base && hasExpandedTextSelection(base, this.selectionShadowRoots(base))) return;
+    // Form controls and a drawing surface own their own clicks.
+    const own = e.composedPath().some((node) => node instanceof Element && /\b(form-layer|annotation-surface)\b/.test(node.getAttribute('part') ?? ''));
+    if (own) return;
+    if (canvas && this.activateAnnotationAt(pageNumber, canvas, e)) return;
     const items = this.pageHighlightItems.get(pageNumber);
     if (!canvas || !items || items.length === 0) return;
     const pageRect = canvas.getBoundingClientRect();
@@ -2296,6 +2633,603 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     event.stopPropagation();
     this.emit('lr-highlight-activate', event.detail);
   };
+
+  // -- annotations and forms --------------------------------------------------------------------------
+
+  /** The tool in effect: `select` unless annotating with a known tool. */
+  private get effectiveAnnotationTool(): LyraPdfAnnotationTool {
+    return this.annotate && isPdfAnnotationTool(this.annotationTool) ? this.annotationTool : 'select';
+  }
+
+  private get drawingToolActive(): boolean {
+    const tool = this.effectiveAnnotationTool;
+    return tool !== 'select' && tool !== 'highlight';
+  }
+
+  /** @internal Replaced by tests to observe or fail the lazy annotation runtime. */
+  private loadAnnotationRuntime: () => Promise<PdfAnnotationRuntime> = () => import('./pdf-annotation-runtime.js');
+
+  private ensureAnnotationRuntime(): void {
+    if (!(this.annotate || this.forms || this._annotations.length > 0)) return;
+    if (this.annotationRuntimeState !== 'idle') return;
+    this.annotationRuntimeState = 'loading';
+    let attempt: Promise<PdfAnnotationRuntime>;
+    try {
+      attempt = Promise.resolve(this.loadAnnotationRuntime());
+    } catch (error) {
+      attempt = Promise.reject(error);
+    }
+    void attempt.then((runtime) => {
+      if (typeof runtime?.renderAnnotationLayer !== 'function' || typeof runtime.PdfDrawingController !== 'function') {
+        throw new TypeError('Invalid annotation runtime.');
+      }
+      this.annotationRuntime = runtime;
+      this.drawingController = new runtime.PdfDrawingController({
+        tool: () => this.annotate ? this.effectiveAnnotationTool : 'select',
+        geometry: (page) => this.currentDocument() ? this.pageGeometries.get(page) : undefined,
+        commitInk: (page, stroke) => this.createAnnotation({ kind: 'ink', page, strokes: [stroke] }),
+        commitRect: (page, rect) => this.createAnnotation({ kind: 'rect', page, rect }),
+        placeNote: (page, point) => this.openCommentEditor({ page, point }),
+        placeSignature: (page, point) => this.openSignatureDialog(page, runtime.signatureRectAt(point), undefined),
+      });
+      this.annotationRuntimeState = 'ready';
+      if (this.forms) this.rerenderMountedPages();
+      this.requestUpdate();
+      this.refreshPageRows();
+    }).catch(() => {
+      this.annotationRuntimeState = 'failed';
+      this.requestUpdate();
+      if (this.isConnected && (this.annotate || this.forms || this._annotations.length)) {
+        this.announcements.announcePolite(this.localize('pdfViewerAnnotationsUnavailable'));
+      }
+    });
+  }
+
+  private rerenderMountedPages(): void {
+    for (const [pageNumber, canvas] of this.pageCanvases) void this.renderPage(pageNumber, canvas);
+  }
+
+  /** Page rows render through `lr-virtual-list`'s stable `renderItem`, so they repaint only on request. */
+  private refreshPageRows(): void {
+    this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'))?.requestUpdate();
+  }
+
+  /** Drops every per-document annotation and form artifact; host data (`annotations`,
+   *  `formValues`) is kept, undo history is not, since it describes the previous document. */
+  private resetAnnotationDocumentState(): void {
+    this.drawingController?.reset();
+    this.pageGeometries.clear();
+    this.pageFormFields.clear();
+    this.radioGroups.clear();
+    this.radioGroupDocument++;
+    this.annotationHistory = [];
+    this.annotationHistoryIndex = 0;
+    this.lastTextSelection = undefined;
+    this.commentEditor = undefined;
+    if (this.signatureRequest?.open) this.signatureRequest = { ...this.signatureRequest, open: false };
+  }
+
+  private annotationsOnPage(page: number): readonly LyraPdfAnnotation[] {
+    return this._annotations.filter((annotation) => annotation.page === page);
+  }
+
+  private annotationKindLabel(kind: LyraPdfAnnotationKind): string {
+    return this.localize(ANNOTATION_KIND_KEYS[kind]);
+  }
+
+  private createAnnotation(fields: Omit<LyraPdfAnnotation, 'id'>, image?: string): boolean {
+    const annotation = snapshotPdfAnnotation({ ...fields, id: createPdfAnnotationId() });
+    return annotation ? this.requestAnnotation({ action: 'create', annotation }, 'user', image) : false;
+  }
+
+  /** Requests removal of the annotation with `id`. Returns whether the viewer committed it (`false`
+   *  for an unknown id or a prevented `lr-annotation-delete`). */
+  deleteAnnotation(id: string): boolean {
+    const annotation = this._annotations.find((candidate) => candidate.id === id);
+    return annotation ? this.requestAnnotation({ action: 'delete', annotation }, 'user') : false;
+  }
+
+  /** Reverts the latest committed annotation change through the matching request event. Returns
+   *  whether it was committed; `false` with nothing to undo or when the request was prevented. */
+  undo(): boolean {
+    const operation = this.annotationHistory[this.annotationHistoryIndex - 1];
+    return operation ? this.requestAnnotation(inverseOperation(operation), 'undo') : false;
+  }
+
+  /** Re-applies the latest undone change through the matching request event. */
+  redo(): boolean {
+    const operation = this.annotationHistory[this.annotationHistoryIndex];
+    return operation ? this.requestAnnotation(operation, 'redo') : false;
+  }
+
+  private requestAnnotation(operation: PdfAnnotationOperation, source: LyraPdfAnnotationRequestSource, image?: string): boolean {
+    let committed = false;
+    const documentSource = this.documentSource;
+    const workerSrc = this.workerSrc;
+    const commit = (): void => {
+      if (documentSource === this.documentSource && workerSrc === this.workerSrc) {
+        committed = this.commitAnnotation(operation, source);
+      }
+    };
+    const guard = this.annotationGuard;
+    switch (operation.action) {
+      case 'create':
+        requestThenCommit({
+          requestDetail: Object.freeze(image ? { annotation: operation.annotation, source, image } : { annotation: operation.annotation, source }),
+          emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-annotation-create', detail, init),
+          commit,
+          guard,
+        });
+        break;
+      case 'update':
+        requestThenCommit({
+          requestDetail: Object.freeze({ annotation: operation.annotation, previous: operation.previous, source }),
+          emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-annotation-update', detail, init),
+          commit,
+          guard,
+        });
+        break;
+      case 'delete':
+        requestThenCommit({
+          requestDetail: Object.freeze({ annotation: operation.annotation, source }),
+          emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-annotation-delete', detail, init),
+          commit,
+          guard,
+        });
+        break;
+    }
+    return committed;
+  }
+
+  private commitAnnotation(operation: PdfAnnotationOperation, source: LyraPdfAnnotationRequestSource): boolean {
+    const current = this._annotations;
+    const index = current.findIndex((annotation) => annotation.id === operation.annotation.id);
+    let next: readonly LyraPdfAnnotation[];
+    if (operation.action === 'create') {
+      if (index >= 0) return false;
+      if (current.length >= PDF_ANNOTATION_LIMITS.annotations) {
+        if (this.isConnected) {
+          this.announcements.announcePolite(this.localize('pdfViewerAnnotationLimit', undefined, {
+            count: getNumberFormat(this.effectiveLocale).format(PDF_ANNOTATION_LIMITS.annotations),
+          }));
+        }
+        return false;
+      }
+      const inserted = [...current];
+      inserted.splice(operation.index ?? current.length, 0, operation.annotation);
+      next = Object.freeze(inserted);
+    } else {
+      if (index < 0) return false;
+      next = operation.action === 'delete'
+        ? Object.freeze(current.filter((_, at) => at !== index))
+        : Object.freeze(current.map((annotation, at) => at === index ? operation.annotation : annotation));
+    }
+    this._annotations = next;
+    this.annotationsSource = next;
+    this.requestUpdate('annotations', current);
+    if (source === 'user') {
+      const history = this.annotationHistory.slice(0, this.annotationHistoryIndex);
+      history.push(operation.action === 'delete' ? { ...operation, index } : operation);
+      this.annotationHistory = history.slice(-PDF_ANNOTATION_LIMITS.history);
+      this.annotationHistoryIndex = this.annotationHistory.length;
+    } else if (source === 'undo') {
+      this.annotationHistoryIndex = Math.max(0, this.annotationHistoryIndex - 1);
+    } else {
+      this.annotationHistoryIndex = Math.min(this.annotationHistory.length, this.annotationHistoryIndex + 1);
+    }
+    const clearsActive = operation.action === 'delete' && this.activeAnnotationId === operation.annotation.id;
+    if (clearsActive) this.activeAnnotationId = null;
+    this.emit('lr-annotation-change', Object.freeze({ annotations: next, action: operation.action, annotation: operation.annotation, source }));
+    if (clearsActive) this.emit('lr-annotation-activate', { annotationId: null });
+    if (this.isConnected) {
+      const key = source === 'undo' ? 'pdfViewerAnnotationUndone'
+        : source === 'redo' ? 'pdfViewerAnnotationRedone'
+          : operation.action === 'create' ? 'pdfViewerAnnotationAdded'
+            : operation.action === 'delete' ? 'pdfViewerAnnotationRemoved' : 'pdfViewerAnnotationUpdated';
+      this.announcements.announcePolite(this.localize(key));
+    }
+    this.refreshPageRows();
+    return true;
+  }
+
+  private activateAnnotation(id: string | null): void {
+    this.activeAnnotationId = id;
+    if (id !== null) this.focusedAnnotationId = id;
+    this.emit('lr-annotation-activate', { annotationId: id });
+  }
+
+  // highlight -----------------------------------------------------------------------------------------
+
+  /** Turns a text-layer range into one highlight per page it covers. */
+  private highlightRange(range: Range, text: string): boolean {
+    const runtime = this.annotationRuntime;
+    if (!runtime || range.collapsed) return false;
+    const boxesByPage = new Map<number, { x: number; y: number; width: number; height: number }[]>();
+    const containerBoxes = [...this.textLayerContainers].map(([page, container]) => ({ page, box: container.getBoundingClientRect() }));
+    for (const rect of Array.from(range.getClientRects())) {
+      if (rect.width < 1 || rect.height < 1) continue;
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      const owner = containerBoxes.find(({ box }) => cx >= box.left && cx <= box.right && cy >= box.top && cy <= box.bottom);
+      const geometry = owner && this.pageGeometries.get(owner.page);
+      if (!owner || !geometry || !(owner.box.width > 0 && owner.box.height > 0)) continue;
+      const sx = geometry.width / owner.box.width, sy = geometry.height / owner.box.height;
+      const boxes = boxesByPage.get(owner.page) ?? [];
+      boxes.push({ x: (rect.left - owner.box.left) * sx, y: (rect.top - owner.box.top) * sy, width: rect.width * sx, height: rect.height * sy });
+      boxesByPage.set(owner.page, boxes);
+    }
+    let created = false;
+    for (const [page, boxes] of boxesByPage) {
+      const geometry = this.pageGeometries.get(page)!;
+      created = this.createAnnotation({ kind: 'highlight', page, rects: runtime.viewportBoxesToPdfRects(geometry, boxes), text: text.trim() }) || created;
+    }
+    return created;
+  }
+
+  private highlightCurrentSelection = (): void => {
+    const range = this.lastTextSelection;
+    if (!range || range.collapsed || !this.highlightRange(range, range.toString())) {
+      this.announcements.announcePolite(this.localize('pdfViewerNoTextSelected'));
+    }
+  };
+
+  // comments --------------------------------------------------------------------------------------------
+
+  private commentOpener: HTMLElement | null = null;
+
+  private openCommentEditor(target: { page: number; point: LyraPdfPoint } | { id: string }): void {
+    const active = deepActiveElementIn(this.ownerDocument);
+    this.commentOpener = active instanceof HTMLElement ? active : null;
+    if (!this.annotate || !this.currentDocument()) return;
+    this.commentEditor = target;
+    void this.updateComplete.then(() => {
+      this.shadowRoot?.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea')?.focus();
+    });
+  }
+
+  private closeCommentEditor(): void {
+    this.commentEditor = undefined;
+    const opener = this.commentOpener;
+    this.commentOpener = null;
+    void this.updateComplete.then(() => {
+      if (opener?.isConnected) opener.focus();
+      else this.focusAnnotationToolbar();
+    });
+  }
+
+  private saveComment = (): void => {
+    const editor = this.commentEditor;
+    const value = this.shadowRoot?.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea')?.value ?? '';
+    if (!editor || !this.annotate || !this.currentDocument()) return;
+    if ('id' in editor) {
+      const previous = this._annotations.find((annotation) => annotation.id === editor.id);
+      const annotation = previous && snapshotPdfAnnotation({ ...previous, text: value || undefined });
+      if (previous && annotation) this.requestAnnotation({ action: 'update', annotation, previous }, 'user');
+    } else {
+      this.createAnnotation({ kind: 'note', page: editor.page, point: editor.point, text: value });
+    }
+    this.closeCommentEditor();
+  };
+
+  private onCommentKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
+    event.preventDefault();
+    this.closeCommentEditor();
+  };
+
+  // signatures ------------------------------------------------------------------------------------------
+
+  private openSignatureDialog(page: number, rect: LyraPdfRect, field: string | undefined, opener?: HTMLElement | null): void {
+    const mode = opener ? 'forms' : 'annotate';
+    if (this.signatureRequest?.open || !this[mode] || !this.currentDocument()) return;
+    const active = opener ?? deepActiveElementIn(this.ownerDocument);
+    this.signatureDrawn = false;
+    this.signatureRequest = { page, rect, field, mode, opener: active instanceof HTMLElement ? active : null, open: true };
+  }
+
+  private onSignatureChange = (event: Event): void => {
+    const pad = event.target as { strokes?: readonly unknown[] } | null;
+    this.signatureDrawn = (pad?.strokes?.length ?? 0) > 0;
+  };
+
+  private placeSignature = (): void => {
+    const request = this.signatureRequest;
+    const pad = this.shadowRoot?.querySelector(tag('signature-pad')) as { strokes?: readonly (readonly LyraPdfPoint[])[]; value?: string } | null;
+    const strokes = pad?.strokes ?? [];
+    if (!request?.open || !this[request.mode] || !this.currentDocument() || !strokes.length) return;
+    const image = typeof pad?.value === 'string' && pad.value.startsWith('data:image/png;base64,') ? pad.value : undefined;
+    this.createAnnotation({ kind: 'signature', page: request.page, rect: request.rect, strokes, field: request.field }, image);
+    this.signatureRequest = { ...request, open: false };
+  };
+
+  private cancelSignature = (): void => {
+    if (this.signatureRequest?.open) this.signatureRequest = { ...this.signatureRequest, open: false };
+  };
+
+  private onSignatureDialogAfterHide = (event: Event): void => {
+    if (event.target !== event.currentTarget) return;
+    const request = this.signatureRequest;
+    this.signatureRequest = undefined;
+    this.signatureDrawn = false;
+    scheduleDeferredFocusReturn({
+      host: this,
+      candidates: () => [request?.opener, this.annotationToolbarButtons()[0], this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')],
+      stranded: (active) => active === this || this.shadowRoot?.contains(active) === true || active === this.ownerDocument.body,
+    });
+  };
+
+  // toolbar ---------------------------------------------------------------------------------------------
+
+  private annotationToolbarButtons(): HTMLElement[] {
+    return Array.from(this.shadowRoot?.querySelectorAll<HTMLElement>('[part~="annotation-tool"]') ?? []);
+  }
+
+  private focusAnnotationToolbar(): void {
+    const buttons = this.annotationToolbarButtons();
+    (buttons[this.annotationToolbarStop] ?? buttons[0] ?? this.shadowRoot?.querySelector<HTMLElement>('[part="base"]'))?.focus();
+  }
+
+  private onAnnotationToolbarKeydown = (event: KeyboardEvent): void => {
+    if (shouldIgnoreNavigationKey(event)) return;
+    const buttons = this.annotationToolbarButtons();
+    const current = buttons.indexOf(event.target as HTMLElement);
+    if (current < 0) return;
+    const next = resolveListMove(event, { count: buttons.length, current, orientation: 'horizontal', direction: this.effectiveDirection });
+    if (next === null) return;
+    event.preventDefault();
+    this.annotationToolbarStop = next;
+    buttons[next]?.focus();
+  };
+
+  private selectAnnotationTool(tool: LyraPdfAnnotationTool, index: number): void {
+    this.annotationToolbarStop = index;
+    if (this.annotationTool !== tool) this.annotationTool = tool;
+  }
+
+  private renderAnnotationToolbar(): TemplateResult | typeof nothing {
+    if (this.loadState.kind !== 'ready') return nothing;
+    if (this.annotationRuntimeState === 'failed' && (this.annotate || this.forms || this._annotations.length)) {
+      return html`<p part="annotation-error">${this.localize('pdfViewerAnnotationsUnavailable')}</p>`;
+    }
+    if (!this.annotate) return nothing;
+    const tool = this.effectiveAnnotationTool;
+    const active = this.activeAnnotationId === null ? undefined : this._annotations.find((annotation) => annotation.id === this.activeAnnotationId);
+    const ready = this.annotationRuntimeState === 'ready';
+    const items: { label: string; pressed?: boolean; disabled: boolean; run: () => void }[] = ANNOTATION_TOOLS.map((candidate, index) => ({
+      label: candidate === 'select' ? this.localize('pdfViewerToolSelect') : this.annotationKindLabel(candidate),
+      pressed: candidate === tool,
+      disabled: false,
+      run: () => this.selectAnnotationTool(candidate, index),
+    }));
+    items.push(
+      { label: this.localize('pdfViewerHighlightSelection'), disabled: !ready, run: this.highlightCurrentSelection },
+      { label: this.localize('pdfViewerEditComment'), disabled: !active, run: () => { if (active) this.openCommentEditor({ id: active.id }); } },
+      { label: this.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => { if (active) this.deleteWithFocusRepair(active, null); } },
+      { label: this.localize('pdfViewerUndo'), disabled: this.annotationHistoryIndex <= 0, run: () => { this.undo(); } },
+      { label: this.localize('pdfViewerRedo'), disabled: this.annotationHistoryIndex >= this.annotationHistory.length, run: () => { this.redo(); } },
+    );
+    const stop = Math.min(this.annotationToolbarStop, items.length - 1);
+    return html`<div part="annotation-toolbar" role="toolbar" aria-label=${this.localize('pdfViewerAnnotationTools')} @keydown=${this.onAnnotationToolbarKeydown}>${items.map((item, index) => html`<button
+      type="button"
+      part=${item.pressed ? 'annotation-tool annotation-tool-pressed' : 'annotation-tool'}
+      tabindex=${index === stop ? 0 : -1}
+      aria-pressed=${item.pressed === undefined ? nothing : item.pressed ? 'true' : 'false'}
+      aria-disabled=${item.disabled ? 'true' : 'false'}
+      @click=${() => { this.annotationToolbarStop = index; if (!item.disabled) item.run(); }}
+    >${item.label}</button>`)}</div>${this.renderCommentEditor()}`;
+  }
+
+  private renderCommentEditor(): TemplateResult | typeof nothing {
+    const editor = this.commentEditor;
+    if (!editor) return nothing;
+    const initial = 'id' in editor ? this._annotations.find((annotation) => annotation.id === editor.id)?.text ?? '' : '';
+    return html`<div part="comment-editor">
+      <label>${this.localize('pdfViewerComment')}<textarea maxlength=${PDF_ANNOTATION_LIMITS.text} .value=${initial} @keydown=${this.onCommentKeydown}></textarea></label>
+      <button type="button" @click=${this.saveComment}>${this.localize('pdfViewerSaveComment')}</button>
+      <button type="button" @click=${() => this.closeCommentEditor()}>${this.localize('cancel')}</button>
+    </div>`;
+  }
+
+  private renderSignatureDialog(): TemplateResult | typeof nothing {
+    const request = this.signatureRequest;
+    if (!request) return nothing;
+    return html`<lr-dialog ?open=${request.open} label=${this.localize('pdfViewerSignatureDialog')} with-footer
+      @lr-after-hide=${this.onSignatureDialogAfterHide}>
+      <lr-signature-pad label=${this.localize('pdfViewerAnnotationSignature')} @lr-change=${this.onSignatureChange}></lr-signature-pad>
+      <div slot="footer" class="signature-actions">
+        <button type="button" @click=${this.cancelSignature}>${this.localize('cancel')}</button>
+        <button type="button" data-action="place-signature" aria-disabled=${this.signatureDrawn ? 'false' : 'true'} @click=${this.placeSignature}>${this.localize('pdfViewerPlaceSignature')}</button>
+      </div>
+    </lr-dialog>`;
+  }
+
+  private onBaseKeydown = (event: KeyboardEvent): void => {
+    const action = historyShortcut(event);
+    if (!action || !this.annotate || this.signatureRequest || this.commentEditor) return;
+    if (keyEventOwnedByInnerControl(event, { container: event.currentTarget as Element })) return;
+    event.preventDefault();
+    if (this.drawingController?.drawing) return;
+    if (action === 'undo') this.undo();
+    else this.redo();
+  };
+
+  // per-page layers ---------------------------------------------------------------------------------
+
+  private deleteWithFocusRepair(annotation: LyraPdfAnnotation, target: HTMLElement | null): void {
+    const siblings = target ? Array.from(target.parentNode?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? []) : [];
+    const index = target ? siblings.indexOf(target) : -1;
+    const neighbour = (siblings[index + 1] ?? siblings[index - 1])?.dataset['annotationId'] ?? null;
+    const hadFocus = target !== null;
+    if (!this.deleteAnnotation(annotation.id)) return;
+    if (!hadFocus) return;
+    this.focusedAnnotationId = neighbour;
+    const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
+    void Promise.resolve(list?.updateComplete).then(() => {
+      const next = neighbour === null ? null : list?.shadowRoot?.querySelector<HTMLElement>(`[part~="annotation"][data-annotation-id="${CSS.escape(neighbour)}"]`);
+      if (next) next.focus();
+      else this.focusAnnotationToolbar();
+    });
+  }
+
+  private onAnnotationTargetKeydown = (annotation: LyraPdfAnnotation, event: KeyboardEvent): void => {
+    if (shouldIgnoreNavigationKey(event)) return;
+    const target = event.currentTarget as HTMLElement;
+    if ((event.key === 'Delete' || event.key === 'Backspace') && this.annotate) {
+      event.preventDefault();
+      this.deleteWithFocusRepair(annotation, target);
+      return;
+    }
+    if (event.key === 'Escape') {
+      if (this.activeAnnotationId === null) return;
+      event.preventDefault();
+      this.activateAnnotation(null);
+      return;
+    }
+    const buttons = Array.from(target.parentNode?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? []);
+    const next = resolveListMove(event, { count: buttons.length, current: buttons.indexOf(target), orientation: 'both', direction: this.effectiveDirection });
+    if (next === null) return;
+    event.preventDefault();
+    buttons[next]?.focus();
+  };
+
+  private onSurfaceKeydown = (event: KeyboardEvent): void => {
+    this.drawingController?.keydown(event);
+  };
+
+  private onSurfaceFocus = (event: FocusEvent): void => {
+    const surface = event.currentTarget as HTMLElement;
+    this.drawingController?.showMarker(surface, surface.matches(':focus-visible'));
+  };
+
+  private onSurfaceBlur = (event: FocusEvent): void => {
+    this.drawingController?.showMarker(event.currentTarget as HTMLElement, false);
+  };
+
+  private radioGroup = (name: string): string => {
+    let group = this.radioGroups.get(name);
+    if (!group) {
+      group = `pdf-radio-${this.radioGroupDocument}-${this.radioGroups.size}`;
+      this.radioGroups.set(name, group);
+    }
+    return group;
+  };
+
+  private onFormValue = (field: PdfFormField, value: LyraPdfFormValue, committed: boolean): void => {
+    const name = field.name || field.key;
+    const values = Object.assign(Object.create(null) as Record<string, LyraPdfFormValue>, this._formValues);
+    values[name] = typeof value === 'string' ? value.slice(0, PDF_ANNOTATION_LIMITS.fieldText) : value;
+    const previous = this._formValues;
+    this._formValues = Object.freeze(values);
+    this.formValuesSource = this._formValues;
+    this.requestUpdate('formValues', previous);
+    const detail = Object.freeze({ name, value: values[name], values: this._formValues });
+    if (committed) this.emit('lr-form-field-change', detail);
+    else this.emit('lr-form-field-input', detail);
+    if (field.type === 'radio' || field.type === 'checkbox') this.refreshPageRows();
+  };
+
+  private async loadPageFormFields(pageNumber: number, page: PdfPageApi, doc: PdfDocumentApi): Promise<void> {
+    const runtime = this.annotationRuntime;
+    if (!runtime || this.pageFormFields.has(pageNumber)) return;
+    const pending = { fields: Object.freeze([]), omitted: 0 };
+    this.pageFormFields.set(pageNumber, pending);
+    let read: PdfFormFieldRead | 'failed';
+    try {
+      read = typeof page.getAnnotations === 'function'
+        ? runtime.readPdfFormFields(await page.getAnnotations({ intent: 'display' }), pageNumber)
+        : 'failed';
+    } catch {
+      read = 'failed';
+    }
+    if (this.currentDocument()?.doc !== doc || this.pageFormFields.get(pageNumber) !== pending) return;
+    this.pageFormFields.set(pageNumber, read);
+    if (read === 'failed') {
+      if (this.forms && this.isConnected) {
+        this.announcements.announcePolite(this.localize('pdfViewerAnnotationsUnavailable'));
+        const canvas = this.pageCanvases.get(pageNumber);
+        if (canvas) void this.renderPage(pageNumber, canvas);
+      }
+    }
+    if (read === 'failed' || read.fields.length || read.omitted) this.refreshPageRows();
+  }
+
+  private renderPageAnnotations(pageNumber: number): TemplateResult | typeof nothing {
+    const runtime = this.annotationRuntime;
+    const geometry = this.pageGeometries.get(pageNumber);
+    if (!runtime || !geometry) return nothing;
+    const numberFormat = getNumberFormat(this.effectiveLocale);
+    const page = numberFormat.format(pageNumber);
+    const formRead = this.forms ? this.pageFormFields.get(pageNumber) : undefined;
+    const formLayer = formRead === 'failed'
+      ? html`<p part="form-limit">${this.localize('pdfViewerAnnotationsUnavailable')}</p>`
+      : formRead ? runtime.renderFormLayer({
+      page: pageNumber,
+      geometry,
+      fields: formRead.fields,
+      omittedNotice: formRead.omitted ? this.localize('pdfViewerFormFieldLimit', undefined, {
+        count: numberFormat.format(PDF_ANNOTATION_LIMITS.formFields), page,
+      }) : null,
+      groupLabel: this.localize('pdfViewerFormFieldsOnPage', undefined, { page }),
+      values: this._formValues,
+      fieldLabel: (field, ordinal) => field.label || this.localize('pdfViewerFormFieldUnnamed', undefined, { index: numberFormat.format(ordinal) }),
+      signLabel: (label) => this.localize('pdfViewerSignField', undefined, { field: label }),
+      radioGroup: this.radioGroup,
+      onValue: (field, value, committed) => {
+        if (this.forms && this.currentDocument() && this.pageFormFields.get(pageNumber) === formRead) {
+          this.onFormValue(field, value, committed);
+        }
+      },
+      onSign: (field, event) => this.openSignatureDialog(pageNumber, field.rect, field.name || undefined, event.currentTarget as HTMLElement),
+    }) : nothing;
+    const annotations = this.annotationsOnPage(pageNumber);
+    const drawing = this.annotate && this.drawingToolActive && this.drawingController !== undefined;
+    const onPage = (id: string | null): boolean => id !== null && annotations.some((annotation) => annotation.id === id);
+    const tabStopId = onPage(this.activeAnnotationId) ? this.activeAnnotationId
+      : onPage(this.focusedAnnotationId) ? this.focusedAnnotationId : annotations[0]?.id ?? null;
+    const controller = this.drawingController;
+    const layer = !annotations.length && !drawing ? nothing : runtime.renderAnnotationLayer({
+      page: pageNumber,
+      geometry,
+      annotations: annotations.map((annotation, index) => ({ annotation, ordinal: index + 1 })),
+      activeId: this.activeAnnotationId,
+      tabStopId,
+      groupLabel: this.localize('pdfViewerAnnotationsOnPage', undefined, { page }),
+      targetLabel: (annotation, ordinal) => this.localize('pdfViewerAnnotationName', undefined, {
+        kind: this.annotationKindLabel(annotation.kind), index: numberFormat.format(ordinal), page,
+      }),
+      onTargetClick: (annotation, event) => { if (event.detail <= 1) this.activateAnnotation(annotation.id); },
+      onTargetKeydown: this.onAnnotationTargetKeydown,
+      onTargetFocus: (annotation) => { this.focusedAnnotationId = annotation.id; },
+      surface: drawing && controller ? {
+        label: this.localize('pdfViewerDrawingSurface', undefined, { page }),
+        description: this.localize('pdfViewerDrawingInstructions'),
+        onPointerDown: controller.down,
+        onKeydown: this.onSurfaceKeydown,
+        onFocus: this.onSurfaceFocus,
+        onBlur: this.onSurfaceBlur,
+      } : undefined,
+    });
+    // One template call site whether or not annotations exist, so adding the first one never
+    // re-creates (and blurs) the form controls rendered before it.
+    return html`${formLayer}${layer}`;
+  }
+
+  /** Pointer selection of an annotation, hit-tested at the page level like highlights (the text
+   *  layer sits above the paint). Returns whether it activated one. */
+  private activateAnnotationAt(pageNumber: number, canvas: HTMLCanvasElement, event: MouseEvent): boolean {
+    const runtime = this.annotationRuntime;
+    const geometry = this.pageGeometries.get(pageNumber);
+    const annotations = this.annotationsOnPage(pageNumber);
+    if (!runtime || !geometry || !annotations.length || event.detail > 1) return false;
+    const box = canvas.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0)) return false;
+    const hit = runtime.hitTestAnnotations(geometry, annotations, [
+      (event.clientX - box.left) * geometry.width / box.width,
+      (event.clientY - box.top) * geometry.height / box.height,
+    ]);
+    if (!hit) return false;
+    this.activateAnnotation(hit.id);
+    return true;
+  }
 
   // -- rendering --------------------------------------------------------------------------------------------
 
@@ -2355,6 +3289,14 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         container.style.height = `${viewport.height}px`;
         container.style.setProperty('--total-scale-factor', String(zoom));
       }
+      const geometry = this.pageGeometries.get(pageNumber);
+      const transform = pdfViewportTransform(viewport);
+      if (!geometry || geometry.width !== viewport.width || geometry.height !== viewport.height
+        || geometry.transform.some((value, index) => value !== transform[index])) {
+        this.pageGeometries.set(pageNumber, Object.freeze({ transform, width: viewport.width, height: viewport.height }));
+        if (this.annotationRuntime) this.refreshPageRows();
+      }
+      if (this.forms && this.annotationRuntime) void this.loadPageFormFields(pageNumber, page, doc);
       const highlightLayerEl = this.pageHighlightLayerElements.get(pageNumber);
       if (highlightLayerEl) {
         highlightLayerEl.style.width = `${viewport.width}px`;
@@ -2363,7 +3305,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       const canvasContext = canvas.getContext('2d');
       if (!canvasContext) throw new Error('Canvas 2D context is unavailable.');
       canvasContext.setTransform(allocation.scaleX, 0, 0, allocation.scaleY, 0, 0);
-      renderTask = page.render({ canvasContext, viewport });
+      // AnnotationMode.ENABLE_FORMS: widget appearances stay off the canvas under native controls.
+      const nativeFields = this.forms && this.annotationRuntime && this.pageFormFields.get(pageNumber) !== 'failed';
+      renderTask = page.render(nativeFields ? { canvasContext, viewport, annotationMode: 2 } : { canvasContext, viewport });
       this.pageRenderTasks.set(pageNumber, renderTask);
       void this.renderTextLayer(pageNumber, page, viewport, version).catch((error: unknown) => {
         if (
@@ -2500,6 +3444,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           this.pageRenderTasks.get(pageNumber)?.cancel();
           this.pageRenderTasks.delete(pageNumber);
           this.pageHighlightItems.delete(pageNumber);
+          this.pageGeometries.delete(pageNumber);
+          this.pageFormFields.delete(pageNumber);
           this.pageCanvasRefs.delete(pageNumber);
           return;
         }
@@ -2544,6 +3490,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         @lr-highlight-activate=${this.onHighlightLayerActivate}
       ></lr-highlight-layer>
       <div part="text-layer" ${ref(this.textLayerContainerRef(number))}></div>
+      ${this.renderPageAnnotations(number)}
     </div>`;
   };
 
@@ -2567,7 +3514,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   private renderBody(): TemplateResult {
     switch (this.loadState.kind) {
       case 'ready': {
-        return html`${this.renderToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active" .source=${this.indexedPages(this.loadState.pageCount)} .renderItem=${this.renderPageItem} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.onVisibleRangeChanged} @lr-virtual-scroll=${this.stopInternalEvent}></lr-virtual-list>`;
+        return html`${this.renderToolbar()}${this.renderAnnotationToolbar()}<lr-virtual-list part="pages" exportparts="page:page, page-canvas:page-canvas, page-error:page-error, page-error-visible:page-error-visible, text-layer:text-layer, text-span:text-span, search-match:search-match, search-match-active:search-match-active, annotation-layer:annotation-layer, annotation-highlight:annotation-highlight, annotation-ink:annotation-ink, annotation-rect:annotation-rect, annotation-note:annotation-note, annotation-signature:annotation-signature, annotation-active:annotation-active, annotation-targets:annotation-targets, annotation:annotation, annotation-surface:annotation-surface, annotation-draft:annotation-draft, annotation-marker:annotation-marker, form-layer:form-layer, form-field:form-field, form-field-text:form-field-text, form-field-checkbox:form-field-checkbox, form-field-radio:form-field-radio, form-field-choice:form-field-choice, form-field-signature:form-field-signature, form-limit:form-limit" .source=${this.indexedPages(this.loadState.pageCount)} .renderItem=${this.renderPageItem} .activeItemId=${this.scrollDrivenPage ? '' : this.page} @lr-visible-range-change=${this.onVisibleRangeChanged} @lr-virtual-scroll=${this.stopInternalEvent}></lr-virtual-list>`;
       }
       case 'loading': return renderViewerLoading(this.localize('loadingDocument'));
       case 'error': return html`<div part="error">${this.loadState.message()}</div>`;
@@ -2583,7 +3530,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       aria-busy=${this.loadState.kind === 'loading' ? 'true' : 'false'}
       style=${styleMap(maxHeight ? { '--lr-pdf-viewer-height': maxHeight } : {})}
       aria-label=${viewerSemanticLabel(this, normalizeLabel(this.name) ?? this.localize('pdfViewerLabel')) ?? nothing}
-    >${this.renderBody()}${this.renderAnchorLiveRegion()}</div>`;
+      @keydown=${this.onBaseKeydown}
+    >${this.renderBody()}${this.renderAnchorLiveRegion()}${this.renderSignatureDialog()}</div>`;
   }
 }
 

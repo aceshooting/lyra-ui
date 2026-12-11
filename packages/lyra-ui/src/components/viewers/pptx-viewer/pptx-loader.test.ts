@@ -39,6 +39,15 @@ describe('pptx loader', () => {
     expect(adapter).to.not.equal(complete);
     expect(adapter?.slideCount).to.equal(2);
     expect(adapter?.currentSlideIndex).to.equal(0);
+    const slides = [{ slidePath: 'ppt/slides/slide2.xml' }, { slidePath: 'ppt/slides/slide1.xml' }];
+    Object.defineProperty(complete, 'presentationData', { configurable: true, value: { slides } });
+    expect(adapter?.slidePaths?.()).to.deep.equal(slides.map((slide) => slide.slidePath));
+    slides[0]!.slidePath = 'x'.repeat(1_025);
+    expect(adapter?.slidePaths?.()).to.equal(null);
+    Object.defineProperty(complete, 'presentationData', { get() { throw new Error('Model unavailable'); } });
+    expect(adapter?.slidePaths?.()).to.equal(null);
+    adapter?.destroy();
+    expect(adapter?.slidePaths?.()).to.equal(null);
     for (const key of ['goToSlide', 'searchText', 'highlightSearchResult', 'renderThumbnailToContainer', 'clearSearchHighlights', 'destroy'] as const) {
       expect(adaptPptxViewer({ ...complete, [key]: undefined }), key).to.be.null;
     }

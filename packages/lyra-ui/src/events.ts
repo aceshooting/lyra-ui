@@ -172,6 +172,7 @@ import type { LyraAnimatedImageEventMap } from './components/media/animated-imag
 import type { LyraAnimationEventMap } from './components/media/animation/animation.class.js';
 import type { LyraAttachmentChipEventMap } from './components/media/attachment-chip/attachment-chip.class.js';
 import type { LyraAttachmentTriggerEventMap } from './components/media/attachment-trigger/attachment-trigger.class.js';
+import type { LyraAudioWaveformEventMap } from './components/media/audio-waveform/audio-waveform.class.js';
 import type { LyraAvPlayerEventMap } from './components/media/av-player/av-player.class.js';
 import type { LyraAvatarGroupEventMap } from './components/media/avatar-group/avatar-group.class.js';
 import type { LyraAvatarEventMap } from './components/media/avatar/avatar.class.js';
@@ -430,16 +431,38 @@ export type LyraAnchorResultEvent =
 export type LyraAnnotatableChangeEvent = LyraImageViewerEventMap['lr-annotatable-change'];
 
 /**
- * `lr-annotation-change` — dispatched by `<lr-image-editor>`; detail
- * `LyraImageEditorEventMap['lr-annotation-change']`.
+ * `lr-annotation-activate` — dispatched by `<lr-pdf-viewer>`; detail
+ * `LyraPdfViewerEventMap['lr-annotation-activate']`.
  */
-export type LyraAnnotationChangeEvent = LyraImageEditorEventMap['lr-annotation-change'];
+export type LyraAnnotationActivateEvent = LyraPdfViewerEventMap['lr-annotation-activate'];
 
 /**
- * `lr-annotation-create` — dispatched by `<lr-image-viewer>`; detail
- * `LyraImageViewerEventMap['lr-annotation-create']`.
+ * `lr-annotation-change` — dispatched by 2 components: `<lr-image-editor>`, `<lr-pdf-viewer>`;
+ * detail union of 2, e.g. `LyraImageEditorEventMap['lr-annotation-change']`.
  */
-export type LyraAnnotationCreateEvent = LyraImageViewerEventMap['lr-annotation-create'];
+export type LyraAnnotationChangeEvent =
+  | LyraImageEditorEventMap['lr-annotation-change']
+  | LyraPdfViewerEventMap['lr-annotation-change'];
+
+/**
+ * `lr-annotation-create` — dispatched by 2 components: `<lr-image-viewer>`, `<lr-pdf-viewer>`;
+ * detail union of 2, e.g. `LyraImageViewerEventMap['lr-annotation-create']`.
+ */
+export type LyraAnnotationCreateEvent =
+  | LyraImageViewerEventMap['lr-annotation-create']
+  | LyraPdfViewerEventMap['lr-annotation-create'];
+
+/**
+ * `lr-annotation-delete` — dispatched by `<lr-pdf-viewer>`; detail
+ * `LyraPdfViewerEventMap['lr-annotation-delete']`.
+ */
+export type LyraAnnotationDeleteEvent = LyraPdfViewerEventMap['lr-annotation-delete'];
+
+/**
+ * `lr-annotation-update` — dispatched by `<lr-pdf-viewer>`; detail
+ * `LyraPdfViewerEventMap['lr-annotation-update']`.
+ */
+export type LyraAnnotationUpdateEvent = LyraPdfViewerEventMap['lr-annotation-update'];
 
 /**
  * `lr-approval-close` — dispatched by `<lr-approval-queue>`; detail
@@ -1630,6 +1653,18 @@ export type LyraFollowChangeEvent =
 export type LyraForgetEvent = LyraMemoryPanelEventMap['lr-forget'];
 
 /**
+ * `lr-form-field-change` — dispatched by `<lr-pdf-viewer>`; detail
+ * `LyraPdfViewerEventMap['lr-form-field-change']`.
+ */
+export type LyraFormFieldChangeEvent = LyraPdfViewerEventMap['lr-form-field-change'];
+
+/**
+ * `lr-form-field-input` — dispatched by `<lr-pdf-viewer>`; detail
+ * `LyraPdfViewerEventMap['lr-form-field-input']`.
+ */
+export type LyraFormFieldInputEvent = LyraPdfViewerEventMap['lr-form-field-input'];
+
+/**
  * `lr-frame-select` — dispatched by `<lr-stack-trace>`; detail
  * `LyraStackTraceEventMap['lr-frame-select']`.
  */
@@ -2012,18 +2047,19 @@ export type LyraLinkActivateEvent =
   | LyraStreamingTextEventMap['lr-link-activate'];
 
 /**
- * `lr-load` — dispatched by 24 components: `<lr-animated-image>`, `<lr-archive-viewer>`,
- * `<lr-av-player>`, `<lr-calendar-viewer>`, `<lr-code-block-core>`, `<lr-code-block>`,
- * `<lr-contact-viewer>`, `<lr-csv-viewer>`, `<lr-dataset-viewer>`, `<lr-document-viewer>`,
- * `<lr-email-viewer>`, `<lr-geojson-viewer>`, `<lr-html-viewer>`, `<lr-icon>`,
- * `<lr-image-editor>`, `<lr-image-viewer>`, `<lr-include>`, `<lr-model-viewer>`,
+ * `lr-load` — dispatched by 25 components: `<lr-animated-image>`, `<lr-archive-viewer>`,
+ * `<lr-audio-waveform>`, `<lr-av-player>`, `<lr-calendar-viewer>`, `<lr-code-block-core>`,
+ * `<lr-code-block>`, `<lr-contact-viewer>`, `<lr-csv-viewer>`, `<lr-dataset-viewer>`,
+ * `<lr-document-viewer>`, `<lr-email-viewer>`, `<lr-geojson-viewer>`, `<lr-html-viewer>`,
+ * `<lr-icon>`, `<lr-image-editor>`, `<lr-image-viewer>`, `<lr-include>`, `<lr-model-viewer>`,
  * `<lr-notebook-viewer>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`,
- * `<lr-svg-viewer>`, `<lr-xml-viewer>`; detail union of 23, e.g.
+ * `<lr-svg-viewer>`, `<lr-xml-viewer>`; detail union of 24, e.g.
  * `LyraAnimatedImageEventMap['lr-load']`.
  */
 export type LyraLoadEvent =
   | LyraAnimatedImageEventMap['lr-load']
   | LyraArchiveViewerEventMap['lr-load']
+  | LyraAudioWaveformEventMap['lr-load']
   | LyraAvPlayerEventMap['lr-load']
   | LyraCalendarViewerEventMap['lr-load']
   | LyraCodeBlockBaseEventMap['lr-load']
@@ -2736,11 +2772,13 @@ export type LyraPartRetryEvent = LyraMessagePartsEventMap['lr-part-retry'];
 export type LyraPathRequestEvent = LyraKnowledgeGraphExplorerEventMap['lr-path-request'];
 
 /**
- * `lr-pause` — dispatched by 3 components: `<lr-animated-image>`, `<lr-av-player>`,
- * `<lr-sequence-playback>`; detail union of 3, e.g. `LyraAnimatedImageEventMap['lr-pause']`.
+ * `lr-pause` — dispatched by 4 components: `<lr-animated-image>`, `<lr-audio-waveform>`,
+ * `<lr-av-player>`, `<lr-sequence-playback>`; detail union of 4, e.g.
+ * `LyraAnimatedImageEventMap['lr-pause']`.
  */
 export type LyraPauseEvent =
   | LyraAnimatedImageEventMap['lr-pause']
+  | LyraAudioWaveformEventMap['lr-pause']
   | LyraAvPlayerEventMap['lr-pause']
   | LyraSequencePlaybackEventMap['lr-pause'];
 
@@ -2751,6 +2789,12 @@ export type LyraPauseEvent =
 export type LyraPauseChangeEvent =
   | LyraPollStatusEventMap['lr-pause-change']
   | LyraRandomContentEventMap['lr-pause-change'];
+
+/**
+ * `lr-peaks-load` — dispatched by `<lr-audio-waveform>`; detail
+ * `LyraAudioWaveformEventMap['lr-peaks-load']`.
+ */
+export type LyraPeaksLoadEvent = LyraAudioWaveformEventMap['lr-peaks-load'];
 
 /**
  * `lr-peek-change` — dispatched by `<lr-app-rail>`; detail
@@ -2825,11 +2869,13 @@ export type LyraPivotToggleEvent = LyraPivotTableEventMap['lr-pivot-toggle'];
 export type LyraPivotToggleRequestEvent = LyraPivotTableEventMap['lr-pivot-toggle-request'];
 
 /**
- * `lr-play` — dispatched by 3 components: `<lr-animated-image>`, `<lr-av-player>`,
- * `<lr-sequence-playback>`; detail union of 3, e.g. `LyraAnimatedImageEventMap['lr-play']`.
+ * `lr-play` — dispatched by 4 components: `<lr-animated-image>`, `<lr-audio-waveform>`,
+ * `<lr-av-player>`, `<lr-sequence-playback>`; detail union of 4, e.g.
+ * `LyraAnimatedImageEventMap['lr-play']`.
  */
 export type LyraPlayEvent =
   | LyraAnimatedImageEventMap['lr-play']
+  | LyraAudioWaveformEventMap['lr-play']
   | LyraAvPlayerEventMap['lr-play']
   | LyraSequencePlaybackEventMap['lr-play'];
 
@@ -3085,19 +3131,20 @@ export type LyraRemoveConditionEvent = LyraConditionBuilderEventMap['lr-remove-c
 export type LyraRenameEvent = LyraConversationItemEventMap['lr-rename'];
 
 /**
- * `lr-render-error` — dispatched by 33 components: `<lr-archive-viewer>`, `<lr-av-player>`,
- * `<lr-calendar-viewer>`, `<lr-contact-viewer>`, `<lr-csv-viewer>`, `<lr-dataset-viewer>`,
- * `<lr-document-compare>`, `<lr-document-preview>`, `<lr-document-viewer>`, `<lr-docx-viewer>`,
- * `<lr-ebook-viewer>`, `<lr-email-viewer>`, `<lr-geojson-viewer>`, `<lr-html-viewer>`,
- * `<lr-image-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`, `<lr-media-card>`,
- * `<lr-message-parts>`, `<lr-model-viewer>`, `<lr-notebook-viewer>`, `<lr-pan-zoom>`,
- * `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-streaming-text-core>`,
- * `<lr-streaming-text>`, `<lr-svg-viewer>`, `<lr-tool-call-block>`, `<lr-tool-result-view>`,
- * `<lr-video>`, `<lr-widget-renderer>`, `<lr-xml-viewer>`; detail union of 32, e.g.
- * `LyraArchiveViewerEventMap['lr-render-error']`.
+ * `lr-render-error` — dispatched by 34 components: `<lr-archive-viewer>`, `<lr-audio-waveform>`,
+ * `<lr-av-player>`, `<lr-calendar-viewer>`, `<lr-contact-viewer>`, `<lr-csv-viewer>`,
+ * `<lr-dataset-viewer>`, `<lr-document-compare>`, `<lr-document-preview>`, `<lr-document-viewer>`,
+ * `<lr-docx-viewer>`, `<lr-ebook-viewer>`, `<lr-email-viewer>`, `<lr-geojson-viewer>`,
+ * `<lr-html-viewer>`, `<lr-image-viewer>`, `<lr-markdown-core>`, `<lr-markdown>`,
+ * `<lr-media-card>`, `<lr-message-parts>`, `<lr-model-viewer>`, `<lr-notebook-viewer>`,
+ * `<lr-pan-zoom>`, `<lr-pdf-viewer>`, `<lr-pptx-viewer>`, `<lr-spreadsheet-viewer>`,
+ * `<lr-streaming-text-core>`, `<lr-streaming-text>`, `<lr-svg-viewer>`, `<lr-tool-call-block>`,
+ * `<lr-tool-result-view>`, `<lr-video>`, `<lr-widget-renderer>`, `<lr-xml-viewer>`; detail union
+ * of 33, e.g. `LyraArchiveViewerEventMap['lr-render-error']`.
  */
 export type LyraRenderErrorEvent =
   | LyraArchiveViewerEventMap['lr-render-error']
+  | LyraAudioWaveformEventMap['lr-render-error']
   | LyraAvPlayerEventMap['lr-render-error']
   | LyraCalendarViewerEventMap['lr-render-error']
   | LyraContactViewerEventMap['lr-render-error']
@@ -3949,10 +3996,12 @@ export type LyraThreadPinEvent = LyraThreadListEventMap['lr-thread-pin'];
 export type LyraThreadRenameEvent = LyraThreadListEventMap['lr-thread-rename'];
 
 /**
- * `lr-time-change` — dispatched by `<lr-av-player>`; detail
- * `LyraAvPlayerEventMap['lr-time-change']`.
+ * `lr-time-change` — dispatched by 2 components: `<lr-audio-waveform>`, `<lr-av-player>`; detail
+ * union of 2, e.g. `LyraAudioWaveformEventMap['lr-time-change']`.
  */
-export type LyraTimeChangeEvent = LyraAvPlayerEventMap['lr-time-change'];
+export type LyraTimeChangeEvent =
+  | LyraAudioWaveformEventMap['lr-time-change']
+  | LyraAvPlayerEventMap['lr-time-change'];
 
 /**
  * `lr-toast-overflow` — dispatched by `<lr-toast>`; detail
@@ -4179,6 +4228,18 @@ export type LyraTransferResumeEvent = LyraTransferManagerEventMap['lr-transfer-r
 export type LyraTransferRetryEvent = LyraTransferManagerEventMap['lr-transfer-retry'];
 
 /**
+ * `lr-trim-change` — dispatched by `<lr-audio-waveform>`; detail
+ * `LyraAudioWaveformEventMap['lr-trim-change']`.
+ */
+export type LyraTrimChangeEvent = LyraAudioWaveformEventMap['lr-trim-change'];
+
+/**
+ * `lr-trim-input` — dispatched by `<lr-audio-waveform>`; detail
+ * `LyraAudioWaveformEventMap['lr-trim-input']`.
+ */
+export type LyraTrimInputEvent = LyraAudioWaveformEventMap['lr-trim-input'];
+
+/**
  * `lr-validity-change` — dispatched by 5 components: `<lr-agent-question>`, `<lr-filter-bar>`,
  * `<lr-graph-query-builder>`, `<lr-rubric-form>`, `<lr-tool-param-form>`; detail union of 5, e.g.
  * `LyraAgentQuestionEventMap['lr-validity-change']`.
@@ -4383,8 +4444,11 @@ export interface LyraGlobalEventMap {
   'lr-after-show': LyraAfterShowEvent;
   'lr-anchor-result': LyraAnchorResultEvent;
   'lr-annotatable-change': LyraAnnotatableChangeEvent;
+  'lr-annotation-activate': LyraAnnotationActivateEvent;
   'lr-annotation-change': LyraAnnotationChangeEvent;
   'lr-annotation-create': LyraAnnotationCreateEvent;
+  'lr-annotation-delete': LyraAnnotationDeleteEvent;
+  'lr-annotation-update': LyraAnnotationUpdateEvent;
   'lr-approval-close': LyraApprovalCloseEvent;
   'lr-approval-decision-request': LyraApprovalDecisionRequestEvent;
   'lr-approval-open': LyraApprovalOpenEvent;
@@ -4529,6 +4593,8 @@ export interface LyraGlobalEventMap {
   'lr-focus-day': LyraFocusDayEvent;
   'lr-follow-change': LyraFollowChangeEvent;
   'lr-forget': LyraForgetEvent;
+  'lr-form-field-change': LyraFormFieldChangeEvent;
+  'lr-form-field-input': LyraFormFieldInputEvent;
   'lr-frame-select': LyraFrameSelectEvent;
   'lr-fullscreen-change': LyraFullscreenChangeEvent;
   'lr-fullscreen-request': LyraFullscreenRequestEvent;
@@ -4677,6 +4743,7 @@ export interface LyraGlobalEventMap {
   'lr-path-request': LyraPathRequestEvent;
   'lr-pause': LyraPauseEvent;
   'lr-pause-change': LyraPauseChangeEvent;
+  'lr-peaks-load': LyraPeaksLoadEvent;
   'lr-peek-change': LyraPeekChangeEvent;
   'lr-permission-decision': LyraPermissionDecisionEvent;
   'lr-permission-rule-change': LyraPermissionRuleChangeEvent;
@@ -4859,6 +4926,8 @@ export interface LyraGlobalEventMap {
   'lr-transfer-pause': LyraTransferPauseEvent;
   'lr-transfer-resume': LyraTransferResumeEvent;
   'lr-transfer-retry': LyraTransferRetryEvent;
+  'lr-trim-change': LyraTrimChangeEvent;
+  'lr-trim-input': LyraTrimInputEvent;
   'lr-validity-change': LyraValidityChangeEvent;
   'lr-version-change': LyraVersionChangeEvent;
   'lr-version-select': LyraVersionSelectEvent;

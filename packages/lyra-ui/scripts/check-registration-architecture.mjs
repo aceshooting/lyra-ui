@@ -948,6 +948,9 @@ const DOCUMENTED_LAZY_REGISTRATION_EDGES = [
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-json-viewer.ts',
   // The actual map element is only needed after MapLibre is admitted.
   'src/components/viewers/geojson-view/geojson-viewer.class.ts -> src/components/lr-map.ts',
+  // A PDF viewer registers its signature dialog and pad only when a signature is being placed.
+  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/lr-dialog.ts',
+  'src/components/viewers/pdf-viewer/pdf-viewer.class.ts -> src/components/lr-signature-pad.ts',
   // A source-backed XML viewer loads its virtual list with the hierarchy source runtime.
   'src/components/viewers/xml-viewer/xml-viewer.class.ts -> src/components/lr-virtual-list.ts',
 ];

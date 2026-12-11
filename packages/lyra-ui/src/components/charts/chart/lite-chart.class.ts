@@ -2376,27 +2376,32 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     }
     this.refreshPreparedModel();
     const csv = resolveCsvTextOptions(options, this.effectiveLocale);
-    const header = csvRow(['label', ...this.displayDatasets.map((series) => series.label)], csv);
+    const datasets = this.displayDatasets;
+    const labels = this.displayLabels;
+    const formatter = this.formatter;
+    const header = csvRow(['label', ...datasets.map((series) => series.label)], csv);
     if (this.preparedModel?.kind === 'series') {
       const rows: string[] = [];
+      const pointLabels = this.preparedModel.series.map((series, datasetIndex) =>
+        series.samples.map((point, index) => point && point.y !== null ? this.datumLabel(datasetIndex, index) : ''));
       this.preparedModel.series.forEach((entry, datasetIndex) => entry.samples.forEach((point, index) => {
         if (!point || point.y === null) return;
-        const label = this.datumLabel(datasetIndex, index);
-        const value = callerFormatterCell(this.formatter, { value: point.y, surface: 'export', datasetIndex, index,
+        const label = pointLabels[datasetIndex]![index]!;
+        const value = callerFormatterCell(formatter, { value: point.y, surface: 'export', datasetIndex, index,
           label, seriesLabel: entry.label, axis: 'y' }) ?? point.y;
-        rows.push(csvRow([label, ...this.displayDatasets.map((_series, position) => position === datasetIndex ? value : '')], csv));
+        rows.push(csvRow([label, ...datasets.map((_series, position) => position === datasetIndex ? value : '')], csv));
       }));
       return csvLines([header, ...rows], csv);
     }
     const canonicalCategories = this.preparedModel?.kind === 'categories' ? this.preparedModel.series : undefined;
     const rows = Array.from({ length: this.recordCount() }, (_, index) => {
-      const label = this.displayLabels[index] ?? '';
+      const label = labels[index] ?? '';
       return csvRow([
         label,
-        ...this.displayDatasets.map((series, datasetIndex) => {
+        ...datasets.map((series, datasetIndex) => {
           const value = canonicalCategories ? canonicalCategories[datasetIndex]!.values[index] : series.data[index];
           return typeof value === 'number' && Number.isFinite(value)
-            ? callerFormatterCell(this.formatter, {
+            ? callerFormatterCell(formatter, {
                 value,
                 surface: 'export',
                 datasetIndex,

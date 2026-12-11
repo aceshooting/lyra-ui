@@ -666,3 +666,83 @@ it('skips edge-endpoint lookups when edge labels are disabled and resolves them 
     value.engine!.positionOf = origEnginePos;
   }
 });
+
+it('omits a pick without finite peer coordinates and accepts it after the peer recovers', async () => {
+  const value = setup();
+  await mount(value);
+  const activated: { nodeId: string; x: number; y: number; z?: number | undefined }[] = [];
+  value.graph.addEventListener('lr-node-activate', event => { activated.push(event.detail); });
+  const click = () => value.callbacks().pick(0, { ctrl: false, shift: false, double: false });
+
+  value.positions.set(0, { x: 4, y: Number.NaN, z: 8 });
+  click();
+  expect(activated).to.deep.equal([]);
+  expect(value.graph.getNodePosition3d('a')).to.equal(undefined);
+  value.positions.set(0, { x: 4, y: 6, z: 8 });
+  click();
+  expect(activated).to.deep.equal([{ nodeId: 'a', x: 4, y: 6, z: 8 }]);
+  expect(value.disposed()).to.equal(0);
+});
+
+it('culls projected labels at the viewport boundaries and repaints them when the camera brings them back', async () => {
+  const value = setup();
+  value.graph.nodeLabels = 'always';
+  await mount(value);
+  const canvas = value.graph.shadowRoot!.querySelector<HTMLCanvasElement>('[data-graph-labels]')!;
+  const surface = canvas.parentElement!;
+  const context = canvas.getContext('2d')!;
+  const paint = context.fillText;
+  const labels = new Set<string>();
+  context.fillText = function(text, x, y) {
+    labels.add(text);
+    paint.call(this, text, x, y);
+  };
+  try {
+    const middle = { x: surface.clientWidth / 2, y: surface.clientHeight / 2 };
+    value.screens.set(1, middle);
+    const positions = [
+      { x: -600, y: middle.y },
+      { x: surface.clientWidth + 4, y: middle.y },
+      { x: middle.x, y: -4 },
+      { x: middle.x, y: surface.clientHeight + 4 },
+      middle,
+    ];
+    for (const [index, position] of positions.entries()) {
+      labels.clear();
+      value.screens.set(0, position);
+      value.graph.camera = { ...camera(), distance: 520 + index };
+      await waitUntil(() => labels.has('Beta'), 'visible reference label painted');
+      expect(labels.has('Alpha')).to.equal(position === middle);
+    }
+  } finally { context.fillText = paint; }
+});
+
+it('drops a refused canvas allocation once the host chooses a list and recovers on returning to 3D', async () => {
+  const graph = document.createElement('lr-graph') as LyraGraph;
+  graph.view = 'list';
+  graph.nodes = [{ id: 'point', label: 'Point' }];
+  await fixture(graph);
+  const fallbacks: string[] = [];
+  graph.addEventListener('lr-engine-fallback', event => { fallbacks.push(event.detail.reason); });
+  const original = HTMLCanvasElement.prototype.getContext;
+  let refused = false;
+  try {
+    HTMLCanvasElement.prototype.getContext = function(this: HTMLCanvasElement, ...args: Parameters<typeof original>) {
+      if (this.getRootNode() === graph.shadowRoot && this.part.contains('spatial-canvas')) {
+        refused = true;
+        queueMicrotask(() => { graph.view = 'list'; });
+        throw new DOMException('Context allocation refused', 'NotSupportedError');
+      }
+      return original.apply(this, args);
+    } as typeof original;
+    graph.view = '3d';
+    await waitUntil(() => refused && graph.shadowRoot!.querySelector('[part="spatial-list-item"]') !== null);
+    await settle(graph);
+    expect(fallbacks).to.deep.equal([]);
+    expect(graph.getNodeScreenPosition('point')).to.equal(undefined);
+  } finally { HTMLCanvasElement.prototype.getContext = original; }
+  graph.shadowRoot!.querySelector<HTMLButtonElement>('[data-spatial-action="3d"]')!.click();
+  await settle(graph);
+  await waitUntil(() => graph.getNodeScreenPosition('point') !== undefined);
+  expect(graph.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+});

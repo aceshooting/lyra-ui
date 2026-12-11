@@ -304,3 +304,13 @@ it('does not announce the render cap again when only its localized text changes'
   expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Only 200 changes are listed.');
   expect(sinkTexts()).to.have.lengthOf(1);
 });
+
+it('moves focus to the last surviving file after several trailing files are removed', async () => {
+  const input = Array.from({ length: 4 }, (_, index) => ({ id: String(index), path: `file-${index}.ts`, hunks: [] }));
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${input}></lr-change-review>`);
+  const headers = (): HTMLElement[] => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="file-header"]')];
+  await focusByKeyboard(headers()[3]!);
+  el.files = input.slice(0, 2);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === headers()[1]).to.equal(true);
+});

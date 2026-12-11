@@ -1,5 +1,6 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-rating.js';
 import type { LyraRating } from '../../lr-rating.js';
 
@@ -266,4 +267,25 @@ it('does not look up the fallback rating localization when an authored aria-labe
   } finally {
     Reflect.deleteProperty(target, 'localize');
   }
+});
+
+it('previews and commits the same fractional score from the leading edge of an RTL symbol', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form dir="rtl"><lr-rating name="score" value="1" precision="0.5"></lr-rating></form>`);
+  const rating = form.querySelector<LyraRating>('lr-rating')!;
+  const star = ratingStars(rating)[2]!.getBoundingClientRect();
+  const position: [number, number] = [Math.round(star.right - star.width / 4), Math.round(star.top + star.height / 2)];
+  const previews: number[] = [];
+  rating.addEventListener('lr-hover', event => previews.push(event.detail.value));
+  try {
+    await resetMouse();
+    await sendMouse({ type: 'move', position });
+    await rating.updateComplete;
+    expect(previews).to.include(2.5);
+    expect(ratingFills(rating)).to.equal('100%,100%,50%,0%,0%');
+    expect(new FormData(form).get('score')).to.equal('1');
+    await sendMouse({ type: 'click', position });
+    await rating.updateComplete;
+    expect(rating.getAttribute('aria-valuenow')).to.equal('2.5');
+    expect(new FormData(form).get('score')).to.equal('2.5');
+  } finally { await resetMouse(); }
 });

@@ -97,6 +97,7 @@ describe('<lr-signature-pad>', () => {
           bubbles: true,
           composed: true,
           pointerId: 7,
+          buttons: type === 'pointercancel' ? 0 : 1,
           pointerType: 'touch',
           isPrimary: true,
           button: 0,
@@ -773,6 +774,25 @@ describe('signature pad uncaptured gestures and focus continuity', () => {
     pointer(surface, 'pointerup', 48, at(el, 0.3, 0.3));
     expect(el.strokes.length).to.equal(3);
     expect(counts).to.deep.equal({ change: 3, lrChange: 3 });
+  });
+
+  it('ends a missed release when a hovering pointer returns directly to the surface', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    pointer(surface, 'pointerdown', 49, at(el, 0.1, 0.2));
+    surface.dispatchEvent(new PointerEvent('pointermove', {
+      bubbles: true, composed: true, pointerId: 49, buttons: 0,
+    }));
+    expect(el.strokes.map(stroke => stroke.length)).to.deep.equal([1]);
+  });
+
+  it('starts a new stroke when a pointer ID is reused after a missed release', async () => {
+    const el = await fixture<LyraSignaturePad>(html`<lr-signature-pad style="inline-size: 300px"></lr-signature-pad>`);
+    const surface = part(el, 'surface');
+    pointer(surface, 'pointerdown', 50, at(el, 0.1, 0.2));
+    pointer(surface, 'pointerdown', 50, at(el, 0.6, 0.7));
+    pointer(surface, 'pointerup', 50, at(el, 0.6, 0.7));
+    expect(el.strokes.map(stroke => stroke.length)).to.deep.equal([1, 1]);
   });
 
   it('maps a pointer against the surface position after the page scrolls mid-stroke', async () => {

@@ -154,6 +154,58 @@ describe('pointer reorder', () => {
     expect(requests.length).to.equal(1);
   });
 
+  it('retires a painted drop if the release policy disables its target', async () => {
+    const tree = await fixture<LyraTree>(html`
+      <lr-tree pointer-reorderable label="Contents">
+        <lr-tree-item label="Alpha"></lr-tree-item>
+        <lr-tree-item label="Charlie"></lr-tree-item>
+      </lr-tree>
+    `);
+    const [first, last] = [...tree.children] as LyraTreeItem[];
+    const requests = listen(tree);
+    let disabling = false;
+    tree.canDrop = () => {
+      if (disabling) last!.disabled = true;
+      return true;
+    };
+    await start(first!, last!, 0.75);
+    await waitUntil(() => Boolean(indicator(tree)), 'paint the eligible target');
+    disabling = true;
+    await sendMouse({ type: 'up' });
+    await last!.updateComplete;
+
+    expect(last!.getAttribute('aria-disabled')).to.equal('true');
+    expect(requests).to.have.length(0);
+    expect(indicator(tree) === null).to.equal(true);
+  });
+
+  it('consults a replacement drop policy on the next gesture', async () => {
+    const tree = await fixture<LyraTree>(html`<lr-tree pointer-reorderable label="Contents" .data=${data}></lr-tree>`);
+    const [first, , last] = [...tree.children] as LyraTreeItem[];
+    const requests = listen(tree);
+    let release = false;
+    tree.canDrop = () => {
+      if (release) tree.canDrop = () => false;
+      return true;
+    };
+    await start(first!, last!, 0.75);
+    await waitUntil(() => Boolean(indicator(tree)), 'paint the initially accepted drop');
+    release = true;
+    await sendMouse({ type: 'up' });
+    expect(requests).to.have.length(0);
+
+    await start(first!, last!, 0.75);
+    expect(indicator(tree) === null).to.equal(true);
+    await sendMouse({ type: 'up' });
+    expect(requests).to.have.length(0);
+
+    tree.canDrop = () => true;
+    await start(first!, last!, 0.75);
+    await waitUntil(() => Boolean(indicator(tree)), 'paint after the host enables dropping again');
+    await sendMouse({ type: 'up' });
+    expect(requests.map(({ targetNodeId }) => targetNodeId)).to.deep.equal(['d']);
+  });
+
   it('leaves keyboard-only trees free of pointer reorder state or requests', async () => {
     const tree = await fixture<LyraTree>(html`<lr-tree reorderable label="Contents" .data=${data}></lr-tree>`);
     const [first, , last] = [...tree.children] as LyraTreeItem[];

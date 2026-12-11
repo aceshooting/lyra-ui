@@ -1,3 +1,4 @@
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
@@ -96,6 +97,7 @@ describe('lr-navigation-menu coverage backfill', () => {
     await sendKeys({ press: 'Enter' });
     await waitUntil(() => item1.open, 'Enter opens item 1');
     await sendKeys({ press: 'ArrowDown' });
+    await loadAnchoredOverlayRuntime();
     await waitUntil(() => document.activeElement?.id === 'panel-link-1', 'ArrowDown moves focus into panel');
 
     // Direct link click triggers onClickCapture branch for isLink() (L964).

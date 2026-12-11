@@ -24,6 +24,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-attachment-chip': () => import('../components/media/attachment-chip/attachment-chip.class.js').then((module) => module.LyraAttachmentChip),
   'lr-attachment-trigger': () => import('../components/media/attachment-trigger/attachment-trigger.class.js').then((module) => module.LyraAttachmentTrigger),
   'lr-audio-visualizer': () => import('../components/conversation/audio-visualizer/audio-visualizer.class.js').then((module) => module.LyraAudioVisualizer),
+  'lr-audio-waveform': () => import('../components/media/audio-waveform/audio-waveform.class.js').then((module) => module.LyraAudioWaveform),
   'lr-av-player': () => import('../components/media/av-player/av-player.class.js').then((module) => module.LyraAvPlayer),
   'lr-avatar': () => import('../components/media/avatar/avatar.class.js').then((module) => module.LyraAvatar),
   'lr-avatar-group': () => import('../components/media/avatar-group/avatar-group.class.js').then((module) => module.LyraAvatarGroup),

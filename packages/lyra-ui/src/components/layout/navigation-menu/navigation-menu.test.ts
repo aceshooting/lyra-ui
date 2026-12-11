@@ -1,3 +1,4 @@
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { toRgba } from '../../../../test/color-contrast.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
@@ -125,6 +126,7 @@ async function menuFixture(template: TemplateResult): Promise<LyraNavigationMenu
 }
 
 async function waitPlaced(target: LyraNavigationMenuItem, message = 'panel never became visible'): Promise<void> {
+  await loadAnchoredOverlayRuntime();
   await waitUntil(() => {
     const surface = panel(target);
     const rect = surface.getBoundingClientRect();

@@ -226,3 +226,31 @@ for (const separator of ['\n', '\n\n']) {
     expect(value.blocks.map(block => block.html).join('')).to.equal(parseMarkdownDocument(options(appended)).html);
   });
 }
+
+
+it('upgrades a streamed code block when its highlight completes and preserves the earlier heading', () => {
+  const highlighted = new Map<string, string>();
+  const value = new MarkdownProgressiveSession({
+    parser: createMarkdownRenderContext(options()).instance, gfm: true, tabSize: 4,
+    render: (source, rawContent, links, state, slugger) => {
+      const opts = options(source);
+      const result = createMarkdownRenderContext({
+        ...opts, rawContent, slugger, highlightCodeOption: true, getCachedHighlight: key => highlighted.get(key),
+      }).render(source, { links, state });
+      return { ...result, rawHtml: result.html, headings: opts.headingTreeOut, codeBlocks: [], pendingKeys: opts.pendingKeys };
+    },
+  });
+  value.update('# Status\n\n```js\nconst ready = true;\n```\n\nNext message');
+  value.step(false, true);
+  const pending = value.nextHighlight();
+  expect(pending?.lang).to.equal('js');
+  expect(pending?.code).to.include('const ready');
+  expect(value.nextHighlight()).to.equal(undefined);
+  const heading = value.blocks[0]?.headings[0];
+  expect(heading?.label).to.equal('Status');
+  highlighted.set(pending!.key, '<pre><code><span class="keyword">const</span> ready = true;</code></pre>');
+  value.invalidateHighlights([pending!.key]);
+  drain(value);
+  expect(value.blocks.map(block => block.html).join('')).to.contain('class="keyword"');
+  expect(value.blocks[0]?.headings[0]).to.deep.equal(heading);
+});

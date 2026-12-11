@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRingShorthand, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRingShorthand, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { viewerFillStyles } from '../../../internal/viewer-fill.styles.js';
@@ -213,6 +213,239 @@ export const styles = css`
       --lr-pdf-viewer-search-match-active-bg,
       var(--lr-color-warning)
     );
+  }
+  /* Annotation tools: a second toolbar row with the same button treatment as the pager row. */
+  [part="annotation-toolbar"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--lr-space-xs);
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    background: var(--lr-pdf-viewer-toolbar-bg, var(--lr-color-brand-quiet));
+    font-size: var(--lr-font-size-sm);
+  }
+  [part~="annotation-tool"],
+  [part="comment-editor"] button,
+  .signature-actions button {
+    --_lr-pdf-viewer-button-hover-bg: var(--lr-pdf-viewer-toolbar-button-hover-bg, var(--lr-color-surface));
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    ${iconHitTarget}
+    padding-inline: var(--lr-space-s);
+    border: var(--lr-border-width-thin) solid transparent;
+    border-radius: var(--lr-radius);
+    background: transparent;
+    color: var(--lr-color-text);
+    font: inherit;
+    cursor: pointer;
+    ${interactiveTransition}
+  }
+  [part~="annotation-tool-pressed"] {
+    border-color: var(--lr-color-brand);
+    background: var(--lr-color-surface);
+  }
+  [part~="annotation-tool"]:hover:not([aria-disabled='true']),
+  [part="comment-editor"] button:hover,
+  .signature-actions button:hover:not([aria-disabled='true']) {
+    background: var(--_lr-pdf-viewer-button-hover-bg);
+  }
+  [part~="annotation-tool"]:active:not([aria-disabled='true']),
+  [part="comment-editor"] button:active,
+  .signature-actions button:active:not([aria-disabled='true']) {
+    background: ${activeFill('var(--_lr-pdf-viewer-button-hover-bg)')};
+  }
+  [part~="annotation-tool"][aria-disabled='true'],
+  .signature-actions button[aria-disabled='true'] {
+    ${disabledControl}
+  }
+  [part~="annotation-tool"]:focus-visible,
+  [part="comment-editor"] button:focus-visible,
+  [part="comment-editor"] textarea:focus-visible,
+  .signature-actions button:focus-visible {
+    ${focusRingShorthand}
+  }
+  [part="comment-editor"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--lr-space-s);
+    padding: var(--lr-space-s);
+    border-block-end: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+  }
+  [part="comment-editor"] label {
+    display: flex;
+    flex: 1 1 var(--lr-size-12rem);
+    flex-direction: column;
+    gap: var(--lr-space-2xs);
+    min-inline-size: 0;
+  }
+  [part="comment-editor"] textarea {
+    min-block-size: var(--lr-size-4rem);
+    font: inherit;
+    resize: vertical;
+  }
+  [part="comment-editor"] textarea:hover {
+    border-color: var(--lr-color-text-quiet);
+  }
+  [part="annotation-error"] {
+    margin: 0;
+    padding: var(--lr-space-xs) var(--lr-space-s);
+    color: var(--lr-color-danger);
+    font-size: var(--lr-font-size-sm);
+  }
+  .signature-actions {
+    display: flex;
+    justify-content: end;
+    gap: var(--lr-space-s);
+  }
+  /* Page overlays share the text layer's box: centred over the canvas and sized to the viewport
+     inline. Inside a layer, page geometry is physical because a PDF page never mirrors. */
+  lr-virtual-list::part(annotation-layer),
+  lr-virtual-list::part(annotation-targets),
+  lr-virtual-list::part(annotation-surface),
+  lr-virtual-list::part(form-layer) {
+    position: absolute;
+    inset-block-start: var(--lr-space-m);
+    inset-inline-start: 50%;
+    transform: translateX(-50%);
+    direction: ltr;
+  }
+  lr-virtual-list::part(annotation-layer),
+  lr-virtual-list::part(annotation-targets) {
+    overflow: visible;
+    pointer-events: none;
+  }
+  lr-virtual-list::part(form-layer) {
+    pointer-events: none;
+  }
+  lr-virtual-list::part(annotation-highlight) {
+    fill: var(--lr-pdf-viewer-annotation-highlight-color, var(--lr-color-warning));
+    fill-opacity: 0.4;
+    forced-color-adjust: none;
+  }
+  lr-virtual-list::part(annotation-ink),
+  lr-virtual-list::part(annotation-rect),
+  lr-virtual-list::part(annotation-draft) {
+    fill: none;
+    stroke: var(--lr-pdf-viewer-annotation-ink-color, var(--lr-color-danger));
+    stroke-width: var(--lr-border-width-medium);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  lr-virtual-list::part(annotation-signature) {
+    fill: none;
+    stroke: var(--lr-pdf-viewer-annotation-signature-color, var(--lr-color-text));
+    stroke-width: var(--lr-border-width-medium);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  lr-virtual-list::part(annotation-note) {
+    fill: var(--lr-pdf-viewer-annotation-note-color, var(--lr-color-brand));
+    stroke: var(--lr-color-surface);
+    stroke-width: var(--lr-border-width-thin);
+  }
+  lr-virtual-list::part(annotation-active) {
+    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
+    stroke-width: var(--lr-border-width-thick);
+  }
+  lr-virtual-list::part(annotation) {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--lr-radius-xs);
+    background: transparent;
+    pointer-events: none;
+  }
+  /* no-pressed-state: annotation targets ignore the pointer; the annotation surface hit-tests
+     pointer selection, so a press never lands on a target. */
+  lr-virtual-list::part(annotation):hover {
+    background: transparent;
+  }
+  lr-virtual-list::part(annotation):focus-visible {
+    ${focusRingShorthand}
+  }
+  lr-virtual-list::part(annotation-surface) {
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* no-pressed-state: a press on the surface starts a drawing or selects the annotation under the
+     pointer, and the live draft or the active outline is the press feedback. */
+  lr-virtual-list::part(annotation-surface):hover {
+    cursor: crosshair;
+  }
+  lr-virtual-list::part(annotation-surface):focus-visible {
+    ${focusRingShorthand}
+  }
+  lr-virtual-list::part(annotation-draft-layer) {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  lr-virtual-list::part(annotation-marker) {
+    stroke: var(--lr-pdf-viewer-annotation-active-color, var(--lr-focus-ring-color));
+    stroke-width: var(--lr-border-width-medium);
+  }
+  lr-virtual-list::part(form-field) {
+    position: absolute;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0 var(--lr-space-2xs);
+    border: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+    border-radius: var(--lr-radius-xs);
+    background: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
+    color: var(--lr-color-text);
+    font-family: inherit;
+    line-height: var(--lr-line-height-none);
+    unicode-bidi: plaintext;
+    pointer-events: auto;
+  }
+  /* no-pressed-state: text, choice, checkbox and radio fields answer a press natively with the
+     caret, menu or mark; the signature button below has its own pressed fill. */
+  lr-virtual-list::part(form-field):hover {
+    border-color: var(--lr-color-text-quiet);
+  }
+  lr-virtual-list::part(form-field):focus-visible {
+    ${focusRingShorthand}
+  }
+  lr-virtual-list::part(form-field-checkbox),
+  lr-virtual-list::part(form-field-radio) {
+    accent-color: var(--lr-color-brand);
+  }
+  lr-virtual-list::part(form-field-signature) {
+    --_lr-pdf-viewer-signature-bg: var(--lr-pdf-viewer-form-field-bg, var(--lr-color-brand-quiet));
+    overflow: hidden;
+    background: var(--_lr-pdf-viewer-signature-bg);
+    cursor: pointer;
+    font-size: var(--lr-font-size-sm);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    ${interactiveTransition}
+  }
+  lr-virtual-list::part(form-field-signature):hover {
+    background: ${hoverFill('var(--_lr-pdf-viewer-signature-bg)')};
+  }
+  lr-virtual-list::part(form-field-signature):active {
+    background: ${activeFill('var(--_lr-pdf-viewer-signature-bg)')};
+  }
+  lr-virtual-list::part(form-field-signature):disabled {
+    background: var(--_lr-pdf-viewer-signature-bg);
+    cursor: default;
+  }
+  lr-virtual-list::part(form-limit) {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    margin: 0;
+    padding: var(--lr-space-2xs) var(--lr-space-s);
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
   }
   .empty-note,
   [part="error"] {

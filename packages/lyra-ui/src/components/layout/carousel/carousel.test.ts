@@ -2710,6 +2710,59 @@ describe("touch scrolling and scroll-snap", () => {
     ).to.be.at.most(2);
   });
 
+  for (const direction of ['before', 'after'] as const) {
+    for (const behavior of ['smooth', 'instant'] as const) {
+      it(`keeps the active slide when its ${direction} endcap is rebuilt during a ${behavior} wrap`, async () => {
+        const el = await carousel(html`<lr-carousel loop style="inline-size: 300px">
+          <div>One</div><div>Two</div><div>Three</div>
+        </lr-carousel>`);
+        const last = el.children.length - 1;
+        const start = direction === 'before' ? 0 : last;
+        const target = direction === 'before' ? last : 0;
+        el.goToSlide(start, 'instant');
+        await scrollAtRest(el);
+        const changes: number[] = [];
+        el.addEventListener('lr-slide-change', event => { changes.push(event.detail.index); });
+        const slide = slidesOf(el)[target]!;
+        if (direction === 'before') el.previous(behavior);
+        else el.next(behavior);
+        await el.updateComplete;
+        slide.textContent = 'Updated slide title';
+        await waitUntil(() => el.shadowRoot!.querySelector(
+          `[data-carousel-clone="${direction}"][data-carousel-index="${target}"]`)?.textContent === 'Updated slide title');
+        await scrollAtRest(el);
+        expect(el.currentSlide).to.equal(target);
+        expect(slide.inert).to.equal(false);
+        expect(changes).to.deep.equal([target]);
+      });
+    }
+  }
+
+  it('accepts a replacement collection when every slide is removed during a looping wrap', async () => {
+    const el = await carousel(html`<lr-carousel loop style="inline-size: 300px">
+      <div>One</div><div>Two</div><div>Three</div>
+    </lr-carousel>`);
+    await scrollAtRest(el);
+    el.previous('instant');
+    await el.updateComplete;
+    el.replaceChildren();
+    await waitUntil(() => el.currentSlide === 0 && !el.shadowRoot!.querySelector('[data-carousel-clone]'));
+    const first = document.createElement('lr-carousel-item');
+    first.textContent = 'New first slide';
+    const second = document.createElement('lr-carousel-item');
+    second.textContent = 'New second slide';
+    el.append(first);
+    await waitUntil(() => first.hasAttribute('aria-label'), 'the replacement slide is registered');
+    expect(first.inert).to.equal(false);
+    el.append(second);
+    await waitUntil(() => second.hasAttribute('aria-label'), 'the second replacement slide is registered');
+    el.goToSlide(1, 'instant');
+    await scrollAtRest(el);
+    expect(el.currentSlide).to.equal(1);
+    expect(second.inert).to.equal(false);
+    expect(first.inert).to.equal(true);
+  });
+
   it("adopts a scroll that rests on a loop clone without emitting a redundant slide change", async () => {
     const el = await carousel(html`
       <lr-carousel loop style="inline-size: 300px">

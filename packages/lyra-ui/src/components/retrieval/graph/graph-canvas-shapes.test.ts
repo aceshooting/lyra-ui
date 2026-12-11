@@ -97,3 +97,47 @@ it('paints the focused community outline when the virtual cursor reaches its hul
   await waitUntil(() => redPixels(canvas).count > 10);
   expect(element.shadowRoot!.activeElement?.getAttribute('tabindex')).to.equal('0');
 });
+
+it('retires a hidden canvas camera request when switching views and reanchors it after returning', async () => {
+  const element = await graph();
+  element.nodes = [{ id: 'target', label: 'Target', color: '#ff0000', radius: 12 }];
+  await waitUntil(() => element.getNodeScreenPosition('target') !== undefined);
+  element.style.display = 'none';
+  expect(element.clientWidth).to.equal(0);
+  const oldCamera = element.focusNode('target', { zoom: 4 });
+  element.view = 'list';
+  expect(await oldCamera).to.equal(false);
+  await element.updateComplete;
+  expect(element.getNodeScreenPosition('target')).to.equal(undefined);
+  element.style.removeProperty('display');
+  element.view = '2d';
+  await element.updateComplete;
+  await waitUntil(() => element.getNodeScreenPosition('target') !== undefined);
+  expect(await element.focusNode('target', { zoom: 2 })).to.equal(true);
+  const canvas = element.shadowRoot!.querySelector<HTMLCanvasElement>('canvas')!;
+  const bounds = canvas.getBoundingClientRect();
+  const host = element.getBoundingClientRect();
+  const anchored = element.getNodeScreenPosition('target')!;
+  expect(anchored.x).to.be.closeTo(bounds.left - host.left + 160, 1);
+  expect(anchored.y).to.be.closeTo(bounds.top - host.top + 120, 1);
+  await waitUntil(() => redPixels(canvas).count > 100);
+});
+
+it('settles an unavailable spatial focus and replays a later request when the renderer becomes available', async () => {
+  const element = await graph();
+  element.nodes = [{ id: 'target', position: { x: 10, y: 20, z: 30 } }];
+  const loader = element as unknown as { loadSpatialController(): Promise<typeof import('./graph-spatial-controller.js')> };
+  const load = loader.loadSpatialController.bind(element);
+  loader.loadSpatialController = async () => { throw new Error('Spatial renderer unavailable'); };
+  try {
+    element.view = '3d';
+    expect(await element.focusNode('target')).to.equal(false);
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+    expect(element.getNodeScreenPosition('target')).to.equal(undefined);
+  } finally { loader.loadSpatialController = load; }
+  expect(await element.focusNode('target', { zoom: 2 })).to.equal(true);
+  await element.updateComplete;
+  await waitUntil(() => element.getNodeScreenPosition('target') !== undefined);
+  expect(element.getNodePosition3d('target')).to.deep.equal({ x: 10, y: 20, z: 30 });
+});

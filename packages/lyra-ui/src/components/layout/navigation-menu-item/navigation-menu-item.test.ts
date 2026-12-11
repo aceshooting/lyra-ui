@@ -1,3 +1,4 @@
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
@@ -419,6 +420,7 @@ it('mirrors an item-anchored panel to the trigger end edge under RTL', async () 
   const item = menu.querySelectorAll<LyraNavigationMenuItem>('lr-navigation-menu-item')[1]!;
   await settle(item);
   item.open = true;
+  await loadAnchoredOverlayRuntime();
   const surface = panel(item);
   await waitUntil(() => !surface.hidden && surface.style.position !== '' && getComputedStyle(surface).visibility === 'visible', 'the RTL panel never placed');
   const trigger = base(item).getBoundingClientRect();

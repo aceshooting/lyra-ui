@@ -822,4 +822,25 @@ describe('lr-map interaction and retained state integration', () => {
     await waitUntil(() => !center.disabled && !cancel.disabled && peer.canvas.style.cursor === 'crosshair');
     expect(element.pickMode).to.equal(true);
   });
+  it('discards the next hover hit if leaving the previous feature disconnects the map', async () => {
+    const { element, peer, wrapper } = await mount(el => { el.dataLayers = [row()]; });
+    const entered: (string | number | undefined)[] = [];
+    element.addEventListener('lr-map-feature-enter', event => { entered.push(event.detail.hit?.id); });
+    peer.hits = [hit(peer, circle(peer), 1)];
+    fire(peer, 'mousemove');
+    element.addEventListener('lr-map-feature-leave', () => element.remove(), { once: true });
+    peer.hits = [hit(peer, circle(peer), 2)];
+    fire(peer, 'mousemove');
+    expect(entered).to.deep.equal([1]);
+    await waitUntil(() => peer.removed);
+    wrapper.append(element);
+    await waitUntil(() => element.map !== undefined);
+    const replacement = element.map as unknown as ControlMap;
+    replacement.fire('load');
+    await restore(element);
+    replacement.hits = [hit(replacement, circle(replacement), 3)];
+    fire(replacement, 'mousemove');
+    expect(entered).to.deep.equal([1, 3]);
+  });
+
 });

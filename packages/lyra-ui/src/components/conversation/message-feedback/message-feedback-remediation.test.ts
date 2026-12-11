@@ -43,3 +43,25 @@ it('paints the thumbs from the shared icon-button tokens', async () => {
   const style = getComputedStyle(up);
   expect([style.borderTopLeftRadius, style.color, style.backgroundColor]).to.deep.equal(['7px', 'rgb(1, 2, 3)', 'rgb(4, 5, 6)']);
 });
+
+for (const withDetail of [false, true]) {
+  it(`honors a host correction when clearing a rating ${withDetail ? 'with an open detail panel' : 'without a detail panel'}`, async () => {
+    const feedback = await fixture<LyraMessageFeedback>(html`<lr-message-feedback
+      .detail=${withDetail ? { commentable: true } : undefined}></lr-message-feedback>`);
+    const thumb = feedback.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!;
+    thumb.click();
+    await feedback.updateComplete;
+    expect(feedback.rating).to.equal('down');
+    expect(feedback.shadowRoot!.querySelector('[part="panel"]')?.hasAttribute('data-open') ?? false).to.equal(withDetail);
+
+    let requests = 0;
+    feedback.addEventListener('lr-feedback-submit-request', () => { requests++; });
+    feedback.addEventListener('lr-feedback-change', () => { feedback.rating = 'up'; }, { once: true });
+    thumb.click();
+    await feedback.updateComplete;
+    expect(requests).to.equal(0);
+    expect(feedback.rating).to.equal('up');
+    expect(feedback.pending).to.equal(false);
+    expect(feedback.shadowRoot!.querySelector('[part="up-button"]')?.getAttribute('aria-pressed')).to.equal('true');
+  });
+}

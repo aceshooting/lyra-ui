@@ -591,7 +591,9 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const control = source === undefined ? this.provider : this.hierarchy;
     if (!control) return;
     this.cancelPendingAnchor();
-    this.invalidateSourceSearch();
+    // The first binding has no previous search to retire. A caller may already be awaiting
+    // this same binding's lazy runtime from search().
+    if (binding) this.invalidateSourceSearch();
     control.update(source, locale, force, { search: query, hiddenKinds: [] });
     if (source === this.treeSource && query === (this.searchQuery ?? '') && locale === this.effectiveLocale)
       this.sourceBinding = { source, query, locale };
@@ -1276,16 +1278,15 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       this.cancelPendingAnchor();
       const source = this.treeSource;
       this.searchQuery = query;
+      this.invalidateSourceSearch();
+      this.syncSource();
       if (!this.sourceRuntime.runtime) {
-        this.invalidateSourceSearch();
-        this.syncSource();
         const bootIntent = this.sourceSearchIntent;
         const loaded = await this.sourceRuntime.ensure(() => this.treeSource === source && this.sourceSearchIntent === bootIntent);
         if (!loaded || this.treeSource !== source || this.sourceSearchIntent !== bootIntent) return 0;
+        this.syncSource();
       }
       const search = this.sourceSearch!;
-      this.invalidateSourceSearch();
-      this.syncSource();
       const intent = search.generation;
       this.requestUpdate('sourceSearchIntent', null);
       await this.updateComplete;

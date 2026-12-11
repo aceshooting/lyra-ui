@@ -312,7 +312,8 @@ export class TableViewerController<M extends { row: number; col: number }> {
       this.syncPageListeners();
     }
     if (changed.has('scrollMode') || changed.has('fetchState')) this.forcedPageOffset = undefined;
-    if (changed.has('activeSheetIndex')) this.windows.clear();
+    // Column offsets belong to the scrollport that reported them.
+    if (changed.has('scrollMode') || changed.has('activeSheetIndex')) this.windows.clear();
     if (changed.has('fetchState')) { this.invalidateGeometry(); this.scroll.cancel(); this.renderers.clear(); this.windows.clear(); this.rowHighlights.clear(); }
     if (changed.has('src') || changed.has('rows') || changed.has('table') || changed.has('workbook')) {
       this.invalidateGeometry();

@@ -1,6 +1,7 @@
 import { expect, fixture, fixtureCleanup, html, nextFrame, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import {
   addAnchor, AnchorMapEngine, base, content, deepActive, hidden, isPlaced, mountMap, placed, restoreMapEnvironment, stubMapEnvironment, zIndex,
 } from '../../../../test/map-anchors.js';
@@ -50,27 +51,45 @@ describe('lr-map-anchor focus and keyboard', () => {
     expect(deepActive() === outside).to.equal(true);
   });
 
-  it('focuses [autofocus] content once per opening, not after hiding, a style swap or reconnecting', async () => {
-    const outside = await fixture<HTMLButtonElement>(html`<button>Outside</button>`); await focusByKeyboard(outside);
-    const { map, engine, wrapper } = await mountMap();
-    const search = field('Search', true), form = content(); form.append(search);
-    const anchor = addAnchor(map, { content: form });
-    await placed(anchor);
-    await waitUntil(() => deepActive() === search, 'autofocus on the first placement');
-    await focusByKeyboard(outside);
-    engine.projected = { x: -50, y: 10 }; engine.fire('move'); await hidden(anchor);
-    engine.projected = undefined; engine.fire('move'); await placed(anchor); await nextFrame();
-    expect(deepActive() === outside).to.equal(true);
-    map.mapStyle = { ...LYRA_MAP_EMPTY_STYLE }; await map.updateComplete; await map.whenStyleReady(); await placed(anchor); await nextFrame();
-    expect(deepActive() === outside).to.equal(true);
-    map.remove(); await Promise.resolve(); wrapper.append(map);
-    await waitUntil(() => map.map !== undefined && map.map !== engine as unknown, 'engine rebuilt after reconnect');
-    (map.map as unknown as AnchorMapEngine).fire('load'); await map.whenStyleReady(); await placed(anchor); await nextFrame();
-    expect(deepActive() === outside).to.equal(true);
-    anchor.open = false; await anchor.updateComplete;
-    anchor.open = true; await placed(anchor);
-    await waitUntil(() => deepActive() === search, 'autofocus after reopening');
-  });
+  for (const marker of ['input', 'container'] as const) {
+    it(`focuses [autofocus] content once per opening, including reconnect (${marker})`, async () => {
+      const outside = await fixture<HTMLInputElement>(html`<input aria-label="Outside" />`); await focusByKeyboard(outside);
+      const { map, engine, wrapper } = await mountMap();
+      const search = field('Search', marker === 'input');
+      // Lyra delegates a marker on a non-focusable container to its first focusable descendant.
+      const form = document.createElement('div');
+      if (marker === 'container') form.setAttribute('autofocus', '');
+      form.append(search);
+      let autofocusCount = 0;
+      search.addEventListener('focus', () => { autofocusCount++; });
+      const anchor = addAnchor(map, { content: form });
+      await placed(anchor);
+      await waitUntil(() => deepActive() === search, 'autofocus on the first placement');
+      // Leave the anchor through the actual outside input before testing that placement never steals focus.
+      const rect = outside.getBoundingClientRect();
+      try {
+        await sendMouse({ type: 'click', position: [Math.round(rect.left + rect.width / 2), Math.round(rect.top + rect.height / 2)] });
+        await waitUntil(() => deepActive() === outside, 'focus moved from the anchor to the outside input', { timeout: 4000 });
+      } finally { await resetMouse(); }
+      const expectOutside = (stage: string) => {
+        expect(deepActive() === outside, `${stage} leaves focus outside the anchor`).to.equal(true);
+        expect(autofocusCount, `${stage} does not focus the search again`).to.equal(1);
+      };
+      engine.projected = { x: -50, y: 10 }; engine.fire('move'); await hidden(anchor);
+      engine.projected = undefined; engine.fire('move'); await placed(anchor); await nextFrame();
+      expectOutside('Showing the anchor again');
+      map.mapStyle = { ...LYRA_MAP_EMPTY_STYLE }; await map.updateComplete; await map.whenStyleReady(); await placed(anchor); await nextFrame();
+      expectOutside('Swapping the map style');
+      map.remove(); await Promise.resolve(); wrapper.append(map);
+      await waitUntil(() => map.map !== undefined && map.map !== engine as unknown, 'engine rebuilt after reconnect');
+      (map.map as unknown as AnchorMapEngine).fire('load'); await map.whenStyleReady(); await placed(anchor); await nextFrame();
+      expectOutside('Reconnecting the map');
+      anchor.open = false; await anchor.updateComplete;
+      anchor.open = true; await placed(anchor);
+      await waitUntil(() => deepActive() === search, 'autofocus after reopening');
+      expect(autofocusCount).to.equal(2);
+    });
+  }
 
   it('stacks two anchors at one coordinate by recency, brings the focused one to the front and closes each independently', async () => {
     const { map } = await mountMap();

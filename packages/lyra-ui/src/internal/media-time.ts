@@ -1,6 +1,6 @@
 import { formatChartValue } from './chart-number-format.js';
 import { getNumberFormat } from './intl-cache.js';
-import { finiteRange } from './numbers.js';
+import { decimalPlaces, finiteNumber, finiteRange } from './numbers.js';
 
 /** Formats a media position or duration in whole seconds, rounded down. */
 export function formatMediaTime(seconds: number, locale: string): string {
@@ -31,4 +31,36 @@ export function formatPlaybackRate(rate: number, locale: string): string {
 export function withCurrentRate(rates: readonly number[], current: number): readonly number[] {
   if (!Number.isFinite(current) || current <= 0 || rates.includes(current)) return rates;
   return [...rates, current].sort((a, b) => a - b);
+}
+
+/** The decimal places of seconds a step needs to stay distinguishable, from 0 to 3. */
+export function mediaTimeFractionDigits(step: number): number {
+  const safe = finiteNumber(step, 1);
+  if (!(safe > 0) || safe >= 1) return 0;
+  return Math.min(3, decimalPlaces(safe));
+}
+
+/** Formats a media position like {@link formatMediaTime} with `fractionDigits` (0 to 3) decimal
+ *  places of seconds, truncated rather than rounded so the text never runs ahead of the value. */
+export function formatMediaTimePrecise(seconds: number, locale: string, fractionDigits: number): string {
+  const digits = Math.max(0, Math.min(3, Math.floor(finiteNumber(fractionDigits, 0))));
+  if (digits === 0) return formatMediaTime(seconds, locale);
+  const scale = 10 ** digits;
+  // The epsilon keeps a value such as 0.3 (0.29999...) on its own tenth.
+  const scaled = Math.floor(finiteRange(seconds, 0, 0) * scale + 1e-6);
+  const whole = Math.floor(scaled / scale);
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const remaining = (scaled - (whole - (whole % 60)) * scale) / scale;
+  const regular = getNumberFormat(locale, { maximumFractionDigits: 0, useGrouping: false });
+  const padded = getNumberFormat(locale, { maximumFractionDigits: 0, minimumIntegerDigits: 2, useGrouping: false });
+  const fractional = getNumberFormat(locale, {
+    minimumIntegerDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  });
+  return hours > 0
+    ? `${regular.format(hours)}:${padded.format(minutes)}:${fractional.format(remaining)}`
+    : `${regular.format(minutes)}:${fractional.format(remaining)}`;
 }

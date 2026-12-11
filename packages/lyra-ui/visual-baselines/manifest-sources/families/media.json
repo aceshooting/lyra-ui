@@ -38,6 +38,25 @@
       "profile": "narrow-responsive",
       "comparisonPolicy": "evidence-only",
       "comparisonReason": "The image preview and editing controls await human visual review."
+    },
+    {
+      "id": "media-files-audio-waveform--trim",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The waveform, playhead and trim handles share the playback surface. Human visual review is pending."
+    },
+    {
+      "id": "media-files-audio-waveform--narrow",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The player and its trim handles share a 320px allocation. Human visual review is pending."
+    },
+    {
+      "id": "media-files-audio-waveform--source-error",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The unavailable source displays the localized error state. Human visual review is pending."
     }
   ],
   "tagCoverage": {
@@ -61,6 +80,11 @@
     ],
     "lr-video-playlist": [
       "media-video-playlist--full-controls"
+    ],
+    "lr-audio-waveform": [
+      "media-files-audio-waveform--trim",
+      "media-files-audio-waveform--narrow",
+      "media-files-audio-waveform--source-error"
     ]
   }
 }

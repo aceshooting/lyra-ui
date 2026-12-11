@@ -24,6 +24,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-attachment-chip',
   'lr-attachment-trigger',
   'lr-audio-visualizer',
+  'lr-audio-waveform',
   'lr-av-player',
   'lr-avatar',
   'lr-avatar-group',

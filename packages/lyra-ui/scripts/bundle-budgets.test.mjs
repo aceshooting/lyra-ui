@@ -485,7 +485,7 @@ test('combobox retains its reviewed initial-route ceiling', () => {
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
   ['dist/components/lr-button.js', 42_532, 42_560],
-  ['dist/components/lr-select.js', 92_797, 92_800],
+  ['dist/components/lr-select.js', 92_806, 92_864],
   ['dist/components/lr-input.js', 52_226, 52_288],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {

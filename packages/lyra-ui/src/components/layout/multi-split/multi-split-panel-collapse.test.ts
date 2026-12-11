@@ -593,3 +593,22 @@ it('shares a folded pane evenly when all other panes have zero width', async () 
   await split.updateComplete;
   expect(rounded(split.sizes)).to.deep.equal([100, 0, 0, 0]);
 });
+
+it('restores a controlled fold from its prior share while respecting a donor at its minimum', async () => {
+  const split = await fixture<LyraMultiSplit>(html`<lr-multi-split style=${SPLIT_STYLE} .sizes=${[20, 30, 50]}
+    .panelConstraints=${[null, { minPercent: 25 }, null]}>
+    <section panel-id="tools">Tools</section><section panel-id="files">Files</section>
+    <section panel-id="document">Document</section>
+  </lr-multi-split>`);
+  split.collapsedPanels = ['tools'];
+  split.sizes = [0, 25, 75];
+  await split.updateComplete;
+  expect(split.sizes).to.deep.equal([0, 25, 75]);
+  expect(panel(split, 'tools').hasAttribute('data-panel-collapsed')).to.equal(true);
+  expect(split.expandPanel('tools')).to.equal(true);
+  await split.updateComplete;
+  expect(split.sizes).to.deep.equal([20, 25, 55]);
+  expect(panel(split, 'tools').hasAttribute('data-panel-collapsed')).to.equal(false);
+  expect(panel(split, 'document').getBoundingClientRect().width)
+    .to.be.greaterThan(panel(split, 'files').getBoundingClientRect().width * 2);
+});

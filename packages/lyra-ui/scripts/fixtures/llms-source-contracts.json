@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "e0516126efb17d1cab55",
+      "fingerprint": "f8cd47504d8bf016ad6d",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "1a667747440fb5ec559a",
+      "fingerprint": "e2dcda60547cbffcc957",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "01be6f7073cf662781d9",
+      "fingerprint": "63d85d946ed01751d9ae",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "d6f9a9d6b555acbe0688",
+      "fingerprint": "fc6169fc9bd6fea54958",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -15132,7 +15132,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "37a3f260f1c536c49606",
+      "fingerprint": "e62e6e99ddc586d2f9ba",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16078,7 +16078,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "b2ca26b06b97b4d3eef7",
+      "fingerprint": "238d8b014f0c366cfc6c",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16212,7 +16212,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "1018b7a12eafd08eaca2",
+      "fingerprint": "b767a46b3f5c86d96f6e",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16814,7 +16814,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "e7e5cccac0a68491f9b8",
+      "fingerprint": "c60318288070fe7ec66b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16830,7 +16830,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "7d3e3df6759095cf7d6b",
+      "fingerprint": "a860b1bd932858a22660",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16846,7 +16846,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "ebb6bf88afd89ebd90a2",
+      "fingerprint": "0309ddbe3680df9edd8a",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -17422,7 +17422,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "685516fc2e0544bbaa19",
+      "fingerprint": "cd23a174e337f5a656fb",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17439,7 +17439,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "756a56045375c1104c42",
+      "fingerprint": "3c767bcacd59e2437094",
       "routes": [
         "src/localization.ts"
       ],
@@ -17455,7 +17455,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "c1b6aa085d2e166fdfc7",
+      "fingerprint": "dafa73b1c594fe875909",
       "routes": [
         "src/vue.ts"
       ],
@@ -17847,7 +17847,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "d530e6185af75fd2008a",
+      "fingerprint": "b9d3bec67311dfedec8a",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17872,7 +17872,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "e0627ad1ac4f6c9c75ad",
+      "fingerprint": "b660f3ff9ebe113853d5",
       "routes": [
         "src/localization.ts"
       ],
@@ -23915,7 +23915,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "5fb514bf7d6278407365",
+      "fingerprint": "b01a1b4593a61cff5f65",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26306,6 +26306,111 @@
         "kind": "component",
         "tag": "lr-scheduler",
         "declaration": "SchedulerEvent"
+      }
+    },
+    {
+      "module": "src/components/media/audio-waveform/audio-waveform.class.ts",
+      "exportName": "LyraAudioWaveformRange",
+      "kind": "interface",
+      "fingerprint": "babeefad3c6be7d17672",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-audio-waveform.ts",
+        "src/components/media/audio-waveform/audio-waveform.class.ts",
+        "src/components/media/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/media.md",
+      "family": "media",
+      "locator": {
+        "kind": "utility",
+        "name": "components-media-audio-waveform-audio-waveform-contracts",
+        "declaration": "LyraAudioWaveformRange"
+      }
+    },
+    {
+      "module": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+      "exportName": "LyraPdfFormFieldChangeDetail",
+      "kind": "interface",
+      "fingerprint": "115f8ddf8b80fa889c60",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-pdf-viewer.ts",
+        "src/components/viewers/index.ts",
+        "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "components-viewers-pdf-viewer-pdf-viewer-contracts",
+        "declaration": "LyraPdfFormFieldChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+      "exportName": "LyraPdfAnnotationRequestDetail",
+      "kind": "interface",
+      "fingerprint": "37451b77217a9cbf14e6",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-pdf-viewer.ts",
+        "src/components/viewers/index.ts",
+        "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "components-viewers-pdf-viewer-pdf-viewer-contracts",
+        "declaration": "LyraPdfAnnotationRequestDetail"
+      }
+    },
+    {
+      "module": "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+      "exportName": "LyraPdfAnnotationChangeDetail",
+      "kind": "interface",
+      "fingerprint": "6c9e6850737c5d78fccf",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-pdf-viewer.ts",
+        "src/components/viewers/index.ts",
+        "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "components-viewers-pdf-viewer-pdf-viewer-contracts",
+        "declaration": "LyraPdfAnnotationChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/viewers/pdf-viewer/pdf-annotation-model.ts",
+      "exportName": "LyraPdfAnnotation",
+      "kind": "interface",
+      "fingerprint": "35ac887c9535fce8bb2f",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-pdf-viewer.ts",
+        "src/components/viewers/index.ts",
+        "src/components/viewers/pdf-viewer/pdf-viewer.class.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/viewers.md",
+      "family": "viewers",
+      "locator": {
+        "kind": "utility",
+        "name": "components-viewers-pdf-viewer-pdf-annotation-model-contracts",
+        "declaration": "LyraPdfAnnotation"
       }
     }
   ],

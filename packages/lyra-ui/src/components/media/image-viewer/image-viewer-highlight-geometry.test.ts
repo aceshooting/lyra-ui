@@ -379,3 +379,18 @@ it('ignores a retired geometry frame without clearing the adopted owner frame', 
     nextWindow.requestAnimationFrame = nextOriginal;
   }
 });
+
+it('reports only the latest region when a second reveal supersedes the first', async () => {
+  const first = region('first', { x: 10, y: 10, width: 10, height: 10 });
+  const last = region('last', { x: 60, y: 50, width: 10, height: 10 });
+  const el = await viewer([first, last]);
+  const found: boolean[] = [];
+  el.addEventListener('lr-anchor-result', event => { found.push(event.detail.found); });
+  const older = el.scrollToAnchor('first');
+  // The first request enters its render pass before the second replaces its region.
+  await el.updateComplete;
+  const current = el.scrollToAnchor('last');
+  expect(await older).to.equal(false);
+  expect(await current).to.equal(true);
+  expect(found).to.deep.equal([true]);
+});

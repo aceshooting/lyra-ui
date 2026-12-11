@@ -77,9 +77,24 @@ function geometry(element: SVGElement, style: CSSStyleDeclaration, view: Window 
       const height = size('height', rect.height);
       if (width <= 0 || height <= 0) return undefined;
       const path = new view.Path2D();
-      const rx = Math.min(width / 2, size('rx', rect.rx) || size('ry', rect.ry));
-      const ry = Math.min(height / 2, size('ry', rect.ry) || size('rx', rect.rx));
-      if (rx > 0 && ry > 0) path.roundRect(size('x', rect.x), size('y', rect.y), width, height, Math.min(rx, ry));
+      const radius = (name: 'rx' | 'ry'): number | undefined => {
+        const used = style.getPropertyValue(name);
+        if (used === 'auto' || (!used && !rect.hasAttribute(name))) return undefined;
+        const viewport = rect.ownerSVGElement;
+        if (used.endsWith('%') && viewport) {
+          const box = viewport.viewBox.baseVal;
+          const extent = name === 'rx'
+            ? box.width || viewport.clientWidth || length(viewport.width)
+            : box.height || viewport.clientHeight || length(viewport.height);
+          return Number.parseFloat(used) * extent / 100;
+        }
+        return size(name, rect[name]);
+      };
+      const horizontal = radius('rx');
+      const vertical = radius('ry');
+      const rx = Math.min(width / 2, horizontal ?? vertical ?? 0);
+      const ry = Math.min(height / 2, vertical ?? horizontal ?? 0);
+      if (rx > 0 && ry > 0) path.roundRect(size('x', rect.x), size('y', rect.y), width, height, { x: rx, y: ry });
       else path.rect(size('x', rect.x), size('y', rect.y), width, height);
       return path;
     }

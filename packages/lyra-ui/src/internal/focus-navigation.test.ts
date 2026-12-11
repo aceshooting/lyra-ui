@@ -17,6 +17,33 @@ import {
   repairUnavailableControlFocus,
 } from './focus-navigation.js';
 
+it('hands focus to a replacement committed while the owner document is hidden', async () => {
+  const root = await fixture<HTMLElement>(html`<div><section id="owner"><button id="bridge">Bridge</button></section></div>`);
+  const owner = root.querySelector<HTMLElement>('#owner')!;
+  const bridge = root.querySelector<HTMLElement>('#bridge')!;
+  const replacement = document.createElement('button');
+  replacement.textContent = 'Replacement';
+  await focusByKeyboard(bridge);
+  const hidden = Object.getOwnPropertyDescriptor(document, 'hidden');
+  Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+  try {
+    deferComposedFocusRepair(owner, bridge, () => replacement);
+    queueMicrotask(() => { root.append(replacement); });
+    await waitUntil(() => document.activeElement === replacement, 'the replacement receives focus without a paint');
+  } finally {
+    if (hidden) Object.defineProperty(document, 'hidden', hidden);
+    else Reflect.deleteProperty(document, 'hidden');
+  }
+});
+
+it('allows a document without a window to commit its queued DOM update', async () => {
+  const owner = document.implementation.createHTMLDocument('Static content');
+  const result = nextHostUpdateOpportunity(owner);
+  queueMicrotask(() => { owner.body.textContent = 'Replacement'; });
+  await result;
+  expect(owner.body.textContent).to.equal('Replacement');
+});
+
 it('resolves a lazy repair candidate only while focus is inside the owner', async () => {
   const root = await fixture<HTMLDivElement>(html`
     <div><section id="owner"><button id="inside">Inside</button></section><button id="candidate">Candidate</button></div>

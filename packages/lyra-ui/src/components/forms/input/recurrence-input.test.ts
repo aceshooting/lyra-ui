@@ -153,3 +153,35 @@ it('restores UTC when time-zone is removed and refreshes the invalid presentatio
   expect(el.input!.getAttribute('aria-invalid')).to.equal('true');
   expect(el.hasAttribute('data-invalid')).to.equal(true);
 });
+
+it('ignores a stale preset change in the same task as readonly and keeps the reset default', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form><lr-recurrence-input name="schedule"
+    with-presets label="Schedule" preview-count="0" value="0 * * * *"></lr-recurrence-input></form>`);
+  const el = form.querySelector('lr-recurrence-input')!;
+  const select = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="presets"]')!;
+  const changes: string[] = [];
+  el.addEventListener('lr-change', event => changes.push(event.detail.value));
+  const choose = (value: string): void => {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  };
+  choose('0 * * * *');
+  choose('');
+  el.readonly = true;
+  choose('0 0 1 * *');
+  await el.updateComplete;
+  expect(el.value).to.equal('0 * * * *');
+  expect(select.value).to.equal('0 * * * *');
+  expect(new FormData(form).get('schedule')).to.equal('0 * * * *');
+  expect(changes).to.deep.equal([]);
+
+  el.readonly = false;
+  await el.updateComplete;
+  choose('0 0 1 * *');
+  expect(changes).to.deep.equal(['0 0 1 * *']);
+  form.reset();
+  await el.updateComplete;
+  expect(select.value).to.equal('0 * * * *');
+  expect(new FormData(form).get('schedule')).to.equal('0 * * * *');
+  expect(changes).to.deep.equal(['0 0 1 * *']);
+});

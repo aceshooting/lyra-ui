@@ -167,3 +167,88 @@ it('fails visibly for an unsupported source reducer and recovers when a supporte
   expect(element.exportData('csv')).to.include('0,2,0,2,4,4,1,4,10,max,4');
   expect(element.shadowRoot!.textContent).not.to.include('Matrix reducer unavailable');
 });
+
+it('restores the ordinary matrix after an actual source module import rejects', async () => {
+  const frame = document.createElement('iframe');
+  frame.title = 'Isolated heatmap source loader';
+  const registration = new URL('../../lr-heatmap.ts', import.meta.url).href;
+  const sourceModule = new URL('./heatmap-source-view.ts', import.meta.url).href;
+  const rejectedModule = `data:text/javascript,${encodeURIComponent("throw new Error('Matrix source module unavailable');")}`;
+  frame.srcdoc = `<!doctype html><html><head><script type="importmap">${JSON.stringify({
+    imports: { [sourceModule]: rejectedModule, [sourceModule.replace(/\.ts$/, '.js')]: rejectedModule },
+  })}</script><script type="module" src="${registration}"></script></head><body></body></html>`;
+  document.body.append(frame);
+  try {
+    await waitUntil(() => !!frame.contentWindow?.customElements.get('lr-heatmap'), 'iframe heatmap registers');
+    const owner = frame.contentDocument!;
+    const element = owner.createElement('lr-heatmap');
+    element.style.inlineSize = '240px';
+    element.strings = { heatmapSourceError: 'Matrix source could not load' };
+    element.data = data;
+    owner.body.append(element);
+    const original = await painted(element);
+    const source = matrixSource();
+    const query = source.query;
+    let queries = 0;
+    source.query = request => {
+      queries++;
+      return query(request);
+    };
+    element.matrixSource = source;
+    await element.updateComplete;
+    expect(element.shadowRoot!.querySelector('[part="source-error"]')?.textContent).to.equal('Matrix source could not load');
+    expect(element.shadowRoot!.querySelectorAll('canvas').length).to.equal(0);
+    expect(await element.revealSourceCell(0, 0)).to.equal(false);
+    expect(element.exportData('png')).to.equal('');
+    expect(element.exportData('csv')).to.equal('');
+    expect(queries).to.equal(0);
+
+    element.matrixSource = null;
+    await element.updateComplete;
+    expect(await painted(element)).to.equal(original);
+    expect(element.shadowRoot!.querySelectorAll('[part="source-error"]').length).to.equal(0);
+    expect(element.exportData('csv')).to.include('Row,Alpha,1');
+  } finally {
+    frame.remove();
+  }
+});
+
+it('repaints provider tiles on scale changes while preserving the explicit no-data color and cached data', async () => {
+  let queries = 0;
+  let reads = 0;
+  const source: LyraHeatmapMatrixSource = {
+    revision: 1, rowCount: 1, columnCount: 2, domain: { min: 0, max: 100 },
+    query: () => {
+      queries++;
+      return [
+        { rowStart: 0, rowEnd: 1, columnStart: 0, columnEnd: 1, count: 1, validCount: 1, min: 20, max: 20, sum: 20 },
+        { rowStart: 0, rowEnd: 1, columnStart: 1, columnEnd: 2, count: 1, validCount: 0, min: null, max: null, sum: 0 },
+      ];
+    },
+    getCell: () => {
+      reads++;
+      return { value: 20, rowLabel: 'Row', columnLabel: 'Left' };
+    },
+  };
+  const element = await fixture<LyraHeatmap>(html`<lr-heatmap style="inline-size:240px;--lr-heatmap-no-data-fill:rgb(17,34,51)"
+    .matrixSource=${source}></lr-heatmap>`);
+  const original = await painted(element);
+  const csv = element.exportData('csv');
+  const sample = (position: number) => {
+    const target = canvas(element);
+    return Array.from(target.getContext('2d')!.getImageData(Math.floor(target.width * position), Math.floor(target.height / 2), 1, 1).data);
+  };
+  const missingColor = [17, 34, 51, 255];
+  const initialValue = sample(0.25);
+  expect(initialValue).not.to.deep.equal(missingColor);
+  expect(sample(0.75)).to.deep.equal(missingColor);
+
+  element.scale = 'sqrt';
+  await element.updateComplete;
+  await waitUntil(() => element.exportData('png') !== original && element.exportData('png') !== '', 'provider tiles repaint with the new scale');
+  expect(sample(0.25)).not.to.deep.equal(initialValue);
+  expect(sample(0.75)).to.deep.equal(missingColor);
+  expect(element.exportData('csv')).to.equal(csv);
+  expect(queries).to.equal(1);
+  expect(reads).to.equal(0);
+});

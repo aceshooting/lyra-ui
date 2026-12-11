@@ -4,7 +4,7 @@ import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridCellEditDetail, DataGridCellEditRequestDetail, DataGridColumn } from './data-grid-types.js';
 import { dataGrid } from '../../../../test/data-grid.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, sendWheel } from '../../../../test/wtr-mouse.js';
 
 interface Item {
   id: number;
@@ -13,6 +13,7 @@ interface Item {
   done: boolean;
   size: string | null;
   meta?: { note: string };
+  due?: Date | string | null;
 }
 
 const columns: DataGridColumn<Item>[] = [
@@ -626,6 +627,29 @@ describe('data-grid cell range dragging', () => {
     expect(element.cellRange?.focus.rowKey, 'releasing the button ends the drag').to.equal(focus);
   });
 
+  for (const reason of ['released outside', 'selection disabled'] as const) {
+    it(`ends an active range drag when the next pointer move reports ${reason}`, async () => {
+      const element = await editableGrid();
+      const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      let pointerId = -1;
+      body.addEventListener('pointerdown', event => { pointerId = event.pointerId; }, { once: true });
+      await sendMouse({ type: 'move', position: center(cell(element, 0, 0)) });
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'move', position: center(cell(element, 1, 1)) });
+      expect(element.cellRange?.focus).to.deep.equal({ rowKey: 2, columnId: 'qty' });
+      if (reason === 'selection disabled') element.cellSelection = false;
+      body.dispatchEvent(new PointerEvent('pointermove', {
+        pointerId, buttons: reason === 'released outside' ? 0 : 1, bubbles: true, composed: true,
+      }));
+      expect(body.hasAttribute('data-cell-dragging')).to.equal(false);
+      element.cellSelection = true;
+      const selection = element.cellRange;
+      await sendMouse({ type: 'move', position: center(cell(element, 2, 2)) });
+      expect(element.cellRange).to.deep.equal(selection);
+      await sendMouse({ type: 'up' });
+    });
+  }
+
   it('ends a canceled drag cleanly without moving focus', async () => {
     const element = await editableGrid();
     const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
@@ -830,8 +854,12 @@ describe('data-grid editing review regressions', () => {
     await waitUntil(() => editor(element) !== null && element.shadowRoot!.activeElement === editor(element));
     await sendKeys({ type: 'X' });
     const body = element.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
-    body.scrollTop = 4000;
-    await waitUntil(() => editor(element) === null, 'the editing row unmounts');
+    // A native wheel starts a new user scroll after typing into the focused editor.
+    try {
+      await hoverUntilMatched(body, 'the pointer reaches the scrollable grid body');
+      await sendWheel({ deltaX: 0, deltaY: 4000 });
+      await waitUntil(() => body.scrollTop > body.clientHeight && editor(element) === null, 'the editing row unmounts');
+    } finally { await resetMouse(); }
     await element.updateComplete;
     expect(element.editingCell).to.deep.equal({ rowKey: 1, columnId: 'name' });
     expect(element.shadowRoot!.activeElement?.getAttribute('part')).to.equal('body');
@@ -900,4 +928,238 @@ describe('data-grid editing module failures', () => {
     expect(cell(element, 0, 0).getAttribute('part')).to.equal('cell');
     expect(cell(element, 0, 0).hasAttribute('aria-readonly')).to.equal(false);
   });
+});
+
+describe('data-grid spreadsheet editing contracts', () => {
+  it('applies a mixed paste using per-row permissions, conversion and validation', async () => {
+    const custom: DataGridColumn<Item>[] = [{
+      field: 'name', label: 'Name',
+      editable: (row) => {
+        if (row.id === 3) throw new Error('Permission unavailable');
+        return row.id === 1;
+      },
+      parseValue: (text, row) => `${row.id}-${text.trim()}`,
+    }, {
+      field: 'qty', label: 'Quantity',
+      parseValue: (text) => {
+        if (!/^\d+$/.test(text)) throw new Error('Expected digits');
+        return Number(text);
+      },
+      validate: (value) => {
+        if (value === 0) throw new Error('Unavailable');
+        return true;
+      },
+    }];
+    const element = await editableGrid({ columns: custom, strings: { valueInvalid: 'Check the value' } });
+    const invalid: string[] = [];
+    element.addEventListener('lr-cell-edit-invalid', (event) => {
+      for (const cell of event.detail.rejected) invalid.push(`${cell.rowKey}/${cell.columnId}: ${cell.message}`);
+    });
+    await focusByKeyboard(cell(element, 0, 0));
+    expect(element.pasteText(' Pin \t8\nnew\tbad\nnew\t0')).to.equal(2);
+    expect(element.data.map(({ name, qty }) => [name, qty])).to.deep.equal([['1-Pin', 8], ['Nut', 5], ['Gear', 1]]);
+    expect(invalid).to.deep.equal(['2/qty: Check the value', '3/qty: Check the value']);
+    expect(element.undo()).to.equal(true);
+    expect(element.data).to.deep.equal(items());
+  });
+
+  it('parses checkbox text and select labels and leaves invalid choices unchanged', async () => {
+    const element = await editableGrid();
+    const rejected: string[] = [];
+    element.addEventListener('lr-cell-edit-invalid', (event) => {
+      for (const cell of event.detail.rejected) rejected.push(`${cell.rowKey}/${cell.columnId}`);
+    });
+    await focusByKeyboard(cell(element, 0, 2));
+    expect(element.pasteText('YES\tLarge\n0\t\nunknown\tMissing')).to.equal(4);
+    expect(element.data.map(({ done, size }) => [done, size])).to.deep.equal([[true, 'l'], [false, null], [false, null]]);
+    expect(rejected).to.deep.equal(['3/done', '3/size']);
+  });
+
+  it('preserves ISO date strings and Date-valued cells while rejecting impossible dates', async () => {
+    const element = await editableGrid({
+      columns: [{ field: 'due', label: 'Due', editor: 'date' }],
+      data: items().map((row, i) => ({ ...row, due: i === 1 ? new Date(2024, 0, 1) : '2024-01-01' })),
+    });
+    await focusByKeyboard(cell(element, 0, 0));
+    const rejected: unknown[] = [];
+    element.addEventListener('lr-cell-edit-invalid', (event) => {
+      rejected.push(...event.detail.rejected.map((cell) => cell.value));
+    });
+    expect(element.pasteText('2024-02-29\n2024-02-29\n2024-02-30')).to.equal(2);
+    expect(element.data.map((row) => row.due)).to.deep.equal(['2024-02-29', new Date(2024, 1, 29), '2024-01-01']);
+    expect(rejected).to.deep.equal(['2024-02-30']);
+    expect(element.pasteText('invalid\n""')).to.equal(1);
+    expect(element.data[1]?.due).to.equal(null);
+    expect(rejected).to.deep.equal(['2024-02-30', 'invalid']);
+    expect(element.startEditing(1, 'due')).to.equal(true);
+    await element.updateComplete;
+    expect((editor(element) as HTMLInputElement).type).to.equal('date');
+    expect(editor(element)?.value).to.equal('2024-02-29');
+  });
+
+  it('copies offscreen cells across group headings and pastes only into expanded rows', async () => {
+    const data = Array.from({ length: 122 }, (_, index) => ({
+      id: index + 1, name: `Part ${index + 1}`, size: index < 120 ? 's' : index === 120 ? 'm' : 'l',
+      qty: index, done: false,
+    }));
+    const element = await editableGrid({ data, columns: [columns[0]!, columns[3]!], groupBy: 'size' });
+    const toggles = () => element.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="group-row"] [part="expand-button"]');
+    toggles()[1]!.click();
+    await element.updateComplete;
+    toggles()[0]!.click();
+    await element.updateComplete;
+    const renderedNames = element.shadowRoot!.querySelectorAll('[role="gridcell"][data-column-id="name"]');
+    expect(renderedNames.length).to.be.lessThan(120);
+    const copies: string[] = [];
+    element.addEventListener('lr-copy', (event) => copies.push(event.detail.text));
+    await focusByKeyboard(cell(element, 1, 0));
+    await sendKeys({ press: `${navigator.platform.includes('Mac') ? 'Meta' : 'Control'}+a` });
+    expect(element.cellRange?.focus.rowKey).to.equal(121);
+    expect(element.copySelectedCells()).to.equal(242);
+    await waitUntil(() => copies.length > 0);
+    expect(copies[0]!.split('\r\n')).to.deep.equal(data.slice(0, 121).map((row) => `${row.name}\t${row.size}`));
+    element.cellRange = { anchor: { rowKey: 120, columnId: 'name' }, focus: { rowKey: 121, columnId: 'name' } };
+    expect(element.pasteText('Small\nMedium\nHidden')).to.equal(2);
+    expect(element.data.slice(-3).map((row) => row.name)).to.deep.equal(['Small', 'Medium', 'Part 122']);
+  });
+
+  it('keeps the original row when a setter fails and commits other accepted cells', async () => {
+    const element = await editableGrid({
+      columns: [{
+        field: 'name', label: 'Name',
+        valueSetter: (row, value) => {
+          row.name = String(value);
+          if (row.id === 1) throw new Error('Part is locked');
+          return row;
+        },
+      }],
+    });
+    const original = element.data;
+    const edits: DataGridCellEditDetail<Item>[] = [];
+    element.addEventListener('lr-cell-edit', (event) => edits.push(event.detail));
+    await focusByKeyboard(cell(element, 0, 0));
+    expect(element.pasteText('Changed')).to.equal(0);
+    expect(edits.length).to.equal(0);
+    expect(element.canUndo).to.equal(false);
+    expect(element.pasteText('Changed\nAccepted')).to.equal(1);
+    expect(edits[0]?.changes.map((change) => change.rowKey)).to.deep.equal([2]);
+    expect(original.map((row) => row.name)).to.deep.equal(['Bolt', 'Nut', 'Gear']);
+    expect(element.data.map((row) => row.name)).to.deep.equal(['Bolt', 'Accepted', 'Gear']);
+    expect(element.undo()).to.equal(true);
+    expect(element.data).to.deep.equal(original);
+  });
+
+  it('forgets both committed and reverted batches when the caller clears history', async () => {
+    const element = await editableGrid();
+    await focusByKeyboard(cell(element, 0, 0));
+    expect(element.pasteText('First')).to.equal(1);
+    expect(element.pasteText('Second')).to.equal(1);
+    expect(element.undo()).to.equal(true);
+    expect(element.canUndo && element.canRedo).to.equal(true);
+    element.clearEditHistory();
+    expect(element.canUndo || element.canRedo).to.equal(false);
+    expect(element.redo()).to.equal(false);
+    expect(element.undo()).to.equal(false);
+    expect(element.data[0]?.name).to.equal('First');
+  });
+});
+
+it('redoes only the rows actually reverted when an external refresh changes part of a pasted batch', async () => {
+  const element = await editableGrid();
+  await focusByKeyboard(cell(element, 0, 0));
+  expect(element.pasteText('First edit\nSecond edit')).to.equal(2);
+  element.data = element.data.map(row => row.id === 2 ? { ...row, name: 'Nut' } : row);
+  await element.updateComplete;
+  const changes: Array<[string, readonly (string | number)[]]> = [];
+  element.addEventListener('lr-cell-edit', event => changes.push([
+    event.detail.source, event.detail.changes.map(change => change.rowKey),
+  ]));
+  expect(element.undo()).to.equal(true);
+  expect(element.data.map(row => row.name)).to.deep.equal(['Bolt', 'Nut', 'Gear']);
+  expect(element.redo()).to.equal(true);
+  expect(element.data.map(row => row.name)).to.deep.equal(['First edit', 'Nut', 'Gear']);
+  expect(changes).to.deep.equal([['undo', [1]], ['redo', [1]]]);
+});
+
+it('undoes and redoes the value that a normalizing setter actually stored', async () => {
+  const writes: unknown[] = [];
+  const element = await editableGrid({ columns: [{
+    field: 'name', label: 'Name', valueSetter: (row, value) => {
+      writes.push(value);
+      return { ...row, name: String(value).trim() };
+    },
+  }] });
+  await focusByKeyboard(cell(element, 0, 0));
+  expect(element.pasteText('  New part  ')).to.equal(1);
+  expect(element.data[0]!.name).to.equal('New part');
+  expect(element.undo()).to.equal(true);
+  expect(element.data[0]!.name).to.equal('Bolt');
+  expect(element.redo()).to.equal(true);
+  expect(element.data[0]!.name).to.equal('New part');
+  expect(writes).to.deep.equal(['  New part  ', 'Bolt', '  New part  ']);
+});
+
+it('preserves a replacement dataset published while a computed column reads the committed row', async () => {
+  const element = await editableGrid();
+  const replacement = items().map(row => ({ ...row, name: 'External ' + row.id }));
+  let published = false;
+  element.columns = [{
+    field: 'name', label: 'Name',
+    value(row) {
+      if (row.name === 'Edited' && !published && element.data[0]?.name !== 'Edited') {
+        published = true;
+        element.data = replacement;
+      }
+      return row.name;
+    },
+    valueSetter: (row, value) => ({ ...row, name: String(value) }),
+  }];
+  await element.updateComplete;
+  await focusByKeyboard(cell(element, 0, 0));
+  const edits: string[] = [];
+  element.addEventListener('lr-cell-edit', event => edits.push(event.detail.source));
+  expect(element.pasteText('Edited')).to.equal(0);
+  await element.updateComplete;
+  expect(published).to.equal(true);
+  expect(element.data.map(row => row.name)).to.deep.equal(['External 1', 'External 2', 'External 3']);
+  expect(edits).to.deep.equal([]);
+  expect(element.canUndo).to.equal(false);
+});
+
+it('keeps usable select choices when imported options are malformed or unreadable', async () => {
+  const options = [null, { value: NaN, label: 'Invalid' }, { value: false, label: 17 },
+    { value: 's', label: 'Small' }, { value: 'l', label: 'Large' },
+    { get value() { throw new Error('Unavailable option'); } }, { value: 'x', label: 'Extra' }];
+  const element = await editableGrid({ columns: [{
+    field: 'size', label: 'Size', editor: 'select', editorOptions: options as unknown as DataGridColumn<Item>['editorOptions'],
+  }] });
+  expect(element.startEditing(1, 'size')).to.equal(true);
+  await element.updateComplete;
+  const select = editor(element) as HTMLSelectElement;
+  expect(Array.from(select.options, option => option.textContent?.trim())).to.include.members(['Small', 'Large']);
+  expect(Array.from(select.options, option => option.textContent?.trim()).filter(label => label === 'Invalid' || label === 'Extra')).to.deep.equal([]);
+  element.stopEditing({ cancel: true });
+  await element.updateComplete;
+  element.cellRange = { anchor: { rowKey: 1, columnId: 'size' }, focus: { rowKey: 1, columnId: 'size' } };
+  expect(element.pasteText('Large')).to.equal(1);
+  expect(element.data[0]?.size).to.equal('l');
+  expect(element.pasteText('Extra')).to.equal(0);
+});
+
+it('pastes sorted sort-key values against the initial visible order and preserves source order', async () => {
+  const element = await editableGrid({ columns: [{ field: 'qty', label: 'Quantity', editor: 'number', sortable: true }],
+    sort: [{ id: 'qty', desc: false }] });
+  const changed: Array<readonly (string | number)[]> = [];
+  element.addEventListener('lr-cell-edit', event => changed.push(event.detail.changes.map(change => change.rowKey)));
+  await focusByKeyboard(cell(element, 0, 0));
+  expect(element.pasteText('90\n80')).to.equal(2);
+  await element.updateComplete;
+  expect(changed).to.deep.equal([[3, 1]]);
+  expect(element.data.map(row => [row.id, row.qty])).to.deep.equal([[1, 80], [2, 5], [3, 90]]);
+  expect(cell(element, 0, 0).textContent?.trim()).to.equal('5');
+  element.data = element.data.filter(row => row.id !== 3);
+  await element.updateComplete;
+  expect(element.undo()).to.equal(true);
+  expect(element.data.map(row => [row.id, row.qty])).to.deep.equal([[1, 3], [2, 5]]);
+  expect(changed[1]).to.deep.equal([1]);
 });

@@ -201,6 +201,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('animated-image')]: {
     canvas: 'after-hydration', // decodes and paints animation frames onto a 2D canvas surface
   },
+  [tag('audio-waveform')]: {
+    canvas: 'after-hydration', // paints peaks after measuring the waveform track
+    mediaPlayback: 'after-hydration', // native metadata enables the custom seek and trim controls
+  },
   [tag('av-player')]: {
     canvas: 'after-hydration', // paints a waveform onto a 2D canvas surface
     mediaPlayback: 'after-hydration', // drives a custom timeline and transport UI from native media element playback events, not the native controls UI

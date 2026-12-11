@@ -167,3 +167,34 @@ describe('lr-navigation-menu observer ownership', () => {
     }
   });
 });
+
+it('recomputes the breakpoint when a hidden menu becomes visible without ResizeObserver', async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
+  Object.defineProperty(window, 'ResizeObserver', { configurable: true, value: undefined });
+  let wrapper: HTMLElement | undefined;
+  try {
+    wrapper = await fixture<HTMLElement>(html`
+      <div hidden style="inline-size:800px">
+        <lr-navigation-menu mobile-breakpoint="400px">
+          <lr-navigation-menu-item href="#docs">Documentation</lr-navigation-menu-item>
+        </lr-navigation-menu>
+      </div>
+    `);
+    const menu = wrapper.querySelector<LyraNavigationMenu>('lr-navigation-menu')!;
+    await menu.updateComplete;
+    expectAllocation(menu, true);
+
+    wrapper.hidden = false;
+    menu.mobileBreakpoint = '420px';
+    await settleAllocation(menu);
+    expectAllocation(menu, false);
+    wrapper.style.inlineSize = '320px';
+    menu.mobileBreakpoint = '430px';
+    await settleAllocation(menu);
+    expectAllocation(menu, true);
+  } finally {
+    wrapper?.remove();
+    if (descriptor) Object.defineProperty(window, 'ResizeObserver', descriptor);
+    else Reflect.deleteProperty(window, 'ResizeObserver');
+  }
+});

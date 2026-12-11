@@ -148,3 +148,18 @@ describe('lr-date-input parses its own locale display text', () => {
     ]);
   });
 });
+
+it('accepts complete locale-ordered start and end dates when Intl range parts are unavailable', async () => {
+  const locale = 'en-GB-x-no-range-parts';
+  const original = Intl.DateTimeFormat.prototype.formatRangeToParts;
+  const formatter = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'numeric', day: 'numeric' });
+  const start = formatter.format(new Date(2026, 9, 7));
+  const end = formatter.format(new Date(2026, 9, 12));
+  try {
+    Intl.DateTimeFormat.prototype.formatRangeToParts = () => { throw new RangeError('Range parts unavailable'); };
+    const outcome = await commitText(locale, '2026-10-06/2026-10-09', `${start} – ${end}`, 'range');
+    expect(outcome).to.deep.equal({ committed: '2026-10-07/2026-10-12', badInput: false });
+  } finally {
+    Intl.DateTimeFormat.prototype.formatRangeToParts = original;
+  }
+});

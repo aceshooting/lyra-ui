@@ -1,0 +1,49 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 6 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 240 192] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [7 0 R 8 0 R] >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+5 0 obj
+<< /Length 165 >>
+stream
+BT /F1 15 Tf 24 164 Td (Approval form) Tj ET
+BT /F1 10 Tf 24 132 Td (Name) Tj ET
+BT /F1 10 Tf 24 78 Td (Signature) Tj ET
+0.65 G 24 104 192 22 re S 24 34 192 36 re S
+endstream
+endobj
+6 0 obj
+<< /Fields [7 0 R 8 0 R] /DR << /Font << /F1 4 0 R >> >> /DA (/F1 10 Tf 0 g) /SigFlags 1 >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /T (Name) /TU (Name) /Rect [24 104 216 126] /P 3 0 R /F 4 >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature) /TU (Signature) /Rect [24 34 216 70] /P 3 0 R /F 4 >>
+endobj
+9 0 obj
+<< /Type /XRef /Size 10 /Root 1 0 R /W [1 2 2] /Filter /ASCIIHexDecode /Length 111 >>
+stream
+000000FFFF
+0100090000
+01004A0000
+0100830000
+0101170000
+01015D0000
+0102340000
+01029F0000
+0103140000
+0103920000>
+endstream
+endobj
+startxref
+914
+%%EOF

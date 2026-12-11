@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { expect, fixture, html, nextFrame, waitUntil } from '@open-wc/testing';
 import '../../lr-av-player.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
@@ -441,6 +441,61 @@ it('cancels pending reveal before stale navigation can scroll or highlight a row
   await new Promise(resolve => setTimeout(resolve, 20));
   expect(scrolls).to.equal(0);
   expect(list.shadowRoot!.querySelectorAll('[data-active-match]').length).to.equal(0);
+});
+
+it('reveals and seeks only the replacement transcript after a pending distant cue read', async () => {
+  const oldIndex = 240;
+  const replacementIndex = 82;
+  const replacementCue = (index: number): LyraAvCue => ({
+    ...cueAt(index), cueId: `replacement-${index}`, text: `Replacement cue ${index}`,
+  });
+  const held: { signal: AbortSignal; release: () => void }[] = [];
+  const noActiveCue = (): LyraAvActiveCue => ({ index: null, cue: null, validFrom: -Infinity, validUntil: Infinity });
+  const { element, media } = await mount(provider({
+    count: 300,
+    activeAt: noActiveCue,
+    getCue: (index, request) => index < 192 ? cueAt(index) : new Promise((resolve) => {
+      held.push({ signal: request.signal, release: () => resolve(cueAt(index)) });
+    }),
+    search: () => ({ count: 1, getMatch: () => ({ index: oldIndex, cue: cueAt(oldIndex) }) }),
+  }));
+  const committedSearches: string[] = [];
+  element.addEventListener('lr-search-change', (event) => {
+    if (event.detail.matchCount > 0) committedSearches.push(event.detail.query);
+  });
+  media.currentTime = 25;
+  const obsolete = element.search('Cue 240');
+  const currentMatch = () => listOf(element).shadowRoot!.querySelector<HTMLButtonElement>('[data-active-match]');
+
+  try {
+    await waitUntil(() => held.length > 0, 'start reading a distant cue before replacing the transcript');
+    element.cueSource = provider({
+      revision: 'replacement',
+      count: 300,
+      activeAt: noActiveCue,
+      getCue: replacementCue,
+      search: () => ({ count: 1, getMatch: () => ({ index: replacementIndex, cue: replacementCue(replacementIndex) }) }),
+    });
+    expect(await obsolete).to.equal(0);
+    expect(held.every(({ signal }) => signal.aborted)).to.equal(true);
+
+    expect(await element.search('Replacement cue 82')).to.equal(1);
+    await waitUntil(() => currentMatch()?.textContent?.includes('Replacement cue 82') === true,
+      'render the replacement transcript match before the old read settles');
+    const matchesBeforeSettlement = held.length;
+    held.forEach(({ release }) => release());
+    await nextFrame();
+    await nextFrame();
+
+    expect(held.length, 'the obsolete source does not resume paging').to.equal(matchesBeforeSettlement);
+    expect(currentMatch()?.textContent).to.include('Replacement cue 82');
+    expect(committedSearches).to.deep.equal(['Replacement cue 82']);
+    expect(media.currentTime, 'reveal does not seek the player').to.equal(25);
+    currentMatch()!.click();
+    expect(media.currentTime, 'activating the visible match seeks to the replacement cue').to.equal(replacementIndex);
+  } finally {
+    held.forEach(({ release }) => release());
+  }
 });
 
 it('preserves newer search intent from provider and committed-event reentry', async () => {

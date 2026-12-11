@@ -1,3 +1,4 @@
+import { twoFrames } from '../../../../test/frames.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-graph.js';
@@ -291,6 +292,37 @@ it('rejects activations on previous diagram controls while the new provider is a
   expect(await graph.focusNode('a')).to.equal(true);
   root.querySelector('[part="node"]')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(seen).to.deep.equal(['lr-node-activate', 'lr-selection-change']);
+});
+
+it('rejects a pending 3D canvas activation when a provider takes ownership of the scene', async () => {
+  const graph = await fixture<LyraGraph>(html`<lr-graph view="3d" selection-mode="multiple"
+    .nodes=${[{ id: 'local', position: { x: 0, y: 0, z: 0 } }]}
+  ></lr-graph>`);
+  await twoFrames();
+  const events: string[] = [];
+  graph.addEventListener('lr-node-activate', event => events.push(event.detail.nodeId));
+  graph.addEventListener('lr-selection-change', event => events.push(...event.detail.selectedNodeIds));
+  const press = (id: string): (() => void) => {
+    const canvas = graph.shadowRoot!.querySelector<HTMLCanvasElement>('[part="spatial-canvas"]')!;
+    const point = graph.getNodeScreenPosition(id)!;
+    const host = graph.getBoundingClientRect();
+    const event = { pointerId: 1, button: 0, clientX: host.left + point.x, clientY: host.top + point.y };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', event));
+    return () => { canvas.dispatchEvent(new PointerEvent('pointerup', event)); };
+  };
+  press('local')();
+  expect(events).to.deep.equal(['local', 'local']);
+  events.length = 0;
+
+  const release = press('local');
+  graph.graphSource = source();
+  release();
+  expect(events).to.deep.equal([]);
+  expect(await graph.focusNode('b')).to.equal(true);
+  expect(graph.getNodePosition3d('local')).to.equal(undefined);
+  await twoFrames();
+  press('b')();
+  expect(events).to.deep.equal(['b', 'b']);
 });
 
 it('preserves world coordinates when the SVG projection temporarily has no screen transform', async () => {

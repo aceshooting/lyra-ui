@@ -2,6 +2,7 @@
   "family": "media",
   "assignments": {
     "new-component-experimental": [
+      "lr-audio-waveform",
       "lr-image-editor"
     ],
     "published-stable": [

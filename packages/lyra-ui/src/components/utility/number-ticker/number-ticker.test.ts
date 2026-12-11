@@ -361,3 +361,50 @@ describe('<lr-number-ticker> hardening', () => {
     span.remove();
   });
 });
+
+it('waits for visibility from the current observer after reconnecting', async () => {
+  const prior = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+  const callbacks: IntersectionObserverCallback[] = [];
+  class ManualObserver {
+    constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
+    observe(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: ManualObserver });
+  try {
+    const host = await fixture<HTMLDivElement>(html`<div><lr-number-ticker duration="0" value="28"></lr-number-ticker></div>`);
+    const el = host.querySelector('lr-number-ticker')!;
+    await el.updateComplete;
+    const visible = [{ intersectionRatio: 1 } as IntersectionObserverEntry];
+    const native = {} as IntersectionObserver;
+    const previous = callbacks.at(-1)!;
+    el.remove();
+    previous(visible, native);
+    host.append(el);
+    await el.updateComplete;
+    previous(visible, native);
+    const current = callbacks.at(-1)!;
+    current([], native);
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('0');
+    const done = oneEvent(el, 'lr-finish');
+    current(visible, native);
+    await done;
+    expect(shownText(el)).to.equal('28');
+  } finally {
+    if (prior) Object.defineProperty(window, 'IntersectionObserver', prior);
+    else Reflect.deleteProperty(window, 'IntersectionObserver');
+  }
+});
+
+it('settles the displayed count when an application cancels its native animations', async () => {
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker eager duration="60000" value="640" easing="linear"></lr-number-ticker>
+  `);
+  await waitUntil(() => el.matches(':state(counting)'), 'ticker starts');
+  const finished = oneEvent(el, 'lr-finish');
+  for (const animation of el.getAnimations()) animation.cancel();
+  await finished;
+  expect(shownText(el)).to.equal('640');
+  expect(el.matches(':state(counting)')).to.equal(false);
+});

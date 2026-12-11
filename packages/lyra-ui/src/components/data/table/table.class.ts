@@ -469,6 +469,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
 
   private _columns: readonly TableColumn<T>[] = Object.freeze([]);
+  private columnsAssignment = 0;
   /** Clone-owned readonly column-definition sequence, bounded to the first 10,000 source
    * positions. Blank keys and later duplicate keys are omitted (first valid occurrence wins)
    * before any header, cell, sort, focus, or event path. Column objects and callbacks retain their
@@ -479,6 +480,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   set columns(value: readonly TableColumn<T>[]) {
     if (this.isRebind('columns', value, this._columns)) return;
+    const assignment = ++this.columnsAssignment;
     const previous = this._columns;
     const columns: TableColumn<T>[] = [];
     const seen = new Set<string>();
@@ -508,6 +510,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
         // A malformed definition cannot reserve its key or suppress a later valid definition.
       }
     }
+    if (assignment !== this.columnsAssignment) return;
     this._columns = frozenArray(columns);
     this.requestUpdate('columns', previous);
   }
@@ -527,11 +530,16 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this._maxRows = limit;
     if (this._rows) {
       // A source revoked or reshaped since admission cannot be re-read; keep the admitted rows.
+      const assignment = ++this.rowsAssignment;
       const source = this.rowSource?.deref();
       const sourceLength = source ? readOwnArrayLength(source) : undefined;
-      if (source && sourceLength !== undefined) this.rowSourceLength = sourceLength;
-      this.admitRows(source && sourceLength !== undefined ? source : this._rows, this.rowSourceLength);
+      this.admitRows(
+        source && sourceLength !== undefined ? source : this._rows,
+        sourceLength ?? this.rowSourceLength,
+        assignment,
+      );
     }
+    if (limit !== this._maxRows) return;
     if (this._selectedKeys?.size > limit) this.commitSelectedKeys(keySet(this._selectedKeys, limit));
     if (this._expandedKeys?.size > limit) {
       const previousKeys = this._expandedKeys;
@@ -545,6 +553,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
 
   private rowSource?: WeakRef<readonly T[]>;
   private rowSourceLength = 0;
+  private rowsAssignment = 0;
   private _rows: readonly T[] = Object.freeze([]);
   /** Clone-owned readonly row sequence, bounded to the first `maxRows` rows (10,000 by default). Row objects are retained
    * here; the rendered model applies `rowKey` as one unique nonempty first-wins identity
@@ -556,15 +565,21 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
   }
   set rows(value: readonly T[]) {
     if (this.isRebind('rows', value, this._rows)) return;
+    const assignment = ++this.rowsAssignment;
     const source = isRuntimeArray(value) ? value : undefined;
+    // A reentrant maxRows update must re-admit the incoming source, even before its first snapshot.
     this.rowSource = source ? new WeakRef(source) : undefined;
-    this.rowSourceLength = source ? readOwnArrayLength(source) ?? 0 : 0;
-    this.admitRows(source ?? [], this.rowSourceLength);
+    const sourceLength = source ? readOwnArrayLength(source) ?? 0 : 0;
+    this.admitRows(source ?? [], sourceLength, assignment);
   }
-  private admitRows(value: readonly T[], sourceLength: number): void {
+  private admitRows(value: readonly T[], sourceLength: number, assignment: number): void {
+    if (assignment !== this.rowsAssignment) return;
     const previous = this._rows;
-    this._rows = frozenArray(value, this.maxRows);
-    this._rowsTruncated = sourceLength > this._rows.length;
+    const rows = frozenArray(value, this.maxRows);
+    if (assignment !== this.rowsAssignment) return;
+    this.rowSourceLength = sourceLength;
+    this._rows = rows;
+    this._rowsTruncated = sourceLength > rows.length;
     this.requestUpdate('rows', previous);
   }
   private _rowsTruncated = false;

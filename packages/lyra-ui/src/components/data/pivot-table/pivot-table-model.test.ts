@@ -257,3 +257,29 @@ describe('pivot-table model', () => {
     }
   });
 });
+
+it('groups inherited record getters and printable member objects without exposing inherited methods', () => {
+  class Region {
+    constructor(private readonly name: string) {}
+    get area(): unknown { return { toString: () => this.name }; }
+    description(): string { return this.name; }
+  }
+  const m = model({ data: [new Region('North'), new Region(''), { area: 'North' },
+    { area: { toString: () => { throw new Error('No printable label'); } } }],
+    fields: [{ id: 'area' }, { id: 'description' }], rows: ['area', 'description'], columns: [], measures: [] });
+  expect(m.rowRoot.children.map(node => [node.value ?? null, node.records])).to.deep.equal([['North', 2], [null, 2]]);
+  for (const node of m.rowRoot.children) {
+    expect(node.children.map(child => [child.blank, child.records])).to.deep.equal([[true, 2]]);
+  }
+});
+
+it('counts distinct instants separately from numeric epoch values and groups offset timestamps by UTC day', () => {
+  const instant = Date.UTC(2025, 0, 1);
+  const a = new Date(instant);
+  const b = new Date(instant);
+  expect(aggregateValues('distinct', [a, b, instant, new Date(instant + 1), new Date(NaN), null], 6)).to.equal(3);
+  const m = model({ fields: [{ id: 'date', type: 'date' }], rows: ['date'], columns: [], measures: [],
+    data: [{ date: '2024-12-31T23:15:00-02:00' }, { date: a }, { date: false }, { date: ' ' }] });
+  expect(m.rowRoot.children.map(node => [node.blank ? null : (node.value as Date).toISOString(), node.records]))
+    .to.deep.equal([['2025-01-01T00:00:00.000Z', 2], [null, 2]]);
+});

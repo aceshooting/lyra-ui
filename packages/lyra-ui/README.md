@@ -15,7 +15,7 @@
 [![avg per component](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faceshooting%2Flyra-ui%2Fmain%2Fpackages%2Flyra-ui%2Fscripts%2Fbundle-stats.json&query=%24.avgComponentGzipKb&label=avg%20per%20component&suffix=%20KB%20gzip&color=blue)](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/scripts/bundle-stats.json)
 [![total gzip](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Faceshooting%2Flyra-ui%2Fmain%2Fpackages%2Flyra-ui%2Fscripts%2Fbundle-stats.json&query=%24.barrelGzipKb&label=total%20gzip&suffix=%20KB&color=blue)](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/scripts/bundle-stats.json)
 [![types](https://img.shields.io/badge/types-TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.npmjs.com/package/@aceshooting/lyra-ui)
-[![license](https://img.shields.io/badge/license-MIT-blue)](./LICENSE)
+[![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/LICENSE)
 
 <p align="center">
   <a href="https://www.lyra-ui.com/">
@@ -23,23 +23,143 @@
   </a>
 </p>
 
-**Build live dashboards for AI agents with Lyra Gen.**
+Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
+interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-Add the optional `@aceshooting/lyra-gen` companion to turn an agent's answer into a dashboard with
-charts, tables, and filters. For example, changing a date range can refresh a sales chart and
-table from an approved query. Lyra Gen checks the generated view before rendering it. Your
-application connects the model, authorizes data access and actions, and decides which dashboards
-to save.
+This package, `@aceshooting/lyra-ui`, is the core library: 346 MIT-licensed custom elements that you
+import one at a time, with right-to-left layouts and theming through `--lr-*` design tokens. The
+optional companion [`@aceshooting/lyra-gen`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
+adds generative UI: it can render an AI answer as an interactive dashboard. For example, ask for
+sales by region, then change the date range, and the chart and table refresh from your
+application's data. Your application keeps control of the model request, the data, and which
+actions are allowed.
 
-[Build a live dashboard](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md) ·
-[Try the scripted demo with sample data](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md)
+**[Try the live demo](https://www.lyra-ui.com/demo/)** ·
+**[Quickstart](https://www.lyra-ui.com/guides/quickstart/)** ·
+**[Browse components](https://www.lyra-ui.com/components/)** ·
+**[Build with AI agents](https://www.lyra-ui.com/guides/ai-agents/)**
 
-`@aceshooting/lyra-ui` gives you 345 free, MIT-licensed web components, from accessible forms and
-charts to chat messages and tool approval dialogs. Import just the components you use in Lit, React,
-Vue, Angular, Svelte, or plain JavaScript. Lyra supports right-to-left layouts and theming with
-`--lr-*` design tokens.
+Source: [GitHub](https://github.com/aceshooting/lyra-ui/tree/main/packages/lyra-ui) ·
+API reference: [Storybook docs](https://www.lyra-ui.com/docs/) ·
+Integration guides: [frameworks](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/shared/frameworks-and-ssr.md),
+[migrating from Web Awesome or Shoelace](#migrating-from-web-awesome-or-shoelace) ·
+[Changelog](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/CHANGELOG.md)
 
 Add `@aceshooting/lyra-docs` for DOCX editing or `@aceshooting/lyra-map` for the map renderer.
+
+## Quick Start
+
+### Install and render a component
+
+Package tooling and server rendering need Node.js 22 or later (`engines.node`). The example uses a
+bundler that handles CSS imports, such as [Vite](https://vite.dev/).
+
+```bash
+npm install @aceshooting/lyra-ui
+```
+
+```js
+// main.js
+import '@aceshooting/lyra-ui/theme.css'; // design tokens and the light/dark base, loaded once
+import '@aceshooting/lyra-ui/components/lr-combobox.js'; // registers <lr-combobox>
+import '@aceshooting/lyra-ui/components/lr-option.js'; // registers <lr-option>
+```
+
+```html
+<!-- index.html -->
+<lr-combobox label="Fruit" clearable>
+  <lr-option value="apple">Apple</lr-option>
+  <lr-option value="banana">Banana</lr-option>
+</lr-combobox>
+<script type="module" src="/main.js"></script>
+```
+
+[Expected result](https://www.lyra-ui.com/guides/quickstart/#result): a labelled "Fruit" combobox that opens a list with Apple and Banana. No backend is
+needed. Each component is registered by its own import; the package root registers nothing.
+
+- **No build step?** Load everything from one script tag with
+  [`@aceshooting/lyra-cdn`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-cdn/README.md)
+  ([full HTML page](https://www.lyra-ui.com/guides/quickstart/#html); details under [Install](#install)).
+- **React, Vue, Svelte:** a [React 19 walkthrough](https://www.lyra-ui.com/guides/quickstart/#react) and complete Vite apps in
+  [`examples/frameworks/`](https://github.com/aceshooting/lyra-ui/tree/main/examples/frameworks)
+  ([React 19](https://github.com/aceshooting/lyra-ui/tree/main/examples/frameworks/react),
+  [Vue](https://github.com/aceshooting/lyra-ui/tree/main/examples/frameworks/vue),
+  [Svelte](https://github.com/aceshooting/lyra-ui/tree/main/examples/frameworks/svelte)); Angular
+  and binding rules are in [Framework integration](#framework-integration-react-vue-angular-svelte).
+- **Page templates:** copy-paste [starter templates](https://www.lyra-ui.com/guides/starter-templates/)
+  (sign-in, settings, dashboard, list-detail) and the
+  [core components guide](https://www.lyra-ui.com/guides/core-components/).
+
+### Build a generative dashboard with Lyra Gen
+
+Lyra Gen is a separate, optional package with its own version line and
+[compatibility profile](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/compatibility.md).
+It validates a model's structured answer against a component catalog you choose, then renders it
+with Lyra components. Your application connects the model, authorizes data access and actions, and
+decides which dashboards to save.
+
+```bash
+npm install @aceshooting/lyra-ui @aceshooting/lyra-gen
+```
+
+1. [Render a validated view](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md#render-a-validated-view):
+   the smallest runnable example, no model required.
+2. [Live dashboard composition](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md):
+   filters, bound data and refreshes.
+3. [Interactive chat](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/interactive-chat.md)
+   and the [saved-dashboard host example](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/examples/saved-dashboard/README.md).
+
+The [live demo](https://www.lyra-ui.com/demo/) runs the same flow with scripted answers and sample
+data, and the [quickstart recreates it](https://www.lyra-ui.com/guides/quickstart/#dashboard) step by step; its source is the [guided demo](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/guided-demo.md).
+
+### Using Lyra with coding agents
+
+Coding agents can build with Lyra from exact, versioned API references. The
+[Build with AI agents guide](https://www.lyra-ui.com/guides/ai-agents/) has a runnable example for each typical request:
+
+- **[Streaming chat](https://www.lyra-ui.com/guides/ai-agents/#chat):** [`lr-chat-viewport`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-chat-viewport.md),
+  [`lr-chat-message`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-chat-message.md)
+  and [`lr-streaming-text`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-streaming-text.md),
+  with the provider-neutral [stream types](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/shared/ai-and-peers.md).
+- **[Human approval for tool calls](https://www.lyra-ui.com/guides/ai-agents/#approval):** [`lr-tool-approval-dialog`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-tool-approval-dialog.md)
+  and [`lr-approval-queue`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-approval-queue.md).
+- **[Interactive dashboards](https://www.lyra-ui.com/guides/ai-agents/#dashboard):** [Lyra Gen dashboard composition](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/docs/dashboard-composition.md)
+  or a hand-built [`lr-dashboard-grid`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-ui/llms/components/lr-dashboard-grid.md).
+
+The same references ship in this package (`llms.txt`, `llms/components/<tag>.md`) and match the
+installed version.
+
+**In a project that already uses Lyra**, [install the skills](https://www.lyra-ui.com/guides/ai-agents/#skills) bundled with the installed version:
+
+```bash
+npm install @aceshooting/lyra-ui
+npx lyra-ui init-agents            # --dry-run previews; --agent claude,codex,... if not auto-detected
+```
+
+AI coding agents can run `npx lyra-ui init-agents` themselves (add `--agent <name>` if not
+auto-detected); it prints the installed paths and the step that makes the agent load the skill (add
+`--json` for machine-readable output). In a terminal it asks which agents (Claude Code, Codex,
+OpenCode, Cursor, Gemini CLI, GitHub Copilot, Amp, Windsurf) to set up; agents and CI get the
+detected defaults. It installs the bundled `lyra-ui` and `compose-lyra-interfaces` skills into the
+shared `.agents/skills/` plus a link for agents with their own directory (Claude Code:
+`.claude/skills/`), as symlinks into `node_modules` so upgrades refresh them (`--copy`, `--dry-run`,
+`--agents claude,opencode|all`, `--force`), and adds a short marked block to `AGENTS.md` (and
+`CLAUDE.md` if present). Re-running is safe; `npx lyra-ui init-agents --help` lists every option.
+Prefer a marketplace? `/plugin marketplace add aceshooting/lyra-ui` then `/plugin install
+lyra-ui@aceshooting` (Claude Code), or `codex plugin marketplace add aceshooting/lyra-ui` then
+`codex plugin add lyra-ui@aceshooting` (Codex). pnpm's "Agent skills awaiting approval" notice is
+safe: `pnpm approve @aceshooting/lyra-ui`.
+
+**To evaluate components or look up an exact API without installing**, follow
+[Look things up without installing](https://www.lyra-ui.com/guides/ai-agents/#lookup): the public
+[`llms.txt`](https://www.lyra-ui.com/llms.txt), the
+[component search guide](https://www.lyra-ui.com/features/component-discovery/), and the public MCP
+server at `https://www.lyra-ui.com/mcp` (streamable HTTP, no authentication; setup steps are in that
+section). Its component search and API lookup tools are read-only.
+
+### Check application tokens
+
+From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or narrow the scan with a quoted glob such as `npx lyra-ui check-tokens 'src/**/*.{css,ts,html}'`. The command checks static `var(--lr-…)` reads (including fallbacks), custom-property declarations, and literal CSSOM property names against the installed design tokens, every documented `--lr-theme-*` input (including those only looks and option presets set), every input a design token reads (such as the subtree lever `--lr-icon-button-size-scope`), component CSS properties, the properties shared treatments document (such as the gemstone selection halo `--lr-gemstone-selected-*`), the custom properties Lyra's own stylesheets declare (such as the Glass input `--lr-theme-surface-opacity`), and the CSS properties declared by installed companion packages such as `@aceshooting/lyra-gen` and `@aceshooting/lyra-docs`. It reports each unknown name with its file, line, column and nearest known name. Private `--_lr-*` names are ignored. With no arguments it scans the current directory. Directories include CSS, HTML, TS and TSX sources and exclude hidden, dependency and build directories. Exit codes are 0 for a clean scan, 1 for unknown tokens and 2 for input errors.
 
 > **Independent implementation.** Lyra is not affiliated with, endorsed by, or a fork or rebrand of
 > Shoelace or Web Awesome. Selected Web Awesome-compatible components retain documented public names
@@ -136,30 +256,6 @@ and resolved config `base` and `build` fields to accept explicit `undefined`. Se
 [Vite plugin example](./llms/shared/styles-and-tokens.md#vite-theme-bootstrap-plugin-types-in-v34).
 This upgrade needs no migration command.
 
-## Quick Start
-
-**Check application tokens.** From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or narrow the scan with a quoted glob such as `npx lyra-ui check-tokens 'src/**/*.{css,ts,html}'`. The command checks static `var(--lr-…)` reads (including fallbacks), custom-property declarations, and literal CSSOM property names against the installed design tokens, every documented `--lr-theme-*` input (including those only looks and option presets set), every input a design token reads (such as the subtree lever `--lr-icon-button-size-scope`), component CSS properties, the properties shared treatments document (such as the gemstone selection halo `--lr-gemstone-selected-*`), the custom properties Lyra's own stylesheets declare (such as the Glass input `--lr-theme-surface-opacity`), and the CSS properties declared by installed companion packages such as `@aceshooting/lyra-gen` and `@aceshooting/lyra-docs`. It reports each unknown name with its file, line, column and nearest known name. Private `--_lr-*` names are ignored. With no arguments it scans the current directory. Directories include CSS, HTML, TS and TSX sources and exclude hidden, dependency and build directories. Exit codes are 0 for a clean scan, 1 for unknown tokens and 2 for input errors.
-
-**Use with AI coding agents.** AI coding agents: run `npx lyra-ui init-agents` (add `--agent <name>` if not auto-detected) to install the
-Lyra UI skill for yourself; it prints the installed paths and the step that makes your agent load it
-(add `--json` for machine-readable output).
-
-Humans: install the package, then run it.
-
-```bash
-npm i @aceshooting/lyra-ui && npx lyra-ui init-agents
-```
-
-In a terminal it asks which agents (Claude Code, Codex, OpenCode, Cursor, Gemini CLI, GitHub Copilot, Amp,
-Windsurf) to set up; agents and CI get the detected defaults. It installs the bundled `lyra-ui` and
-`compose-lyra-interfaces` skills into the shared `.agents/skills/` plus a link for agents with their own
-directory (Claude Code: `.claude/skills/`), as symlinks into `node_modules` so upgrades refresh them
-(`--copy`, `--dry-run`, `--agents claude,opencode|all`, `--force`), and adds a short marked block to
-`AGENTS.md` (and `CLAUDE.md` if present). Re-running is safe. Prefer a marketplace? `/plugin marketplace add
-aceshooting/lyra-ui` then `/plugin install lyra-ui@aceshooting` (Claude Code), or `codex plugin marketplace
-add aceshooting/lyra-ui` then `codex plugin add lyra-ui@aceshooting` (Codex). pnpm's "Agent skills awaiting
-approval" notice is safe: `pnpm approve @aceshooting/lyra-ui`.
-
 ## Install
 
 ```bash
@@ -192,7 +288,7 @@ For the default renderer, install `@aceshooting/lyra-map` and add `lyraMapWorker
 `@aceshooting/lyra-map/vite` to Vite's plugins, or provide a compatible worker URL. Before imperative
 mutations introduce a new feature family, await `map.prepareFeatures()` with its source/layer
 descriptors; declarative component properties prepare features automatically. See the
-[companion setup and migration details](../lyra-map/README.md).
+[companion setup and migration details](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-map/README.md).
 
 To retain the native engine, set `engine="maplibre"` before connecting the component. MapLibre v6
 is ESM-only, needs WebGL2, and needs its worker URL set before the first map is built (Vite shown; other
@@ -221,7 +317,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 330 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 331 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -392,7 +488,7 @@ More: [`llms/shared/frameworks-and-ssr.md`](./llms/shared/frameworks-and-ssr.md#
 ## Editor autocomplete (VS Code, JetBrains)
 
 TypeScript consumers get completion from `HTMLElementTagNameMap`. For HTML, in-DOM templates and CSS install
-[`@aceshooting/lyra-ide`](../lyra-ide): `web-types.json` works in WebStorm/IntelliJ, and `vscode-html-data.json` /
+[`@aceshooting/lyra-ide`](https://github.com/aceshooting/lyra-ui/tree/main/packages/lyra-ide): `web-types.json` works in WebStorm/IntelliJ, and `vscode-html-data.json` /
 `vscode-css-data.json` plug into VS Code's `html.customData` and `css.customData` (setup in its README). In its
 `custom-elements.json`, `cssParts` is flattened but `attributes`/`members`/`events`/`slots`/`cssProperties` list only a
 declaration's own and overridden entries; walk the `superclass` chain or use the resolved `web-types.json`.
@@ -407,7 +503,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 345 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 346 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -512,7 +608,7 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 - **Map & file transfers:** `<lr-map>`, `<lr-map-anchor>`, `<lr-drop-zone>`, `<lr-transfer-manager>`.
 - **API reference:** `<lr-openapi-viewer>` displays operations and schemas from an OpenAPI document.
 - **Notification inbox:** `<lr-notification-list>` displays read and unread notices, relative timestamps, and controlled read actions.
-- **Conversation & Agent UI:** `<lr-chat-message>`, `<lr-message-parts>`, `<lr-chat-viewport>`, `<lr-prompt-input>`, `<lr-prompt-queue>`, `<lr-selection-toolbar>`, `<lr-realtime-session>`, `<lr-message-actions>`, `<lr-message-feedback>`, `<lr-branch-picker>`, `<lr-typing-indicator>`, `<lr-streaming-text>`, `<lr-streaming-text-core>`, `<lr-thinking-panel>`, `<lr-activity-feed>`, `<lr-task-list>`, `<lr-generation-metrics>`, `<lr-stream-status>`, `<lr-checkpoint>`, `<lr-handoff-divider>`, `<lr-code-block>`, `<lr-artifact-panel>`, `<lr-live-region>`, `<lr-chat-composer>`, `<lr-suggestion-chips>`, `<lr-emoji-picker>`, `<lr-attachment-chip>`, `<lr-attachment-trigger>`, `<lr-mention-popover>`, `<lr-tool-call-block>`, `<lr-tool-call-chip>`, `<lr-tool-result-view>`, `<lr-tool-result-dialog>`, `<lr-tool-approval-dialog>`, `<lr-confirm-bar>`, `<lr-tool-param-form>`, `<lr-change-review>`, `<lr-agent-question>`, `<lr-permission-rules>`, `<lr-permission-grant>`, `<lr-connector-manager>`, `<lr-background-runs>`, `<lr-research-progress>`, `<lr-budget-meter>`, `<lr-tool-select-dialog>`, `<lr-command-palette>`, `<lr-widget-renderer>`, `<lr-json-viewer>`, `<lr-citation-badge>`, `<lr-source-list>`, `<lr-source-card>`, `<lr-conversation-item>`, `<lr-virtual-list>`, `<lr-thread-list>`, `<lr-app-rail>`, `<lr-app-rail-item>`, `<lr-app-rail-group>`, `<lr-navigation-menu>`, `<lr-navigation-menu-item>`, `<lr-menubar>`, `<lr-menubar-item>`, `<lr-responsive-panel>`, `<lr-dock-panel>`, `<lr-model-select>`, `<lr-model-settings-panel>`, `<lr-voice-picker>`, `<lr-audio-visualizer>`, `<lr-push-to-talk>`, `<lr-transcript-feed>`, `<lr-context-meter>`, `<lr-usage-badge>`, `<lr-control-group>`, `<lr-reorder-list>`, `<lr-reorder-item>`, `<lr-pan-zoom>`, `<lr-chip>`, `<lr-chip-group>`, `<lr-kbd>`, `<lr-result-card>`, `<lr-result-field>`, `<lr-document-preview>`, `<lr-document-viewer>`, `<lr-svg-viewer>`, `<lr-image-viewer>`, `<lr-image-editor>`, `<lr-highlight-layer>`, `<lr-html-viewer>`, `<lr-xml-viewer>`, `<lr-dataset-viewer>`, `<lr-contact-viewer>`, `<lr-pdf-viewer>`, `<lr-page-rail>`, `<lr-av-player>`, `<lr-notebook-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-csv-viewer>`, `<lr-geojson-viewer>`, `<lr-model-viewer>`, `<lr-docx-viewer>`, `<lr-email-viewer>`, `<lr-calendar-viewer>`, `<lr-archive-viewer>`, `<lr-ebook-viewer>`, `<lr-pptx-viewer>`, `<lr-file-icon>`, `<lr-media-card>`, `<lr-stepper>`, `<lr-step>`, `<lr-segmented>`, `<lr-swatch-picker>`, `<lr-style-panel>`, `<lr-diff-view>`, `<lr-commit-card>`, `<lr-poll-status>`, `<lr-code-block-core>`, `<lr-code-editor>`, `<lr-terminal>`, `<lr-stack-trace>`, `<lr-trace-tree>`, `<lr-span-waterfall>`, `<lr-test-results>`, `<lr-env-list>`, `<lr-file-tree>`, `<lr-browser-frame>`, `<lr-compare-panel>`, `<lr-rubric-form>`, `<lr-calendar>`, `<lr-markdown-core>`.
+- **Conversation & Agent UI:** `<lr-chat-message>`, `<lr-message-parts>`, `<lr-chat-viewport>`, `<lr-prompt-input>`, `<lr-prompt-queue>`, `<lr-selection-toolbar>`, `<lr-realtime-session>`, `<lr-message-actions>`, `<lr-message-feedback>`, `<lr-branch-picker>`, `<lr-typing-indicator>`, `<lr-streaming-text>`, `<lr-streaming-text-core>`, `<lr-thinking-panel>`, `<lr-activity-feed>`, `<lr-task-list>`, `<lr-generation-metrics>`, `<lr-stream-status>`, `<lr-checkpoint>`, `<lr-handoff-divider>`, `<lr-code-block>`, `<lr-artifact-panel>`, `<lr-live-region>`, `<lr-chat-composer>`, `<lr-suggestion-chips>`, `<lr-emoji-picker>`, `<lr-attachment-chip>`, `<lr-attachment-trigger>`, `<lr-mention-popover>`, `<lr-tool-call-block>`, `<lr-tool-call-chip>`, `<lr-tool-result-view>`, `<lr-tool-result-dialog>`, `<lr-tool-approval-dialog>`, `<lr-confirm-bar>`, `<lr-tool-param-form>`, `<lr-change-review>`, `<lr-agent-question>`, `<lr-permission-rules>`, `<lr-permission-grant>`, `<lr-connector-manager>`, `<lr-background-runs>`, `<lr-research-progress>`, `<lr-budget-meter>`, `<lr-tool-select-dialog>`, `<lr-command-palette>`, `<lr-widget-renderer>`, `<lr-json-viewer>`, `<lr-citation-badge>`, `<lr-source-list>`, `<lr-source-card>`, `<lr-conversation-item>`, `<lr-virtual-list>`, `<lr-thread-list>`, `<lr-app-rail>`, `<lr-app-rail-item>`, `<lr-app-rail-group>`, `<lr-navigation-menu>`, `<lr-navigation-menu-item>`, `<lr-menubar>`, `<lr-menubar-item>`, `<lr-responsive-panel>`, `<lr-dock-panel>`, `<lr-model-select>`, `<lr-model-settings-panel>`, `<lr-voice-picker>`, `<lr-audio-visualizer>`, `<lr-push-to-talk>`, `<lr-transcript-feed>`, `<lr-context-meter>`, `<lr-usage-badge>`, `<lr-control-group>`, `<lr-reorder-list>`, `<lr-reorder-item>`, `<lr-pan-zoom>`, `<lr-chip>`, `<lr-chip-group>`, `<lr-kbd>`, `<lr-result-card>`, `<lr-result-field>`, `<lr-document-preview>`, `<lr-document-viewer>`, `<lr-svg-viewer>`, `<lr-image-viewer>`, `<lr-image-editor>`, `<lr-highlight-layer>`, `<lr-html-viewer>`, `<lr-xml-viewer>`, `<lr-dataset-viewer>`, `<lr-contact-viewer>`, `<lr-pdf-viewer>`, `<lr-page-rail>`, `<lr-av-player>`, experimental `<lr-audio-waveform>`, `<lr-notebook-viewer>`, `<lr-spreadsheet-viewer>`, `<lr-csv-viewer>`, `<lr-geojson-viewer>`, `<lr-model-viewer>`, `<lr-docx-viewer>`, `<lr-email-viewer>`, `<lr-calendar-viewer>`, `<lr-archive-viewer>`, `<lr-ebook-viewer>`, `<lr-pptx-viewer>`, `<lr-file-icon>`, `<lr-media-card>`, `<lr-stepper>`, `<lr-step>`, `<lr-segmented>`, `<lr-swatch-picker>`, `<lr-style-panel>`, `<lr-diff-view>`, `<lr-commit-card>`, `<lr-poll-status>`, `<lr-code-block-core>`, `<lr-code-editor>`, `<lr-terminal>`, `<lr-stack-trace>`, `<lr-trace-tree>`, `<lr-span-waterfall>`, `<lr-test-results>`, `<lr-env-list>`, `<lr-file-tree>`, `<lr-browser-frame>`, `<lr-compare-panel>`, `<lr-rubric-form>`, `<lr-calendar>`, `<lr-markdown-core>`.
 
 ### Citation → document recipe
 

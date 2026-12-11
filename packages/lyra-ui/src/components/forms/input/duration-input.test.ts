@@ -277,3 +277,22 @@ it('exposes appearance, pill, labelDisplay, :state(blank), and data-invalid alig
   expect(field.matches(':state(blank)')).to.equal(true);
   expect(field.hasAttribute('data-invalid')).to.equal(true);
 });
+
+it('validates second-sized steps relative to the minimum and reports the unit', async () => {
+  const form = await fixture<HTMLFormElement>(html`<form>
+    <lr-duration-input label="Time" name="elapsed" unit="seconds" format="hh:mm:ss"
+      min="17" step="15" value="17"></lr-duration-input>
+  </form>`);
+  const el = form.querySelector('lr-duration-input')!;
+  expect(el.validity.valid).to.equal(true);
+  edit(el, '00:00:31');
+  await el.updateComplete;
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('true');
+  expect(el.validity.stepMismatch).to.equal(true);
+  expect(el.validationMessage).to.equal('Enter a duration in increments of 15 seconds.');
+  edit(el, '00:00:32', 'change');
+  await el.updateComplete;
+  expect(el.validity.valid).to.equal(true);
+  expect(el.input!.getAttribute('aria-invalid')).to.equal('false');
+  expect(new FormData(form).get('elapsed')).to.equal('32');
+});

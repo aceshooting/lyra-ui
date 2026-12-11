@@ -344,6 +344,7 @@ export class LyraToolCallBlock extends LyraElement<LyraToolCallBlockEventMap> {
       emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-toggle-request', detail, init),
       guard: this.toggleGuard,
       commit: () => {
+        if (this.callId !== callId) return;
         this.expanded = expanded;
         this.emit('lr-toggle', { expanded, callId, invocationId: callId });
       },

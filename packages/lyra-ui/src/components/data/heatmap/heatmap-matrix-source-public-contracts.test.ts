@@ -526,3 +526,47 @@ it('selects the whole aggregate tile on a click without reading an exact cell', 
   expect(activations).to.deep.equal([]);
   expect(reads).to.deep.equal([]);
 });
+
+it('honors only the latest reveal requested before the first source-mode render', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="width: 320px"></div>`);
+  const el = document.createElement('lr-heatmap');
+  const provider = matrixSource(8, 8);
+  el.matrixViewport = { rowStart: 0, rowEnd: 2, columnStart: 0, columnEnd: 2 };
+  el.matrixSource = provider.source;
+  wrapper.append(el);
+  const old = el.revealSourceCell(7, 7);
+  const current = el.revealSourceCell(4, 5);
+  expect(await old).to.equal(false);
+  expect(await current).to.equal(true);
+  expect(provider.reads).to.deep.equal([[4, 5]]);
+  expect(el.matrixViewport).to.deep.equal({ rowStart: 4, rowEnd: 6, columnStart: 5, columnEnd: 7 });
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('canvas');
+});
+
+it('ignores a held activation key and retires activation when a selection listener replaces the source', async () => {
+  const first = matrixSource(4, 4), replacement = matrixSource(4, 4);
+  const el = await fixture<LyraHeatmap>(html`<lr-heatmap multiple style="width:320px" .matrixSource=${first.source}></lr-heatmap>`);
+  await sourceReady(el);
+  expect(await el.revealSourceCell(1, 2)).to.equal(true);
+  const activations: unknown[] = [];
+  const selections: HeatmapSelectionChangeDetail[] = [];
+  el.addEventListener('lr-cell-activate', (event) => activations.push(event.detail));
+  el.addEventListener('lr-selection-change', (event) => {
+    selections.push(event.detail);
+    el.matrixSource = replacement.source;
+  }, { once: true });
+  const canvas = el.shadowRoot!.querySelector('canvas')!;
+  canvas.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }));
+  await nextFrame();
+  expect(selections.length).to.equal(0);
+  expect(activations).to.deep.equal([]);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => replacement.queries.length > 0);
+  expect(selections[0]?.selectedCells).to.deep.equal([{ row: 1, col: 2 }]);
+  expect(activations).to.deep.equal([]);
+  await sourceReady(el);
+  expect(await el.revealSourceCell(0, 0)).to.equal(true);
+  await sendKeys({ press: 'Enter' });
+  await waitUntil(() => activations.length === 1);
+  expect(activations).to.deep.equal([{ row: 0, col: 0, value: 0 }]);
+});

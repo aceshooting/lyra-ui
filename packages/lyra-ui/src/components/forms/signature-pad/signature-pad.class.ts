@@ -577,8 +577,9 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   private onPointerDown(event: PointerEvent): void {
     // An uncaptured stroke whose release never reached the page (lifted outside the window or over
     // a frame) settles when a new primary pointer starts.
-    if (this.gestureWindow && this.active && event.isPrimary && event.pointerId !== this.pointerId) this.commit();
-    if (this.inactive || this.readonly || this.active || !event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0) return;
+    if (this.gestureWindow && this.active) this.commit();
+    if (this.inactive || this.readonly || this.active) return;
     const surface = event.currentTarget as HTMLElement;
     const point = this.point(event);
     if (!point || !this.begin(point)) return;
@@ -590,6 +591,8 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
 
   private readonly onPointerMove = (event: PointerEvent): void => {
     if (event.pointerId !== this.pointerId) return;
+    // A hover after an uncaptured release can return directly to the surface or elsewhere on the page.
+    if (this.gestureWindow && event.buttons === 0) return this.commit();
     const point = this.point(event);
     if (point) this.extend(point);
   };
@@ -605,10 +608,7 @@ export class LyraSignaturePad extends LyraElement<LyraSignaturePadEventMap> {
   }
 
   private readonly onWindowPointerMove = (event: PointerEvent): void => {
-    if (event.pointerId !== this.pointerId || this.fromSurface(event)) return;
-    // No pressed button means the release happened where no pointerup reached the page.
-    if (event.buttons === 0) this.commit();
-    else this.onPointerMove(event);
+    if (!this.fromSurface(event)) this.onPointerMove(event);
   };
 
   private readonly onWindowPointerEnd = (event: PointerEvent): void => {

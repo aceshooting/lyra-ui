@@ -35,6 +35,19 @@ it('omits language on request and keeps application controls in launcher order a
   expect(root.querySelectorAll('slot[name="end"], slot[name="language"]').length).to.equal(0);
 });
 
+it('forwards panel focus through application slots to the first enabled visible control', async () => {
+  const panel = await fixture<LyraStylePanel>(html`
+    <lr-style-panel layout="launcher" axes="" without-reset>
+      <button slot="language" hidden>Hidden</button>
+      <button slot="language" disabled>Disabled</button>
+      <span slot="language" inert><button>Unavailable</button></span>
+      <span slot="language"><button id="account">Account</button></span>
+    </lr-style-panel>
+  `);
+  await focusByKeyboard(panel);
+  expect(document.activeElement?.id).to.equal('account');
+});
+
 it('preserves application activation and skips disabled launcher contents in keyboard order', async () => {
   const holder = await fixture<HTMLElement>(html`
     <div><button id="before">Before</button>

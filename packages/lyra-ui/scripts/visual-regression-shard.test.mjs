@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 126);
-  assert.equal(captures.length, 367);
-  assert.equal(evidenceOnly.length, 265);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 132);
+  assert.equal(captures.length, 385);
+  assert.equal(evidenceOnly.length, 283);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -51,6 +51,12 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
         'message-parts--narrow-error-retry',
         'charts-chart--annotations-canary',
         'charts-litechart--logarithmic-scale-canary',
+        'media-files-audio-waveform--trim',
+        'media-files-audio-waveform--narrow',
+        'media-files-audio-waveform--source-error',
+        'documentviewer-pdfviewer--annotate',
+        'documentviewer-pdfviewer--annotate-narrow-320',
+        'documentviewer-pdfviewer--forms',
         'data-display-kanban--enforced-limits',
         'data-display-kanban--narrow',
         'forms-inputs-markdown-editor--split',
@@ -76,6 +82,12 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
       'message-parts--narrow-error-retry': ['narrow'],
       'charts-chart--annotations-canary': ['dark', 'forced-colors', 'light', 'rtl'],
       'charts-litechart--logarithmic-scale-canary': ['dark', 'light', 'rtl'],
+      'media-files-audio-waveform--trim': ['dark', 'forced-colors', 'light', 'rtl'],
+      'media-files-audio-waveform--narrow': ['narrow'],
+      'media-files-audio-waveform--source-error': ['dark', 'forced-colors', 'light', 'rtl'],
+      'documentviewer-pdfviewer--annotate': ['dark', 'forced-colors', 'light', 'rtl'],
+      'documentviewer-pdfviewer--annotate-narrow-320': ['narrow'],
+      'documentviewer-pdfviewer--forms': ['dark', 'forced-colors', 'light', 'rtl'],
       'data-display-kanban--enforced-limits': ['dark', 'forced-colors', 'light', 'rtl'],
       'data-display-kanban--narrow': ['narrow'],
       'forms-inputs-markdown-editor--split': ['dark', 'forced-colors', 'light', 'rtl'],
@@ -96,7 +108,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [123, 122, 122]);
+  assert.deepEqual(shards.map((shard) => shard.length), [129, 128, 128]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

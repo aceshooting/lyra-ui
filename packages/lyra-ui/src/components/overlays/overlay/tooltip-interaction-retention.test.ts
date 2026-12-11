@@ -1,5 +1,6 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import type { LyraTooltip } from './tooltip.class.js';
 import '../../lr-tooltip.js';
@@ -181,4 +182,28 @@ describe('hoverable plain-text content', () => {
     await sendKeys({ press: 'Escape' });
     await waitUntil(() => !el.open, 'Escape closes');
   });
+});
+
+it('keeps click-opened interactive content available when the pointer leaves and returns Escape focus to its trigger', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="padding:80px">
+    <lr-tooltip trigger="click" placement="bottom" hide-delay="0">
+      <button slot="trigger">Help</button>
+      <button>Read instructions</button>
+    </lr-tooltip>
+  </div>`);
+  const el = wrapper.querySelector<LyraTooltip>('lr-tooltip')!;
+  const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
+  const action = el.querySelector<HTMLButtonElement>('button:not([slot])')!;
+  const shown = oneEvent(el, 'lr-after-show');
+  trigger.click();
+  await shown;
+  await hoverUntilMatched(action, 'the pointer reached the action');
+  await sendMouse({ type: 'move', position: [1, 1] });
+  await waitUntil(() => !popupOf(el).matches(':hover'), 'the pointer left the popup');
+  expect(el.open).to.equal(true);
+  await focusByKeyboard(action, wrapper);
+  expect(document.activeElement === action).to.equal(true);
+  await sendKeys({ press: 'Escape' });
+  await waitUntil(() => !el.open, 'Escape closes the click-opened tooltip');
+  expect(document.activeElement === trigger).to.equal(true);
 });

@@ -217,9 +217,12 @@ const coreRawBudget = {
   // registration graph to 6,780,693 raw bytes. The next 64-byte boundary is 6,780,736.
   // Kanban, Scheduler and Markdown Editor add their registrations and shared interaction code.
   // The graph measures 6,878,150 raw bytes across 22 files and rounds up to 6,878,208.
-  reviewedCoreMeasurementBytes: 6_878_150,
+  // PDF annotations and forms (with their lazily loaded drawing and form runtime chunk), the audio
+  // waveform and this release's reentrancy, focus and export fixes bring the installed graph to
+  // 6,955,723 raw bytes across 23 files. The next 64-byte boundary is 6,955,776.
+  reviewedCoreMeasurementBytes: 6_955_723,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 58,
+  selectedRegressionHeadroomBytes: 53,
 };
 
 /**
@@ -458,7 +461,9 @@ const bundleEntries = {
     // graph to 588,989 raw bytes; the next 64-byte boundary is 588,992.
     // The 36.1.0 release and its native boolean SSR bindings bring the same 15-file graph to
     // 589,569 raw bytes; the next 64-byte boundary is 589,632.
-    maxRawBytes: 589_632,
+    // The shared control focus-repair option brings the same 15-file graph to 589,651 raw bytes;
+    // the next 64-byte boundary is 589,696.
+    maxRawBytes: 589_696,
   },
 };
 

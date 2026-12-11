@@ -2,7 +2,7 @@
 
 # Component index
 
-345 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+346 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -68,7 +68,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-locale-picker` · lr-locale-picker.js · `stable` since `6.0.0` · ~85 KiB gzip — a closed-list locale switcher over the library's own locale registry.
 - `lr-toggle` · lr-toggle.js · `stable` since `21.0.0` · ~35 KiB gzip — a two-state button that owns its `pressed` state.
 - `lr-toggle-group` · lr-toggle-group.js · `stable` since `21.0.0` · ~42 KiB gzip — a set of `<lr-toggle>` children behind one tab stop.
-- `lr-currency-picker` · lr-currency-picker.js · `stable` since `25.5.0` · ~129 KiB gzip — a form-associated currency-code selector.
+- `lr-currency-picker` · lr-currency-picker.js · `stable` since `25.5.0` · ~130 KiB gzip — a form-associated currency-code selector.
 - `lr-country-picker` · lr-country-picker.js · `stable` since `25.5.0` · ~129 KiB gzip — a form-associated country and territory selector.
 - `lr-time-zone-picker` · lr-time-zone-picker.js · `stable` since `25.5.0` · ~128 KiB gzip — a form-associated time-zone identifier selector.
 - `lr-unit-picker` · lr-unit-picker.js · `stable` since `25.5.0` · ~129 KiB gzip — a form-associated measurement-unit identifier selector.
@@ -223,7 +223,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-transfer-manager` · lr-transfer-manager.js · `experimental` since `33.3.0` · ~39 KiB gzip — Displays caller-controlled transfers, per-item and overall progress, throughput and remaining time.
 - `lr-element-picker` · lr-element-picker.js · `experimental` since `34.0.0` · ~41 KiB gzip — lets a user pick an element on the page, the way browser developer tools do.
 
-## Media, files & maps — `components/media/` (25)
+## Media, files & maps — `components/media/` (26)
 
 - `lr-flag` · lr-flag.js · `stable` since `4.0.0` · ~37 KiB gzip — a country/language flag.
 - `lr-sequence-playback` · lr-sequence-playback.js · `stable` since `9.0.0` · ~33 KiB gzip — steps a current index through `[0, itemCount)` on a fixed interval (play/pause), the common building block behind ad-hoc play-timers in...
@@ -250,11 +250,12 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-video` · lr-video.js · `experimental` since `8.0.0` · ~70 KiB gzip — a native, inline video player with three custom-control presets, selectable captions, fullscreen and picture-in-picture capability gates...
 - `lr-video-playlist` · lr-video-playlist.js · `experimental` since `8.0.0` · ~75 KiB gzip — a direct-child `<lr-video>` playlist with a navigable current-item list.
 - `lr-image-editor` · lr-image-editor.js · `experimental` since `33.3.0` · ~82 KiB gzip — Edits a photo locally and exports the edited crop at its original pixel density.
+- `lr-audio-waveform` · lr-audio-waveform.js · `experimental` since `unreleased` · ~52 KiB gzip — a compact player for one audio clip: its waveform, a play/pause button, seeking along the waveform, and an optional trim selection whose...
 
 ## Charts — `components/charts/` (14)
 
 - `lr-chart` · lr-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — the core Chart.js wrapper used directly and by the typed Chart.js tags plus `<lr-histogram>`.
-- `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~102 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
+- `lr-lite-chart` · lr-lite-chart.js · `stable` since `4.0.0` · ~103 KiB gzip — chart>` renders grouped or stacked bars, multi-series lines, and single-series pie or doughnut charts in SVG with zero peer dependencies.
 - `lr-line-chart` · lr-line-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — `<lr-chart>` with a `"line"` default and the mirrored writable type.
 - `lr-bar-chart` · lr-bar-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — `<lr-chart>` with a `"bar"` default.
 - `lr-pie-chart` · lr-pie-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — `<lr-chart>` with a `"pie"` default and the mirrored writable type.
@@ -263,8 +264,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-polar-area-chart` · lr-polar-area-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — `<lr-chart>` with a `"polarArea"` default and the mirrored writable type.
 - `lr-bubble-chart` · lr-bubble-chart.js · `stable` since `4.0.0` · ~111 KiB gzip — `<lr-chart>` with a `"bubble"` default and the mirrored writable type.
 - `lr-scatter-chart` · lr-scatter-chart.js · `stable` since `4.0.0` · ~114 KiB gzip — `<lr-chart>` with a `"scatter"` default and the mirrored writable type.
-- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~162 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
-- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~113 KiB gzip — core>` is the builtin-only variant of `<lr-histogram>`.
+- `lr-histogram` · lr-histogram.js · `stable` since `4.0.0` · ~163 KiB gzip — `<lr-histogram>` counts numeric observations in automatic equal-width bins or fixed intervals from `binEdges`.
+- `lr-histogram-core` · lr-histogram-core.js · `experimental` since `35.1.0` · ~114 KiB gzip — core>` is the builtin-only variant of `<lr-histogram>`.
 - `lr-box-plot` · lr-box-plot.js · `stable` since `4.0.0` · ~63 KiB gzip — a box-and-whisker chart from precomputed five-number summaries (no raw sample data is shipped to the browser).
 - `lr-chart-3d` · lr-chart-3d.js · `stable` since `30.0.0` · ~47 KiB gzip — a bounded three-dimensional scatter, bubble or source-order line chart over immutable typed columns, with an always-available accessible...
 
@@ -282,7 +283,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-html-viewer` · lr-html-viewer.js · `stable` since `4.0.0` · ~57 KiB gzip — Fetches and safely renders an inline HTML document.
 - `lr-dataset-viewer` · lr-dataset-viewer.js · `stable` since `4.0.0` · ~81 KiB gzip — Fetches delimited text and renders a virtualized, accessible data table: a `role="table"` container with a sticky `role="row"` header...
 - `lr-contact-viewer` · lr-contact-viewer.js · `stable` since `4.0.0` · ~58 KiB gzip — Fetches a vCard document and renders one accessible card per contact.
-- `lr-pdf-viewer` · lr-pdf-viewer.js · `stable` since `4.0.0` · ~83 KiB gzip — Fetches PDF bytes and renders their pages with the optional `pdfjs-dist` peer.
+- `lr-pdf-viewer` · lr-pdf-viewer.js · `stable` since `4.0.0` · ~146 KiB gzip — Fetches PDF bytes and renders their pages with the optional `pdfjs-dist` peer.
 - `lr-spreadsheet-viewer` · lr-spreadsheet-viewer.js · `stable` since `4.0.0` · ~150 KiB gzip — Fetches and renders `.xlsx` and legacy `.xls` workbooks with virtualized rows and sheet tabs.
 - `lr-csv-viewer` · lr-csv-viewer.js · `stable` since `4.0.0` · ~78 KiB gzip — Fetches CSV text, parses quoted fields with PapaParse, and virtualizes its rows.
 - `lr-include` · lr-include.js · `stable` since `4.0.0` · ~51 KiB gzip — `<lr-include>` loads an HTML fragment from `src` and transcludes it into the page as sanitized light-DOM content, so the fragment...
@@ -389,12 +390,12 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-entity-card` · lr-entity-card.js · `stable` since `4.0.0` · ~67 KiB gzip — a dossier card for one `LyraEntity`: type badge, description, key/value property rows, degree, community chip, plus a built-in "focus in...
 - `lr-entity-chip` · lr-entity-chip.js · `stable` since `4.0.0` · ~51 KiB gzip — an inline `@entity` mention for agent prose: flow content, keyboard-focusable, with a hover or keyboard-focus preview popover (the...
 - `lr-neighbor-list` · lr-neighbor-list.js · `stable` since `4.0.0` · ~106 KiB gzip — one entity's relationship rows: relation, direction, neighbor, with per-row navigate and expand-in-graph affordances.
-- `lr-path-strip` · lr-path-strip.js · `stable` since `4.0.0` · ~39 KiB gzip — a linear node -> relation -> node chain rendering "why A connects to B" (GraphRAG local-search reasoning paths) as a compact...
+- `lr-path-strip` · lr-path-strip.js · `stable` since `4.0.0` · ~40 KiB gzip — a linear node -> relation -> node chain rendering "why A connects to B" (GraphRAG local-search reasoning paths) as a compact...
 - `lr-community-card` · lr-community-card.js · `stable` since `4.0.0` · ~65 KiB gzip — a cluster/community summary card (GraphRAG community report): label, LLM summary excerpt, member count, member chips with overflow, and a...
 - `lr-chunk-inspector` · lr-chunk-inspector.js · `stable` since `4.0.0` · ~64 KiB gzip — a ranked retrieved-chunks list: relevance score bars with tier tones, expandable chunk text, and the deep-link event that lands a chunk...
 - `lr-source-picker` · lr-source-picker.js · `stable` since `4.0.0` · ~82 KiB gzip — a checkbox tree/list scoping which sources ground the next answer: tri-state folders, select-all, type icons, search.
 - `lr-provenance-panel` · lr-provenance-panel.js · `stable` since `4.0.0` · ~117 KiB gzip — the grounding breakdown for one answer: a sectioned disclosure panel (Entities / Relationships / Communities / Text chunks) composing...
-- `lr-mind-map` · lr-mind-map.js · `stable` since `4.0.0` · ~73 KiB gzip — a radial expandable topic tree (NotebookLM Mind Maps): a spatial overview of a topic hierarchy where activating a topic drills in or...
+- `lr-mind-map` · lr-mind-map.js · `stable` since `4.0.0` · ~74 KiB gzip — a radial expandable topic tree (NotebookLM Mind Maps): a spatial overview of a topic hierarchy where activating a topic drills in or...
 - `lr-citation-badge` · lr-citation-badge.js · `stable` since `4.0.0` · ~52 KiB gzip — an inline `[n]` citation marker with a hover/ focus preview popover and confidence/verification-status coloring.
 - `lr-source-list` · lr-source-list.js · `stable` since `4.0.0` · ~28 KiB gzip — a collapsible "Sources" panel for one chat message, grouping a set of `<lr-source-card>` children (its default-slot light-DOM children...
 - `lr-source-card` · lr-source-card.js · `stable` since `4.0.0` · ~28 KiB gzip — one citation/source entry, meant to be a direct light-DOM child of `<lr-source-list>` (though it renders and functions fine standalone).

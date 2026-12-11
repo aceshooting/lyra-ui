@@ -32,7 +32,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`, `lr-gantt`, interactive `lr-pdf-viewer`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`, `lr-gantt`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
 | **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
 ### Open library work (prioritized)
@@ -55,9 +55,6 @@ Work below is sequenced for the 36.x minors.
      `lr-selection-toolbar`, and `DOMPurify`.
    - **`lr-gantt` (resource timeline):** extending beyond the `lr-scheduler` day/week time grid
      and read-only `lr-time-strip`.
-   - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
-     `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
-   - **Specialist follow-up (after the above):** `lr-audio-waveform` trimmer/player.
 4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2):**
    ship the reusable generic network-monitoring showcase. The [map adoption guide](roadmap/map-adoption.md)
    covers moving from the raw engine to `lr-map`.

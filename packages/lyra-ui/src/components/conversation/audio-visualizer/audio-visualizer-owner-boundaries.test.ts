@@ -138,3 +138,57 @@ describe('audio visualizer stream attachment rollback', () => {
     }
   });
 });
+
+for (const operation of ['mode change', 'stream replacement'] as const) {
+  it(`retires a failed audio graph after a ${operation} and draws with a new stream`, async () => {
+    let builds = 0, closes = 0, disconnects = 0, samples = 0;
+    let reject = false;
+    class AudioContextProbe extends EventTarget {
+      state = 'running';
+      constructor() { super(); builds++; }
+      createMediaStreamSource() {
+        return {
+          connect() {},
+          disconnect() {
+            disconnects++;
+            if (reject && operation === 'stream replacement') throw new Error('Audio source is already unavailable');
+          },
+        };
+      }
+      createAnalyser() {
+        if (reject && operation === 'stream replacement') throw new Error('Replacement analyser unavailable');
+        let size = 0;
+        return {
+          get frequencyBinCount() { return size / 2; },
+          set fftSize(value: number) {
+            if (reject && operation === 'mode change') throw new Error('Requested analyser size unavailable');
+            size = value;
+          },
+          getByteTimeDomainData(data: Uint8Array) { samples++; data.fill(255); },
+        };
+      }
+      resume(): Promise<void> { return Promise.resolve(); }
+      suspend(): Promise<void> { return Promise.resolve(); }
+      close(): Promise<void> { closes++; this.state = 'closed'; return Promise.resolve(); }
+    }
+    const stream = (): MediaStream => ({ getAudioTracks: () => [{ readyState: 'live' } as MediaStreamTrack] } as MediaStream);
+    const restore = replaceOwnProperty(window, 'AudioContext', AudioContextProbe);
+    let el: LyraAudioVisualizer | undefined;
+    try {
+      el = await fixture<LyraAudioVisualizer>(html`<lr-audio-visualizer style="width:120px;height:48px" .stream=${stream()}></lr-audio-visualizer>`);
+      await waitUntil(() => samples > 0, 'the original stream is sampled');
+      const originalSamples = samples;
+      reject = true;
+      if (operation === 'mode change') el.mode = 'waveform';
+      else el.stream = stream();
+      await el.updateComplete;
+      expect(closes).to.equal(1);
+      expect(disconnects).to.equal(operation === 'mode change' ? 1 : 2);
+      reject = false;
+      el.stream = stream();
+      await waitUntil(() => samples > originalSamples, 'the replacement graph samples its stream');
+      expect(builds).to.equal(2);
+      expect(closes).to.equal(1);
+    } finally { reject = false; el?.remove(); restore(); }
+  });
+}
