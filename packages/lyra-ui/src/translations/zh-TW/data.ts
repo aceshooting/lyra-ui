@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '將 {label} 固定到開頭',
   dataGridPinEnd: '將 {label} 固定到末尾',
   dataGridUnpin: '取消固定 {label}',
+  dataGridEditorNoValue: '無值',
   dataGridRowsPerPage: '每頁行數',
   dataGridTreeLimitReached: '由於已達到資料網格的樹形結構限制，已省略更多巢狀行。',
   tableRowTotal: '合計',

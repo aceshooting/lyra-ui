@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Sematake {label} ing wiwitan',
   dataGridPinEnd: 'Sematake {label} ing pungkasan',
   dataGridUnpin: 'Copot sematan {label}',
+  dataGridEditorNoValue: 'Ora ana nilai',
   dataGridRowsPerPage: 'Baris saben kaca',
   dataGridTreeLimitReached: 'Sawetara baris turunan ora ditampilake amarga wates wit tabel data wis tekan.',
   tableRowTotal: 'Gunggung',

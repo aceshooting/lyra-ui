@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Tụnye {label} na mbido',
   dataGridPinEnd: 'Tụnye {label} na njedebe',
   dataGridUnpin: 'Wepụ ntụnye {label}',
+  dataGridEditorNoValue: 'Enweghị uru',
   dataGridRowsPerPage: 'Ahịrị kwa peeji',
   dataGridTreeLimitReached: 'Ewepụla ahịrị ndị agbakwunyere n’ime n’ihi na e ruru oke osisi grid data.',
   tableRowTotal: 'Ngụkọta',

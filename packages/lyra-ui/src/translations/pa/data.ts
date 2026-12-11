@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} ਨੂੰ ਸ਼ੁਰੂ ਵਿੱਚ ਪਿੰਨ ਕਰੋ',
   dataGridPinEnd: '{label} ਨੂੰ ਅੰਤ ਵਿੱਚ ਪਿੰਨ ਕਰੋ',
   dataGridUnpin: '{label} ਤੋਂ ਪਿੰਨ ਹਟਾਓ',
+  dataGridEditorNoValue: 'ਕੋਈ ਮੁੱਲ ਨਹੀਂ',
   dataGridRowsPerPage: 'ਹਰ ਪੰਨੇ ਦੀਆਂ ਕਤਾਰਾਂ',
   dataGridTreeLimitReached: 'ਡਾਟਾ-ਗ੍ਰਿਡ ਟ੍ਰੀ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋਣ ਕਾਰਨ ਵਾਧੂ ਨੇਸਟ ਕੀਤੀਆਂ ਕਤਾਰਾਂ ਛੱਡੀਆਂ ਗਈਆਂ।',
   tableRowTotal: 'ਕੁੱਲ',

@@ -59,6 +59,74 @@ export type DataGridAggregation<Row = unknown> =
   | 'extent'
   | ((rows: readonly Row[], values: readonly unknown[]) => unknown);
 
+/** The native editor an editable column opens. */
+export type DataGridEditorType = 'text' | 'number' | 'date' | 'select' | 'checkbox';
+
+/** One choice of a `select` column editor; `label` is caller text shown as the option. */
+export interface DataGridEditorOption {
+  readonly value: string | number | boolean | null;
+  readonly label: string;
+}
+
+/** A cell addressed by row identity and column id, independent of display position. */
+export interface DataGridCellAddress {
+  readonly rowKey: DataGridKey;
+  readonly columnId: string;
+}
+
+/** A rectangular cell range between an anchor cell and a focus cell, resolved in display order. */
+export interface DataGridCellRange {
+  readonly anchor: DataGridCellAddress;
+  readonly focus: DataGridCellAddress;
+}
+
+/** What proposed a cell edit. */
+export type DataGridEditSource = 'editor' | 'paste' | 'cut' | 'clear' | 'undo' | 'redo';
+
+/** One proposed cell value change. */
+export interface DataGridCellChange<Row = Record<string, unknown>> {
+  readonly rowKey: DataGridKey;
+  readonly columnId: string;
+  /** The row as it is before the change. */
+  readonly row: Row;
+  readonly previousValue: unknown;
+  readonly value: unknown;
+}
+
+/** A committed cell value change. */
+export interface DataGridCommittedCellChange<Row = Record<string, unknown>> extends DataGridCellChange<Row> {
+  /** The replacement row now in `data`. */
+  readonly nextRow: Row;
+}
+
+/** Detail of the cancelable `lr-cell-edit-request`. */
+export interface DataGridCellEditRequestDetail<Row = Record<string, unknown>> {
+  readonly source: DataGridEditSource;
+  readonly changes: readonly DataGridCellChange<Row>[];
+}
+
+/** Detail of `lr-cell-edit`, fired after a committed edit. */
+export interface DataGridCellEditDetail<Row = Record<string, unknown>> {
+  readonly source: DataGridEditSource;
+  readonly changes: readonly DataGridCommittedCellChange<Row>[];
+  readonly data: readonly Row[];
+}
+
+/** One proposed value a column rejected. */
+export interface DataGridRejectedCellValue {
+  readonly rowKey: DataGridKey;
+  readonly columnId: string;
+  readonly value: unknown;
+  /** The caller's validation message, or the localized `valueInvalid` text. */
+  readonly message: string;
+}
+
+/** Detail of `lr-cell-edit-invalid`. */
+export interface DataGridCellEditInvalidDetail {
+  readonly source: DataGridEditSource;
+  readonly rejected: readonly DataGridRejectedCellValue[];
+}
+
 /** One column in a data grid. `field` accepts dot-separated property paths. */
 export interface DataGridColumn<Row = Record<string, unknown>> {
   readonly id?: string;
@@ -95,6 +163,21 @@ export interface DataGridColumn<Row = Record<string, unknown>> {
   readonly footer?: string | ((rows: readonly Row[]) => unknown);
   readonly aggregation?: DataGridAggregation<Row>;
   readonly aggregatedFormatter?: (value: unknown, rows: readonly Row[]) => string | TemplateResult | Node | unknown; // oxlint-disable-line typescript/no-redundant-type-constituents -- the union documents the supported return kinds
+  /** With the grid's `editable`, `false` (or a callback returning `false`) keeps this column's
+   *  cells read-only. A column needs a `field` or a `valueSetter` to be editable. */
+  readonly editable?: boolean | ((row: Row) => boolean) | undefined;
+  /** The native editor this column opens. Defaults to `'text'`. */
+  readonly editor?: DataGridEditorType | undefined;
+  /** Choices of a `select` editor; pasted text matches an option's value text or label. */
+  readonly editorOptions?: readonly DataGridEditorOption[] | undefined;
+  /** Converts editor or pasted text to the cell value, replacing the editor type's conversion. */
+  readonly parseValue?: ((text: string, row: Row) => unknown) | undefined;
+  /** Returns the row that holds `value`; defaults to an immutable write at `field`. Runs after the
+   *  edit request is accepted, on a shallow copy of the row: mutating the copy's own properties (and
+   *  returning nothing) is fine, but nested objects are shared with the caller's row. */
+  readonly valueSetter?: ((row: Row, value: unknown) => Row) | undefined;
+  /** `false` rejects with the localized `valueInvalid` text; a string rejects with that message. */
+  readonly validate?: ((value: unknown, row: Row) => boolean | string | null | undefined) | undefined;
 }
 
 export interface DataGridSort {
@@ -303,6 +386,14 @@ export interface LyraDataGridEventMap<Row = Record<string, unknown>> {
   'lr-sort-request': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
   'lr-sort-change': CustomEvent<Readonly<{ sort: DataGridSortingState }>>;
   'lr-error': CustomEvent<null>;
+  /** Cancelable proposal of one or more cell value changes. */
+  'lr-cell-edit-request': CustomEvent<Readonly<DataGridCellEditRequestDetail<Row>>>;
+  /** One or more cell value changes were committed to `data`. */
+  'lr-cell-edit': CustomEvent<Readonly<DataGridCellEditDetail<Row>>>;
+  /** Proposed cell values were rejected by column validation or conversion. */
+  'lr-cell-edit-invalid': CustomEvent<Readonly<DataGridCellEditInvalidDetail>>;
+  /** The user changed the cell range. */
+  'lr-cell-range-change': CustomEvent<Readonly<{ range: DataGridCellRange | null }>>;
   /** The built-in `[part='retry-button']` was activated, only rendered while `error` is set.
    *  Cancelable: the default action clears `error`; `preventDefault()` leaves it set instead. */
   'lr-retry-request': CustomEvent<null>;

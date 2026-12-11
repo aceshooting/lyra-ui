@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Басына бекіту: {label}',
   dataGridPinEnd: 'Соңына бекіту: {label}',
   dataGridUnpin: 'Босату: {label}',
+  dataGridEditorNoValue: 'Мәні жоқ',
   dataGridRowsPerPage: 'Беттегі жолдар',
   dataGridTreeLimitReached: 'Деректер торы ағашының шегіне жеткендіктен, қосымша кірістірілген жолдар алынып тасталды.',
   tableRowTotal: 'Барлығы',

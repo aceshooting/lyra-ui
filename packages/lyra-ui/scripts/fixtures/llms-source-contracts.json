@@ -5160,9 +5160,51 @@
     },
     {
       "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellAddress",
+      "kind": "interface",
+      "fingerprint": "434d97050b08488c68e9",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellAddress"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellChange",
+      "kind": "interface",
+      "fingerprint": "23a1d6067026ca003869",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellChange"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCellContextMenuDetail",
       "kind": "interface",
-      "fingerprint": "31d7b83b1e14e89ccf5d",
+      "fingerprint": "f56904e44ecdd09b43ac",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5183,7 +5225,7 @@
       "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCellDetail",
       "kind": "interface",
-      "fingerprint": "dc5cacc3b9a8b335dcdf",
+      "fingerprint": "a6a3bd9bcf8079ca8c86",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5202,9 +5244,93 @@
     },
     {
       "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellEditDetail",
+      "kind": "interface",
+      "fingerprint": "c0f77fb64963c82c4bc3",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellEditDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellEditInvalidDetail",
+      "kind": "interface",
+      "fingerprint": "2674d60ff07dcaf06a2e",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellEditInvalidDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellEditRequestDetail",
+      "kind": "interface",
+      "fingerprint": "d8b718683d5e0df45e11",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellEditRequestDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCellRange",
+      "kind": "interface",
+      "fingerprint": "1a920395895a245ebc0e",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCellRange"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridColumn",
       "kind": "interface",
-      "fingerprint": "dc5d4826dd33b483d8ac",
+      "fingerprint": "1126220a0f8864048fc3",
       "routes": [
         "src/all.ts",
         "src/components/data/data-grid/data-grid.class.ts",
@@ -5328,6 +5454,27 @@
     },
     {
       "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridCommittedCellChange",
+      "kind": "interface",
+      "fingerprint": "3f334452f18098c4342b",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridCommittedCellChange"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
       "exportName": "DataGridCopyOptions",
       "kind": "interface",
       "fingerprint": "db382ad41e63c8ffa9b8",
@@ -5387,6 +5534,27 @@
         "kind": "utility",
         "name": "components-data-data-grid-data-grid-types-contracts",
         "declaration": "DataGridDataErrorDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridEditorOption",
+      "kind": "interface",
+      "fingerprint": "35b684173e7172323d52",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridEditorOption"
       }
     },
     {
@@ -5492,6 +5660,27 @@
         "kind": "utility",
         "name": "components-data-data-grid-data-grid-types-contracts",
         "declaration": "DataGridPageDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-grid/data-grid-types.ts",
+      "exportName": "DataGridRejectedCellValue",
+      "kind": "interface",
+      "fingerprint": "7eea272dddf84e7da8a5",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-grid/data-grid.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-grid.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-grid-data-grid-types-contracts",
+        "declaration": "DataGridRejectedCellValue"
       }
     },
     {
@@ -14408,7 +14597,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "adaptPptxViewer",
       "kind": "function",
-      "fingerprint": "ee4556dd48fbb8de825e",
+      "fingerprint": "7219fdcbb54704958c72",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14424,7 +14613,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "getPptxRenderer",
       "kind": "function",
-      "fingerprint": "00dece368421bbb819fd",
+      "fingerprint": "92e696d6e403034b0e7d",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14440,7 +14629,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "loadPptxRenderer",
       "kind": "function",
-      "fingerprint": "5ac2fba80f177c75db14",
+      "fingerprint": "ac97b3bbeb15af282d0e",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14456,7 +14645,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxRendererModule",
       "kind": "interface",
-      "fingerprint": "a5954331abfa27ad665f",
+      "fingerprint": "71195cce59915bf689d1",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14520,7 +14709,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxViewerAdapter",
       "kind": "interface",
-      "fingerprint": "d69c7eeb527c75b8dc50",
+      "fingerprint": "202ad666e8d584d42ddd",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14536,7 +14725,7 @@
       "module": "src/components/viewers/pptx-viewer/pptx-loader.ts",
       "exportName": "PptxViewerApi",
       "kind": "interface",
-      "fingerprint": "4aacd06bed94345a51b4",
+      "fingerprint": "15c4c274a5f188ac60c3",
       "routes": [
         "src/components/viewers/pptx-viewer/pptx-loader.ts"
       ],
@@ -14708,7 +14897,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "6cbadc3ef96f20d0baf4",
+      "fingerprint": "75eb915dc2f48e87c3e2",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15654,7 +15843,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "f529aa395e0826dddac4",
+      "fingerprint": "420ccb956b640b05c048",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -15788,7 +15977,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "6b3dd1145fdc5bb00a59",
+      "fingerprint": "bd2f4789f9426b750666",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16390,7 +16579,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "69c91e2ecd0a02ca88a5",
+      "fingerprint": "aee1d622a5230dbde659",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16406,7 +16595,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d3ac9bcd94f8b1f7d68e",
+      "fingerprint": "9eebbd7c4bea56107eb6",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16422,7 +16611,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "4b0084ae035df364fa50",
+      "fingerprint": "c2e2e52435bf7cec2a9f",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -16998,7 +17187,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "f3bb4cbb7c51a401b4bc",
+      "fingerprint": "b3ce0d5631342da04000",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17015,7 +17204,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "3eb42628e55e9216d3d0",
+      "fingerprint": "b7cb573d0b742ff3215b",
       "routes": [
         "src/localization.ts"
       ],
@@ -17031,7 +17220,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "58c64aff2e5ce68ab300",
+      "fingerprint": "74392034bb849f6e19cf",
       "routes": [
         "src/vue.ts"
       ],
@@ -17423,7 +17612,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "c4fde4cdb4f8a9be1d36",
+      "fingerprint": "d1ba16ad00b33d7bc3ab",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17448,7 +17637,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "4785b6489b09ef78c681",
+      "fingerprint": "83dac77864568caf0351",
       "routes": [
         "src/localization.ts"
       ],
@@ -23491,7 +23680,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "5263bd008df85448ae11",
+      "fingerprint": "86cc4004a17e6686687e",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",

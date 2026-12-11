@@ -159,6 +159,7 @@
       "lr-csv-viewer",
       "lr-currency-picker",
       "lr-dashboard-grid",
+      "lr-data-grid",
       "lr-dataset-viewer",
       "lr-date-input",
       "lr-date-picker",
@@ -374,9 +375,7 @@
       "lr-zoomable-frame"
     ],
     "published-experimental": [],
-    "mapped-experimental": [
-      "lr-data-grid"
-    ],
+    "mapped-experimental": [],
     "introduced-mapped-experimental": [
       "lr-video",
       "lr-video-playlist"
@@ -45743,7 +45742,7 @@
     "current": {
       "version": "36.1.0",
       "sourceCommit": null,
-      "manifestSha256": "aa4ae672f56acf5a66a0f5226afc4acd785cc6fa800c0fda2e5d57d7fc6cb703",
+      "manifestSha256": "a55f00a3494be01db7fd18b51e1ab82384449101a7a1b2733c36fb92167ae117",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",

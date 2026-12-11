@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Fest {label} til starten',
   dataGridPinEnd: 'Fest {label} til slutten',
   dataGridUnpin: 'Løys {label}',
+  dataGridEditorNoValue: 'Ingen verdi',
   dataGridRowsPerPage: 'Rader per side',
   dataGridTreeLimitReached: 'Fleire nesta rader vart utelatne fordi grensa for trestrukturen i datarutenettet vart nådd.',
   tableRowTotal: 'Totalt',

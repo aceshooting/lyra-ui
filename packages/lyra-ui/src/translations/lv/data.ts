@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Piespraust {label} sākumā',
   dataGridPinEnd: 'Piespraust {label} beigās',
   dataGridUnpin: 'Atspraust {label}',
+  dataGridEditorNoValue: 'Nav vērtības',
   dataGridRowsPerPage: 'Rindas lapā',
   dataGridTreeLimitReached: 'Papildu ligzdotās rindas tika izlaistas, jo tika sasniegts datu režģa koka ierobežojums.',
   tableRowTotal: 'Kopā',

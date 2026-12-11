@@ -43,6 +43,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'تثبيت {label} في البداية',
   dataGridPinEnd: 'تثبيت {label} في النهاية',
   dataGridUnpin: 'إلغاء تثبيت {label}',
+  dataGridEditorNoValue: 'بلا قيمة',
   dataGridRowsPerPage: 'الصفوف لكل صفحة',
   dataGridTreeLimitReached: 'تم حذف صفوف متداخلة إضافية بسبب بلوغ حد شجرة شبكة البيانات.',
   tableRowTotal: 'الإجمالي',

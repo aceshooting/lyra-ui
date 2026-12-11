@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'I-pin ang {label} sa simula',
   dataGridPinEnd: 'I-pin ang {label} sa dulo',
   dataGridUnpin: 'I-unpin ang {label}',
+  dataGridEditorNoValue: 'Walang halaga',
   dataGridRowsPerPage: 'Mga row sa bawat pahina',
   dataGridTreeLimitReached: 'Inalis ang mga karagdagang nakapugad na row dahil naabot ang limitasyon ng tree ng data grid.',
   tableRowTotal: 'Kabuuan',

@@ -39,6 +39,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Pripnúť {label} na začiatok',
   dataGridPinEnd: 'Pripnúť {label} na koniec',
   dataGridUnpin: 'Odopnúť {label}',
+  dataGridEditorNoValue: 'Bez hodnoty',
   dataGridRowsPerPage: 'Riadkov na stránku',
   dataGridTreeLimitReached: 'Ďalšie vnorené riadky boli vynechané, pretože sa dosiahol limit stromu dátovej mriežky.',
   tableRowTotal: 'Celkom',

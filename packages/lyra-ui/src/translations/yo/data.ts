@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'So {label} mọ́ ìbẹ̀rẹ̀',
   dataGridPinEnd: 'So {label} mọ́ òpin',
   dataGridUnpin: 'Yọ {label} kúrò ní ibi tí a so mọ́',
+  dataGridEditorNoValue: 'Kò sí iye',
   dataGridRowsPerPage: 'Àwọn ìlà fún ojúewé kọ̀ọ̀kan',
   dataGridTreeLimitReached: 'A yọ àwọn ìlà àfikún tó tẹ̀lé ara wọn kúrò nítorí a dé ààlà igi grid dátà.',
   tableRowTotal: 'Àpapọ̀',

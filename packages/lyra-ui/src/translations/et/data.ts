@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Kinnita {label} algusesse',
   dataGridPinEnd: 'Kinnita {label} lõppu',
   dataGridUnpin: 'Vabasta {label}',
+  dataGridEditorNoValue: 'Väärtus puudub',
   dataGridRowsPerPage: 'Ridu lehel',
   dataGridTreeLimitReached: 'Täiendavad pesastatud read jäeti välja, kuna andmetabeli puu piirang sai täis.',
   tableRowTotal: 'Kokku',

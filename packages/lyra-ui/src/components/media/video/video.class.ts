@@ -26,7 +26,9 @@ import {
   type NativeMediaPreferences,
   NativeMediaController,
   canExitFullscreen,
+  canFullscreenInRealm,
   canRequestFullscreen,
+  rejectNotSupported,
   canRequestPictureInPicture,
   safeNativeMediaSource,
 } from '../../../internal/media-controller.js';
@@ -96,10 +98,6 @@ function safePreload(value: unknown): LyraVideoPreload {
   return value === 'auto' || value === 'none' ? value : 'metadata';
 }
 
-function unsupportedPromise(host: Element, message: string): Promise<never> {
-  const DOMExceptionConstructor = host.ownerDocument.defaultView?.DOMException ?? DOMException;
-  return Promise.reject(new DOMExceptionConstructor(message, 'NotSupportedError'));
-}
 
 /**
  * `<lr-video>` — a native, inline video player with three custom-control presets, selectable
@@ -902,7 +900,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Requests fullscreen for the wrapper so custom overlays remain visible. */
   override requestFullscreen(): Promise<void> {
     if (!canRequestFullscreen(this.wrapperEl)) {
-      return unsupportedPromise(this, 'Fullscreen is unavailable for this video.');
+      return rejectNotSupported(this, 'Fullscreen is unavailable for this video.');
     }
     return this.wrapperEl!.requestFullscreen();
   }
@@ -910,7 +908,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Exits document fullscreen and preserves the platform promise/rejection. */
   exitFullscreen(): Promise<void> {
     if (!canExitFullscreen(this.ownerDocument)) {
-      return unsupportedPromise(this, 'Fullscreen exit is unavailable for this video.');
+      return rejectNotSupported(this, 'Fullscreen exit is unavailable for this video.');
     }
     return this.ownerDocument.exitFullscreen();
   }
@@ -1029,9 +1027,7 @@ export class LyraVideo extends LyraElement<LyraVideoEventMap> {
   /** Platform capability read from this element's current owner realm, including before refs are
    * populated on first render. Public methods separately re-check their concrete live targets. */
   private canRenderFullscreen(): boolean {
-    const ownerWindow = this.ownerDocument.defaultView;
-    return typeof ownerWindow?.HTMLElement.prototype.requestFullscreen === 'function' &&
-      this.ownerDocument.fullscreenEnabled !== false;
+    return canFullscreenInRealm(this.ownerDocument);
   }
 
   /** Picture-in-picture capability read from the current owner realm for the full preset. */

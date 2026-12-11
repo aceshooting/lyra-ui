@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Ghim {label} vào đầu',
   dataGridPinEnd: 'Ghim {label} vào cuối',
   dataGridUnpin: 'Bỏ ghim {label}',
+  dataGridEditorNoValue: 'Không có giá trị',
   dataGridRowsPerPage: 'Số hàng mỗi trang',
   dataGridTreeLimitReached: 'Một số hàng lồng nhau đã bị lược bỏ vì đạt giới hạn cây lưới dữ liệu.',
   tableRowTotal: 'Tổng',

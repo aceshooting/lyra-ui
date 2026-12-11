@@ -17657,7 +17657,7 @@
     {
       "tag": "lr-data-grid",
       "family": "data",
-      "maturity": "experimental",
+      "maturity": "stable",
       "qualification": {
         "status": "incomplete",
         "humanReview": "pending",
@@ -17701,6 +17701,18 @@
           "applicability": "applicable",
           "status": "automated",
           "evidence": [
+            {
+              "file": "src/components/data/data-grid/data-grid-editing.test.ts",
+              "test": "extends with Shift+Arrow (mirrored under RTL), marks aria-selected and reports user changes",
+              "target": "element",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/data-grid/data-grid-editing.test.ts",
+              "test": "keeps an invalid draft open with a described error and reports it",
+              "target": "element",
+              "state": "populated"
+            },
             {
               "file": "src/components/data/data-grid/data-grid-interaction.test.ts",
               "test": "exposes a complete keyboard-adjustable separator and normalizes inverted width bounds",
@@ -17866,7 +17878,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-grid/data-grid.class.ts",
-              "line": 2336,
+              "line": 2420,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -17902,6 +17914,8 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/data/data-grid/data-grid-boundaries.test.ts",
+          "src/components/data/data-grid/data-grid-clipboard.property.test.ts",
+          "src/components/data/data-grid/data-grid-clipboard.test.ts",
           "src/components/data/data-grid/data-grid-collection-assignment-order.test.ts",
           "src/components/data/data-grid/data-grid-collection-contracts.test.ts",
           "src/components/data/data-grid/data-grid-column-alignment.test.ts",
@@ -17909,9 +17923,13 @@
           "src/components/data/data-grid/data-grid-coverage-gaps.test.ts",
           "src/components/data/data-grid/data-grid-coverage.test.ts",
           "src/components/data/data-grid/data-grid-data-lifecycle.test.ts",
+          "src/components/data/data-grid/data-grid-editing-lazy.test.ts",
+          "src/components/data/data-grid/data-grid-editing-review.test.ts",
+          "src/components/data/data-grid/data-grid-editing.test.ts",
           "src/components/data/data-grid/data-grid-export.test.ts",
           "src/components/data/data-grid/data-grid-fit-virtual-columns.test.ts",
           "src/components/data/data-grid/data-grid-focus-integrity.test.ts",
+          "src/components/data/data-grid/data-grid-graduation.test.ts",
           "src/components/data/data-grid/data-grid-hardening.test.ts",
           "src/components/data/data-grid/data-grid-input-boundaries.test.ts",
           "src/components/data/data-grid/data-grid-interaction.test.ts",
@@ -47618,6 +47636,18 @@
           "status": "automated",
           "evidence": [
             {
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
+              "test": "is accessible while presenting",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
+              "test": "shows the current slide notes as plain text in a labelled region and follows navigation",
+              "target": "el",
+              "state": "populated"
+            },
+            {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.test.ts",
               "test": "is accessible with a mounted presentation and its slide-nav controls visible",
               "target": "el",
@@ -47631,8 +47661,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pptx-viewer/pptx-viewer.test.ts",
-              "test": "moves keyboard focus to the other pager button when the focused one disables itself",
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
+              "test": "navigates slides with presenter keys only while fullscreen, and Escape exits",
               "kind": "component keyboard exercise signal"
             }
           ]
@@ -47642,8 +47672,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pptx-viewer/pptx-viewer.test.ts",
-              "test": "mirrors slide-navigation chevrons when inherited direction changes",
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
+              "test": "swaps the horizontal arrows under right-to-left direction",
               "kind": "rendered RTL test signal"
             }
           ]
@@ -47659,8 +47689,8 @@
           "status": "source-evidence",
           "evidence": [
             {
-              "file": "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
-              "test": "lets the host shrink and wraps a long deck name",
+              "file": "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
+              "test": "caps the notes region with its token, scrolls it by keyboard and wraps long text at 320px",
               "kind": "320px allocation test signal"
             }
           ]
@@ -47729,7 +47759,7 @@
           "evidence": [
             {
               "file": "src/components/viewers/pptx-viewer/pptx-viewer.class.ts",
-              "line": 244,
+              "line": 281,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47766,9 +47796,11 @@
         "inventory": "scripts/fixtures/component-inventory.json",
         "tests": [
           "src/components/viewers/pptx-viewer/pptx-loader.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-notes.test.ts",
           "src/components/viewers/pptx-viewer/pptx-resource-guard.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-data-view.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-external-media.test.ts",
+          "src/components/viewers/pptx-viewer/pptx-viewer-notes-presenter.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-register.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-remediation.test.ts",
           "src/components/viewers/pptx-viewer/pptx-viewer-transport-ownership.test.ts",
@@ -70314,7 +70346,7 @@
           "evidence": [
             {
               "file": "src/components/media/video/video.class.ts",
-              "line": 39,
+              "line": 41,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

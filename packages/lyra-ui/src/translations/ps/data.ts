@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} پیل ته ټومبل',
   dataGridPinEnd: '{label} پای ته ټومبل',
   dataGridUnpin: '{label} له ټومبلو خلاصول',
+  dataGridEditorNoValue: 'هيڅ ارزښت نشته',
   dataGridRowsPerPage: 'په هره پاڼه کې کتارونه',
   dataGridTreeLimitReached: 'ځینې دنننۍ کتارونه ونه ښودل شول، ځکه د معلوماتو جال د ونې حد ته ورسېد.',
   tableRowTotal: 'ټولټال',

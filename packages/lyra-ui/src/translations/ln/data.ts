@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Pina {label} na ebandeli',
   dataGridPinEnd: 'Pina {label} na suka',
   dataGridUnpin: 'Longola pin ya {label}',
+  dataGridEditorNoValue: 'Motuya ezali te',
   dataGridRowsPerPage: 'Milɔngɔ na lokasa',
   dataGridTreeLimitReached: 'Milɔngɔ mosusu ya kati emonisami te mpo ndelo ya nzete ya grille ya data ekokisami.',
   tableRowTotal: 'Motango mobimba',

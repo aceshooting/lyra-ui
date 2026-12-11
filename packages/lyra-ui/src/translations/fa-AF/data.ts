@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'سنجاق‌کردن {label} به آغاز',
   dataGridPinEnd: 'سنجاق‌کردن {label} به پایان',
   dataGridUnpin: 'برداشتن سنجاق {label}',
+  dataGridEditorNoValue: 'بدون مقدار',
   dataGridRowsPerPage: 'ردیف در هر صفحه',
   dataGridTreeLimitReached: 'ردیف‌های تودرتوی بیشتر نمایش داده نشدند، چون حد درخت جدول اطلاعات پُر شد.',
   tableRowTotal: 'مجموع',

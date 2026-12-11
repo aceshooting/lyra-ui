@@ -511,6 +511,28 @@ export class LyraCellEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEve
 }
 
 /**
+ * Class of every `lr-cell-edit-invalid` event; `event instanceof LyraCellEditInvalidEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraCellEditInvalidEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-cell-edit-invalid']>> {
+  static override readonly eventName = 'lr-cell-edit-invalid';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-cell-edit-invalid']>, options?: LyraEventOptions) {
+    super('lr-cell-edit-invalid', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-cell-edit-request` event; `event instanceof LyraCellEditRequestEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraCellEditRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-cell-edit-request']>> {
+  static override readonly eventName = 'lr-cell-edit-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-cell-edit-request']>, options?: LyraEventOptions) {
+    super('lr-cell-edit-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-cell-move` event; `event instanceof LyraCellMoveEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -518,6 +540,17 @@ export class LyraCellMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEve
   static override readonly eventName = 'lr-cell-move';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-cell-move']>, options?: LyraEventOptions) {
     super('lr-cell-move', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-cell-range-change` event; `event instanceof LyraCellRangeChangeEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraCellRangeChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-cell-range-change']>> {
+  static override readonly eventName = 'lr-cell-range-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-cell-range-change']>, options?: LyraEventOptions) {
+    super('lr-cell-range-change', detail, options);
   }
 }
 

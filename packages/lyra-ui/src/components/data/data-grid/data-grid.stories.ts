@@ -586,3 +586,38 @@ export const RaisedRowLimit: Story = {
     }))}
   ></lr-data-grid>`,
 };
+
+const editableColumns: DataGridColumn<DemoRow>[] = [
+  {
+    field: "name",
+    label: "Name",
+    validate: (value) => (String(value).trim() ? true : "Enter a name."),
+  },
+  {
+    field: "team",
+    label: "Team",
+    editor: "select",
+    editorOptions: [
+      { value: "Compiler", label: "Compiler" },
+      { value: "Runtime", label: "Runtime" },
+      { value: "Tools", label: "Tools" },
+    ],
+  },
+  { field: "score", label: "Score", align: "end", editor: "number" },
+  { field: "joined", label: "Joined", editor: "date" },
+];
+
+/** Inline editing, cell ranges, spreadsheet copy/paste and undo/redo. Edits replace `data`
+ *  through `lr-cell-edit-request` / `lr-cell-edit`; veto the request to persist elsewhere. */
+export const Editable: Story = {
+  render: () => html`
+    <lr-data-grid
+      label="Editable roster"
+      row-key="id"
+      editable
+      cell-selection
+      .columns=${editableColumns}
+      .data=${rows}
+    ></lr-data-grid>
+  `,
+};

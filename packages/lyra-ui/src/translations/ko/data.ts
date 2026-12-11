@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '시작 위치에 {label} 고정',
   dataGridPinEnd: '끝에 {label} 고정',
   dataGridUnpin: '{label} 고정 해제',
+  dataGridEditorNoValue: '값 없음',
   dataGridRowsPerPage: '페이지당 행 수',
   dataGridTreeLimitReached: '데이터 격자 트리 제한에 도달했기 때문에 추가 중첩 행이 생략되었습니다.',
   tableRowTotal: '합계',

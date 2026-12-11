@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Sematkan {label} pada permulaan',
   dataGridPinEnd: 'Sematkan {label} pada penghujung',
   dataGridUnpin: 'Nyahsemat {label}',
+  dataGridEditorNoValue: 'Tiada nilai',
   dataGridRowsPerPage: 'Baris setiap halaman',
   dataGridTreeLimitReached: 'Baris bersarang tambahan tidak dipaparkan kerana had pepohon grid data telah dicapai.',
   tableRowTotal: 'Jumlah',

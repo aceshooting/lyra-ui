@@ -17,6 +17,7 @@
     "published-stable": [
       "lr-calendar",
       "lr-context-meter",
+      "lr-data-grid",
       "lr-document-library",
       "lr-env-list",
       "lr-file-tree",
@@ -39,9 +40,7 @@
       "lr-word-cloud"
     ],
     "published-experimental": [],
-    "mapped-experimental": [
-      "lr-data-grid"
-    ],
+    "mapped-experimental": [],
     "introduced-mapped-experimental": [],
     "compatibility-stable": [],
     "introduced-stable": [

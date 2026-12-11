@@ -39,6 +39,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Prisegti {label} pradžioje',
   dataGridPinEnd: 'Prisegti {label} pabaigoje',
   dataGridUnpin: 'Atsegti {label}',
+  dataGridEditorNoValue: 'Nėra reikšmės',
   dataGridRowsPerPage: 'Eilučių puslapyje',
   dataGridTreeLimitReached: 'Papildomos įdėtosios eilutės praleistos, nes pasiekta duomenų tinklelio medžio riba.',
   tableRowTotal: 'Iš viso',

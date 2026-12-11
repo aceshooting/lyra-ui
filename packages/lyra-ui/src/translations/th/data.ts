@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'ตรึง {label} ไว้ต้นรายการ',
   dataGridPinEnd: 'ตรึง {label} ไว้ท้ายรายการ',
   dataGridUnpin: 'เลิกตรึง {label}',
+  dataGridEditorNoValue: 'ไม่มีค่า',
   dataGridRowsPerPage: 'จำนวนแถวต่อหน้า',
   dataGridTreeLimitReached: 'ละเว้นแถวซ้อนเพิ่มเติม เนื่องจากถึงขีดจำกัดโครงสร้างตารางข้อมูลแล้ว',
   tableRowTotal: 'ทั้งหมด',

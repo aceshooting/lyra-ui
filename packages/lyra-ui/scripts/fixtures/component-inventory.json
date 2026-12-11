@@ -47663,12 +47663,12 @@
       "rootExclusion": null,
       "optionalPeers": [],
       "maturity": {
-        "status": "experimental",
+        "status": "stable",
         "since": "4.0.0",
         "deprecated": null,
-        "profile": "mapped-experimental",
-        "rationale": "This implementation reinstates an earlier Lyra tag with the experimental Web Awesome 3.11 public surface and remains experimental while production usage is gathered.",
-        "graduationCriteria": "Eligible for stable status once the mapped public surface, populated accessibility states, cross-browser behavior, and virtualization edge cases demonstrate sustained reliability.",
+        "profile": "published-stable",
+        "rationale": "This exact lr-* tag appears in a published Lyra release manifest and remains a supported public contract under semver.",
+        "graduationCriteria": "Already stable; it retains that status while its documented behavior, accessibility, compatibility, and cross-browser support remain part of the public contract.",
         "deprecations": []
       },
       "qualification": {
@@ -47736,6 +47736,16 @@
             "default": ""
           },
           {
+            "name": "cell-selection",
+            "property": "cellSelection",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "child-rows",
             "property": "childRows",
             "type": "| string | ((row: Row) => readonly Row[] | undefined) | null",
@@ -47744,6 +47754,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": null
+          },
+          {
+            "name": "editable",
+            "property": "editable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "error",
@@ -48035,6 +48055,16 @@
             "default": -1
           },
           {
+            "name": "undo-limit",
+            "property": "undoLimit",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
             "name": "unknown-total",
             "property": "unknownTotal",
             "type": "boolean",
@@ -48117,6 +48147,44 @@
             "default": ""
           },
           {
+            "name": "canRedo",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "canUndo",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "cellRange",
+            "attribute": null,
+            "type": "DataGridCellRange | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "cellSelection",
+            "attribute": "cell-selection",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "childRows",
             "attribute": "child-rows",
             "type": "| string | ((row: Row) => readonly Row[] | undefined) | null",
@@ -48169,6 +48237,25 @@
             "name": "dataTruncated",
             "attribute": null,
             "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "editable",
+            "attribute": "editable",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "editingCell",
+            "attribute": null,
+            "type": "DataGridCellAddress | null",
             "readonly": true,
             "reflects": false,
             "deprecated": null,
@@ -48605,6 +48692,16 @@
             "default": -1
           },
           {
+            "name": "undoLimit",
+            "attribute": "undo-limit",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          },
+          {
             "name": "unknownTotal",
             "attribute": "unknown-total",
             "type": "boolean",
@@ -48708,6 +48805,30 @@
             "name": "lr-cell-contextmenu",
             "type": "CustomEvent<DataGridCellContextMenuDetail<Row>>",
             "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-cell-edit",
+            "type": "CustomEvent<Readonly<DataGridCellEditDetail<Row>>>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-cell-edit-invalid",
+            "type": "CustomEvent<Readonly<DataGridCellEditInvalidDetail>>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-cell-edit-request",
+            "type": "CustomEvent<Readonly<DataGridCellEditRequestDetail<Row>>>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-cell-range-change",
+            "type": "CustomEvent<Readonly<{ range: DataGridCellRange | null }>>",
+            "cancelable": "never",
             "constructor": "CustomEvent"
           },
           {
@@ -48862,6 +48983,26 @@
           },
           {
             "name": "cell",
+            "deprecated": null
+          },
+          {
+            "name": "cell-editing",
+            "deprecated": null
+          },
+          {
+            "name": "cell-editor",
+            "deprecated": null
+          },
+          {
+            "name": "cell-editor-error",
+            "deprecated": null
+          },
+          {
+            "name": "cell-invalid",
+            "deprecated": null
+          },
+          {
+            "name": "cell-selected",
             "deprecated": null
           },
           {
@@ -49179,6 +49320,12 @@
             "default": "inherit"
           },
           {
+            "name": "--lr-data-grid-cell-invalid-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
             "name": "--lr-data-grid-cell-link-color",
             "deprecated": null,
             "hasDefault": true,
@@ -49189,6 +49336,11 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-data-grid-cell-link-color,var(--lr-color-brand))"
+          },
+          {
+            "name": "--lr-data-grid-cell-range-bg",
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "--lr-data-grid-control-active-bg",
@@ -49301,6 +49453,15 @@
             ]
           },
           {
+            "name": "clearEditHistory",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
             "name": "collapseAllRows",
             "overloads": [
               {
@@ -49322,6 +49483,15 @@
                   }
                 ],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "copySelectedCells",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "number"
               }
             ]
           },
@@ -49505,6 +49675,22 @@
             ]
           },
           {
+            "name": "pasteText",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "text",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "number"
+              }
+            ]
+          },
+          {
             "name": "pinColumn",
             "overloads": [
               {
@@ -49523,6 +49709,15 @@
                   }
                 ],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "redo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
               }
             ]
           },
@@ -49602,6 +49797,45 @@
             ]
           },
           {
+            "name": "startEditing",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "rowKey",
+                    "type": "DataGridKey",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "columnId",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "stopEditing",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "{ readonly cancel?: boolean | undefined }",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
             "name": "toggleColumn",
             "overloads": [
               {
@@ -49620,6 +49854,15 @@
                   }
                 ],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "undo",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
               }
             ]
           }
@@ -133015,6 +133258,16 @@
             "default": 1
           },
           {
+            "name": "show-notes",
+            "property": "showNotes",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "src",
             "property": "src",
             "type": "string",
@@ -133165,6 +133418,16 @@
             "hasDefault": false
           },
           {
+            "name": "showNotes",
+            "attribute": "show-notes",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "src",
             "attribute": "src",
             "type": "string",
@@ -133190,6 +133453,14 @@
           {
             "name": "lr-anchor-result",
             "type": "CustomEvent<AnchorResultDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
+            "name": "lr-fullscreen-change",
+            "type": "CustomEvent<{ fullscreen: boolean }>",
             "cancelable": "never",
             "constructor": "CustomEvent",
             "bubbles": true,
@@ -133286,6 +133557,26 @@
             "deprecated": null
           },
           {
+            "name": "notes",
+            "deprecated": null
+          },
+          {
+            "name": "notes-empty",
+            "deprecated": null
+          },
+          {
+            "name": "notes-label",
+            "deprecated": null
+          },
+          {
+            "name": "notes-text",
+            "deprecated": null
+          },
+          {
+            "name": "notes-unavailable",
+            "deprecated": null
+          },
+          {
             "name": "notice",
             "deprecated": null
           },
@@ -133314,6 +133605,12 @@
             "default": "none"
           },
           {
+            "name": "--lr-pptx-viewer-notes-max-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-10rem)"
+          },
+          {
             "name": "--lr-viewer-pager-button-hover-bg",
             "deprecated": null,
             "hasDefault": true,
@@ -133323,11 +133620,46 @@
         "cssStates": [],
         "methods": [
           {
+            "name": "canRequestFullscreen",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
             "name": "clearSearch",
             "overloads": [
               {
                 "parameters": [],
                 "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "exitFullscreen",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "Promise<void>"
+              }
+            ]
+          },
+          {
+            "name": "getSlideNotes",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "index",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "this.currentSlideIndex"
+                  }
+                ],
+                "returnType": "Promise<string | null>"
               }
             ]
           },
@@ -133372,6 +133704,22 @@
                   }
                 ],
                 "returnType": "Promise<PageThumbnailRenderHandle | false>"
+              }
+            ]
+          },
+          {
+            "name": "requestFullscreen",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FullscreenOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "Promise<void>"
               }
             ]
           },

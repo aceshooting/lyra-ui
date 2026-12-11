@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} শুরুতে পিন করুন',
   dataGridPinEnd: '{label} শেষে পিন করুন',
   dataGridUnpin: '{label}-এর পিন সরান',
+  dataGridEditorNoValue: 'কোনো মান নেই',
   dataGridRowsPerPage: 'প্রতি পাতায় সারি',
   dataGridTreeLimitReached: 'ডেটা-গ্রিডের ট্রি সীমায় পৌঁছানোয় অতিরিক্ত নেস্ট করা সারি বাদ দেওয়া হয়েছে।',
   tableRowTotal: 'মোট',

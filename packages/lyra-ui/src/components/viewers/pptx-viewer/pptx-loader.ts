@@ -6,7 +6,9 @@ const PPTX_RENDERER_WARNING = '<lr-pptx-viewer> could not load its optional @aid
 export interface PptxViewerApi extends EventTarget {
   slideCount: number;
   currentSlideIndex: number;
-  goToSlide(index: number): Promise<void> | void;
+  goToSlide(index: number, scrollOptions?: ScrollIntoViewOptions): Promise<void> | void;
+  /** Optional: the parsed model; only each slide's `slidePath` is read, to align speaker notes. */
+  readonly presentationData?: { readonly slides?: unknown } | null;
   searchText(query: string, options?: { matchCase?: boolean }): PptxTextSearchResult[];
   highlightSearchResult(
     result: PptxTextSearchResult,
@@ -48,7 +50,11 @@ export type PptxViewerAdapterEvent =
 export interface PptxViewerAdapter {
   readonly slideCount: number;
   readonly currentSlideIndex: number;
-  goToSlide(index: number): Promise<void>;
+  /** Navigates to a zero-based slide; `scrollOptions` controls how a list layout scrolls to it. */
+  goToSlide(index: number, scrollOptions?: ScrollIntoViewOptions): Promise<void>;
+  /** Archive part path of each slide in index order, or `null` when the renderer does not expose
+   *  them. Optional for custom adapters. */
+  slidePaths?(): readonly string[] | null;
   searchText(query: string, options?: { matchCase?: boolean }): PptxTextSearchResult[];
   highlightSearchResult(
     result: PptxTextSearchResult,
@@ -206,7 +212,25 @@ export function adaptPptxViewer(value: unknown): PptxViewerAdapter | null {
   return Object.freeze({
     get slideCount() { return viewer.slideCount; },
     get currentSlideIndex() { return viewer.currentSlideIndex; },
-    goToSlide: async (index: number) => { await viewer.goToSlide(index); },
+    goToSlide: async (index: number, scrollOptions?: ScrollIntoViewOptions) => {
+      await (scrollOptions ? viewer.goToSlide(index, scrollOptions) : viewer.goToSlide(index));
+    },
+    slidePaths(): readonly string[] | null {
+      if (destroyed) return null;
+      try {
+        const slides: unknown = viewer.presentationData?.slides;
+        if (!Array.isArray(slides) || slides.length !== viewer.slideCount) return null;
+        const paths: string[] = [];
+        for (const slide of slides as unknown[]) {
+          const path = (slide as { slidePath?: unknown } | null)?.slidePath;
+          if (typeof path !== 'string' || path.length > 1_024) return null;
+          paths.push(path);
+        }
+        return paths;
+      } catch {
+        return null;
+      }
+    },
     searchText: (query: string, options?: { matchCase?: boolean }) => viewer.searchText(query, options),
     highlightSearchResult: async (
       result: PptxTextSearchResult,

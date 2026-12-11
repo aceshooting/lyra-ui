@@ -7,7 +7,7 @@ import {
 } from '../../../internal/data-descriptors.js';
 import { resolveIntlLocale } from '../../../internal/intl-cache.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
-import type { DataGridColumn, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
+import type { DataGridCellAddress, DataGridCellRange, DataGridColumn, DataGridFilter, DataGridKey, DataGridJsonValue, DataGridPinSide, DataGridScrollOptions, DataGridSelectable, DataGridSortingState } from './data-grid-types.js';
 
 export * from './data-grid-types.js';
 
@@ -96,6 +96,12 @@ const DATA_GRID_COLUMN_PROPERTIES = [
   'footer',
   'aggregation',
   'aggregatedFormatter',
+  'editable',
+  'editor',
+  'editorOptions',
+  'parseValue',
+  'valueSetter',
+  'validate',
 ] as const satisfies readonly (keyof DataGridColumn<unknown>)[];
 
 const DATA_GRID_COLUMN_CALLBACK_PROPERTIES = new Set<string>([
@@ -105,7 +111,13 @@ const DATA_GRID_COLUMN_CALLBACK_PROPERTIES = new Set<string>([
   'comparator',
   'filterFn',
   'aggregatedFormatter',
+  'parseValue',
+  'valueSetter',
+  'validate',
 ]);
+
+const DATA_GRID_EDITOR_TYPES = new Set<string>(['text', 'number', 'date', 'select', 'checkbox']);
+
 
 const DATA_GRID_SORT_ALGORITHMS = new Set<string>([
   'alphanumeric',
@@ -168,6 +180,12 @@ function isSafeColumnPropertyValue(
     case 'movable':
     case 'pinnable':
       return typeof value === 'boolean';
+    case 'editable':
+      return typeof value === 'boolean' || typeof value === 'function';
+    case 'editor':
+      return typeof value === 'string' && DATA_GRID_EDITOR_TYPES.has(value);
+    case 'editorOptions':
+      return Array.isArray(value);
     case 'align':
       return (
         value === 'left' ||
@@ -282,7 +300,8 @@ export function snapshotColumns<Row>(
           continue;
         if (property === 'field' && !hasSafeField) continue;
         if (!isSafeColumnPropertyValue(property, descriptor.value)) continue;
-        snapshot[property] = descriptor.value;
+        // A frozen copy, so a column record handed to listeners owns its option list.
+        snapshot[property] = property === 'editorOptions' ? Object.freeze([...(descriptor.value as readonly unknown[])]) : descriptor.value;
       }
       if (authoredId === undefined && authoredField === undefined)
         snapshot['id'] = identity;
@@ -595,4 +614,30 @@ export function normalizedGroupBy(
     .map((entry) => entry.trim())
     .filter(Boolean)
     .slice(0, DATA_GRID_TREE_DEPTH_LIMIT);
+}
+
+function snapshotAddress(value: unknown): DataGridCellAddress | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  try {
+    const { rowKey, columnId } = value as { rowKey?: unknown; columnId?: unknown };
+    const key = typeof rowKey === 'number' ? Number.isFinite(rowKey) : typeof rowKey === 'string';
+    return key && typeof columnId === 'string' && columnId !== ''
+      ? Object.freeze({ rowKey: rowKey as DataGridKey, columnId })
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A frozen copy of a caller cell range, or `null` when either end is malformed. */
+export function snapshotCellRange(value: unknown): DataGridCellRange | null {
+  if (typeof value !== 'object' || value === null) return null;
+  try {
+    const { anchor, focus } = value as { anchor?: unknown; focus?: unknown };
+    const start = snapshotAddress(anchor);
+    const end = snapshotAddress(focus);
+    return start && end ? Object.freeze({ anchor: start, focus: end }) : null;
+  } catch {
+    return null;
+  }
 }

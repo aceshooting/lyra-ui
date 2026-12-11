@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label}ን መጀመሪያ ላይ ሰክት',
   dataGridPinEnd: '{label}ን መጨረሻ ላይ ሰክት',
   dataGridUnpin: '{label}ን ንቀል',
+  dataGridEditorNoValue: 'ምንም እሴት የለም',
   dataGridRowsPerPage: 'በእያንዳንዱ ገጽ ያሉ ረድፎች',
   dataGridTreeLimitReached: 'የውሂብ ፍርግርጉ የዛፍ ገደብ ስለደረሰ ተጨማሪ የተደራረቡ ረድፎች ተትተዋል።',
   tableRowTotal: 'ጠቅላላ',

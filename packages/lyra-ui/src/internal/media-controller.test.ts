@@ -3,8 +3,10 @@ import {
   NATIVE_MEDIA_RELAY_EVENTS,
   NativeMediaController,
   canExitFullscreen,
+  canFullscreenInRealm,
   canRequestFullscreen,
   canRequestPictureInPicture,
+  rejectNotSupported,
   cloneSafeMediaNodes,
   safeNativeMediaSource,
 } from './media-controller.js';
@@ -627,6 +629,40 @@ describe('native media capability predicates', () => {
       if (pipDescriptor) Object.defineProperty(document, 'pictureInPictureEnabled', pipDescriptor);
       else Reflect.deleteProperty(document, 'pictureInPictureEnabled');
     }
+  });
+
+  it('reads realm fullscreen support from the element prototype chain, not an element override', () => {
+    let owner: object | null = HTMLElement.prototype;
+    while (owner && !Object.hasOwn(owner, 'requestFullscreen')) owner = Object.getPrototypeOf(owner) as object | null;
+    expect(owner !== null).to.equal(true);
+    const descriptor = Object.getOwnPropertyDescriptor(owner!, 'requestFullscreen');
+    const enabledDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenEnabled');
+    const element = document.createElement('div') as HTMLElement & { requestFullscreen: () => Promise<void> };
+    element.requestFullscreen = () => Promise.resolve();
+    try {
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+      expect(canFullscreenInRealm(document)).to.equal(true);
+      // An engine without unprefixed element fullscreen: the element's own override is no proof.
+      Reflect.deleteProperty(owner!, 'requestFullscreen');
+      expect(typeof element.requestFullscreen).to.equal('function');
+      expect(canFullscreenInRealm(document)).to.equal(false);
+      if (descriptor) Object.defineProperty(owner!, 'requestFullscreen', descriptor);
+      Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false });
+      expect(canFullscreenInRealm(document)).to.equal(false);
+      expect(canFullscreenInRealm(null)).to.equal(false);
+    } finally {
+      if (descriptor) Object.defineProperty(owner!, 'requestFullscreen', descriptor);
+      if (enabledDescriptor) Object.defineProperty(document, 'fullscreenEnabled', enabledDescriptor);
+      else Reflect.deleteProperty(document, 'fullscreenEnabled');
+    }
+  });
+
+  it('rejects unsupported capabilities with a NotSupportedError from the host realm', async () => {
+    let caught: unknown;
+    await rejectNotSupported(document.body, 'No fullscreen.').catch((error: unknown) => { caught = error; });
+    expect(caught instanceof DOMException).to.equal(true);
+    expect((caught as DOMException).name).to.equal('NotSupportedError');
+    expect((caught as DOMException).message).to.equal('No fullscreen.');
   });
 
   it('returns false for capability checks given no element', () => {

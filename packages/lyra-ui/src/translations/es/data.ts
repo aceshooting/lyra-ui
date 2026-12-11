@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Fijar {label} al inicio',
   dataGridPinEnd: 'Fijar {label} al final',
   dataGridUnpin: 'Desfijar {label}',
+  dataGridEditorNoValue: 'Sin valor',
   dataGridRowsPerPage: 'Filas por página',
   dataGridTreeLimitReached: 'Se omitieron filas anidadas adicionales porque se alcanzó el límite del árbol de la cuadrícula de datos.',
   tableRowTotal: 'Total',

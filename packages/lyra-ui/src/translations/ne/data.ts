@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} लाई सुरुमा पिन गर्नुहोस्',
   dataGridPinEnd: '{label} लाई अन्त्यमा पिन गर्नुहोस्',
   dataGridUnpin: '{label} को पिन हटाउनुहोस्',
+  dataGridEditorNoValue: 'कुनै मान छैन',
   dataGridRowsPerPage: 'प्रति पृष्ठ पङ्क्तिहरू',
   dataGridTreeLimitReached: 'डाटा ग्रिडको ट्री सीमा पुगेकाले थप नेस्ट गरिएका पङ्क्तिहरू हटाइएका छन्।',
   tableRowTotal: 'कुल',

@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Fixa {label} a l’inici',
   dataGridPinEnd: 'Fixa {label} al final',
   dataGridUnpin: 'Deixa de fixar {label}',
+  dataGridEditorNoValue: 'Sense valor',
   dataGridRowsPerPage: 'Files per pàgina',
   dataGridTreeLimitReached: 'S’han omès files imbricades addicionals perquè s’ha arribat al límit de l’arbre de la graella de dades.',
   tableRowTotal: 'Total',

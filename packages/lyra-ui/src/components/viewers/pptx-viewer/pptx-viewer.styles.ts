@@ -62,5 +62,49 @@ export const styles = css`
     padding: var(--lr-space-l);
     color: var(--lr-color-danger);
   }
+  [part="notes"] {
+    box-sizing: border-box;
+    max-block-size: var(--lr-pptx-viewer-notes-max-height, var(--lr-size-10rem));
+    overflow: auto;
+    padding: var(--lr-space-s) var(--lr-space-m);
+    border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
+  }
+  /* no-hover-state: like the container, an overflowing notes region is a keyboard scroll region. */
+  [part="notes"]:focus-visible {
+    ${focusRingShorthandInset}
+  }
+  [part="notes-label"] {
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
+    font-weight: var(--lr-font-weight-semibold);
+  }
+  [part="notes-text"],
+  [part="notes-empty"],
+  [part="notes-unavailable"] {
+    margin: var(--lr-space-2xs) 0 0;
+    overflow-wrap: anywhere;
+  }
+  /* Notes keep their authored line breaks; each paragraph takes its own direction. */
+  [part="notes-text"] {
+    white-space: pre-wrap;
+    unicode-bidi: plaintext;
+  }
+  [part="notes-empty"],
+  [part="notes-unavailable"] {
+    color: var(--lr-color-text-quiet);
+  }
+  :host(:fullscreen) {
+    background: var(--lr-color-surface);
+    color: var(--lr-color-text);
+  }
+  /* While presenting, the base holds focus for presenter keys: no UA outline, an inset keyboard ring. */
+  [part="base"]:focus {
+    outline: none;
+  }
+  /* no-hover-state: the presenting base is a key target, not a pointer target. */
+  [part="base"]:focus-visible {
+    ${focusRingShorthandInset}
+  }
   ${viewerFillStyles('[part="container"]')}
+  ${viewerFillStyles('[part="container"]', ':fullscreen')}
 `;

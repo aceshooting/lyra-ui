@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label}ni boshiga qadash',
   dataGridPinEnd: '{label}ni oxiriga qadash',
   dataGridUnpin: '{label}ni qadashni bekor qilish',
+  dataGridEditorNoValue: 'Qiymat yoʻq',
   dataGridRowsPerPage: 'Har sahifadagi qatorlar',
   dataGridTreeLimitReached: 'Maʼlumotlar jadvali daraxti chegarasiga yetilgani uchun qoʻshimcha ichma-ich qatorlar chiqarilmadi.',
   tableRowTotal: 'Jami',

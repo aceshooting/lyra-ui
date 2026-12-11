@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Fixează {label} la început',
   dataGridPinEnd: 'Fixează {label} la final',
   dataGridUnpin: 'Anulează fixarea pentru {label}',
+  dataGridEditorNoValue: 'Fără valoare',
   dataGridRowsPerPage: 'Rânduri pe pagină',
   dataGridTreeLimitReached: 'Rândurile imbricate suplimentare au fost omise pentru că s-a atins limita arborescenței grilei de date.',
   tableRowTotal: 'Total',

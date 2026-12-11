@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Kiinnitä alkuun: {label}',
   dataGridPinEnd: 'Kiinnitä loppuun: {label}',
   dataGridUnpin: 'Irrota: {label}',
+  dataGridEditorNoValue: 'Ei arvoa',
   dataGridRowsPerPage: 'Rivejä sivulla',
   dataGridTreeLimitReached: 'Osa sisäkkäisistä riveistä jätettiin pois, koska taulukon puurakenteen raja saavutettiin.',
   tableRowTotal: 'Yhteensä',

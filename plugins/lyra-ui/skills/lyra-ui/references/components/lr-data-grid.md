@@ -5,11 +5,11 @@
 - **Import** `import '@aceshooting/lyra-ui/components/lr-data-grid.js';` (stable tag alias; registers the tag)
 - **Class** `LyraDataGrid`, also available unregistered from `@aceshooting/lyra-ui/components/data/data-grid/data-grid.class.js`
 - **Family** `components/data/` — see `llms/index.md` for its siblings
-- **Status** `experimental` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
+- **Status** `stable` since `4.0.0` — see the maturity and deprecation policy in `llms/shared/imports-and-registration.md`
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 62 parts, 29 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 67 parts, 31 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
 ---
@@ -65,6 +65,12 @@ changing borrowed row content or callback-dependent external state in place.
   callback for nested rows. Tree sorting stays within each parent and paging keeps a subtree with
   its top-level parent. Projection is iterative, cycle-safe, and bounded to `maxRows` total rows and
   64 descendant levels; exceeding a budget renders the localized `tree-limit` notice.
+- `cellRange: DataGridCellRange | null = null` (JS-only) — controlled-capable cell range
+  `{ anchor, focus }`, each a `{ rowKey, columnId }` address resolved in display order; `null` means
+  the active cell alone. Rendered only with `cellSelection`. Malformed ranges read back `null`.
+- `cellSelection: boolean = false` (`cell-selection`, reflected) — enables cell-range selection and
+  cell copy (see **Editing, cell ranges and clipboard**).
+- `canUndo: boolean` and `canRedo: boolean` (read-only, JS-only) — whether `undo()`/`redo()` has a step.
 - `columnOrder: readonly string[] = []` (JS-only) — empty preserves declaration order.
 - `columns: readonly DataGridColumn<Row>[] = []` (JS-only).
 - `data: readonly Row[] = []` (JS-only) — client rows, or the currently loaded server page.
@@ -86,6 +92,9 @@ changing borrowed row content or callback-dependent external state in place.
 - `errorHeading?: string` (`error-heading`) — failed-load heading override. Omitted localizes
   `<lr-table>`'s own `tableLoadFailed` default.
 - `errorDescription: string = ''` (`error-description`) — failed-load supporting copy.
+- `editable: boolean = false` (`editable`, reflected) — enables inline editing, paste, cut, clear and
+  undo/redo of eligible cells.
+- `editingCell: DataGridCellAddress | null` (read-only, JS-only) — the cell whose editor is open.
 - `expandedRowKeys: readonly Array<string | number> = []` (JS-only).
   The mirrored `expandedKeys` spelling remains a compatibility alias for this same state.
 - `filterDebounce: number = 250` (`filter-debounce`) — finite server search/filter delay.
@@ -132,10 +141,14 @@ changing borrowed row content or callback-dependent external state in place.
   removed or unrecognized `selection-mode` value reads as `'none'`.
 - `server: boolean = false` (`server`, reflected).
 - `size: 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (`size`, reflected).
-- `sort: readonly Array<{ readonly id: string; readonly desc: boolean }> = []` (JS-only).
+- `sort: readonly Array<{ readonly id: string; readonly desc: boolean }> = []` (JS-only). The first
+  entry is the primary sort and the only header whose `aria-sort` is not `none`; later entries show
+  their priority in `sort-number`. A Shift+click (or Shift+Enter) on a column already in the sort
+  reverses or removes it in place, keeping its priority; a new column joins at the end.
 - `sortDescFirst: boolean = false` (`sort-desc-first`).
 - `striped: boolean = false` (`striped`, reflected).
 - `total: number = -1` (`total`) — server total; `-1` derives from loaded/matching rows.
+- `undoLimit: number = 100` (`undo-limit`) — undo history depth, 0–1,000; `0` disables history.
 - `withColumnMenu: boolean = false` (`with-column-menu`, reflected).
 - `withColumnsMenu: boolean = false` (`with-columns-menu`, reflected).
 - `withoutSortRemoval: boolean = false` (`without-sort-removal`, reflected).
@@ -145,7 +158,8 @@ changing borrowed row content or callback-dependent external state in place.
 `minWidth` / `maxWidth`, `flex`, `formatter(value, row)`, `cellTitle(row)`, computed `value(row)`,
 `sortable`, `sortFn`, `comparator`, `sortDescFirst`, `sortUndefined`, `searchable`, `filterable`,
 `filterType`, `filterFn`, `hidden`, `hideable`, `resizable`, `movable`, `pinnable`, `pinned`,
-`footer`, `aggregation`, and `aggregatedFormatter`. A column with neither `field` nor `value` is an
+`footer`, `aggregation`, `aggregatedFormatter`, and the editing fields `editable`, `editor`,
+`editorOptions`, `parseValue`, `valueSetter`, and `validate`. A column with neither `field` nor `value` is an
 action column: its formatter receives `undefined`, and it is not sorted or searched by default.
 An omitted or explicitly blank (or whitespace-only) `label` both render the same humanized
 `field`/`id` fallback for the header cell — only a non-blank `label` overrides it.
@@ -160,6 +174,98 @@ are `text`, `equals`, `number-range`, `date-range`, `set`, `includes-any`, and `
 `YYYY-MM-DD` bounds/values use local midnight through day end, not UTC. Group aggregations are
 `sum`, `min`, `max`, `mean`,
 `median`, `count`, `unique`, `uniqueCount`, `extent`, or a callback.
+
+**Editing, cell ranges and clipboard:** all opt-in; a grid without `editable` or `cell-selection`
+keeps its read-only DOM and keys and never loads the editing code. Setting either property renders
+the grid read-only at once and loads that module (and its stylesheet) on demand; `updateComplete`
+resolves after it has loaded and the grid re-rendered, so after `await grid.updateComplete` every
+editing method and key works. Before then — or while neither property is set — the methods are
+inert: `startEditing()`, `undo()` and `redo()` return `false`, `pasteText()` and
+`copySelectedCells()` return `0`, `stopEditing()` returns `true`, and `canUndo`/`canRedo`/
+`editingCell` read `false`/`null`. A failed load emits `lr-error` (`detail: null`, no platform text)
+once and leaves the grid read-only; clearing both properties and setting one again retries. A cell is editable when the grid sets `editable`, the row is a
+root data row (nested tree rows, group, detail and footer rows stay read-only), the column has a
+`field` or `valueSetter`, and `column.editable` is not `false` (or its `(row) => boolean` callback
+returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
+
+- `editor: 'text' | 'number' | 'date' | 'select' | 'checkbox' = 'text'` picks the native control.
+  `number` parses locale text with the grid's `effectiveLocale` (`1.234,5` under `de`; blank is
+  `null`); `date` uses `YYYY-MM-DD` (a `Date` value stays a local-midnight `Date`; blank is `null`);
+  `select` lists `editorOptions: readonly { value: string | number | boolean | null; label: string }[]`
+  after an empty "no choice" option named by the localized `dataGridEditorNoValue` text ("No value";
+  blank is `null`, never an unknown value); `checkbox` toggles on
+  Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
+- `parseValue(text, row)` replaces that conversion; `valueSetter(row, value) => Row` returns the
+  replacement row (default: an immutable `field` dot-path write that copies each object on the path,
+  keeps prototypes, and refuses `__proto__`/`constructor`/`prototype` segments).
+- `validate(value, row)` returns `false` (rejects with the localized `valueInvalid` text), a string
+  (rejects with that caller message), or anything else (valid). An invalid editor draft stays open
+  with `aria-invalid="true"`, the message in `cell-editor-error` linked by `aria-describedby`, the
+  `cell-invalid` part, and a polite announcement; `lr-cell-edit-invalid`
+  (`{ source, rejected }`, each `{ rowKey, columnId, value, message }`) reports every rejection.
+- Every change (`source`: `'editor' | 'paste' | 'cut' | 'clear' | 'undo' | 'redo'`) is proposed
+  by cancelable `lr-cell-edit-request` (`{ source, changes }`, each
+  `{ rowKey, columnId, row, previousValue, value }`) before it replaces the rows in `data`, then
+  `lr-cell-edit` (`{ source, changes, data }`, each change also carrying `nextRow`). Veto to persist
+  or own the data yourself (controlled hosts keep their own history); a listener that replaces
+  `data`, disconnects the grid or turns `editable` off retires the proposal. Setters run only after
+  the request is accepted, each on a shallow, prototype-preserving copy of the row (a setter that
+  mutates its argument's own properties and returns nothing is fine; nested objects are shared, so
+  return new nested objects rather than mutating them), so a veto never touches caller rows. The commit splices the
+  replacement rows into a copy of the whole `data` source — rows past `maxRows` stay — and
+  `lr-cell-edit`'s `data` is that whole array. Without `rowKey` a replacement row keeps its original
+  identity, so selection, expansion and focus survive. Server mode edits the loaded page only;
+  persist from `lr-cell-edit`.
+- Undo/redo re-applies a step only to cells that still hold the value the step left; a cell that a
+  `data` refresh or another change has since altered is skipped, and a step with no matching cell is
+  dropped (`undo()` then returns `false`).
+- `startEditing(rowKey, columnId): boolean`, `stopEditing({ cancel? }): boolean` (returns `false`
+  and keeps the editor open when the draft is invalid), `undo(): boolean`, `redo(): boolean`,
+  `clearEditHistory()`, `pasteText(text): number` (TSV at the range or active cell; returns committed
+  cells) and `copySelectedCells(): number` (async clipboard write settling as `lr-copy` /
+  `lr-copy-error`; returns the copied cell count).
+- Keys on an editable cell: Enter or F2 (or double-click) opens the editor — Enter then no longer
+  emits `lr-cell-click` — and a typed character (not Space) opens a text/number editor seeded with
+  it. In the editor, Enter commits and moves down, Shift+Enter commits and moves up, Tab/Shift+Tab
+  commit and move to the next/previous cell (at the row edge they commit and focus stays on the
+  edited cell, from where the next Tab leaves the grid), Escape cancels (prevented, so an enclosing
+  dialog stays open), and focus leaving the editor within the page commits (an invalid draft is
+  then discarded and reported). Whenever editing ends while the editor holds focus — from a key,
+  `stopEditing()`, or a data change that removes the cell — focus returns to the cell.
+  Delete/Backspace clears the editable cells of the range; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Y and
+  Ctrl/Cmd+Shift+Z redo. Each is left to the page when there is nothing to clear, undo or redo.
+- With `cell-selection`: Shift+Arrow (inline arrows mirror under RTL) and Shift+Home/End extend the
+  range from its anchor while focus follows; Shift+click extends it; a primary-button mouse or pen
+  drag from a data cell selects the cells it crosses (capturing the pointer only once it leaves the
+  pressed cell, so plain clicks and double-clicks keep their cell; the click that ends a selecting
+  drag is not a cell click and keeps the range, while the next click collapses it; auto-scrolling
+  the body
+  when held near or past its edge, and focus moving to the last cell on release; `pointercancel` or
+  lost capture ends it in place, and no drag starts while an editor is open). Touch is left to
+  scroll the body: on touch, extend a range with Shift+Arrow, `cellRange` or the API; Ctrl/Cmd+A selects every cell of
+  the rendered rows (instead of selecting rows); Escape or an unshifted move collapses it.
+  `lr-cell-range-change` (`{ range }`) reports user changes only. Range cells render `aria-selected`
+  and the `cell-selected` part, and the grid is `aria-multiselectable="true"` unless rows use single selection. Group and detail rows
+  inside the rectangle are skipped. Header Shift+Arrow still reorders columns.
+- Clipboard: with `cell-selection` or `editable`, Ctrl/Cmd+C/X on a data cell copies the range (or
+  the active cell) as TSV through the asynchronous clipboard (`lr-copy`/`lr-copy-error`), unless
+  rows are selected and there is no cell range, in which case Ctrl/Cmd+C keeps copying the selected
+  rows; a cut clears the editable cells only after the clipboard write succeeds. Native copy/cut
+  events (a menu, or an engine's own shortcut handling) write `text/plain` TSV and a `text/html`
+  table. Engines aim a clipboard command on a focused, non-editable cell at the page body or the grid
+  element, so while `editable` or `cell-selection` is on the grid also listens on its document and
+  claims a command only while one of its own data cells has focus; a command meant for another grid
+  or control is never taken. Copied text is the column formatter's string, else the value as its editor
+  writes it (locale numbers, `YYYY-MM-DD` dates), so it pastes back; formula-leading text gets one
+  leading apostrophe, which paste strips again. A formatter whose text does not parse back (currency,
+  relative dates) needs a matching `parseValue`. Paste (Ctrl/Cmd+V, with `editable`) reads `text/plain` TSV,
+  else the first `text/html` table (parsed inert, text only), at most 1,000,000 characters and
+  100,000 cells; one value fills the whole range, a block pastes from the range's top-left and clips
+  at the grid edge (no rows are added). Events inside an open editor stay native.
+- The editing row scrolled out of the virtual window keeps its draft (the editor returns with it
+  when scrolled back) and focus moves to the `body` viewport; a data, sort, filter or column change
+  that removes the editing cell cancels the edit. With `cell-selection` and `selection-mode="single"`
+  the grid keeps `aria-multiselectable="false"` for its single row selection.
 
 **Methods:**
 
@@ -218,8 +324,9 @@ mutate the component or loader request.
 
 **Keyboard:** headers/cells share one roving stop; scrollable `body` is focusable for panning.
 Arrows traverse cells. At a row's first cell, ArrowRight expands a collapsed tree/detail/group row;
-ArrowLeft collapses an expanded row or focuses a collapsed nested tree row's parent. Otherwise they
-navigate. Row/group selection controls and group expand buttons are not Tab stops: Space on a row
+ArrowLeft collapses an expanded row or group, or focuses the parent row or group of a collapsed
+nested tree row, grouped row or nested group. Otherwise they navigate. A `group-by` grid is a
+`treegrid` whose group rows and grouped data rows carry `aria-level`. Row/group selection controls and group expand buttons are not Tab stops: Space on a row
 cell toggles selection, and on group rows only in `multiple` mode. Header select-all, filter,
 column-menu, and resize controls remain Tab stops. Selection controls are named by localized
 "Select" plus the first visible cell; selection sets `aria-multiselectable`. Alt+Arrow/Cmd+Arrow
@@ -250,14 +357,18 @@ and suppresses `lr-sort-change`.
 Cancelable `lr-row-select-request` proposes frozen `{ selectedRowKeys }` before `lr-row-select`; veto
 keeps the selection and suppresses `lr-row-select`. Cancelable `lr-row-expand-request` proposes
 `{ row, rowKey, key, expanded }` before `lr-row-expand` or `lr-row-collapse`; veto leaves the row
-unchanged. Each user selection, sort or expansion emits exactly one request and, when accepted, one
-commit event.
+unchanged. Each user selection, sort or row expansion emits exactly one request and, when accepted,
+one commit event; a user group expansion is not cancelable and emits only `lr-group-expand` or
+`lr-group-collapse`.
 `lr-before-page-change` proposes zero-based `{ page, pageSize, offset }` for page navigation and page-size changes; `offset` is `page * pageSize`, and `lr-page-change` and each `dataSource` request carry the same `offset`. An accepted pager activation also emits `lr-activate` with zero-based `{ value }`, including activation of the current page.
+`lr-cell-edit-request` (cancelable `{ source, changes }`), `lr-cell-edit` (`{ source, changes, data }`),
+`lr-cell-edit-invalid` (`{ source, rejected }`) and `lr-cell-range-change` (`{ range }`) carry the
+editing and cell-range contract described under **Editing, cell ranges and clipboard**.
 `lr-copy` (`{ ok: true, text }` on fulfillment); `lr-copy-error` (`{ ok: false, text, reason, error }` on failure); `lr-error` is a compatibility notice without raw
 platform text. `lr-retry-request` (`detail: null`, cancelable) means the built-in retry
 button was activated while `error` is set; its default clears `error`, and veto leaves it set.
 All library events bubble and are composed. Cancelable events include `lr-before-page-change`, `lr-row-select-request`, `lr-row-expand-request`, `lr-cell-contextmenu`,
-`lr-column-resize-request`, `lr-sort-request`, and `lr-retry-request`. Details and owned collections
+`lr-column-resize-request`, `lr-sort-request`, `lr-cell-edit-request`, and `lr-retry-request`. Details and owned collections
 are frozen. Toolbar-search and column-filter inputs re-emit `focus`/`blur` once from the host as
 bubbling, composed native `FocusEvent`s, preserving `relatedTarget`.
 
@@ -278,7 +389,9 @@ including its retry button, while `error` is set).
 Grid search and column-filter inputs forward `spellcheck`, `autocapitalize`, and `autocorrect` (`autoCorrect`, WebKit). The default text search matches without case or accents and announces the filtered count. Selection and expansion inputs inspect at most 100,000 key entries per assignment.
 The composed pager inherits the `--lr-pagination-*` tokens, including `--lr-pagination-current-bg`, `--lr-pagination-hover-bg` and `--lr-pagination-active-bg`. The grid exports its page field as `page-input`.
 
-**CSS parts:** `body`, `cell`, `column-menu`, `column-menu-button`, `columns-menu`, `data-grid`,
+**CSS parts:** `body`, `cell`, `cell-selected`, `cell-editing` and `cell-invalid` (added to a data
+cell's part list for the range, an open editor and an invalid draft), `cell-editor` (the native
+`input`/`select`), `cell-editor-error`, `column-menu`, `column-menu-button`, `columns-menu`, `data-grid`,
 `drag-ghost`, `ellipsis`, `empty`, `error-row` (the single full-width row that replaces the body
 content while `error` is set), `error-cell`, `error` (the built-in `<lr-empty>` host), `error-base`,
 `error-icon`, `error-heading`, `error-description`, `error-actions` (all four exported from the
@@ -328,7 +441,9 @@ Declarative `loading` is silent on mount. Each later `false` → `true` transiti
 localized loading text to that shared polite sink, including repeated loading cycles. The visible
 `loading-overlay` is ordinary non-live content, and the grid exposes the state with `aria-busy`.
 
-**Themeable custom properties:** `--accent-color`, `--background-color`, `--border-color`,
+**Themeable custom properties:** `--lr-data-grid-cell-range-bg` (range fill, layered over row state
+and pinned cells; defaults to the accent's pressed tint), `--lr-data-grid-cell-invalid-color`
+(default `var(--lr-color-danger)`), `--accent-color`, `--background-color`, `--border-color`,
 `--border-radius`, `--border-width`, `--cell-padding`, `--focus-ring`, `--header-background`,
 `--header-row-height`, `--header-text-color`, `--indent-size`, `--max-height`, `--row-height`,
 `--row-hover-background`, `--selected-background`, `--stripe-background`, `--text-color`, and

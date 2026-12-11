@@ -640,15 +640,36 @@ export type LyraCellClickEvent = LyraDataGridEventMap['lr-cell-click'];
 export type LyraCellContextmenuEvent = LyraDataGridEventMap['lr-cell-contextmenu'];
 
 /**
- * `lr-cell-edit` — dispatched by `<lr-table>`; detail `LyraTableEventMap['lr-cell-edit']`.
+ * `lr-cell-edit` — dispatched by 2 components: `<lr-data-grid>`, `<lr-table>`; detail union of 2,
+ * e.g. `LyraDataGridEventMap['lr-cell-edit']`.
  */
-export type LyraCellEditEvent = LyraTableEventMap['lr-cell-edit'];
+export type LyraCellEditEvent =
+  | LyraDataGridEventMap['lr-cell-edit']
+  | LyraTableEventMap['lr-cell-edit'];
+
+/**
+ * `lr-cell-edit-invalid` — dispatched by `<lr-data-grid>`; detail
+ * `LyraDataGridEventMap['lr-cell-edit-invalid']`.
+ */
+export type LyraCellEditInvalidEvent = LyraDataGridEventMap['lr-cell-edit-invalid'];
+
+/**
+ * `lr-cell-edit-request` — dispatched by `<lr-data-grid>`; detail
+ * `LyraDataGridEventMap['lr-cell-edit-request']`.
+ */
+export type LyraCellEditRequestEvent = LyraDataGridEventMap['lr-cell-edit-request'];
 
 /**
  * `lr-cell-move` — dispatched by `<lr-dashboard-grid>`; detail
  * `LyraDashboardGridEventMap['lr-cell-move']`.
  */
 export type LyraCellMoveEvent = LyraDashboardGridEventMap['lr-cell-move'];
+
+/**
+ * `lr-cell-range-change` — dispatched by `<lr-data-grid>`; detail
+ * `LyraDataGridEventMap['lr-cell-range-change']`.
+ */
+export type LyraCellRangeChangeEvent = LyraDataGridEventMap['lr-cell-range-change'];
 
 /**
  * `lr-cell-resize` — dispatched by `<lr-dashboard-grid>`; detail
@@ -1542,10 +1563,12 @@ export type LyraForgetEvent = LyraMemoryPanelEventMap['lr-forget'];
 export type LyraFrameSelectEvent = LyraStackTraceEventMap['lr-frame-select'];
 
 /**
- * `lr-fullscreen-change` — dispatched by `<lr-widget>`; detail
- * `LyraWidgetEventMap['lr-fullscreen-change']`.
+ * `lr-fullscreen-change` — dispatched by 2 components: `<lr-pptx-viewer>`, `<lr-widget>`; detail
+ * union of 2, e.g. `LyraPptxViewerEventMap['lr-fullscreen-change']`.
  */
-export type LyraFullscreenChangeEvent = LyraWidgetEventMap['lr-fullscreen-change'];
+export type LyraFullscreenChangeEvent =
+  | LyraPptxViewerEventMap['lr-fullscreen-change']
+  | LyraWidgetEventMap['lr-fullscreen-change'];
 
 /**
  * `lr-fullscreen-request` — dispatched by `<lr-widget>`; detail
@@ -4268,7 +4291,10 @@ export interface LyraGlobalEventMap {
   'lr-cell-click': LyraCellClickEvent;
   'lr-cell-contextmenu': LyraCellContextmenuEvent;
   'lr-cell-edit': LyraCellEditEvent;
+  'lr-cell-edit-invalid': LyraCellEditInvalidEvent;
+  'lr-cell-edit-request': LyraCellEditRequestEvent;
   'lr-cell-move': LyraCellMoveEvent;
+  'lr-cell-range-change': LyraCellRangeChangeEvent;
   'lr-cell-resize': LyraCellResizeEvent;
   'lr-change': LyraChangeEvent;
   'lr-change-decision-request': LyraChangeDecisionRequestEvent;

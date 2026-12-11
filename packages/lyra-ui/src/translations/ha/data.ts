@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Liƙa {label} a farkon layi',
   dataGridPinEnd: 'Liƙa {label} a ƙarshen layi',
   dataGridUnpin: 'Cire liƙar {label}',
+  dataGridEditorNoValue: 'Babu ƙima',
   dataGridRowsPerPage: 'Layuka a kowane shafi',
   dataGridTreeLimitReached: 'An cire ƙarin layukan da ke ƙasa saboda an kai iyakar bishiyar grid ɗin bayanai.',
   tableRowTotal: 'Jimla',

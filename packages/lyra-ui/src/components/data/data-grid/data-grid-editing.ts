@@ -1,0 +1,1281 @@
+import type { TemplateResult } from 'lit';
+import type { DisplayItem, DataDisplayRow } from './data-grid-support.js';
+import { adoptStyles } from '../../../internal/adopted-styles.js';
+// Only this chunk uses these two; importing them here keeps them out of the read-only grid.
+import { formatUngroupedNumber, parseLocaleNumber } from '../../../internal/number-input-locale.js';
+import { statePart } from '../../../internal/state-part.js';
+import {
+  isDateValue,
+  parseHtmlTable,
+  parseTsv,
+  serializeHtmlTable,
+  serializeTsv,
+  setPathValue,
+  shallowCopy,
+} from './data-grid-clipboard.js';
+import { editingStyles } from './data-grid-editing.styles.js';
+import type { DataGridEditingKit } from './data-grid-editing-kit.js';
+import type {
+  DataGridCellAddress,
+  DataGridCellChange,
+  DataGridCellEditDetail,
+  DataGridCellEditInvalidDetail,
+  DataGridCellEditRequestDetail,
+  DataGridCellRange,
+  DataGridColumn,
+  DataGridCommittedCellChange,
+  DataGridEditorOption,
+  DataGridEditorType,
+  DataGridEditSource,
+  DataGridKey,
+  DataGridRejectedCellValue,
+} from './data-grid-types.js';
+
+/** Marks editor or pasted text that its column's editor type cannot convert. */
+const INVALID_CELL_VALUE: unique symbol = Symbol('invalid cell value');
+
+/** Distance from the body edge, in CSS pixels, inside which a cell drag scrolls the body. */
+const DRAG_SCROLL_EDGE = 24;
+/** Largest scroll step, in CSS pixels per frame, of a cell drag held past the body edge. */
+const DRAG_SCROLL_STEP = 24;
+/** A select editor keeps at most this many options. */
+const EDITOR_OPTION_LIMIT = 10_000;
+
+/** One committed edit batch, stored in the direction it was first made. */
+type HistoryBatch = readonly Readonly<{
+  rowKey: DataGridKey;
+  columnId: string;
+  previousValue: unknown;
+  value: unknown;
+}>[];
+
+interface CellTarget<Row> {
+  readonly item: DataDisplayRow<Row>;
+  readonly id: string;
+  readonly column: DataGridColumn<Row>;
+}
+
+interface Rectangle {
+  readonly top: number;
+  readonly bottom: number;
+  readonly start: number;
+  readonly end: number;
+}
+
+interface Proposal {
+  readonly rowKey: DataGridKey;
+  readonly columnId: string;
+  readonly value: unknown;
+  /** Undo/redo only: the value the cell must still hold for the step to apply. */
+  readonly expected?: { readonly value: unknown };
+}
+
+/** What a data cell renders while editing or cell selection is on. */
+export interface DataGridEditingCellState {
+  readonly part: string;
+  readonly selected: 'true' | 'false' | undefined;
+  readonly readonly: boolean;
+  /** The inline editor, rendered in place of the cell value, when this cell is being edited. */
+  readonly editor: TemplateResult | undefined;
+}
+
+/** The public grid members the controller reads directly. */
+export interface DataGridEditingHost<Row> extends HTMLElement {
+  readonly data: readonly Row[];
+  readonly rowKey: unknown;
+  readonly editable: boolean;
+  readonly cellSelection: boolean;
+  readonly undoLimit: number;
+  readonly cellRange: DataGridCellRange | null;
+  readonly selectionMode: 'none' | 'single' | 'multiple';
+  readonly selectedRows: readonly Row[];
+  readonly spellcheck: boolean;
+  readonly autocapitalize: string;
+  readonly autoCorrect: string;
+  readonly renderRoot: HTMLElement | DocumentFragment;
+  readonly updateComplete: Promise<boolean>;
+}
+
+/**
+ * The grid's private members the controller drives. The literal `emit()` calls stay in the grid so
+ * its event map types and the event-contract gate see every event this controller causes.
+ */
+export interface DataGridEditingAccess<Row> {
+  readonly requestRender: () => void;
+  /** The caller's whole `data` source, including rows beyond the `maxRows` admission. */
+  readonly sourceRows: () => readonly Row[];
+  readonly setData: (rows: readonly Row[]) => void;
+  readonly rowIdentity: (row: Row) => DataGridKey | undefined;
+  readonly transferRowIdentity: (previous: Row, next: Row) => void;
+  readonly displayItems: () => readonly DisplayItem<Row>[];
+  readonly displayRowPosition: (key: DataGridKey) => number;
+  readonly visibleColumns: () => ReadonlyArray<{ readonly column: DataGridColumn<Row>; readonly id: string }>;
+  readonly column: (id: string) => DataGridColumn<Row> | undefined;
+  readonly columnLabel: (column: DataGridColumn<Row>, id: string) => string;
+  readonly focusedRow: () => number;
+  readonly focusedColumn: () => number;
+  readonly setFocusedCell: (row: number, column: number) => void;
+  readonly focusCell: (row: number, column: number) => void;
+  readonly bodyElement: () => HTMLElement | undefined;
+  readonly hasTextSelection: () => boolean;
+  /** Writes text to the clipboard and reports it; resolves whether the write succeeded. */
+  readonly copyText: (text: string) => Promise<boolean>;
+  readonly announce: (text: string) => void;
+  readonly isMounting: () => boolean;
+  readonly invalidMessage: () => string;
+  readonly emptyChoiceLabel: () => string;
+  readonly locale: () => string;
+  readonly direction: () => 'ltr' | 'rtl';
+  readonly setUserCellRange: (range: DataGridCellRange | null) => void;
+  readonly emitEditRequest: (detail: Readonly<DataGridCellEditRequestDetail<Row>>, init: { cancelable: true }) => CustomEvent;
+  readonly emitEdit: (detail: Readonly<DataGridCellEditDetail<Row>>) => void;
+  readonly emitEditInvalid: (detail: Readonly<DataGridCellEditInvalidDetail>) => void;
+  readonly emitCopy: (text: string) => void;
+}
+
+interface DragSession {
+  readonly pointerId: number;
+  readonly anchor: DataGridCellAddress;
+  /** The document the drag started in, so listeners leave it even after a mid-drag adoption. */
+  readonly ownerDocument: Document;
+  /** Whether the pointer has left the pressed cell, which is when the drag captures and selects. */
+  moved: boolean;
+  clientX: number;
+  clientY: number;
+  frame?: number;
+}
+
+/** Clipboard commands, also heard on the document for a focused non-editable cell. */
+const CLIPBOARD_EVENTS = ['copy', 'cut', 'paste'] as const;
+
+/** Body events the controller listens to itself. */
+const BODY_EVENTS = [
+  'click', 'dblclick', 'mousedown', 'pointerdown', 'pointermove', 'pointerup', 'pointercancel',
+  'lostpointercapture', 'copy', 'cut', 'paste',
+] as const;
+
+/**
+ * Inline editing, cell ranges, the spreadsheet clipboard codec and undo history of `<lr-data-grid>`.
+ * The grid imports this module only once `editable` or `cell-selection` is set, so a read-only grid
+ * never loads it. Helpers the grid already loaded arrive through `kit` rather than imports, so this
+ * chunk shares no module with the grid's own graph.
+ */
+export class DataGridEditingController<Row> {
+  private readonly host: DataGridEditingHost<Row>;
+  private readonly access: DataGridEditingAccess<Row>;
+  private readonly kit: DataGridEditingKit;
+  private body?: HTMLElement;
+
+  constructor(host: DataGridEditingHost<Row>, access: DataGridEditingAccess<Row>, kit: DataGridEditingKit) {
+    this.host = host;
+    this.access = access;
+    this.kit = kit;
+  }
+
+  private get active(): boolean {
+    return this.host.editable || this.host.cellSelection;
+  }
+
+  /** Adopts the editing stylesheet into the grid's shadow root (again after a document move). */
+  adoptEditingStyles(): void {
+    const root = this.host.renderRoot;
+    if ('adoptedStyleSheets' in root) adoptStyles(root as ShadowRoot, editingStyles(this.kit).cssText);
+  }
+
+  private onBody = (event: Event): void => {
+    if (this.active) this.onBodyEvent(event);
+  };
+
+  private clipboardDocument?: Document;
+
+  /** Engines target a clipboard command on a focused, non-editable element at the document body or
+   *  the shadow host, so the grid also listens on its document and claims commands while its data
+   *  cell has focus. */
+  private onDocumentClipboard = (event: Event): void => {
+    // The body listener handles commands dispatched inside it; WebKit targets the host itself.
+    if (this.active && !(this.body && event.composedPath().includes(this.body))) this.onBodyEvent(event);
+  };
+
+  /** Called after each grid update: attaches to the current body and repairs editor focus. */
+  hostUpdated(): void {
+    const body = this.access.bodyElement();
+    if (body !== this.body) {
+      for (const type of BODY_EVENTS) this.body?.removeEventListener(type, this.onBody);
+      this.body = body;
+      for (const type of BODY_EVENTS) body?.addEventListener(type, this.onBody);
+      this.adoptEditingStyles();
+    }
+    const ownerDocument = this.host.isConnected ? this.host.ownerDocument : undefined;
+    if (ownerDocument !== this.clipboardDocument) this.listenToDocument(ownerDocument);
+    this.repairEditorFocus();
+  }
+
+  private listenToDocument(ownerDocument: Document | undefined): void {
+    for (const type of CLIPBOARD_EVENTS) {
+      this.clipboardDocument?.removeEventListener(type, this.onDocumentClipboard, true);
+      ownerDocument?.addEventListener(type, this.onDocumentClipboard, true);
+    }
+    this.clipboardDocument = ownerDocument;
+  }
+
+  // ---- Eligibility and conversion -------------------------------------------------------------
+
+  private rowsCache?: { readonly data: readonly Row[]; readonly rowKey: unknown; readonly rows: ReadonlyMap<string, Row> };
+
+  /** Root rows by typed identity; only these rows are editable (nested tree rows stay read-only). */
+  private get editableRows(): ReadonlyMap<string, Row> {
+    const { data, rowKey } = this.host;
+    if (this.rowsCache?.data === data && this.rowsCache.rowKey === rowKey) return this.rowsCache.rows;
+    const rows = new Map<string, Row>();
+    for (const row of data) {
+      const key = this.access.rowIdentity(row);
+      if (key !== undefined && !rows.has(this.kit.typedKey(key))) rows.set(this.kit.typedKey(key), row);
+    }
+    this.rowsCache = { data, rowKey, rows };
+    return rows;
+  }
+
+  private editorType(column: DataGridColumn<Row>): DataGridEditorType {
+    const editor = column.editor;
+    return editor === 'number' || editor === 'date' || editor === 'select' || editor === 'checkbox' ? editor : 'text';
+  }
+
+  private optionsCache = new WeakMap<object, readonly DataGridEditorOption[]>();
+
+  /** The well-formed `{ value, label }` options of a select column, validated once per column. */
+  private editorOptions(column: DataGridColumn<Row>): readonly DataGridEditorOption[] {
+    const cached = this.optionsCache.get(column);
+    if (cached) return cached;
+    const options: DataGridEditorOption[] = [];
+    try {
+      const source = column.editorOptions;
+      if (Array.isArray(source)) {
+        for (const option of source.slice(0, EDITOR_OPTION_LIMIT) as unknown[]) {
+          if (option === null || typeof option !== 'object') continue;
+          const { value, label } = option as { value?: unknown; label?: unknown };
+          const primitive = value === null || typeof value === 'string' || typeof value === 'boolean' ||
+            (typeof value === 'number' && Number.isFinite(value));
+          if (primitive && typeof label === 'string')
+            options.push(Object.freeze({ value: value as DataGridEditorOption['value'], label }));
+        }
+      }
+    } catch {
+      // A hostile option list contributes the options read before the failure.
+    }
+    const frozen = Object.freeze(options);
+    this.optionsCache.set(column, frozen);
+    return frozen;
+  }
+
+  cellEditable(row: Row, key: DataGridKey, column: DataGridColumn<Row>): boolean {
+    if (!this.host.editable || this.editableRows.get(this.kit.typedKey(key)) !== row) return false;
+    if (!column.field && typeof column.valueSetter !== 'function') return false;
+    const rule = column.editable;
+    if (rule === false) return false;
+    if (typeof rule !== 'function') return true;
+    try {
+      return rule(row) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The value as editor and clipboard text: locale-ungrouped numbers, local `YYYY-MM-DD` dates. */
+  private valueToText(column: DataGridColumn<Row>, value: unknown): string {
+    const type = this.editorType(column);
+    if (type === 'number' && typeof value === 'number' && Number.isFinite(value))
+      return formatUngroupedNumber(String(value), this.access.locale());
+    if (type === 'date' && isDateValue(value)) {
+      if (!Number.isFinite(value.getTime())) return '';
+      const pad = (part: number): string => String(part).padStart(2, '0');
+      return `${String(value.getFullYear()).padStart(4, '0')}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;
+    }
+    return this.kit.safeText(value);
+  }
+
+  /** Converts editor or pasted text to a cell value, or `INVALID_CELL_VALUE`. */
+  private textToValue(column: DataGridColumn<Row>, text: string, row: Row, previous: unknown): unknown {
+    if (typeof column.parseValue === 'function') {
+      try {
+        return column.parseValue(text, row);
+      } catch {
+        return INVALID_CELL_VALUE;
+      }
+    }
+    const trimmed = text.trim();
+    switch (this.editorType(column)) {
+      case 'number': {
+        const parsed = parseLocaleNumber(trimmed, this.access.locale());
+        if (parsed === '') return null;
+        const number = parsed === null ? Number.NaN : Number(parsed);
+        return Number.isFinite(number) ? number : INVALID_CELL_VALUE;
+      }
+      case 'date': {
+        if (trimmed === '') return null;
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+        if (!match) return INVALID_CELL_VALUE;
+        const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        date.setFullYear(Number(match[1]));
+        if (date.getMonth() !== Number(match[2]) - 1 || date.getDate() !== Number(match[3])) return INVALID_CELL_VALUE;
+        return isDateValue(previous) ? date : trimmed;
+      }
+      case 'checkbox': {
+        const folded = trimmed.toLowerCase();
+        if (['true', '1', 'yes'].includes(folded)) return true;
+        if (['false', '0', 'no', ''].includes(folded)) return false;
+        return INVALID_CELL_VALUE;
+      }
+      case 'select': {
+        // An empty value is "no choice", never an unknown option.
+        if (trimmed === '') return null;
+        const options = this.editorOptions(column);
+        const match = options.find((option) => this.kit.safeText(option.value) === trimmed) ??
+          options.find((option) => option.label === trimmed);
+        return match ? match.value : INVALID_CELL_VALUE;
+      }
+      default:
+        return text;
+    }
+  }
+
+  /** The validation message for a value, or `undefined` when it is valid. */
+  private validationMessage(column: DataGridColumn<Row>, value: unknown, row: Row): string | undefined {
+    if (value === INVALID_CELL_VALUE) return this.access.invalidMessage();
+    if (typeof column.validate !== 'function') return undefined;
+    let verdict: unknown;
+    try {
+      verdict = column.validate(value, row);
+    } catch {
+      return this.access.invalidMessage();
+    }
+    if (verdict === false) return this.access.invalidMessage();
+    return typeof verdict === 'string' && verdict.trim() ? verdict : undefined;
+  }
+
+  // ---- Commit pipeline and history -----------------------------------------------------------
+
+  private undoStack: HistoryBatch[] = [];
+  private redoStack: HistoryBatch[] = [];
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0;
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0;
+  }
+
+  clearHistory(): void {
+    this.undoStack = [];
+    this.redoStack = [];
+  }
+
+  /**
+   * Undo/redo re-proposes a stored batch. A step applies only to cells that still hold the value it
+   * left, so a cell an external `data` refresh (or a later edit outside history) changed is skipped
+   * rather than overwritten; a step none of whose cells still match is dropped.
+   */
+  replayHistory(source: 'undo' | 'redo'): boolean {
+    const stack = source === 'undo' ? this.undoStack : this.redoStack;
+    const batch = stack[stack.length - 1];
+    if (!batch || !this.host.editable) return false;
+    const { outcome } = this.commitCellValues(
+      batch.map((change) => source === 'undo'
+        ? { rowKey: change.rowKey, columnId: change.columnId, value: change.previousValue, expected: { value: change.value } }
+        : { rowKey: change.rowKey, columnId: change.columnId, value: change.value, expected: { value: change.previousValue } }),
+      source,
+    );
+    if (outcome === 'empty' && stack[stack.length - 1] === batch) stack.pop();
+    return outcome === 'committed';
+  }
+
+  /**
+   * Proposes raw cell values through `lr-cell-edit-request` and, unless vetoed or superseded,
+   * applies each column's setter to a copy of its row, splices the replacements into a copy of the
+   * caller's whole `data` source (rows past `maxRows` included), records history and emits
+   * `lr-cell-edit`.
+   */
+  private commitCellValues(
+    proposals: readonly Proposal[],
+    source: DataGridEditSource,
+  ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
+    const data = this.host.data;
+    const rows = this.editableRows;
+    const changes: Array<DataGridCellChange<Row> & { readonly column: DataGridColumn<Row> }> = [];
+    for (const proposal of proposals) {
+      const original = rows.get(this.kit.typedKey(proposal.rowKey));
+      const column = this.access.column(proposal.columnId);
+      if (original === undefined || !column || !this.cellEditable(original, proposal.rowKey, column)) continue;
+      const previousValue = this.kit.columnValue(column, original);
+      if (proposal.expected && !Object.is(previousValue, proposal.expected.value)) continue;
+      if (Object.is(previousValue, proposal.value)) continue;
+      changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, row: original, previousValue, value: proposal.value, column });
+    }
+    if (changes.length === 0) return { outcome: 'empty', count: 0 };
+    const { editable, rowKey } = this.host;
+    const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
+      Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
+    let committed: readonly DataGridCommittedCellChange<Row>[] = [];
+    this.kit.requestThenCommit({
+      requestDetail: Object.freeze({ source, changes: requested }),
+      emitRequest: (detail, init: { cancelable: true }) => this.access.emitEditRequest(detail, init),
+      commit: () => {
+        // A listener that replaced the rows, disconnected the grid or turned editing off retired
+        // this proposal: it was computed from the earlier state.
+        if (!this.host.isConnected || this.host.data !== data || this.host.editable !== editable || this.host.rowKey !== rowKey) return;
+        // Setters run only after the request is accepted, each on a copy, so a mutating setter
+        // cannot change the caller's row before (or despite) a veto.
+        const replaced = new Map<Row, Row>();
+        const applied: DataGridCommittedCellChange<Row>[] = [];
+        for (const change of changes) {
+          const current = replaced.get(change.row) ?? change.row;
+          let next: Row | undefined;
+          try {
+            if (typeof change.column.valueSetter === 'function') {
+              const copy = shallowCopy(current as object) as Row;
+              const result = change.column.valueSetter(copy, change.value);
+              next = result === undefined ? copy : result;
+            } else next = setPathValue(current, change.column.field!, change.value);
+          } catch {
+            next = undefined;
+          }
+          if (next === null || (typeof next !== 'object' && typeof next !== 'function')) continue;
+          replaced.set(change.row, next);
+          applied.push(Object.freeze({
+            rowKey: change.rowKey,
+            columnId: change.columnId,
+            row: change.row,
+            previousValue: change.previousValue,
+            value: change.value,
+            nextRow: next,
+          }));
+        }
+        if (applied.length === 0) return;
+        let nextData: Row[];
+        try {
+          nextData = Array.from(this.access.sourceRows(), (row) => replaced.get(row) ?? row);
+        } catch {
+          return;
+        }
+        for (const [original, next] of replaced) this.access.transferRowIdentity(original, next);
+        this.access.setData(nextData);
+        committed = applied.map((change) => Object.freeze({ ...change, nextRow: replaced.get(change.row)! }));
+        this.recordHistory(committed, source);
+        // `data` is the whole replacement source, rows past `maxRows` included, for the host to persist.
+        this.access.emitEdit(Object.freeze({ source, changes: this.kit.freezeSnapshot(committed), data: Object.freeze(nextData) }));
+      },
+    });
+    return { outcome: committed.length > 0 ? 'committed' : 'vetoed', count: committed.length };
+  }
+
+  private recordHistory(changes: readonly DataGridCellChange<Row>[], source: DataGridEditSource): void {
+    const limit = this.kit.finiteInteger(this.host.undoLimit, 100, 0, 1000);
+    // Batches are stored in the direction they were first made; undo and redo move the batch they
+    // just applied between the two stacks.
+    if (source === 'undo') {
+      const batch = this.undoStack.pop();
+      if (batch) this.redoStack.push(batch);
+    } else if (source === 'redo') {
+      const batch = this.redoStack.pop();
+      if (batch) this.undoStack.push(batch);
+    } else {
+      this.undoStack.push(Object.freeze(changes.map((change) => Object.freeze({
+        rowKey: change.rowKey,
+        columnId: change.columnId,
+        previousValue: change.previousValue,
+        value: change.value,
+      }))));
+      this.redoStack = [];
+    }
+    while (this.undoStack.length > limit) this.undoStack.shift();
+    while (this.redoStack.length > limit) this.redoStack.shift();
+  }
+
+  /** Converts and validates text proposals, reports rejections, and commits the valid rest. */
+  private commitCellTexts(
+    targets: ReadonlyArray<CellTarget<Row> & { readonly text?: string; readonly value?: unknown }>,
+    source: DataGridEditSource,
+  ): { readonly count: number; readonly rejected: readonly DataGridRejectedCellValue[] } {
+    const proposals: Proposal[] = [];
+    const rejected: DataGridRejectedCellValue[] = [];
+    for (const { item, id, column, text, value: given } of targets) {
+      if (!this.cellEditable(item.row, item.key, column)) continue;
+      const previous = this.kit.columnValue(column, item.row);
+      const value = text === undefined ? given : this.textToValue(column, text, item.row, previous);
+      const message = this.validationMessage(column, value, item.row);
+      if (message !== undefined) {
+        rejected.push(Object.freeze({ rowKey: item.key, columnId: id, value: value === INVALID_CELL_VALUE ? text : value, message }));
+      } else proposals.push({ rowKey: item.key, columnId: id, value });
+    }
+    if (rejected.length > 0) {
+      this.access.emitEditInvalid(Object.freeze({ source, rejected: this.kit.freezeSnapshot(rejected) }));
+      if (!this.access.isMounting()) this.access.announce(rejected[0]!.message);
+    }
+    const count = proposals.length > 0 && this.host.isConnected ? this.commitCellValues(proposals, source).count : 0;
+    return { count, rejected };
+  }
+
+  // ---- Inline editor ---------------------------------------------------------------------------
+
+  private editing: {
+    readonly rowKey: DataGridKey;
+    readonly columnId: string;
+    readonly draft: string;
+    readonly error: string;
+  } | null = null;
+  /** Whether the editor held focus at the last update, so its removal can hand focus back. */
+  private editorHadFocus = false;
+
+  private setEditing(next: DataGridEditingController<Row>['editing']): void {
+    // Ending an edit while the editor holds focus hands focus back to the cell after the update.
+    if (next === null && this.editing && this.editorFocused()) this.editorHadFocus = true;
+    this.editing = next;
+    this.access.requestRender();
+  }
+
+  get editingCell(): DataGridCellAddress | null {
+    const editing = this.editing;
+    return editing ? Object.freeze({ rowKey: editing.rowKey, columnId: editing.columnId }) : null;
+  }
+
+  private columnPosition(id: string): number {
+    return this.access.visibleColumns().findIndex((entry) => entry.id === id);
+  }
+
+  startEditing(rowKey: DataGridKey, columnId: string, seed?: string): boolean {
+    if (!this.kit.isKey(rowKey)) return false;
+    const position = this.access.displayRowPosition(rowKey);
+    const item = this.access.displayItems()[position];
+    const columnPosition = this.columnPosition(columnId);
+    const column = this.access.visibleColumns()[columnPosition]?.column;
+    if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) return false;
+    if (this.editorType(column) === 'checkbox') return false;
+    if (this.editing) this.stopEditing();
+    this.endDrag(false);
+    this.setEditing({
+      rowKey: item.key,
+      columnId,
+      draft: seed ?? this.valueToText(column, this.kit.columnValue(column, item.row)),
+      error: '',
+    });
+    this.access.setFocusedCell(position, columnPosition);
+    const seeded = seed !== undefined;
+    void this.host.updateComplete.then(() => {
+      const editor = this.editorElement();
+      if (!editor || !this.editing) return;
+      editor.focus();
+      if (editor.localName === 'input' && (editor as HTMLInputElement).type === 'text') {
+        const input = editor as HTMLInputElement;
+        if (seeded) input.setSelectionRange(input.value.length, input.value.length);
+        else input.select();
+      }
+      this.editorHadFocus = true;
+    });
+    return true;
+  }
+
+  private editorFocused(): boolean {
+    const editor = this.editorElement();
+    return editor !== null && this.kit.shadowFocusTarget(this.host) === editor;
+  }
+
+  private editorElement(): HTMLInputElement | HTMLSelectElement | null {
+    return this.host.renderRoot.querySelector<HTMLInputElement | HTMLSelectElement>('[part~="cell-editor"]');
+  }
+
+  stopEditing(cancel = false): boolean {
+    const editing = this.editing;
+    if (!editing) return true;
+    this.setEditing(null);
+    if (cancel) return true;
+    const item = this.access.displayItems()[this.access.displayRowPosition(editing.rowKey)];
+    const column = this.access.column(editing.columnId);
+    if (!item || item.kind !== 'row' || !column) return true;
+    const { rejected } = this.commitCellTexts([{ item, id: editing.columnId, column, text: editing.draft }], 'editor');
+    if (rejected.length > 0) {
+      this.setEditing({ ...editing, error: rejected[0]!.message });
+      return false;
+    }
+    return true;
+  }
+
+  private onEditorInput = (event: Event): void => {
+    const control = event.currentTarget as HTMLInputElement | HTMLSelectElement;
+    if (this.editing) this.setEditing({ ...this.editing, draft: control.value, error: '' });
+  };
+
+  private onEditorKeyDown = (event: KeyboardEvent): void => {
+    if (this.kit.isHandledOrComposingKey(event) || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!this.editing) return;
+    const column = this.access.focusedColumn();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.stopEditing(true);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (this.stopEditing()) this.moveAfterCommit(event.shiftKey ? -1 : 1, 0);
+    } else if (event.key === 'Tab') {
+      // Tab always commits and stays in the grid: it moves to the next or previous cell, and at the
+      // row edge returns to the edited cell, from where the next Tab leaves the grid.
+      event.preventDefault();
+      const delta = event.shiftKey ? -1 : 1;
+      const target = column + delta;
+      if (this.stopEditing()) this.moveAfterCommit(0, target >= 0 && target < this.access.visibleColumns().length ? delta : 0);
+    }
+  };
+
+  private onEditorBlur = (event: FocusEvent): void => {
+    const editing = this.editing;
+    const control = event.currentTarget as HTMLElement;
+    if (!editing || control.dataset['editorFor'] !== `${typeof editing.rowKey}:${String(editing.rowKey)}:${editing.columnId}`) return;
+    // Virtualization unmounting the editor (some engines report that as a blur) keeps the draft, as
+    // does switching windows; focus moving elsewhere in the page commits it, and an invalid draft
+    // cannot stay open without focus.
+    if (!this.host.ownerDocument.hasFocus()) return;
+    // Some engines report removing the focused editor as a blur; only a blur that leaves the editor
+    // connected moved focus on purpose.
+    queueMicrotask(() => {
+      if (!control.isConnected || this.editing !== editing) return;
+      if (!this.stopEditing()) this.setEditing(null);
+      this.editorHadFocus = false;
+    });
+  };
+
+  /** Moves the roving cell once the committed row has settled in its (possibly new) position. */
+  private moveAfterCommit(rowDelta: number, columnDelta: number): void {
+    // This move places focus itself.
+    this.editorHadFocus = false;
+    void this.host.updateComplete.then(() => {
+      if (!this.host.isConnected) return;
+      this.access.focusCell(this.access.focusedRow() + rowDelta, this.access.focusedColumn() + columnDelta);
+    });
+  }
+
+  private renderEditor(item: DataDisplayRow<Row>, column: DataGridColumn<Row>, id: string): TemplateResult {
+    const { html, nothing, live, safeText } = this.kit;
+    const editing = this.editing!;
+    const label = this.access.columnLabel(column, id);
+    const errorId = `cell-editor-error-${this.access.displayRowPosition(item.key)}`;
+    const editorFor = `${typeof item.key}:${String(item.key)}:${id}`;
+    const invalid = editing.error ? 'true' : 'false';
+    const describedBy = editing.error ? errorId : nothing;
+    const type = this.editorType(column);
+    const editor = type === 'select'
+      ? html`<select
+          part="cell-editor"
+          aria-label=${label}
+          aria-invalid=${invalid}
+          aria-describedby=${describedBy}
+          data-editor-for=${editorFor}
+          @input=${this.onEditorInput}
+          @change=${this.onEditorInput}
+          @keydown=${this.onEditorKeyDown}
+          @blur=${this.onEditorBlur}
+        >
+          <option value="" ?selected=${editing.draft === ''}>${this.access.emptyChoiceLabel()}</option>
+          ${this.editorOptions(column).map((option) => html`<option
+            value=${safeText(option.value)}
+            ?selected=${safeText(option.value) === editing.draft}
+          >${option.label}</option>`)}
+        </select>`
+      : html`<input
+          part="cell-editor"
+          type=${type === 'date' ? 'date' : 'text'}
+          inputmode=${type === 'number' ? 'decimal' : nothing}
+          aria-label=${label}
+          aria-invalid=${invalid}
+          aria-describedby=${describedBy}
+          data-editor-for=${editorFor}
+          spellcheck=${this.host.spellcheck}
+          autocapitalize=${this.host.autocapitalize || nothing}
+          autocorrect=${this.host.autoCorrect || nothing}
+          .value=${live(editing.draft)}
+          @input=${this.onEditorInput}
+          @keydown=${this.onEditorKeyDown}
+          @blur=${this.onEditorBlur}
+        />`;
+    return html`${editor}${editing.error
+      ? html`<span part="cell-editor-error" id=${errorId}>${editing.error}</span>`
+      : nothing}`;
+  }
+
+  /** What one data cell renders: its part list, range/read-only ARIA and, while editing, the editor. */
+  cellState(
+    item: DataDisplayRow<Row>,
+    column: DataGridColumn<Row>,
+    id: string,
+    rowPosition: number,
+    columnPosition: number,
+  ): DataGridEditingCellState {
+    const open = this.editing !== null && this.kit.keysEqual(this.editing.rowKey, item.key) && this.editing.columnId === id;
+    const inRange = this.cellInRange(rowPosition, columnPosition);
+    return {
+      part: statePart('cell', { selected: inRange, editing: open, invalid: open && Boolean(this.editing!.error) }),
+      selected: this.host.cellSelection ? (inRange ? 'true' : 'false') : undefined,
+      readonly: this.host.editable && !this.cellEditable(item.row, item.key, column),
+      editor: open ? this.renderEditor(item, column, id) : undefined,
+    };
+  }
+
+  /** An open editor whose cell no longer renders editable (row gone, column hidden, editing off)
+   *  is cancelled rather than left to commit into a different cell. */
+  reconcile(): void {
+    const editing = this.editing;
+    if (!editing) return;
+    const item = this.access.displayItems()[this.access.displayRowPosition(editing.rowKey)];
+    const column = this.access.visibleColumns().find((entry) => entry.id === editing.columnId)?.column;
+    if (!item || item.kind !== 'row' || !column || !this.cellEditable(item.row, item.key, column)) {
+      if (this.editorFocused()) this.editorHadFocus = true;
+      this.editing = null;
+    }
+  }
+
+  /**
+   * Focus repair after an update. An editor that held focus and is gone because editing ended
+   * (committed from code, cancelled, reconciled away) hands focus back to its cell; one unmounted by
+   * virtualization while editing continues hands it to the scroll viewport. Focus the user moved
+   * elsewhere is left alone.
+   */
+  private repairEditorFocus(): void {
+    const editor = this.editing ? this.editorElement() : null;
+    if (editor) {
+      this.editorHadFocus = this.kit.shadowFocusTarget(this.host) === editor;
+      return;
+    }
+    if (!this.editorHadFocus) return;
+    this.editorHadFocus = false;
+    // A blur the user caused clears the flag first, so focus they moved elsewhere is never taken back.
+    if (this.kit.shadowFocusTarget(this.host)) return;
+    const editing = this.editing;
+    // Deferred past this update so the repair schedules no update from inside one.
+    queueMicrotask(() => {
+      if (!this.host.isConnected || this.kit.shadowFocusTarget(this.host)) return;
+      if (editing) this.access.bodyElement()?.focus({ preventScroll: true });
+      else this.access.focusCell(this.access.focusedRow(), this.access.focusedColumn());
+    });
+  }
+
+  /** Editing and cell selection turned off: stop listening to the document and drop any drag. */
+  release(): void {
+    this.listenToDocument(undefined);
+    this.endDrag(false);
+  }
+
+  /** Disconnection drops the open editor and any drag. */
+  disconnect(): void {
+    this.listenToDocument(undefined);
+    this.editing = null;
+    this.editorHadFocus = false;
+    this.endDrag(false);
+  }
+
+  // ---- Cell ranges -----------------------------------------------------------------------------
+
+  hasRange(): boolean {
+    return this.host.cellSelection && this.host.cellRange !== null;
+  }
+
+  private activeCellAddress(): DataGridCellAddress | undefined {
+    const item = this.access.displayItems()[this.access.focusedRow()];
+    const id = this.access.visibleColumns()[this.access.focusedColumn()]?.id;
+    return item?.kind === 'row' && id !== undefined ? Object.freeze({ rowKey: item.key, columnId: id }) : undefined;
+  }
+
+  private rectangleCache?: { readonly inputs: readonly unknown[]; readonly value: Rectangle | undefined };
+
+  /** The selected rectangle in display positions: the range when it resolves, else the active cell. */
+  private get cellRectangle(): Rectangle | undefined {
+    const items = this.access.displayItems();
+    const columns = this.access.visibleColumns();
+    const inputs = [this.host.cellRange, items, columns, this.access.focusedRow(), this.access.focusedColumn(), this.host.cellSelection];
+    if (this.rectangleCache && this.rectangleCache.inputs.every((input, index) => input === inputs[index]))
+      return this.rectangleCache.value;
+    let value: Rectangle | undefined;
+    const range = this.host.cellSelection ? this.host.cellRange : null;
+    const rows = range && [this.access.displayRowPosition(range.anchor.rowKey), this.access.displayRowPosition(range.focus.rowKey)];
+    const cols = range && [this.columnPosition(range.anchor.columnId), this.columnPosition(range.focus.columnId)];
+    if (rows && cols && [...rows, ...cols].every((position) => position >= 0)) {
+      value = { top: Math.min(...rows), bottom: Math.max(...rows), start: Math.min(...cols), end: Math.max(...cols) };
+    } else {
+      const row = this.access.focusedRow();
+      const column = this.access.focusedColumn();
+      if (row >= 0 && items[row]?.kind === 'row') value = { top: row, bottom: row, start: column, end: column };
+    }
+    this.rectangleCache = { inputs, value };
+    return value;
+  }
+
+  private cellInRange(rowPosition: number, columnPosition: number): boolean {
+    const rectangle = this.cellRectangle;
+    return Boolean(this.hasRange() && rectangle &&
+      rowPosition >= rectangle.top && rowPosition <= rectangle.bottom &&
+      columnPosition >= rectangle.start && columnPosition <= rectangle.end);
+  }
+
+  /** Data cells of the selected rectangle, row by row; group and detail rows are skipped. */
+  private rectangleCells(): Array<Array<CellTarget<Row>>> {
+    const rectangle = this.cellRectangle;
+    if (!rectangle) return [];
+    const items = this.access.displayItems();
+    const columns = this.access.visibleColumns().slice(rectangle.start, rectangle.end + 1);
+    const result: Array<Array<CellTarget<Row>>> = [];
+    for (let position = rectangle.top; position <= rectangle.bottom; position += 1) {
+      const item = items[position];
+      if (item?.kind !== 'row') continue;
+      result.push(columns.map(({ id, column }) => ({ item, id, column })));
+    }
+    return result;
+  }
+
+  private editableRectangleCells(): Array<CellTarget<Row>> {
+    return this.rectangleCells().flat().filter(({ item, column }) => this.cellEditable(item.row, item.key, column));
+  }
+
+  /** The data-cell address at display positions, clamped to the grid. */
+  private addressAt(rowPosition: number, columnPosition: number): { row: number; column: number; address: DataGridCellAddress } | undefined {
+    const items = this.access.displayItems();
+    const columns = this.access.visibleColumns();
+    const row = Math.max(0, Math.min(items.length - 1, rowPosition));
+    const column = Math.max(0, Math.min(columns.length - 1, columnPosition));
+    const item = items[row];
+    const id = columns[column]?.id;
+    if (item?.kind !== 'row' || id === undefined) return undefined;
+    return { row, column, address: Object.freeze({ rowKey: item.key, columnId: id }) };
+  }
+
+  private extendCellRange(rowPosition: number, columnPosition: number): void {
+    const anchor = this.host.cellRange?.anchor ?? this.activeCellAddress();
+    const target = this.addressAt(rowPosition, columnPosition);
+    if (!anchor || !target) return;
+    this.access.focusCell(target.row, target.column);
+    this.access.setUserCellRange({ anchor, focus: target.address });
+  }
+
+  private selectAllCells(): void {
+    const items = this.access.displayItems();
+    const first = items.findIndex((item) => item.kind === 'row');
+    let last = items.length - 1;
+    while (last >= 0 && items[last]!.kind !== 'row') last -= 1;
+    const columns = this.access.visibleColumns();
+    if (first < 0 || columns.length === 0) return;
+    this.access.setUserCellRange({
+      anchor: { rowKey: items[first]!.key as DataGridKey, columnId: columns[0]!.id },
+      focus: { rowKey: items[last]!.key as DataGridKey, columnId: columns[columns.length - 1]!.id },
+    });
+  }
+
+  /** Editing, range and clipboard keys on a data cell. Returns whether the key was consumed. */
+  handleKey(
+    event: KeyboardEvent,
+    rowPosition: number,
+    columnPosition: number,
+    item: DataDisplayRow<Row>,
+    column: DataGridColumn<Row>,
+  ): boolean {
+    const command = event.ctrlKey || event.metaKey;
+    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+    const { editable, cellSelection } = this.host;
+    if (editable && command && !event.altKey && (key === 'z' || key === 'y')) {
+      const redo = key === 'y' || event.shiftKey;
+      // Nothing to undo or redo leaves the shortcut to the page.
+      if (!(redo ? this.canRedo : this.canUndo)) return false;
+      this.replayHistory(redo ? 'redo' : 'undo');
+      event.preventDefault();
+      return true;
+    }
+    if (cellSelection && command && !event.altKey && !event.shiftKey && key === 'a') {
+      this.selectAllCells();
+      event.preventDefault();
+      return true;
+    }
+    // With rows selected and no cell range, Ctrl/Cmd+C keeps copying the selected rows.
+    if (command && !event.altKey && !event.shiftKey && (key === 'c' || key === 'x') && !this.access.hasTextSelection() &&
+      (this.hasRange() || this.host.selectedRows.length === 0)) {
+      // The copy reaches the async clipboard directly, so it works whether or not the engine
+      // dispatches a native copy event for a non-editable focused cell.
+      const targets = key === 'x' && editable ? this.editableRectangleCells() : [];
+      const copied = this.copyCells();
+      if (!copied) return false;
+      // A cut clears its cells only once the clipboard actually holds them.
+      if (targets.length > 0) {
+        void copied.then((ok) => {
+          if (ok && this.host.isConnected && this.host.editable)
+            this.commitCellTexts(targets.map((cell) => ({ ...cell, text: '' })), 'cut');
+        });
+      }
+      event.preventDefault();
+      return true;
+    }
+    if (event.altKey || command) return false;
+    if (cellSelection && event.shiftKey) {
+      const rtl = this.access.direction() === 'rtl' ? -1 : 1;
+      const moves: Record<string, [number, number]> = {
+        ArrowUp: [rowPosition - 1, columnPosition],
+        ArrowDown: [rowPosition + 1, columnPosition],
+        ArrowLeft: [rowPosition, columnPosition - rtl],
+        ArrowRight: [rowPosition, columnPosition + rtl],
+        Home: [rowPosition, 0],
+        End: [rowPosition, this.access.visibleColumns().length - 1],
+      };
+      const move = moves[event.key];
+      if (move) {
+        this.extendCellRange(move[0], move[1]);
+        event.preventDefault();
+        return true;
+      }
+    }
+    if (this.hasRange() && !event.shiftKey &&
+      ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown', 'Escape'].includes(event.key)) {
+      this.access.setUserCellRange(null);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        return true;
+      }
+    }
+    if (!editable) return false;
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      const targets = this.editableRectangleCells();
+      if (targets.length === 0) return false;
+      this.commitCellTexts(targets.map((cell) => ({ ...cell, text: '' })), 'clear');
+      event.preventDefault();
+      return true;
+    }
+    if (!this.cellEditable(item.row, item.key, column) || (event.shiftKey && event.key === 'Enter')) return false;
+    const id = this.access.visibleColumns()[columnPosition]?.id;
+    if (id === undefined) return false;
+    const type = this.editorType(column);
+    if (event.key === 'Enter' || event.key === 'F2') {
+      this.activate(item, column, id);
+      event.preventDefault();
+      return true;
+    }
+    if (event.key.length === 1 && event.key !== ' ' && (type === 'text' || type === 'number') && !this.kit.isRepeatedActivationKey(event)) {
+      this.startEditing(item.key, id, event.key);
+      event.preventDefault();
+      return true;
+    }
+    return false;
+  }
+
+  /** Enter, F2 or double-click on an editable cell: a checkbox toggles, every other editor opens. */
+  private activate(item: DataDisplayRow<Row>, column: DataGridColumn<Row>, id: string): void {
+    if (this.editorType(column) === 'checkbox') {
+      this.commitCellTexts([{ item, id, column, value: this.kit.columnValue(column, item.row) !== true }], 'editor');
+    } else this.startEditing(item.key, id);
+  }
+
+  // ---- Pointer ---------------------------------------------------------------------------------
+
+  private drag?: DragSession;
+  /** Set when a drag that selected cells ends, so its trailing click is not a cell click. */
+  private suppressClick = false;
+  private suppressedClick?: Event;
+
+  /** Whether `event` is the click that ended a selecting drag; the grid asks before emitting
+   *  `lr-cell-click`. The answer is remembered for this event and the flag is consumed. */
+  consumeDragClick(event: Event): boolean {
+    if (event === this.suppressedClick) return true;
+    if (!this.suppressClick) return false;
+    this.suppressClick = false;
+    this.suppressedClick = event;
+    return true;
+  }
+
+  private cellFromPath(event: Event): { cell: HTMLElement; nested: boolean } | undefined {
+    const path = event.composedPath();
+    // Only this grid's own cells: another grid's cell on the same path is not ours to claim.
+    const root = this.host.renderRoot;
+    const cell = path.find((node): node is HTMLElement =>
+      this.kit.isElementValue(node) && node.getRootNode() === root &&
+      node.hasAttribute('data-row-position') && node.hasAttribute('data-column-id'));
+    if (!cell) return undefined;
+    for (const target of path) {
+      if (target === cell) break;
+      if (this.kit.isElementValue(target) && target.matches(this.kit.nestedInteractiveSelector)) return { cell, nested: true };
+    }
+    return { cell, nested: false };
+  }
+
+  private positionOf(cell: HTMLElement): { row: number; column: number; item: DisplayItem<Row> | undefined } {
+    const row = Number(cell.dataset['rowPosition']);
+    return { row, column: Number(cell.dataset['columnPosition']), item: this.access.displayItems()[row] };
+  }
+
+  private onBodyEvent(event: Event): void {
+    switch (event.type) {
+      case 'copy':
+      case 'cut':
+      case 'paste':
+        this.onClipboardEvent(event as ClipboardEvent);
+        return;
+      case 'pointermove':
+        this.onDragMove(event as PointerEvent);
+        return;
+      case 'pointerup':
+        if (this.drag?.pointerId === (event as PointerEvent).pointerId) this.endDrag(true);
+        return;
+      case 'pointercancel':
+      case 'lostpointercapture':
+        if (this.drag?.pointerId === (event as PointerEvent).pointerId) this.endDrag(false);
+        return;
+      default:
+        break;
+    }
+    // The grid already asked about this click (consumeDragClick) before its own cell-click handling.
+    if (event.type === 'click' && (event === this.suppressedClick || this.consumeDragClick(event))) return;
+    const found = this.cellFromPath(event);
+    if (!found || found.nested) return;
+    const { row, column, item } = this.positionOf(found.cell);
+    if (item?.kind !== 'row') return;
+    const pointer = event as MouseEvent;
+    if (event.type === 'click') {
+      if (this.hasRange() && !pointer.shiftKey) this.access.setUserCellRange(null);
+    } else if (event.type === 'mousedown') {
+      // Shift+press extends the range and keeps the anchor; preventing it also keeps the browser
+      // from starting a text selection across the cells.
+      if (this.host.cellSelection && !this.editing && pointer.shiftKey && pointer.button === 0) {
+        event.preventDefault();
+        this.extendCellRange(row, column);
+      }
+    } else if (event.type === 'pointerdown') {
+      this.onDragStart(event as PointerEvent, row, column);
+    } else if (event.type === 'dblclick') {
+      const entry = this.access.visibleColumns()[column];
+      if (this.host.editable && entry && this.cellEditable(item.row, item.key, entry.column))
+        this.activate(item, entry.column, entry.id);
+    }
+  }
+
+  /**
+   * A primary mouse or pen press on a data cell may become a range drag. Nothing is captured until
+   * the pointer leaves the pressed cell, so a plain click or double-click still targets its cell.
+   * Touch is left alone so a finger keeps scrolling the body.
+   */
+  private onDragStart(event: PointerEvent, row: number, column: number): void {
+    this.suppressClick = false;
+    if (!this.host.cellSelection || this.editing || event.button !== 0 || !event.isPrimary ||
+      event.pointerType === 'touch' || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return;
+    const start = this.addressAt(row, column);
+    if (!start) return;
+    this.endDrag(false);
+    const ownerDocument = this.host.ownerDocument;
+    this.drag = { pointerId: event.pointerId, anchor: start.address, ownerDocument, moved: false, clientX: event.clientX, clientY: event.clientY };
+    // The release ends the drag wherever it lands, captured or not.
+    ownerDocument.addEventListener('pointerup', this.onDocumentPointerUp, true);
+    ownerDocument.addEventListener('pointercancel', this.onDocumentPointerCancel, true);
+  }
+
+  private onDragMove(event: PointerEvent): void {
+    const drag = this.drag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (this.editing || !this.host.cellSelection) {
+      this.endDrag(false);
+      return;
+    }
+    // A release the body never saw (outside the window) ends the drag here.
+    if ((event.buttons & 1) === 0) {
+      this.endDrag(true);
+      return;
+    }
+    drag.clientX = event.clientX;
+    drag.clientY = event.clientY;
+    this.followPointer();
+    this.scheduleAutoScroll();
+  }
+
+  /** Extends the range to the cell under the drag pointer, clamped inside the body viewport. */
+  private followPointer(): void {
+    const drag = this.drag;
+    const body = this.access.bodyElement();
+    const root = this.host.renderRoot as ShadowRoot;
+    if (!drag || !body || typeof root.elementFromPoint !== 'function') return;
+    const rect = body.getBoundingClientRect();
+    const x = Math.min(Math.max(drag.clientX, rect.left + 1), rect.right - 1);
+    const y = Math.min(Math.max(drag.clientY, rect.top + 1), rect.bottom - 1);
+    const cell = root.elementFromPoint(x, y)?.closest<HTMLElement>('[data-row-position][data-column-id]');
+    if (!cell || !body.contains(cell)) return;
+    const { row, column, item } = this.positionOf(cell);
+    if (item?.kind !== 'row') return;
+    const target = this.addressAt(row, column);
+    if (!target) return;
+    if (!drag.moved) {
+      if (this.kit.keysEqual(target.address.rowKey, drag.anchor.rowKey) && target.address.columnId === drag.anchor.columnId) return;
+      drag.moved = true;
+      // Capture from here on so the drag keeps receiving moves past the body edge.
+      try {
+        body.setPointerCapture(drag.pointerId);
+      } catch {
+        // A pointer the platform no longer tracks cannot be captured; moves over the body still count.
+      }
+      body.toggleAttribute('data-cell-dragging', true);
+      drag.ownerDocument.getSelection()?.removeAllRanges();
+    }
+    this.access.setUserCellRange({ anchor: drag.anchor, focus: target.address });
+  }
+
+  /** While the drag pointer is held near or past a body edge, scroll that way and keep extending. */
+  private scheduleAutoScroll(): void {
+    const drag = this.drag;
+    const view = drag?.ownerDocument.defaultView;
+    if (!drag?.moved || drag.frame !== undefined || !view) return;
+    drag.frame = view.requestAnimationFrame(() => {
+      drag.frame = undefined;
+      if (this.drag !== drag) return;
+      const body = this.access.bodyElement();
+      if (!body) return;
+      const rect = body.getBoundingClientRect();
+      const step = (low: number, high: number, at: number): number => {
+        if (at < low + DRAG_SCROLL_EDGE) return -Math.min(DRAG_SCROLL_STEP, low + DRAG_SCROLL_EDGE - at);
+        if (at > high - DRAG_SCROLL_EDGE) return Math.min(DRAG_SCROLL_STEP, at - (high - DRAG_SCROLL_EDGE));
+        return 0;
+      };
+      // Physical pointer distance drives a physical scroll, which is correct in either direction.
+      const top = step(rect.top, rect.bottom, drag.clientY);
+      const left = step(rect.left, rect.right, drag.clientX);
+      if (top === 0 && left === 0) return;
+      const before = [body.scrollTop, body.scrollLeft];
+      body.scrollBy({ top, left });
+      if (body.scrollTop === before[0] && body.scrollLeft === before[1]) return;
+      // The virtual window follows the scroll on the next render; extend once it has.
+      void this.host.updateComplete.then(() => {
+        if (this.drag !== drag) return;
+        this.followPointer();
+        this.scheduleAutoScroll();
+      });
+    });
+  }
+
+  private onDocumentPointerUp = (event: PointerEvent): void => {
+    if (this.drag?.pointerId === event.pointerId) this.endDrag(true);
+  };
+
+  private onDocumentPointerCancel = (event: PointerEvent): void => {
+    if (this.drag?.pointerId === event.pointerId) this.endDrag(false);
+  };
+
+  /** Ends a drag; a completed drag that selected cells moves focus to the range's focus cell. */
+  private endDrag(completed: boolean): void {
+    const drag = this.drag;
+    if (!drag) return;
+    this.drag = undefined;
+    drag.ownerDocument.removeEventListener('pointerup', this.onDocumentPointerUp, true);
+    drag.ownerDocument.removeEventListener('pointercancel', this.onDocumentPointerCancel, true);
+    if (drag.frame !== undefined) drag.ownerDocument.defaultView?.cancelAnimationFrame(drag.frame);
+    const body = this.access.bodyElement();
+    body?.toggleAttribute('data-cell-dragging', false);
+    try {
+      if (body?.hasPointerCapture(drag.pointerId)) body.releasePointerCapture(drag.pointerId);
+    } catch {
+      // Capture already ended with the pointer.
+    }
+    this.suppressClick = completed && drag.moved;
+    // A drag whose release produces no click (the engine targets it elsewhere, or none at all) must
+    // not leave the flag to swallow the next real click.
+    if (this.suppressClick) drag.ownerDocument.defaultView?.setTimeout(() => { this.suppressClick = false; }, 0);
+    const range = this.host.cellRange;
+    if (completed && drag.moved && range) {
+      const row = this.access.displayRowPosition(range.focus.rowKey);
+      const column = this.columnPosition(range.focus.columnId);
+      if (row >= 0 && column >= 0) this.access.focusCell(row, column);
+    }
+  }
+
+  // ---- Clipboard -------------------------------------------------------------------------------
+
+  /**
+   * The text a copied cell carries: a string formatter result, else the value as the column's editor
+   * writes it (locale numbers, `YYYY-MM-DD` dates), so pasting it back parses. Formula-leading text
+   * is escaped with one apostrophe, which paste strips again.
+   */
+  private cellCopyText(column: DataGridColumn<Row>, row: Row): string {
+    const raw = this.kit.columnValue(column, row);
+    const formatted = this.kit.callerFormatted(column.formatter, [raw, row], () => undefined);
+    if (typeof formatted !== 'string' && typeof raw === 'number' && Number.isFinite(raw)) return this.valueToText(column, raw);
+    const text = typeof formatted === 'string' ? formatted : this.valueToText(column, raw);
+    return this.kit.unsafeLeading.test(text) ? `'${text}` : text;
+  }
+
+  private copyMatrix(): string[][] {
+    return this.rectangleCells().map((cells) => cells.map(({ item, column }) => this.cellCopyText(column, item.row)));
+  }
+
+  copySelectedCells(): number {
+    const matrix = this.copyMatrix();
+    const count = matrix.reduce((total, row) => total + row.length, 0);
+    if (count > 0) void this.access.copyText(serializeTsv(matrix));
+    return count;
+  }
+
+  /** Writes the range (or active cell) to the clipboard; resolves whether the write succeeded. */
+  private copyCells(): Promise<boolean> | undefined {
+    const matrix = this.copyMatrix();
+    return matrix.some((row) => row.length > 0) ? this.access.copyText(serializeTsv(matrix)) : undefined;
+  }
+
+  pasteText(text: string): number {
+    return this.pasteMatrix(parseTsv(typeof text === 'string' ? text : ''), 'paste');
+  }
+
+  /** Strips the apostrophe a formula-escaping copy put before a formula-leading character. */
+  private unescapePasted(text: string): string {
+    return text.startsWith("'") && this.kit.unsafeLeading.test(text.slice(1)) ? text.slice(1) : text;
+  }
+
+  private pasteMatrix(matrix: readonly (readonly string[])[], source: DataGridEditSource): number {
+    const rectangle = this.cellRectangle;
+    if (!this.host.editable || !rectangle || matrix.length === 0) return 0;
+    const targets: Array<CellTarget<Row> & { text: string }> = [];
+    if (matrix.length === 1 && matrix[0]!.length === 1) {
+      // One copied value fills the whole selected rectangle, as spreadsheets do.
+      const text = this.unescapePasted(matrix[0]![0]!);
+      for (const cells of this.rectangleCells()) for (const cell of cells) targets.push({ ...cell, text });
+    } else {
+      const items = this.access.displayItems();
+      const columns = this.access.visibleColumns();
+      let position = rectangle.top;
+      for (const values of matrix) {
+        while (position < items.length && items[position]!.kind !== 'row') position += 1;
+        const item = items[position];
+        if (item?.kind !== 'row') break;
+        values.forEach((text, offset) => {
+          const entry = columns[rectangle.start + offset];
+          if (entry) targets.push({ item, id: entry.id, column: entry.column, text: this.unescapePasted(text) });
+        });
+        position += 1;
+      }
+    }
+    return this.commitCellTexts(targets, source).count;
+  }
+
+  /** Whether a clipboard event on this path is the grid's to handle. */
+  private ownsClipboardEvent(event: Event, paste: boolean): boolean {
+    if (paste ? !this.host.editable : this.access.hasTextSelection()) return false;
+    const found = this.cellFromPath(event);
+    if (found) return !found.nested;
+    // A command dispatched at another grid's cell (or inside any other shadow tree) is not ours.
+    if (event.composedPath().some((node) => this.kit.isElementValue(node) && node.localName === this.host.localName && node !== this.host)) return false;
+    const focused = this.kit.shadowFocusTarget(this.host);
+    return Boolean(focused?.hasAttribute('data-row-position') && focused.hasAttribute('data-column-id'));
+  }
+
+  private onClipboardEvent(event: ClipboardEvent): void {
+    if (event.defaultPrevented || !event.clipboardData) return;
+    if (!this.ownsClipboardEvent(event, event.type === 'paste')) return;
+    if (event.type === 'paste') {
+      const text = event.clipboardData.getData('text/plain');
+      const matrix = text ? parseTsv(text) : parseHtmlTable(event.clipboardData.getData('text/html'), this.host.ownerDocument);
+      event.preventDefault();
+      this.pasteMatrix(matrix, 'paste');
+      return;
+    }
+    const matrix = this.copyMatrix();
+    if (matrix.length === 0) return;
+    const text = serializeTsv(matrix);
+    event.clipboardData.setData('text/plain', text);
+    event.clipboardData.setData('text/html', serializeHtmlTable(matrix));
+    event.preventDefault();
+    this.access.emitCopy(text);
+    if (event.type === 'cut' && this.host.editable)
+      this.commitCellTexts(this.editableRectangleCells().map((entry) => ({ ...entry, text: '' })), 'cut');
+  }
+}

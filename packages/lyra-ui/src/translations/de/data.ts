@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} am Anfang anheften',
   dataGridPinEnd: '{label} am Ende anheften',
   dataGridUnpin: 'Anheftung von {label} lösen',
+  dataGridEditorNoValue: 'Kein Wert',
   dataGridRowsPerPage: 'Zeilen pro Seite',
   dataGridTreeLimitReached: 'Weitere verschachtelte Zeilen wurden ausgelassen, da das Baumlimit des Datenrasters erreicht wurde.',
   tableRowTotal: 'Gesamt',

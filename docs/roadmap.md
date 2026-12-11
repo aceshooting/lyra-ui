@@ -32,7 +32,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | Graduating mature experimental primitives; editable `lr-data-grid`; high-demand new components (`lr-rich-text-editor`/`lr-markdown-editor`, `lr-kanban`, `lr-scheduler`/`lr-gantt`, interactive `lr-pdf-viewer`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`/`lr-markdown-editor`, `lr-kanban`, `lr-scheduler`/`lr-gantt`, interactive `lr-pdf-viewer`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
 | **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
 ### Open library work (prioritized)
@@ -49,14 +49,7 @@ Work below is sequenced for the 36.x minors.
    run live-model evaluation campaigns across frontier models comparing JSON, Lyra Markup, and
    Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
    A2UI v1.0 once upstream stabilizes.
-3. **Graduating mature experimental primitives:**
-   graduate `lr-data-grid`, the last mapped-experimental core control, once its remaining contracts
-   and qualification criteria are met.
-4. **Editable `lr-data-grid`:**
-   add inline cell editing, cell-range selection, Excel-compatible clipboard copy/paste, and
-   undo/redo to `lr-data-grid` (covering most application spreadsheet workflows without GPLv3
-   formula-engine constraints).
-5. **Planned new components and high-value extensions:**
+3. **Planned new components and high-value extensions:**
    - **`lr-rich-text-editor` / `lr-markdown-editor`:** lightweight, form-associated WYSIWYG /
      Markdown editor bridging plain `lr-textarea` and `lr-docx-editor`, composable with
      `lr-mention-popover`, `lr-selection-toolbar`, and `DOMPurify`.
@@ -67,13 +60,12 @@ Work below is sequenced for the 36.x minors.
      beyond month/agenda-only `lr-calendar` and read-only `lr-time-strip`.
    - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
      `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
-   - **`lr-pptx-viewer` viewer polish:** speaker notes readout and presenter fullscreen mode.
    - **Specialist follow-ups (after the above):** `lr-pivot-table` / BI cross-tab builder and
      `lr-audio-waveform` trimmer/player.
-6. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and map adoption:**
+4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and map adoption:**
    ship the reusable generic network-monitoring showcase and finish maintained consumer-app
    migrations off raw-engine workarounds ([map-adoption.md](roadmap/map-adoption.md)).
-7. **[Test health](roadmap/test-health.md):**
+5. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
 

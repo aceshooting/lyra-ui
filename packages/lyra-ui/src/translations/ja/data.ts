@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} を先頭に固定',
   dataGridPinEnd: '{label} を末尾に固定',
   dataGridUnpin: '{label} の固定を解除',
+  dataGridEditorNoValue: '値なし',
   dataGridRowsPerPage: '1ページあたりの行数',
   dataGridTreeLimitReached: 'データグリッドのツリー上限に達したため、追加のネストされた行は省略されました。',
   tableRowTotal: '合計',

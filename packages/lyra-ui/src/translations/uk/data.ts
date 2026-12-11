@@ -39,6 +39,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Закріпити {label} на початку',
   dataGridPinEnd: 'Закріпити {label} у кінці',
   dataGridUnpin: 'Відкріпити {label}',
+  dataGridEditorNoValue: 'Немає значення',
   dataGridRowsPerPage: 'Рядків на сторінку',
   dataGridTreeLimitReached: 'Додаткові вкладені рядки не показано, оскільки досягнуто обмеження дерева таблиці.',
   tableRowTotal: 'Усього',

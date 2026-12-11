@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} öğesini başa sabitle',
   dataGridPinEnd: '{label} öğesini sona sabitle',
   dataGridUnpin: '{label} öğesinin sabitlemesini kaldır',
+  dataGridEditorNoValue: 'Değer yok',
   dataGridRowsPerPage: 'Sayfa başına satır',
   dataGridTreeLimitReached: 'Veri ızgarası ağaç sınırına ulaşıldığından iç içe ek satırlar gösterilmedi.',
   tableRowTotal: 'Toplam',

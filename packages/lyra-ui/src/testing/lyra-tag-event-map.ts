@@ -616,7 +616,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-context-meter': { 'lr-segment-activate-request': true },
   'lr-country-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
   'lr-currency-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
-  'lr-data-grid': { 'lr-before-page-change': true, 'lr-cell-contextmenu': true, 'lr-column-resize-request': true, 'lr-retry-request': true, 'lr-row-expand-request': true, 'lr-row-select-request': true, 'lr-sort-request': true },
+  'lr-data-grid': { 'lr-before-page-change': true, 'lr-cell-contextmenu': true, 'lr-cell-edit-request': true, 'lr-column-resize-request': true, 'lr-retry-request': true, 'lr-row-expand-request': true, 'lr-row-select-request': true, 'lr-sort-request': true },
   'lr-date-input': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-date-picker': { 'lr-change-request': true },
   'lr-date-time-input': { 'lr-invalid': true },

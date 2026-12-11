@@ -181,6 +181,7 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   dataGridPinStart: 'Pin {label} to start',
   dataGridPinEnd: 'Pin {label} to end',
   dataGridUnpin: 'Unpin {label}',
+  dataGridEditorNoValue: 'No value',
   dataGridRowsPerPage: 'Rows per page',
   dataGridTreeLimitReached:
     'Additional nested rows were omitted because the data-grid tree limit was reached.',
@@ -509,6 +510,9 @@ const DEFAULT_STRINGS: Record<LyraMessageKey, LyraMessage> = {
   pptxViewerPreviousSlide: 'Previous slide',
   pptxViewerNextSlide: 'Next slide',
   pptxViewerSlideOf: 'Slide {current} of {total}',
+  pptxViewerNotesLabel: 'Speaker notes',
+  pptxViewerNoNotes: 'This slide has no speaker notes.',
+  pptxViewerNotesUnavailable: 'Speaker notes for this slide could not be read.',
   openapiViewerTryIt: 'Try it',
   documentViewerLabel: 'Document viewer',
   attachmentPreviewName: 'Preview {name}',

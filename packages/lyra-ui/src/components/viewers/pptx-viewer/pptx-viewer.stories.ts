@@ -85,3 +85,31 @@ export const ZoomAndFit: Story = {
     <lr-pptx-viewer style="display:block;" max-height="24rem" src=${fixtureUrl} name="Table fixture"></lr-pptx-viewer>
   </div>`,
 };
+
+export const SpeakerNotes: Story = {
+  name: 'Speaker notes',
+  render: () => html`<lr-pptx-viewer
+    style="display:block; --lr-pptx-viewer-notes-max-height: 8rem;"
+    max-height="24rem"
+    show-notes
+    src=${fixtureUrl}
+    name="Table fixture"
+  ></lr-pptx-viewer>`,
+};
+
+export const PresenterFullscreen: Story = {
+  name: 'Presenter fullscreen',
+  render: () => html`<div>
+    <button type="button" @click=${(event: Event) => {
+      const viewer = (event.currentTarget as HTMLElement).closest('div')!.querySelector('lr-pptx-viewer')!;
+      if (viewer.canRequestFullscreen()) void viewer.requestFullscreen().catch(() => undefined);
+    }}>Present</button>
+    <lr-pptx-viewer
+      style="display:block;"
+      max-height="24rem"
+      src=${fixtureUrl}
+      name="Table fixture"
+      @lr-fullscreen-change=${(event: CustomEvent<{ fullscreen: boolean }>) => console.info('PPTX fullscreen', event.detail.fullscreen)}
+    ></lr-pptx-viewer>
+  </div>`,
+};

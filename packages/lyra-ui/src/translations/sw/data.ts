@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Bandika {label} mwanzoni',
   dataGridPinEnd: 'Bandika {label} mwishoni',
   dataGridUnpin: 'Ondoa kubandika {label}',
+  dataGridEditorNoValue: 'Hakuna thamani',
   dataGridRowsPerPage: 'Safu kwa kila ukurasa',
   dataGridTreeLimitReached: 'Safu mlalo zaidi za ndani hazikuonyeshwa kwa sababu kikomo cha mti wa gridi ya data kimefikiwa.',
   tableRowTotal: 'Jumla',

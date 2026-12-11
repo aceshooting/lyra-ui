@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Закачи {label} на почетак',
   dataGridPinEnd: 'Закачи {label} на крај',
   dataGridUnpin: 'Откачи {label}',
+  dataGridEditorNoValue: 'Без вредности',
   dataGridRowsPerPage: 'Редова по страници',
   dataGridTreeLimitReached: 'Додатни угнежђени редови су изостављени јер је достигнуто ограничење стабла мреже података.',
   tableRowTotal: 'Укупно',

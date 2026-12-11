@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label}ను ప్రారంభానికి పిన్ చేయండి',
   dataGridPinEnd: '{label}ను చివరికి పిన్ చేయండి',
   dataGridUnpin: '{label} పిన్‌ను తొలగించండి',
+  dataGridEditorNoValue: 'విలువ లేదు',
   dataGridRowsPerPage: 'ప్రతి పేజీలో వరుసలు',
   dataGridTreeLimitReached: 'డేటా గ్రిడ్ ట్రీ పరిమితి చేరినందున అదనపు ఉపవరుసలను చూపించలేదు.',
   tableRowTotal: 'మొత్తం',

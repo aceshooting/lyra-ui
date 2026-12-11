@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Épingler {label} au début',
   dataGridPinEnd: 'Épingler {label} à la fin',
   dataGridUnpin: 'Désépingler {label}',
+  dataGridEditorNoValue: 'Aucune valeur',
   dataGridRowsPerPage: 'Lignes par page',
   dataGridTreeLimitReached: 'Des lignes imbriquées supplémentaires ont été omises, car la limite d’arborescence de la grille de données a été atteinte.',
   tableRowTotal: 'Total',

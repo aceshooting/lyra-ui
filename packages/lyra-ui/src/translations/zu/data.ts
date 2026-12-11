@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Phina u-{label} ekuqaleni',
   dataGridPinEnd: 'Phina u-{label} ekugcineni',
   dataGridUnpin: 'Susa ukuphina u-{label}',
+  dataGridEditorNoValue: 'Alikho inani',
   dataGridRowsPerPage: 'Imigqa ekhasini',
   dataGridTreeLimitReached: 'Eminye imigqa esongekile ishiyiwe ngoba kufinyelelwe emkhawulweni wesihlahla segridi yedatha.',
   tableRowTotal: 'Isamba',

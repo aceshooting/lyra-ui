@@ -41,6 +41,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Waħħal {label} fil-bidu',
   dataGridPinEnd: 'Waħħal {label} fl-aħħar',
   dataGridUnpin: 'Neħħi l-waħħil ta’ {label}',
+  dataGridEditorNoValue: 'Ebda valur',
   dataGridRowsPerPage: 'Ringieli għal kull paġna',
   dataGridTreeLimitReached: 'Ringieli inkapsulati addizzjonali tħallew barra għax intlaħaq il-limitu tas-siġra tal-grilja tad-data.',
   tableRowTotal: 'Total',

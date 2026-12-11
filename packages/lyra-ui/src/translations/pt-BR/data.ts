@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Fixar {label} no início',
   dataGridPinEnd: 'Fixar {label} no final',
   dataGridUnpin: 'Desafixar {label}',
+  dataGridEditorNoValue: 'Sem valor',
   dataGridRowsPerPage: 'Linhas por página',
   dataGridTreeLimitReached: 'Linhas aninhadas adicionais foram omitidas porque o limite da árvore da grade de dados foi atingido.',
   tableRowTotal: 'Total',

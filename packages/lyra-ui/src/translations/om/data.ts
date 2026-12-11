@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} jalqaba irratti qabi',
   dataGridPinEnd: '{label} dhuma irratti qabi',
   dataGridUnpin: '{label} hiiki',
+  dataGridEditorNoValue: 'Gatiin hin jiru',
   dataGridRowsPerPage: 'Tarreewwan fuula tokko irratti',
   dataGridTreeLimitReached: 'Daangaan muka tarreewwan keessaa galanii waan ga\'ameef tarreewwan dabalataa hin mul\'anne.',
   tableRowTotal: 'Waliigala',

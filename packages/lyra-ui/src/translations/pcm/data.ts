@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Pin {label} for start',
   dataGridPinEnd: 'Pin {label} for end',
   dataGridUnpin: 'Remove pin for {label}',
+  dataGridEditorNoValue: 'No value dey',
   dataGridRowsPerPage: 'Rows for each page',
   dataGridTreeLimitReached: 'Dem leave out extra nested rows as data-grid tree limit don reach.',
   tableRowTotal: 'All together',

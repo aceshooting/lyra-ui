@@ -1,7 +1,9 @@
 import { assertOoxmlPartsWithinLimits, OFFICE_RELATIONSHIP } from '../document-viewer/ooxml-part-guard.js';
 
-const DEFAULT_MAX_PPTX_ENTRIES = 4_000;
-const DEFAULT_MAX_PPTX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
+/** Default ceiling on ZIP entries in a PPTX archive. */
+export const PPTX_ARCHIVE_ENTRY_LIMIT = 4_000;
+/** Default ceiling on the measured expansion of a PPTX archive. */
+export const PPTX_ARCHIVE_EXPANSION_LIMIT = 256 * 1024 * 1024;
 const DEFAULT_MAX_PPTX_XML_NODES = 1_000_000;
 /** Relationship types whose targets the renderer parses as XML, whatever the target part is named. */
 const PPTX_XML_PART_TYPES = new Set(
@@ -27,8 +29,8 @@ export function assertPptxArchiveWithinLimits(
   return assertOoxmlPartsWithinLimits(source, {
     guardOptions: {
       description: 'PPTX',
-      maxEntries: options.maxEntries ?? DEFAULT_MAX_PPTX_ENTRIES,
-      maxUncompressedBytes: options.maxUncompressedBytes ?? DEFAULT_MAX_PPTX_UNCOMPRESSED_BYTES,
+      maxEntries: options.maxEntries ?? PPTX_ARCHIVE_ENTRY_LIMIT,
+      maxUncompressedBytes: options.maxUncompressedBytes ?? PPTX_ARCHIVE_EXPANSION_LIMIT,
       signal: options.signal,
     },
     partName: /\.(?:xml|rels)$/i,

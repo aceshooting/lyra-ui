@@ -41,6 +41,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Pionnáil {label} ag an tús',
   dataGridPinEnd: 'Pionnáil {label} ag an deireadh',
   dataGridUnpin: 'Díphionnáil {label}',
+  dataGridEditorNoValue: 'Gan luach',
   dataGridRowsPerPage: 'Rónna in aghaidh an leathanaigh',
   dataGridTreeLimitReached: 'Fágadh rónna neadaithe breise ar lár mar gur sroicheadh teorainn chrann na greille sonraí.',
   tableRowTotal: 'Iomlán',

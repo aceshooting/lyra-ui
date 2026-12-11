@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Rögzítés az elejére: {label}',
   dataGridPinEnd: 'Rögzítés a végére: {label}',
   dataGridUnpin: 'Rögzítés feloldása: {label}',
+  dataGridEditorNoValue: 'Nincs érték',
   dataGridRowsPerPage: 'Sorok oldalanként',
   dataGridTreeLimitReached: 'További beágyazott sorok kimaradtak, mert az adatrács elérte a fakorlátot.',
   tableRowTotal: 'Összesen',

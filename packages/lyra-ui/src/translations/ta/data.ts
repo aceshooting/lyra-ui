@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label}-ஐ தொடக்கத்தில் நிலைநிறுத்து',
   dataGridPinEnd: '{label}-ஐ முடிவில் நிலைநிறுத்து',
   dataGridUnpin: '{label}-இன் நிலையை நீக்கு',
+  dataGridEditorNoValue: 'மதிப்பு இல்லை',
   dataGridRowsPerPage: 'ஒரு பக்கத்திற்கான வரிசைகள்',
   dataGridTreeLimitReached: 'தரவு கட்டத்தின் மர வரம்பை எட்டியதால் கூடுதல் உள்ளமை வரிசைகள் விடுபட்டன.',
   tableRowTotal: 'மொத்தம்',

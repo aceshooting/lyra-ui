@@ -188,6 +188,20 @@ export function canRequestFullscreen(element: Element | null | undefined): boole
   );
 }
 
+/** Element fullscreen capability of a document's own realm, read from that realm's `HTMLElement`
+ * prototype so an element's own `requestFullscreen()` override cannot report support. */
+export function canFullscreenInRealm(documentRef: Document | null | undefined): boolean {
+  const ownerWindow = documentRef?.defaultView;
+  return typeof ownerWindow?.HTMLElement?.prototype.requestFullscreen === 'function' &&
+    documentRef!.fullscreenEnabled !== false;
+}
+
+/** A `NotSupportedError` rejection built in the host's own realm, as the platform rejects. */
+export function rejectNotSupported(host: Element, message: string): Promise<never> {
+  const DOMExceptionConstructor = host.ownerDocument.defaultView?.DOMException ?? DOMException;
+  return Promise.reject(new DOMExceptionConstructor(message, 'NotSupportedError'));
+}
+
 /** Feature-based fullscreen-exit capability check. */
 export function canExitFullscreen(documentRef: Document | null | undefined): boolean {
   return Boolean(documentRef && typeof documentRef.exitFullscreen === 'function');

@@ -35,6 +35,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Καρφίτσωμα του {label} στην αρχή',
   dataGridPinEnd: 'Καρφίτσωμα του {label} στο τέλος',
   dataGridUnpin: 'Ξεκαρφίτσωμα του {label}',
+  dataGridEditorNoValue: 'Χωρίς τιμή',
   dataGridRowsPerPage: 'Γραμμές ανά σελίδα',
   dataGridTreeLimitReached: 'Παραλείφθηκαν επιπλέον ένθετες γραμμές επειδή συμπληρώθηκε το όριο δέντρου του πλέγματος δεδομένων.',
   tableRowTotal: 'Σύνολο',

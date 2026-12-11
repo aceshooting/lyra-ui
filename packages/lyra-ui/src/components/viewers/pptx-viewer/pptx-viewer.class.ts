@@ -51,10 +51,16 @@ import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import { invalidateLyraLocaleCache } from '../../../internal/localization-runtime.js';
 import { boundedViewerSearchQuery, ViewerSearchWorkBudget } from '../viewer-search-limits.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { canExitFullscreen, canFullscreenInRealm, rejectNotSupported } from '../../../internal/media-controller.js';
+import { motionScrollBehavior } from '../../../internal/motion.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
+import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { alignPptxSpeakerNotes, readPptxSpeakerNotes } from './pptx-notes.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_anchorJumped, LYRA_DEFAULT_anchorJumpedToPage, LYRA_DEFAULT_anchorNotFound, LYRA_DEFAULT_loading, LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
-import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_pptxViewerFidelityNotice, LYRA_DEFAULT_pptxViewerLabel, LYRA_DEFAULT_pptxViewerMissingLibrary, LYRA_DEFAULT_pptxViewerNextSlide, LYRA_DEFAULT_pptxViewerPreviousSlide, LYRA_DEFAULT_pptxViewerRenderError, LYRA_DEFAULT_pptxViewerSlideOf } from '../../../internal/default-strings/viewers.generated.js';
+import { LYRA_DEFAULT_documentPreviewFailedToLoad, LYRA_DEFAULT_documentPreviewResourceTooLarge, LYRA_DEFAULT_documentPreviewUrlNotAllowed, LYRA_DEFAULT_pptxViewerFidelityNotice, LYRA_DEFAULT_pptxViewerLabel, LYRA_DEFAULT_pptxViewerMissingLibrary, LYRA_DEFAULT_pptxViewerNextSlide, LYRA_DEFAULT_pptxViewerNoNotes, LYRA_DEFAULT_pptxViewerNotesLabel, LYRA_DEFAULT_pptxViewerNotesUnavailable, LYRA_DEFAULT_pptxViewerPreviousSlide, LYRA_DEFAULT_pptxViewerRenderError, LYRA_DEFAULT_pptxViewerSlideOf } from '../../../internal/default-strings/viewers.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type {
@@ -65,6 +71,8 @@ export type {
 } from '../viewer-diagnostics.js';
 
 type PptxPhase = 'idle' | 'loading' | 'mounted' | 'error';
+type PptxNotesStatus = 'idle' | 'loading' | 'ready' | 'unavailable';
+const FULLSCREEN_UNAVAILABLE = 'Fullscreen is unavailable for this presentation.';
 const MAX_PPTX_SEARCH_MATCHES = 10_000;
 const MAX_PPTX_THUMBNAIL_WIDTH = 2_048;
 const MIN_PPTX_ZOOM = 0.25;
@@ -88,6 +96,7 @@ export interface LyraPptxViewerEventMap extends LyraTextViewerTargetEventMap {
   'lr-text-select': CustomEvent<TextSelectDetail>;
   'lr-viewer-diagnostic': CustomEvent<LyraViewerDiagnosticEventDetail>;
   'lr-page-viewer-state-change': CustomEvent<LyraPageViewerStateChangeDetail>;
+  'lr-fullscreen-change': CustomEvent<{ fullscreen: boolean }>;
 }
 
 class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
@@ -95,7 +104,7 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
 /**
  * Best-effort client-side PPTX viewer with optional `@aiden0z/pptx-renderer`.
  * An always-visible fidelity notice covers unrendered animations, equations, embedded OLE
- * objects, notes, and several advanced effects.
+ * objects, and several advanced effects.
  * Remote bytes and measured ZIP expansion are bounded before renderer parsing. Peers lacking
  * complete, safely bounded ZIP limits fail closed.
  * Slides and thumbnails block external images, picture fills, audio, video, and posters linked
@@ -105,7 +114,14 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * Lyra assigns no slide fragment IDs. Fragments require exact DOM IDs in mounted renderer output;
  * these IDs are unstable. Use `page`/`goToSlide()` or `text-quote`.
  * Local `data` (a Blob, File, or ArrayBuffer) takes precedence over `src` under the same limits.
- * `fit` picks the scaling baseline and `zoom` multiplies it. Speaker notes are not shown.
+ * `fit` picks the scaling baseline and `zoom` multiplies it.
+ * `show-notes` shows the current slide's speaker notes as plain text below the slides;
+ * `getSlideNotes()` reads them without showing them. Notes are read only when first needed.
+ * The host presents fullscreen through `requestFullscreen()`; while fullscreen, ArrowRight and
+ * ArrowLeft (swapped under right-to-left direction, as the pager mirrors), PageDown and PageUp,
+ * Home and End change slides, and Escape exits. Style it with `lr-pptx-viewer:fullscreen`. Focus
+ * moves into the viewer when presenting starts and returns to the previously focused element when
+ * it ends, or stays on the viewer when that element is gone.
  *
  * @customElement lr-pptx-viewer
  * @event lr-load - Fired after a presentation opens. `detail: { slideCount }`.
@@ -131,6 +147,10 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  *   `detail.diagnostic` includes a stable code, source, cause, `fatal`, and page/node when known.
  * @event lr-page-viewer-state-change - Correlated page lifecycle state for `lr-page-rail` and
  *   other page-addressed integrations. `detail.snapshot` equals `pageViewerSnapshot`.
+ * @event lr-fullscreen-change - Fired after the viewer becomes or stops being the fullscreen element,
+ *   including the browser's own exit, another element taking fullscreen over it, and removal from
+ *   the document; the removal notification reaches only listeners on the element itself.
+ *   `detail: { fullscreen: boolean }`. Bubbling, composed, and non-cancelable.
  * @csspart base - The named viewer region with explicit `aria-busy`.
  * @csspart spinner - The shared loading treatment.
  * @csspart header - The optional presentation-name row.
@@ -145,8 +165,16 @@ class LyraPptxViewerBase extends LyraElement<LyraPptxViewerEventMap> {}
  * @csspart next-button - Next-slide button.
  * @csspart next-icon - Next-slide icon; mirrors with effective RTL direction.
  * @csspart container - The renderer-owned output container.
+ * @csspart notes - With `show-notes`, the speaker-notes region below the slides, named by its label.
+ *   It scrolls past `--lr-pptx-viewer-notes-max-height` and is `aria-busy` while notes are read.
+ * @csspart notes-label - The visible "Speaker notes" label naming the notes region.
+ * @csspart notes-text - The current slide's notes as plain text, with its line breaks kept.
+ * @csspart notes-empty - Shown instead of `notes-text` when the current slide has no notes.
+ * @csspart notes-unavailable - Shown instead of `notes-text` when the slide's notes could not be read.
  * @cssprop [--lr-pptx-viewer-max-height=none] - Maximum block size of the scrollable renderer
  *   output container before it scrolls internally. Also settable via the `max-height` property.
+ * @cssprop [--lr-pptx-viewer-notes-max-height=var(--lr-size-10rem)] - Maximum block size of
+ *   `[part="notes"]` before it scrolls internally.
  * @cssprop [--lr-viewer-pager-button-hover-bg=var(--lr-color-brand-quiet)] - Hover fill and press tint base for the pager buttons.
  * @status stable
  * @since 4.0.0
@@ -167,6 +195,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     pptxViewerLabel: LYRA_DEFAULT_pptxViewerLabel,
     pptxViewerMissingLibrary: LYRA_DEFAULT_pptxViewerMissingLibrary,
     pptxViewerNextSlide: LYRA_DEFAULT_pptxViewerNextSlide,
+    pptxViewerNoNotes: LYRA_DEFAULT_pptxViewerNoNotes,
+    pptxViewerNotesLabel: LYRA_DEFAULT_pptxViewerNotesLabel,
+    pptxViewerNotesUnavailable: LYRA_DEFAULT_pptxViewerNotesUnavailable,
     pptxViewerPreviousSlide: LYRA_DEFAULT_pptxViewerPreviousSlide,
     pptxViewerRenderError: LYRA_DEFAULT_pptxViewerRenderError,
     pptxViewerSlideOf: LYRA_DEFAULT_pptxViewerSlideOf,
@@ -195,6 +226,12 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   @property({ converter: blankNumberConverter(1), reflect: true }) page = 1;
   /** A CSS `max-height` that caps the scrollable renderer output container; invalid values are ignored. */
   @property({ attribute: 'max-height' }) maxHeight = '';
+  /** Shows the current slide's speaker notes as plain text in `[part="notes"]` below the slides,
+   *  following slide changes. A slide without notes shows a localized empty state; notes that
+   *  cannot be read within the archive limits show a localized unavailable state, never an error.
+   *  Until notes are first read, the viewer keeps a reference to the opened archive bytes; it is
+   *  released once they are read or the presentation is replaced. Defaults to `false`. */
+  @property({ type: Boolean, attribute: 'show-notes', reflect: true }) showNotes = false;
   /**
    * Fills a parent with a definite block size (a dialog body, a sized flex column, a grid cell):
    * the host takes `block-size: 100%`, the other rows keep their own height, and the slide `[part="container"]` takes
@@ -315,6 +352,23 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   @state() private slideCount = 0;
   @state() private currentSlideIndex = 0;
   @query('[part="container"]') private containerEl?: HTMLElement;
+  @query('[part="notes"]') private notesEl?: HTMLElement;
+  @query('[part="base"]') private baseEl?: HTMLElement;
+  @state() private notesStatus: PptxNotesStatus = 'idle';
+  /** Notes per renderer slide index once read; `null` entries could not be read. */
+  private slideNotes: readonly (string | null)[] = [];
+  /** The opened archive, kept only until its notes are read. */
+  private notesSource?: ArrayBuffer;
+  private notesTask?: Promise<void>;
+  private notesAbort?: AbortController;
+  /** Whether this host is the fullscreen element. */
+  @state() private presenting = false;
+  /** Focus outside the viewer when presenting began, returned to when it ends. */
+  private presenterReturnFocus?: Element | null;
+  /** After presenting ends with nowhere to return focus, `base` stays focusable until focus leaves. */
+  @state() private retainBaseFocus = false;
+  /** The document observed while presenting, so a nested fullscreen change is noticed too. */
+  private presenterDocument?: Document;
 
   /** @internal Test seam for replacing the optional renderer. */
   loadRenderer: () => Promise<PptxRendererModule | null> = getPptxRenderer;
@@ -467,6 +521,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         if (this.page === page) void this.goToSlide(page - 1);
       }, 'page-navigation');
     }
+    if (changed.has('showNotes') && this.showNotes && this.phase === 'mounted' && !this.opening) {
+      this.scheduleAfterUpdate(() => { void this.loadNotes(); }, 'notes');
+    }
     if ((changed.has('zoom') || changed.has('fit')) && this.viewer) {
       this.scheduleAfterUpdate(() => { void this.applyView(); }, 'view');
     }
@@ -505,11 +562,16 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
   // The outer region carries the viewer name; the scroll body gets its own name.
   private readonly scrollRegions = trackScrollRegions(this, () => [
     this.containerEl ? { el: this.containerEl, name: this.localize('scrollerLabel') } : null,
+    // The notes region is already named by its visible label; it only needs a stop while it scrolls.
+    this.notesEl ? { el: this.notesEl, role: false } : null,
   ]);
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.announcements.connect();
+    this.addEventListener('fullscreenchange', this.onFullscreenChange);
+    // A move ends fullscreen without notifying this element.
+    this.syncPresenting();
     const moved = this.detached.cancel();
     // After a genuine disconnect updated()'s `src` gate won't fire again, so re-arm the mount.
     if (this.hasUpdated && this.documentSource && (!moved || this.phase === 'loading')) this.scheduleAfterUpdate(() => { void this.mount(); });
@@ -517,6 +579,10 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
 
   override disconnectedCallback(): void {
     this.announcements.disconnect();
+    this.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    // Removal ends fullscreen; the platform then notifies the document, not this element.
+    this.syncPresenting();
+    this.retainBaseFocus = false;
     super.disconnectedCallback();
     this.detached.schedule();
   }
@@ -584,7 +650,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return;
     const generation = this.generation;
     try {
-      await viewer.goToSlide(index);
+      await viewer.goToSlide(index, this.slideScrollOptions());
     } catch (error) {
       // Superseded work is recognised by ownership alone: an AbortError from the current renderer
       // is a failure like any other rejection.
@@ -608,6 +674,163 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       this.commitSlide(viewer.currentSlideIndex);
     }
   }
+
+  /** How a list layout scrolls to a slide: animated, or instantly under reduced motion. */
+  private slideScrollOptions(): ScrollIntoViewOptions {
+    return { behavior: motionScrollBehavior(this), block: 'center' };
+  }
+
+  /**
+   * Resolves the plain-text speaker notes of a zero-based slide, defaulting to the current one:
+   * `''` when the slide has no notes, and `null` for an invalid index, before a presentation has
+   * mounted, or when the notes cannot be read within the archive limits. The first call reads every
+   * slide's notes; later calls answer from that read. The text is untrusted presentation content.
+   */
+  async getSlideNotes(index: number = this.currentSlideIndex): Promise<string | null> {
+    const viewer = this.currentViewer();
+    if (!viewer || !Number.isSafeInteger(index) || index < 0 || index >= viewer.slideCount) return null;
+    await this.loadNotes();
+    if (viewer !== this.currentViewer() || this.notesStatus !== 'ready') return null;
+    return this.slideNotes[index] ?? null;
+  }
+
+  /** Reads every slide's notes once per opened presentation; a failure is the unavailable state. */
+  private loadNotes(): Promise<void> {
+    if (this.notesTask) return this.notesTask;
+    const viewer = this.currentViewer();
+    const source = this.notesSource;
+    if (!viewer || !source) return Promise.resolve();
+    const abort = new AbortController();
+    this.notesAbort = abort;
+    this.notesStatus = 'loading';
+    const task = (async () => {
+      let notes: (string | null)[] | null = null;
+      try {
+        notes = alignPptxSpeakerNotes(
+          await readPptxSpeakerNotes(source, { signal: abort.signal }),
+          viewer.slidePaths?.() ?? null,
+          viewer.slideCount,
+        );
+      } catch {
+        notes = null;
+      }
+      // A source assigned meanwhile retires these notes even before its mount tears the viewer down.
+      if (abort.signal.aborted || viewer !== this.currentViewer()) return;
+      this.notesSource = undefined;
+      this.slideNotes = notes ?? [];
+      this.notesStatus = notes ? 'ready' : 'unavailable';
+    })();
+    this.notesTask = task;
+    return task;
+  }
+
+  private resetNotes(): void {
+    this.notesAbort?.abort();
+    this.notesAbort = undefined;
+    this.notesTask = undefined;
+    this.notesSource = undefined;
+    this.slideNotes = [];
+    this.notesStatus = 'idle';
+  }
+
+  /** Whether the Fullscreen API is available to present this viewer: the element is connected,
+   *  the platform supports element fullscreen, and the document allows it. */
+  canRequestFullscreen(): boolean {
+    return this.isConnected && canFullscreenInRealm(this.ownerDocument);
+  }
+
+  /**
+   * Presents the viewer fullscreen. Rejects with a `NotSupportedError` `DOMException` when the
+   * Fullscreen API is unavailable or disallowed (see `canRequestFullscreen()`); otherwise behaves
+   * as the platform request, which needs a user gesture.
+   */
+  override requestFullscreen(options?: FullscreenOptions): Promise<void> {
+    if (!this.canRequestFullscreen()) return rejectNotSupported(this, FULLSCREEN_UNAVAILABLE);
+    return super.requestFullscreen(options);
+  }
+
+  /** Leaves fullscreen when this viewer is the fullscreen element; otherwise resolves unchanged. */
+  exitFullscreen(): Promise<void> {
+    if (!this.isFullscreenElement()) return Promise.resolve();
+    if (!canExitFullscreen(this.ownerDocument)) return rejectNotSupported(this, FULLSCREEN_UNAVAILABLE);
+    return this.ownerDocument.exitFullscreen();
+  }
+
+  private isFullscreenElement(): boolean {
+    if (!this.isConnected) return false;
+    try {
+      return (this.getRootNode() as Document | ShadowRoot).fullscreenElement === this;
+    } catch {
+      return false;
+    }
+  }
+
+  private readonly onFullscreenChange = (): void => {
+    this.syncPresenting();
+  };
+
+  /** While presenting, document-level changes (another element taking or leaving fullscreen)
+   *  are observed too; the listener lives exactly as long as the presenting state. */
+  private observePresenterDocument(observe: boolean): void {
+    this.presenterDocument?.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    this.presenterDocument = observe ? this.ownerDocument : undefined;
+    this.presenterDocument?.addEventListener('fullscreenchange', this.onFullscreenChange);
+  }
+
+  private syncPresenting(): void {
+    const next = this.isFullscreenElement();
+    if (next === this.presenting) return;
+    this.presenting = next;
+    this.observePresenterDocument(next);
+    if (next) this.retainBaseFocus = false;
+    const returnFocus = this.presenterReturnFocus;
+    this.presenterReturnFocus = undefined;
+    const origin = next && !shadowFocusTarget(this) ? activeFocusFromHost(this) : undefined;
+    if (origin !== undefined) this.presenterReturnFocus = origin;
+    this.emit('lr-fullscreen-change', { fullscreen: next });
+    if (origin !== undefined) {
+      // Keys reach the presenter handler only from focus inside the viewer. Focus a listener or
+      // the user moved meanwhile is theirs.
+      void this.updateComplete.then(() => {
+        if (this.presenting && !shadowFocusTarget(this) && activeFocusFromHost(this) === origin) {
+          this.baseEl?.focus({ preventScroll: true });
+        }
+      });
+    } else if (this.isConnected && this.baseEl && shadowFocusTarget(this) === this.baseEl) {
+      if (returnFocus?.isConnected) (returnFocus as HTMLElement).focus?.({ preventScroll: true });
+      // With nowhere else to go, focus stays on the viewer instead of falling to the body.
+      if (shadowFocusTarget(this) === this.baseEl) this.retainBaseFocus = true;
+    }
+  }
+
+  private readonly onBaseFocusOut = (event: FocusEvent): void => {
+    if (this.retainBaseFocus && !this.presenting && event.composedPath()[0] === this.baseEl) this.retainBaseFocus = false;
+  };
+
+  /** Presenter keys while fullscreen; editing and widget descendants keep their own keys. */
+  private readonly onPresenterKeydown = (event: KeyboardEvent): void => {
+    if (!this.presenting || shouldIgnoreNavigationKey(event)) return;
+    if (keyEventOwnedByInnerControl(event, { container: this })) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      void this.exitFullscreen().catch(() => undefined);
+      return;
+    }
+    const current = this.currentSlideIndex;
+    const step = this.effectiveDirection === 'rtl' ? -1 : 1;
+    const targets: Readonly<Record<string, number>> = {
+      PageDown: current + 1,
+      PageUp: current - 1,
+      ArrowRight: current + step,
+      ArrowLeft: current - step,
+      Home: 0,
+      End: this.slideCount - 1,
+    };
+    if (!Object.hasOwn(targets, event.key) || !this.currentViewer() || this.slideCount === 0) return;
+    event.preventDefault();
+    const index = Math.min(Math.max(targets[event.key]!, 0), this.slideCount - 1);
+    if (index !== current) void this.goToSlide(index);
+  };
 
   /** Renders a one-based slide preview into `container`. The caller owns the returned handle.
    *  Resolves `false` for an invalid page or while a newly assigned `src` has not mounted. */
@@ -704,6 +927,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.viewerUnsubscribe = undefined;
     this.viewer = undefined;
     this.appliedView = undefined;
+    this.resetNotes();
     this.resetPptxSearchState();
     try { unsubscribe?.(); } catch { /* Continue releasing the retired renderer. */ }
     try { viewer?.destroy(); } catch { /* Replacement and disconnect must finish. */ }
@@ -778,7 +1002,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
     this.disposeSearchHighlight();
     try {
       viewer.clearSearchHighlights();
-      await viewer.goToSlide(match.slideIndex);
+      await viewer.goToSlide(match.slideIndex, this.slideScrollOptions());
       if (generation !== this.pptxSearchGeneration || viewer !== this.viewer) return;
       // A peer that navigates without a slidechange still moves the viewer's own slide state.
       if (viewer.currentSlideIndex !== this.currentSlideIndex) this.commitSlide(viewer.currentSlideIndex);
@@ -909,6 +1133,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         throw new TypeError('The PPTX renderer did not expose the required viewer capabilities.');
       }
       this.viewer = viewer;
+      this.notesSource = buffer;
       this.appliedView = view;
       this.viewerUnsubscribe = viewer.subscribe(this.onViewerEvent);
       this.slideCount = viewer.slideCount;
@@ -923,6 +1148,7 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
       if (!this.isLoadStale(token)) this.emit('lr-load', { slideCount: viewer.slideCount });
       // A view change made while the renderer was opening applies now.
       if (!this.isLoadStale(token)) void this.applyView();
+      if (!this.isLoadStale(token) && this.showNotes) void this.loadNotes();
     } catch (error) {
       if (!this.isLoadStale(token)) this.reportLoadError(error, this.renderErrorMessage, token);
     } finally {
@@ -946,7 +1172,28 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         ${renderViewerPagerButton('next', this.localize('pptxViewerNextSlide'), this.currentSlideIndex >= this.slideCount - 1, () => void this.goToSlide(this.currentSlideIndex + 1))}
       </div>
       <div part="container"></div>
+      ${this.renderNotes()}
     `;
+  }
+
+  private renderNotes(): TemplateResult | typeof nothing {
+    if (!this.showNotes || this.opening) return nothing;
+    const status = this.notesStatus;
+    const text = status === 'ready' ? this.slideNotes[this.currentSlideIndex] ?? null : undefined;
+    let body: TemplateResult | typeof nothing = nothing;
+    if (status === 'unavailable' || text === null) {
+      body = html`<p part="notes-unavailable">${this.localize('pptxViewerNotesUnavailable')}</p>`;
+    } else if (text === '') {
+      body = html`<p part="notes-empty">${this.localize('pptxViewerNoNotes')}</p>`;
+    } else if (text !== undefined) {
+      body = html`<p part="notes-text">${text}</p>`;
+    }
+    return html`<div
+      part="notes"
+      role="region"
+      aria-labelledby="notes-label"
+      aria-busy=${status === 'ready' || status === 'unavailable' ? 'false' : 'true'}
+    ><div part="notes-label" id="notes-label">${this.localize('pptxViewerNotesLabel')}</div>${body}</div>`;
   }
 
   /** Explicit empty `label` clears the name; blank text falls through to `name`, then the default. */
@@ -964,6 +1211,9 @@ export class LyraPptxViewer extends TextViewerTarget(LyraPptxViewerBase) {
         role=${viewerSemanticRole(this, 'region') ?? nothing}
         aria-label=${ariaLabel ?? nothing}
         aria-busy=${this.phase === 'loading' || this.opening ? 'true' : 'false'}
+        tabindex=${this.presenting || this.retainBaseFocus ? '-1' : nothing}
+        @keydown=${this.onPresenterKeydown}
+        @focusout=${this.onBaseFocusOut}
         style=${styleMap(maxHeight ? { '--lr-pptx-viewer-max-height': maxHeight } : {})}
       >
         <div part="header" ?hidden=${!this.name}><span part="name">${this.name}</span></div>

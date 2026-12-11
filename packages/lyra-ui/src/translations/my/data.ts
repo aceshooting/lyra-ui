@@ -33,6 +33,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: '{label} ကို အစတွင် ချိတ်ထားရန်',
   dataGridPinEnd: '{label} ကို အဆုံးတွင် ချိတ်ထားရန်',
   dataGridUnpin: '{label} ကို ချိတ်ဖြုတ်ရန်',
+  dataGridEditorNoValue: 'တန်ဖိုး မရှိ',
   dataGridRowsPerPage: 'စာမျက်နှာတစ်ခုလျှင် အတန်းအရေအတွက်',
   dataGridTreeLimitReached: 'ဒေတာဇယား အဆင့်ဆင့်ကန့်သတ်ချက်သို့ ရောက်သွားသဖြင့် ထပ်ဆင့်အတန်းများကို ချန်လှပ်ထားသည်။',
   tableRowTotal: 'စုစုပေါင်း',

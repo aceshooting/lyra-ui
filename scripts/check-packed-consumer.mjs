@@ -209,10 +209,11 @@ const coreRawBudget = {
   // the next 64-byte boundary is 6,649,408. The style-panel launcher's inline design glyph and
   // column-grid dialog bring it to 6,649,882 raw bytes; the next 64-byte boundary is 6,649,920. The
   // graduation of the remaining experimental tags and their fixes bring it to 6,654,244 raw bytes;
-  // the next 64-byte boundary is 6,654,272.
-  reviewedCoreMeasurementBytes: 6_654_244,
+  // the next 64-byte boundary is 6,654,272. Opt-in data-grid editing and pptx speaker notes grow
+  // the graph to 21 files and 6,702,427 raw bytes; the next 64-byte boundary is 6,702,464.
+  reviewedCoreMeasurementBytes: 6_702_427,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 28,
+  selectedRegressionHeadroomBytes: 37,
 };
 
 /**

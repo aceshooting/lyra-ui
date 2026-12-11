@@ -536,9 +536,9 @@ test('checked-in metadata covers the current manifest and inventory', () => {
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-period-picker'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-element-picker'));
   assert.ok(state.metadata.assignments['new-component-experimental'].includes('lr-histogram-core'));
-  assert.equal(state.metadata.assignments['published-stable'].length, 289);
+  assert.equal(state.metadata.assignments['published-stable'].length, 290);
   assert.equal(state.metadata.assignments['published-experimental'].length, 0);
-  assert.equal(state.metadata.assignments['mapped-experimental'].length, 1);
+  assert.equal(state.metadata.assignments['mapped-experimental'].length, 0);
   assert.equal(
     state.metadata.assignments['introduced-mapped-experimental'].length,
     2

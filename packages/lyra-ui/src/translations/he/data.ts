@@ -37,6 +37,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'הצמד את {label} להתחלה',
   dataGridPinEnd: 'הצמד את {label} לסוף',
   dataGridUnpin: 'בטל את ההצמדה של {label}',
+  dataGridEditorNoValue: 'ללא ערך',
   dataGridRowsPerPage: 'שורות בעמוד',
   dataGridTreeLimitReached: 'שורות מקוננות נוספות הושמטו משום שהושגה מגבלת העץ של רשת הנתונים.',
   tableRowTotal: 'סך הכל',

@@ -81,7 +81,7 @@ and optional peers are excluded, so a second component usually costs much less t
 
 - `lr-sparkline` · lr-sparkline.js · `stable` since `4.0.0` · ~34 KiB gzip — a zero-dependency inline SVG trend chart.
 - `lr-stat` · lr-stat.js · `stable` since `4.0.0` · ~40 KiB gzip — a KPI/stat card.
-- `lr-data-grid` · lr-data-grid.js · `experimental` since `4.0.0` · ~171 KiB gzip — a virtualized data grid for client or server data, with sorting, filtering, grouping, trees, paging, pinning, resizing, reordering...
+- `lr-data-grid` · lr-data-grid.js · `stable` since `4.0.0` · ~182 KiB gzip — a virtualized data grid for client or server data, with sorting, filtering, grouping, trees, paging, pinning, resizing, reordering...
 - `lr-table` · lr-table.js · `stable` since `4.0.0` · ~106 KiB gzip — a sort/select-aware data table.
 - `lr-pagination` · lr-pagination.js · `stable` since `4.0.0` · ~67 KiB gzip — controlled, server-friendly page navigation: a numbered page list with elided gaps, optional first/last controls, an optional item-range...
 - `lr-gauge` · lr-gauge.js · `stable` since `4.0.0` · ~32 KiB gzip — a radial, full-circle ring, or linear meter.
@@ -272,7 +272,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-calendar-viewer` · lr-calendar-viewer.js · `stable` since `4.0.0` · ~57 KiB gzip — Parses `.ics` calendars with the optional `ical.js` peer and renders each VEVENT as plain text, preserving summaries, DATE/DATE-TIME...
 - `lr-archive-viewer` · lr-archive-viewer.js · `stable` since `4.0.0` · ~77 KiB gzip — Lists names and declared uncompressed sizes in a ZIP archive without rendering entry contents or loading an archive parser.
 - `lr-ebook-viewer` · lr-ebook-viewer.js · `stable` since `4.0.0` · ~62 KiB gzip — Renders an EPUB with the optional `epubjs` peer.
-- `lr-pptx-viewer` · lr-pptx-viewer.js · `stable` since `4.0.0` · ~62 KiB gzip — Best-effort client-side PPTX viewer with optional `@aiden0z/pptx-renderer`.
+- `lr-pptx-viewer` · lr-pptx-viewer.js · `stable` since `4.0.0` · ~66 KiB gzip — Best-effort client-side PPTX viewer with optional `@aiden0z/pptx-renderer`.
 - `lr-svg-viewer` · lr-svg-viewer.js · `stable` since `4.0.0` · ~62 KiB gzip — Fetches and safely renders an inline SVG document.
 - `lr-html-viewer` · lr-html-viewer.js · `stable` since `4.0.0` · ~57 KiB gzip — Fetches and safely renders an inline HTML document.
 - `lr-dataset-viewer` · lr-dataset-viewer.js · `stable` since `4.0.0` · ~81 KiB gzip — Fetches delimited text and renders a virtualized, accessible data table: a `role="table"` container with a sticky `role="row"` header...

@@ -1097,7 +1097,7 @@ requires `connect-src blob:`.
 
 Best-effort client-side PPTX viewer backed by the optional `@aiden0z/pptx-renderer` peer. A
 localized fidelity notice is always visible because animations, equations, embedded objects,
-speaker notes, and several advanced effects are not rendered.
+and several advanced effects are not rendered.
 
 `data: Blob | ArrayBuffer | null = null` is a property-only source for a Blob, File, or
 ArrayBuffer up to 25 MiB. A supplied value takes precedence over `src` and uses the same
@@ -1115,8 +1115,42 @@ built-in zoom controls, so the application renders its own and sets `zoom`/`fit`
 without view support keeps its current scale, and a rejected view change is reported as a
 recoverable `pptx-slide-render-error` diagnostic.
 
+`showNotes: boolean = false` (attribute `show-notes`, reflected) shows the current slide's speaker
+notes as plain text in `[part="notes"]` below the slides and follows slide changes. The region is
+named by its visible localized label and scrolls past `--lr-pptx-viewer-notes-max-height`. A slide
+without notes shows the localized `notes-empty` state; notes that cannot be read show the localized
+`notes-unavailable` state, never the error state. `getSlideNotes(index?)` reads the same text
+without showing it. Notes are read only when first shown or requested, as plain text from the
+slide's notes body, so no markup or formatting from the presentation is rendered. Until then the
+viewer keeps a reference to the opened archive bytes, released once the notes are read or the
+presentation is replaced.
+
+Presenter mode is the platform Fullscreen API on the host. Call `requestFullscreen()` from a user
+gesture in your own control and gate that control on `canRequestFullscreen()`. While fullscreen, the
+host lays out like `fill`, ArrowRight and ArrowLeft change slides (swapped under right-to-left
+direction, as the pager mirrors), PageDown and PageUp step, Home and End jump to the first and last
+slide, and Escape exits. Keys from text-editing or widget content inside slides are left alone, as
+are Alt, Ctrl and Meta chords. Focus moves into the viewer when presenting starts and returns to
+the previously focused element when it ends, or stays on the viewer when that element is gone. Style the presenting state with
+`lr-pptx-viewer:fullscreen`. Slide navigation scrolls smoothly, or instantly under reduced motion.
+
+```html
+<button type="button" id="present">Present</button>
+<lr-pptx-viewer id="deck" src="/files/deck.pptx" show-notes></lr-pptx-viewer>
+<script type="module">
+  const deck = document.querySelector('#deck');
+  const present = document.querySelector('#present');
+  present.hidden = !deck.canRequestFullscreen();
+  present.addEventListener('click', () => deck.requestFullscreen().catch(() => {}));
+  deck.addEventListener('lr-fullscreen-change', (event) => {
+    present.textContent = event.detail.fullscreen ? 'Presenting' : 'Present';
+  });
+</script>
+```
+
 **Properties:** `src: string = ''`, `data: Blob | ArrayBuffer | null = null` (property only),
-`zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `name: string = ''`, `label?: string`,
+`zoom: number = 1`, `fit: LyraPptxViewerFit = 'width'`, `showNotes: boolean = false` (attribute
+`show-notes`, reflected), `name: string = ''`, `label?: string`,
 `page: number = 1` (reflected, one-based current slide), and `maxHeight: string = ''` (attribute `max-height`). Assigning
 `page` while ready navigates to that slide. Omitting `label` reads back `undefined` and falls back to
 `name`, then a localized default; an explicit empty string clears it. `name` is also the visible
@@ -1149,6 +1183,14 @@ at most 10,000 validated results, navigates the matching slide, and paints a ren
 overlay. Queries are capped at 4,096 code units and one result-validation pass at 4,000,000 code
 units; a truncated pass reports `matchCountExact: false`. `searchNext()`, `searchPrevious()`, and `clearSearch()` navigate/dispose those model
 results. `scrollToAnchor()` remains available for renderer output that exposes DOM text.
+`getSlideNotes(index = current)` resolves the zero-based slide's speaker notes as plain text: `''`
+when the slide has none, and `null` for an invalid index, before a presentation has mounted, or
+when its notes cannot be read. Treat the text as untrusted content.
+`canRequestFullscreen()` reports whether the Fullscreen API can present the connected viewer: the
+page's own element-fullscreen support, not merely the presence of this method.
+`requestFullscreen(options?)` rejects with a `NotSupportedError` `DOMException` when it cannot and
+otherwise makes the platform request, which needs a user gesture. `exitFullscreen()` leaves
+fullscreen when this viewer is the fullscreen element and otherwise resolves without change.
 
 **Events:**
 
@@ -1174,6 +1216,11 @@ results. `scrollToAnchor()` remains available for renderer output that exposes D
   `scrollToAnchor()` call is applied.
 - `lr-text-select` — `detail: TextSelectDetail` (`{ text: string; anchor: LyraAnchor | null; rects:
 DOMRect[] }`) — fired after a selection ends inside the rendered presentation.
+- `lr-fullscreen-change` — `detail: { fullscreen: boolean }` — fired after the viewer becomes or
+  stops being the fullscreen element, including the browser's own exit, another element taking
+  fullscreen over it, and removal from the document. The removal notification reaches only
+  listeners on the element itself, since it is already detached. The same name and detail as
+  `lr-widget`'s notification. Bubbling, composed, and non-cancelable.
 
 `lr-highlight-activate` is not part of this viewer's event contract: painted renderer-text
 highlights are passive and cannot be activated.
@@ -1186,7 +1233,9 @@ while its content overflows.
 
 **CSS parts:** `base` (the named region with explicit `aria-busy="true"|"false"`), `header`, `name`,
 `notice`, `spinner`, `error`, `nav`, `previous-button`, `previous-icon`, `slide-count`,
-`next-button`, `next-icon`, `container`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
+`next-button`, `next-icon`, `container`, `notes` (with `show-notes`, the labelled notes region,
+`aria-busy="true"` while notes are read), `notes-label`, `notes-text` (the current slide's notes,
+line breaks kept), `notes-empty`, `notes-unavailable`, and `anchor-live-region` (an aria-hidden, non-live shadow mirror of the
 latest anchor-jump message; the spoken copy is appended to the shared document-level polite sink
 only while the viewer and its composed ancestors are exposed to the accessibility tree). While
 loading, `spinner` shows the shared visible loading treatment; later loading and error transitions
@@ -1196,7 +1245,9 @@ mirror under effective RTL direction, including inherited `dir` changes.
 
 **Themeable custom properties:** `--lr-pptx-viewer-max-height` (default `none`) — maximum block
 size of `[part="container"]` before it scrolls internally; also settable via the `max-height`
-property, which writes this token inline. `--lr-viewer-pager-button-hover-bg`
+property, which writes this token inline. `--lr-pptx-viewer-notes-max-height` (default
+`var(--lr-size-10rem)`) — maximum block size of `[part="notes"]` before it scrolls internally.
+`--lr-viewer-pager-button-hover-bg`
 (default `var(--lr-color-brand-quiet)`) sets the pager buttons' hover fill and the base for their
 pressed fill.
 
@@ -1218,7 +1269,9 @@ ZIP entries, measured ZIP expansion at 256 MiB, and the parsed XML parts at 1,00
 Exceeding any of them replaces the presentation with the localized
 `documentPreviewResourceTooLarge` message. The optional peer must expose complete recommended
 ZIP limits within Lyra's safety ceilings; missing, malformed, or more-permissive limits make it
-unavailable and the viewer fails closed.
+unavailable and the viewer fails closed. Speaker notes read only the presentation part, slide
+relationships and the referenced notes parts of that same archive, each part capped at 1 MiB and
+8 MiB in total; a part beyond a cap, or malformed, leaves that slide's notes unavailable.
 
 Initial rendering, slide navigation, and thumbnails block presentation-linked external images,
 background and shape/text picture fills, audio, video, and posters. Embedded package media remains
@@ -1231,7 +1284,12 @@ state.
 `PptxViewerAdapter`, `PptxViewerAdapterEvent`, `PptxTextSearchResult`, `PptxFitMode`
 (`'contain' | 'none'`), and `PptxSearchHighlightHandle`/`PptxThumbnailHandle` are exported from the
 granular PPTX loader module. The adapter's optional `setFitMode()`/`setZoom()` resolve `false` when
-the renderer lacks view support.
+the renderer lacks view support. `goToSlide(index, scrollOptions?)` forwards `scrollOptions` to the
+renderer's list scrolling; the component passes `{ behavior, block: 'center' }` with an instant
+`behavior` under reduced motion. The optional `slidePaths()` returns each slide's archive part path
+in index order (read from the renderer instance's `presentationData.slides[].slidePath`), or `null`
+when the renderer exposes no such model; speaker notes align by those paths and otherwise by
+presentation order.
 The shared diagnostic
 types are `LyraViewerDiagnostic`, `LyraViewerDiagnosticCode`, `LyraViewerDiagnosticSeverity`, and
 `LyraViewerDiagnosticEventDetail`.
@@ -3882,7 +3940,8 @@ These named interfaces and helper signatures are available to typed integrations
   `PptxViewerAdapter {
     readonly slideCount: number;
     readonly currentSlideIndex: number;
-    goToSlide(index: number): Promise<void>;
+    goToSlide(index: number, scrollOptions?: ScrollIntoViewOptions): Promise<void>;
+    slidePaths?(): readonly string[] | null;
     searchText(query: string, options?: {
       matchCase?: boolean;
     }): PptxTextSearchResult[];
@@ -3902,7 +3961,10 @@ These named interfaces and helper signatures are available to typed integrations
   `PptxViewerApi extends EventTarget {
     slideCount: number;
     currentSlideIndex: number;
-    goToSlide(index: number): Promise<void> | void;
+    goToSlide(index: number, scrollOptions?: ScrollIntoViewOptions): Promise<void> | void;
+    readonly presentationData?: {
+      readonly slides?: unknown;
+    } | null;
     searchText(query: string, options?: {
       matchCase?: boolean;
     }): PptxTextSearchResult[];

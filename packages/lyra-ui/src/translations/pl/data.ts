@@ -39,6 +39,7 @@ const strings: LyraLocaleStrings = {
   dataGridPinStart: 'Przypnij {label} na początku',
   dataGridPinEnd: 'Przypnij {label} na końcu',
   dataGridUnpin: 'Odepnij {label}',
+  dataGridEditorNoValue: 'Brak wartości',
   dataGridRowsPerPage: 'Wiersze na stronę',
   dataGridTreeLimitReached: 'Pominięto dodatkowe zagnieżdżone wiersze, ponieważ osiągnięto limit drzewa siatki danych.',
   tableRowTotal: 'Suma',

@@ -3,12 +3,12 @@ import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-fe
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
-import { downloadBlob } from '../../../internal/csv.js';
+import { downloadBlob, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
 import { CollectionSourceTracker } from '../../../internal/collection-source-tracker.js';
-import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
+import { css, html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { booleanProperty, liveBooleanProperty } from '../../../internal/native-boolean-property.js';
@@ -47,6 +47,10 @@ import {
   writeClipboardText,
   type LyraClipboardWriteOutcome,
 } from '../../../internal/clipboard.js';
+import type { DataGridEditingAccess, DataGridEditingController } from './data-grid-editing.js';
+import type { DataGridEditingKit } from './data-grid-editing-kit.js';
+import { activeTint, focusRingOffset } from '../../../internal/interactive-control.styles.js';
+import { formControlTouchFontFloor } from '../../../internal/form-control/touch-font-floor.styles.js';
 import {
   activateNonmodalOverlay,
   type OverlayHandle,
@@ -69,17 +73,18 @@ import {
 import type {} from '../../overlays/overlay/dropdown.class.js';
 import type {} from '../../layout/menu/dropdown-item.class.js';
 import { styles } from './data-grid.styles.js';
+import type { DataGridCellAddress, DataGridCellRange } from './data-grid-types.js';
 import type { DataGridAppearance, DataGridCellContextMenuDetail, DataGridColumn, DataGridCopyOptions, DataGridCsvOptions, DataGridExportOptions, DataGridFacets, DataGridFilter, DataGridKey, DataGridPageDetail, DataGridPinSide, DataGridRequest, DataGridResponse, DataGridScrollOptions, DataGridSelectable, DataGridSize, DataGridSortingState, DataGridState, LyraDataGridEventMap, SortingState } from './data-grid-types.js';
 import type { LyraPaginationFormat } from '../pagination/pagination.class.js';
 import { captureFocusContinuity, safeDeepActiveElement, shadowFocusTarget } from '../../../internal/active-element.js';
 import { isHandledOrComposingKey, isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 export * from './data-grid-types.js';
-import { selectableConverter, boundedEntries, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
+import { selectableConverter, boundedEntries, displayItemKey, snapshotColumns, VIRTUALIZATION_THRESHOLD, VIRTUAL_OVERSCAN, DATA_GRID_TREE_NODE_LIMIT, DATA_GRID_TREE_DEPTH_LIMIT, DATA_GRID_DRAG_TYPE, REBIND_NO_SNAPSHOT, freezeSnapshot, sameFilterState, sameSortState, serializableFilterValue, isKey, snapshotKeys, keysEqual, typedKey, sameKeySet, arrayHasKey, isElementValue, valueControl, checkableControl, humanizeIdentifier, safeText, normalizePinSide, normalizedGroupBy, snapshotCellRange, type DataDisplayRow, type DataDisplayGroup, type DisplayItem, type DataGridViewportAnchor, type PendingVirtualScroll, type ResizeSession, type ColumnDragSession } from './data-grid-support.js';
 import { callerFormatted, callerFormattedOptionalText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_dataGridColumnMenu, LYRA_DEFAULT_dataGridColumns, LYRA_DEFAULT_dataGridFilterColumn, LYRA_DEFAULT_dataGridPinEnd, LYRA_DEFAULT_dataGridPinStart, LYRA_DEFAULT_dataGridRowLimit, LYRA_DEFAULT_dataGridRowsPerPage, LYRA_DEFAULT_dataGridSelectPage, LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_dataGridTreeLimitReached, LYRA_DEFAULT_dataGridUnpin, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn } from '../../../internal/default-strings/data.generated.js';
-import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_dataGridColumnMenu, LYRA_DEFAULT_dataGridColumns, LYRA_DEFAULT_dataGridEditorNoValue, LYRA_DEFAULT_dataGridFilterColumn, LYRA_DEFAULT_dataGridPinEnd, LYRA_DEFAULT_dataGridPinStart, LYRA_DEFAULT_dataGridRowLimit, LYRA_DEFAULT_dataGridRowsPerPage, LYRA_DEFAULT_dataGridSelectPage, LYRA_DEFAULT_dataGridToggleRow, LYRA_DEFAULT_dataGridTreeLimitReached, LYRA_DEFAULT_dataGridUnpin, LYRA_DEFAULT_noColumns, LYRA_DEFAULT_resizeColumn } from '../../../internal/default-strings/data.generated.js';
+import { LYRA_DEFAULT_clear, LYRA_DEFAULT_copied, LYRA_DEFAULT_copyFailed, LYRA_DEFAULT_loading, LYRA_DEFAULT_noData, LYRA_DEFAULT_noMatches, LYRA_DEFAULT_resizeValuePixels, LYRA_DEFAULT_retry, LYRA_DEFAULT_search, LYRA_DEFAULT_select, LYRA_DEFAULT_tableLoadFailed, LYRA_DEFAULT_valueInvalid, LYRA_DEFAULT_viewerSearchMatchCount } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 // Only grids opting into the columns menu render, and so register, its dropdown, items and trigger.
@@ -88,6 +93,16 @@ const DATA_GRID_CHILDREN = {
   'dropdown-item': () => import('../../lr-dropdown-item.js'),
   button: () => import('../../lr-button.js'),
 };
+
+/** Helpers this module already loads, handed to the lazy editing chunk instead of imported by it. */
+const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
+  html, nothing, live, css, activeTint, focusRingOffset, formControlTouchFontFloor, requestThenCommit,
+  shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
+  keysEqual, safeText, typedKey, nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR, unsafeLeading: UNSAFE_LEADING,
+});
+
+/** How long after a reported Shift+F10 the platform's own follow-up contextmenu is absorbed. */
+const KEYBOARD_CONTEXT_MENU_WINDOW_MS = 1000;
 
 /** Frozen page-event detail; `offset` is the zero-based index of the page's first row. */
 function pageDetail(page: number, pageSize: number): DataGridPageDetail {
@@ -132,6 +147,18 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * failure to replace the row content instead sets `error = true` from its own `lr-data-error`
  * listener.
  *
+ * With `editable`, eligible cells (root data rows of columns with a `field` or `valueSetter` whose
+ * `editable` is not `false`) open a native inline editor on Enter, F2, double-click or a typed
+ * character; checkbox columns toggle instead. Every change -- editor, paste, cut, Delete/Backspace
+ * clear, undo, redo -- is proposed through `lr-cell-edit-request` and commits by replacing the row
+ * immutably in `data`; without `rowKey` the replacement keeps the original row's identity. With
+ * `cell-selection`, Shift+Arrow, Shift+Home/End, Shift+click, a mouse or pen drag (touch keeps
+ * scrolling) and Ctrl/Cmd+A select a cell range by row identity and column id; the native copy and cut events then write spreadsheet TSV plus an HTML
+ * table, and paste reads TSV (or an HTML table) into the range. Formula-leading copied text is
+ * escaped as in `copySelectedRows()`, and paste strips that apostrophe again. The editing code loads
+ * on demand when either property is set: the grid renders read-only meanwhile, `updateComplete`
+ * waits for the load, and editing methods are inert until then.
+ *
  * Wide grids mount only the inline viewport plus overscan, pinned columns, and the focused column.
  * Above 50 columns, CSS-resolved widths stay stable while scrolling; newly mounted content fits
  * those widths. Column definitions/widths, row projection, allocation, font changes and explicit
@@ -154,6 +181,17 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  *   runs that control without also emitting lr-cell-click; passive cell content retains activation.
  * @event lr-cell-contextmenu - Fired before a native cell context menu. Cancelable; preventing
  *   default suppresses the native menu. Detail includes canonical `rowKey` and `columnId`.
+ * @event lr-cell-edit-request - Cancelable proposal of cell value changes from the inline editor,
+ *   a paste, a cut, a Delete/Backspace clear, undo or redo. Frozen `detail: { source, changes }`,
+ *   each change `{ rowKey, columnId, row, previousValue, value }`. Vetoing it leaves `data` and the
+ *   undo history unchanged; a listener that replaces `data`, disconnects the grid or turns
+ *   `editable` off also retires the proposal.
+ * @event lr-cell-edit - Fired after proposed cell changes replaced their rows in `data`. Frozen
+ *   `detail: { source, changes, data }`; each change also carries the replacement `nextRow`.
+ * @event lr-cell-edit-invalid - Proposed cell values failed conversion or column `validate`. Frozen
+ *   `detail: { source, rejected }`, each `{ rowKey, columnId, value, message }`.
+ * @event lr-cell-range-change - Fired after a user changes the cell range (`cell-selection`).
+ *   Frozen `detail: { range }`; programmatic `cellRange` writes do not fire it.
  * @event lr-column-move - Fired while and after a user column move; `detail.finished` marks commit.
  * @event lr-column-pin - Fired after a user pins or unpins a column.
  * @event lr-column-resize - Fired while and after a user resize; `detail.finished` marks commit.
@@ -163,7 +201,8 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * @event lr-copy - A clipboard write fulfilled. Frozen detail: `{ ok: true, text }`.
  * @event lr-copy-error - A clipboard write failed. Frozen detail:
  *   `{ ok: false, text, reason, error }`.
- * @event lr-error - A clipboard write failed; compatibility notification without raw error text.
+ * @event lr-error - A clipboard write failed, or the on-demand editing module failed to load (the
+ *   grid stays read-only); compatibility notification without raw error text, `detail: null`.
  * @event lr-data-error - Fired when a server request rejects; prior rows remain rendered. Does
  *   NOT set `error` itself -- `error` is a separate, host-controlled property (see `@slot error`),
  *   so a consumer that wants this rejection to replace the row content with the built-in
@@ -212,6 +251,11 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * @csspart body - The sole vertical and horizontal scroll viewport; header and footer columns
  *   mirror its logical inline position.
  * @csspart cell - A data cell.
+ * @csspart cell-selected - Added to a data cell's part list while it is inside the cell range.
+ * @csspart cell-editing - Added to a data cell's part list while its inline editor is open.
+ * @csspart cell-invalid - Added to an editing cell's part list while its draft is invalid.
+ * @csspart cell-editor - The native inline editor control (`input` or `select`).
+ * @csspart cell-editor-error - The validation message of an invalid inline editor draft.
  * @csspart column-menu - A per-column menu.
  * @csspart column-menu-button - A per-column menu trigger.
  * @csspart columns-menu - The all-columns visibility menu: the composed `<lr-dropdown>` itself,
@@ -299,6 +343,10 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * @cssprop [--border-width=var(--lr-border-width-thin)] - Grid and cell border width.
  * @cssprop [--cell-padding=var(--lr-space-m)] - Header, cell, and footer padding.
  * @cssprop [--lr-data-grid-cell-color=inherit] - Text colour of body cells.
+ * @cssprop --lr-data-grid-cell-range-bg - Fill layered over cells inside the cell range; defaults
+ *   to the pressed tint of the accent.
+ * @cssprop [--lr-data-grid-cell-invalid-color=var(--lr-color-danger)] - Border of an invalid inline
+ *   editor and colour of its validation message.
  * @cssprop [--lr-data-grid-cell-link-color=var(--lr-color-brand)] - Colour of anchors returned by
  *   a column formatter or row detail renderer. These render inside the grid's shadow root, beyond
  *   the reach of page CSS. Set `revert` to restore the user-agent default.
@@ -323,7 +371,7 @@ function pageDetail(page: number, pageSize: number): DataGridPageDetail {
  * @cssprop [--stripe-background=var(--lr-color-surface-raised)] - Alternating-row background.
  * @cssprop [--text-color=var(--lr-color-text)] - Grid foreground.
  * @cssprop [--transition-duration=var(--lr-duration-fast)] - Interaction transition duration.
- * @status experimental
+ * @status stable
  * @since 4.0.0
  */
 export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
@@ -338,6 +386,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     copyFailed: LYRA_DEFAULT_copyFailed,
     dataGridColumnMenu: LYRA_DEFAULT_dataGridColumnMenu,
     dataGridColumns: LYRA_DEFAULT_dataGridColumns,
+    dataGridEditorNoValue: LYRA_DEFAULT_dataGridEditorNoValue,
     dataGridFilterColumn: LYRA_DEFAULT_dataGridFilterColumn,
     dataGridPinEnd: LYRA_DEFAULT_dataGridPinEnd,
     dataGridPinStart: LYRA_DEFAULT_dataGridPinStart,
@@ -357,6 +406,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     search: LYRA_DEFAULT_search,
     select: LYRA_DEFAULT_select,
     tableLoadFailed: LYRA_DEFAULT_tableLoadFailed,
+    valueInvalid: LYRA_DEFAULT_valueInvalid,
     viewerSearchMatchCount: LYRA_DEFAULT_viewerSearchMatchCount,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -367,6 +417,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     'request',
     'lr-column-move',
     'lr-data-error',
+    'lr-cell-click',
+    'lr-cell-contextmenu',
   ]);
   /** `signal` is an `AbortSignal`, and `error`/`request` are an opaque rejection reason and an
    *  already-frozen `DataGridRequest` snapshot -- none of the three has a structural clone the
@@ -376,6 +428,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     'lr-request': Object.freeze(['signal']),
     request: Object.freeze(['signal']),
     'lr-data-error': Object.freeze(['error', 'request']),
+    // The caller's row and value, the grid's frozen column record (its `editorOptions` included)
+    // and the originating DOM event keep their identity.
+    'lr-cell-click': Object.freeze(['row', 'value', 'column']),
+    'lr-cell-contextmenu': Object.freeze(['row', 'value', 'column', 'originalEvent']),
   });
   static override styles = [LyraElement.styles, sizes, srOnly, styles];
 
@@ -452,6 +508,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   private dataAdmissionTruncated = false;
+  /** The caller's whole array while admission truncated it, so an edit keeps the rows past maxRows. */
+  private dataSourceRows: unknown;
   private dataAdmissionLimit = 10_000;
   private _data: readonly Row[] = Object.freeze([]);
   private dataAssignment = 0;
@@ -486,6 +544,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.dataAdmissionLimit = limit;
     this.dataAdmissionTruncated = length > limit;
     this._data = Object.freeze(admitted);
+    this.dataSourceRows = this.dataAdmissionTruncated ? value : undefined;
     this.requestUpdate('data', previous);
   }
   /** Async server loader. Providing one enables server behavior. A changed query aborts and
@@ -853,6 +912,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   @property({ type: Boolean, attribute: 'with-search', reflect: true })
   withSearch = false;
 
+  /** Enables inline editing of eligible cells: root data rows of columns with a `field` or a
+   *  `valueSetter` whose `editable` is not `false`. Every change is proposed through the cancelable
+   *  `lr-cell-edit-request` before it replaces `data`. */
+  @property({ type: Boolean, reflect: true }) editable = false;
+  /** Enables cell-range selection (Shift+Arrow, Shift+click, Ctrl/Cmd+A) and cell copy. */
+  @property({ type: Boolean, reflect: true, attribute: 'cell-selection' }) cellSelection = false;
+  /** Undo history depth, 0–1,000; 0 disables undo and redo. */
+  // numeric-guard-exempt: the lazily loaded editing controller clamps it with finiteInteger() before use.
+  @property({ converter: blankNumberConverter(100), attribute: 'undo-limit' }) undoLimit = 100;
   @state() private columnWidths = new Map<string, number>();
   @state() private columnVisibility = new Map<string, boolean>();
   @state() private columnPinning = new Map<string, DataGridPinSide>();
@@ -982,6 +1050,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
     if (this.dataSource || this.replayServerRequest) this.scheduleServerRequest(false);
     this.replayServerRequest = false;
+    // The next update loads the editing module, or re-attaches its listeners after a move.
+    if (this.hasUpdated && this.editingEnabled) super.requestUpdate();
   }
 
   /** A listener-driven server request was handed an abort signal that disconnect then fired. */
@@ -1008,6 +1078,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     this.activeFilterColumn = null;
     this.activeColumnMenu = null;
     this.columnsMenuOpen = false;
+    this.editingController?.disconnect();
     this.closeComposedColumnsMenu();
     this.dragGhost = '';
     this.columnDragSession = undefined;
@@ -1020,6 +1091,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.sink.adopted();
+    this.editingController?.adoptEditingStyles();
     this.copyGeneration += 1;
     this.expectedBodyScroll = undefined;
     this.resetRowMeasurementObserver();
@@ -1157,6 +1229,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       (changed.has('data') || changed.has('total')) && this.matchesCurrentServerRequest()) this.announceServerMatchCount();
 
     this.followRovingCell();
+    this.editingController?.reconcile();
 
     // Every update re-clamps the roving stop (both reads are memoized): column state restored
     // through setState() or resetColumns(), server data and the failed-load state all change what
@@ -1225,8 +1298,14 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
   }
 
-  protected override getUpdateComplete(): Promise<boolean> {
-    return awaitLazyChildren(this, super.getUpdateComplete());
+  protected override async getUpdateComplete(): Promise<boolean> {
+    let result = await awaitLazyChildren(this, super.getUpdateComplete());
+    // An enabling update resolves only after the editing module loaded and the grid re-rendered.
+    while (this.editingLoad) {
+      await this.editingLoad;
+      result = await super.getUpdateComplete();
+    }
+    return result;
   }
 
   protected override updated(changed: PropertyValues<this>): void {
@@ -1236,6 +1315,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (this.paginate) ensureLazyChildren(this, 'data-grid');
     this.renderedDisplayItems = this.displayItems;
     this.renderedColumns = this.visibleColumns;
+    if (this.editingEnabled) this.editingController?.hostUpdated();
+    else this.editingController?.release();
+    this.ensureEditing();
     if (this.restoreCellFocus) {
       this.restoreCellFocus = false;
       // Only when the re-render dropped focus: a cell that kept it (the row stayed in place) is
@@ -2329,7 +2411,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    *  context that started it, reports an outcome or reaches the legacy fallback. */
   private copyGeneration = 0;
 
-  private async copyAndReport(text: string): Promise<void> {
+  /** Writes and reports one clipboard copy; resolves whether it reached the clipboard and is still
+   *  the current copy. */
+  private async copyAndReport(text: string): Promise<boolean> {
     const generation = ++this.copyGeneration;
     const owner = this.isConnected ? this.ownerDocument.defaultView : null;
     const current = () =>
@@ -2339,6 +2423,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       emit: (name, detail) => this.emit(name, detail),
       announce: ok => { if (!this.isMounting) this.announce(this.localize(ok ? 'copied' : 'copyFailed')); },
     }, outcome, current);
+    return outcome.ok && current();
   }
 
   private async writeClipboard(
@@ -3853,8 +3938,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     else if (this.withoutSortRemoval)
       replacement = { id, desc: descendingFirst };
 
-    let next = additive ? this.sort.filter((item) => item.id !== id) : [];
-    if (replacement) next.push(replacement);
+    // An additive toggle of a column already in the sort keeps its priority; only a newly sorted
+    // column joins at the end.
+    const kept = replacement;
+    let next: DataGridSortingState[number][];
+    if (additive && existing && kept) next = this.sort.map((item) => (item.id === id ? kept : item));
+    else {
+      next = additive ? this.sort.filter((item) => item.id !== id) : [];
+      if (kept) next.push(kept);
+    }
     const limit = finiteCount(this.maxMultiSort);
     if (limit > 0 && next.length > limit)
       next = next.slice(next.length - limit);
@@ -4012,13 +4104,23 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       this.focusedRow = rowPosition;
       this.focusedColumn = columnPosition;
     } else if (event.type === 'click') {
+      // The click that ends a selecting drag is not a cell activation.
+      if (this.editingActive?.consumeDragClick(event)) return;
       this.onCellClick(event as MouseEvent, item, entry.column, id, rowPosition, cell);
     } else if (event.type === 'contextmenu') {
+      const keyboard = this.keyboardContextMenu;
+      this.keyboardContextMenu = undefined;
+      // A pointer's secondary button is always its own request.
+      if (keyboard && keyboard.cell === cell && (event as MouseEvent).button !== 2 &&
+        event.timeStamp - keyboard.at < KEYBOARD_CONTEXT_MENU_WINDOW_MS) return;
       this.emitCellContextMenu(event as MouseEvent, item, entry.column, id, rowPosition);
     } else if (event.type === 'keydown') {
       this.onGridKeyDown(event as KeyboardEvent, rowPosition, columnPosition, item, entry.column, id, cell);
     }
   }
+
+  /** The cell an unprevented Shift+F10 just reported, absorbing the platform's follow-up event. */
+  private keyboardContextMenu?: { readonly cell: EventTarget | null; readonly at: number };
 
   private onCellClick(
     event: MouseEvent,
@@ -4612,7 +4714,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
    * WAI-ARIA treegrid disclosure keys on a row's first cell. `direction` is the inline direction
    * (`1` = toward the inline end, already RTL-resolved). The inline-end arrow expands a collapsed
    * expandable row (tree children, a row detail panel, or a group); the inline-start arrow
-   * collapses an expanded one or, on a collapsed nested tree row, moves to its parent row. Returns
+   * collapses an expanded one or, on a collapsed nested tree row, grouped row or nested group,
+   * moves to its parent row or group. Returns
    * whether the key was consumed; otherwise the arrow moves between cells as usual.
    */
   private handleDisclosureKey(direction: number, rowPosition: number): boolean {
@@ -4621,19 +4724,21 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (!item) return false;
     const expanded = arrayHasKey(this.expandedKeys, item.key);
     if (item.kind === 'group') {
-      if ((direction > 0) === expanded) return false;
-      this.toggleGroupExpanded(item);
-      return true;
+      if ((direction > 0) !== expanded) {
+        this.toggleGroupExpanded(item);
+        return true;
+      }
+    } else {
+      const expandable =
+        this.childrenFor(item.row).length > 0 || this.rowDetail !== null;
+      if (expandable && (direction > 0) !== expanded) {
+        this.toggleRowExpanded(item, true);
+        return true;
+      }
     }
-    const expandable =
-      this.childrenFor(item.row).length > 0 || this.rowDetail !== null;
-    if (expandable && (direction > 0) !== expanded) {
-      this.toggleRowExpanded(item, true);
-      return true;
-    }
-    if (direction > 0 || !this.childRows || item.depth === 0) return false;
-    // Display construction emits every nested row after its parent, so the walk always finds one;
-    // the first row is a root, which bounds it.
+    if (direction > 0 || item.depth === 0) return false;
+    // Display construction emits every nested tree row and every grouped row after its parent (row
+    // or group), so the walk always finds one; the first row is a root, which bounds it.
     let parent = rowPosition - 1;
     while (parent > 0 && (items[parent]?.depth ?? 0) >= item.depth) parent -= 1;
     this.focusCell(parent, 0);
@@ -4679,6 +4784,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     // activates once.
     if (isHandledOrComposingKey(event)) return;
     if (isRepeatedActivationKey(event) && ['Enter', ' '].includes(event.key)) return;
+    if (
+      item && column && rowPosition >= 0 &&
+      this.editingActive?.handleKey(event, rowPosition, columnPosition, item, column)
+    ) return;
     const rtlMultiplier = this.effectiveDirection === 'rtl' ? -1 : 1;
     if (
       (event.ctrlKey || event.metaKey) &&
@@ -4703,6 +4812,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
     if (event.shiftKey && event.key === 'F10' && item && column && columnIdValue) {
       this.emitCellContextMenu(event, item, column, columnIdValue, rowPosition);
+      // An unprevented Shift+F10 makes the platform send its own contextmenu to this cell; that
+      // follow-up is the same request, already reported.
+      if (!event.defaultPrevented) this.keyboardContextMenu = { cell, at: event.timeStamp };
       return;
     }
     const headerEntry = columnIdValue
@@ -4846,6 +4958,172 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private relayEditorBlur = (event: FocusEvent): void => {
     relayNativeEvent(this, event);
   };
+
+  // ---- Editing, cell ranges and clipboard (lazy) ----------------------------------------------
+
+  private editingController?: DataGridEditingController<Row>;
+  private editingLoad?: Promise<void>;
+  /** Whether this enable already attempted the import: a failure is reported once and retried only
+   *  after `editable` and `cell-selection` are both cleared and one is set again. */
+  private editingAttempted = false;
+
+  private get editingEnabled(): boolean {
+    return this.editable || this.cellSelection;
+  }
+
+  // @renderController DataGridEditingController
+  private loadEditing(): Promise<typeof import('./data-grid-editing.js')> {
+    return import('./data-grid-editing.js');
+  }
+
+  private createEditing(Controller: typeof DataGridEditingController): DataGridEditingController<Row> {
+    return new Controller<Row>(this, this.editingAccess(), DATA_GRID_EDITING_KIT);
+  }
+
+  /** The grid renders read-only first; the editing module loads once per enable and the grid
+   *  re-renders with it. `updateComplete` also waits for that load (see `getUpdateComplete`). */
+  private ensureEditing(): void {
+    if (!this.editingEnabled) {
+      this.editingAttempted = false;
+      return;
+    }
+    if (this.editingController || this.editingAttempted || !this.isConnected) return;
+    this.editingAttempted = true;
+    this.editingLoad = this.loadEditing().then(
+      ({ DataGridEditingController }) => {
+        this.editingController ??= this.createEditing(DataGridEditingController);
+        super.requestUpdate();
+      },
+      () => {
+        // Report without the raw import error; the grid stays read-only.
+        this.emit('lr-error', null);
+      },
+    ).finally(() => {
+      this.editingLoad = undefined;
+    });
+  }
+
+  /** Closures over private grid state; public state is read from the grid directly. */
+  private editingAccess(): DataGridEditingAccess<Row> {
+    return {
+      // A plain re-render: editor drafts and ranges are not content refreshes.
+      requestRender: () => super.requestUpdate(),
+      sourceRows: () => (Array.isArray(this.dataSourceRows) ? this.dataSourceRows as readonly Row[] : this._data),
+      setData: (rows) => { this.data = rows; },
+      rowIdentity: (row) => this.rowIdentity(row),
+      transferRowIdentity: (previous, next) => {
+        const identity = this.rowOccurrenceIds.get(previous as object);
+        if (identity && !this.rowKey) this.rowOccurrenceIds.set(next as object, identity);
+      },
+      displayItems: () => this.displayItems,
+      displayRowPosition: (key) => this.displayIndexes.get(`row:${typeof key}:${String(key)}`) ?? -1,
+      visibleColumns: () => this.visibleColumns,
+      column: (id) => this.columnIndex.get(id)?.column,
+      columnLabel: (column, id) => this.columnLabel(column, id),
+      focusedRow: () => this.focusedRow,
+      focusedColumn: () => this.focusedColumn,
+      setFocusedCell: (row, column) => {
+        this.focusedRow = row;
+        this.focusedColumn = column;
+      },
+      focusCell: (row, column) => this.focusCell(row, column),
+      bodyElement: () => this.bodyElement,
+      hasTextSelection: () => this.hasTextSelection(),
+      copyText: (text) => this.copyAndReport(text),
+      announce: (text) => this.announce(text),
+      isMounting: () => this.isMounting,
+      invalidMessage: () => this.localize('valueInvalid'),
+      emptyChoiceLabel: () => this.localize('dataGridEditorNoValue'),
+      locale: () => this.effectiveLocale,
+      direction: () => this.effectiveDirection,
+      setUserCellRange: (range) => this.setUserCellRange(range),
+      emitEditRequest: (detail, init: { cancelable: true }) => this.emit('lr-cell-edit-request', detail, init),
+      emitEdit: (detail) => { this.emit('lr-cell-edit', detail); },
+      emitEditInvalid: (detail) => { this.emit('lr-cell-edit-invalid', detail); },
+      emitCopy: (text) => { this.emit('lr-copy', Object.freeze({ ok: true as const, text })); },
+    };
+  }
+
+  /** The editing controller, only while editing or cell selection is on. */
+  private get editingActive(): DataGridEditingController<Row> | undefined {
+    return this.editingEnabled ? this.editingController : undefined;
+  }
+
+  /** Whether `undo()` has a committed edit batch to revert. */
+  get canUndo(): boolean {
+    return this.editingActive?.canUndo ?? false;
+  }
+
+  /** Whether `redo()` has a reverted edit batch to re-apply. */
+  get canRedo(): boolean {
+    return this.editingActive?.canRedo ?? false;
+  }
+
+  /** The cell whose inline editor is open, or `null`. */
+  get editingCell(): DataGridCellAddress | null {
+    return this.editingActive?.editingCell ?? null;
+  }
+
+  /** Forgets every undo and redo step. */
+  clearEditHistory(): void {
+    this.editingController?.clearHistory();
+  }
+
+  /** Reverts the last committed edit batch through `lr-cell-edit-request`; returns whether it did.
+   *  Like every editing method, it acts once the editing module has loaded: set `editable`, then
+   *  `await grid.updateComplete`. Before that it returns `false`. */
+  undo(): boolean {
+    return this.editingActive?.replayHistory('undo') ?? false;
+  }
+
+  /** Re-applies the last undone edit batch through `lr-cell-edit-request`; returns whether it did. */
+  redo(): boolean {
+    return this.editingActive?.replayHistory('redo') ?? false;
+  }
+
+  /** Opens the inline editor on a cell; returns whether it opened. */
+  startEditing(rowKey: DataGridKey, columnId: string): boolean {
+    return this.editingActive?.startEditing(rowKey, columnId) ?? false;
+  }
+
+  /** Closes the inline editor, committing its draft unless `cancel` is set. Returns `false` when
+   *  the draft was invalid and the editor stays open. Focus that was in the editor returns to its
+   *  cell. */
+  stopEditing(options: { readonly cancel?: boolean | undefined } = {}): boolean {
+    return this.editingController?.stopEditing(options.cancel === true) ?? true;
+  }
+
+  /** Pastes spreadsheet TSV at the cell range or active cell; returns the committed cell count. */
+  pasteText(text: string): number {
+    return this.editingActive?.pasteText(text) ?? 0;
+  }
+
+  /** Copies the cell range (or the active cell) as TSV through the asynchronous clipboard and
+   *  returns the copied cell count; settles as `lr-copy` or `lr-copy-error`. */
+  copySelectedCells(): number {
+    return this.editingActive?.copySelectedCells() ?? 0;
+  }
+
+  private _cellRange: DataGridCellRange | null = null;
+  /** Controlled-capable cell range (`{ anchor, focus }` cell addresses), resolved by identity in
+   *  display order; `null` means the active cell alone. Requires `cell-selection` to render.
+   *  @default null */
+  @property({ attribute: false, noAccessor: true })
+  get cellRange(): DataGridCellRange | null {
+    return this._cellRange;
+  }
+  set cellRange(value: DataGridCellRange | null) {
+    const previous = this._cellRange;
+    this._cellRange = snapshotCellRange(value);
+    this.requestUpdate('cellRange', previous);
+  }
+
+  private setUserCellRange(range: DataGridCellRange | null): void {
+    const previous = this._cellRange;
+    this.cellRange = range;
+    if (previous === this._cellRange || (previous && this._cellRange && JSON.stringify(previous) === JSON.stringify(this._cellRange))) return;
+    this.emit('lr-cell-range-change', Object.freeze({ range: this._cellRange }));
+  }
 
   private renderToolbar(): TemplateResult | typeof nothing {
     if (!this.withSearch && !this.withColumnsMenu) return nothing;
@@ -5084,7 +5362,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
               part="header-cell"
               role="columnheader"
               aria-colindex=${position + 1 + selectionOffset}
-              aria-sort=${sortable ? (sorting.state ? direction : 'none') : nothing}
+              aria-sort=${sortable ? (sorting.state && sorting.index === 0 ? direction : 'none') : nothing}
               tabindex=${this.focusedRow < 0 && this.focusedColumn === position
                 ? '0'
                 : '-1'}
@@ -5253,6 +5531,12 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     `;
   }
 
+  /** Trees and groups render as a treegrid whose rows carry levels. */
+  private get isTreeGrid(): boolean {
+    return this.memoize('isTreeGrid', [this.childRows, this.groupBy], () =>
+      Boolean(this.childRows) || normalizedGroupBy(this.groupBy).length > 0);
+  }
+
   private renderDataRow(
     item: DataDisplayRow<Row>,
     rowPosition: number,
@@ -5270,7 +5554,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         class=${rowClass}
         role="row"
         aria-rowindex=${ariaRowIndex}
-        aria-level=${this.childRows ? item.depth + 1 : nothing}
+        aria-level=${this.isTreeGrid ? item.depth + 1 : nothing}
         aria-selected=${this.selectionEnabled
           ? selection.checked
             ? 'true'
@@ -5304,11 +5588,15 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
             `
           : nothing}
         ${this.windowColumns.map(
-          ({ column, id, position: columnPosition }) => html`
+          ({ column, id, position: columnPosition }) => {
+            const editing = this.editingActive?.cellState(item, column, id, rowPosition, columnPosition);
+            return html`
             <div
-              part="cell"
+              part=${editing?.part ?? 'cell'}
               role="gridcell"
               aria-colindex=${columnPosition + 1 + selectionOffset}
+              aria-selected=${editing?.selected ?? nothing}
+              aria-readonly=${editing?.readonly ? 'true' : nothing}
               tabindex=${this.focusedRow === rowPosition &&
               this.focusedColumn === columnPosition
                 ? '0'
@@ -5324,16 +5612,19 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
 
             >
               ${columnPosition === 0 ? this.renderExpandButton(item, column) : nothing}
-              ${columnPosition === 0 && this.selectionEnabled
-                ? html`<span class="row-label" id=${`row-${rowPosition}-label`}
-                    >${this.renderCellValue(column, item.row)}</span
-                  >`
-                : this.renderCellValue(column, item.row)}
+              ${editing?.editor
+                ? editing.editor
+                : columnPosition === 0 && this.selectionEnabled
+                  ? html`<span class="row-label" id=${`row-${rowPosition}-label`}
+                      >${this.renderCellValue(column, item.row)}</span
+                    >`
+                  : this.renderCellValue(column, item.row)}
               ${this.getColumnPin(id)
                 ? html`<span part="pin-indicator" aria-hidden="true"></span>`
                 : nothing}
             </div>
-          `
+          `;
+          }
         )}
       </div>
       ${expanded && this.rowDetail
@@ -5655,10 +5946,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     // The header is row one and the footer, when present, the last row.
     const rowCount = Math.max(1, this.displayItems.length + detailCount) + 1 + (this.hasFooter ? 1 : 0);
     const columnCount = this.ariaColumnCount;
-    const role =
-      this.childRows || normalizedGroupBy(this.groupBy).length > 0
-        ? 'treegrid'
-        : 'grid';
+    const role = this.isTreeGrid ? 'treegrid' : 'grid';
     const treeProjection = this.sourceProjection();
     return html`
       <div
@@ -5673,11 +5961,13 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
           style=${styleMap({ '--data-grid-columns': this.gridTemplate, '--data-grid-min-inline-size': this.gridMinInlineSize })}
           role=${role}
           aria-label=${accessibleName ?? nothing}
-          aria-multiselectable=${this.selectionEnabled
-            ? this.selectionMode === 'multiple'
-              ? 'true'
-              : 'false'
-            : nothing}
+          aria-multiselectable=${this.cellSelection && this.selectionMode !== 'single'
+            ? 'true'
+            : this.selectionEnabled
+              ? this.selectionMode === 'multiple'
+                ? 'true'
+                : 'false'
+              : nothing}
           aria-busy=${this.loading ? 'true' : 'false'}
           aria-rowcount=${rowCount}
           aria-colcount=${columnCount}
