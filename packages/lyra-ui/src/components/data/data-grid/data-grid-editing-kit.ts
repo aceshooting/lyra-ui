@@ -2,6 +2,7 @@ import type { CSSResult, css, html, nothing } from 'lit';
 import type { live } from 'lit/directives/live.js';
 import type { requestThenCommit } from '../../../internal/request-commit.js';
 import type { shadowFocusTarget } from '../../../internal/active-element.js';
+import type { formatCsvNumber, localeDecimalMark } from '../../../internal/csv.js';
 import type { callerFormatted } from '../../../internal/caller-format.js';
 import type { finiteInteger } from '../../../internal/numbers.js';
 import type { isHandledOrComposingKey, isRepeatedActivationKey } from '../../../internal/list-navigation.js';
@@ -38,4 +39,6 @@ export interface DataGridEditingKit {
   readonly typedKey: typeof typedKey;
   readonly nestedInteractiveSelector: string;
   readonly unsafeLeading: RegExp;
+  readonly formatCsvNumber: typeof formatCsvNumber;
+  readonly localeDecimalMark: typeof localeDecimalMark;
 }

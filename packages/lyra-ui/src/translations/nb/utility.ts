@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Valg av element avbrutt',
   knownDateDay: 'Dag',
   exportFormatMenuLabel: 'Format for {label}',
-  exportFailed: 'Eksporten mislyktes',
   mentionSuggestions: 'Forslag',
   mentionResultCount: {
     one: '{count} forslag',

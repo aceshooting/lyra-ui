@@ -101,6 +101,7 @@ import type { LyraChoropleth, LyraChoroplethEventMap } from './components/data/c
 import type { LyraConditionBuilder, LyraConditionBuilderEventMap } from './components/data/condition-builder/condition-builder.class.js';
 import type { LyraContextMeter, LyraContextMeterEventMap } from './components/data/context-meter/context-meter.class.js';
 import type { LyraDataGrid, LyraDataGridEventMap } from './components/data/data-grid/data-grid.class.js';
+import type { LyraDataView, LyraDataViewEventMap } from './components/data/data-view/data-view.class.js';
 import type { LyraDescriptionList } from './components/data/description-list/description-list.class.js';
 import type { LyraDocumentLibrary, LyraDocumentLibraryEventMap } from './components/data/document-library/document-library.class.js';
 import type { LyraEnvList, LyraEnvListEventMap } from './components/data/env-list/env-list.class.js';
@@ -4732,6 +4733,48 @@ export interface LyraComponentTypeMap {
       'with-columns-menu'?: LyraDataGrid['withColumnsMenu'];
       'with-search'?: LyraDataGrid['withSearch'];
       'without-sort-removal'?: LyraDataGrid['withoutSortRemoval'];
+    };
+  };
+  'lr-data-view': {
+    element: LyraDataView;
+    properties: LyraElementProperties<
+      LyraDataView,
+      | 'bom'
+      | 'chartHeight'
+      | 'columns'
+      | 'delimiter'
+      | 'expandable'
+      | 'filename'
+      | 'headingLevel'
+      | 'label'
+      | 'labelColumn'
+      | 'locale'
+      | 'maxSlices'
+      | 'rows'
+      | 'strings'
+      | 'sublabel'
+      | 'valueColumn'
+      | 'view'
+      | 'views'
+      | 'withoutExport',
+      {}
+    >;
+    events: LyraDataViewEventMap;
+    eventNames:       | 'lr-data-view-change'
+      | 'lr-data-view-change-request'
+      | 'lr-data-view-column-change'
+      | 'lr-data-view-column-change-request'
+      | 'lr-export-complete'
+      | 'lr-export-error'
+      | 'lr-export-request';
+    cssNames:       | '--lr-data-view-chart-height';
+    attributeAliases: {
+      'chart-height'?: LyraDataView['chartHeight'];
+      'heading-level'?: LyraDataView['headingLevel'];
+      'label-column'?: LyraDataView['labelColumn'];
+      'max-slices'?: LyraDataView['maxSlices'];
+      'value-column'?: LyraDataView['valueColumn'];
+      'without-export'?: LyraDataView['withoutExport'];
     };
   };
   'lr-dataset-viewer': {

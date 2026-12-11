@@ -113,6 +113,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: '月',
   knownDateYear: '年',
   download: '下载',
+  exportFailed: '导出失败',
   progress: '进度',
   popover: '弹出框',
   details: '详情',

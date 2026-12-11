@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: '要素の選択をキャンセルしました',
   knownDateDay: '日',
   exportFormatMenuLabel: '{label} の形式',
-  exportFailed: 'エクスポートに失敗しました',
   mentionSuggestions: '候補',
   mentionResultCount: {
     other: '{count} 件の候補',

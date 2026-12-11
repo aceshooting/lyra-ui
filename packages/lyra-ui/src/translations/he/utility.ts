@@ -52,7 +52,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'בחירת הרכיב בוטלה',
   knownDateDay: 'יום',
   exportFormatMenuLabel: 'פורמט {label}',
-  exportFailed: 'הייצוא נכשל',
   mentionSuggestions: 'הצעות',
   mentionResultCount: {
     one: '{count} הצעה',

@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'A ti fagilé yíyan ẹ̀yà',
   knownDateDay: 'Ọjọ́',
   exportFormatMenuLabel: 'Ọ̀nà {label}',
-  exportFailed: 'Ìkójáde kò ṣàṣeyọrí',
   mentionSuggestions: 'Àwọn àbá',
   mentionResultCount: {
     other: 'Àwọn àbá {count}',

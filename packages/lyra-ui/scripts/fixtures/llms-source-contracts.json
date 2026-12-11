@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "f8fbf02248262448af13",
+      "fingerprint": "2aacd87b7fbd8b26bcc2",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "c42095d6522dc95403c3",
+      "fingerprint": "79f2f9b3449f44a85238",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "59ef49d2786740f4d77a",
+      "fingerprint": "495df8f9a423701b9450",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "8af8159844843a111782",
+      "fingerprint": "ce1c07a936cd29c69da9",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -6367,6 +6367,69 @@
         "kind": "utility",
         "name": "components-data-flow-canvas-flow-types-contracts",
         "declaration": "FlowViewportSnapshot"
+      }
+    },
+    {
+      "module": "src/components/data/data-view/data-view-model.ts",
+      "exportName": "LyraDataViewColumn",
+      "kind": "interface",
+      "fingerprint": "301e44da29c5c32de954",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-view/data-view.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-view.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-view-data-view-model-contracts",
+        "declaration": "LyraDataViewColumn"
+      }
+    },
+    {
+      "module": "src/components/data/data-view/data-view.class.ts",
+      "exportName": "LyraDataViewChangeDetail",
+      "kind": "interface",
+      "fingerprint": "372c783af4e5eb69da2b",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-view/data-view.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-view.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-view-data-view-contracts",
+        "declaration": "LyraDataViewChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/data/data-view/data-view.class.ts",
+      "exportName": "LyraDataViewColumnChangeDetail",
+      "kind": "interface",
+      "fingerprint": "b45f54a2e58d12e1020b",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/data-view/data-view.class.ts",
+        "src/components/data/index.ts",
+        "src/components/lr-data-view.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "utility",
+        "name": "components-data-data-view-data-view-contracts",
+        "declaration": "LyraDataViewColumnChangeDetail"
       }
     },
     {
@@ -12836,7 +12899,7 @@
       "module": "src/internal/csv.ts",
       "exportName": "downloadBlob",
       "kind": "function",
-      "fingerprint": "f0f67f4b5de55297d412",
+      "fingerprint": "8338d27c0acf0800b1f0",
       "routes": [
         "src/all.ts",
         "src/components/utility/export-button/csv.ts",
@@ -15048,7 +15111,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "98fabd0b3bc89d24f170",
+      "fingerprint": "7203e3f67b20709fc2bb",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -15994,7 +16057,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "084d61958664ff26613c",
+      "fingerprint": "518584c72610944720b5",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16128,7 +16191,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "0c811a0e3cf535dd836f",
+      "fingerprint": "264cc4381ea84f21b34f",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16730,7 +16793,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "56565d09e373f0817d96",
+      "fingerprint": "bc1b3b4cf1578cb46954",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16746,7 +16809,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "d949f2a408c13e8bc19f",
+      "fingerprint": "b5c1884d0b9c83049a38",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16762,7 +16825,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "23ccf3824b28a85703d4",
+      "fingerprint": "2cf120e0088cdeb92296",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -17338,7 +17401,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "1e10a439820f21df4dba",
+      "fingerprint": "aa2dca8294bc663d2c65",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17355,7 +17418,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "8fc73679880ac554905c",
+      "fingerprint": "35056646583c4b7bb9d2",
       "routes": [
         "src/localization.ts"
       ],
@@ -17371,7 +17434,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "525f663dc1d18957c7bc",
+      "fingerprint": "3529b4bda10386e431b1",
       "routes": [
         "src/vue.ts"
       ],
@@ -17763,7 +17826,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "c3bb0be5d26821abcfbf",
+      "fingerprint": "f1288c6864f78b2863ad",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17788,7 +17851,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "afe901e60b413aee3b6f",
+      "fingerprint": "2d212e6939365752597f",
       "routes": [
         "src/localization.ts"
       ],
@@ -23831,7 +23894,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "e481fba42d9700fa6913",
+      "fingerprint": "138ca7e38961f0040697",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",

@@ -125,6 +125,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Mēnesis',
   knownDateYear: 'Gads',
   download: 'Lejupielādēt',
+  exportFailed: 'Eksportēšana neizdevās',
   progress: 'Norise',
   popover: 'Uznirstošais logs',
   details: 'Detalizēta informācija',

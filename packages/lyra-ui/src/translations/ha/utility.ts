@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'An soke zaɓen abu',
   knownDateDay: 'Rana',
   exportFormatMenuLabel: 'Tsarin {label}',
-  exportFailed: 'An kasa fitarwa',
   mentionSuggestions: 'Shawarwari',
   mentionResultCount: {
     one: 'shawara {count}',

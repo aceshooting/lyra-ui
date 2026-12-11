@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Kinansela ang pagpili ng elemento',
   knownDateDay: 'Araw',
   exportFormatMenuLabel: 'Format na {label}',
-  exportFailed: 'Hindi na-export',
   mentionSuggestions: 'Mga mungkahi',
   mentionResultCount: {
     one: '{count} mungkahi',

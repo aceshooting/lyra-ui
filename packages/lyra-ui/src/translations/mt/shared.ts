@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Xahar',
   knownDateYear: 'Sena',
   download: 'Niżżel',
+  exportFailed: 'L-esportazzjoni falliet',
   progress: 'Avvanz',
   popover: 'Pannell pop-up',
   details: 'Dettalji',

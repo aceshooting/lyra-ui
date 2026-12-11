@@ -2,7 +2,7 @@
 
 # Component index
 
-341 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+342 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -76,7 +76,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-recurrence-input` · lr-recurrence-input.js · `experimental` since `35.0.0` · ~54 KiB gzip — Edits a five-field cron expression and submits the original text as its form value.
 - `lr-duration-input` · lr-duration-input.js · `experimental` since `35.0.0` · ~46 KiB gzip — Edits elapsed time in hours, minutes and optional seconds.
 
-## Data display, dashboards & flow canvas — `components/data/` (38)
+## Data display, dashboards & flow canvas — `components/data/` (39)
 
 - `lr-sparkline` · lr-sparkline.js · `stable` since `4.0.0` · ~34 KiB gzip — a zero-dependency inline SVG trend chart.
 - `lr-stat` · lr-stat.js · `stable` since `4.0.0` · ~40 KiB gzip — a KPI/stat card.
@@ -116,6 +116,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-time-strip` · lr-time-strip.js · `experimental` since `33.10.0` · ~47 KiB gzip — Displays intervals on a continuous numeric axis.
 - `lr-tile-map` · lr-tile-map.js · `experimental` since `35.0.0` · ~31 KiB gzip — Peer-free geographic comparison using equal-sized tiles, a sequential legend and a ranked native data table.
 - `lr-pivot-table` · lr-pivot-table.js · `experimental` since `unreleased` · ~49 KiB gzip — a read-only cross-tab that aggregates host records into row and column dimensions and measures, with subtotals, grand totals, collapsible...
+- `lr-data-view` · lr-data-view.js · `experimental` since `unreleased` · ~238 KiB gzip — a titled panel that shows one dataset as a table, a bar chart or a pie chart, switched from icon-only header toggles, with a value-column...
 
 ## Layout, navigation & structure — `components/layout/` (42)
 

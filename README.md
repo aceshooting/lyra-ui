@@ -43,7 +43,7 @@ authorizes data access and actions, and decides which dashboards to save.
 [Build a live dashboard](./packages/lyra-gen/docs/dashboard-composition.md) ·
 [Try the scripted demo with sample data](./packages/lyra-gen/docs/guided-demo.md)
 
-Lyra UI provides 341 free web components for dashboards, chat, tool approvals, document workflows,
+Lyra UI provides 342 free web components for dashboards, chat, tool approvals, document workflows,
 maps, and accessible forms. Build with Lit, React, Vue, Angular, Svelte, or plain JavaScript.
 
 **[Browse the live docs site →](https://aceshooting.github.io/lyra-ui/)** — every component with
@@ -54,7 +54,7 @@ a live example, source code, and API reference.
   <a href="https://aceshooting.github.io/lyra-ui/"><img src=".github/readme/preview-table.png" width="32%" alt="Lyra UI sortable table example" /></a>
   <a href="https://aceshooting.github.io/lyra-ui/"><img src=".github/readme/preview-chart.png" width="32%" alt="Lyra UI line chart example" /></a>
 </p>
-<p align="center"><sub>A few of 341 custom elements — <a href="https://aceshooting.github.io/lyra-ui/">browse them all live →</a></sub></p>
+<p align="center"><sub>A few of 342 custom elements — <a href="https://aceshooting.github.io/lyra-ui/">browse them all live →</a></sub></p>
 
 ## Table of Contents
 
@@ -192,7 +192,7 @@ and [archive](./docs/changelog) for the full release history.
 
 ## Components
 
-341 custom elements across eleven component families. Every tag has a live, interactive example on the
+342 custom elements across eleven component families. Every tag has a live, interactive example on the
 [docs site](https://aceshooting.github.io/lyra-ui/); for the full per-tag reference (Web Awesome
 mirror, props, events, slots, parts) see
 [`packages/lyra-ui/README.md#components`](./packages/lyra-ui/README.md#components).
@@ -217,7 +217,7 @@ the entry stays valid if the component's internal family changes. Import
 
 ## Theming, internationalization & RTL
 
-All 341 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
+All 342 tags share three guarantees, not opt-in per component: **theming** through `--lr-*` design tokens (declared once per document and
 re-derived at [theme scopes](./packages/lyra-ui/llms/shared/styles-and-tokens.md#theme-scopes); a light/dark base in `theme.css`, optional looks, and an independent style API for look, surface, density, mode and accent;
 [styling guide](./packages/lyra-ui/llms/shared/styles-and-tokens.md#composing-looks-surfaces-and-density)),
 **internationalization** through one runtime (`registerLyraLocale`/`setLyraLocale` or a per-instance `.strings`

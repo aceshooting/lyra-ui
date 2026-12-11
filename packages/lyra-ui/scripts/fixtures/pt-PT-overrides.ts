@@ -53,6 +53,8 @@ const strings: LyraLocaleStrings = {
   sequenceStripSourceKeyboardHelp: 'Utilize as setas para a esquerda e para a direita para examinar itens adjacentes, Home e End para o primeiro e o último item e Enter para ativar o item examinado.',
   sequenceStripCellKeyboardHelp: 'Prima Enter ou Espaço para ativar este item.',
   dataGridTreeLimitReached: 'Linhas aninhadas adicionais foram omitidas porque o limite da árvore da grelha de dados foi atingido.',
+  dataViewPieChart: 'Gráfico circular',
+  dataViewViewChanged: 'A mostrar {view}',
   tableLoading: 'A carregar linhas',
   tableLoadingMore: 'A carregar mais linhas',
   zoomControls: 'Controlos de zoom',

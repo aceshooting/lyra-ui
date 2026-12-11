@@ -125,6 +125,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Lună',
   knownDateYear: 'An',
   download: 'Descarcă',
+  exportFailed: 'Exportul a eșuat',
   progress: 'Progres',
   popover: 'Fereastră contextuală',
   details: 'Detalii',

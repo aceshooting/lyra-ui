@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Elemendi valimine tühistati',
   knownDateDay: 'Päev',
   exportFormatMenuLabel: '{label} vorming',
-  exportFailed: 'Eksportimine ebaõnnestus',
   mentionSuggestions: 'Soovitused',
   mentionResultCount: {
     one: '{count} soovitus',

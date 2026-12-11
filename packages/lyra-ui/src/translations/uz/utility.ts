@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Element tanlash bekor qilindi',
   knownDateDay: 'Kun',
   exportFormatMenuLabel: '{label} formati',
-  exportFailed: 'Eksport qilib boʻlmadi',
   mentionSuggestions: 'Takliflar',
   mentionResultCount: {
     one: '{count} ta taklif',

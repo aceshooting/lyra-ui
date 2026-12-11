@@ -335,6 +335,7 @@
     "time-strip": "data",
     "period-picker": "forms",
     "element-picker": "utility",
-    "pivot-table": "data"
+    "pivot-table": "data",
+    "data-view": "data"
   }
 }

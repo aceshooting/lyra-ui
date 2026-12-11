@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'የኤለመንት ምርጫ ተሰርዟል',
   knownDateDay: 'ቀን',
   exportFormatMenuLabel: 'የ{label} ቅርጸት',
-  exportFailed: 'መላክ አልተሳካም',
   mentionSuggestions: 'ጥቆማዎች',
   mentionResultCount: {
     one: '{count} ጥቆማ',

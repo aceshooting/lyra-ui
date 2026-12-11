@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'ଏଲିମେଣ୍ଟ ଚୟନ ବାତିଲ ହେଲା',
   knownDateDay: 'ଦିନ',
   exportFormatMenuLabel: '{label} ଫର୍ମାଟ୍',
-  exportFailed: 'ରପ୍ତାନି କରିହେଲା ନାହିଁ',
   mentionSuggestions: 'ପରାମର୍ଶ',
   mentionResultCount: {
     one: '{count}ଟି ପରାମର୍ଶ',

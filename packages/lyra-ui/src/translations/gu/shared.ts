@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'મહિનો',
   knownDateYear: 'વર્ષ',
   download: 'ડાઉનલોડ કરો',
+  exportFailed: 'નિકાસ કરી શકાઈ નહીં',
   progress: 'પ્રગતિ',
   popover: 'પોપઓવર',
   details: 'વિગતો',

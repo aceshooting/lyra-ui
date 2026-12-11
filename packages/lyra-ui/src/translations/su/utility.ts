@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Milih elemen dibolaykeun',
   knownDateDay: 'Poé',
   exportFormatMenuLabel: 'Format {label}',
-  exportFailed: 'Teu tiasa ngékspor',
   mentionSuggestions: 'Saran',
   mentionResultCount: {
     other: 'saran {count}',

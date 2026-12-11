@@ -82,6 +82,7 @@ import type { LyraChoroplethEventMap } from './components/data/choropleth/chorop
 import type { LyraConditionBuilderEventMap } from './components/data/condition-builder/condition-builder.class.js';
 import type { LyraContextMeterEventMap } from './components/data/context-meter/context-meter.class.js';
 import type { LyraDataGridEventMap } from './components/data/data-grid/data-grid-types.js';
+import type { LyraDataViewEventMap } from './components/data/data-view/data-view.class.js';
 import type { LyraDocumentLibraryEventMap } from './components/data/document-library/document-library-support.js';
 import type { LyraEnvListEventMap } from './components/data/env-list/env-list.class.js';
 import type { LyraFileTreeEventMap } from './components/data/file-tree/file-tree.class.js';
@@ -1096,6 +1097,30 @@ export type LyraCueChangeEvent = LyraAvPlayerEventMap['lr-cue-change'];
 export type LyraDataErrorEvent = LyraDataGridEventMap['lr-data-error'];
 
 /**
+ * `lr-data-view-change` — dispatched by `<lr-data-view>`; detail
+ * `LyraDataViewEventMap['lr-data-view-change']`.
+ */
+export type LyraDataViewChangeEvent = LyraDataViewEventMap['lr-data-view-change'];
+
+/**
+ * `lr-data-view-change-request` — dispatched by `<lr-data-view>`; detail
+ * `LyraDataViewEventMap['lr-data-view-change-request']`.
+ */
+export type LyraDataViewChangeRequestEvent = LyraDataViewEventMap['lr-data-view-change-request'];
+
+/**
+ * `lr-data-view-column-change` — dispatched by `<lr-data-view>`; detail
+ * `LyraDataViewEventMap['lr-data-view-column-change']`.
+ */
+export type LyraDataViewColumnChangeEvent = LyraDataViewEventMap['lr-data-view-column-change'];
+
+/**
+ * `lr-data-view-column-change-request` — dispatched by `<lr-data-view>`; detail
+ * `LyraDataViewEventMap['lr-data-view-column-change-request']`.
+ */
+export type LyraDataViewColumnChangeRequestEvent = LyraDataViewEventMap['lr-data-view-column-change-request'];
+
+/**
  * `lr-date-select` — dispatched by `<lr-calendar>`; detail
  * `LyraCalendarEventMap['lr-date-select']`.
  */
@@ -1434,22 +1459,28 @@ export type LyraExpandEvent =
 export type LyraExportEvent = LyraImageEditorEventMap['lr-export'];
 
 /**
- * `lr-export-complete` — dispatched by 2 components: `<lr-context-inspector>`,
- * `<lr-export-button>`; detail `LyraExportButtonEventMap['lr-export-complete']`.
+ * `lr-export-complete` — dispatched by 3 components: `<lr-context-inspector>`, `<lr-data-view>`,
+ * `<lr-export-button>`; detail union of 2, e.g. `LyraDataViewEventMap['lr-export-complete']`.
  */
-export type LyraExportCompleteEvent = LyraExportButtonEventMap['lr-export-complete'];
+export type LyraExportCompleteEvent =
+  | LyraDataViewEventMap['lr-export-complete']
+  | LyraExportButtonEventMap['lr-export-complete'];
 
 /**
- * `lr-export-error` — dispatched by 2 components: `<lr-context-inspector>`, `<lr-export-button>`;
- * detail `LyraExportButtonEventMap['lr-export-error']`.
+ * `lr-export-error` — dispatched by 3 components: `<lr-context-inspector>`, `<lr-data-view>`,
+ * `<lr-export-button>`; detail union of 2, e.g. `LyraDataViewEventMap['lr-export-error']`.
  */
-export type LyraExportErrorEvent = LyraExportButtonEventMap['lr-export-error'];
+export type LyraExportErrorEvent =
+  | LyraDataViewEventMap['lr-export-error']
+  | LyraExportButtonEventMap['lr-export-error'];
 
 /**
- * `lr-export-request` — dispatched by 3 components: `<lr-context-inspector>`, `<lr-eval-dataset>`,
- * `<lr-export-button>`; detail union of 2, e.g. `LyraEvalDatasetEventMap['lr-export-request']`.
+ * `lr-export-request` — dispatched by 4 components: `<lr-context-inspector>`, `<lr-data-view>`,
+ * `<lr-eval-dataset>`, `<lr-export-button>`; detail union of 3, e.g.
+ * `LyraDataViewEventMap['lr-export-request']`.
  */
 export type LyraExportRequestEvent =
+  | LyraDataViewEventMap['lr-export-request']
   | LyraEvalDatasetEventMap['lr-export-request']
   | LyraExportButtonEventMap['lr-export-request'];
 
@@ -4374,6 +4405,10 @@ export interface LyraGlobalEventMap {
   'lr-create': LyraCreateEvent;
   'lr-cue-change': LyraCueChangeEvent;
   'lr-data-error': LyraDataErrorEvent;
+  'lr-data-view-change': LyraDataViewChangeEvent;
+  'lr-data-view-change-request': LyraDataViewChangeRequestEvent;
+  'lr-data-view-column-change': LyraDataViewColumnChangeEvent;
+  'lr-data-view-column-change-request': LyraDataViewColumnChangeRequestEvent;
   'lr-date-select': LyraDateSelectEvent;
   'lr-datum-activate': LyraDatumActivateEvent;
   'lr-datum-visibility-change': LyraDatumVisibilityChangeEvent;

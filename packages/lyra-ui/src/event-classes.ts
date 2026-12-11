@@ -975,6 +975,51 @@ export class LyraDataErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEv
 }
 
 /**
+ * Class of every `lr-data-view-change` event; `event instanceof LyraDataViewChangeEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraDataViewChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-change']>> {
+  static override readonly eventName = 'lr-data-view-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-change']>, options?: LyraEventOptions) {
+    super('lr-data-view-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-data-view-change-request` event; `event instanceof
+ * LyraDataViewChangeRequestEvent` is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraDataViewChangeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-change-request']>> {
+  static override readonly eventName = 'lr-data-view-change-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-change-request']>, options?: LyraEventOptions) {
+    super('lr-data-view-change-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-data-view-column-change` event; `event instanceof
+ * LyraDataViewColumnChangeEvent` is true for the events components dispatch and narrows `detail`.
+ */
+export class LyraDataViewColumnChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-column-change']>> {
+  static override readonly eventName = 'lr-data-view-column-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-column-change']>, options?: LyraEventOptions) {
+    super('lr-data-view-column-change', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-data-view-column-change-request` event; `event instanceof
+ * LyraDataViewColumnChangeRequestEvent` is true for the events components dispatch and narrows
+ * `detail`.
+ */
+export class LyraDataViewColumnChangeRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-column-change-request']>> {
+  static override readonly eventName = 'lr-data-view-column-change-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-data-view-column-change-request']>, options?: LyraEventOptions) {
+    super('lr-data-view-column-change-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-date-select` event; `event instanceof LyraDateSelectEvent` is true for the
  * events components dispatch and narrows `detail`.
  */

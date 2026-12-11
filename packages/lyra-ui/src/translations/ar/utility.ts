@@ -61,7 +61,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'تم إلغاء اختيار العنصر',
   knownDateDay: 'اليوم',
   exportFormatMenuLabel: 'تنسيق {label}',
-  exportFailed: 'تعذر التصدير',
   mentionSuggestions: 'اقتراحات',
   mentionResultCount: {
     zero: 'لا توجد اقتراحات',

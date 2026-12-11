@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Hónap',
   knownDateYear: 'Év',
   download: 'Letöltés',
+  exportFailed: 'Az exportálás sikertelen',
   progress: 'Előrehaladás',
   popover: 'Előugró panel',
   details: 'Részletek',

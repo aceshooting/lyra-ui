@@ -125,6 +125,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Месец',
   knownDateYear: 'Година',
   download: 'Преузми',
+  exportFailed: 'Извоз није успео',
   progress: 'Напредак',
   popover: 'Искачући прозор',
   details: 'Детаљи',

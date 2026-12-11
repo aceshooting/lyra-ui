@@ -1,0 +1,679 @@
+import { unzipSync, strFromU8 } from 'fflate';
+import { workbookWriter, writeWorkbook } from './data-view-workbook.js';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import type { LyraDataView, LyraDataViewColumn } from './data-view.class.js';
+import type { LyraLiteChart } from '../../charts/chart/lite-chart.class.js';
+import type { LyraSelect } from '../../forms/select/select.class.js';
+import type { LyraExportButton } from '../../utility/export-button/export-button.class.js';
+import type { LyraWidget } from '../../layout/widget/widget.class.js';
+import { chooseOption } from '../../../testing/interaction-drivers.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import '../../lr-data-view.js';
+import '../../../translations/de.js';
+
+const COLUMNS: LyraDataViewColumn[] = [
+  { id: 'region', label: 'Region' },
+  { id: 'sales', label: 'Sales' },
+  { id: 'visits', label: 'Visits' },
+];
+const ROWS = Object.freeze([
+  Object.freeze({ region: 'North', sales: 1234.5, visits: 3 }),
+  Object.freeze({ region: 'South', sales: 300, visits: 1 }),
+  Object.freeze({ region: 'East', sales: 200, visits: 8 }),
+]);
+
+async function mount(
+  template = html`<lr-data-view label="Sales by region" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`,
+): Promise<LyraDataView> {
+  const el = await fixture<LyraDataView>(template);
+  await el.updateComplete;
+  return el;
+}
+
+const widget = (el: LyraDataView) => el.shadowRoot!.querySelector<LyraWidget>('[part~="base"]')!;
+const toggles = (el: LyraDataView) =>
+  Array.from(widget(el).shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="view-toggle"]'));
+const toggle = (el: LyraDataView, view: string) =>
+  toggles(el).find((button) => button.dataset['viewId'] === view)!;
+const chart = (el: LyraDataView) => el.shadowRoot!.querySelector<LyraLiteChart>('[part="chart"]');
+const picker = (el: LyraDataView) => el.shadowRoot!.querySelector<LyraSelect>('[part="column-picker"]');
+const exporter = (el: LyraDataView) => el.shadowRoot!.querySelector<LyraExportButton>('[part="export"]');
+const formatIds = (el: LyraDataView) =>
+  (exporter(el)?.formats ?? []).map((format) => (typeof format === 'string' ? format : format.formatId));
+const announced = () =>
+  Array.from(document.querySelectorAll('[data-lr-live-region]'), (region) => region.textContent ?? '').join(' ');
+
+async function showView(el: LyraDataView, view: 'table' | 'bar' | 'pie'): Promise<void> {
+  toggle(el, view).click();
+  await el.updateComplete;
+}
+
+/** Replaces anchor activation (inherited from HTMLElement) until the returned restore runs. */
+function stubAnchorClick(onClick: (anchor: HTMLAnchorElement) => void): () => void {
+  const own = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
+  Object.defineProperty(HTMLAnchorElement.prototype, 'click', {
+    configurable: true,
+    value(this: HTMLAnchorElement) {
+      onClick(this);
+    },
+  });
+  return () => {
+    if (own) Object.defineProperty(HTMLAnchorElement.prototype, 'click', own);
+    else delete (HTMLAnchorElement.prototype as { click?: unknown }).click;
+  };
+}
+
+/** Captures the next built-in download without leaving the page. */
+async function captureDownload(run: () => unknown | Promise<unknown>): Promise<{ name: string; href: string; text: string; blob?: Blob }> {
+  const urls = window.URL;
+  const create = urls.createObjectURL;
+  let blob: Blob | undefined;
+  let anchor: { name: string; href: string } | undefined;
+  urls.createObjectURL = (value: Blob | MediaSource) => {
+    blob = value as Blob;
+    return 'blob:data-view-test';
+  };
+  const restoreClick = stubAnchorClick((clicked) => {
+    anchor = { name: clicked.download, href: clicked.getAttribute('href') ?? '' };
+  });
+  try {
+    await run();
+    await waitUntil(() => anchor !== undefined, 'a download started');
+  } finally {
+    urls.createObjectURL = create;
+    restoreClick();
+  }
+  return { ...anchor!, blob, text: blob ? await blob.text() : '' };
+}
+
+async function chooseFormat(el: LyraDataView, format: string): Promise<void> {
+  const button = exporter(el)!;
+  button.open = true;
+  await button.updateComplete;
+  const item = Array.from(button.shadowRoot!.querySelectorAll<HTMLElement>('[part~="menu-item"]'))
+    .find((candidate) => candidate.textContent?.includes(format.toUpperCase()));
+  if (!item) throw new Error(`no ${format} menu item`);
+  item.click();
+}
+
+describe('<lr-data-view>', () => {
+  it('shows every column and row in the table view by default, accessibly', async () => {
+    const el = await mount();
+    const table = el.shadowRoot!.querySelector<HTMLElement>('[part="table"]')!;
+    expect(table.localName).to.equal('lr-table');
+    await waitUntil(() => table.shadowRoot?.querySelectorAll('[part~="row"]').length === 3, 'rows rendered');
+    const headers = Array.from(table.shadowRoot!.querySelectorAll('[part~="header-cell"]'), (cell) => cell.textContent?.trim());
+    expect(headers).to.deep.equal(['Region', 'Sales', 'Visits']);
+    expect(el.activeView).to.equal('table');
+    expect(el.availableViews).to.deep.equal(['table', 'bar', 'pie']);
+    expect(el.numericColumns).to.deep.equal(['sales', 'visits']);
+    await expect(el).to.be.accessible();
+  });
+
+  it('names the icon-only toggles in English and marks the pressed view', async () => {
+    const el = await mount();
+    expect(toggles(el).map((button) => button.getAttribute('aria-label'))).to.deep.equal(['Table', 'Bar chart', 'Pie chart']);
+    expect(toggles(el).map((button) => button.getAttribute('aria-pressed'))).to.deep.equal(['true', 'false', 'false']);
+    expect(toggle(el, 'table').textContent?.trim()).to.equal('');
+  });
+
+  it('localizes the toggle names, the picker label and Others through strings', async () => {
+    const rows = Array.from({ length: 6 }, (_, index) => ({ region: `r${index}`, sales: index + 1, visits: 1 }));
+    const el = await mount(html`<lr-data-view view="pie" max-slices="3" .columns=${COLUMNS} .rows=${rows}
+      .strings=${{ dataViewTable: 'Tableau', dataViewOthers: 'Autres', dataViewValueColumn: 'Valeur' }}></lr-data-view>`);
+    expect(toggle(el, 'table').getAttribute('aria-label')).to.equal('Tableau');
+    expect(chart(el)!.labels.at(-1)).to.equal('Autres');
+    expect(picker(el)!.label).to.equal('Valeur');
+  });
+
+  it('renders no toggles while only the table suits the data', async () => {
+    const el = await mount(html`<lr-data-view .columns=${[{ id: 'name' }, { id: 'note' }]}
+      .rows=${[{ name: 'a', note: 'x' }]}></lr-data-view>`);
+    expect(el.availableViews).to.deep.equal(['table']);
+    expect(toggles(el)).to.have.length(0);
+  });
+
+  it('offers only the table for empty rows and a single-row dataset charts its one category', async () => {
+    const el = await mount(html`<lr-data-view .columns=${COLUMNS} .rows=${[]}></lr-data-view>`);
+    expect(el.availableViews).to.deep.equal(['table']);
+    el.rows = [{ region: 'Only', sales: 4, visits: 2 }];
+    el.view = 'bar';
+    await el.updateComplete;
+    expect(el.activeView).to.equal('bar');
+    expect(chart(el)!.labels).to.deep.equal(['Only']);
+    expect(chart(el)!.datasets[0]!.data).to.deep.equal([4]);
+  });
+
+  it('switches view from a keyboard-activated toggle, keeps focus on it and announces the change', async () => {
+    const el = await mount();
+    const requests: unknown[] = [];
+    const changes: unknown[] = [];
+    el.addEventListener('lr-data-view-change-request', (event) => requests.push((event as CustomEvent).detail));
+    el.addEventListener('lr-data-view-change', (event) => changes.push((event as CustomEvent).detail));
+    const bar = toggle(el, 'bar');
+    await focusByKeyboard(bar);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(requests).to.deep.equal([{ view: 'bar', previousView: 'table' }]);
+    expect(changes).to.deep.equal([{ view: 'bar', previousView: 'table' }]);
+    expect(el.view).to.equal('bar');
+    expect(el.getAttribute('view')).to.equal('bar');
+    expect(chart(el)!.type).to.equal('bar');
+    expect(toggle(el, 'bar').getAttribute('aria-pressed')).to.equal('true');
+    expect(widget(el).shadowRoot!.activeElement?.getAttribute('data-view-id')).to.equal('bar');
+    await waitUntil(() => announced().includes('Showing Bar chart'), 'view change announced');
+  });
+
+  it('keeps the current view when the request is vetoed', async () => {
+    const el = await mount();
+    let changed = 0;
+    el.addEventListener('lr-data-view-change-request', (event) => event.preventDefault());
+    el.addEventListener('lr-data-view-change', () => changed++);
+    await showView(el, 'pie');
+    expect(el.view).to.equal('table');
+    expect(changed).to.equal(0);
+    expect(toggle(el, 'table').getAttribute('aria-pressed')).to.equal('true');
+    expect(chart(el) === null).to.equal(true);
+  });
+
+  it('lets a listener that assigns the view or column during the request decide the outcome', async () => {
+    const el = await mount();
+    let changes = 0;
+    el.addEventListener('lr-data-view-change', () => changes++);
+    el.addEventListener('lr-data-view-column-change', () => changes++);
+    el.addEventListener('lr-data-view-change-request', () => { el.view = 'pie'; }, { once: true });
+    await showView(el, 'bar');
+    expect(el.view).to.equal('pie');
+    el.addEventListener('lr-data-view-column-change-request', () => { el.valueColumn = 'sales'; }, { once: true });
+    await chooseOption(picker(el)!, 'visits');
+    await el.updateComplete;
+    expect(el.valueColumn).to.equal('sales');
+    expect(picker(el)!.value).to.equal('sales');
+    expect(changes).to.equal(0);
+  });
+
+  it('keeps internal widget, picker and export events inside the component', async () => {
+    const el = await mount();
+    const leaked: string[] = [];
+    for (const type of ['lr-widget-view-change-request', 'lr-widget-view-change', 'lr-activate', 'lr-change-request',
+      'lr-change', 'lr-input', 'change', 'input', 'lr-show', 'lr-hide']) {
+      el.addEventListener(type, () => leaked.push(type));
+    }
+    await showView(el, 'bar');
+    await chooseOption(picker(el)!, 'visits');
+    await el.updateComplete;
+    expect(leaked).to.deep.equal([]);
+  });
+
+  it('applies a programmatic view silently and falls back to the table while the data does not suit it', async () => {
+    const el = await mount();
+    let events = 0;
+    el.addEventListener('lr-data-view-change', () => events++);
+    el.view = 'pie';
+    await el.updateComplete;
+    expect(chart(el)!.type).to.equal('pie');
+    el.rows = [{ region: 'a', sales: -1, visits: -2 }];
+    await el.updateComplete;
+    expect(el.view).to.equal('pie');
+    expect(el.activeView).to.equal('table');
+    expect(el.availableViews).to.deep.equal(['table', 'bar']);
+    el.rows = ROWS;
+    await el.updateComplete;
+    expect(el.activeView).to.equal('pie');
+    expect(events).to.equal(0);
+  });
+
+  it('honours the views subset', async () => {
+    const el = await mount(html`<lr-data-view views="table pie" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
+    expect(el.availableViews).to.deep.equal(['table', 'pie']);
+    expect(toggles(el).map((button) => button.dataset['viewId'])).to.deep.equal(['table', 'pie']);
+    el.view = 'bar';
+    await el.updateComplete;
+    expect(el.activeView).to.equal('table');
+  });
+
+  it('skips NaN and missing values in charts and groups the pie tail into Others', async () => {
+    const rows = [
+      ...Array.from({ length: 8 }, (_, index) => ({ region: `r${index}`, sales: (index + 1) * 10, visits: 1 })),
+      { region: 'nan', sales: Number.NaN, visits: 1 },
+      { region: 'gap', sales: null, visits: 1 },
+    ];
+    const el = await mount(html`<lr-data-view view="pie" max-slices="4" .columns=${[{ id: 'region' }, { id: 'sales', type: 'number' }]} .rows=${rows}></lr-data-view>`);
+    expect(chart(el)!.labels).to.deep.equal(['r7', 'r6', 'r5', 'Others']);
+    expect(chart(el)!.datasets[0]!.data).to.deep.equal([80, 70, 60, 150]);
+    el.view = 'bar';
+    await el.updateComplete;
+    expect(chart(el)!.labels).to.have.length(8);
+    expect(chart(el)!.labels).to.not.include('nan');
+  });
+
+  it('is accessible in the bar and pie views', async () => {
+    const el = await mount();
+    for (const view of ['bar', 'pie'] as const) {
+      await showView(el, view);
+      expect(chart(el)!.type).to.equal(view);
+      await waitUntil(() => chart(el)!.shadowRoot?.querySelector('svg') !== null, `${view} plot rendered`);
+      expect(chart(el)!.getAttribute('aria-label')).to.equal(`Sales by region — ${view === 'bar' ? 'Bar chart' : 'Pie chart'}`);
+      await expect(el).to.be.accessible();
+    }
+  });
+
+  it('picks the value column through a cancelable request and lists only columns the view can chart', async () => {
+    const rows = [{ region: 'a', sales: 5, visits: 2, delta: -3 }, { region: 'b', sales: 7, visits: 1, delta: 4 }];
+    const columns = [...COLUMNS, { id: 'delta', label: 'Delta' }];
+    const el = await mount(html`<lr-data-view view="bar" .columns=${columns} .rows=${rows}></lr-data-view>`);
+    const options = () => Array.from(picker(el)!.querySelectorAll('[value]'), (option) => option.getAttribute('value'));
+    expect(options()).to.deep.equal(['sales', 'visits', 'delta']);
+    expect(picker(el)!.value).to.equal('sales');
+    const vetoed = (event: Event) => event.preventDefault();
+    el.addEventListener('lr-data-view-column-change-request', vetoed);
+    await chooseOption(picker(el)!, 'delta');
+    await el.updateComplete;
+    expect(el.valueColumn).to.equal(null);
+    expect(chart(el)!.datasets[0]!.label).to.equal('Sales');
+    el.removeEventListener('lr-data-view-column-change-request', vetoed);
+    picker(el)!.open = false;
+    await picker(el)!.updateComplete;
+    const change = oneEvent(el, 'lr-data-view-column-change');
+    await chooseOption(picker(el)!, 'delta');
+    expect((await change).detail).to.deep.equal({ column: 'delta', previousColumn: 'sales' });
+    await el.updateComplete;
+    expect(el.valueColumn).to.equal('delta');
+    expect(chart(el)!.datasets[0]!.data).to.deep.equal([-3, 4]);
+    await showView(el, 'pie');
+    expect(options()).to.deep.equal(['sales', 'visits']);
+    expect(chart(el)!.datasets[0]!.label).to.equal('Sales');
+    await showView(el, 'bar');
+    expect(el.resolvedValueColumn).to.equal('delta');
+    expect(chart(el)!.datasets[0]!.data).to.deep.equal([-3, 4]);
+  });
+
+  it('hides the picker for a single numeric column', async () => {
+    const el = await mount(html`<lr-data-view view="bar" .columns=${COLUMNS.slice(0, 2)} .rows=${ROWS}></lr-data-view>`);
+    expect(picker(el) === null).to.equal(true);
+  });
+
+  it('offers data formats in every view and image formats for charts', async () => {
+    const el = await mount();
+    expect(formatIds(el)).to.deep.equal(['csv', 'xlsx']);
+    await showView(el, 'bar');
+    expect(formatIds(el)).to.deep.equal(['csv', 'xlsx', 'svg', 'png']);
+    el.withoutExport = true;
+    await el.updateComplete;
+    expect(exporter(el) === null).to.equal(true);
+  });
+
+  it('downloads the raw values of every column as CSV from the table view', async () => {
+    const el = await mount(html`<lr-data-view filename="sales" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
+    const requested = oneEvent(el, 'lr-export-request');
+    const complete = oneEvent(el, 'lr-export-complete');
+    const download = await captureDownload(() => chooseFormat(el, 'csv'));
+    expect((await requested).detail).to.deep.equal({ format: 'csv', view: 'table' });
+    expect((await complete).detail).to.deep.equal({ format: 'csv' });
+    expect(download.name).to.equal('sales.csv');
+    expect(download.text).to.equal('Region,Sales,Visits\r\nNorth,1234.5,3\r\nSouth,300,1\r\nEast,200,8');
+  });
+
+  it('writes typed worksheet cells and literal formula-like text in a real XLSX package', async () => {
+    const columns = ['=Header', 'Number', 'Boolean', 'Empty', 'Infinite'].map(id => ({ id }));
+    const rows = [{ '=Header': '=1+2', Number: -12.5, Boolean: false, Empty: null, Infinite: Infinity }];
+    const el = await mount(html`<lr-data-view lang="de" filename="report" .columns=${columns} .rows=${rows}></lr-data-view>`);
+    const done = oneEvent(el, 'lr-export-complete');
+    const download = await captureDownload(() => chooseFormat(el, 'xlsx'));
+    expect((await done).detail.format).to.equal('xlsx');
+    expect(download.name).to.equal('report.xlsx');
+    expect(download.blob?.type).to.equal('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const files = unzipSync(new Uint8Array(await download.blob!.arrayBuffer()));
+    expect(Object.keys(files)).to.include.members(['[Content_Types].xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml']);
+    const sheet = new DOMParser().parseFromString(strFromU8(files['xl/worksheets/sheet1.xml']!), 'application/xml');
+    const cell = (address: string) => sheet.querySelector(`c[r="${address}"]`);
+    expect(cell('A1')?.textContent).to.equal('=Header');
+    expect(cell('A2')?.textContent).to.equal('=1+2');
+    expect(cell('A2')?.getAttribute('t')).to.equal('str');
+    expect(sheet.querySelectorAll('f').length).to.equal(0);
+    expect(cell('B2')?.textContent).to.equal('-12.5');
+    expect(cell('C2')?.getAttribute('t')).to.equal('b');
+    expect(cell('C2')?.textContent).to.equal('0');
+    expect(cell('D2') === null && cell('E2') === null).to.equal(true);
+  });
+
+  it('rejects oversized workbooks before serializing or silently dropping cells', () => {
+    let calls = 0;
+    const unexpected = () => { calls++; throw new Error('writer called'); };
+    const writer = { write: unexpected, utils: { aoa_to_sheet: unexpected, book_new: unexpected, book_append_sheet: unexpected } };
+    expect(() => writeWorkbook(writer, Array<string>(100).fill('X'), 2500, unexpected)).to.throw(RangeError);
+    expect(() => writeWorkbook(writer, ['X'], 1, () => 'x'.repeat(32_768))).to.throw(RangeError);
+    const long = 'x'.repeat(32_000);
+    expect(() => writeWorkbook(writer, ['X'], 125, () => long)).to.throw(RangeError);
+    expect(calls).to.equal(0);
+  });
+
+  it('reports an unavailable writer and skips loading on a veto', async () => {
+    const el = await mount();
+    let loads = 0;
+    workbookWriter.override(async () => { loads++; return {}; });
+    try {
+      el.addEventListener('lr-export-request', event => event.preventDefault(), { once: true });
+      await chooseFormat(el, 'xlsx');
+      expect(loads).to.equal(0);
+      const error = oneEvent(el, 'lr-export-error');
+      await chooseFormat(el, 'xlsx');
+      expect((await error).detail.format).to.equal('xlsx');
+      expect(loads).to.equal(1);
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('span[slot=actions]')?.textContent).to.equal('Export failed');
+    } finally { workbookWriter.override(); }
+  });
+
+  it('a reentrant CSV request supersedes the pending workbook request', async () => {
+    const el = await mount();
+    let loads = 0;
+    workbookWriter.override(async () => { loads++; return {}; });
+    const formats: string[] = [];
+    el.addEventListener('lr-export-request', event => {
+      formats.push(event.detail.format);
+      if (event.detail.format === 'xlsx') {
+        exporter(el)!.dispatchEvent(new CustomEvent('lr-export-request', {
+          detail: { format: 'csv' }, bubbles: true, composed: true, cancelable: true,
+        }));
+      }
+    });
+    try {
+      await chooseFormat(el, 'xlsx');
+      expect(formats).to.deep.equal(['xlsx', 'csv']);
+      expect(loads).to.equal(0);
+    } finally { workbookWriter.override(); }
+  });
+
+  it('drops a delayed workbook when the active view changes', async () => {
+    const el = await mount();
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    let started = false;
+    workbookWriter.override(async () => { started = true; await pending; return import('xlsx'); });
+    let downloads = 0;
+    const restore = stubAnchorClick(() => { downloads++; });
+    try {
+      await chooseFormat(el, 'xlsx');
+      await waitUntil(() => started, 'the writer was requested');
+      await showView(el, 'bar');
+      release();
+      await workbookWriter.get();
+      expect(downloads).to.equal(0);
+    } finally { release(); workbookWriter.override(); restore(); }
+  });
+
+  it('cancels a download from lr-export-request', async () => {
+    const el = await mount();
+    expect(exporter(el)?.localName).to.equal('lr-export-button');
+    el.addEventListener('lr-export-request', (event) => event.preventDefault());
+    let started = false;
+    const restore = stubAnchorClick(() => { started = true; });
+    try {
+      await chooseFormat(el, 'csv');
+      await el.updateComplete;
+    } finally {
+      restore();
+    }
+    expect(started).to.equal(false);
+  });
+
+  it('uses the host accessible name for the table and plotted chart', async () => {
+    const el = await mount();
+    el.setAttribute('aria-label', 'Regional breakdown');
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="table"]')?.getAttribute('aria-label')).to.equal('Regional breakdown');
+    await showView(el, 'bar');
+    expect(chart(el)!.getAttribute('aria-label')).to.equal('Regional breakdown — Bar chart');
+  });
+
+  it('abandons a user view change if its listener removes the proposed data', async () => {
+    const el = await mount();
+    let changes = 0;
+    el.addEventListener('lr-data-view-change', () => { changes++; });
+    el.addEventListener('lr-data-view-change-request', () => { el.rows = []; }, { once: true });
+    toggle(el, 'bar').click();
+    await el.updateComplete;
+    expect(changes).to.equal(0);
+    expect(el.view).to.equal('table');
+  });
+
+  it('restores the requested chart after a views restriction is removed', async () => {
+    const el = await mount();
+    el.view = 'pie';
+    el.setAttribute('views', 'table');
+    await el.updateComplete;
+    expect(el.activeView).to.equal('table');
+    el.removeAttribute('views');
+    await el.updateComplete;
+    expect(el.activeView).to.equal('pie');
+  });
+
+  it('repairs keyboard focus when the value picker disappears', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    const trigger = picker(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    await focusByKeyboard(trigger);
+    el.columns = COLUMNS.slice(0, 2);
+    await el.updateComplete;
+    await waitUntil(() => widget(el).shadowRoot!.activeElement === toggle(el, 'bar'), 'the selected toggle receives focus');
+  });
+
+  it('moves focus from the picker to the remaining view when every header control disappears', async () => {
+    const el = await mount(html`<lr-data-view view="bar" without-export .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
+    const trigger = picker(el)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+    await focusByKeyboard(trigger);
+    el.rows = [{ region: 'North', sales: null, visits: null }];
+    await el.updateComplete;
+    expect(el.activeView).to.equal('table');
+    const view = el.shadowRoot!.querySelector<HTMLElement>('[part="view"]')!;
+    await waitUntil(() => el.shadowRoot!.activeElement === view, 'the remaining view receives focus');
+    expect(view.tabIndex).to.equal(-1);
+  });
+
+  for (const method of ['text', 'download'] as const) {
+    it(`keeps CSV columns, rows and formatting together during cell conversion (${method})`, async () => {
+      let replace: (() => void) | undefined;
+      const label = { toString() { replace?.(); return 'North'; } };
+      const el = await mount(html`<lr-data-view lang="de" delimiter="auto" .columns=${COLUMNS}
+        .rows=${[{ region: label, sales: 3.5, visits: 4 }]}></lr-data-view>`);
+      const options = { delimiter: 'auto', lineEnding: '\r\n' };
+      replace = () => {
+        replace = undefined;
+        el.columns = [{ id: 'next', label: 'Next' }];
+        el.rows = [{ next: 'Later' }];
+        el.lang = 'en';
+        options.lineEnding = '\n';
+      };
+      const csv = method === 'text' ? el.exportData('csv', options) :
+        (await captureDownload(() => chooseFormat(el, 'csv'))).text;
+      expect(csv).to.equal('Region;Sales;Visits\r\nNorth;3,5;4');
+      expect(el.exportData('csv')).to.equal('Next\r\nLater');
+    });
+  }
+
+  it('downloads the current model when a click precedes its pending render', async () => {
+    const el = await mount();
+    const button = exporter(el)!;
+    button.open = true;
+    await button.updateComplete;
+    const trigger = button.shadowRoot!.querySelector<HTMLElement>('[part~="menu-item"]')!;
+    const download = await captureDownload(() => {
+      el.columns = [{ id: 'value', label: 'Value' }, { id: 'count', label: 'Count' }];
+      el.rows = [{ value: 'North', count: 2 }];
+      el.delimiter = ';';
+      el.filename = 'counts';
+      trigger.click();
+    });
+    expect(download.text).to.equal('Value;Count\r\nNorth;2');
+    expect(download.name).to.equal('counts.csv');
+  });
+
+  it('keeps label markup as text and treats unprintable labels as missing', async () => {
+    const label = '<img alt="Region">';
+    const el = await mount(html`<lr-data-view view="bar" .columns=${COLUMNS}
+      .rows=${[{ region: label, sales: 2 }, { region: Object.create(null), sales: 3 }]}></lr-data-view>`);
+    expect(chart(el)!.labels).to.deep.equal([label, '']);
+    expect(chart(el)!.shadowRoot!.querySelector('img') === null).to.equal(true);
+    expect(el.exportData('csv')).to.include('\r\n,3,');
+  });
+
+  it('honors the chart height token and an explicit height', async () => {
+    const el = await mount();
+    el.style.setProperty('--lr-data-view-chart-height', '236px');
+    await showView(el, 'bar');
+    expect(getComputedStyle(chart(el)!).height).to.equal('236px');
+    el.chartHeight = '175px';
+    await el.updateComplete;
+    expect(getComputedStyle(chart(el)!).height).to.equal('175px');
+  });
+
+  it('exports only own data fields and never invokes an accessor', async () => {
+    let reads = 0;
+    const row = Object.create({ inherited: 'Prototype' }) as Record<string, unknown>;
+    Object.defineProperty(row, 'accessor', { get() { reads++; return 'Accessor'; } });
+    row['name'] = 'North';
+    const columns = [{ id: 'name' }, { id: 'inherited' }, { id: 'accessor' }];
+    const el = await mount(html`<lr-data-view .columns=${columns} .rows=${[row]}></lr-data-view>`);
+    const csv = 'name,inherited,accessor\r\nNorth,,';
+    expect(el.exportData('csv')).to.equal(csv);
+    const download = await captureDownload(() => chooseFormat(el, 'csv'));
+    expect(download.text).to.equal(csv);
+    expect(reads).to.equal(0);
+  });
+
+  it('discards an image export if its request listener replaces the active view', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    let downloads = 0;
+    const restore = stubAnchorClick(() => { downloads++; });
+    try {
+      el.addEventListener('lr-export-request', () => { el.view = 'pie'; }, { once: true });
+      await chooseFormat(el, 'svg');
+      await el.updateComplete;
+      expect(downloads).to.equal(0);
+      el.view = 'table';
+      expect(el.exportData('svg')).to.equal('');
+    } finally { restore(); }
+  });
+
+  it('uses the effective locale for automatic CSV delimiters and decimal marks', async () => {
+    const el = await mount(html`<lr-data-view lang="de" delimiter="auto" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>`);
+    const csv = el.exportData('csv', { delimiter: 'auto' });
+    expect(csv).to.include('North;1234,5;3');
+    const download = await captureDownload(() => chooseFormat(el, 'csv'));
+    expect(download.text).to.equal(csv);
+    expect(el.exportData('csv', { delimiter: ';', decimal: '.' })).to.include('North;1234.5;3');
+  });
+
+  it('downloads a PNG rendered by the active chart', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    const download = await captureDownload(() => chooseFormat(el, 'png'));
+    expect(download.name).to.equal('data.png');
+    expect(download.href.startsWith('data:image/png;base64,iVBORw0KGgo')).to.equal(true);
+  });
+
+  it('forwards additional header actions and custom empty content after mount', async () => {
+    const el = await mount(html`<lr-data-view label="Sales" without-export></lr-data-view>`);
+    const action = document.createElement('button');
+    action.slot = 'actions';
+    action.textContent = 'Print';
+    const empty = document.createElement('span');
+    empty.slot = 'empty';
+    empty.textContent = 'Nothing recorded';
+    el.append(action, empty);
+    await waitUntil(() => action.getBoundingClientRect().width > 0 && empty.getBoundingClientRect().width > 0);
+    expect(el.shadowRoot!.querySelector('[part~="empty"]') !== null).to.equal(true);
+    el.columns = COLUMNS;
+    el.rows = ROWS;
+    await el.updateComplete;
+    expect(empty.getBoundingClientRect().width).to.equal(0);
+    expect(action.getBoundingClientRect().width).to.be.greaterThan(0);
+  });
+
+  it('offers the fullscreen control when expandable and keeps the selected view', async () => {
+    const el = await mount();
+    const control = () => widget(el).shadowRoot!.querySelector<HTMLButtonElement>('[part="fullscreen-button"]');
+    expect(control() === null).to.equal(true);
+    el.setAttribute('expandable', '');
+    await showView(el, 'bar');
+    expect(control() !== null).to.equal(true);
+    control()!.click();
+    await widget(el).updateComplete;
+    expect(widget(el).fullscreen).to.equal(true);
+    expect(el.activeView).to.equal('bar');
+    control()!.click();
+    await widget(el).updateComplete;
+    expect(widget(el).fullscreen).to.equal(false);
+  });
+
+  it('downloads the active chart as SVG', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    const download = await captureDownload(() => chooseFormat(el, 'svg'));
+    expect(download.name).to.equal('data.svg');
+    expect(download.text.startsWith('<svg')).to.equal(true);
+  });
+
+  it('downloads the chart PNG data URL and fails closed when the chart returns no PNG', async () => {
+    const el = await mount();
+    await showView(el, 'pie');
+    const target = chart(el)!;
+    const original = target.exportData;
+    const png = 'data:image/png;base64,iVBORw0KGgo=';
+    try {
+      (target as unknown as { exportData: (format: string) => string }).exportData = (format) => (format === 'png' ? png : '');
+      const download = await captureDownload(() => chooseFormat(el, 'png'));
+      expect(download).to.include({ name: 'data.png', href: png });
+      (target as unknown as { exportData: (format: string) => string }).exportData = () => 'label,Sales\r\nNorth,1';
+      const failed = oneEvent(el, 'lr-export-error');
+      await chooseFormat(el, 'png');
+      expect((await failed).detail.format).to.equal('png');
+      await waitUntil(() => announced().includes('Export failed'), 'failure announced');
+    } finally {
+      target.exportData = original;
+    }
+  });
+
+  it('exports CSV text from exportData() with the given delimiter and never mutates host rows', async () => {
+    const el = await mount();
+    expect(el.exportData('csv', { delimiter: ';' })).to.equal('Region;Sales;Visits\r\nNorth;1234.5;3\r\nSouth;300;1\r\nEast;200;8');
+    expect(el.exportData('svg')).to.equal('');
+    expect(ROWS[0]).to.deep.equal({ region: 'North', sales: 1234.5, visits: 3 });
+  });
+
+  it('formats table numbers in the effective locale and keeps a caller format', async () => {
+    const columns = [{ id: 'region' }, { id: 'sales', format: (value: unknown) => `€${String(value)}` }, { id: 'visits' }];
+    const el = await mount(html`<lr-data-view lang="de" .columns=${columns}
+      .rows=${[{ region: 'a', sales: 5, visits: 1234.5 }]}></lr-data-view>`);
+    const table = el.shadowRoot!.querySelector<HTMLElement>('[part="table"]')!;
+    await waitUntil(() => table.shadowRoot?.querySelector('[part~="row"]'), 'row rendered');
+    const cells = Array.from(table.shadowRoot!.querySelectorAll('[part~="row"] [part~="cell"]'), (cell) => cell.textContent?.trim());
+    expect(cells).to.deep.equal(['a', '€5', '1.234,5']);
+  });
+
+  it('mirrors the toggle order under RTL', async () => {
+    const el = await mount(html`<div dir="rtl"><lr-data-view .columns=${COLUMNS} .rows=${ROWS}></lr-data-view></div>`)
+      .then(() => document.querySelector<LyraDataView>('div[dir="rtl"] lr-data-view')!);
+    await el.updateComplete;
+    const [table, bar] = toggles(el).map((button) => button.getBoundingClientRect());
+    expect(table!.left).to.be.greaterThan(bar!.left);
+  });
+
+  it('fits a 320px allocation with the picker and every toggle', async () => {
+    const holder = await fixture<HTMLDivElement>(html`<div style="inline-size: 320px">
+      <lr-data-view view="bar" label="A long analytics panel title" .columns=${COLUMNS} .rows=${ROWS}></lr-data-view>
+    </div>`);
+    const el = holder.querySelector<LyraDataView>('lr-data-view')!;
+    await el.updateComplete;
+    expect(picker(el)).to.not.equal(null);
+    const host = el.getBoundingClientRect();
+    for (const part of [picker(el)!, chart(el)!, ...toggles(el)]) {
+      const box = part.getBoundingClientRect();
+      expect(box.left >= host.left - 1 && box.right <= host.right + 1, part.localName).to.equal(true);
+    }
+    expect(el.scrollWidth).to.be.at.most(el.clientWidth + 1);
+  });
+});

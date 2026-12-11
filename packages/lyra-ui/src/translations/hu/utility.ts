@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Az elem kiválasztása megszakítva',
   knownDateDay: 'Nap',
   exportFormatMenuLabel: 'Formátum: {label}',
-  exportFailed: 'Az exportálás sikertelen',
   mentionSuggestions: 'Javaslatok',
   mentionResultCount: {
     one: '{count} javaslat',

@@ -206,6 +206,8 @@ export type LyraDashboardGridReactProps = LyraReactElementProps<'lr-dashboard-gr
 
 export type LyraDataGridReactProps = LyraReactElementProps<'lr-data-grid'>;
 
+export type LyraDataViewReactProps = LyraReactElementProps<'lr-data-view'>;
+
 export type LyraDatasetViewerReactProps = LyraReactElementProps<'lr-dataset-viewer'>;
 
 export type LyraDateInputReactProps = LyraReactElementProps<'lr-date-input'>;
@@ -805,6 +807,7 @@ export interface LyraReactIntrinsicElements {
   'lr-currency-picker': LyraCurrencyPickerReactProps;
   'lr-dashboard-grid': LyraDashboardGridReactProps;
   'lr-data-grid': LyraDataGridReactProps;
+  'lr-data-view': LyraDataViewReactProps;
   'lr-dataset-viewer': LyraDatasetViewerReactProps;
   'lr-date-input': LyraDateInputReactProps;
   'lr-date-picker': LyraDatePickerReactProps;

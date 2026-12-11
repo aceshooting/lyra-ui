@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Akagbuola nhọrọ mmewere',
   knownDateDay: 'Ụbọchị',
   exportFormatMenuLabel: 'Ụdị {label}',
-  exportFailed: 'Enweghị ike ibupụ',
   mentionSuggestions: 'Ndụmọdụ',
   mentionResultCount: {
     one: 'Ndụmọdụ {count}',

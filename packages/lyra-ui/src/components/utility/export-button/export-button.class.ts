@@ -43,7 +43,8 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { PopupController } from '../../../internal/popup-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
-import { LYRA_DEFAULT_exportButtonLabel, LYRA_DEFAULT_exportFailed, LYRA_DEFAULT_exportFormatMenuLabel } from '../../../internal/default-strings/utility.generated.js';
+import { LYRA_DEFAULT_exportFailed } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_exportButtonLabel, LYRA_DEFAULT_exportFormatMenuLabel } from '../../../internal/default-strings/utility.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type LyraExportFormat = 'csv' | 'json';
@@ -907,8 +908,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  only the JSON path having one. Takes the rows the current download resolved rather than
    *  reading `this.rows`, so a lazy `getRows` source derives its own header row instead of one
    *  built from a stale eager property. */
-  private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[]): readonly Readonly<LyraCsvColumn>[] {
-    if (this.columns.length > 0) return this.columns;
+  private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[]): readonly LyraCsvColumn[] {
+    if (columns.length > 0) return columns;
     const keys = new Set<string>();
     for (const row of rows) {
       for (const key of Object.keys(row)) keys.add(key);
@@ -931,7 +932,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  own value; any other key reads through the row, so class-instance getters still export. */
   private rowsForExport(
     rows: readonly Readonly<Record<string, unknown>>[],
-    columns: readonly Readonly<LyraCsvColumn>[] = this.effectiveColumns(rows),
+    columns: readonly Readonly<LyraCsvColumn>[],
   ): Record<string, unknown>[] {
     const keys = columns.map((c) => c.key);
     return rows.map((row) => {
@@ -974,20 +975,20 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       // Resolved inside the try, and only here: the rows a built-in download serializes are read
       // after the veto point, so both a late `.rows` assignment from an `lr-export-request` listener and a
       // `getRows` callback see the same "collected at download time" contract.
+      const csv = format === 'csv';
+      const configuredColumns = this.columns;
+      const csvOptions = csv ? {
+        bom: this.bom,
+        ...this.resolveCsvOptions(),
+        lineEnding: this.lineEnding === '\n' ? '\n' : '\r\n',
+      } : undefined;
+      const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'export';
       const rows = this.rowsToExport();
       if (generation !== this.connectionGeneration) return;
-      const csv = format === 'csv';
-      const columns = this.effectiveColumns(rows);
-      const contents = csv
-        ? buildCsv(this.rowsForExport(rows, columns), columns, {
-          bom: this.bom,
-          ...this.resolveCsvOptions(),
-          lineEnding: this.lineEnding === '\n' ? '\n' : '\r\n',
-        })
-        : JSON.stringify(this.rowsForExport(rows, columns), null, 2);
+      const columns = this.effectiveColumns(rows, configuredColumns);
+      const picked = this.rowsForExport(rows, columns);
+      const contents = csv ? buildCsv(picked, columns, csvOptions) : JSON.stringify(picked, null, 2);
       if (generation !== this.connectionGeneration) return;
-      // An untyped null or blank name still downloads under the documented default.
-      const filename = typeof this.filename === 'string' && this.filename.trim() ? this.filename : 'export';
       downloadBlob(
         contents,
         `${filename}.${format}`,

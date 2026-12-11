@@ -58,6 +58,25 @@
       "comparisonReason": "The expanded list with its task details is enrolled as automated evidence pending human visual review."
     },
     {
+      "id": "data-display-data-view--default",
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The populated table and its view and export controls await human visual review."
+    },
+    {
+      "id": "data-display-data-view--pie-with-others",
+      "profile": "forced-colors-chart",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The pie chart groups small values into a single slice. The chart and legend await human visual review."
+    },
+    {
+      "id": "data-display-data-view--narrow-320",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The bar chart and controls share a 320px allocation with a long title and await human visual review."
+    },
+    {
       "id": "data-display-pivot-table--subtotals-and-measures",
       "profile": "forced-colors-state",
       "comparisonPolicy": "evidence-only",
@@ -71,6 +90,11 @@
     }
   ],
   "tagCoverage": {
+    "lr-data-view": [
+      "data-display-data-view--default",
+      "data-display-data-view--pie-with-others",
+      "data-display-data-view--narrow-320"
+    ],
     "lr-funnel": [
       "data-display-funnel--narrow-320"
     ],

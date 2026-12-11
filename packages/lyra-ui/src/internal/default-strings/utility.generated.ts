@@ -17,7 +17,6 @@ export const LYRA_DEFAULT_elementPickerActive: LyraMessage = 'Element picker on.
 export const LYRA_DEFAULT_elementPickerCancelled: LyraMessage = 'Element picking cancelled';
 export const LYRA_DEFAULT_elementPickerPicked: LyraMessage = 'Picked {label}';
 export const LYRA_DEFAULT_exportButtonLabel: LyraMessage = 'Export';
-export const LYRA_DEFAULT_exportFailed: LyraMessage = 'Export failed';
 export const LYRA_DEFAULT_exportFormatMenuLabel: LyraMessage = '{label} format';
 export const LYRA_DEFAULT_iconLoadError: LyraMessage = 'The icon failed to load.';
 export const LYRA_DEFAULT_iconSanitizerMissing: LyraMessage = 'This icon needs the optional "dompurify" package installed to render safely.';

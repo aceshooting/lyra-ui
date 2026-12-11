@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -236,8 +237,53 @@ function fixture() {
       };
     `,
   });
-  return { packageDir, inventory, ledger };
+  return { packageDir, inventory, ledger, visualManifest };
 }
+
+test('projects human visual review only for the exact approved captures belonging to a tag', (t) => {
+  const { packageDir, inventory, visualManifest } = fixture();
+  t.after(() => fs.rmSync(packageDir, { recursive: true, force: true }));
+  const bytes = Buffer.from('reviewed renderer output');
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  visualManifest.axes = [
+    { name: 'light', artifactPolicy: 'tracked-baseline' },
+    { name: 'narrow', artifactPolicy: 'evidence-only' },
+  ];
+  visualManifest.coverageProfiles = { regular: { axes: ['light'] }, narrow: { axes: ['narrow'] } };
+  visualManifest.stories = [
+    { id: 'stable--default', profile: 'regular' },
+    { id: 'experimental--default', profile: 'regular', comparisonPolicy: 'evidence-only' },
+    { id: 'stable--narrow', profile: 'narrow' },
+  ];
+  visualManifest.provenance.humanVisualReview = true;
+  visualManifest.baselineReview = {
+    status: 'complete', reviewer: 'Global maintainer', reviewedAt: '2026-07-12',
+    approvedCaptures: [{ story: 'stable--default', reviewer: 'Fixture reviewer', reviewedAt: '2026-06-08', hashes: { light: digest } }],
+  };
+  const pathToPng = path.join(packageDir, 'visual-baselines', 'stable--default', 'light.png');
+  fs.mkdirSync(path.dirname(pathToPng), { recursive: true });
+  fs.writeFileSync(pathToPng, bytes);
+  const review = tag => {
+    const ledger = buildQualificationLedger({ packageDir, inventory, exemptions: { schemaVersion: 2, exemptions: [] }, visualManifest, ssrSource: '' });
+    const { status, reviewer, reviewedAt } = ledger.components.find(row => row.tag === tag).dimensions.visual;
+    return [status, reviewer, reviewedAt];
+  };
+  const pending = ['pending-human-review', null, null];
+  assert.deepEqual(review('lr-experimental'), pending, 'an evidence-only story never inherits historical approval');
+  assert.deepEqual(review('lr-stable'), ['complete', 'Fixture reviewer', '2026-06-08']);
+  visualManifest.tagCoverage['lr-stable'].push('stable--narrow');
+  assert.deepEqual(review('lr-stable'), pending, 'one approved capture cannot approve a mixed set');
+  visualManifest.tagCoverage['lr-stable'].pop();
+  fs.writeFileSync(pathToPng, 'changed bytes');
+  assert.deepEqual(review('lr-stable'), pending, 'changed pixels require fresh review');
+  fs.rmSync(pathToPng);
+  assert.deepEqual(review('lr-stable'), pending, 'a missing capture cannot remain approved');
+  fs.writeFileSync(pathToPng, bytes);
+  visualManifest.baselineReview.approvedCaptures = [];
+  assert.deepEqual(review('lr-stable'), pending, 'a retained baseline alone is insufficient');
+  delete visualManifest.tagCoverage['lr-stable'];
+  assert.deepEqual(review('lr-stable'), ['not-enrolled', null, null]);
+});
 
 test('SSR classification distinguishes declared client rendering from render-and-hydrate', () => {
   const result = parseSsrSource(
@@ -433,6 +479,48 @@ test('visual qualification schema rejects dangling enrollment and invented pendi
   assert.ok(findings.some((finding) => finding.includes('unknown story')));
   assert.ok(findings.some((finding) => finding.includes('must not invent')));
   assert.ok(findings.some((finding) => finding.includes('humanVisualReview=false')));
+});
+
+test('rejects unknown, duplicate and malformed per-capture human approvals', (t) => {
+  const { packageDir, inventory, visualManifest } = fixture();
+  t.after(() => fs.rmSync(packageDir, { recursive: true, force: true }));
+  const partial = { story: 'stable--default', reviewer: 'Fixture reviewer', reviewedAt: '2026-06-08' };
+  const reviewed = { ...partial, hashes: { light: 'a'.repeat(64) } };
+  visualManifest.baselineReview.approvedCaptures = [
+    reviewed, reviewed, { ...partial, story: 'missing--story', hashes: { light: 'b'.repeat(64) } },
+    { ...partial, hashes: { dark: 'malformed' } },
+  ];
+  const findings = validateVisualQualificationManifest(visualManifest, inventory);
+  assert.ok(findings.some(text => text.includes('stable--default/light: visual capture approval')));
+  assert.ok(findings.some(text => text.includes('stable--default/dark: visual capture approval')));
+  assert.ok(findings.some(text => text.includes('approval needs a known story')));
+});
+
+test('requires a real ISO calendar date string for capture and global approvals', (t) => {
+  const { packageDir, inventory, visualManifest } = fixture();
+  t.after(() => fs.rmSync(packageDir, { recursive: true, force: true }));
+  visualManifest.provenance.humanVisualReview = true;
+  const digest = '2'.repeat(64);
+  for (const date of [['2026-10-08'], '2026-99-99', '2026-02-29', '2026-04-31', '2024-02-29']) {
+    visualManifest.baselineReview = {
+      status: 'complete', reviewer: 'Fixture reviewer', reviewedAt: date,
+      approvedCaptures: [{ story: 'stable--default', reviewer: 'Fixture reviewer', reviewedAt: date, hashes: { light: digest } }],
+    };
+    const findings = validateVisualQualificationManifest(visualManifest, inventory);
+    const invalid = date !== '2024-02-29';
+    assert.equal(findings.some(text => text.includes('approval needs a known story')), invalid);
+    assert.equal(findings.some(text => text.includes('complete visual review requires reviewer')), invalid);
+  }
+});
+
+test('reports the visual review scope of enrolled tags independently of historical capture provenance', (t) => {
+  const { packageDir, ledger } = fixture();
+  t.after(() => fs.rmSync(packageDir, { recursive: true, force: true }));
+  ledger.baselineProvenance.humanVisualReview = true;
+  ledger.components[0].dimensions.visual.status = 'complete';
+  const dashboard = renderQualificationDashboard(ledger);
+  assert.match(dashboard, /Tags with human approval for every enrolled capture: 1 of 2/);
+  assert.doesNotMatch(dashboard, /Complete human visual review: yes/);
 });
 
 test('validation rejects stale maturity, incomplete dimensions, and invented human or AT review', (t) => {

@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'ایلیمنٹ دی چون رد ہو گئی',
   knownDateDay: 'دن',
   exportFormatMenuLabel: '{label} فارمیٹ',
-  exportFailed: 'برآمد کرن وچ ناکامی',
   mentionSuggestions: 'تجاویز',
   mentionResultCount: {
     one: '{count} تجویز',

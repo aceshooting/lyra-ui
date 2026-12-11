@@ -1,4 +1,4 @@
-import { expect, html, nextFrame, waitUntil } from '@open-wc/testing';
+import { expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { LyraDataGrid } from '../../lr-data-grid.js';
 import type { DataGridCellEditDetail, DataGridCellEditRequestDetail, DataGridColumn } from './data-grid-types.js';
@@ -361,9 +361,176 @@ describe('data-grid cell clipboard', () => {
     const element = await editableGrid();
     element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
     await element.updateComplete;
+    element.addEventListener('lr-copy', () => {
+      element.cellRange = { anchor: { rowKey: 3, columnId: 'qty' }, focus: { rowKey: 3, columnId: 'qty' } };
+    }, { once: true });
     const event = clipboardEvent('cut');
     cell(element, 0, 1).dispatchEvent(event);
     expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([null, null, 1]);
+  });
+
+  it('cuts the copied rectangle when a formatter moves the selection', async () => {
+    let moveSelection: (() => void) | undefined;
+    const element = await editableGrid({ columns: columns.map((column) => column.field === 'qty'
+      ? { ...column, formatter: (value: unknown) => { moveSelection?.(); return String(value); } }
+      : column) });
+    element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+    await element.updateComplete;
+    moveSelection = () => {
+      moveSelection = undefined;
+      element.cellRange = { anchor: { rowKey: 3, columnId: 'qty' }, focus: { rowKey: 3, columnId: 'qty' } };
+    };
+    const event = clipboardEvent('cut');
+    cell(element, 0, 1).dispatchEvent(event);
+    expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([null, null, 1]);
+  });
+
+  const cutModelChanges: Record<string, (element: LyraDataGrid<Item>) => void> = {
+    'the data array': (element) => { element.data = [...element.data]; },
+    'the row identity rule': (element) => { element.rowKey = (row) => row.id; },
+    'the column setter': (element) => {
+      element.columns = columns.map((column) => column.field === 'qty'
+        ? { ...column, valueSetter: (row) => ({ ...row, qty: 99 }) }
+        : column);
+    },
+    'editing permission': (element) => { element.editable = false; },
+  };
+
+  for (const [label, change] of Object.entries(cutModelChanges)) {
+    it(`does not clear a native cut after a copy listener changes ${label}`, async () => {
+      const element = await editableGrid();
+      element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+      await element.updateComplete;
+      const edits: string[] = [];
+      element.addEventListener('lr-cell-edit-request', (event) => edits.push(event.detail.source));
+      element.addEventListener('lr-copy', () => change(element), { once: true });
+
+      const event = clipboardEvent('cut');
+      cell(element, 0, 1).dispatchEvent(event);
+
+      expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+      expect(element.data.map((row) => row.qty)).to.deep.equal([3, 5, 1]);
+      expect(edits).to.deep.equal([]);
+    });
+  }
+
+  it('does not clear replacement rows when a native cut parser changes the data', async () => {
+    let replaceRows: (() => void) | undefined;
+    const element = await editableGrid({ columns: columns.map((column) => column.field === 'qty'
+      ? { ...column, parseValue: () => { replaceRows?.(); return null; } }
+      : column) });
+    element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+    await element.updateComplete;
+    replaceRows = () => {
+      replaceRows = undefined;
+      element.data = items().map((row, index) => ({ ...row, qty: 100 + index }));
+    };
+    const event = clipboardEvent('cut');
+    cell(element, 0, 1).dispatchEvent(event);
+
+    expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([100, 101, 102]);
+  });
+
+  it('does not run a cut setter after a request listener changes the columns', async () => {
+    let setters = 0;
+    const element = await editableGrid({ columns: columns.map((column) => column.field === 'qty'
+      ? { ...column, valueSetter: (row) => { setters += 1; return { ...row, qty: null }; } }
+      : column) });
+    element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+    await element.updateComplete;
+    element.addEventListener('lr-cell-edit-request', () => { element.columns = columns; }, { once: true });
+
+    const event = clipboardEvent('cut');
+    cell(element, 0, 1).dispatchEvent(event);
+
+    expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([3, 5, 1]);
+    expect(setters).to.equal(0);
+  });
+
+  async function cutThroughClipboard(
+    element: LyraDataGrid<Item>,
+    whilePending: () => void,
+  ): Promise<string> {
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    let startWrite!: () => void;
+    let completeWrite!: () => void;
+    const started = new Promise<void>((resolve) => { startWrite = resolve; });
+    const complete = new Promise<void>((resolve) => { completeWrite = resolve; });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText() { startWrite(); return complete; } },
+    });
+    try {
+      await focusByKeyboard(cell(element, 0, 1));
+      element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+      await element.updateComplete;
+      const copied = oneEvent(element, 'lr-copy');
+      const modifier = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
+      await sendKeys({ press: `${modifier}+x` });
+      await started;
+      whilePending();
+      completeWrite();
+      const event = await copied;
+      // The cut continuation runs after copy notification and may schedule another update.
+      await nextFrame();
+      return event.detail.text;
+    } finally {
+      completeWrite();
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  }
+
+  for (const [label, change] of Object.entries(cutModelChanges)) {
+    it(`does not clear an asynchronous cut after ${label} changes`, async () => {
+      const element = await editableGrid();
+      const edits: string[] = [];
+      element.addEventListener('lr-cell-edit-request', (event) => edits.push(event.detail.source));
+
+      expect(await cutThroughClipboard(element, () => change(element))).to.equal('3\r\n5');
+      expect(element.data.map((row) => row.qty)).to.deep.equal([3, 5, 1]);
+      expect(edits).to.deep.equal([]);
+    });
+  }
+
+  it('preserves borrowed row edits refreshed while an asynchronous cut is pending', async () => {
+    const element = await editableGrid();
+    const edits: string[] = [];
+    element.addEventListener('lr-cell-edit-request', (event) => edits.push(event.detail.source));
+
+    expect(await cutThroughClipboard(element, () => {
+      element.data[0]!.qty = 99;
+      element.requestUpdate();
+    })).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([99, 5, 1]);
+    expect(edits).to.deep.equal([]);
+  });
+
+  it('does not clear a native cut across a synchronous reconnect', async () => {
+    const element = await editableGrid();
+    element.cellRange = { anchor: { rowKey: 1, columnId: 'qty' }, focus: { rowKey: 2, columnId: 'qty' } };
+    await element.updateComplete;
+    const container = element.parentNode!;
+    element.addEventListener('lr-copy', () => {
+      element.remove();
+      container.appendChild(element);
+    }, { once: true });
+    const event = clipboardEvent('cut');
+    cell(element, 0, 1).dispatchEvent(event);
+
+    expect(event.clipboardData!.getData('text/plain')).to.equal('3\r\n5');
+    expect(element.data.map((row) => row.qty)).to.deep.equal([3, 5, 1]);
+  });
+
+  it('clears only the copied cells when selection changes during an asynchronous cut', async () => {
+    const element = await editableGrid();
+    expect(await cutThroughClipboard(element, () => {
+      element.cellRange = { anchor: { rowKey: 3, columnId: 'qty' }, focus: { rowKey: 3, columnId: 'qty' } };
+    })).to.equal('3\r\n5');
     expect(element.data.map((row) => row.qty)).to.deep.equal([null, null, 1]);
   });
 

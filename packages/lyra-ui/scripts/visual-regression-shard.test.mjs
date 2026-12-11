@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 117);
-  assert.equal(captures.length, 344);
-  assert.equal(evidenceOnly.length, 242);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 120);
+  assert.equal(captures.length, 352);
+  assert.equal(evidenceOnly.length, 250);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -51,6 +51,9 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
         'message-parts--narrow-error-retry',
         'charts-chart--annotations-canary',
         'charts-litechart--logarithmic-scale-canary',
+        'data-display-data-view--default',
+        'data-display-data-view--pie-with-others',
+        'data-display-data-view--narrow-320',
         'data-display-pivot-table--subtotals-and-measures',
       ].map((storyId) => [storyId, axesByStory.get(storyId)?.sort()]),
     ),
@@ -67,6 +70,9 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
       'message-parts--narrow-error-retry': ['narrow'],
       'charts-chart--annotations-canary': ['dark', 'forced-colors', 'light', 'rtl'],
       'charts-litechart--logarithmic-scale-canary': ['dark', 'light', 'rtl'],
+      'data-display-data-view--default': ['dark', 'light', 'rtl'],
+      'data-display-data-view--pie-with-others': ['dark', 'forced-colors', 'light', 'rtl'],
+      'data-display-data-view--narrow-320': ['narrow'],
       'data-display-pivot-table--subtotals-and-measures': ['dark', 'forced-colors', 'light', 'rtl'],
     },
   );
@@ -78,7 +84,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [115, 115, 114]);
+  assert.deepEqual(shards.map((shard) => shard.length), [118, 117, 117]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

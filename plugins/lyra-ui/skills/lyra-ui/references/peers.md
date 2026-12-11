@@ -70,4 +70,4 @@ for the page.
 | `shiki` | `^4.4.3` | `lr-agent-workspace`, `lr-change-review`, `lr-code-block`, `lr-code-block-core`, `lr-code-editor`, `lr-dashboard-grid`, `lr-diff-view`, `lr-document-compare`, `lr-eval-result`, `lr-eval-run`, `lr-markdown`, `lr-markdown-core`, `lr-message-parts`, `lr-notebook-viewer`, `lr-openapi-viewer`, `lr-rag-answer`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-widget-renderer` |
 | `svelte` | `>=5 <6` | type-only `@aceshooting/lyra-ui/svelte` entry (no runtime import) |
 | `vue` | `>=3.5 <4` | type-only `@aceshooting/lyra-ui/vue` entry (no runtime import) |
-| `xlsx` | `>=0.20.3 <0.21.0` | `lr-spreadsheet-viewer` (or `fflate` + `saxes`) |
+| `xlsx` | `>=0.20.3 <0.21.0` | `lr-data-view`, `lr-spreadsheet-viewer` (or `fflate` + `saxes`) |

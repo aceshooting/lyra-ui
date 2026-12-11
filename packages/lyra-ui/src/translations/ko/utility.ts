@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: '요소 선택이 취소됨',
   knownDateDay: '일',
   exportFormatMenuLabel: '{label} 형식',
-  exportFailed: '내보내기 실패',
   mentionSuggestions: '제안',
   mentionResultCount: {
     other: '제안 {count}개',

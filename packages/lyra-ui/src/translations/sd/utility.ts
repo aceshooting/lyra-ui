@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'عنصر جي چونڊ منسوخ ٿي وئي',
   knownDateDay: 'ڏينهن',
   exportFormatMenuLabel: '{label} فارميٽ',
-  exportFailed: 'برآمد ڪرڻ ۾ ناڪامي',
   mentionSuggestions: 'تجويزون',
   mentionResultCount: {
     one: '{count} تجويز',

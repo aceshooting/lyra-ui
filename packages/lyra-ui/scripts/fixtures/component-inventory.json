@@ -49905,6 +49905,551 @@
       }
     },
     {
+      "tag": "lr-data-view",
+      "family": "data",
+      "classModule": "src/components/data/data-view/data-view.class.ts",
+      "registrationModule": "src/components/lr-data-view.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [
+        "xlsx"
+      ],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-export-button",
+          "lr-lite-chart",
+          "lr-option",
+          "lr-select",
+          "lr-table",
+          "lr-widget"
+        ],
+        "transitive": [
+          "lr-empty",
+          "lr-live-region",
+          "lr-number-input",
+          "lr-pagination",
+          "lr-skeleton",
+          "lr-spinner"
+        ],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "bom",
+            "property": "bom",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "chart-height",
+            "property": "chartHeight",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "delimiter",
+            "property": "delimiter",
+            "type": "LyraDataViewDelimiter",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ","
+          },
+          {
+            "name": "expandable",
+            "property": "expandable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "filename",
+            "property": "filename",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "data"
+          },
+          {
+            "name": "heading-level",
+            "property": "headingLevel",
+            "type": "LyraHeadingLevel | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label-column",
+            "property": "labelColumn",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "max-slices",
+            "property": "maxSlices",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 6
+          },
+          {
+            "name": "sublabel",
+            "property": "sublabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "value-column",
+            "property": "valueColumn",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "view",
+            "property": "view",
+            "type": "LyraDataViewKind",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "table"
+          },
+          {
+            "name": "views",
+            "property": "views",
+            "type": "readonly LyraDataViewKind[]",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "['table', 'bar', 'pie']"
+          },
+          {
+            "name": "without-export",
+            "property": "withoutExport",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "activeView",
+            "attribute": null,
+            "type": "LyraDataViewKind",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "availableViews",
+            "attribute": null,
+            "type": "readonly LyraDataViewKind[]",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "bom",
+            "attribute": "bom",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "chartHeight",
+            "attribute": "chart-height",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "columns",
+            "attribute": null,
+            "type": "readonly LyraDataViewColumn[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "delimiter",
+            "attribute": "delimiter",
+            "type": "LyraDataViewDelimiter",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ","
+          },
+          {
+            "name": "expandable",
+            "attribute": "expandable",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "filename",
+            "attribute": "filename",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "data"
+          },
+          {
+            "name": "headingLevel",
+            "attribute": "heading-level",
+            "type": "LyraHeadingLevel | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "labelColumn",
+            "attribute": "label-column",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "maxSlices",
+            "attribute": "max-slices",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 6
+          },
+          {
+            "name": "numericColumns",
+            "attribute": null,
+            "type": "readonly string[]",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "resolvedValueColumn",
+            "attribute": null,
+            "type": "string | undefined",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "rows",
+            "attribute": null,
+            "type": "readonly LyraDataViewRow[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "sublabel",
+            "attribute": "sublabel",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "valueColumn",
+            "attribute": "value-column",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "view",
+            "attribute": "view",
+            "type": "LyraDataViewKind",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "table"
+          },
+          {
+            "name": "views",
+            "attribute": "views",
+            "type": "readonly LyraDataViewKind[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "['table', 'bar', 'pie']"
+          },
+          {
+            "name": "withoutExport",
+            "attribute": "without-export",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [
+          {
+            "name": "actions",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "lr-data-view-change",
+            "type": "CustomEvent<LyraDataViewChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-data-view-change-request",
+            "type": "CustomEvent<LyraDataViewChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-data-view-column-change",
+            "type": "CustomEvent<LyraDataViewColumnChangeDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-data-view-column-change-request",
+            "type": "CustomEvent<LyraDataViewColumnChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-export-complete",
+            "type": "CustomEvent<{ readonly format: LyraDataViewExportFormat }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-export-error",
+            "type": "CustomEvent<{ readonly format: LyraDataViewExportFormat; readonly error: unknown }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-export-request",
+            "type": "CustomEvent<{ readonly format: LyraDataViewExportFormat; readonly view: LyraDataViewKind }>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "chart",
+            "deprecated": null
+          },
+          {
+            "name": "column-picker",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "export",
+            "deprecated": null
+          },
+          {
+            "name": "table",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar",
+            "deprecated": null
+          },
+          {
+            "name": "view",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-data-view-chart-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-16rem)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "exportData",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "format",
+                    "type": "'csv' | 'svg'",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "options",
+                    "type": "LyraCsvTextOptions",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "{}"
+                  }
+                ],
+                "returnType": "string"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
       "tag": "lr-dataset-viewer",
       "family": "viewers",
       "classModule": "src/components/viewers/dataset-viewer/dataset-viewer.class.ts",

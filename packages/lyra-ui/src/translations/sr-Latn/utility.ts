@@ -52,7 +52,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Izbor elementa je otkazan',
   knownDateDay: 'Dan',
   exportFormatMenuLabel: 'Format za {label}',
-  exportFailed: 'Izvoz nije uspeo',
   mentionSuggestions: 'Predlozi',
   mentionResultCount: {
     few: '{count} predloga',

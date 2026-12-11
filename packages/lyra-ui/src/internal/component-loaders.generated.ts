@@ -88,6 +88,7 @@ export const COMPONENT_LOADERS: Readonly<Record<AutoloadableTagName, () => Promi
   'lr-currency-picker': () => import('../components/forms/currency-picker/currency-picker.class.js').then((module) => module.LyraCurrencyPicker),
   'lr-dashboard-grid': () => import('../components/layout/dashboard-grid/dashboard-grid.class.js').then((module) => module.LyraDashboardGrid),
   'lr-data-grid': () => import('../components/data/data-grid/data-grid.class.js').then((module) => module.LyraDataGrid),
+  'lr-data-view': () => import('../components/data/data-view/data-view.class.js').then((module) => module.LyraDataView),
   'lr-dataset-viewer': () => import('../components/viewers/dataset-viewer/dataset-viewer.class.js').then((module) => module.LyraDatasetViewer),
   'lr-date-input': () => import('../components/forms/date-picker/date-input.class.js').then((module) => module.LyraDateInput),
   'lr-date-picker': () => import('../components/forms/date-picker/date-picker.class.js').then((module) => module.LyraDatePicker),

@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Ay',
   knownDateYear: 'Yıl',
   download: 'İndir',
+  exportFailed: 'Dışa aktarma başarısız oldu',
   progress: 'İlerleme',
   popover: 'Açılır pencere',
   details: 'Ayrıntılar',

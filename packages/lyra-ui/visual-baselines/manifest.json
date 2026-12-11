@@ -720,6 +720,25 @@
       "comparisonReason": "The expanded list with its task details is enrolled as automated evidence pending human visual review."
     },
     {
+      "id": "data-display-data-view--default",
+      "profile": "standard",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The populated table and its view and export controls await human visual review."
+    },
+    {
+      "id": "data-display-data-view--pie-with-others",
+      "profile": "forced-colors-chart",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The pie chart groups small values into a single slice. The chart and legend await human visual review."
+    },
+    {
+      "id": "data-display-data-view--narrow-320",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The bar chart and controls share a 320px allocation with a long title and await human visual review."
+    },
+    {
       "id": "data-display-pivot-table--subtotals-and-measures",
       "profile": "forced-colors-state",
       "comparisonPolicy": "evidence-only",
@@ -855,6 +874,11 @@
     ],
     "lr-csv-viewer": [
       "documentviewer-csvviewer--quoted-fields"
+    ],
+    "lr-data-view": [
+      "data-display-data-view--default",
+      "data-display-data-view--pie-with-others",
+      "data-display-data-view--narrow-320"
     ],
     "lr-dataset-viewer": [
       "documentviewer-datasetviewer--default"
@@ -1164,6 +1188,48 @@
       "On 2026-12-08 the maintainer approved the media-pan-zoom--slotted-content light, dark and RTL captures. The zoom controls take token padding instead of the reverted native padding, so the minus and plus buttons are 2px narrower; the candidate and diff images showed no other change. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light 417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545; dark 9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce; RTL 3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e. No other retained baseline or evidence-only capture was approved.",
       "Review on 2026-12-08 under maintainer authorization covered ONLY the three overlay-popover--default light/dark/RTL captures. The popover arrow now points upward toward the trigger instead of inward into the popover panel; the candidate, baseline and diff images showed no other change (0.005-0.007% of pixels). The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: light c5556f65ebe7fc22189842e8c4d5a99aa602309f8d69789ce2d23bc8a0bb6e0e; dark 142e8a4f99ee7ecbbd26b2fde33529d482998c92eb7483619e92196e4f3db2d6; RTL 5e405cc45891d907a1ecd8c8090c410dc9a18e6041d74cc85811def7571249c1. No other retained baseline or evidence-only capture was approved.",
       "Review on 2026-12-08 under maintainer authorization covered ONLY these 13 captures across 5 stories, which no longer matched their retained baselines: archiveviewer--default RTL, card--outlined light/dark/RTL, dialog--open-initially light/dark/RTL, disclosure-accordion--default light/dark/RTL, and jsonviewer--default light/dark/RTL. Every candidate image was visually inspected. The changes are intended: archive viewer aligns filenames to RTL inline-start beside their icons; Storybook Tailwind v4 no longer leaks :root --spacing: 0.25rem into card, dialog, and accordion padding; dialogs suppress the programmatic browser-default panel focus outline; and JSON viewer aligns disclosure chevrons to the first text line with compact leaf rows. The promoted files are the unmodified candidates from the pinned Linux Playwright image with the CI font resolution, bound to their report hashes: archiveviewer--default/rtl.png d28bc14e0de6709e29ce95a9222c9ac322b847347d2ebfe421243173235523ab; card--outlined/dark.png 0cef1ac21bf236ed5c6915995c9de4687e1efc5b56822eb070bde792a1db9e58; card--outlined/light.png a0dddd3e433414e96ddd5160ee53d43b3f7db5c304114cc0d9d7a49b3103e818; card--outlined/rtl.png 3f4fd899d1547883f195f7ecafc8341783a5e570c5bedfb7417b5e50bac38235; dialog--open-initially/dark.png 23c770d591faae0cf4cdfc495fb1ca66f624d1fe10b63aae5a19d08bd5f88d58; dialog--open-initially/light.png b6af4fe9f55324248f966726b8ee315414f77e6c8e54c031dba53d188cb898d2; dialog--open-initially/rtl.png 22103627e1b57b636bb2c517decb6af40660423f02f882526d6d9720be051570; disclosure-accordion--default/dark.png ab7661b04c781274e4db6972d4d2259b8a7e29a3d37111b79b4d296e0c03deef; disclosure-accordion--default/light.png f2c3ec6145eb5d063503d870ae75c9b4451bc55bd6e25850b8caf701de260500; disclosure-accordion--default/rtl.png 090f700ac28603e89ea5cdabd77a628cb2b83c68a392ad11dd17217504db2642; jsonviewer--default/dark.png 799fb19195f87c8031a11bcebcdaa093dcddd3e0b655b4298e5556d7762f4fdc; jsonviewer--default/light.png 76a7a47e894bb6a09e2069a55c83baa219d3b4cf1556f965fb312e0b6ffe94cd; jsonviewer--default/rtl.png bb61bcdb92e7586cb9613e4a317d7588df7ec2e192967d5b3fa1f8df7b221295. No other retained baseline or evidence-only capture was approved."
+    ],
+    "approvedCaptures": [
+      {
+        "story": "charts-histogram--default",
+        "reviewer": "aceshooting",
+        "reviewedAt": "2026-10-08",
+        "hashes": {
+          "dark": "64a4df8f77ef5acbcfaf72a3909e98b8087a18755b331583fde005550453e67e",
+          "light": "5865513568c6808f20366c7a9a75c54224afbf928107854546ea18c62d98740c",
+          "rtl": "dbc21c2e87ed5e845e92620de76a74d279507d857b2821c7c03842ba2b6be971"
+        }
+      },
+      {
+        "story": "form-color-picker--open",
+        "reviewer": "aceshooting",
+        "reviewedAt": "2026-10-08",
+        "hashes": {
+          "dark": "747d6429dedefda5eb6eac1f185e47179122354dd64997fa4780806a86ebcfe4",
+          "light": "8acd84b900c8e4899197eab9d04053ae06cfd7ed089fed83ccb693289c26bef4",
+          "rtl": "31349f06cc868bcba6b811e3eb879766746b17c0e16d720574eea9d484d7f5ab"
+        }
+      },
+      {
+        "story": "graph--default",
+        "reviewer": "maintainer",
+        "reviewedAt": "2026-12-03",
+        "hashes": {
+          "dark": "af7a1ea7d59b1650628c98ffc25788a6352f1150c6694daa30ac0e8c3c8dcaa4",
+          "light": "5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d",
+          "rtl": "5d9862874f52bcfb3d464176128e9aff35ce35af5720e02171443145662be97d"
+        }
+      },
+      {
+        "story": "media-pan-zoom--slotted-content",
+        "reviewer": "maintainer",
+        "reviewedAt": "2026-12-08",
+        "hashes": {
+          "dark": "9daa520e93caf4b3be1f4c3b92011536b52d8d62c20492b529357f73c3e810ce",
+          "light": "417484c8c3042546fcafdcdc5772fb94e5f8edc497c017a6eac9de82646a4545",
+          "rtl": "3bb5e2229e78b9cc24f2586ba43c8720a72cf6674285f25344c6ed88c01a9b2e"
+        }
+      }
     ]
   }
 }

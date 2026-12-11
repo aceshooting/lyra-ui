@@ -3,7 +3,7 @@ import { copyOutcome, reportCopyOutcome } from '../../../internal/record-copy-fe
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { stopChildEvent } from '../../../internal/child-event-containment.js';
 import { NESTED_INTERACTIVE_SELECTOR } from '../../../internal/nested-interactive.js';
-import { downloadBlob, resolveCsvTextOptions, UNSAFE_LEADING } from '../../../internal/csv.js';
+import { downloadBlob, formatCsvNumber, localeDecimalMark, resolveCsvTextOptions, UNSAFE_LEADING } from '../../../internal/csv.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
 import { MeasuredOffsetIndex } from '../../../internal/measured-offset-index.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -98,7 +98,7 @@ const DATA_GRID_CHILDREN = {
 const DATA_GRID_EDITING_KIT: DataGridEditingKit = Object.freeze({
   html, nothing, live, css, activeTint, focusRingOffset, formControlTouchFontFloor, requestThenCommit,
   shadowFocusTarget, callerFormatted, finiteInteger, isHandledOrComposingKey, isRepeatedActivationKey, columnValue, freezeSnapshot, isElementValue, isKey,
-  keysEqual, safeText, typedKey, nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR, unsafeLeading: UNSAFE_LEADING,
+  formatCsvNumber, localeDecimalMark, keysEqual, safeText, typedKey, nestedInteractiveSelector: NESTED_INTERACTIVE_SELECTOR, unsafeLeading: UNSAFE_LEADING,
 });
 
 /** How long after a reported Shift+F10 the platform's own follow-up contextmenu is absorbed. */
@@ -1111,7 +1111,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   }
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
-    if (args[0] === undefined) this.contentRefreshPending = true;
+    if (args[0] === undefined) {
+      this.contentRefreshPending = true;
+      this.editingController?.invalidateCutModel();
+    }
     super.requestUpdate(...args);
   }
 

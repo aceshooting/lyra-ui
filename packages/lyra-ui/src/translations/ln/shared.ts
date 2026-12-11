@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Sanza',
   knownDateYear: 'Mobu',
   download: 'Zwá na aparɛyi',
+  exportFailed: 'Koexporter elongi te',
   progress: 'Progrès',
   popover: 'Etanda oyo ebimaka',
   details: 'Makambo ya sikisiki',

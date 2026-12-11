@@ -1443,6 +1443,16 @@ try {
     ['settled hydration', component.hydratedSemantics],
   ];
 
+  if (shouldAssertHydrationTag('lr-data-view')) {
+    const dataView = hydrationResult('lr-data-view');
+    assert.equal(dataView.mode, 'render-and-hydrate');
+    await page.waitForFunction(() => {
+      const host = document.querySelector('lr-data-view[data-ssr-probe="lr-data-view"]');
+      const exportButton = host?.shadowRoot?.querySelector('lr-export-button');
+      return !!exportButton?.shadowRoot?.querySelector('[part~="trigger"]');
+    });
+  }
+
   if (shouldAssertHydrationTag('lr-select')) {
     const selectHydration = hydrationResult('lr-select');
     for (const [phase, semantics] of semanticPhases(selectHydration)) {

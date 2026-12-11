@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Öğe seçimi iptal edildi',
   knownDateDay: 'Gün',
   exportFormatMenuLabel: '{label} biçimi',
-  exportFailed: 'Dışa aktarma başarısız oldu',
   mentionSuggestions: 'Öneriler',
   mentionResultCount: {
     one: '{count} öneri',

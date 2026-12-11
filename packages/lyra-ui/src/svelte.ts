@@ -208,6 +208,8 @@ export type LyraDashboardGridSvelteProps = LyraSvelteElementProps<'lr-dashboard-
 
 export type LyraDataGridSvelteProps = LyraSvelteElementProps<'lr-data-grid'>;
 
+export type LyraDataViewSvelteProps = LyraSvelteElementProps<'lr-data-view'>;
+
 export type LyraDatasetViewerSvelteProps = LyraSvelteElementProps<'lr-dataset-viewer'>;
 
 export type LyraDateInputSvelteProps = LyraSvelteElementProps<'lr-date-input'>;
@@ -807,6 +809,7 @@ export interface LyraSvelteElements {
   'lr-currency-picker': LyraCurrencyPickerSvelteProps;
   'lr-dashboard-grid': LyraDashboardGridSvelteProps;
   'lr-data-grid': LyraDataGridSvelteProps;
+  'lr-data-view': LyraDataViewSvelteProps;
   'lr-dataset-viewer': LyraDatasetViewerSvelteProps;
   'lr-date-input': LyraDateInputSvelteProps;
   'lr-date-picker': LyraDatePickerSvelteProps;
@@ -1151,6 +1154,7 @@ export interface LyraElementTagNameMap {
   'lr-currency-picker': LyraComponentTypeMap['lr-currency-picker']['element'];
   'lr-dashboard-grid': LyraComponentTypeMap['lr-dashboard-grid']['element'];
   'lr-data-grid': LyraComponentTypeMap['lr-data-grid']['element'];
+  'lr-data-view': LyraComponentTypeMap['lr-data-view']['element'];
   'lr-dataset-viewer': LyraComponentTypeMap['lr-dataset-viewer']['element'];
   'lr-date-input': LyraComponentTypeMap['lr-date-input']['element'];
   'lr-date-picker': LyraComponentTypeMap['lr-date-picker']['element'];

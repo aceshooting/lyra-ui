@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Ukukhetha into kukhanseliwe',
   knownDateDay: 'Usuku',
   exportFormatMenuLabel: 'Ifomethi ye-{label}',
-  exportFailed: 'Ukukhipha kuhlulekile',
   mentionSuggestions: 'Iziphakamiso',
   mentionResultCount: {
     one: 'Isiphakamiso esisodwa ({count})',

@@ -523,6 +523,17 @@ export type {
   LyraDataGridEventMap,
   SortingState,
 } from './components/data/data-grid/data-grid.class.js';
+export type {
+  LyraDataViewChangeDetail,
+  LyraDataViewColumn,
+  LyraDataViewColumnChangeDetail,
+  LyraDataViewColumnType,
+  LyraDataViewDelimiter,
+  LyraDataViewEventMap,
+  LyraDataViewExportFormat,
+  LyraDataViewKind,
+  LyraDataViewRow,
+} from './components/data/data-view/data-view.class.js';
 export type { GaugeShape, GaugeTargetKind, LyraGaugeThreshold } from './components/data/gauge/gauge.class.js';
 export type { LyraFunnelStage } from './components/data/funnel/funnel.class.js';
 export type { LyraCategoryBarMarker, LyraCategoryBarValueFormatter, LyraCategoryBarValueRole } from './components/data/category-bar/category-bar.class.js';

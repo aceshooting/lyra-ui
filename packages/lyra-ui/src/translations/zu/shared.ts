@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Inyanga',
   knownDateYear: 'Unyaka',
   download: 'Landa',
+  exportFailed: 'Ukukhipha kuhlulekile',
   progress: 'Inqubekelaphambili',
   popover: 'Iwindi elivelayo',
   details: 'Imininingwane',

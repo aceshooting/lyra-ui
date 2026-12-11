@@ -253,6 +253,7 @@
     "./components/data/condition-builder/condition-builder.class.js": "./dist/components/data/condition-builder/condition-builder.class.js",
     "./components/data/context-meter/context-meter.class.js": "./dist/components/data/context-meter/context-meter.class.js",
     "./components/data/data-grid/data-grid.class.js": "./dist/components/data/data-grid/data-grid.class.js",
+    "./components/data/data-view/data-view.class.js": "./dist/components/data/data-view/data-view.class.js",
     "./components/data/description-list/description-list.class.js": "./dist/components/data/description-list/description-list.class.js",
     "./components/data/document-library/document-library.class.js": "./dist/components/data/document-library/document-library.class.js",
     "./components/data/env-list/env-list.class.js": "./dist/components/data/env-list/env-list.class.js",
@@ -710,6 +711,10 @@
     "./components/lr-data-grid.js": {
       "types": "./dist/components/lr-data-grid.d.ts",
       "default": "./dist/components/lr-data-grid.js"
+    },
+    "./components/lr-data-view.js": {
+      "types": "./dist/components/lr-data-view.d.ts",
+      "default": "./dist/components/lr-data-view.js"
     },
     "./components/lr-dataset-viewer.js": {
       "types": "./dist/components/lr-dataset-viewer.d.ts",

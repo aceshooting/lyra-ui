@@ -255,8 +255,12 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   table. Engines aim a clipboard command on a focused, non-editable cell at the page body or the grid
   element, so while `editable` or `cell-selection` is on the grid also listens on its document and
   claims a command only while one of its own data cells has focus; a command meant for another grid
-  or control is never taken. Copied text is the column formatter's string, else the value as its editor
-  writes it (locale numbers, `YYYY-MM-DD` dates), so it pastes back; formula-leading text gets one
+  or control is never taken. A string returned by the column formatter is copied as supplied. Otherwise
+  finite numbers use ASCII digits and signs without grouping, with a decimal comma in comma-decimal
+  locales and a point elsewhere. Dates in date columns use `YYYY-MM-DD`. Number editors also accept
+  the copied spreadsheet notation on paste, including exponents. When another select choice already
+  uses the comma-decimal spelling as its value or label, a numeric choice copies its original value
+  spelling to preserve the choice on paste. Formula-leading text gets one
   leading apostrophe, which paste strips again. A formatter whose text does not parse back (currency,
   relative dates) needs a matching `parseValue`. Paste (Ctrl/Cmd+V, with `editable`) reads `text/plain` TSV,
   else the first `text/html` table (parsed inert, text only), at most 1,000,000 characters and

@@ -61,9 +61,9 @@ Work below is sequenced for the 36.x minors.
    - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
      `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
    - **Specialist follow-up (after the above):** `lr-audio-waveform` trimmer/player.
-4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2) and map adoption:**
-   ship the reusable generic network-monitoring showcase and finish maintained consumer-app
-   migrations off raw-engine workarounds ([map-adoption.md](roadmap/map-adoption.md)).
+4. **[Geospatial showcase](roadmap/geospatial-scenes.md#p2):**
+   ship the reusable generic network-monitoring showcase. The [map adoption guide](roadmap/map-adoption.md)
+   covers moving from the raw engine to `lr-map`.
 5. **[Test health](roadmap/test-health.md):**
    progress Codecov full-hit UI coverage toward `99.74%` and `99.80%`, bring CI wall-clock time
    under 15 minutes, and monitor remaining WebKit and Firefox lane hot spots.
@@ -87,7 +87,7 @@ Work below is sequenced for the 36.x minors.
 |---|---|
 | [Lyra Gen](roadmap/generative-ui.md) | Provider-backed [evaluation campaigns](roadmap/generative-ui-evaluation.md), A2UI v1.0 graduation, and demand-gated items in the [backlog](roadmap/generative-ui-backlog.md). |
 | [lyra-docs](roadmap/document-editing.md) | Phases 4 to 8 (pagination and Word fidelity API, agent edit operations, full review and tracked-changes markup views, collaboration and history, export and final qualification) toward 1.0.0 ([qualification record](roadmap/document-editing-feasibility.md)). |
-| [lyra-map](roadmap/map-adoption.md) | Maintained consumer-application migration off raw-engine workarounds and open geospatial showcase work. |
+| [lyra-map](roadmap/map-adoption.md) | Raw-engine integration guidance and open geospatial showcase work. |
 | [lyra-3d](roadmap/lyra-3d.md#later-lyra-3d-1x) | 100k-node progressive graph layout behind a real-GPU performance gate, and optional WebXR presentation only on demand. |
 
 Every release, library or companion, passes its own qualification on the exact release commit, and

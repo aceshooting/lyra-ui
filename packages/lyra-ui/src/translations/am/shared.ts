@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'ወር',
   knownDateYear: 'ዓመት',
   download: 'አውርድ',
+  exportFailed: 'መላክ አልተሳካም',
   progress: 'ሂደት',
   popover: 'ብቅ-ባይ',
   details: 'ዝርዝሮች',

@@ -85,6 +85,7 @@ export const scopedDefinitionClosures: Readonly<Record<string, readonly string[]
   'lr-currency-picker': ['lr-combobox', 'lr-currency-picker', 'lr-empty', 'lr-option', 'lr-select'],
   'lr-dashboard-grid': ['lr-badge', 'lr-button', 'lr-card', 'lr-dashboard-grid', 'lr-empty', 'lr-markdown', 'lr-media-card', 'lr-result-card', 'lr-result-field', 'lr-stat', 'lr-widget', 'lr-widget-renderer'],
   'lr-data-grid': ['lr-button', 'lr-data-grid', 'lr-dropdown', 'lr-dropdown-item', 'lr-empty', 'lr-menu', 'lr-menu-item', 'lr-number-input', 'lr-pagination'],
+  'lr-data-view': ['lr-data-view', 'lr-empty', 'lr-export-button', 'lr-lite-chart', 'lr-live-region', 'lr-number-input', 'lr-option', 'lr-pagination', 'lr-select', 'lr-skeleton', 'lr-spinner', 'lr-table', 'lr-widget'],
   'lr-dataset-viewer': ['lr-dataset-viewer', 'lr-virtual-list'],
   'lr-date-input': ['lr-date-input', 'lr-date-picker', 'lr-time-input'],
   'lr-date-picker': ['lr-date-picker', 'lr-time-input'],

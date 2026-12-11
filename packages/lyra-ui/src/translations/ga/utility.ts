@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Cealaíodh roghnú na heiliminte',
   knownDateDay: 'Lá',
   exportFormatMenuLabel: 'Formáid {label}',
-  exportFailed: 'Theip ar an easpórtáil',
   mentionSuggestions: 'Moltaí',
   mentionResultCount: {
     few: '{count} mholadh',

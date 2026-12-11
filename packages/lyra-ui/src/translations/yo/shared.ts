@@ -113,6 +113,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Oṣù',
   knownDateYear: 'Ọdún',
   download: 'Ṣe ìgbàsílẹ̀',
+  exportFailed: 'Ìkójáde kò ṣàṣeyọrí',
   progress: 'Ìlọsíwájú',
   popover: 'Àpótí agbejáde',
   details: 'Àlàyé',

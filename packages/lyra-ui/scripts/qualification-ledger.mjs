@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseSync } from 'oxc-parser';
@@ -11,6 +12,12 @@ import {
 } from './qualification-core.mjs';
 
 const QUALIFICATION_LEDGER_SCHEMA_VERSION = 1;
+
+function isIsoCalendarDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00.000Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
 
 export function validateVisualQualificationManifest(manifest, inventory) {
   const findings = [];
@@ -79,11 +86,32 @@ export function validateVisualQualificationManifest(manifest, inventory) {
     }
   }
   const review = manifest?.baselineReview;
+  const approvedAxes = new Set();
+  if (review?.approvedCaptures !== undefined && !Array.isArray(review.approvedCaptures)) {
+    findings.push('visual capture approvals must be an array');
+  }
+  for (const record of Array.isArray(review?.approvedCaptures) ? review.approvedCaptures : []) {
+    const story = stories.get(record?.story);
+    const captured = profiles?.[story?.profile]?.axes ?? [];
+    if (!story || typeof record.reviewer !== 'string' || !record.reviewer.trim() ||
+        !isIsoCalendarDate(record.reviewedAt) ||
+        !record.hashes || typeof record.hashes !== 'object' || Array.isArray(record.hashes) || !Object.keys(record.hashes).length) {
+      findings.push('visual capture approval needs a known story, reviewer, ISO date, and per-axis hashes');
+      continue;
+    }
+    for (const [axis, digest] of Object.entries(record.hashes)) {
+      const key = `${story.id}/${axis}`;
+      if (!captured.includes(axis) || typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest) || approvedAxes.has(key)) {
+        findings.push(`${key}: visual capture approval needs an enrolled axis and one SHA-256 digest`);
+      }
+      approvedAxes.add(key);
+    }
+  }
   if (review?.status === 'pending-human-review') {
     if (review.reviewer !== null || review.reviewedAt !== null) findings.push('pending visual review must not invent a reviewer or date');
     if (manifest?.provenance?.humanVisualReview !== false) findings.push('pending visual review requires provenance.humanVisualReview=false');
   } else if (review?.status === 'complete') {
-    if (typeof review.reviewer !== 'string' || !review.reviewer.length || !/^\d{4}-\d{2}-\d{2}$/.test(review.reviewedAt ?? '')) {
+    if (typeof review.reviewer !== 'string' || !review.reviewer.length || !isIsoCalendarDate(review.reviewedAt)) {
       findings.push('complete visual review requires reviewer and ISO review date');
     }
     if (manifest?.provenance?.humanVisualReview !== true) findings.push('complete visual review requires provenance.humanVisualReview=true');
@@ -537,23 +565,43 @@ export function parseSsrSource(source, tags) {
     : { mode: 'render-and-hydrate', reason: null }]));
 }
 
-function visualForTag(tag, visualManifest) {
+function visualForTag(tag, visualManifest, packageDir) {
   const stories = [...(visualManifest?.tagCoverage?.[tag] ?? [])].sort();
   const byStory = new Map((visualManifest?.stories ?? []).map((story) => [story.id, story]));
   const profiles = visualManifest?.coverageProfiles ?? {};
+  const axisPolicies = new Map((visualManifest?.axes ?? []).map(axis => [axis.name, axis.artifactPolicy]));
+  const approvals = visualManifest?.baselineReview?.approvedCaptures ?? [];
   const axes = new Set();
+  const evidence = [];
+  let required = 0;
   for (const id of stories) {
     const story = byStory.get(id);
-    for (const axis of profiles[story?.profile]?.axes ?? []) axes.add(axis);
+    for (const axis of profiles[story?.profile]?.axes ?? []) {
+      axes.add(axis);
+      required++;
+      if (story.comparisonPolicy === 'evidence-only' || axisPolicies.get(axis) !== 'tracked-baseline') continue;
+      const review = approvals.find(record => record.story === id && Object.hasOwn(record.hashes, axis));
+      if (!review || !isIsoCalendarDate(review.reviewedAt) || typeof review.reviewer !== 'string' || !review.reviewer.trim() || !/^[a-z0-9-]+$/.test(id) || !/^[a-z0-9-]+$/.test(axis)) continue;
+      const file = `visual-baselines/${id}/${axis}.png`;
+      const png = path.join(packageDir, file);
+      if (!fs.existsSync(png)) continue;
+      const sha256 = createHash('sha256').update(fs.readFileSync(png)).digest('hex');
+      if (sha256 === review.hashes[axis]) {
+        evidence.push({ file, kind: 'human-reviewed capture', sha256, reviewer: review.reviewer, reviewedAt: review.reviewedAt });
+      }
+    }
   }
-  const review = visualManifest?.baselineReview ?? {
-    status: 'pending-human-review',
-    reviewer: null,
-    reviewedAt: null,
-    knownLimitations: ['No visual coverage manifest was available when this ledger was generated.'],
+  const complete = required > 0 && required === evidence.length;
+  return {
+    stories, axes: [...axes].sort(), evidence,
+    review: {
+      status: complete ? 'complete' : 'pending-human-review',
+      reviewer: complete ? [...new Set(evidence.map(row => row.reviewer))].sort().join(', ') : null,
+      reviewedAt: complete ? evidence.map(row => row.reviewedAt).sort().at(-1) : null,
+    },
   };
-  return { stories, axes: [...axes].sort(), review };
 }
+
 
 function visualProvenance(visualManifest) {
   const provenance = visualManifest?.provenance ?? visualManifest?.captureProvenance;
@@ -646,7 +694,7 @@ function componentRecord({ component, packageDir, exemptions, visualManifest, ss
     tests,
     interactiveTags,
   });
-  const visual = visualForTag(component.tag, visualManifest);
+  const visual = visualForTag(component.tag, visualManifest, packageDir);
   const peerApplicable = (component.optionalPeers ?? []).length > 0;
   const securityApplicable = peerApplicable || Boolean(securitySignal);
   const ssrEntry = ssr.get(component.tag);
@@ -722,10 +770,12 @@ function componentRecord({ component, packageDir, exemptions, visualManifest, ss
       status: visual.stories.length > 0 ? visual.review.status : 'not-enrolled',
       stories: visual.stories,
       axes: visual.axes,
-      evidence: visual.stories.length > 0 ? [{ file: 'visual-baselines/manifest.json', kind: 'automated screenshot enrollment' }] : [],
+      evidence: visual.stories.length > 0 ? [{ file: 'visual-baselines/manifest.json', kind: 'automated screenshot enrollment' }, ...visual.evidence] : [],
       reviewer: visual.review.reviewer ?? null,
       reviewedAt: visual.review.reviewedAt ?? null,
-      limitation: visual.stories.length > 0
+      limitation: visual.review.status === 'complete'
+        ? 'Human review covers the listed retained capture bytes.'
+        : visual.stories.length > 0
         ? 'Automated captures are enrolled, but complete human visual approval is not recorded.'
         : 'No visual-regression story is enrolled for this tag.',
     },
@@ -936,6 +986,8 @@ export function validateQualificationLedger(ledger, inventory) {
 }
 
 export function renderQualificationDashboard(ledger) {
+  const enrolledVisual = ledger.components.filter(row => row.dimensions?.visual?.stories?.length > 0);
+  const fullyReviewedVisual = enrolledVisual.filter(row => row.dimensions.visual.status === 'complete');
   const compact = (dimension) => {
     const labels = {
       automated: 'automated',
@@ -992,7 +1044,7 @@ export function renderQualificationDashboard(ledger) {
     `- Capture date: ${ledger.baselineProvenance.generatedOn ?? 'not recorded'}`,
     `- Capture source commit: ${ledger.baselineProvenance.sourceCommit ?? 'not recorded'}`,
     `- Capture source tree dirty: ${ledger.baselineProvenance.sourceTreeDirty == null ? 'not recorded' : ledger.baselineProvenance.sourceTreeDirty ? 'yes' : 'no'}`,
-    `- Complete human visual review: ${ledger.baselineProvenance.humanVisualReview === true ? 'yes' : 'no'}`,
+    `- Tags with human approval for every enrolled capture: ${fullyReviewedVisual.length} of ${enrolledVisual.length}`,
     '',
     '## Known limitations',
     '',

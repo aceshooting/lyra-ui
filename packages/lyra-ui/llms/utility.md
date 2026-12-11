@@ -197,7 +197,7 @@ escapeCsvField, buildCsv, downloadBlob } from
 ```ts
 escapeCsvField(value: unknown): string   // quotes/escapes; neutralizes leading whitespace and ASCII/fullwidth =,+,-,@ formula prefixes with an apostrophe
 buildCsv(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[], options?: LyraBuildCsvOptions): string  // CRLF-joined, header row included; options.bom prepends a UTF-8 byte-order mark, options.delimiter / options.lineEnding override `,` / CRLF, options.decimal: ',' writes finite numbers with a decimal comma (default '.')
-downloadBlob(content: string, filename: string, mime: string, ownerDocument?: Document): void // triggers a browser download in the supplied document realm
+downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, ownerDocument?: Document): void // triggers a browser download in the supplied document realm
 ```
 
 **Known gotchas:**
@@ -2654,7 +2654,7 @@ These named interfaces and helper signatures are available to typed integrations
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
   `buildCsv(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[], options?: LyraBuildCsvOptions): string`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
-  `downloadBlob(content: string, filename: string, mime: string, ownerDocument?: Document): void`
+  `downloadBlob(content: string | ArrayBuffer, filename: string, mime: string, ownerDocument?: Document): void`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.
   `escapeCsvField(value: unknown): string`
   Import: `@aceshooting/lyra-ui/components/utility/export-button/csv.js`.

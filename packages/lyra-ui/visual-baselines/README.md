@@ -30,9 +30,9 @@ webfont swap-in, wall-clock reads, the browser's default timezone, and the defau
 `system-ui`/`ui-monospace` font stacks resolving to whatever substitution the capturing host
 happens to have installed are all pinned (see `../scripts/visual-regression.mjs`'s header
 comment). The font substitution gap alone once cascaded into a 3.6% diff for word-cloud's
-spiral-search layout. The configured matrix is 117 stories and 344 live captures, spanning
+spiral-search layout. The configured matrix is 120 stories and 352 live captures, spanning
 light, dark, and RTL plus targeted forced-colors and narrow axes. While human review is pending,
-102 captures compare with retained tracked baselines and 242 are semantic, nonblank, or
+102 captures compare with retained tracked baselines and 250 are semantic, nonblank, or
 painted-pixel evidence only. `manifest.json` computes
 that matrix and records every exemption. The CI step (`.github/workflows/ci.yml`) remains blocking:
 semantic errors, console errors, missing reviewed baselines, and mismatches outside an explicit
@@ -75,6 +75,10 @@ correctness. Public startup is checked separately in the Storybook browser contr
    review is pending, when a candidate is missing, or when a candidate changed after the report.
    Review the resulting binary diff once more before committing and return the manifest to
    `pending-human-review` when later source changes create another unreviewed visual delta.
+   Record the approved story, the actual reviewer and review date, and each approved axis's SHA-256
+   in `baselineReview.approvedCaptures` in the global manifest source. The component qualification
+   ledger compares those digests with the retained PNGs. A tag has complete visual review only
+   when every enrolled capture has matching approval. Evidence-only axes remain pending.
 4. To limit a run to one component while iterating, use
    `pnpm --filter @aceshooting/lyra-ui test:visual -- --filter <substring>` (matches against the
    Storybook story id, e.g. `--filter checkbox`).
@@ -99,9 +103,9 @@ exemption. To extend coverage, add another `<title>--<name>` story id from
 blocking `new` result; an evidence-only capture runs its assertions and stays under
 `.visual-diff-output/evidence/` until a human explicitly promotes that axis.
 
-The runner expands the 117 stories into 344 capture axes before partitioning. Its three CI shards
-contain 115, 115, and 114 captures. The blocking unit/config tests prove the shards are deterministic,
-disjoint, exhaustive, and balanced without changing the 102 retained-baseline plus 242
+The runner expands the 120 stories into 352 capture axes before partitioning. Its three CI shards
+contain 118, 117, and 117 captures. The blocking unit/config tests prove the shards are deterministic,
+disjoint, exhaustive, and balanced without changing the 102 retained-baseline plus 250
 evidence-only policy.
 
 Before any PNG is compared or retained as evidence, the harness recursively checks rendered shadow

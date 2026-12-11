@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Filannoon elementii haqameera',
   knownDateDay: 'Guyyaa',
   exportFormatMenuLabel: 'Bifa {label}',
-  exportFailed: 'Ala baasuun hin milkoofne',
   mentionSuggestions: 'Yaada dhiyaate',
   mentionResultCount: {
     one: 'yaada {count}',

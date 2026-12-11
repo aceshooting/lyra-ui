@@ -432,6 +432,18 @@
       "family": "data"
     },
     {
+      "id": "data-display-data-view--default",
+      "family": "data"
+    },
+    {
+      "id": "data-display-data-view--pie-with-others",
+      "family": "data"
+    },
+    {
+      "id": "data-display-data-view--narrow-320",
+      "family": "data"
+    },
+    {
       "id": "data-display-pivot-table--subtotals-and-measures",
       "family": "data"
     },
@@ -504,6 +516,7 @@
     "lr-color-picker",
     "lr-combobox",
     "lr-csv-viewer",
+    "lr-data-view",
     "lr-dataset-viewer",
     "lr-dialog",
     "lr-doughnut-chart",

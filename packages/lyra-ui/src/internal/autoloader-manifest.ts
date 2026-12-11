@@ -19,6 +19,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-combobox': ['dompurify'],
   'lr-csv-viewer': ['papaparse'],
   'lr-dashboard-grid': ['dompurify', 'katex', 'marked', 'shiki'],
+  'lr-data-view': ['xlsx'],
   'lr-dataset-viewer': ['papaparse'],
   'lr-description-list': ['dompurify'],
   'lr-diff-view': ['shiki'],

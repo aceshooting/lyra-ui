@@ -201,6 +201,8 @@ export type LyraDashboardGridVueProps = LyraVueCustomElement<'lr-dashboard-grid'
 
 export type LyraDataGridVueProps = LyraVueCustomElement<'lr-data-grid'>;
 
+export type LyraDataViewVueProps = LyraVueCustomElement<'lr-data-view'>;
+
 export type LyraDatasetViewerVueProps = LyraVueCustomElement<'lr-dataset-viewer'>;
 
 export type LyraDateInputVueProps = LyraVueCustomElement<'lr-date-input'>;
@@ -800,6 +802,7 @@ export interface LyraVueGlobalComponents {
   'lr-currency-picker': LyraCurrencyPickerVueProps;
   'lr-dashboard-grid': LyraDashboardGridVueProps;
   'lr-data-grid': LyraDataGridVueProps;
+  'lr-data-view': LyraDataViewVueProps;
   'lr-dataset-viewer': LyraDatasetViewerVueProps;
   'lr-date-input': LyraDateInputVueProps;
   'lr-date-picker': LyraDatePickerVueProps;

@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Elementauswahl abgebrochen',
   knownDateDay: 'Tag',
   exportFormatMenuLabel: '{label}-Format',
-  exportFailed: 'Export fehlgeschlagen',
   mentionSuggestions: 'Vorschläge',
   mentionResultCount: {
     one: '{count} Vorschlag',

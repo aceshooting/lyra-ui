@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Η επιλογή στοιχείου ακυρώθηκε',
   knownDateDay: 'Ημέρα',
   exportFormatMenuLabel: 'Μορφή {label}',
-  exportFailed: 'Η εξαγωγή απέτυχε',
   mentionSuggestions: 'Προτάσεις',
   mentionResultCount: {
     one: '{count} πρόταση',

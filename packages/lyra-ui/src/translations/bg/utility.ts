@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Изборът на елемент е отменен',
   knownDateDay: 'Ден',
   exportFormatMenuLabel: 'Формат {label}',
-  exportFailed: 'Експортирането е неуспешно',
   mentionSuggestions: 'Предложения',
   mentionResultCount: {
     one: '{count} предложение',

@@ -82,6 +82,7 @@ import './components/lr-csv-viewer.js';
 import './components/lr-currency-picker.js';
 import './components/lr-dashboard-grid.js';
 import './components/lr-data-grid.js';
+import './components/lr-data-view.js';
 import './components/lr-dataset-viewer.js';
 import './components/lr-date-input.js';
 import './components/lr-date-picker.js';

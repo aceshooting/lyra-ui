@@ -87,6 +87,7 @@ import type { LyraChoroplethEventMap } from '../components/data/choropleth/choro
 import type { LyraConditionBuilderEventMap } from '../components/data/condition-builder/condition-builder.class.js';
 import type { LyraContextMeterEventMap } from '../components/data/context-meter/context-meter.class.js';
 import type { LyraDataGridEventMap } from '../components/data/data-grid/data-grid-types.js';
+import type { LyraDataViewEventMap } from '../components/data/data-view/data-view.class.js';
 import type { LyraDocumentLibraryEventMap } from '../components/data/document-library/document-library-support.js';
 import type { LyraEnvListEventMap } from '../components/data/env-list/env-list.class.js';
 import type { LyraFileTreeEventMap } from '../components/data/file-tree/file-tree.class.js';
@@ -362,6 +363,7 @@ export interface LyraTagEventTypes {
   'lr-currency-picker': LyraCurrencyPickerEventMap;
   'lr-dashboard-grid': LyraDashboardGridEventMap;
   'lr-data-grid': LyraDataGridEventMap;
+  'lr-data-view': LyraDataViewEventMap;
   'lr-dataset-viewer': LyraDatasetViewerEventMap;
   'lr-date-input': LyraDateInputEventMap;
   'lr-date-picker': LyraDatePickerEventMap;
@@ -619,6 +621,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-country-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
   'lr-currency-picker': { 'lr-change-request': true, 'lr-invalid': true, 'lr-show': true },
   'lr-data-grid': { 'lr-before-page-change': true, 'lr-cell-contextmenu': true, 'lr-cell-edit-request': true, 'lr-column-resize-request': true, 'lr-retry-request': true, 'lr-row-expand-request': true, 'lr-row-select-request': true, 'lr-sort-request': true },
+  'lr-data-view': { 'lr-data-view-change-request': true, 'lr-data-view-column-change-request': true, 'lr-export-request': true },
   'lr-date-input': { 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-date-picker': { 'lr-change-request': true },
   'lr-date-time-input': { 'lr-invalid': true },

@@ -940,7 +940,7 @@ assert.match(
 );
 assert.ok(peers, 'build({ write: false }) must produce llms/peers.md');
 // A tag satisfied by any one peer group names the other groups in each of its peer rows and header.
-assert.match(peers, /^\| `xlsx` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `fflate` \+ `saxes`\) \|$/mu);
+assert.match(peers, /^\| `xlsx` \| [^|]+ \| `lr-data-view`, `lr-spreadsheet-viewer` \(or `fflate` \+ `saxes`\) \|$/mu);
 assert.match(peers, /^\| `fflate` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `xlsx`\) \|$/mu);
 assert.match(peers, /^\| `saxes` \| [^|]+ \| `lr-spreadsheet-viewer` \(or `xlsx`\) \|$/mu);
 assert.match(

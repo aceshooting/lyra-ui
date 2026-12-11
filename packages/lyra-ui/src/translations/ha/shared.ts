@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Wata',
   knownDateYear: 'Shekara',
   download: 'Sauke',
+  exportFailed: 'An kasa fitarwa',
   progress: 'Ci gaba',
   popover: 'Taga mai fitowa',
   details: 'Cikakkun bayanai',

@@ -32,6 +32,7 @@ export const IMMUTABLE_COLLECTION_PAIRS = Object.freeze([
   { tag: 'lr-calendar', className: 'LyraCalendar', properties: ['events'] },
   { tag: 'lr-claim-evidence', className: 'LyraClaimEvidence', properties: ['citations', 'claims'] },
   { tag: 'lr-command-palette', className: 'LyraCommandPalette', properties: ['commands'] },
+  { tag: 'lr-data-view', className: 'LyraDataView', properties: ['columns', 'rows'] },
   { tag: 'lr-date-picker', className: 'LyraDatePicker', properties: ['presets'] },
   { tag: 'lr-eval-dataset', className: 'LyraEvalDataset', properties: ['examples'] },
   { tag: 'lr-eval-run', className: 'LyraEvalRun', properties: ['examples'] },

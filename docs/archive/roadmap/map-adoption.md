@@ -63,9 +63,8 @@ Status (2026-10-20): the items below are on main. The anchored content uses the 
 
 ## Raw-engine applications
 
-Some applications build their map directly on the `@aceshooting/lyra-map` engine (about ten overlay
-layers, vector tiles, sprites, feature state, drawing) because `lr-map` lacks what they need. These
-items let them move to `lr-map`, or at least drop their workarounds on the engine:
+Applications that build maps directly on the `@aceshooting/lyra-map` engine can use these features
+when moving to `lr-map` or simplifying engine integrations:
 
 - [x] Overlays survive a `mapStyle` swap (basemap or theme change): data layers, markers, custom
   sources and images are re-applied automatically, instead of every layer re-adding itself on style
@@ -133,13 +132,7 @@ items let them move to `lr-map`, or at least drop their workarounds on the engin
 
 ## Release gate: application coverage
 
-The 30.0.0 release gate required coverage of the recorded map needs of maintained applications that
-use `lr-map` or the raw engine (the timeline application, the main site, the world site, and the
-regional site, whose map package is a separate fork of the main site's):
-
-- [x] Re-audit each application's map code against the final `lr-map` API and record, per need,
-  the `lr-map` feature that covers it (with evidence: a test, story or prototype), or why it stays
-  application-specific. The 2026-10-22 audit recorded 122 needs; the open ones follow.
+The 30.0.0 release gate qualified the following `lr-map` and raw-engine use cases:
 - [x] Large styled GeoJSON overlays: native paint expressions, zoom ranges, `before` ordering and
   symbol layers on data beyond the current `overlays` admission limits.
 - [x] `minZoom`/`maxZoom` camera limits.
@@ -179,8 +172,7 @@ Acceptance on 2026-10-24 combines 36 installed prototype configurations (develop
 Chromium/Firefox/WebKit, desktop/mobile RTL), six font/label configurations and matching native
 and component tests. All retained prototype and label images were reviewed. Selected controllers
 and fixtures exercise the documented needs; they do not constitute migration of complete applications.
-Caller responsibilities remain explicit: direction-aware custom legend layout and, for direct
-engine scene transactions, the documented bounded presentation repaint. These must be carried
-into the later application migration. No library readiness contract was changed to obtain the
+Caller responsibilities include direction-aware custom legend layout and, for direct engine scene
+transactions, the documented bounded presentation repaint. No library readiness contract was changed to obtain the
 captures. Final versioned package qualification subsequently completed for the published 30.0.0
-release; later fixes and application migrations require their own acceptance.
+release.

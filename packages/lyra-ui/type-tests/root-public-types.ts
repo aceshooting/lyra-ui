@@ -82,6 +82,15 @@ import type {
   DataGridGroupDetail,
   DataGridJsonValue,
   DataGridStateFilter,
+  LyraDataViewChangeDetail,
+  LyraDataViewColumn,
+  LyraDataViewColumnChangeDetail,
+  LyraDataViewColumnType,
+  LyraDataViewDelimiter,
+  LyraDataViewEventMap,
+  LyraDataViewExportFormat,
+  LyraDataViewKind,
+  LyraDataViewRow,
   DirectDocumentRendererDefinition,
   DocumentViewerCloseReason,
   DocumentLibrarySortCommitDetail,
@@ -1377,3 +1386,14 @@ const evalDatasetSearchEditingProperties: [
   typeof evalDataset.enterKeyHint,
 ] = ['off', false, 'none', 'off', 'search', 'search'];
 void evalDatasetSearchEditingProperties;
+
+declare const dataViewEvents: LyraDataViewEventMap;
+const viewChange: LyraDataViewChangeDetail = dataViewEvents['lr-data-view-change'].detail;
+const columnChange: LyraDataViewColumnChangeDetail = dataViewEvents['lr-data-view-column-change'].detail;
+const exportFormat: LyraDataViewExportFormat = dataViewEvents['lr-export-request'].detail.format;
+const activeView: LyraDataViewKind = viewChange.view;
+const columnType: LyraDataViewColumnType = 'number';
+const column: LyraDataViewColumn = { id: columnChange.column, type: columnType };
+const row: LyraDataViewRow = { [column.id]: 1 };
+const delimiter: LyraDataViewDelimiter = 'auto';
+void [activeView, exportFormat, row, delimiter];

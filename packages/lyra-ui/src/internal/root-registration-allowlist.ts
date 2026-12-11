@@ -84,6 +84,7 @@ export const ROOT_BARREL_TAGS = [
   'lr-currency-picker',
   'lr-dashboard-grid',
   'lr-data-grid',
+  'lr-data-view',
   'lr-dataset-viewer',
   'lr-date-input',
   'lr-date-picker',

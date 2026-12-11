@@ -125,7 +125,7 @@ export function buildCsv(
 
 /** Triggers a browser download of `content` as `filename` in `ownerDocument`'s realm. */
 export function downloadBlob(
-  content: string,
+  content: string | ArrayBuffer,
   filename: string,
   mime: string,
   ownerDocument: Document = document,

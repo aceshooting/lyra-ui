@@ -51,7 +51,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Seleção de elemento cancelada',
   knownDateDay: 'Dia',
   exportFormatMenuLabel: '{label}: formato',
-  exportFailed: 'Falha na exportação',
   mentionSuggestions: 'Sugestões',
   mentionResultCount: {
     one: '{count} sugestão',

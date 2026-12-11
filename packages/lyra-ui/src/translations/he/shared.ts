@@ -125,6 +125,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'חודש',
   knownDateYear: 'שנה',
   download: 'הורד',
+  exportFailed: 'הייצוא נכשל',
   progress: 'התקדמות',
   popover: 'פופ-אובר',
   details: 'פרטים',

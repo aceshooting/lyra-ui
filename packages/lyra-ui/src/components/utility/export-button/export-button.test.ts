@@ -1849,6 +1849,21 @@ describe('lazy row source', () => {
     expect(text).to.equal('ID,Name\r\nfresh,Fresh');
   });
 
+  it('uses the columns and CSV options selected before the row callback runs', async () => {
+    const el = await fixture<LyraExportButton>(html`<lr-export-button delimiter=";" decimal=","></lr-export-button>`);
+    el.columns = columns;
+    el.getRows = () => {
+      el.columns = [{ key: 'other', label: 'Other' }];
+      el.delimiter = ',';
+      el.decimal = '.';
+      el.lineEnding = '\n';
+      return [{ id: 2.5, name: 'North' }];
+    };
+    await el.updateComplete;
+    const text = await captureDownload(el, () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!.click());
+    expect(text).to.equal('ID;Name\r\n2,5;North');
+  });
+
   it('derives the column fallback from the lazily supplied rows when columns is unset', async () => {
     const el = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
     el.getRows = () => [{ lazyKey: 'value' }];

@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Kopona eloko ebongisami te',
   knownDateDay: 'Mokolo',
   exportFormatMenuLabel: 'Format ya {label}',
-  exportFailed: 'Koexporter elongi te',
   mentionSuggestions: 'Ba suggestion',
   mentionResultCount: {
     one: '{count} proposition',

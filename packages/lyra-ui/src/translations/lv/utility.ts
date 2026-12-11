@@ -52,7 +52,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Elementa izvēle atcelta',
   knownDateDay: 'Diena',
   exportFormatMenuLabel: '{label} formāts',
-  exportFailed: 'Eksportēšana neizdevās',
   mentionSuggestions: 'Ieteikumi',
   mentionResultCount: {
     one: '{count} ieteikums',

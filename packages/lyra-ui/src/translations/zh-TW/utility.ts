@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: '已取消選取元素',
   knownDateDay: '日',
   exportFormatMenuLabel: '{label}格式',
-  exportFailed: '匯出失敗',
   mentionSuggestions: '建議',
   mentionResultCount: {
     other: '{count}項建議',

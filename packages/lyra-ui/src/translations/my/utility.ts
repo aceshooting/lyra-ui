@@ -46,7 +46,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'အစိတ်အပိုင်းရွေးခြင်း ပယ်ဖျက်ပြီး',
   knownDateDay: 'နေ့',
   exportFormatMenuLabel: '{label} ပုံစံ',
-  exportFailed: 'ထုတ်ယူ၍ မရပါ',
   mentionSuggestions: 'အကြံပြုချက်များ',
   mentionResultCount: {
     other: 'အကြံပြုချက် {count} ခု',

@@ -49,7 +49,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'Uchaguzi wa kipengele umeghairiwa',
   knownDateDay: 'Siku',
   exportFormatMenuLabel: 'Muundo wa {label}',
-  exportFailed: 'Uhamishaji umeshindwa',
   mentionSuggestions: 'Mapendekezo',
   mentionResultCount: {
     one: 'pendekezo {count}',

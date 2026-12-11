@@ -137,6 +137,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'Mí',
   knownDateYear: 'Bliain',
   download: 'Íoslódáil',
+  exportFailed: 'Theip ar an easpórtáil',
   progress: 'Dul chun cinn',
   popover: 'Preabfhuinneog',
   details: 'Sonraí',

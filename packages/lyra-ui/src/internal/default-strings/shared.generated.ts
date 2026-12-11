@@ -55,6 +55,7 @@ export const LYRA_DEFAULT_engine3dUnavailable: LyraMessage = 'The 3D engine coul
 export const LYRA_DEFAULT_engine3dUnsupported: LyraMessage = 'This browser cannot display 3D graphics.';
 export const LYRA_DEFAULT_envListValueHidden: LyraMessage = 'Value hidden';
 export const LYRA_DEFAULT_expand: LyraMessage = 'Expand';
+export const LYRA_DEFAULT_exportFailed: LyraMessage = 'Export failed';
 export const LYRA_DEFAULT_fieldRequired: LyraMessage = 'This field is required.';
 export const LYRA_DEFAULT_fileTypeAudio: LyraMessage = 'Audio';
 export const LYRA_DEFAULT_flowItemAnnouncement: LyraMessage = '{item} ({index} of {total})';

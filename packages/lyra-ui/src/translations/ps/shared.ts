@@ -119,6 +119,7 @@ const strings: LyraLocaleStrings = {
   knownDateMonth: 'میاشت',
   knownDateYear: 'کال',
   download: 'ښکته کول',
+  exportFailed: 'د صادرولو هڅه ناکامه شوه',
   progress: 'پرمختګ',
   popover: 'پاپ‌اوور',
   details: 'توضیحات',

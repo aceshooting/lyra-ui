@@ -1,4 +1,5 @@
 import type { TemplateResult } from 'lit';
+import type { LyraCsvDecimal } from '../../../internal/csv.js';
 import type { DisplayItem, DataDisplayRow } from './data-grid-support.js';
 import { adoptStyles } from '../../../internal/adopted-styles.js';
 // Only this chunk uses these two; importing them here keeps them out of the read-only grid.
@@ -82,6 +83,7 @@ export interface DataGridEditingCellState {
 /** The public grid members the controller reads directly. */
 export interface DataGridEditingHost<Row> extends HTMLElement {
   readonly data: readonly Row[];
+  readonly columns: readonly DataGridColumn<Row>[];
   readonly rowKey: unknown;
   readonly editable: boolean;
   readonly cellSelection: boolean;
@@ -240,10 +242,13 @@ export class DataGridEditingController<Row> {
     return editor === 'number' || editor === 'date' || editor === 'select' || editor === 'checkbox' ? editor : 'text';
   }
 
-  private optionsCache = new WeakMap<object, readonly DataGridEditorOption[]>();
+  private optionsCache = new WeakMap<object, {
+    options: readonly DataGridEditorOption[];
+    byText: ReadonlyMap<string, DataGridEditorOption>;
+  }>();
 
   /** The well-formed `{ value, label }` options of a select column, validated once per column. */
-  private editorOptions(column: DataGridColumn<Row>): readonly DataGridEditorOption[] {
+  private editorChoices(column: DataGridColumn<Row>) {
     const cached = this.optionsCache.get(column);
     if (cached) return cached;
     const options: DataGridEditorOption[] = [];
@@ -262,9 +267,16 @@ export class DataGridEditingController<Row> {
     } catch {
       // A hostile option list contributes the options read before the failure.
     }
-    const frozen = Object.freeze(options);
-    this.optionsCache.set(column, frozen);
-    return frozen;
+    // Exact values win over labels, and repeated values or labels resolve to their first option.
+    const byText = new Map<string, DataGridEditorOption>();
+    for (const option of options) {
+      const text = this.kit.safeText(option.value);
+      if (!byText.has(text)) byText.set(text, option);
+    }
+    for (const option of options) if (!byText.has(option.label)) byText.set(option.label, option);
+    const choices = { options: Object.freeze(options), byText };
+    this.optionsCache.set(column, choices);
+    return choices;
   }
 
   cellEditable(row: Row, key: DataGridKey, column: DataGridColumn<Row>): boolean {
@@ -280,7 +292,7 @@ export class DataGridEditingController<Row> {
     }
   }
 
-  /** The value as editor and clipboard text: locale-ungrouped numbers, local `YYYY-MM-DD` dates. */
+  /** The value as editor text: locale-ungrouped numbers, local `YYYY-MM-DD` dates. */
   private valueToText(column: DataGridColumn<Row>, value: unknown): string {
     const type = this.editorType(column);
     if (type === 'number' && typeof value === 'number' && Number.isFinite(value))
@@ -294,7 +306,7 @@ export class DataGridEditingController<Row> {
   }
 
   /** Converts editor or pasted text to a cell value, or `INVALID_CELL_VALUE`. */
-  private textToValue(column: DataGridColumn<Row>, text: string, row: Row, previous: unknown): unknown {
+  private textToValue(column: DataGridColumn<Row>, text: string, row: Row, previous: unknown, locale: string, clipboardDecimal?: LyraCsvDecimal): unknown {
     if (typeof column.parseValue === 'function') {
       try {
         return column.parseValue(text, row);
@@ -305,8 +317,13 @@ export class DataGridEditingController<Row> {
     const trimmed = text.trim();
     switch (this.editorType(column)) {
       case 'number': {
-        const parsed = parseLocaleNumber(trimmed, this.access.locale());
+        const parsed = parseLocaleNumber(trimmed, locale);
         if (parsed === '') return null;
+        if (parsed === null && clipboardDecimal) {
+          // A copied number may use an ASCII decimal or exponent outside the native editor grammar.
+          const value = Number(trimmed.replace(clipboardDecimal, '.'));
+          if (Number.isFinite(value) && this.kit.formatCsvNumber(value, clipboardDecimal) === trimmed) return value;
+        }
         const number = parsed === null ? Number.NaN : Number(parsed);
         return Number.isFinite(number) ? number : INVALID_CELL_VALUE;
       }
@@ -328,10 +345,14 @@ export class DataGridEditingController<Row> {
       case 'select': {
         // An empty value is "no choice", never an unknown option.
         if (trimmed === '') return null;
-        const options = this.editorOptions(column);
-        const match = options.find((option) => this.kit.safeText(option.value) === trimmed) ??
-          options.find((option) => option.label === trimmed);
-        return match ? match.value : INVALID_CELL_VALUE;
+        const { byText } = this.editorChoices(column);
+        const match = byText.get(trimmed);
+        if (match) return match.value;
+        if (clipboardDecimal === ',') {
+          const numeric = byText.get(trimmed.replace(',', '.'))?.value;
+          if (typeof numeric === 'number' && this.kit.formatCsvNumber(numeric, clipboardDecimal) === trimmed) return numeric;
+        }
+        return INVALID_CELL_VALUE;
       }
       default:
         return text;
@@ -398,6 +419,7 @@ export class DataGridEditingController<Row> {
   private commitCellValues(
     proposals: readonly Proposal[],
     source: DataGridEditSource,
+    isCurrent?: () => boolean,
   ): { readonly outcome: 'committed' | 'vetoed' | 'empty'; readonly count: number } {
     const data = this.host.data;
     const rows = this.editableRows;
@@ -411,7 +433,7 @@ export class DataGridEditingController<Row> {
       if (Object.is(previousValue, proposal.value)) continue;
       changes.push({ rowKey: proposal.rowKey, columnId: proposal.columnId, row: original, previousValue, value: proposal.value, column });
     }
-    if (changes.length === 0) return { outcome: 'empty', count: 0 };
+    if (changes.length === 0 || isCurrent?.() === false) return { outcome: 'empty', count: 0 };
     const { editable, rowKey } = this.host;
     const requested = this.kit.freezeSnapshot(changes.map(({ rowKey: key, columnId, row, previousValue, value }) =>
       Object.freeze({ rowKey: key, columnId, row, previousValue, value })));
@@ -422,7 +444,8 @@ export class DataGridEditingController<Row> {
       commit: () => {
         // A listener that replaced the rows, disconnected the grid or turned editing off retired
         // this proposal: it was computed from the earlier state.
-        if (!this.host.isConnected || this.host.data !== data || this.host.editable !== editable || this.host.rowKey !== rowKey) return;
+        if (!this.host.isConnected || this.host.data !== data || this.host.editable !== editable || this.host.rowKey !== rowKey ||
+          isCurrent?.() === false) return;
         // Setters run only after the request is accepted, each on a copy, so a mutating setter
         // cannot change the caller's row before (or despite) a veto.
         const replaced = new Map<Row, Row>();
@@ -439,6 +462,7 @@ export class DataGridEditingController<Row> {
           } catch {
             next = undefined;
           }
+          if (isCurrent?.() === false) return;
           if (next === null || (typeof next !== 'object' && typeof next !== 'function')) continue;
           replaced.set(change.row, next);
           applied.push(Object.freeze({
@@ -457,6 +481,7 @@ export class DataGridEditingController<Row> {
         } catch {
           return;
         }
+        if (isCurrent?.() === false) return;
         for (const [original, next] of replaced) this.access.transferRowIdentity(original, next);
         this.access.setData(nextData);
         committed = applied.map((change) => Object.freeze({ ...change, nextRow: replaced.get(change.row)! }));
@@ -495,23 +520,29 @@ export class DataGridEditingController<Row> {
   private commitCellTexts(
     targets: ReadonlyArray<CellTarget<Row> & { readonly text?: string; readonly value?: unknown }>,
     source: DataGridEditSource,
+    isCurrent?: () => boolean,
   ): { readonly count: number; readonly rejected: readonly DataGridRejectedCellValue[] } {
     const proposals: Proposal[] = [];
     const rejected: DataGridRejectedCellValue[] = [];
+    const locale = this.access.locale();
+    const decimal = source === 'paste' ? this.kit.localeDecimalMark(locale) : undefined;
     for (const { item, id, column, text, value: given } of targets) {
+      if (isCurrent?.() === false) return { count: 0, rejected: [] };
       if (!this.cellEditable(item.row, item.key, column)) continue;
       const previous = this.kit.columnValue(column, item.row);
-      const value = text === undefined ? given : this.textToValue(column, text, item.row, previous);
+      const value = text === undefined ? given : this.textToValue(column, text, item.row, previous, locale, decimal);
       const message = this.validationMessage(column, value, item.row);
       if (message !== undefined) {
         rejected.push(Object.freeze({ rowKey: item.key, columnId: id, value: value === INVALID_CELL_VALUE ? text : value, message }));
       } else proposals.push({ rowKey: item.key, columnId: id, value });
     }
+    if (isCurrent?.() === false) return { count: 0, rejected: [] };
     if (rejected.length > 0) {
       this.access.emitEditInvalid(Object.freeze({ source, rejected: this.kit.freezeSnapshot(rejected) }));
       if (!this.access.isMounting()) this.access.announce(rejected[0]!.message);
     }
-    const count = proposals.length > 0 && this.host.isConnected ? this.commitCellValues(proposals, source).count : 0;
+    const count = proposals.length > 0 && this.host.isConnected && isCurrent?.() !== false
+      ? this.commitCellValues(proposals, source, isCurrent).count : 0;
     return { count, rejected };
   }
 
@@ -673,7 +704,7 @@ export class DataGridEditingController<Row> {
           @blur=${this.onEditorBlur}
         >
           <option value="" ?selected=${editing.draft === ''}>${this.access.emptyChoiceLabel()}</option>
-          ${this.editorOptions(column).map((option) => html`<option
+          ${this.editorChoices(column).options.map((option) => html`<option
             value=${safeText(option.value)}
             ?selected=${safeText(option.value) === editing.draft}
           >${option.label}</option>`)}
@@ -761,8 +792,16 @@ export class DataGridEditingController<Row> {
     this.endDrag(false);
   }
 
-  /** Disconnection drops the open editor and any drag. */
+  private cutModelVersion = 0;
+
+  /** A caller may refresh the contents of its borrowed rows in place. */
+  invalidateCutModel(): void {
+    this.cutModelVersion += 1;
+  }
+
+  /** Disconnection drops the open editor, any drag, and pending cuts. */
   disconnect(): void {
+    this.invalidateCutModel();
     this.listenToDocument(undefined);
     this.editing = null;
     this.editorHadFocus = false;
@@ -827,8 +866,16 @@ export class DataGridEditingController<Row> {
     return result;
   }
 
-  private editableRectangleCells(): Array<CellTarget<Row>> {
-    return this.rectangleCells().flat().filter(({ item, column }) => this.cellEditable(item.row, item.key, column));
+  private editableRectangleCells(rectangle = this.rectangleCells()): Array<CellTarget<Row>> {
+    return rectangle.flat().filter(({ item, column }) => this.cellEditable(item.row, item.key, column));
+  }
+
+  /** Cut keeps its original edit model even when formatting or copy listeners move the range. */
+  private captureCutModel(): () => boolean {
+    const { data, columns, rowKey, ownerDocument } = this.host;
+    const version = this.cutModelVersion;
+    return () => this.cutModelVersion === version && this.host.isConnected && this.host.editable && this.host.data === data &&
+      this.host.columns === columns && this.host.rowKey === rowKey && this.host.ownerDocument === ownerDocument;
   }
 
   /** The data-cell address at display positions, clamped to the grid. */
@@ -893,14 +940,16 @@ export class DataGridEditingController<Row> {
       (this.hasRange() || this.host.selectedRows.length === 0)) {
       // The copy reaches the async clipboard directly, so it works whether or not the engine
       // dispatches a native copy event for a non-editable focused cell.
-      const targets = key === 'x' && editable ? this.editableRectangleCells() : [];
-      const copied = this.copyCells();
-      if (!copied) return false;
+      const currentCut = key === 'x' && editable ? this.captureCutModel() : undefined;
+      const rectangle = this.rectangleCells();
+      const matrix = this.copyMatrix(rectangle);
+      if (!matrix.some((row) => row.length > 0)) return false;
+      const targets = currentCut?.() ? this.editableRectangleCells(rectangle) : [];
+      const copied = this.access.copyText(serializeTsv(matrix));
       // A cut clears its cells only once the clipboard actually holds them.
-      if (targets.length > 0) {
+      if (currentCut && targets.length > 0) {
         void copied.then((ok) => {
-          if (ok && this.host.isConnected && this.host.editable)
-            this.commitCellTexts(targets.map((cell) => ({ ...cell, text: '' })), 'cut');
+          if (ok) this.commitCellTexts(targets.map((cell) => ({ ...cell, text: '' })), 'cut', currentCut);
         });
       }
       event.preventDefault();
@@ -1184,19 +1233,27 @@ export class DataGridEditingController<Row> {
 
   /**
    * The text a copied cell carries: a string formatter result, else the value as the column's editor
-   * writes it (locale numbers, `YYYY-MM-DD` dates), so pasting it back parses. Formula-leading text
+   * writes it (`YYYY-MM-DD` dates), with finite numbers in spreadsheet notation. Formula-leading text
    * is escaped with one apostrophe, which paste strips again.
    */
-  private cellCopyText(column: DataGridColumn<Row>, row: Row): string {
+  private cellCopyText(column: DataGridColumn<Row>, row: Row, decimal: LyraCsvDecimal): string {
     const raw = this.kit.columnValue(column, row);
     const formatted = this.kit.callerFormatted(column.formatter, [raw, row], () => undefined);
-    if (typeof formatted !== 'string' && typeof raw === 'number' && Number.isFinite(raw)) return this.valueToText(column, raw);
+    if (typeof formatted !== 'string' && typeof raw === 'number' && Number.isFinite(raw)) {
+      const text = this.kit.formatCsvNumber(raw, decimal);
+      if (decimal === ',' && column.editor === 'select') {
+        const match = this.editorChoices(column).byText.get(text);
+        if (match && match.value !== raw) return String(raw);
+      }
+      return text;
+    }
     const text = typeof formatted === 'string' ? formatted : this.valueToText(column, raw);
     return this.kit.unsafeLeading.test(text) ? `'${text}` : text;
   }
 
-  private copyMatrix(): string[][] {
-    return this.rectangleCells().map((cells) => cells.map(({ item, column }) => this.cellCopyText(column, item.row)));
+  private copyMatrix(rectangle = this.rectangleCells()): string[][] {
+    const decimal = this.kit.localeDecimalMark(this.access.locale());
+    return rectangle.map((cells) => cells.map(({ item, column }) => this.cellCopyText(column, item.row, decimal)));
   }
 
   copySelectedCells(): number {
@@ -1204,12 +1261,6 @@ export class DataGridEditingController<Row> {
     const count = matrix.reduce((total, row) => total + row.length, 0);
     if (count > 0) void this.access.copyText(serializeTsv(matrix));
     return count;
-  }
-
-  /** Writes the range (or active cell) to the clipboard; resolves whether the write succeeded. */
-  private copyCells(): Promise<boolean> | undefined {
-    const matrix = this.copyMatrix();
-    return matrix.some((row) => row.length > 0) ? this.access.copyText(serializeTsv(matrix)) : undefined;
   }
 
   pasteText(text: string): number {
@@ -1268,14 +1319,17 @@ export class DataGridEditingController<Row> {
       this.pasteMatrix(matrix, 'paste');
       return;
     }
-    const matrix = this.copyMatrix();
+    const currentCut = event.type === 'cut' && this.host.editable ? this.captureCutModel() : undefined;
+    const rectangle = this.rectangleCells();
+    const matrix = this.copyMatrix(rectangle);
     if (matrix.length === 0) return;
     const text = serializeTsv(matrix);
     event.clipboardData.setData('text/plain', text);
     event.clipboardData.setData('text/html', serializeHtmlTable(matrix));
     event.preventDefault();
+    const targets = currentCut?.() ? this.editableRectangleCells(rectangle) : [];
     this.access.emitCopy(text);
-    if (event.type === 'cut' && this.host.editable)
-      this.commitCellTexts(this.editableRectangleCells().map((entry) => ({ ...entry, text: '' })), 'cut');
+    if (currentCut && targets.length > 0)
+      this.commitCellTexts(targets.map((entry) => ({ ...entry, text: '' })), 'cut', currentCut);
   }
 }

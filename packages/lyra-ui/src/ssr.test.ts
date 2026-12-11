@@ -78,8 +78,18 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
     expect(staticSafeCount).to.equal(263);
-    expect(hydrationRequiredCount).to.equal(59);
+    expect(hydrationRequiredCount).to.equal(60);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
+  });
+
+  it('renders the data view shell before its chart layout and default export control settle', () => {
+    expect(getLyraSsrMode('lr-data-view')).to.equal('render-and-hydrate');
+    expect(getLyraSsrStaticSafety('lr-data-view')).to.equal('hydration-required');
+    expect(LYRA_SSR_TAG_CAPABILITIES['lr-data-view']).to.deep.equal({
+      layoutMeasurement: 'after-hydration',
+      observers: 'after-hydration',
+    });
+    expect(getLyraSsrMode('lr-export-button')).to.equal('client-render');
   });
 
   it('classifies document loading and slot or section discovery separately from computed markup', () => {

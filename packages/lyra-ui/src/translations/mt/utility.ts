@@ -58,7 +58,6 @@ const strings: LyraLocaleStrings = {
   elementPickerCancelled: 'L-għażla tal-element ġiet ikkanċellata',
   knownDateDay: 'Jum',
   exportFormatMenuLabel: 'Format {label}',
-  exportFailed: 'L-esportazzjoni falliet',
   mentionSuggestions: 'Suġġerimenti',
   mentionResultCount: {
     few: '{count} suġġerimenti',

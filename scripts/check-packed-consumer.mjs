@@ -213,9 +213,11 @@ const coreRawBudget = {
   // the graph to 21 files and 6,702,427 raw bytes; the next 64-byte boundary is 6,702,464.
   // The pivot table, localized CSV options, table captions and SVG snapshot rendering bring the
   // 22-file graph to 6,760,796 raw bytes. The next 64-byte boundary is 6,760,832.
-  reviewedCoreMeasurementBytes: 6_760_796,
+  // Data View, its workbook action and numeric clipboard handling bring the same 22-file
+  // registration graph to 6,780,693 raw bytes. The next 64-byte boundary is 6,780,736.
+  reviewedCoreMeasurementBytes: 6_780_693,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 36,
+  selectedRegressionHeadroomBytes: 43,
 };
 
 /**
