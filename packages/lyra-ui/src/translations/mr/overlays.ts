@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'अधिक',
   kbdMinusWord: 'वजा',
   kbdCommandWord: 'कमांड',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'कंट्रोल',
   kbdOptionWord: 'ऑप्शन',
   kbdAltWord: 'ऑल्ट',
-  kbdShiftWord: 'शिफ्ट',
   kbdShortcutSeparator: '+',
 };
 

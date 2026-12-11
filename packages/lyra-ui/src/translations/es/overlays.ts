@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Más',
   kbdMinusWord: 'Menos',
   kbdCommandWord: 'Comando',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Control',
   kbdOptionWord: 'Opción',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Mayús',
   kbdShortcutSeparator: '+',
 };
 

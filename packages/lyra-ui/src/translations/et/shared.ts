@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Menüü',
   pause: 'Peata',
   kbdBackspaceWord: 'Tagasilüke',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Liiguti esiletõstetud lõigule.',
   anchorJumpedToPage: 'Liiguti leheküljele {page}.',

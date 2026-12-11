@@ -543,6 +543,27 @@ assert.match(
 // inventory crawl above only exercises empty defaults, which previously let every one of these
 // populated states crash, disappear, or serialize a false empty state while the tag still claimed
 // render-and-hydrate support.
+const populatedKanbanHtml = await collectResult(
+  render(
+    html`<lr-kanban
+      .columns=${[{ id: 'todo', label: 'To do' }]}
+      .cards=${[{ id: 'draft', column: 'todo', label: 'Write draft' }]}
+    ></lr-kanban>`,
+    { elementRenderers: animatedImageContext.elementRenderers }
+  )
+);
+assert.match(populatedKanbanHtml, /data-card-id="draft"/);
+assert.match(populatedKanbanHtml, /Write draft/);
+
+for (const mode of ['preview', 'split']) {
+  const editorHtml = await collectResult(render(
+    html`<lr-markdown-editor mode=${mode} .value=${'Draft <sample>'}></lr-markdown-editor>`,
+    { elementRenderers: animatedImageContext.elementRenderers }
+  ));
+  const fallback = editorHtml.match(/<div[^>]*part="preview-fallback"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+  assert.equal(fallback?.replace(/<!--[\s\S]*?-->/g, ''), 'Draft &lt;sample&gt;');
+}
+
 const populatedFlowNodes = [
   { id: 'fetch', data: { label: 'Fetch' }, position: { x: 0, y: 0 } },
   { id: 'answer', data: { label: 'Answer' }, position: { x: 240, y: 0 } },

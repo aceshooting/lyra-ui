@@ -28,6 +28,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { styles } from './mention-popover.styles.js';
+import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { nearestEnabledIndex } from '../../../internal/numbers.js';
 import { getNumberFormat, resolveIntlLocale } from '../../../internal/intl-cache.js';
@@ -111,106 +112,6 @@ function isTextareaAnchor(el: Element): el is HTMLTextAreaElement {
   return Boolean(el.ownerDocument.defaultView) && isHtmlElement(el) && el.localName === 'textarea';
 }
 
-// Computed-style properties that affect text layout/measurement, copied
-// verbatim from the real control onto the hidden mirror in caretClientRect()
-// below so wrapped-line offsets inside the mirror land exactly where they do
-// in the real control. Deliberately excludes paint-only properties (color,
-// background, etc.) -- those never affect where text/lines break.
-const MIRROR_CSS_PROPS = [
-  'box-sizing',
-  'width',
-  'padding-top',
-  'padding-right',
-  'padding-bottom',
-  'padding-left',
-  'border-top-width',
-  'border-right-width',
-  'border-bottom-width',
-  'border-left-width',
-  'border-style',
-  'font-family',
-  'font-size',
-  'font-style',
-  'font-variant',
-  'font-weight',
-  'font-stretch',
-  'letter-spacing',
-  'word-spacing',
-  'line-height',
-  'text-align',
-  'text-indent',
-  'text-transform',
-  'tab-size',
-  'direction',
-] as const;
-
-/**
- * Measures exactly where `el`'s caret (`selectionStart`) currently paints,
- * in viewport coordinates, via the classic "hidden mirror div + marker span"
- * technique: there is no native DOM API for this -- `getBoundingClientRect()`
- * on a text control only reports the control's own box, never a cursor
- * position inside it. A cached off-screen mirror of `el` is reused (font/
- * box metrics copied via `MIRROR_CSS_PROPS` above), a marker `<span>` is
- * inserted at the caret's text offset, its rect is measured relative to the
- * mirror's own rect (so the absolute off-screen position of the mirror
- * itself never matters), and that local offset is applied to `el`'s real
- * `getBoundingClientRect()` minus its current scroll offset. Returns `null`
- * for a zero-size (e.g. `display: none`) control.
- */
-const caretMirrors = new WeakMap<TextControl, { mirror: HTMLDivElement; prefix: Text; marker: HTMLSpanElement; suffix: Text }>();
-function caretClientRect(el: TextControl): DOMRect | null {
-  const owner = el.ownerDocument;
-  const view = owner.defaultView;
-  if (!view) return null;
-  const elRect = el.getBoundingClientRect();
-  if (elRect.width === 0 || elRect.height === 0) return null;
-
-  const computed = view.getComputedStyle(el);
-  let cached = caretMirrors.get(el);
-  if (!cached || cached.mirror.ownerDocument !== owner) {
-    const mirror = owner.createElement('div');
-    const prefix = owner.createTextNode('');
-    const marker = owner.createElement('span');
-    const suffix = owner.createTextNode('');
-    marker.append(suffix); mirror.append(prefix, marker);
-    cached = { mirror, prefix, marker, suffix };
-    caretMirrors.set(el, cached);
-  }
-  const { mirror, prefix, marker, suffix } = cached;
-  mirror.style.position = 'absolute';
-  mirror.style.visibility = 'hidden';
-  mirror.style.top = '0';
-  mirror.style.left = '-9999px';
-  // <textarea> soft-wraps; a single-line <input> never does -- mismatching
-  // this makes the mirror wrap where the real control wouldn't (or vice
-  // versa), throwing off every offset past the first line/character run.
-  mirror.style.whiteSpace = el.localName === 'textarea' ? 'pre-wrap' : 'pre';
-  mirror.style.overflowWrap = 'break-word';
-  for (const prop of MIRROR_CSS_PROPS) {
-    mirror.style.setProperty(prop, computed.getPropertyValue(prop));
-  }
-
-  const index = el.selectionStart ?? el.value.length;
-  const before = el.value.slice(0, index);
-  const after = el.value.slice(index) || '​';
-  if (prefix.textContent !== before) prefix.textContent = before;
-  if (suffix.textContent !== after) suffix.textContent = after;
-  const mount = owner.body ?? owner.documentElement;
-  if (!mount) return null;
-  mount.appendChild(mirror);
-
-  const mirrorRect = mirror.getBoundingClientRect();
-  const markerRect = marker.getBoundingClientRect();
-  mirror.remove();
-
-  const lineHeight = parseFloat(computed.lineHeight) || markerRect.height || 16;
-  return new view.DOMRect(
-    elRect.left + (markerRect.left - mirrorRect.left) - el.scrollLeft,
-    elRect.top + (markerRect.top - mirrorRect.top) - el.scrollTop,
-    1,
-    lineHeight,
-  );
-}
 
 export interface LyraMentionPopoverEventMap {
   'lr-mention-select': CustomEvent<LyraMentionSelectDetail>;

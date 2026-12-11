@@ -139,6 +139,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'မီနူး',
   pause: 'ခေတ္တရပ်ရန်',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'အသားပေးထားသော စာပိုဒ်သို့ ရောက်ရှိသွားပါပြီ။',
   anchorJumpedToPage: 'စာမျက်နှာ {page} သို့ ရောက်ရှိသွားပါပြီ။',

@@ -456,6 +456,28 @@ export class LyraCardActivateEvent extends LyraEvent<LyraEventDetailOf<LyraGloba
 }
 
 /**
+ * Class of every `lr-card-move` event; `event instanceof LyraCardMoveEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraCardMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-card-move']>> {
+  static override readonly eventName = 'lr-card-move';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-card-move']>, options?: LyraEventOptions) {
+    super('lr-card-move', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-card-move-request` event; `event instanceof LyraCardMoveRequestEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraCardMoveRequestEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-card-move-request']>> {
+  static override readonly eventName = 'lr-card-move-request';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-card-move-request']>, options?: LyraEventOptions) {
+    super('lr-card-move-request', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-category-activate` event; `event instanceof LyraCategoryActivateEvent` is
  * true for the events components dispatch and narrows `detail`.
  */
@@ -1353,6 +1375,39 @@ export class LyraErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventM
   static override readonly eventName = 'lr-error';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-error']>, options?: LyraEventOptions) {
     super('lr-error', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-event-create` event; `event instanceof LyraEventCreateEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEventCreateEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-create']>> {
+  static override readonly eventName = 'lr-event-create';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-create']>, options?: LyraEventOptions) {
+    super('lr-event-create', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-event-move` event; `event instanceof LyraEventMoveEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEventMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-move']>> {
+  static override readonly eventName = 'lr-event-move';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-move']>, options?: LyraEventOptions) {
+    super('lr-event-move', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-event-resize` event; `event instanceof LyraEventResizeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEventResizeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize']>> {
+  static override readonly eventName = 'lr-event-resize';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-event-resize']>, options?: LyraEventOptions) {
+    super('lr-event-resize', detail, options);
   }
 }
 
@@ -3541,6 +3596,17 @@ export class LyraPreviewChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
 }
 
 /**
+ * Class of every `lr-preview-error` event; `event instanceof LyraPreviewErrorEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraPreviewErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-preview-error']>> {
+  static override readonly eventName = 'lr-preview-error';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-preview-error']>, options?: LyraEventOptions) {
+    super('lr-preview-error', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-preview-request` event; `event instanceof LyraPreviewRequestEvent` is true
  * for the events components dispatch and narrows `detail`.
  */
@@ -3725,6 +3791,17 @@ export class LyraRailResizeRequestEvent extends LyraEvent<LyraEventDetailOf<Lyra
   static override readonly eventName = 'lr-rail-resize-request';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-rail-resize-request']>, options?: LyraEventOptions) {
     super('lr-rail-resize-request', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-range-change` event; `event instanceof LyraRangeChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraRangeChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-range-change']>> {
+  static override readonly eventName = 'lr-range-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-range-change']>, options?: LyraEventOptions) {
+    super('lr-range-change', detail, options);
   }
 }
 

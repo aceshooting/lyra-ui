@@ -151,6 +151,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Meniu',
   pause: 'Pauză',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'S-a efectuat saltul la pasajul evidențiat.',
   anchorJumpedToPage: 'S-a efectuat saltul la pagina {page}.',

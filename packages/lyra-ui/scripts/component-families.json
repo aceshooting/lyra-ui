@@ -336,6 +336,9 @@
     "period-picker": "forms",
     "element-picker": "utility",
     "pivot-table": "data",
-    "data-view": "data"
+    "data-view": "data",
+    "kanban": "data",
+    "markdown-editor": "forms",
+    "scheduler": "data"
   }
 }

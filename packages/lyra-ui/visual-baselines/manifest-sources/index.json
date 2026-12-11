@@ -494,6 +494,30 @@
     {
       "id": "media-files-image-editor--default",
       "family": "media"
+    },
+    {
+      "id": "data-display-kanban--enforced-limits",
+      "family": "data"
+    },
+    {
+      "id": "data-display-kanban--narrow",
+      "family": "data"
+    },
+    {
+      "id": "forms-inputs-markdown-editor--split",
+      "family": "forms"
+    },
+    {
+      "id": "forms-inputs-markdown-editor--narrow-rtl",
+      "family": "forms"
+    },
+    {
+      "id": "data-display-scheduler--week",
+      "family": "data"
+    },
+    {
+      "id": "data-display-scheduler--narrow-rtl",
+      "family": "data"
     }
   ],
   "tagOrder": [
@@ -594,6 +618,9 @@
     "lr-navigation-menu-item",
     "lr-streaming-text",
     "lr-button",
-    "lr-locale-picker"
+    "lr-locale-picker",
+    "lr-kanban",
+    "lr-markdown-editor",
+    "lr-scheduler"
   ]
 }

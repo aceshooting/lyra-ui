@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Qoʻshish',
   kbdMinusWord: 'Ayirish',
   kbdCommandWord: 'Command',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Control',
   kbdOptionWord: 'Option',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Shift',
   kbdShortcutSeparator: '+',
 };
 

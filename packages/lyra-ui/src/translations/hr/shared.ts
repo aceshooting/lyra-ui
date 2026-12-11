@@ -151,6 +151,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Izbornik',
   pause: 'Pauziraj',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent} %',
   anchorJumped: 'Pomaknuto na istaknuti odlomak.',
   anchorJumpedToPage: 'Pomaknuto na stranicu {page}.',

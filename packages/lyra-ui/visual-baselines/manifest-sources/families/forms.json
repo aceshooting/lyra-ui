@@ -126,6 +126,19 @@
       "comparisonPolicy": "evidence-only",
       "comparisonReason": "Synthetic locale expansion and bidirectional coverage; captures await visual review before baseline promotion.",
       "narrowProbe": "viewport-fit"
+    },
+    {
+      "id": "forms-inputs-markdown-editor--split",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The populated source and rendered preview share the editing surface. Human visual review is pending."
+    },
+    {
+      "id": "forms-inputs-markdown-editor--narrow-rtl",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The Arabic source, preview and toolbar share a narrow right-to-left allocation. Human visual review is pending."
     }
   ],
   "tagCoverage": {
@@ -190,6 +203,10 @@
     "lr-locale-picker": [
       "localization-pseudo-locales--expanded",
       "localization-pseudo-locales--bidirectional"
+    ],
+    "lr-markdown-editor": [
+      "forms-inputs-markdown-editor--split",
+      "forms-inputs-markdown-editor--narrow-rtl"
     ]
   }
 }

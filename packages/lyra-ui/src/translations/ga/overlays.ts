@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Móide',
   kbdMinusWord: 'Lúide',
   kbdCommandWord: 'Ordú',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Rialú',
   kbdOptionWord: 'Rogha',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Iomlaoid',
   kbdShortcutSeparator: '+',
 };
 

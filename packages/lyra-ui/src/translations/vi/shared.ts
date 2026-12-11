@@ -139,6 +139,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Trình đơn',
   pause: 'Tạm dừng',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Đã chuyển đến đoạn được đánh dấu.',
   anchorJumpedToPage: 'Đã chuyển đến trang {page}.',

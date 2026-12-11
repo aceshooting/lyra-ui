@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Gbakwunye',
   kbdMinusWord: 'Wepụ',
   kbdCommandWord: 'Iwu',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Njikwa',
   kbdOptionWord: 'Nhọrọ',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Mgbanwe',
   kbdShortcutSeparator: '+',
 };
 

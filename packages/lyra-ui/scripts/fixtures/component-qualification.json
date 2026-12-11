@@ -71,12 +71,12 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 342,
-    "automatedAccessibility": 341,
+    "componentCount": 345,
+    "automatedAccessibility": 344,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
-    "visualEnrolled": 98,
-    "forcedColorsEnrolled": 11,
+    "visualEnrolled": 101,
+    "forcedColorsEnrolled": 14,
     "assistiveTechnologyVerified": 0,
     "scaleMeasured": 103
   },
@@ -33898,6 +33898,228 @@
       }
     },
     {
+      "tag": "lr-kanban",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "crosses swimlanes and reports lanes in the detail and announcements",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "moves a card by keyboard through a cancelable request, then assigns a new cards array",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "renders columns, counts, limits and cards in English with no locale registered, and is accessible",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "stacks columns in a 320px allocation without overflowing",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "windows a long cell and keeps the focused card rendered",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/kanban/kanban-review.test.ts",
+              "test": "never counts a same-column reorder against the limit",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "navigates with arrow keys, Home and End, swapping left and right under RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/kanban/kanban.test.ts",
+              "test": "stacks columns in a 320px allocation without overflowing",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "pending-human-review",
+          "stories": [
+            "data-display-kanban--enforced-limits",
+            "data-display-kanban--narrow"
+          ],
+          "axes": [
+            "dark",
+            "forced-colors",
+            "light",
+            "narrow",
+            "rtl"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "automated screenshot enrollment"
+            }
+          ],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/kanban/kanban.class.ts",
+              "line": 511,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "enrolled-automated-visual",
+          "stories": [
+            "data-display-kanban--enforced-limits"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "forced-colors emulated screenshot axis"
+            }
+          ],
+          "limitation": "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "The component declares no optional peer dependencies.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/kanban/kanban-model.property.test.ts",
+          "src/components/data/kanban/kanban-review.test.ts",
+          "src/components/data/kanban/kanban.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-kbd",
       "family": "overlays",
       "maturity": "stable",
@@ -37937,6 +38159,237 @@
       }
     },
     {
+      "tag": "lr-markdown-editor",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor-editing.test.ts",
+              "test": "makes an overflowing preview a keyboard-reachable named region",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor-preview-fallback.test.ts",
+              "test": "fails closed to plain text with a notice, then upgrades when the renderer is registered later",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "renders a labelled native textarea with hint, toolbar and modes, and is accessible when populated",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "shows source and preview side by side in split mode, stacking them in a narrow allocation",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "switches modes from the mode buttons and renders a sanitized preview",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor-editing.test.ts",
+              "test": "applies the link, code, numbered list and quote shortcuts and ignores composing keys",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "roves the toolbar with arrows, mirrored under RTL, as one tab stop",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "shows source and preview side by side in split mode, stacking them in a narrow allocation",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "pending-human-review",
+          "stories": [
+            "forms-inputs-markdown-editor--narrow-rtl",
+            "forms-inputs-markdown-editor--split"
+          ],
+          "axes": [
+            "dark",
+            "forced-colors",
+            "light",
+            "narrow",
+            "rtl"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "automated screenshot enrollment"
+            }
+          ],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+        },
+        "peerFailure": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.test.ts",
+              "test": "fails closed with a localized notice, one announcement and lr-preview-error when the renderer reports an error",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
+          "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
+              "line": 635,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "enrolled-automated-visual",
+          "stories": [
+            "forms-inputs-markdown-editor--split"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "forced-colors emulated screenshot axis"
+            }
+          ],
+          "limitation": "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/markdown-editor/markdown-editor-editing.test.ts",
+          "src/components/forms/markdown-editor/markdown-editor-format.property.test.ts",
+          "src/components/forms/markdown-editor/markdown-editor-format.test.ts",
+          "src/components/forms/markdown-editor/markdown-editor-preview-fallback.test.ts",
+          "src/components/forms/markdown-editor/markdown-editor-preview-lifecycle.test.ts",
+          "src/components/forms/markdown-editor/markdown-editor.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-mcp-app",
       "family": "agent-tools",
       "maturity": "stable",
@@ -38664,7 +39117,7 @@
           "evidence": [
             {
               "file": "src/components/utility/mention-popover/mention-popover.class.ts",
-              "line": 1109,
+              "line": 1010,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55122,6 +55575,207 @@
       }
     },
     {
+      "tag": "lr-scheduler",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "rtl",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/scheduler/scheduler.test.ts",
+              "test": "collapses to one day at 320px with the day headers as a toggle strip",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/scheduler/scheduler.test.ts",
+              "test": "creates a range by dragging over empty time",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/scheduler/scheduler.test.ts",
+              "test": "renders a populated accessible week with overlap columns and an all-day row",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/scheduler/scheduler-interaction.test.ts",
+              "test": "keeps hidden lanes out of keyboard navigation",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "not-recorded",
+          "evidence": [],
+          "limitation": "No component-local rendered RTL assertion is recorded."
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/scheduler/scheduler-interaction.test.ts",
+              "test": "keeps the events and slot tab stops on the shown day, before and after choosing another day",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "pending-human-review",
+          "stories": [
+            "data-display-scheduler--narrow-rtl",
+            "data-display-scheduler--week"
+          ],
+          "axes": [
+            "dark",
+            "forced-colors",
+            "light",
+            "narrow",
+            "rtl"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "automated screenshot enrollment"
+            }
+          ],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "Automated captures are enrolled, but complete human visual approval is not recorded."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "enrolled-automated-visual",
+          "stories": [
+            "data-display-scheduler--week"
+          ],
+          "evidence": [
+            {
+              "file": "visual-baselines/manifest.json",
+              "kind": "forced-colors emulated screenshot axis"
+            }
+          ],
+          "limitation": "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-local rendered RTL assertion is recorded.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "Automated captures are enrolled, but complete human visual approval is not recorded.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "Automated emulation and pixel probes do not constitute Windows High Contrast manual verification.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/scheduler/scheduler-interaction.test.ts",
+          "src/components/data/scheduler/scheduler-layout.property.test.ts",
+          "src/components/data/scheduler/scheduler.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-scroller",
       "family": "layout",
       "maturity": "stable",
@@ -63724,7 +64378,7 @@
           "evidence": [
             {
               "file": "src/components/forms/textarea/textarea.class.ts",
-              "line": 750,
+              "line": 703,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],

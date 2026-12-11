@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Àfikún',
   kbdMinusWord: 'Ìdínkù',
   kbdCommandWord: 'Àṣẹ',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Ìṣàkóso',
   kbdOptionWord: 'Àṣàyàn',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Yípadà',
   kbdShortcutSeparator: '+',
 };
 

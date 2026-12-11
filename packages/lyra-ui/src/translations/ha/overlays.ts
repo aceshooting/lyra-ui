@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Ƙari',
   kbdMinusWord: 'Ragi',
   kbdCommandWord: 'Umarni',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Sarrafa',
   kbdOptionWord: 'Zaɓi',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Sauya',
   kbdShortcutSeparator: '+',
 };
 

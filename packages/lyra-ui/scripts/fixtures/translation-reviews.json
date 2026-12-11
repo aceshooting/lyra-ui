@@ -3,8 +3,8 @@
   "schemaVersion": 2,
   "source": {
     "path": "src/internal/localization.ts#DEFAULT_STRINGS",
-    "keyCount": 2006,
-    "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+    "keyCount": 2049,
+    "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
   },
   "upstreamLocaleBreadth": {
     "webAwesome": {
@@ -229,12 +229,12 @@
       "locale": "am",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:3a72cb1ea86631145868eacc12531ac8f35d8bdd4e68809cc296cea8fe415cce"
+        "keyCount": 2049,
+        "sha256": "sha256:28bfa856ba991ce5aecc38b213d5050b7a620a947f9930e32a22fa660934d500"
       },
       "translator": {
         "status": "complete-original",
@@ -474,6 +474,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "“{relation} ({count})” is a compact value/template label whose meaning comes from localized caller-provided fields and standard notation."
         },
@@ -560,12 +564,12 @@
       "locale": "ar",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:18379a4acc9f8f66f4b4b75d537a014c6a8989df05f7a3808646967ed75e972c"
+        "keyCount": 2049,
+        "sha256": "sha256:98729c65e075839791f6fec4f71f39b52c6656e980d01b5e076946c686535f3e"
       },
       "translator": {
         "status": "complete-original",
@@ -821,6 +825,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -891,12 +899,12 @@
       "locale": "bg",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:a482e7127a1b5b6d4a92ae037413ba43dcf30c6a6ff0977719ea0fdff3cf235f"
+        "keyCount": 2049,
+        "sha256": "sha256:77c01cd5dba1abad22711738f848579b87ad2c305aa3815eea354188724a1cb3"
       },
       "translator": {
         "status": "complete-original",
@@ -1168,6 +1176,10 @@
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', : ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -1262,12 +1274,12 @@
       "locale": "bho",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:7f6cdadb45e99d8b5d53ae580a3b88e32dcad834758f379ab5d66e8012b37a1b"
+        "keyCount": 2049,
+        "sha256": "sha256:6e2fe8cfdea7fee0f190d1ce8314bdf833e297181ef734b633935d25ca289065"
       },
       "translator": {
         "status": "complete-original",
@@ -1531,6 +1543,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -1617,12 +1633,12 @@
       "locale": "bn",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:0518b66695c1e7af278cbfb0611d735edfa51e4ec6f28e5e33d23cd094d3945c"
+        "keyCount": 2049,
+        "sha256": "sha256:a65ee1720e09a7bdf677a6bce683c890ea55bb24db60f3afc0ccd2c44f0f93e2"
       },
       "translator": {
         "status": "complete-original",
@@ -1878,6 +1894,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The neighborGroupHeader is a data-format template: placeholders carry dynamic or caller-provided values, and the remaining punctuation/separators do not form English prose."
         },
@@ -1968,12 +1988,12 @@
       "locale": "ca",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:0efb10c1f520f1dbb55f57ff50a077627b6cf9232206f82e94bbe0626e7dd5f3"
+        "keyCount": 2049,
+        "sha256": "sha256:8c72b1b86bcac0b0acece4b8e33c3a6537677e6185fd4fc9da36e9add76f5859"
       },
       "translator": {
         "status": "complete-original",
@@ -2337,6 +2357,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "“Model” names the AI model in use; Catalan writes this term with the identical spelling, so the match is shared vocabulary rather than leftover English prose."
         },
@@ -2507,12 +2531,12 @@
       "locale": "cs",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:dc34e7835613bb95360c24c99ddd4f3aad452b4365e29c9236239eb29116497a"
+        "keyCount": 2049,
+        "sha256": "sha256:2243f98167d96a90b3b629119533e78f2ab618ca567ae04732c3c4c11896d8c2"
       },
       "translator": {
         "status": "complete-original",
@@ -2896,6 +2920,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "'Model' names a trained AI/ML model; Czech uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -3026,12 +3054,12 @@
       "locale": "da",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:72586934c69078e707916ef5cd5631ed359c666506564a022ae418812adb3c5c"
+        "keyCount": 2049,
+        "sha256": "sha256:48870216444b5bab94c25b387aba2a2454094b000957b670ae6397b7df42ade9"
       },
       "translator": {
         "status": "complete-original",
@@ -3471,6 +3499,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "'Menu' names the French-origin word for a menu, borrowed identically for both food and UI menus; Danish uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -3653,12 +3689,12 @@
       "locale": "de",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:121b4fbb11a81d5b739839f318d20bac220ac3b2613b22e88773eddb7dfd3fb0"
+        "keyCount": 2049,
+        "sha256": "sha256:aac77d57e580a4cba373d12baca62361c9b6178b87feb16419c211545df784cd"
       },
       "translator": {
         "status": "complete-original",
@@ -4050,6 +4086,18 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "navigation",
           "rationale": "'Navigation' names the page/site navigation landmark; German uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -4244,12 +4292,12 @@
       "locale": "de-CH",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:ee3a113e218d8fb9dc17d7547774b913bcf8027b88399ca68e9434f98888d0aa"
+        "keyCount": 2049,
+        "sha256": "sha256:c6b3b6166c7806a21ffa665eb89dca283dd7f84fdcbb4bf643f06fb83e3ee76a"
       },
       "translator": {
         "status": "complete-original",
@@ -4641,6 +4689,18 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "navigation",
           "rationale": "'Navigation' names the page/site navigation landmark; Swiss Standard German uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -4835,12 +4895,12 @@
       "locale": "el",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:9970f32cd220965295cf91ba464aaae95e2097850f67387bbb49ffce64deb61a"
+        "keyCount": 2049,
+        "sha256": "sha256:914e0335df20b1927408abe24989d2ba4d5175b292bdeaa3539169e05ad854c4"
       },
       "translator": {
         "status": "complete-original",
@@ -5092,6 +5152,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The neighborGroupHeader is a data-format template: placeholders carry dynamic or caller-provided values, and the remaining punctuation/separators do not form English prose."
         },
@@ -5186,12 +5250,12 @@
       "locale": "en-GB",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:eab607afc8f2fd1cc6685de0bfaf3b19b551be6405afa8a7627f9f14b7730b79"
+        "keyCount": 2049,
+        "sha256": "sha256:9c623eace2f9b843859b543fa6be47aee1063b09932c2310b5c47188a6a9760b"
       },
       "translator": {
         "status": "complete-original",
@@ -5212,12 +5276,12 @@
       "locale": "es",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:6f395b2a36f8ecbbddbd69413d27412e1e921f4c10e11077a06b46028056c945"
+        "keyCount": 2049,
+        "sha256": "sha256:4578fc52d426fd101e3a59304b0c20d068b43edab3fb96641fcee951acd9612b"
       },
       "translator": {
         "status": "complete-original",
@@ -5545,6 +5609,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -5699,12 +5767,12 @@
       "locale": "es-419",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:6d1f625aada2fd96be3187682266383345d67b8559021934075cdf278aa73ecf"
+        "keyCount": 2049,
+        "sha256": "sha256:927799473fc118f30e06b8ff3e46e7d07895ddd0ff687855cde829cc2aefb101"
       },
       "translator": {
         "status": "complete-original",
@@ -6036,6 +6104,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -6194,12 +6266,12 @@
       "locale": "et",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:3311dca528f5e857eb3b056f6d12835debf3eb0fb8660d1ebdaefb394c1f3c6c"
+        "keyCount": 2049,
+        "sha256": "sha256:eb12c9e496087281483923fe7f80c6acdede589a0c083b2e788c0ea485d7ae63"
       },
       "translator": {
         "status": "complete-original",
@@ -6511,6 +6583,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -6621,12 +6701,12 @@
       "locale": "fa",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:c40097907a620f824e9371382b960e340c979c9ab7058bf8d91df9b89dbe6243"
+        "keyCount": 2049,
+        "sha256": "sha256:d1d139b8c4d969f0c3a060c737b07d83dc5f419409a89985d483cf77109df1c3"
       },
       "translator": {
         "status": "complete-original",
@@ -6850,6 +6930,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -6916,12 +7000,12 @@
       "locale": "fa-AF",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:66bdc4917d5a1e3eccb9693dfe13ef841db65293e97aa46d94b789eff4e79f2b"
+        "keyCount": 2049,
+        "sha256": "sha256:455cace62897b6e89c61effeb675afe37d4b4bb858ff660a73c85dec799392a1"
       },
       "translator": {
         "status": "complete-original",
@@ -7177,6 +7261,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template consists only of interpolation placeholders and conventional punctuation (“{relation} ({count})”), with no English words."
         },
@@ -7255,12 +7343,12 @@
       "locale": "fi",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:b241be643b383d0414756709f597789ac7e82800c5554c73d06b5a59ffc5a544"
+        "keyCount": 2049,
+        "sha256": "sha256:0ee2303feb969d9a8f46d843f898f330414331ce994005b2e4293dada5a8b677"
       },
       "translator": {
         "status": "complete-original",
@@ -7576,6 +7664,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -7666,12 +7758,12 @@
       "locale": "fr",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:45c03d8174eb562b0d069522fbc6623acc9e59f937d3e47a69714e34749e98bd"
+        "keyCount": 2049,
+        "sha256": "sha256:355755c9020e39f5d9e67157934000511b621a38404eefeb2cdc8435bd97882b"
       },
       "translator": {
         "status": "complete-original",
@@ -8111,6 +8203,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "mentionResultCount.many",
           "rationale": "'{count} suggestions' names a plural mention-picker suggestions count; French uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -8345,12 +8445,12 @@
       "locale": "fr-CA",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:df4a12f836c6303baba6d29445e7ad69ea3bb36f9b8333f10454650bd472b9f5"
+        "keyCount": 2049,
+        "sha256": "sha256:7fb54735dfe44c20a1d9b931873d77bb5d9112fba5d989c66edd099f710d08f5"
       },
       "translator": {
         "status": "complete-original",
@@ -8786,6 +8886,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "mentionResultCount.many",
           "rationale": "'{count} suggestions' names a plural mention-picker suggestions count; French uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -9020,12 +9128,12 @@
       "locale": "ga",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:247090a67a606ce1f8f72c6e948608060b2d25117e9d46fe7ffd5dad857395e3"
+        "keyCount": 2049,
+        "sha256": "sha256:02fee4d0a29950b321a73754914f6fe2444effa8a854b4dad5bb95d77abbacdd"
       },
       "translator": {
         "status": "complete-original",
@@ -9273,6 +9381,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -9363,12 +9475,12 @@
       "locale": "gu",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:024c96f244e0f8a3c284f4eea267dd04661677cf1aa7792dc65e531d4ff788b2"
+        "keyCount": 2049,
+        "sha256": "sha256:3dbde558496793f766f535f4162e58e6ffd23f3e9339e213e921a49bc0535b9c"
       },
       "translator": {
         "status": "complete-original",
@@ -9616,6 +9728,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This compact value template is made of supplied localized labels or data plus punctuation, with no English sentence text."
         },
@@ -9706,12 +9822,12 @@
       "locale": "ha",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:7c5c04842cad63db1cca7ad487ccc17bafc5e2d8f5f3a7faa0b60991cee193d3"
+        "keyCount": 2049,
+        "sha256": "sha256:ab9526a92c4705c7249c3352390ba85333a421f29c1a3692f2c90951ea832159"
       },
       "translator": {
         "status": "complete-original",
@@ -9983,6 +10099,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "“{relation} ({count})” is a compact value/template label whose meaning comes from localized caller-provided fields and standard notation."
         },
@@ -10085,12 +10205,12 @@
       "locale": "he",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:ba88c36a20c12b7a66a1037c0bb101dc17bca34edc17cafbf8bca068cb551bfe"
+        "keyCount": 2049,
+        "sha256": "sha256:790fc48711471dccb2d3422ddbb925cd5f44c2c81a56779a79734487a10b4f6c"
       },
       "translator": {
         "status": "complete-original",
@@ -10362,6 +10482,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -10448,12 +10572,12 @@
       "locale": "hi",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:f4d1c665fd0fb534364341cf382e635e993371b130c64180080c94b2c78a7cd9"
+        "keyCount": 2049,
+        "sha256": "sha256:6f6c430a99fc52b073ae53c11e3c96b7adeac0b4696292fb4863e48ca49ff9d8"
       },
       "translator": {
         "status": "complete-original",
@@ -10713,6 +10837,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -10791,12 +10919,12 @@
       "locale": "hr",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:4850900de3db794e7040afb2f8c47d6ec282104c37728081ef83b1aa78dbaa98"
+        "keyCount": 2049,
+        "sha256": "sha256:9dda5cc56b33d6013171fd4694d8ba583042eed69ed9a581d967b2bedad6492c"
       },
       "translator": {
         "status": "complete-original",
@@ -11140,6 +11268,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "'Model' names a trained AI/ML model; Croatian uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -11254,12 +11386,12 @@
       "locale": "hu",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:739438909a6224b5ae5dd43c40cbb4b045f0ec9d85a9a87d0fbb9385fd9133e6"
+        "keyCount": 2049,
+        "sha256": "sha256:adf10531e89c37a2886915b7dc221475644837a5aa00fb86063983a568b91ac8"
       },
       "translator": {
         "status": "complete-original",
@@ -11603,6 +11735,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -11717,12 +11853,12 @@
       "locale": "id",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:eda85765d766a54846efc79271b1849930276211744087f7faeeafc0c4411f33"
+        "keyCount": 2049,
+        "sha256": "sha256:94f784d93c1d0acd98a14d764ac3a12afa5892ddd7ff7475023122fcc04d648f"
       },
       "translator": {
         "status": "complete-original",
@@ -12142,6 +12278,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "'Menu' names the French-origin word for a menu, borrowed identically for both food and UI menus; Indonesian uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -12296,12 +12436,12 @@
       "locale": "ig",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:f5514b57d729b7a8f91c2af8ccb38bf9434c820a32b68b5dce1884240ea34ac9"
+        "keyCount": 2049,
+        "sha256": "sha256:1a1961655b4cd26348d87cb83c9d41dedd2b6bba30f2d62c1f5d5ccc6ba82c49"
       },
       "translator": {
         "status": "complete-original",
@@ -12589,6 +12729,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This is a compact cross-language technical label used for graph/retrieval data; it is a domain term rather than a complete user-facing sentence. The retained value for neighborGroupHeader is \"{relation} ({count})\"."
         },
@@ -12707,12 +12851,12 @@
       "locale": "it",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:189a37e0731426addf86e43f87aefd2881e437348e4614ae66fbe71b280746ad"
+        "keyCount": 2049,
+        "sha256": "sha256:1a583bf39caa6479062dc6f607855e0a4bae733ce6a417bb9f5b3588f879276c"
       },
       "translator": {
         "status": "complete-original",
@@ -13124,6 +13268,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "'Menu' names the French-origin word for a menu, borrowed identically for both food and UI menus; Italian uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -13262,12 +13414,12 @@
       "locale": "ja",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:b16f4c704d6c5022fac309818cfcf22291ea9c8588f60ec66fb50ab1d3ebd2d6"
+        "keyCount": 2049,
+        "sha256": "sha256:72589b33e7cb2d6ed7f20c3de11990bba2b601bbd734f108f4bb231174d94aec"
       },
       "translator": {
         "status": "complete-original",
@@ -13439,6 +13591,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "notebookViewerInPrompt",
           "rationale": "'In [{count}]' reproduces Jupyter Notebook's own In[{count}] execution-count prompt convention verbatim; the notebook UI shows this exact ASCII marker regardless of locale, so translating it would mismatch the tool it represents."
         },
@@ -13481,12 +13637,12 @@
       "locale": "jv",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:2493519cc9b62f462d82979901d05d71c847e5b537d776031e15f0b399886657"
+        "keyCount": 2049,
+        "sha256": "sha256:0b968b6a40ee70db822c9e68a3534a120f3b0eece63c24463774402c2857b1c2"
       },
       "translator": {
         "status": "complete-original",
@@ -13786,6 +13942,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
         },
@@ -13904,12 +14064,12 @@
       "locale": "kk",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:397f661ed1e6279bcb31671f609b4b5276c5fd5f46d5ce9c072fb50871c15dc6"
+        "keyCount": 2049,
+        "sha256": "sha256:5c5dd5ada834d1388dd6c596f40c4cfb3fffb611fc42e88b99e56602c111e3cb"
       },
       "translator": {
         "status": "complete-original",
@@ -14209,6 +14369,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -14307,12 +14471,12 @@
       "locale": "kn",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:6701657ecfdd22cf52dfa20f85e32e7a112532b9feeddcbfb1a502f00914d1a2"
+        "keyCount": 2049,
+        "sha256": "sha256:725ebd1b7efa9e0314d80b7a5a666be70a2906da931d846b1201716c75f01a4f"
       },
       "translator": {
         "status": "complete-original",
@@ -14544,6 +14708,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -14630,12 +14798,12 @@
       "locale": "ko",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:5a558dc951e2338c88a4cb725f576369154d9dc0688d24deb4a4c70f04658e6e"
+        "keyCount": 2049,
+        "sha256": "sha256:5d838846edde5d373ddf7ac4d849586022322f302ee7f192213aa63d4cbc70a9"
       },
       "translator": {
         "status": "complete-original",
@@ -14823,6 +14991,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborRowLabel",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', , ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -14897,12 +15069,12 @@
       "locale": "ln",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:26c7aae136e4bce495be473067234ba633c677722bdbe6a0820e88f464f2e3e5"
+        "keyCount": 2049,
+        "sha256": "sha256:fb3f37fa96d3712a67abf6b6bd9eb83ced6e34312920aa2d72a3632fa74bc045"
       },
       "translator": {
         "status": "complete-original",
@@ -15154,6 +15326,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This is a compact cross-language technical label used for graph/retrieval data; it is a domain term rather than a complete user-facing sentence. The retained value for neighborGroupHeader is \"{relation} ({count})\"."
         },
@@ -15244,12 +15420,12 @@
       "locale": "lt",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:93de84089ebd3beaa931767c793a31596d2e326ce55fb1a847d19f1031b47a1a"
+        "keyCount": 2049,
+        "sha256": "sha256:4ce5db5fb34fc237c49db3370e9b1800229d9abf3416f01d543c40190bbd97b7"
       },
       "translator": {
         "status": "complete-original",
@@ -15533,6 +15709,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -15619,12 +15799,12 @@
       "locale": "lv",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:026456a104331b3493d2f821b51a10b30b7ed879a9fad10ee463f26f82240271"
+        "keyCount": 2049,
+        "sha256": "sha256:66d44213c24419545fcdf7202342c76f91e4199964b82d88c5e83d261f677229"
       },
       "translator": {
         "status": "complete-original",
@@ -15920,6 +16100,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -16018,12 +16202,12 @@
       "locale": "ml",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:1c4af21ceeb88945807049cf0f5ee1a58b9618dab3432727f0a31b565a12ad85"
+        "keyCount": 2049,
+        "sha256": "sha256:bb8ec412de7db2dfaa0f65e8861f2e0290ecdcf08b8dc7593289dcc141fc1d5f"
       },
       "translator": {
         "status": "complete-original",
@@ -16287,6 +16471,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -16373,12 +16561,12 @@
       "locale": "mr",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:b0794b3b815cd256867aad80866c48b467e8cfb6d7928df74a24a4e7a34f7ca7"
+        "keyCount": 2049,
+        "sha256": "sha256:3b5cadf26addc47a9db96086a3d26bc5ca7b1eb16af43be57c434468caa157a3"
       },
       "translator": {
         "status": "complete-original",
@@ -16634,6 +16822,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -16716,12 +16908,12 @@
       "locale": "ms",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:6386bc141735eec32d0b38cdc5170d80fd3a753f6e073bb0c6585513c91bc766"
+        "keyCount": 2049,
+        "sha256": "sha256:2a8b899c73c4faccc369ade217c7781a594a86049ce0ee69556bb6f3e3b2e444"
       },
       "translator": {
         "status": "complete-original",
@@ -17149,6 +17341,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
         },
@@ -17311,12 +17507,12 @@
       "locale": "mt",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:56a288f2e4bdd39df92f8d5e84c7778f639b4f05be551f6e710afde21376c669"
+        "keyCount": 2049,
+        "sha256": "sha256:48dba8ca4214034d4c4f6a054ab1dd6d26033b4bc5dfab9abaa57958e95b9fc0"
       },
       "translator": {
         "status": "complete-original",
@@ -17676,6 +17872,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
         },
@@ -17790,12 +17994,12 @@
       "locale": "my",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:6b230948e838325f5cc7afc454949f613ff6c9a3e11d8f38b404cb1d6adfbf22"
+        "keyCount": 2049,
+        "sha256": "sha256:615c7a6e99b68492a81d8f6854e23dd51ce8727a99fd199f928e72d2a5b12abb"
       },
       "translator": {
         "status": "complete-original",
@@ -17999,6 +18203,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "notebookViewerInPrompt",
           "rationale": "Jupyter Notebook execution-count prompt marker (“In […]”); this is product-defined notebook syntax and is deliberately reproduced verbatim."
         },
@@ -18049,12 +18257,12 @@
       "locale": "nb",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:eb854669c0e9ef1a852d68b653380b3deeb1d8a1614d544cf1e221a5dfae25e5"
+        "keyCount": 2049,
+        "sha256": "sha256:d9dd50b6242cf1c19df5c02d7cb95608153e787ef9814bf4a2cee176455d0069"
       },
       "translator": {
         "status": "complete-original",
@@ -18438,6 +18646,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -18596,12 +18808,12 @@
       "locale": "ne",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:b5ee33c7362c654b294acc5741821be9ffd306a59cadfc8b0f2213200461f6d2"
+        "keyCount": 2049,
+        "sha256": "sha256:8c5f22f877d47dbf7c1c4239c525429327d7da87c992b3e2a9d9615ad183bcee"
       },
       "translator": {
         "status": "complete-original",
@@ -18865,6 +19077,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -18951,12 +19167,12 @@
       "locale": "nl",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:2c4976c956e718b26f6d64d0ba05c83566db650c907f14bb4570e81eeeb0bcc5"
+        "keyCount": 2049,
+        "sha256": "sha256:4d4b7de8a177b29d08f01fc7fb87577890a1ef0d610e49296c3746587f473def"
       },
       "translator": {
         "status": "complete-original",
@@ -19392,6 +19608,18 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "memoryPanelAddPosition",
           "rationale": "The supplied locale allowlist confirms that the shared wording for memoryPanelAddPosition is appropriate for the nl catalog's UI register."
         },
@@ -19566,12 +19794,12 @@
       "locale": "nn",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:1cbfb4f1985ebf934a81e17f482952a65e4abee7ca42abeaebf8b6da15660334"
+        "keyCount": 2049,
+        "sha256": "sha256:8e8f914f62b3b831e168822872d83c7c96ac51ea93be552fcdb01c1bdeabd81a"
       },
       "translator": {
         "status": "complete-original",
@@ -19959,6 +20187,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -20113,12 +20345,12 @@
       "locale": "om",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:5a389f76343930907914b314ecf2b6dbc9533a0c6fd4ae14be9f0268bc784d19"
+        "keyCount": 2049,
+        "sha256": "sha256:5ddcfdb056e53eef18c594b3b7104165d8d8f2c1c05c902b04e54f23dcfed2ca"
       },
       "translator": {
         "status": "complete-original",
@@ -20450,6 +20682,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template consists only of interpolation placeholders and conventional punctuation (“{relation} ({count})”), with no English words."
         },
@@ -20552,12 +20788,12 @@
       "locale": "or",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:a248dabe5527fe175e503a0ed882d2d21a2aa6f06cbe903179bfe8eafa2a500e"
+        "keyCount": 2049,
+        "sha256": "sha256:28b7d93547f9dfdba10f2a50d2c8671c3115301882ffcbbfc4cc95738a6b7597"
       },
       "translator": {
         "status": "complete-original",
@@ -20801,6 +21037,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This template uses supplied data, labels, symbols, or established technical notation; it contains no English sentence prose."
         },
@@ -20891,12 +21131,12 @@
       "locale": "pa",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:4adda3936485c95baff2f45f904065cb48e7d7c030a7202a7326dd610c3bbaa6"
+        "keyCount": 2049,
+        "sha256": "sha256:008e89f8a71e61ce5f5482b39b237bac58d240b5b28d8d0db8e177c206f19ed1"
       },
       "translator": {
         "status": "complete-original",
@@ -21140,6 +21380,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This is a compact value or formatting template whose words are supplied by translated labels or data, with no English prose."
         },
@@ -21230,12 +21474,12 @@
       "locale": "pcm",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:e10d6021cf79c4df372071d619d1a46b743cd481b0bf3c31f70dea93191c3ee2"
+        "keyCount": 2049,
+        "sha256": "sha256:82d3dc86d81a208633eb7af78027a0a138a0bd9e90bb6955cf6fefa28397a38d"
       },
       "translator": {
         "status": "complete-original",
@@ -22259,6 +22503,30 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorBold",
+          "rationale": "“Bold” is the established term for bold type in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
+          "messagePath": "markdownEditorModes",
+          "rationale": "“View” is the established software term in this locale."
+        },
+        {
+          "messagePath": "markdownEditorSplit",
+          "rationale": "“Split” is the established software term in this locale."
+        },
+        {
+          "messagePath": "markdownEditorToolbar",
+          "rationale": "“Markdown toolbar” combines the proper name Markdown with the established loanword “toolbar”."
+        },
+        {
           "messagePath": "markdownTableRegion",
           "rationale": "This is a short established software/technical label or cognate used in this locale’s UI; the identical value is not a sentence or an untranslated explanatory message. The retained value for markdownTableRegion is \"Table\"."
         },
@@ -22841,12 +23109,12 @@
       "locale": "pl",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:603cc0c5217ddd167ca785ac648429bcd78b751a73fca1d1e56275d5b856efa7"
+        "keyCount": 2049,
+        "sha256": "sha256:cbbeb9f6b53ba84da0d941f9eb48edf606e8ce6ffb7b8034ef5c108318f6bd51"
       },
       "translator": {
         "status": "complete-original",
@@ -23146,6 +23414,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "'Menu' names the French-origin word for a menu, borrowed identically for both food and UI menus; Polish uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -23260,12 +23536,12 @@
       "locale": "pnb",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:c9c9de18e76f0366dc9675223e18cca58e48fc559cbd509622a29a111777fdc0"
+        "keyCount": 2049,
+        "sha256": "sha256:109567e342a1c7985d95b7375a740efa2b5b35f45652063698221ba71c08020b"
       },
       "translator": {
         "status": "complete-original",
@@ -23581,6 +23857,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This value contains only supplied data or translated labels with punctuation, so its exact match adds no English prose."
         },
@@ -23663,12 +23943,12 @@
       "locale": "ps",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:822c718e27c61a9c9fe0640b70ba74587e517b2e2488f6a87f271aa2e0e9e2b7"
+        "keyCount": 2049,
+        "sha256": "sha256:621c4619638d3e2aa7a2a85ae608a9c4988c9497ef6f660751aaa46b85fb8e1b"
       },
       "translator": {
         "status": "complete-original",
@@ -23932,6 +24212,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This is a compact cross-language technical label used for graph/retrieval data; it is a domain term rather than a complete user-facing sentence. The retained value for neighborGroupHeader is \"{relation} ({count})\"."
         },
@@ -24010,12 +24294,12 @@
       "locale": "pt-BR",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:ad2ae928477444a40f6cd16c6fbdfcf2e69a2af050fb49534f429d7f5e231e28"
+        "keyCount": 2049,
+        "sha256": "sha256:433f6f6ca6f4ee9c6b5f291215e4169a74ba4096b9b68572440cd01f6aa59efe"
       },
       "translator": {
         "status": "complete-original",
@@ -24427,6 +24711,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "memoryPanelAddPosition",
           "rationale": "The supplied locale allowlist confirms that the shared wording for memoryPanelAddPosition is appropriate for the pt-BR catalog's UI register."
         },
@@ -24581,12 +24873,12 @@
       "locale": "pt-PT",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:8b62bcc37a3a670025fe158d25f0564ab2c47f2b802c46581f279a35d1d2a0ca"
+        "keyCount": 2049,
+        "sha256": "sha256:7a59ff7c3b76eaab08849cc50d76e2e3d96d0dcd25aeaac9a2280ae0823c0ddc"
       },
       "translator": {
         "status": "complete-original",
@@ -24598,7 +24890,7 @@
         "status": "approved",
         "role": "independent localization reviewer",
         "reviewedAt": "2026-12-11",
-        "evidence": "Independent review of the complete pt-PT catalog checked every family for meaning, UI register, terminology, placeholders, ordering, plural forms, and English leftovers. Corrections were applied before approval; remaining exact matches are technical or formatting-only. On 2026-09-26 the added emojiPickerSearchPlaceholder value was checked against this catalog's approved emojiPickerSearchLabel and its existing ellipsis-terminated search placeholders: same meaning and register, no placeholders, locale ellipsis convention preserved. AI-assisted; no human or native-speaker review is claimed. Updated 2026-09-26: every englishIdenticalAllowlist rationale was replaced with an entry-specific classification (formatting template, keyboard key name, internationally standardized abbreviation/unit, Jupyter notebook convention, or a named cross-language cognate/loanword) instead of the previous single boilerplate sentence; the allowlist was also re-derived from a fresh comparison against the current catalog so it exactly matches englishIdenticalMessagePaths() again. AI-assisted; no human or native-speaker review is claimed for this pass. Updated 2026-09-27: the twenty-three rewritten values were checked for meaning, register, placeholder preservation and gender/article agreement, and the whole catalog was scanned for the Brazilian-only forms the pt-PT European-Portuguese regression test now bans catalog-wide. This check was AI-assisted and performed in the same pass as the rewrite; no independent human or native-speaker review is claimed for it. The further 60 values rewritten on 2026-09-27 were checked the same way, in the same AI-assisted pass. Again, no independent human or native-speaker review is claimed for them. Updated 2026-09-27 for statusIncomplete (\"Incomplete\") and toolCallBlockHeaderIncomplete (\"Did not finish using {name}\"). An AI-assisted review, separate from the contributor that drafted them, checked both values in this catalog for the meaning of a tool call that ended without a result (an interrupted stream or a cancelled run), UI register, consistency with this catalog's neighbouring tool-call status and block-header wording, and exact single {name} preservation; both were approved without correction and no English-identical allowlist entry was required. No human or native-speaker review is claimed. Updated 2026-09-28: an independent AI-assisted review checked all 69 added messages for meaning, UI register, terminology and placeholders, and corrected the catalog before this snapshot. The research-source count was checked against the pinned CLDR categories, including locale-specific decimal and non-singular forms. The complete 1,384-key snapshot was checked for key coverage, value kinds, placeholders and exact-English message paths; only individually justified new cognates, loanwords and technical names were retained. This increment does not claim a new linguistic review of all older messages, human review or native-speaker certification.\n\n2026-09-29 incremental pollRefresh review: an AI-assisted bounded review checked this new action label for meaning, UI action wording and absence of placeholders or exact-English copy. This review covers only this addition, not prior catalog entries; no human or native-speaker certification is claimed.\n\n2026-09-29 incremental randomContentNext review: an AI-assisted bounded review checked this new action label for meaning, UI action wording and absence of placeholders or exact-English copy. This review covers only this addition, not prior catalog entries; no human or native-speaker certification is claimed.\n\n2026-09-29 incremental taskListStepIncompleteAnnounce review: an independent AI-assisted bounded review checked the announcement template in all 66 supported locale records for the supplied {label}/{status} placeholders, locale punctuation, and absence of untranslated English prose. The six locale-specific separator forms were checked; de-CH inherits its German template. This covers only this addition, not prior catalog entries, and claims no human or native-speaker certification.\n\n2026-09-30 incremental tableLoadingMore review: an independent AI-assisted bounded review checked the added progress label across all 66 resolved locale catalogs (65 authored values and the de-CH German inheritance) for the meaning of loading additional rows, ongoing progress rather than row creation, and consistency with existing tableLoading terminology and UI register. The label has no placeholders or plural-category branches. Sixty-four resolved values were accepted unchanged; Japanese and Lingala were refined before this snapshot. This review covers only this addition; the updated catalog hash binds that addition to the existing reviewed catalog without claiming a new linguistic review of older messages. Review tier remains AI-assisted; no human or native-speaker certification is claimed.\n\n2026-10-02 incremental currencyPickerLabel review: an independent AI-assisted bounded review checked this new generic accessible field label across all 66 resolved locale catalogs for currency meaning, script, orthography, and the existing UI register. All 65 authored values and the Swiss German inheritance were accepted unchanged. This review covers only the new label, not prior catalog entries, and claims no human or native-speaker certification.\n\n2026-10-03 incremental picker labels review: an independent AI-assisted bounded review checked the five new messages (localePickerSearchLabel, localePickerEmpty, countryPickerLabel, timeZonePickerLabel, and unitPickerLabel) across all 66 resolved locale catalogs for intended meaning, script, search and empty-result polarity, grammatical number where relevant, and accessible field-label terminology. The 65 authored locale slices and de-CH German inheritance were read against the English source. Lingala and Amharic measurement-unit labels were made explicit before the final reviewed snapshot. Only Malay unitPickerLabel intentionally matches English and receives a locale-specific allowance. This review covers these five additions only; it does not claim a new linguistic review of earlier entries, human review, or native-speaker certification. Hosted structural validation and updated snapshot binding are separate from this semantic review. Updated 2026-10-06 for chartPlotSampled and the reworded chartDataSampled. An AI-assisted review, separate from the contributor that drafted them, checked both values in this catalog for meaning (both the chart and its generated table are sampled; only the plot is sampled while a custom table lists all data), agreement with the compound subject, consistency with this catalog's chart and data-table terminology and its exact 1,000 number formatting, and the locale's clause punctuation; both were approved without correction and no English-identical allowlist entry was required. No human or native-speaker review is claimed.\n\n2026-10-07 bounded AI-assisted second pass: checked all new placeholders and pinned plural categories, sampled changed values against English intent and established catalog vocabulary, and examined map-attribution and retrieval/context wording across locales. Clear false friends in map attribution and an Odia mixed-script corruption were corrected. English-identical entries were classified individually as punctuation, formatting templates, technical token terms or valid shared totals headings. Broader historical catalog nuance was not re-audited. Approval here records this bounded AI-assisted review only, not human or native-speaker certification.\n\n2026-10-09 incremental emojiPickerPeerMissing review: an AI-assisted bounded review, separate from the contributor that drafted it, checked this one value against its neighbouring emojiPickerLoadError entry for meaning (the emoji set is unavailable, not a failed load or an empty search), UI register, the catalog's emoji term, script and sentence punctuation. Approved without correction in 64 of 65 catalogs; the one suggested change (Igbo) was not applied because the drafted negative copula is complete as written. No English-identical allowlist entry was required. No human or native-speaker review is claimed.\n\n2026-10-10: the updated catalog hash binds appRailPin and appRailUnpin to the existing reviewed catalog. No separate linguistic review of these two values is claimed; they remain an unreviewed AI-assisted draft, and no human or native-speaker review is claimed.\n\n2026-10-11 bounded independent AI-assisted review of the new chartRenderUnavailable message against the English meaning “Chart rendering is unavailable.” Reviewed chart/display terminology, negation and availability meaning, sentence grammar, locale script and punctuation, and consistency with neighboring chart messages. The message has no placeholders or plural branches; existing plural and mixed-direction templates are outside this delta review. Hausa was corrected from column/pillar terminology to the catalog’s chart term jadawali; Lingala was corrected from table terminology to the catalog’s existing graphique term. Reviewed the final corrected strings, the inherited de-CH/fa-AF message and the authored Portuguese (Portugal) regional override. Approval covers this message delta only and does not claim a new full-catalog linguistic review or human/native-speaker review.\n\n2026-10-15 bounded independent AI-assisted review: all eleven graph spatial-view additions were checked for camera-action meaning, opposing directions, 3D/list distinction, unavailable/available polarity, keyboard identifiers and pagination placeholders. Arabic panning instructions, Filipino camera-action grammar and the Simplified Chinese fit label were corrected before this snapshot. Review includes inherited German (Switzerland) and the resolved Portuguese (Portugal) override. This is a review of the additions only; technical register remains subject to fluent-speaker refinement, particularly in lower-resource languages. No human or native-speaker certification is claimed.\n\n2026-10-15 bounded independent AI-assisted review: checked mapMissingLibrary against the source meaning that an optional package is needed to render or show the map. Reviewed the exact {package} placeholder, package and installation wording, locale script and punctuation, and consistency with neighboring map messages. This covers only this message; earlier catalog content was not re-audited. No human or native-speaker review is claimed.\n\n2026-10-17 bounded independent AI-assisted review: reviewed the ten input-limit additions for omission and retention meaning, first versus newest ordering, calendar-event context, chart aggregation and histogram-bin terminology, mention suggestions, locale script and UI grammar. Checked {count}/{total}, the 10,000 and 512 limits, and the lr-chart identifier; activity and transcript notices remain equivalent. Corrected translations were reviewed before this snapshot. This approval covers only these additions, including resolved regional variants; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-17 bounded independent AI-assisted review: reviewed all seven additions in every supported locale for visible span counts, newest versus first retention, tool invocation, retrieval and waiting-queue meaning, categorization tags, and readable code without syntax highlighting. Checked exact placeholders, the literal plus sign and identical paired code notices; corrected 33 values across the two separately reviewed locale groups. This approval covers only these seven additions and does not claim a new full-catalog review or human/native-speaker certification. Technical terminology and regional grammar remain subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all fourteen additions across the 66 supported locale IDs for retention and omission meaning, opaque collection labels, counts, evaluation-data subsets, scripts and regional terminology. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these fourteen additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all nine additions across the 66 supported locale IDs for valid/invalid/displayed distinctions, bounded refinement, full-distribution outliers, selected-item loading and page selection. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these nine additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all thirty-two additions across the 66 supported locale IDs for count versus weight, graph incidence and directions, bounded versus full coverage, aggregate versus individual cells, source versus viewport bounds and density accounting. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these thirty-two additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all fifteen additions across the 66 supported locale IDs for unavailable transcript data, inclusive sequence positions, enabled/marked counts, inspection versus activation, global/view bounds, semantic radius, all-series density and source positions. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these fifteen additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all two additions across the 66 supported locale IDs for configured types being hidden, restoring visibility without deletion, locale scripts and established node terminology. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these two additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed the workflow-overview-unavailable addition across all 66 supported locale IDs for overview scope, grammar, scripts and established locale vocabulary. Applied exactly two corrections for Hausa and Polish. This evidence covers only this one addition; it does not claim a new full-catalog review or human/native-speaker certification. Lower-resource phrasing remains subject to fluent-speaker refinement. Bounded 2026-10-21 AI-assisted independent review checked ten foundation messages for engine loading, context loss, software rendering, list fallback, data limits, scripts and placeholders. Reviewed corrections were applied before this catalog snapshot. This increment does not claim a full-catalog re-review or human/native-speaker qualification. Bounded 2026-10-21 AI-assisted enrollment of thirty-three map control, scale, drawing, vertex-edit and export messages: this catalog resolves pt-BR plus fourteen authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of two panorama keyboard-instruction and hotspot messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of eleven three-dimensional chart table, axis and keyboard-instruction messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of thirteen 3D model viewer label, instruction, status and camera-control messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of five map interaction-activation and drawing-measurement messages: this catalog resolves pt-BR without new regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review.\n\n2026-10-26: Independent AI-assisted review checked the seven genView additions for meaning, polarity, UI terminology, script and regional inheritance. Reviewed corrections are included; this scope excludes earlier messages and human/native-speaker certification.\n\n2026-10-28 bounded independent AI-assisted review examined the five additions across 64 authored base catalogs, the three Portuguese (Portugal) graph overrides and the five regional inheritance routes for meaning, graph-node terminology, UI register, script and the WebGL technical name. Reviewed corrections clarify Chinese globe-view labels, use Portuguese (Portugal) standard-node wording and preserve the established Hausa plural graph-node term. French Globe is a shared noun, recorded with an entry-specific rationale. This scope covers only the five additions; it does not claim full-catalog, human or native-speaker review.\n\n2026-10-29 bounded AI-assisted semantic review: graphCustomNodesError, graphCustomNodesUnavailable and graphGlowUnavailable currently use the inherited pt-BR values. They preserve the custom-node fallback, WebGL requirement and glow requirement, with no placeholders or plural branches. The inherited expressions \"estão sendo exibidos\" and \"visualização\" retain Brazilian Portuguese register. European Portuguese phrasing for these three messages remains pending; this review does not claim human, native-speaker or complete regional-language qualification.\n\n2026-10-29 bounded independent AI-assisted review checked the fourteen scene additions for key wording, placeholder shape, escaping and regional inheritance, with limited semantic review. Excluding these fourteen additions reproduces the prior catalog snapshot, so earlier content is unchanged. This increment does not claim a full-catalog re-review or human/native-speaker qualification. The mapSceneInvalid and mapSceneLimit messages use the inherited pt-BR form \"aceitos\". This increment reviews their meaning and placeholder shape; it does not claim complete European Portuguese register qualification.\n\n2026-11-02 bounded AI-assisted check of the mapScenePartial addition covered key order, terminology consistency with the existing mapScene messages, placeholder shape, escaping and regional inheritance, with limited semantic review. Excluding this addition reproduces the prior catalog snapshot, so earlier content is unchanged. This increment does not claim a full-catalog re-review or human/native-speaker qualification.\n\n2026-11-16 bounded independent AI-assisted review examined the ten additions across all 80 supported source locale IDs for inclusive limits, optional zero-or-one selection, displayed versus total actions, current versus earlier document batches, retention and restart meaning, locale script, neighboring terminology and placeholders. Reviewed corrections cover Irish noun number, Tagalog demonstrative scope, Burmese loading vocabulary, Tamil suffix attachment, Pashto maximum-bound wording, Sindhi earlier-history wording, and number-neutral Arabic and Russian phrases. Regional inheritance and the Portuguese overrides were inspected. Approval covers only this delta; earlier messages, plural branches and rendered mixed-direction behavior were not re-audited. Technical idiom remains subject to fluent-speaker refinement, especially in lower-resource languages. No human or native-speaker certification is claimed.\n\n2026-11-22 incremental stepper and token-input review: added original wording for four stepper status and position messages and two plural token-input limit messages, using existing stepper and token-input terminology as context. Placeholders and locale-specific plural forms are preserved. The contribution remains AI-assisted and makes no human or native-speaker translator claim.\n\n2026-11-26 image editor increment: verified key coverage, message structure, regional inheritance, and the rationale for terms shared with English. Linguistic review of these new messages is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-27 transfer manager increment: checked catalog completeness, placeholders, pinned plural categories, formatting-only equivalences, and regional inheritance. Linguistic review is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-27 tab overflow increment: checked key coverage, message structure and variant inheritance. Linguistic review of the new label is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-29 structural check: verified both new labels in each resolved catalog, regional inheritance, absence of placeholders or plural branches, and unchanged earlier message snapshots. Linguistic review of these additions is pending.\n\n2026-11-30 gauge structural check verified all four resolved templates, their target or thresholds placeholders, and the prior catalog hash with these four entries excluded. Independent linguistic review of these additions is pending.\n\n2026-11-30 Bounded independent AI-assisted review of the gauge uncertainty label and two context meter proportion templates checked meaning, regional inheritance, punctuation, and exact placeholders. The gauge label describes an uncertain reading, and the templates preserve the total with its unit and the segment label with its count and share. Earlier messages match their prior snapshot. Fluent-speaker review and rendered mixed-direction verification were outside this scope. The Portuguese (Portugal) catalog inherits the shared Portuguese uncertainty label and templates.\n\n2026-11-30 Bounded independent AI-assisted review checked the calendar week label for week-number and date-range placement and the five to-do-list messages for remaining and total counts, task completion, priority terminology, script, and register. Exact placeholders and regional inheritance were verified. Earlier messages match their prior catalog snapshots. Fluent-speaker review and rendered mixed-direction verification were outside this scope.\n\n2026-11-30: Verified all five resolved time strip messages, exact placeholders, regional inheritance and the prior catalog hash with these entries excluded. Fluent-speaker review of the new wording is pending.\n\n2026-12-01: Verified both playback labels in the resolved catalog, regional inheritance where applicable, and the prior catalog hash with both entries excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-01: Verified the date picker title description in the resolved catalog, regional inheritance where applicable, and the prior catalog hash with the entry excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-01: Checked that the eleven period picker labels are present in the resolved catalog, with regional inheritance where applicable. Independent linguistic review of the new wording is pending.\n\n2026-12-02: Verified the four rewritten messages in the resolved catalog against the catalog-wide Brazilian-form guard and the pinned Next-control assertions, with exact placeholders and the prior catalog hash with these entries excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-03: The selected-accent caption has one {name} placeholder. Removing the entry reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified placeholders and resolved coverage for the notification inbox and binary-unit messages. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified the OpenAPI operation trial label in the resolved catalog. Removing it reproduces the previous snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Checked all sixteen appearance option labels in the resolved catalog, including regional inheritance where applicable and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map playback labels and the icon badge overflow template in the resolved catalog, including regional inheritance where applicable. The map labels have no placeholders, and the badge template preserves {max}. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new map wording is pending.\n\n2026-12-03: Verified four calendar overview messages and four duration validation messages in the resolved catalog. This check covered exact placeholders, pinned CLDR plural forms, and regional inheritance. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map layer control labels in the resolved catalog, including regional inheritance and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map coordinate action labels in the resolved catalog, including regional inheritance and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Checked the resolved high contrast option label, regional inheritance and the absence of placeholders. Removing this entry reproduces the previous catalog snapshot. Independent linguistic review of the new option is pending.\n\n2026-12-03: Checked the four resolved scatter messages (colour-scale name, range template, selected and pinned point states) for presence, regional inheritance and exact {label}, {min} and {max} placeholder preservation. Removing these four entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-04: Checked the 34 resolved data-export column headings (genExportLabel through genExportLatitude: labels, values, statistics, quartiles, coordinates, hierarchy, status, time and duration headings of an exported table) for presence, regional inheritance and the absence of placeholders; where a heading matches the English source it carries an entry-specific allowlist rationale. Removing these entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-11: Checked the resolved data-grid empty-choice label (dataGridEditorNoValue) for presence, regional inheritance and the absence of placeholders. Removing this entry reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-11: Checked the nine resolved data-view panel strings (view toggle names, the grouped pie slice, the value-column picker label, the view-change announcement with its {view} placeholder, and the three download format labels) for presence, regional inheritance and exact placeholder preservation; download labels that match the English source carry an entry-specific allowlist rationale. Removing these entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending. Verified the XLSX label against the reviewed data label, including regional inheritance and directionality."
+        "evidence": "Independent review of the complete pt-PT catalog checked every family for meaning, UI register, terminology, placeholders, ordering, plural forms, and English leftovers. Corrections were applied before approval; remaining exact matches are technical or formatting-only. On 2026-09-26 the added emojiPickerSearchPlaceholder value was checked against this catalog's approved emojiPickerSearchLabel and its existing ellipsis-terminated search placeholders: same meaning and register, no placeholders, locale ellipsis convention preserved. AI-assisted; no human or native-speaker review is claimed. Updated 2026-09-26: every englishIdenticalAllowlist rationale was replaced with an entry-specific classification (formatting template, keyboard key name, internationally standardized abbreviation/unit, Jupyter notebook convention, or a named cross-language cognate/loanword) instead of the previous single boilerplate sentence; the allowlist was also re-derived from a fresh comparison against the current catalog so it exactly matches englishIdenticalMessagePaths() again. AI-assisted; no human or native-speaker review is claimed for this pass. Updated 2026-09-27: the twenty-three rewritten values were checked for meaning, register, placeholder preservation and gender/article agreement, and the whole catalog was scanned for the Brazilian-only forms the pt-PT European-Portuguese regression test now bans catalog-wide. This check was AI-assisted and performed in the same pass as the rewrite; no independent human or native-speaker review is claimed for it. The further 60 values rewritten on 2026-09-27 were checked the same way, in the same AI-assisted pass. Again, no independent human or native-speaker review is claimed for them. Updated 2026-09-27 for statusIncomplete (\"Incomplete\") and toolCallBlockHeaderIncomplete (\"Did not finish using {name}\"). An AI-assisted review, separate from the contributor that drafted them, checked both values in this catalog for the meaning of a tool call that ended without a result (an interrupted stream or a cancelled run), UI register, consistency with this catalog's neighbouring tool-call status and block-header wording, and exact single {name} preservation; both were approved without correction and no English-identical allowlist entry was required. No human or native-speaker review is claimed. Updated 2026-09-28: an independent AI-assisted review checked all 69 added messages for meaning, UI register, terminology and placeholders, and corrected the catalog before this snapshot. The research-source count was checked against the pinned CLDR categories, including locale-specific decimal and non-singular forms. The complete 1,384-key snapshot was checked for key coverage, value kinds, placeholders and exact-English message paths; only individually justified new cognates, loanwords and technical names were retained. This increment does not claim a new linguistic review of all older messages, human review or native-speaker certification.\n\n2026-09-29 incremental pollRefresh review: an AI-assisted bounded review checked this new action label for meaning, UI action wording and absence of placeholders or exact-English copy. This review covers only this addition, not prior catalog entries; no human or native-speaker certification is claimed.\n\n2026-09-29 incremental randomContentNext review: an AI-assisted bounded review checked this new action label for meaning, UI action wording and absence of placeholders or exact-English copy. This review covers only this addition, not prior catalog entries; no human or native-speaker certification is claimed.\n\n2026-09-29 incremental taskListStepIncompleteAnnounce review: an independent AI-assisted bounded review checked the announcement template in all 66 supported locale records for the supplied {label}/{status} placeholders, locale punctuation, and absence of untranslated English prose. The six locale-specific separator forms were checked; de-CH inherits its German template. This covers only this addition, not prior catalog entries, and claims no human or native-speaker certification.\n\n2026-09-30 incremental tableLoadingMore review: an independent AI-assisted bounded review checked the added progress label across all 66 resolved locale catalogs (65 authored values and the de-CH German inheritance) for the meaning of loading additional rows, ongoing progress rather than row creation, and consistency with existing tableLoading terminology and UI register. The label has no placeholders or plural-category branches. Sixty-four resolved values were accepted unchanged; Japanese and Lingala were refined before this snapshot. This review covers only this addition; the updated catalog hash binds that addition to the existing reviewed catalog without claiming a new linguistic review of older messages. Review tier remains AI-assisted; no human or native-speaker certification is claimed.\n\n2026-10-02 incremental currencyPickerLabel review: an independent AI-assisted bounded review checked this new generic accessible field label across all 66 resolved locale catalogs for currency meaning, script, orthography, and the existing UI register. All 65 authored values and the Swiss German inheritance were accepted unchanged. This review covers only the new label, not prior catalog entries, and claims no human or native-speaker certification.\n\n2026-10-03 incremental picker labels review: an independent AI-assisted bounded review checked the five new messages (localePickerSearchLabel, localePickerEmpty, countryPickerLabel, timeZonePickerLabel, and unitPickerLabel) across all 66 resolved locale catalogs for intended meaning, script, search and empty-result polarity, grammatical number where relevant, and accessible field-label terminology. The 65 authored locale slices and de-CH German inheritance were read against the English source. Lingala and Amharic measurement-unit labels were made explicit before the final reviewed snapshot. Only Malay unitPickerLabel intentionally matches English and receives a locale-specific allowance. This review covers these five additions only; it does not claim a new linguistic review of earlier entries, human review, or native-speaker certification. Hosted structural validation and updated snapshot binding are separate from this semantic review. Updated 2026-10-06 for chartPlotSampled and the reworded chartDataSampled. An AI-assisted review, separate from the contributor that drafted them, checked both values in this catalog for meaning (both the chart and its generated table are sampled; only the plot is sampled while a custom table lists all data), agreement with the compound subject, consistency with this catalog's chart and data-table terminology and its exact 1,000 number formatting, and the locale's clause punctuation; both were approved without correction and no English-identical allowlist entry was required. No human or native-speaker review is claimed.\n\n2026-10-07 bounded AI-assisted second pass: checked all new placeholders and pinned plural categories, sampled changed values against English intent and established catalog vocabulary, and examined map-attribution and retrieval/context wording across locales. Clear false friends in map attribution and an Odia mixed-script corruption were corrected. English-identical entries were classified individually as punctuation, formatting templates, technical token terms or valid shared totals headings. Broader historical catalog nuance was not re-audited. Approval here records this bounded AI-assisted review only, not human or native-speaker certification.\n\n2026-10-09 incremental emojiPickerPeerMissing review: an AI-assisted bounded review, separate from the contributor that drafted it, checked this one value against its neighbouring emojiPickerLoadError entry for meaning (the emoji set is unavailable, not a failed load or an empty search), UI register, the catalog's emoji term, script and sentence punctuation. Approved without correction in 64 of 65 catalogs; the one suggested change (Igbo) was not applied because the drafted negative copula is complete as written. No English-identical allowlist entry was required. No human or native-speaker review is claimed.\n\n2026-10-10: the updated catalog hash binds appRailPin and appRailUnpin to the existing reviewed catalog. No separate linguistic review of these two values is claimed; they remain an unreviewed AI-assisted draft, and no human or native-speaker review is claimed.\n\n2026-10-11 bounded independent AI-assisted review of the new chartRenderUnavailable message against the English meaning “Chart rendering is unavailable.” Reviewed chart/display terminology, negation and availability meaning, sentence grammar, locale script and punctuation, and consistency with neighboring chart messages. The message has no placeholders or plural branches; existing plural and mixed-direction templates are outside this delta review. Hausa was corrected from column/pillar terminology to the catalog’s chart term jadawali; Lingala was corrected from table terminology to the catalog’s existing graphique term. Reviewed the final corrected strings, the inherited de-CH/fa-AF message and the authored Portuguese (Portugal) regional override. Approval covers this message delta only and does not claim a new full-catalog linguistic review or human/native-speaker review.\n\n2026-10-15 bounded independent AI-assisted review: all eleven graph spatial-view additions were checked for camera-action meaning, opposing directions, 3D/list distinction, unavailable/available polarity, keyboard identifiers and pagination placeholders. Arabic panning instructions, Filipino camera-action grammar and the Simplified Chinese fit label were corrected before this snapshot. Review includes inherited German (Switzerland) and the resolved Portuguese (Portugal) override. This is a review of the additions only; technical register remains subject to fluent-speaker refinement, particularly in lower-resource languages. No human or native-speaker certification is claimed.\n\n2026-10-15 bounded independent AI-assisted review: checked mapMissingLibrary against the source meaning that an optional package is needed to render or show the map. Reviewed the exact {package} placeholder, package and installation wording, locale script and punctuation, and consistency with neighboring map messages. This covers only this message; earlier catalog content was not re-audited. No human or native-speaker review is claimed.\n\n2026-10-17 bounded independent AI-assisted review: reviewed the ten input-limit additions for omission and retention meaning, first versus newest ordering, calendar-event context, chart aggregation and histogram-bin terminology, mention suggestions, locale script and UI grammar. Checked {count}/{total}, the 10,000 and 512 limits, and the lr-chart identifier; activity and transcript notices remain equivalent. Corrected translations were reviewed before this snapshot. This approval covers only these additions, including resolved regional variants; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-17 bounded independent AI-assisted review: reviewed all seven additions in every supported locale for visible span counts, newest versus first retention, tool invocation, retrieval and waiting-queue meaning, categorization tags, and readable code without syntax highlighting. Checked exact placeholders, the literal plus sign and identical paired code notices; corrected 33 values across the two separately reviewed locale groups. This approval covers only these seven additions and does not claim a new full-catalog review or human/native-speaker certification. Technical terminology and regional grammar remain subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all fourteen additions across the 66 supported locale IDs for retention and omission meaning, opaque collection labels, counts, evaluation-data subsets, scripts and regional terminology. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these fourteen additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all nine additions across the 66 supported locale IDs for valid/invalid/displayed distinctions, bounded refinement, full-distribution outliers, selected-item loading and page selection. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these nine additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all thirty-two additions across the 66 supported locale IDs for count versus weight, graph incidence and directions, bounded versus full coverage, aggregate versus individual cells, source versus viewport bounds and density accounting. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these thirty-two additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all fifteen additions across the 66 supported locale IDs for unavailable transcript data, inclusive sequence positions, enabled/marked counts, inspection versus activation, global/view bounds, semantic radius, all-series density and source positions. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these fifteen additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed all two additions across the 66 supported locale IDs for configured types being hidden, restoring visibility without deletion, locale scripts and established node terminology. Exact corrections were retained in the final values, and a separate mechanical insertion review checked the authored and inherited values. This evidence covers only these two additions; it does not claim a new full-catalog review or human/native-speaker certification. Technical idiom remains subject to fluent-speaker refinement, particularly in lower-resource languages.\n\n2026-10-18 bounded independent AI-assisted review: reviewed the workflow-overview-unavailable addition across all 66 supported locale IDs for overview scope, grammar, scripts and established locale vocabulary. Applied exactly two corrections for Hausa and Polish. This evidence covers only this one addition; it does not claim a new full-catalog review or human/native-speaker certification. Lower-resource phrasing remains subject to fluent-speaker refinement. Bounded 2026-10-21 AI-assisted independent review checked ten foundation messages for engine loading, context loss, software rendering, list fallback, data limits, scripts and placeholders. Reviewed corrections were applied before this catalog snapshot. This increment does not claim a full-catalog re-review or human/native-speaker qualification. Bounded 2026-10-21 AI-assisted enrollment of thirty-three map control, scale, drawing, vertex-edit and export messages: this catalog resolves pt-BR plus fourteen authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of two panorama keyboard-instruction and hotspot messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of eleven three-dimensional chart table, axis and keyboard-instruction messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of thirteen 3D model viewer label, instruction, status and camera-control messages: this catalog resolves pt-BR plus authored regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review. Bounded 2026-10-22 AI-assisted enrollment of five map interaction-activation and drawing-measurement messages: this catalog resolves pt-BR without new regional overrides. Exact values and placeholders were checked against the prepared bounded inputs. This increment does not claim full-catalog, human or native-speaker review.\n\n2026-10-26: Independent AI-assisted review checked the seven genView additions for meaning, polarity, UI terminology, script and regional inheritance. Reviewed corrections are included; this scope excludes earlier messages and human/native-speaker certification.\n\n2026-10-28 bounded independent AI-assisted review examined the five additions across 64 authored base catalogs, the three Portuguese (Portugal) graph overrides and the five regional inheritance routes for meaning, graph-node terminology, UI register, script and the WebGL technical name. Reviewed corrections clarify Chinese globe-view labels, use Portuguese (Portugal) standard-node wording and preserve the established Hausa plural graph-node term. French Globe is a shared noun, recorded with an entry-specific rationale. This scope covers only the five additions; it does not claim full-catalog, human or native-speaker review.\n\n2026-10-29 bounded AI-assisted semantic review: graphCustomNodesError, graphCustomNodesUnavailable and graphGlowUnavailable currently use the inherited pt-BR values. They preserve the custom-node fallback, WebGL requirement and glow requirement, with no placeholders or plural branches. The inherited expressions \"estão sendo exibidos\" and \"visualização\" retain Brazilian Portuguese register. European Portuguese phrasing for these three messages remains pending; this review does not claim human, native-speaker or complete regional-language qualification.\n\n2026-10-29 bounded independent AI-assisted review checked the fourteen scene additions for key wording, placeholder shape, escaping and regional inheritance, with limited semantic review. Excluding these fourteen additions reproduces the prior catalog snapshot, so earlier content is unchanged. This increment does not claim a full-catalog re-review or human/native-speaker qualification. The mapSceneInvalid and mapSceneLimit messages use the inherited pt-BR form \"aceitos\". This increment reviews their meaning and placeholder shape; it does not claim complete European Portuguese register qualification.\n\n2026-11-02 bounded AI-assisted check of the mapScenePartial addition covered key order, terminology consistency with the existing mapScene messages, placeholder shape, escaping and regional inheritance, with limited semantic review. Excluding this addition reproduces the prior catalog snapshot, so earlier content is unchanged. This increment does not claim a full-catalog re-review or human/native-speaker qualification.\n\n2026-11-16 bounded independent AI-assisted review examined the ten additions across all 80 supported source locale IDs for inclusive limits, optional zero-or-one selection, displayed versus total actions, current versus earlier document batches, retention and restart meaning, locale script, neighboring terminology and placeholders. Reviewed corrections cover Irish noun number, Tagalog demonstrative scope, Burmese loading vocabulary, Tamil suffix attachment, Pashto maximum-bound wording, Sindhi earlier-history wording, and number-neutral Arabic and Russian phrases. Regional inheritance and the Portuguese overrides were inspected. Approval covers only this delta; earlier messages, plural branches and rendered mixed-direction behavior were not re-audited. Technical idiom remains subject to fluent-speaker refinement, especially in lower-resource languages. No human or native-speaker certification is claimed.\n\n2026-11-22 incremental stepper and token-input review: added original wording for four stepper status and position messages and two plural token-input limit messages, using existing stepper and token-input terminology as context. Placeholders and locale-specific plural forms are preserved. The contribution remains AI-assisted and makes no human or native-speaker translator claim.\n\n2026-11-26 image editor increment: verified key coverage, message structure, regional inheritance, and the rationale for terms shared with English. Linguistic review of these new messages is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-27 transfer manager increment: checked catalog completeness, placeholders, pinned plural categories, formatting-only equivalences, and regional inheritance. Linguistic review is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-27 tab overflow increment: checked key coverage, message structure and variant inheritance. Linguistic review of the new label is pending. Earlier review evidence and its scope are unchanged.\n\n2026-11-29 structural check: verified both new labels in each resolved catalog, regional inheritance, absence of placeholders or plural branches, and unchanged earlier message snapshots. Linguistic review of these additions is pending.\n\n2026-11-30 gauge structural check verified all four resolved templates, their target or thresholds placeholders, and the prior catalog hash with these four entries excluded. Independent linguistic review of these additions is pending.\n\n2026-11-30 Bounded independent AI-assisted review of the gauge uncertainty label and two context meter proportion templates checked meaning, regional inheritance, punctuation, and exact placeholders. The gauge label describes an uncertain reading, and the templates preserve the total with its unit and the segment label with its count and share. Earlier messages match their prior snapshot. Fluent-speaker review and rendered mixed-direction verification were outside this scope. The Portuguese (Portugal) catalog inherits the shared Portuguese uncertainty label and templates.\n\n2026-11-30 Bounded independent AI-assisted review checked the calendar week label for week-number and date-range placement and the five to-do-list messages for remaining and total counts, task completion, priority terminology, script, and register. Exact placeholders and regional inheritance were verified. Earlier messages match their prior catalog snapshots. Fluent-speaker review and rendered mixed-direction verification were outside this scope.\n\n2026-11-30: Verified all five resolved time strip messages, exact placeholders, regional inheritance and the prior catalog hash with these entries excluded. Fluent-speaker review of the new wording is pending.\n\n2026-12-01: Verified both playback labels in the resolved catalog, regional inheritance where applicable, and the prior catalog hash with both entries excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-01: Verified the date picker title description in the resolved catalog, regional inheritance where applicable, and the prior catalog hash with the entry excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-01: Checked that the eleven period picker labels are present in the resolved catalog, with regional inheritance where applicable. Independent linguistic review of the new wording is pending.\n\n2026-12-02: Verified the four rewritten messages in the resolved catalog against the catalog-wide Brazilian-form guard and the pinned Next-control assertions, with exact placeholders and the prior catalog hash with these entries excluded. Independent linguistic review of the new wording is pending.\n\n2026-12-03: The selected-accent caption has one {name} placeholder. Removing the entry reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified placeholders and resolved coverage for the notification inbox and binary-unit messages. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified the OpenAPI operation trial label in the resolved catalog. Removing it reproduces the previous snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Checked all sixteen appearance option labels in the resolved catalog, including regional inheritance where applicable and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map playback labels and the icon badge overflow template in the resolved catalog, including regional inheritance where applicable. The map labels have no placeholders, and the badge template preserves {max}. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new map wording is pending.\n\n2026-12-03: Verified four calendar overview messages and four duration validation messages in the resolved catalog. This check covered exact placeholders, pinned CLDR plural forms, and regional inheritance. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map layer control labels in the resolved catalog, including regional inheritance and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Verified both map coordinate action labels in the resolved catalog, including regional inheritance and the absence of placeholders. Excluding these entries reproduces the previous catalog snapshot. Independent linguistic review of the new wording is pending.\n\n2026-12-03: Checked the resolved high contrast option label, regional inheritance and the absence of placeholders. Removing this entry reproduces the previous catalog snapshot. Independent linguistic review of the new option is pending.\n\n2026-12-03: Checked the four resolved scatter messages (colour-scale name, range template, selected and pinned point states) for presence, regional inheritance and exact {label}, {min} and {max} placeholder preservation. Removing these four entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-04: Checked the 34 resolved data-export column headings (genExportLabel through genExportLatitude: labels, values, statistics, quartiles, coordinates, hierarchy, status, time and duration headings of an exported table) for presence, regional inheritance and the absence of placeholders; where a heading matches the English source it carries an entry-specific allowlist rationale. Removing these entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-11: Checked the resolved data-grid empty-choice label (dataGridEditorNoValue) for presence, regional inheritance and the absence of placeholders. Removing this entry reproduces the previous catalog snapshot. Linguistic review of the new wording is pending.\n\n2026-12-11: Checked the nine resolved data-view panel strings (view toggle names, the grouped pie slice, the value-column picker label, the view-change announcement with its {view} placeholder, and the three download format labels) for presence, regional inheritance and exact placeholder preservation; download labels that match the English source carry an entry-specific allowlist rationale. Removing these entries reproduces the previous catalog snapshot. Linguistic review of the new wording is pending. Verified the XLSX label against the reviewed data label, including regional inheritance and directionality.\n\n2026-12-11: Independent AI-assisted review checked the Portuguese (Portugal) Kanban keyboard guidance against the source actions and keys. The regional imperative “Prima”, card movement and release wording preserve Space or Enter to pick up or drop, the arrow keys to move and Escape to cancel."
       },
       "englishIdenticalAllowlist": [
         {
@@ -24998,6 +25290,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "memoryPanelAddPosition",
           "rationale": "The supplied locale allowlist confirms that the shared wording for memoryPanelAddPosition is appropriate for the pt-PT catalog's UI register."
         },
@@ -25156,12 +25452,12 @@
       "locale": "ro",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:da4b714b26439019ab9037285fd5e694566399a2eccded7fdc6e86ea452c4418"
+        "keyCount": 2049,
+        "sha256": "sha256:15e398fe46694bb0a7359d9b50b8e90cd63cdbf389289324340be75a92590b5a"
       },
       "translator": {
         "status": "complete-original",
@@ -25573,6 +25869,14 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
           "messagePath": "model",
           "rationale": "'Model' names a trained AI/ML model; Romanian uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -25735,12 +26039,12 @@
       "locale": "ru",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:5fdb4c83bdb451fe64d8abcdc2f17dd2f9f3f22f812cce2f4e6f2685dcf764d0"
+        "keyCount": 2049,
+        "sha256": "sha256:8840b0390122f1ad0854746225ec660eda7ecef197710d87311b15df44a463f4"
       },
       "translator": {
         "status": "complete-original",
@@ -26000,6 +26304,10 @@
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', : ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -26094,12 +26402,12 @@
       "locale": "sd",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:0eba8951afba297dd2c0db5a21d5f22031c56d744b9aa8a7252adfc8d8a09639"
+        "keyCount": 2049,
+        "sha256": "sha256:62fa256c0471102e817f706a7c63eecc8ffe7c6ab2752d7c11c8b8743c979353"
       },
       "translator": {
         "status": "complete-original",
@@ -26415,6 +26723,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "This is a punctuation or data template populated by supplied labels and values; it contains no English prose."
         },
@@ -26501,12 +26813,12 @@
       "locale": "sk",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:bf26390cc9bff8dab3499de915827b3ab2885f6d339cae812641cd0b5be2777f"
+        "keyCount": 2049,
+        "sha256": "sha256:bb74d6eade5fb0e6a667a9efc08f63da0e8fd92a672bd6b1da164f73702b0a03"
       },
       "translator": {
         "status": "complete-original",
@@ -26874,6 +27186,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "“Model” names the AI model in use; Slovak writes this term with the identical spelling, so the match is shared vocabulary rather than leftover English prose."
         },
@@ -27000,12 +27316,12 @@
       "locale": "sl",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:4613db9c595b9ed1d538337e490c0af913c71fd64727750b7131d52f7f619636"
+        "keyCount": 2049,
+        "sha256": "sha256:f1c33128e48b1ddb2acdb0e72beb83f01a21affa7982b90770f555f22dad6b09"
       },
       "translator": {
         "status": "complete-original",
@@ -27329,6 +27645,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "'Model' names a trained AI/ML model; Slovenian uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -27443,12 +27763,12 @@
       "locale": "sr",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:ad80c9c77280d2e04e80db3022ad514961637bf4efe8d83e80220026ff52cd9a"
+        "keyCount": 2049,
+        "sha256": "sha256:7068beed1392909bbab5d3bea6b5d2c284abd1d59160c73e6b57a3d38eb76b29"
       },
       "translator": {
         "status": "complete-original",
@@ -27716,6 +28036,10 @@
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', : ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -27802,12 +28126,12 @@
       "locale": "sr-Latn",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:5277c1bfffe72a3eb76ac3dfca6610bb3e6e14ebfa482e2ab23dbd73d6674a39"
+        "keyCount": 2049,
+        "sha256": "sha256:b0eaf6e08b0f44f91837152136d8fb5548a5c7484c74a12af594e769eca8c381"
       },
       "translator": {
         "status": "complete-original",
@@ -28163,6 +28487,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "“Model” names the AI model in use; Serbian writes this term with the identical spelling, so the match is shared vocabulary rather than leftover English prose."
         },
@@ -28293,12 +28621,12 @@
       "locale": "su",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:9269eea306530a4261b520f52d0ba945ba6aa053ab87fba8772ae069b29e9983"
+        "keyCount": 2049,
+        "sha256": "sha256:a6e33e354d082efdfa721eaaccbfcb9aaced4a13f0c024b491ca710a31236764"
       },
       "translator": {
         "status": "complete-original",
@@ -28746,6 +29074,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
         },
@@ -28896,12 +29228,12 @@
       "locale": "sv",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:8175cbd41b550d3eb228bae5ec235686ffaa07326f32885592eb21f33bfe8670"
+        "keyCount": 2049,
+        "sha256": "sha256:4bc70c1fb3b622029b0b4e98c3d8f2aeb67e882a2dbce250c14c76d3c837a1f2"
       },
       "translator": {
         "status": "complete-original",
@@ -29317,6 +29649,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -29491,12 +29827,12 @@
       "locale": "sw",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:d99592617396ec39c51fab4967ac9092c03ce1548c8f8461a9de29044cf82d15"
+        "keyCount": 2049,
+        "sha256": "sha256:adcb8e6f727657b9b381c908a971c10c12e15027b7d361879e323ac2a5757ab2"
       },
       "translator": {
         "status": "complete-original",
@@ -29784,6 +30120,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "“{relation} ({count})” is a compact value/template label whose meaning comes from localized caller-provided fields and standard notation."
         },
@@ -29866,12 +30206,12 @@
       "locale": "ta",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:3c23a25100e5508f2e531decf6c8a58b8dcb846dd2c19fa2d09497a2f0d820bf"
+        "keyCount": 2049,
+        "sha256": "sha256:41f9b2fa8fcc6f4cc84c35c3cf274a07c1b05163a7bafcb0af6beb71669f59f5"
       },
       "translator": {
         "status": "complete-original",
@@ -30139,6 +30479,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The neighborGroupHeader is a data-format template: placeholders carry dynamic or caller-provided values, and the remaining punctuation/separators do not form English prose."
         },
@@ -30233,12 +30577,12 @@
       "locale": "te",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:8b95deb7dc541fef4ca63df78422d1114fdc5896884f1dbc50889f56fe969aab"
+        "keyCount": 2049,
+        "sha256": "sha256:c275e7f40322f6164fd30823fa3012533656ce08ffe0b0cfd5f0236cf970c175"
       },
       "translator": {
         "status": "complete-original",
@@ -30562,6 +30906,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The message is composed only of dynamic placeholders and conventional punctuation; it contains no English prose."
         },
@@ -30656,12 +31004,12 @@
       "locale": "th",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:60cbcd179d16fe895d5c1695c899dda922e2a0b436949ac3b176e5d0d2975a3d"
+        "keyCount": 2049,
+        "sha256": "sha256:ff33bfd63c855f4c191067962e09ef9adc87f5a562183ffd5a8dad5bf7165a1a"
       },
       "translator": {
         "status": "complete-original",
@@ -30953,6 +31301,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: this exact value contains placeholders, numbers and/or punctuation but no natural-language prose; changing it would alter the established interpolation or visual format."
         },
@@ -31043,12 +31395,12 @@
       "locale": "tl",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:d68e5e9f4976fda5ee53a1cb9b83c63d743a4c9d16c0d8631396711d809b2dd9"
+        "keyCount": 2049,
+        "sha256": "sha256:6a2a3239e0d4593ead02bf197d23b5790fdf63f2880d4223bf58a1e902c6d733"
       },
       "translator": {
         "status": "complete-original",
@@ -31580,6 +31932,38 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorBold",
+          "rationale": "“Bold” is the established term for bold type in this locale."
+        },
+        {
+          "messagePath": "markdownEditorCode",
+          "rationale": "“Code” is the established loanword for source code in this locale."
+        },
+        {
+          "messagePath": "markdownEditorHeading",
+          "rationale": "“Heading” is the established term for a document heading in this locale."
+        },
+        {
+          "messagePath": "markdownEditorItalic",
+          "rationale": "“Italic” is the established term for italic type in this locale."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
+          "messagePath": "markdownEditorModes",
+          "rationale": "“View” is the established software term in this locale."
+        },
+        {
+          "messagePath": "markdownEditorPreview",
+          "rationale": "“Preview” is the established software term in this locale."
+        },
+        {
           "messagePath": "menuLabel",
           "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
         },
@@ -31762,12 +32146,12 @@
       "locale": "tr",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:76ada3b30a7eb78d59bf6814fd7a55c1f65dece0ef00854704bad2c7b95a244d"
+        "keyCount": 2049,
+        "sha256": "sha256:d0a7bf184181be10b4141ae435815ea60cad62d94eaa04870b4810f0047e3ab3"
       },
       "translator": {
         "status": "complete-original",
@@ -32051,6 +32435,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "'Model' names a trained AI/ML model; Turkish uses the identical spelling/loanword for this term rather than a translated phrase, so the exact match reflects shared vocabulary, not leftover English prose."
         },
@@ -32173,12 +32561,12 @@
       "locale": "uk",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:0ee59a9ed2bd381cab737a085716b4f1a59aaa71b834bd5fd4eaddc896bcf66e"
+        "keyCount": 2049,
+        "sha256": "sha256:dbc28e4ee30e30d8ed6367bd426c5c3914d7d27ccc563e2da03149be7f2379d6"
       },
       "translator": {
         "status": "complete-original",
@@ -32478,6 +32866,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
         },
@@ -32568,12 +32960,12 @@
       "locale": "ur",
       "direction": "rtl",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:f5d1e907c7e9b675d09d972295d5a4fc2d5ce3571dbc5f4dedd44e787e55f2ad"
+        "keyCount": 2049,
+        "sha256": "sha256:e389dad104c81fec3328e76ea0907b7a80aa34001f51d8182a228f963f75de0a"
       },
       "translator": {
         "status": "complete-original",
@@ -32885,6 +33277,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The neighborGroupHeader is a data-format template: placeholders carry dynamic or caller-provided values, and the remaining punctuation/separators do not form English prose."
         },
@@ -32959,12 +33355,12 @@
       "locale": "uz",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:b9b0408ca1062969fbf569ddaff88c1a8c0fedbaba4e0ec46aece8fe60407198"
+        "keyCount": 2049,
+        "sha256": "sha256:8380319af8743f6be91249cde750f3663d899c2062a205ab6726a6e5e5317d82"
       },
       "translator": {
         "status": "complete-original",
@@ -33336,6 +33732,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "model",
           "rationale": "This is a short, established technical/product term or commonly used Uzbek loanword retained for concise interface labeling; it does not form English prose."
         },
@@ -33474,12 +33874,12 @@
       "locale": "vi",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:456124fd656eefb2ad7b5dd1525c267c18a7fb48c024818c7281495a3dbb4d37"
+        "keyCount": 2049,
+        "sha256": "sha256:7e8d173c2edd6c92dcd036dfb78db60d1e820c71101980f01520408084ea48a1"
       },
       "translator": {
         "status": "complete-original",
@@ -33783,6 +34183,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "The neighborGroupHeader is a data-format template: placeholders carry dynamic or caller-provided values, and the remaining punctuation/separators do not form English prose."
         },
@@ -33897,12 +34301,12 @@
       "locale": "yo",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:35e4529416f72da225122a0b002f53a26c2a066656aa371d191cf2828bf88ee8"
+        "keyCount": 2049,
+        "sha256": "sha256:aae328a92a2c4bd92757f55255fe608d0ff420f35fb19e00cf534e0414b5acca"
       },
       "translator": {
         "status": "complete-original",
@@ -34170,6 +34574,10 @@
           "rationale": "International SI unit symbol, which this locale writes unchanged."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "neighborGroupHeader",
           "rationale": "“{relation} ({count})” is a compact value/template label whose meaning comes from localized caller-provided fields and standard notation."
         },
@@ -34264,12 +34672,12 @@
       "locale": "zh-CN",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:eb22be5aa9b7485501bfb36b85fb3bae177b1f41f487941b7c4891e37e295912"
+        "keyCount": 2049,
+        "sha256": "sha256:9e1d1e3ece30b923351bb65a613a7f720c54583081a295a3e3d71ceb01015eaf"
       },
       "translator": {
         "status": "complete-original",
@@ -34449,6 +34857,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "notebookViewerInPrompt",
           "rationale": "'In [{count}]' reproduces Jupyter Notebook's own In[{count}] execution-count prompt convention verbatim; the notebook UI shows this exact ASCII marker regardless of locale, so translating it would mismatch the tool it represents."
         },
@@ -34495,12 +34907,12 @@
       "locale": "zh-HK",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:da1eba99b885d860557c455d402cd713abfdde46e631d653a619a3bac24920c0"
+        "keyCount": 2049,
+        "sha256": "sha256:243a701172a64efd35faee9cd6ae62cb25f91d3a978e708ef3de9011d8ad6905"
       },
       "translator": {
         "status": "complete-original",
@@ -34680,6 +35092,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "notebookViewerInPrompt",
           "rationale": "'In [{count}]' reproduces Jupyter Notebook's own In[{count}] execution-count prompt convention verbatim; the notebook UI shows this exact ASCII marker regardless of locale, so translating it would mismatch the tool it represents."
         },
@@ -34726,12 +35142,12 @@
       "locale": "zh-TW",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:5a878aa9a0478ec9eda332933e0299862a406c35ddbaae5823b3ce5c422079db"
+        "keyCount": 2049,
+        "sha256": "sha256:bf4351813ede4591fea24bd9295f10a4d3c21cffcabfec9a2a666c9751f5010b"
       },
       "translator": {
         "status": "complete-original",
@@ -34911,6 +35327,10 @@
           "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
         },
         {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
           "messagePath": "notebookViewerInPrompt",
           "rationale": "'In [{count}]' reproduces Jupyter Notebook's own In[{count}] execution-count prompt convention verbatim; the notebook UI shows this exact ASCII marker regardless of locale, so translating it would mismatch the tool it represents."
         },
@@ -34957,12 +35377,12 @@
       "locale": "zu",
       "direction": "ltr",
       "source": {
-        "keyCount": 2006,
-        "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+        "keyCount": 2049,
+        "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
       },
       "catalog": {
-        "keyCount": 2006,
-        "sha256": "sha256:9162d8b237fc74ece725604c2d6724dae20fb8551d5d8ddc748327c70c9a17e4"
+        "keyCount": 2049,
+        "sha256": "sha256:41f08102750b9dca6ec2d4f81b0d2fa3034ce2366f7dccabd076a680f113c56c"
       },
       "translator": {
         "status": "complete-original",
@@ -35224,6 +35644,10 @@
         {
           "messagePath": "mapSquareMeters",
           "rationale": "International SI unit symbol, which this locale writes unchanged."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
         },
         {
           "messagePath": "neighborGroupHeader",

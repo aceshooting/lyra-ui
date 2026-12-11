@@ -947,7 +947,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderErrorEventDetail",
       "kind": "interface",
-      "fingerprint": "2aacd87b7fbd8b26bcc2",
+      "fingerprint": "e0516126efb17d1cab55",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -963,7 +963,7 @@
       "module": "src/autoloader.ts",
       "exportName": "AutoloaderEventDetail",
       "kind": "interface",
-      "fingerprint": "79f2f9b3449f44a85238",
+      "fingerprint": "1a667747440fb5ec559a",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1011,7 +1011,7 @@
       "module": "src/autoloader.ts",
       "exportName": "discover",
       "kind": "function",
-      "fingerprint": "495df8f9a423701b9450",
+      "fingerprint": "01be6f7073cf662781d9",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -1027,7 +1027,7 @@
       "module": "src/autoloader.ts",
       "exportName": "start",
       "kind": "function",
-      "fingerprint": "ce1c07a936cd29c69da9",
+      "fingerprint": "d6f9a9d6b555acbe0688",
       "routes": [
         "src/autoloader.ts"
       ],
@@ -7571,6 +7571,27 @@
         "kind": "utility",
         "name": "components-forms-locale-picker-locale-picker-contracts",
         "declaration": "LyraLocaleEntry"
+      }
+    },
+    {
+      "module": "src/components/forms/markdown-editor/markdown-editor.class.ts",
+      "exportName": "LyraMarkdownEditorSelectionDetail",
+      "kind": "interface",
+      "fingerprint": "63fc27eb0ef4041bacc3",
+      "routes": [
+        "src/all.ts",
+        "src/components/forms/index.ts",
+        "src/components/forms/markdown-editor/markdown-editor.class.ts",
+        "src/components/lr-markdown-editor.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/forms.md",
+      "family": "forms",
+      "locator": {
+        "kind": "utility",
+        "name": "components-forms-markdown-editor-markdown-editor-contracts",
+        "declaration": "LyraMarkdownEditorSelectionDetail"
       }
     },
     {
@@ -15111,7 +15132,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "7203e3f67b20709fc2bb",
+      "fingerprint": "37a3f260f1c536c49606",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16057,7 +16078,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "518584c72610944720b5",
+      "fingerprint": "b2ca26b06b97b4d3eef7",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16191,7 +16212,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "264cc4381ea84f21b34f",
+      "fingerprint": "1018b7a12eafd08eaca2",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -16793,7 +16814,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "bc1b3b4cf1578cb46954",
+      "fingerprint": "e7e5cccac0a68491f9b8",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16809,7 +16830,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "b5c1884d0b9c83049a38",
+      "fingerprint": "7d3e3df6759095cf7d6b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16825,7 +16846,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "2cf120e0088cdeb92296",
+      "fingerprint": "ebb6bf88afd89ebd90a2",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -17401,7 +17422,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "aa2dca8294bc663d2c65",
+      "fingerprint": "685516fc2e0544bbaa19",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -17418,7 +17439,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "35056646583c4b7bb9d2",
+      "fingerprint": "756a56045375c1104c42",
       "routes": [
         "src/localization.ts"
       ],
@@ -17434,7 +17455,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "3529b4bda10386e431b1",
+      "fingerprint": "c1b6aa085d2e166fdfc7",
       "routes": [
         "src/vue.ts"
       ],
@@ -17826,7 +17847,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "f1288c6864f78b2863ad",
+      "fingerprint": "d530e6185af75fd2008a",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -17851,7 +17872,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "2d212e6939365752597f",
+      "fingerprint": "e0627ad1ac4f6c9c75ad",
       "routes": [
         "src/localization.ts"
       ],
@@ -23894,7 +23915,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "138ca7e38961f0040697",
+      "fingerprint": "5fb514bf7d6278407365",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -24791,6 +24812,132 @@
         "kind": "component",
         "tag": "lr-map",
         "declaration": "LyraMapPlaybackTrackOptions"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban-model.ts",
+      "exportName": "LyraKanbanCard",
+      "kind": "interface",
+      "fingerprint": "4f77fc6da4a5f6823c32",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanCard"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban-model.ts",
+      "exportName": "LyraKanbanColumn",
+      "kind": "interface",
+      "fingerprint": "79d5bd93a2eca4973353",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanColumn"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban-model.ts",
+      "exportName": "LyraKanbanLane",
+      "kind": "interface",
+      "fingerprint": "76b6adb485c8322e14a4",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanLane"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban-model.ts",
+      "exportName": "LyraKanbanPlacement",
+      "kind": "interface",
+      "fingerprint": "37b242d979c244ff5cd3",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanPlacement"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban.class.ts",
+      "exportName": "LyraKanbanCardContext",
+      "kind": "interface",
+      "fingerprint": "9940682919688d2a5a2a",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanCardContext"
+      }
+    },
+    {
+      "module": "src/components/data/kanban/kanban.class.ts",
+      "exportName": "LyraKanbanMoveDetail",
+      "kind": "interface",
+      "fingerprint": "c210f77929e99bcc0bea",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/kanban/kanban.class.ts",
+        "src/components/lr-kanban.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-kanban",
+        "declaration": "LyraKanbanMoveDetail"
       }
     },
     {
@@ -26096,6 +26243,69 @@
         "kind": "component",
         "tag": "lr-style-panel",
         "declaration": "LyraStylePanelErrorClearDetail"
+      }
+    },
+    {
+      "module": "src/components/data/scheduler/scheduler.class.ts",
+      "exportName": "SchedulerChangeDetail",
+      "kind": "interface",
+      "fingerprint": "56406934db9aca2456f7",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/scheduler/scheduler.class.ts",
+        "src/components/lr-scheduler.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-scheduler",
+        "declaration": "SchedulerChangeDetail"
+      }
+    },
+    {
+      "module": "src/components/data/scheduler/scheduler.class.ts",
+      "exportName": "SchedulerCreateDetail",
+      "kind": "interface",
+      "fingerprint": "471bfa4f0a46be01ace8",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/scheduler/scheduler.class.ts",
+        "src/components/lr-scheduler.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-scheduler",
+        "declaration": "SchedulerCreateDetail"
+      }
+    },
+    {
+      "module": "src/components/data/scheduler/scheduler.class.ts",
+      "exportName": "SchedulerEvent",
+      "kind": "interface",
+      "fingerprint": "48967897a5dbb01e2ca9",
+      "routes": [
+        "src/all.ts",
+        "src/components/data/index.ts",
+        "src/components/data/scheduler/scheduler.class.ts",
+        "src/components/lr-scheduler.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/data.md",
+      "family": "data",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-scheduler",
+        "declaration": "SchedulerEvent"
       }
     }
   ],

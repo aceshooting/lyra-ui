@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Més',
   kbdMinusWord: 'Menys',
   kbdCommandWord: 'Ordre',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Control',
   kbdOptionWord: 'Opció',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Majúscules',
   kbdShortcutSeparator: '+',
 };
 

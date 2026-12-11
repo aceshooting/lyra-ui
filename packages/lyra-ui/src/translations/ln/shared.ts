@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Menyu',
   pause: 'Telemisa',
   kbdBackspaceWord: 'Touche Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Touche Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Akendaki na eteni oyo emonisami.',
   anchorJumpedToPage: 'Akendaki na lokasa {page}.',

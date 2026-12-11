@@ -21,9 +21,9 @@ test('builds the complete retained-baseline/evidence plan without changing enrol
       axes.get(axisName)?.artifactPolicy === 'evidence-only',
   );
 
-  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 120);
-  assert.equal(captures.length, 352);
-  assert.equal(evidenceOnly.length, 250);
+  assert.equal(new Set(captures.map(({ story }) => story.id)).size, 126);
+  assert.equal(captures.length, 367);
+  assert.equal(evidenceOnly.length, 265);
   assert.equal(captures.length - evidenceOnly.length, 102);
 });
 
@@ -51,6 +51,12 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
         'message-parts--narrow-error-retry',
         'charts-chart--annotations-canary',
         'charts-litechart--logarithmic-scale-canary',
+        'data-display-kanban--enforced-limits',
+        'data-display-kanban--narrow',
+        'forms-inputs-markdown-editor--split',
+        'forms-inputs-markdown-editor--narrow-rtl',
+        'data-display-scheduler--week',
+        'data-display-scheduler--narrow-rtl',
         'data-display-data-view--default',
         'data-display-data-view--pie-with-others',
         'data-display-data-view--narrow-320',
@@ -70,6 +76,12 @@ test('enrolls the exact required canaries on their intended visual axes', () => 
       'message-parts--narrow-error-retry': ['narrow'],
       'charts-chart--annotations-canary': ['dark', 'forced-colors', 'light', 'rtl'],
       'charts-litechart--logarithmic-scale-canary': ['dark', 'light', 'rtl'],
+      'data-display-kanban--enforced-limits': ['dark', 'forced-colors', 'light', 'rtl'],
+      'data-display-kanban--narrow': ['narrow'],
+      'forms-inputs-markdown-editor--split': ['dark', 'forced-colors', 'light', 'rtl'],
+      'forms-inputs-markdown-editor--narrow-rtl': ['narrow'],
+      'data-display-scheduler--week': ['dark', 'forced-colors', 'light', 'rtl'],
+      'data-display-scheduler--narrow-rtl': ['narrow'],
       'data-display-data-view--default': ['dark', 'light', 'rtl'],
       'data-display-data-view--pie-with-others': ['dark', 'forced-colors', 'light', 'rtl'],
       'data-display-data-view--narrow-320': ['narrow'],
@@ -84,7 +96,7 @@ test('creates deterministic, disjoint, exhaustive, balanced capture shards', () 
     shardVisualCaptures(captures, shardIndex, 3),
   );
 
-  assert.deepEqual(shards.map((shard) => shard.length), [118, 117, 117]);
+  assert.deepEqual(shards.map((shard) => shard.length), [123, 122, 122]);
   assert.equal(new Set(shards.flat().map(({ key }) => key)).size, captures.length);
   assert.deepEqual(
     shards.flat().map(({ key }) => key).sort(),

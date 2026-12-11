@@ -215,9 +215,11 @@ const coreRawBudget = {
   // 22-file graph to 6,760,796 raw bytes. The next 64-byte boundary is 6,760,832.
   // Data View, its workbook action and numeric clipboard handling bring the same 22-file
   // registration graph to 6,780,693 raw bytes. The next 64-byte boundary is 6,780,736.
-  reviewedCoreMeasurementBytes: 6_780_693,
+  // Kanban, Scheduler and Markdown Editor add their registrations and shared interaction code.
+  // The graph measures 6,878,150 raw bytes across 22 files and rounds up to 6,878,208.
+  reviewedCoreMeasurementBytes: 6_878_150,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 43,
+  selectedRegressionHeadroomBytes: 58,
 };
 
 /**

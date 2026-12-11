@@ -362,6 +362,8 @@ export type LyraJsonSchemaViewerSvelteProps = LyraSvelteElementProps<'lr-json-sc
 
 export type LyraJsonViewerSvelteProps = LyraSvelteElementProps<'lr-json-viewer'>;
 
+export type LyraKanbanSvelteProps = LyraSvelteElementProps<'lr-kanban'>;
+
 export type LyraKbdSvelteProps = LyraSvelteElementProps<'lr-kbd'>;
 
 export type LyraKnowledgeBaseSvelteProps = LyraSvelteElementProps<'lr-knowledge-base'>;
@@ -391,6 +393,8 @@ export type LyraMapAnchorSvelteProps = LyraSvelteElementProps<'lr-map-anchor'>;
 export type LyraMarkdownSvelteProps = LyraSvelteElementProps<'lr-markdown'>;
 
 export type LyraMarkdownCoreSvelteProps = LyraSvelteElementProps<'lr-markdown-core'>;
+
+export type LyraMarkdownEditorSvelteProps = LyraSvelteElementProps<'lr-markdown-editor'>;
 
 export type LyraMcpAppSvelteProps = LyraSvelteElementProps<'lr-mcp-app'>;
 
@@ -555,6 +559,8 @@ export type LyraRubricFormSvelteProps = LyraSvelteElementProps<'lr-rubric-form'>
 export type LyraSankeySvelteProps = LyraSvelteElementProps<'lr-sankey'>;
 
 export type LyraScatterChartSvelteProps = LyraSvelteElementProps<'lr-scatter-chart'>;
+
+export type LyraSchedulerSvelteProps = LyraSvelteElementProps<'lr-scheduler'>;
 
 export type LyraScrollerSvelteProps = LyraSvelteElementProps<'lr-scroller'>;
 
@@ -886,6 +892,7 @@ export interface LyraSvelteElements {
   'lr-intersection-observer': LyraIntersectionObserverSvelteProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerSvelteProps;
   'lr-json-viewer': LyraJsonViewerSvelteProps;
+  'lr-kanban': LyraKanbanSvelteProps;
   'lr-kbd': LyraKbdSvelteProps;
   'lr-knowledge-base': LyraKnowledgeBaseSvelteProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminSvelteProps;
@@ -901,6 +908,7 @@ export interface LyraSvelteElements {
   'lr-map-anchor': LyraMapAnchorSvelteProps;
   'lr-markdown': LyraMarkdownSvelteProps;
   'lr-markdown-core': LyraMarkdownCoreSvelteProps;
+  'lr-markdown-editor': LyraMarkdownEditorSvelteProps;
   'lr-mcp-app': LyraMcpAppSvelteProps;
   'lr-media-card': LyraMediaCardSvelteProps;
   'lr-memory-panel': LyraMemoryPanelSvelteProps;
@@ -983,6 +991,7 @@ export interface LyraSvelteElements {
   'lr-rubric-form': LyraRubricFormSvelteProps;
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
+  'lr-scheduler': LyraSchedulerSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
   'lr-section-nav': LyraSectionNavSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
@@ -1231,6 +1240,7 @@ export interface LyraElementTagNameMap {
   'lr-intersection-observer': LyraComponentTypeMap['lr-intersection-observer']['element'];
   'lr-json-schema-viewer': LyraComponentTypeMap['lr-json-schema-viewer']['element'];
   'lr-json-viewer': LyraComponentTypeMap['lr-json-viewer']['element'];
+  'lr-kanban': LyraComponentTypeMap['lr-kanban']['element'];
   'lr-kbd': LyraComponentTypeMap['lr-kbd']['element'];
   'lr-knowledge-base': LyraComponentTypeMap['lr-knowledge-base']['element'];
   'lr-knowledge-base-admin': LyraComponentTypeMap['lr-knowledge-base-admin']['element'];
@@ -1246,6 +1256,7 @@ export interface LyraElementTagNameMap {
   'lr-map-anchor': LyraComponentTypeMap['lr-map-anchor']['element'];
   'lr-markdown': LyraComponentTypeMap['lr-markdown']['element'];
   'lr-markdown-core': LyraComponentTypeMap['lr-markdown-core']['element'];
+  'lr-markdown-editor': LyraComponentTypeMap['lr-markdown-editor']['element'];
   'lr-mcp-app': LyraComponentTypeMap['lr-mcp-app']['element'];
   'lr-media-card': LyraComponentTypeMap['lr-media-card']['element'];
   'lr-memory-panel': LyraComponentTypeMap['lr-memory-panel']['element'];
@@ -1328,6 +1339,7 @@ export interface LyraElementTagNameMap {
   'lr-rubric-form': LyraComponentTypeMap['lr-rubric-form']['element'];
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
+  'lr-scheduler': LyraComponentTypeMap['lr-scheduler']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
   'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];

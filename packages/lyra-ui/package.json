@@ -268,10 +268,12 @@
     "./components/data/gauge/gauge.class.js": "./dist/components/data/gauge/gauge.class.js",
     "./components/data/graph-query-builder/graph-query-builder.class.js": "./dist/components/data/graph-query-builder/graph-query-builder.class.js",
     "./components/data/heatmap/heatmap.class.js": "./dist/components/data/heatmap/heatmap.class.js",
+    "./components/data/kanban/kanban.class.js": "./dist/components/data/kanban/kanban.class.js",
     "./components/data/pagination/pagination.class.js": "./dist/components/data/pagination/pagination.class.js",
     "./components/data/pivot-table/pivot-table.class.js": "./dist/components/data/pivot-table/pivot-table.class.js",
     "./components/data/radial-bar/radial-bar.class.js": "./dist/components/data/radial-bar/radial-bar.class.js",
     "./components/data/sankey/sankey.class.js": "./dist/components/data/sankey/sankey.class.js",
+    "./components/data/scheduler/scheduler.class.js": "./dist/components/data/scheduler/scheduler.class.js",
     "./components/data/sequence-strip/sequence-strip.class.js": "./dist/components/data/sequence-strip/sequence-strip.class.js",
     "./components/data/sparkline/sparkline.class.js": "./dist/components/data/sparkline/sparkline.class.js",
     "./components/data/stat/stat.class.js": "./dist/components/data/stat/stat.class.js",
@@ -310,6 +312,7 @@
     "./components/forms/input/recurrence-input.class.js": "./dist/components/forms/input/recurrence-input.class.js",
     "./components/forms/input/time-input.class.js": "./dist/components/forms/input/time-input.class.js",
     "./components/forms/locale-picker/locale-picker.class.js": "./dist/components/forms/locale-picker/locale-picker.class.js",
+    "./components/forms/markdown-editor/markdown-editor.class.js": "./dist/components/forms/markdown-editor/markdown-editor.class.js",
     "./components/forms/otp-input/otp-input.class.js": "./dist/components/forms/otp-input/otp-input.class.js",
     "./components/forms/period-picker/period-picker.class.js": "./dist/components/forms/period-picker/period-picker.class.js",
     "./components/forms/phone-input/phone-input.class.js": "./dist/components/forms/phone-input/phone-input.class.js",
@@ -1021,6 +1024,10 @@
       "types": "./dist/components/lr-json-viewer.d.ts",
       "default": "./dist/components/lr-json-viewer.js"
     },
+    "./components/lr-kanban.js": {
+      "types": "./dist/components/lr-kanban.d.ts",
+      "default": "./dist/components/lr-kanban.js"
+    },
     "./components/lr-kbd.js": {
       "types": "./dist/components/lr-kbd.d.ts",
       "default": "./dist/components/lr-kbd.js"
@@ -1076,6 +1083,10 @@
     "./components/lr-markdown-core.js": {
       "types": "./dist/components/lr-markdown-core.d.ts",
       "default": "./dist/components/lr-markdown-core.js"
+    },
+    "./components/lr-markdown-editor.js": {
+      "types": "./dist/components/lr-markdown-editor.d.ts",
+      "default": "./dist/components/lr-markdown-editor.js"
     },
     "./components/lr-markdown.js": {
       "types": "./dist/components/lr-markdown.d.ts",
@@ -1408,6 +1419,10 @@
     "./components/lr-scatter-chart.js": {
       "types": "./dist/components/lr-scatter-chart.d.ts",
       "default": "./dist/components/lr-scatter-chart.js"
+    },
+    "./components/lr-scheduler.js": {
+      "types": "./dist/components/lr-scheduler.d.ts",
+      "default": "./dist/components/lr-scheduler.js"
     },
     "./components/lr-scroller.js": {
       "types": "./dist/components/lr-scroller.d.ts",

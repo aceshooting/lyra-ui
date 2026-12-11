@@ -1315,6 +1315,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-intersection-observer': LyraIntersectionObserverReactProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerReactProps;
   'lr-json-viewer': LyraJsonViewerReactProps;
+  'lr-kanban': LyraKanbanReactProps;
   'lr-kbd': LyraKbdReactProps;
   'lr-knowledge-base': LyraKnowledgeBaseReactProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminReactProps;
@@ -1330,6 +1331,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-map-anchor': LyraMapAnchorReactProps;
   'lr-markdown': LyraMarkdownReactProps;
   'lr-markdown-core': LyraMarkdownCoreReactProps;
+  'lr-markdown-editor': LyraMarkdownEditorReactProps;
   'lr-mcp-app': LyraMcpAppReactProps;
   'lr-media-card': LyraMediaCardReactProps;
   'lr-memory-panel': LyraMemoryPanelReactProps;
@@ -1412,6 +1414,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-rubric-form': LyraRubricFormReactProps;
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;
+  'lr-scheduler': LyraSchedulerReactProps;
   'lr-scroller': LyraScrollerReactProps;
   'lr-segmented': LyraSegmentedReactProps;
   'lr-section-nav': LyraSectionNavReactProps;
@@ -1793,6 +1796,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-intersection-observer': LyraComponentTypeMap['lr-intersection-observer']['element'];
   'lr-json-schema-viewer': LyraComponentTypeMap['lr-json-schema-viewer']['element'];
   'lr-json-viewer': LyraComponentTypeMap['lr-json-viewer']['element'];
+  'lr-kanban': LyraComponentTypeMap['lr-kanban']['element'];
   'lr-kbd': LyraComponentTypeMap['lr-kbd']['element'];
   'lr-knowledge-base': LyraComponentTypeMap['lr-knowledge-base']['element'];
   'lr-knowledge-base-admin': LyraComponentTypeMap['lr-knowledge-base-admin']['element'];
@@ -1808,6 +1812,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-map-anchor': LyraComponentTypeMap['lr-map-anchor']['element'];
   'lr-markdown': LyraComponentTypeMap['lr-markdown']['element'];
   'lr-markdown-core': LyraComponentTypeMap['lr-markdown-core']['element'];
+  'lr-markdown-editor': LyraComponentTypeMap['lr-markdown-editor']['element'];
   'lr-mcp-app': LyraComponentTypeMap['lr-mcp-app']['element'];
   'lr-media-card': LyraComponentTypeMap['lr-media-card']['element'];
   'lr-memory-panel': LyraComponentTypeMap['lr-memory-panel']['element'];
@@ -1890,6 +1895,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-rubric-form': LyraComponentTypeMap['lr-rubric-form']['element'];
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
+  'lr-scheduler': LyraComponentTypeMap['lr-scheduler']['element'];
   'lr-scroller': LyraComponentTypeMap['lr-scroller']['element'];
   'lr-segmented': LyraComponentTypeMap['lr-segmented']['element'];
   'lr-section-nav': LyraComponentTypeMap['lr-section-nav']['element'];
@@ -2137,6 +2143,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-intersection-observer': LyraIntersectionObserverSvelteProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerSvelteProps;
   'lr-json-viewer': LyraJsonViewerSvelteProps;
+  'lr-kanban': LyraKanbanSvelteProps;
   'lr-kbd': LyraKbdSvelteProps;
   'lr-knowledge-base': LyraKnowledgeBaseSvelteProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminSvelteProps;
@@ -2152,6 +2159,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-map-anchor': LyraMapAnchorSvelteProps;
   'lr-markdown': LyraMarkdownSvelteProps;
   'lr-markdown-core': LyraMarkdownCoreSvelteProps;
+  'lr-markdown-editor': LyraMarkdownEditorSvelteProps;
   'lr-mcp-app': LyraMcpAppSvelteProps;
   'lr-media-card': LyraMediaCardSvelteProps;
   'lr-memory-panel': LyraMemoryPanelSvelteProps;
@@ -2234,6 +2242,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-rubric-form': LyraRubricFormSvelteProps;
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
+  'lr-scheduler': LyraSchedulerSvelteProps;
   'lr-scroller': LyraScrollerSvelteProps;
   'lr-segmented': LyraSegmentedSvelteProps;
   'lr-section-nav': LyraSectionNavSvelteProps;
@@ -2727,6 +2736,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-intersection-observer': LyraIntersectionObserverVueProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerVueProps;
   'lr-json-viewer': LyraJsonViewerVueProps;
+  'lr-kanban': LyraKanbanVueProps;
   'lr-kbd': LyraKbdVueProps;
   'lr-knowledge-base': LyraKnowledgeBaseVueProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminVueProps;
@@ -2742,6 +2752,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-map-anchor': LyraMapAnchorVueProps;
   'lr-markdown': LyraMarkdownVueProps;
   'lr-markdown-core': LyraMarkdownCoreVueProps;
+  'lr-markdown-editor': LyraMarkdownEditorVueProps;
   'lr-mcp-app': LyraMcpAppVueProps;
   'lr-media-card': LyraMediaCardVueProps;
   'lr-memory-panel': LyraMemoryPanelVueProps;
@@ -2824,6 +2835,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-rubric-form': LyraRubricFormVueProps;
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;
+  'lr-scheduler': LyraSchedulerVueProps;
   'lr-scroller': LyraScrollerVueProps;
   'lr-segmented': LyraSegmentedVueProps;
   'lr-section-nav': LyraSectionNavVueProps;

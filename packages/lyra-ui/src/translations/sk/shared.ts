@@ -157,6 +157,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Ponuka',
   pause: 'Pozastaviť',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent} %',
   anchorJumped: 'Presun na zvýraznenú pasáž.',
   anchorJumpedToPage: 'Presun na stranu {page}.',

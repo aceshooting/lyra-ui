@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Jumlisha',
   kbdMinusWord: 'Toa',
   kbdCommandWord: 'Amri',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Dhibiti',
   kbdOptionWord: 'Chaguo',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Shift',
   kbdShortcutSeparator: '+',
 };
 

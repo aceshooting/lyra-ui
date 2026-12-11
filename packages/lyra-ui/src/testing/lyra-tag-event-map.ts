@@ -95,9 +95,11 @@ import type { LyraFlowCanvasEventMap } from '../components/data/flow-canvas/flow
 import type { LyraFlowControlsEventMap } from '../components/data/flow-controls/flow-controls.class.js';
 import type { LyraGraphQueryBuilderEventMap } from '../components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmapEventMap } from '../components/data/heatmap/heatmap-model.js';
+import type { LyraKanbanEventMap } from '../components/data/kanban/kanban.class.js';
 import type { LyraPaginationEventMap } from '../components/data/pagination/pagination.class.js';
 import type { LyraPivotTableEventMap } from '../components/data/pivot-table/pivot-table.class.js';
 import type { LyraSankeyEventMap } from '../components/data/sankey/sankey.class.js';
+import type { LyraSchedulerEventMap } from '../components/data/scheduler/scheduler.class.js';
 import type { LyraSequenceStripEventMap } from '../components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraTableEventMap } from '../components/data/table/table-support.js';
 import type { LyraTimelineEventMap } from '../components/data/timeline/timeline.class.js';
@@ -126,6 +128,7 @@ import type { LyraNumberInputEventMap } from '../components/forms/input/number-i
 import type { LyraRecurrenceInputEventMap } from '../components/forms/input/recurrence-input.class.js';
 import type { LyraTimeInputEventMap } from '../components/forms/input/time-input.class.js';
 import type { LyraLocalePickerEventMap } from '../components/forms/locale-picker/locale-picker.class.js';
+import type { LyraMarkdownEditorEventMap } from '../components/forms/markdown-editor/markdown-editor.class.js';
 import type { LyraOtpInputEventMap } from '../components/forms/otp-input/otp-input.class.js';
 import type { LyraPeriodPickerEventMap } from '../components/forms/period-picker/period-picker.class.js';
 import type { LyraPhoneInputEventMap } from '../components/forms/phone-input/phone-input.class.js';
@@ -424,6 +427,7 @@ export interface LyraTagEventTypes {
   'lr-intersection-observer': LyraIntersectionObserverEventMap;
   'lr-json-schema-viewer': LyraJsonSchemaViewerEventMap;
   'lr-json-viewer': LyraJsonViewerEventMap;
+  'lr-kanban': LyraKanbanEventMap;
   'lr-knowledge-base': LyraKnowledgeBaseEventMap;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminEventMap;
   'lr-knowledge-graph-explorer': LyraKnowledgeGraphExplorerEventMap;
@@ -436,6 +440,7 @@ export interface LyraTagEventTypes {
   'lr-map-anchor': LyraMapAnchorEventMap;
   'lr-markdown': LyraMarkdownEventMap;
   'lr-markdown-core': LyraMarkdownCoreEventMap;
+  'lr-markdown-editor': LyraMarkdownEditorEventMap;
   'lr-mcp-app': LyraMcpAppEventMap;
   'lr-media-card': LyraMediaCardEventMap;
   'lr-memory-panel': LyraMemoryPanelEventMap;
@@ -506,6 +511,7 @@ export interface LyraTagEventTypes {
   'lr-rubric-form': LyraRubricFormEventMap;
   'lr-sankey': LyraSankeyEventMap;
   'lr-scatter-chart': LyraChartEventMap;
+  'lr-scheduler': LyraSchedulerEventMap;
   'lr-scroller': LyraScrollerEventMap;
   'lr-segmented': LyraSegmentedEventMap;
   'lr-select': LyraSelectEventMap;
@@ -645,6 +651,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-histogram': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-histogram-core': { 'lr-legend-visibility-change-request': true },
   'lr-input': { 'lr-change-request': true, 'lr-invalid': true },
+  'lr-kanban': { 'lr-card-move-request': true },
   'lr-knowledge-base': { 'lr-retry-request': true, 'lr-sort-request': true },
   'lr-knowledge-graph-explorer': { 'lr-hidden-types-change-request': true, 'lr-pin-change-request': true, 'lr-selection-change-request': true },
   'lr-known-date': { 'lr-invalid': true },
@@ -654,6 +661,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-locale-picker': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-map': { 'lr-map-anchor-close-request': true, 'lr-map-contextmenu': true, 'lr-map-legend-panel-toggle-request': true, 'lr-map-legend-toggle-request': true, 'lr-map-marker-activate': true, 'lr-map-pick-cancel-request': true, 'lr-map-projection-change-request': true, 'lr-map-terrain-change-request': true },
   'lr-map-anchor': { 'lr-map-anchor-dismiss-request': true },
+  'lr-markdown-editor': { 'lr-invalid': true },
   'lr-media-card': { 'lr-media-download-request': true },
   'lr-mention-popover': { 'lr-mention-select': true },
   'lr-menu': { 'lr-select': true },
@@ -689,6 +697,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-responsive-panel': { 'lr-close-request': true },
   'lr-rubric-form': { 'lr-invalid': true },
   'lr-scatter-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
+  'lr-scheduler': { 'lr-event-create': true, 'lr-event-move': true, 'lr-event-resize': true },
   'lr-segmented': { 'lr-change-request': true },
   'lr-select': { 'lr-change-request': true, 'lr-hide': true, 'lr-invalid': true, 'lr-show': true },
   'lr-signature-pad': { 'lr-invalid': true },

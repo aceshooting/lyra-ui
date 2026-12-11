@@ -5340,12 +5340,13 @@ either reaches 4.5:1, else white or black, whichever contrasts more; a transluce
 **Properties:**
 
 - `events: CalendarEvent[] = []` (attribute: false) — `{ readonly id?, readonly date, readonly
-title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts an ISO `YYYY-MM-DD` string, finite epoch
-  milliseconds, or a valid `Date`, then normalizes to the displayed ISO day. Invalid date/title rows
+title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts an ISO `YYYY-MM-DD` string, an ISO
+  date-time string (`YYYY-MM-DDTHH:mm[:ss]`, local wall time, or with `Z`/an offset), finite epoch
+  milliseconds, or a valid `Date`, then normalizes to the displayed local ISO day. Invalid date/title rows
   are omitted; `lr-event-select.detail.event` remains the original admitted object. `color` is
   sanitized before use as the marker background; `textColor` is sanitized before use as its text
-  color. The former ignored `start`/`end` fields are not
-  part of the contract; use one event per displayed date. Input retains the first 10,000 events
+  color. `lr-scheduler` records (with `end`/`allDay`) are accepted unchanged; the calendar shows
+  each on its `date` only, so use one event per displayed date. Input retains the first 10,000 events
   while preserving event identity. A localized `limit` part discloses omitted input in all views; provide a smaller date range to include other events. Changed loss notices are
   announced politely after mount. Assign a new array to update; mutating an array and assigning it again does not.
 - `value: string = ''` — the selected ISO date
@@ -8335,3 +8336,269 @@ When a signed or non-additive selection only suits bars, the pie chooses its fir
 The XLSX choice loads the optional `xlsx` peer on demand. Workbook cells preserve finite numbers and booleans. Missing and non-finite numbers stay blank, and formula-looking strings remain literal text. Workbook export accepts up to 250,000 cells including headers, 32,767 UTF-16 code units per text cell, and 4,000,000 text code units in total. Exceeding a limit reports an export error before serialization. Install the supported SheetJS release with `pnpm add https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz`. An unavailable writer shows a localized export error. To supply an application-specific download, cancel `lr-export-request` for `xlsx`.
 
 For spreadsheet-compatible CSV files, set `delimiter="auto"` to use the effective locale’s separator and decimal mark. The synchronous `exportData('csv', options)` method accepts shared delimiter, decimal and line-ending options. Both APIs export only the configured columns and each row’s own data fields.
+
+## `lr-kanban`
+
+An accessible multi-column board with optional swimlanes, work-in-progress limits, keyboard and
+pointer card movement, and windowed rendering of long columns. Import the types from the
+registration entry or the package root:
+`LyraKanbanColumn { readonly id: string; readonly label: string; readonly limit?: number }`,
+`LyraKanbanLane { readonly id: string; readonly label: string }`,
+`LyraKanbanCard { readonly id: string; readonly column: string; readonly lane?: string; readonly label: string; readonly description?: string; readonly disabled?: boolean }`,
+`LyraKanbanPlacement { readonly column: string; readonly lane: string | null; readonly index: number }`,
+`LyraKanbanMoveDetail { readonly card: string; readonly from: LyraKanbanPlacement; readonly to: LyraKanbanPlacement; readonly overLimit: boolean }`,
+`LyraKanbanCardContext { readonly column: string; readonly lane: string | null; readonly index: number; readonly total: number; readonly grabbed: boolean }`
+and `LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardContext) => unknown`.
+
+| Property | Attribute | Purpose |
+| --- | --- | --- |
+| `columns` | — | `readonly LyraKanbanColumn[]`, default `[]`, in display order. |
+| `lanes` | — | `readonly LyraKanbanLane[]`, default `[]`. Empty shows one band with no lane labels. |
+| `cards` | — | `readonly LyraKanbanCard[]`, default `[]`. Order within a cell follows this array. Item objects keep their identity. |
+| `renderCard` | — | Optional `(card, { column, lane, index, total, grabbed }) => unknown` that replaces the default `label` and `description`. |
+| `label` | `label` | Names the board. A host `aria-label` wins; unset, the board is unnamed. |
+| `disabled` | `disabled` | Blocks picking cards up. Cards stay focusable. Defaults to `false`; reflects. |
+| `enforceLimits` | `enforce-limits` | Refuses, and announces, a move that would take a column past its `limit`. Defaults to `false`. |
+| `virtualizeThreshold` | `virtualize-threshold` | A cell with more cards than this renders a window of them. `0` turns windowing off. Defaults to `100`. |
+
+**Events:** `lr-card-move-request` — cancelable, fired before a move with `{ card, from, to, overLimit }`.
+`from` and `to` are `{ column, lane, index }`; `lane` is `null` without lanes, and `to.index` counts
+the target cell without the moved card. `lr-card-move` — the same detail, fired after the board
+assigned the new `cards` array.
+
+**CSS parts:** `base`, `board`, `column`, `column-over-limit`, `column-header`, `column-label`,
+`column-count`, `limit-status`, `cell`, `lane-label`, `cards`, `card`, `card-grabbed`,
+`card-disabled`, `content`, `card-label`, `card-description`, `empty`, `limit`. An over-limit column
+also carries `data-over-limit`, and a moving card carries `data-grabbed`.
+
+**CSS custom properties:** `--lr-kanban-gap` (default `var(--lr-space-s)`),
+`--lr-kanban-column-min-inline-size` (`var(--lr-size-16rem)`), `--lr-kanban-column-bg`
+(`var(--lr-color-neutral-fill-quiet)`), `--lr-kanban-column-radius` (`var(--lr-radius-container)`),
+`--lr-kanban-column-padding` (`var(--lr-space-s)`), `--lr-kanban-card-bg`
+(`var(--lr-color-surface)`), `--lr-kanban-card-hover-bg` (`var(--lr-color-surface-raised)`),
+`--lr-kanban-card-border-color` (`var(--lr-color-border)`), `--lr-kanban-card-radius`
+(`var(--lr-radius)`), `--lr-kanban-card-padding` (`var(--lr-space-s)`),
+`--lr-kanban-card-grabbed-bg` (`var(--lr-color-brand-fill-quiet)`),
+`--lr-kanban-card-grabbed-border-color` (`var(--lr-color-brand)`), `--lr-kanban-over-limit-color`
+(`var(--lr-color-danger-on-quiet)`), `--lr-kanban-over-limit-bg`
+(`var(--lr-color-danger-fill-quiet)`), `--lr-kanban-over-limit-border-color`
+(`var(--lr-color-danger)`) and `--lr-kanban-cell-max-block-size` (`var(--lr-size-32rem)`).
+
+A card sits in the cell named by its `column` and, while `lanes` is non-empty, its `lane`. The
+first column, lane and card per id wins; a record without a nonblank string id is skipped, a card
+naming an unknown column (or, with lanes, an unknown lane) is not shown, and a blank label falls
+back to the id. The card's `label` names it in every announcement, including with `renderCard`.
+When `cards` exceeds the 10,000-entry collection limit, the first 10,000 render with a localized
+`limit` note, and no card can be moved: a commit would drop the entries past the limit.
+
+Every move is proposed first. Unless an `lr-card-move-request` listener calls `preventDefault()`,
+the board assigns a new `cards` array — the moved card becomes a shallow copy with its new
+`column` (and `lane`), every other entry keeps its identity, and your array is never mutated — and
+then fires `lr-card-move`. A host that prevents the request can apply the move itself, at once or
+after saving, by assigning `cards`; a prevented move the host did not apply is announced as not
+applied. A drop on the starting position fires nothing. A listener that disconnects or disables the
+board, or replaces its `cards`, `columns` or `lanes`, cancels the move; `lr-card-move` then does
+not fire. If the host changes `cards` while a card is held, the move starts from the card's new
+place, and a focused card the host moves keeps focus.
+
+Keyboard: the board is one tab stop. Arrow keys move between cards (up and down through a column
+and its lanes, left and right across columns, swapped under right-to-left layout), and Home and
+End reach the ends of a cell. Space or Enter picks the focused card up; arrow keys then move it,
+Space or Enter drops it, and Escape (on any card), focusing another card or leaving the board
+returns it. Trying to pick up a disabled card, or any card of a disabled board, announces that it
+cannot be moved; disabling the board while a card is held returns it. Each step is announced
+through the shared polite live region, and every card is described by localized keyboard help.
+Keys and presses on controls inside a card belong to those controls. Pointer: drag a card with
+the primary mouse or pen button; releasing drops it, and a cancelled gesture, a lost pointer
+capture or Escape returns it, swallowing the click the release would otherwise produce. The board
+does not auto-scroll while dragging: drop within the visible area, or use the keyboard.
+Touch input scrolls the board; set `touch-action: none` on `::part(card)` to drag by touch.
+
+A column `limit` must be a whole number at or above zero. Its header then shows the card count
+against the limit, counted across every lane. Once the count exceeds the limit, the column shows
+a localized over-limit status. A move within a card's own column never changes the count, so it
+is never over the limit, even in a column that already is. With `enforce-limits`, a keyboard user
+keeps holding a refused card to choose another place, and a pointer drop returns it.
+
+A cell holding more than `virtualize-threshold` cards scrolls on its own, capped by
+`--lr-kanban-cell-max-block-size`, and renders only the cards near its viewport. Every card carries
+`aria-setsize` and `aria-posinset`. The moving card (or else the board's tab stop) is also
+rendered at its own offset when it lies outside the scrolled-to cards, so the board always keeps
+one tab stop.
+
+`renderCard` output renders in the card's `content` part inside the board's shadow root, so page
+styles do not reach it: style it through `::part(content)`, inherited properties, or elements that
+carry their own styles. Columns stack below a 30rem allocation.
+
+```html
+<lr-kanban id="board" label="Release board"></lr-kanban>
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-kanban.js';
+  const board = document.querySelector('#board');
+  board.columns = [
+    { id: 'todo', label: 'To do', limit: 4 },
+    { id: 'doing', label: 'In progress', limit: 2 },
+    { id: 'done', label: 'Done' },
+  ];
+  board.cards = [
+    { id: 'a', column: 'todo', label: 'Draft release notes' },
+    { id: 'b', column: 'doing', label: 'Pointer drag' },
+  ];
+  board.addEventListener('lr-card-move', () => localStorage.setItem('board', JSON.stringify(board.cards)));
+</script>
+```
+
+## `lr-scheduler`
+
+Day, week and work-week time-grid views of the same events `lr-calendar` shows by month. The
+component never changes `events`: create, move and resize gestures end in cancelable request
+events the host applies by assigning a new array.
+
+`SchedulerView` accepts `'day' | 'week' | 'work-week'`.
+
+**Events data.** `events: SchedulerEvent[] = []` (attribute: false). A `SchedulerEvent` is an
+`lr-calendar` `CalendarEvent` (`id?`, `date`, `title`, `color?`, `textColor?`, `data?`) plus
+`end?` and `allDay?`, which `lr-calendar` ignores, so one array feeds both components without
+conversion. `date` and `end` accept a `Date`, epoch milliseconds, an ISO day (`YYYY-MM-DD`, an
+all-day event) or an ISO date-time; a zone-less date-time is a wall time in `timeZone`, `Z` or a
+numeric offset makes it an instant. `end` is exclusive (an all-day event ending `2026-03-13` covers
+the days before it); without an end, or with one not after the start, an all-day event lasts one
+day and a timed event one slot. Rows without a usable `date` or a non-blank `title` are omitted.
+Input keeps the first 10,000 records by identity; at most 500 events mount per view, and a
+localized `limit` notice reports omitted input either way. Assign a new array to update. Parts of
+an event outside the visible hours are not drawn; timed events lasting several days draw one
+segment per day.
+
+**Types** (import from `@aceshooting/lyra-ui/components/lr-scheduler.js`):
+
+`SchedulerEvent extends CalendarEvent { readonly id?: string; readonly date: string | number | Date; readonly title: string; readonly color?: string; readonly textColor?: string; readonly data?: unknown; readonly end?: string | number | Date; readonly allDay?: boolean }`
+
+`SchedulerCreateDetail { readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly startDay?: string; readonly endDay?: string }`
+
+`SchedulerChangeDetail { readonly event: SchedulerEvent; readonly start: Date; readonly end: Date; readonly allDay: boolean; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+
+**Properties:**
+
+- `view: 'day' | 'week' | 'work-week' = 'week'` (reflected) — `work-week` drops the locale's
+  weekend days (from `Intl.Locale` week data; Saturday and Sunday when unavailable).
+- `viewDate: string = ''` (attribute `view-date`) — ISO day the view shows or contains; empty or
+  invalid means today in `timeZone`. Navigation writes it.
+- `firstDayOfWeek: 'auto' | 'sun' … 'sat' = 'auto'` (attribute `first-day-of-week`) — as in
+  `lr-calendar`.
+- `timeZone: string = ''` (attribute `time-zone`) — IANA zone for positions, labels, today and the
+  current-time line; empty or unknown uses the runtime's zone. Day columns are civil days, so
+  daylight-saving days keep one column. A wall time skipped by a forward change resolves to the
+  change itself and a repeated one to its earlier instant, so later wall times never map to earlier
+  instants; skipped slots are `aria-disabled` and the keyboard steps over them, and every request
+  ends at least one slot after it starts.
+- `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
+  nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
+  rows are never shorter than 15 minutes (96 rows a day).
+- `dayStartHour: number = 0`, `dayEndHour: number = 24` (attributes `day-start-hour`,
+  `day-end-hour`) — visible hours; an inverted pair shows the whole day.
+- `businessHoursStart: number = 9`, `businessHoursEnd: number = 17` (attributes
+  `business-hours-start`, `business-hours-end`) — time outside is shaded (`off-hours`); the grid
+  first scrolls to the start.
+- `editable: boolean = false` (reflected) — enables the create, move and resize requests.
+- `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
+  `without-header`, `without-navigation`, `without-now-indicator`).
+- `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
+  localized "Scheduler".
+
+**Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
+token change (theme attribute and colour-scheme changes are picked up automatically).
+
+**Events:**
+
+- `lr-event-select` — `{ event }`, the caller's record (same name and detail as `lr-calendar`).
+- `lr-date-select` — `{ date }`: a day header was activated.
+- `lr-range-change` — `{ viewDate, start, end }` (ISO days, `end` inclusive): navigation changed
+  the visible days; fetch that range here.
+- `lr-event-create` — cancelable, `{ start: Date, end: Date, allDay, startDay?, endDay? }`.
+- `lr-event-move` — cancelable, `{ event, start, end, allDay, previousStart, previousEnd, startDay?, endDay? }`.
+- `lr-event-resize` — cancelable, same detail; only a timed event's end changes.
+
+All-day proposals also carry ISO `startDay` and exclusive `endDay`; store those (not `start`, which
+is midnight in `timeZone`) so the record stays all-day on the same days. Unless a listener calls
+`preventDefault()`, the proposal stays drawn as pending (`event-pending` part, `data-pending="true"`)
+and is announced as requested until `events`, `view`, `viewDate` or `timeZone` next changes or the
+element leaves the document; a prevented request restores the original placement and announces the
+cancellation. New `events` during a drag or keyboard pick-up keep following the same event (by
+identity, then `id`) or abandon the gesture when it is gone.
+
+```js
+scheduler.addEventListener('lr-event-move', (event) => {
+  const { event: record, start, end, allDay, startDay, endDay } = event.detail;
+  const placement = allDay ? { date: startDay, end: endDay, allDay: true } : { date: start, end, allDay: false };
+  scheduler.events = scheduler.events.map((item) => item === record ? { ...item, ...placement } : item);
+});
+```
+
+**Pointer** (`editable`): drag over empty time to select a range; drag an event to move it across
+times and days (all-day bars move across days); drag its bottom `event-resize-handle` to change its
+end. A press without movement selects the event. `pointercancel`, lost pointer capture and Escape
+abandon the gesture. On touch, a press on an event pans the grid (tap still selects) and a tap on
+empty time requests a one-slot event; move and resize on touch through the keyboard model or your
+own controls.
+
+**Keyboard:** events are one tab stop — ArrowUp/ArrowDown previous/next event in time,
+ArrowLeft/ArrowRight nearest event on an earlier/later day (mirrored under RTL), Home/End first/last,
+Enter or Space selects. With `editable`, Space picks the focused event up: arrows move it by a slot
+or a day, Shift+ArrowUp/ArrowDown change a timed event's end, Space or Enter drop it, Escape
+cancels. The slot grid (`slots`, `role="grid"`, `editable` only) is a second tab stop: arrows move,
+Shift+ArrowUp/ArrowDown extend the selection, Enter or Space request it, Escape collapses it (an
+Escape with nothing to collapse is left to the page).
+PageUp/PageDown show the previous/next period.
+
+**Overlap layout:** overlapping timed events share their cluster's width in columns, and an event
+widens into following columns no overlapping event uses. All-day events pack into at most three
+lanes; a day's remaining all-day events collapse behind a localized "+N more" disclosure button
+(`all-day-limit`, `aria-expanded`) that shows every lane, then reads "Show less". Collapsed bars
+are left out of the keyboard order.
+
+**Responsive:** below a 30rem allocation, week views show one day column; the day headers stay as
+a compact strip of `aria-pressed` toggles (the attribute is present only while collapsed) that
+choose the shown day, and keyboard movement to another day shows that day. The events and slot-grid
+tab stops stay on the shown day.
+
+**Forced colors:** events keep an outline, the selected slot range and the current-time line use
+`Highlight`, and off-hours keep a dashed edge.
+
+**CSS parts:** `base`, `limit`, `header`, `navigation`, `nav`, `previous-button`, `next-button`,
+`today-button`, `nav-glyph`, `title`, `day-headers`, `corner`, `day-header` (with
+`day-header-today`, `day-header-active`), `day-header-weekday`, `day-header-date`, `all-day-row`,
+`all-day-label`, `all-day`, `all-day-event`, `all-day-limit`, `body`, `time-gutter`, `time-label`,
+`slots`, `slot` (with `slot-selected`), `columns`, `day-column`, `off-hours`, `event` (with
+`event-preview`, `event-pending`), `event-title`, `event-time`, `event-resize-handle`,
+`now-indicator`.
+
+**CSS custom properties:** `--lr-scheduler-slot-block-size` (`var(--lr-size-1-5rem)`),
+`--lr-scheduler-time-gutter-inline-size` (`var(--lr-size-4rem)`),
+`--lr-scheduler-body-max-block-size` (`var(--lr-size-36rem)`), `--lr-scheduler-gridline-color`,
+`--lr-scheduler-hour-line-color`, `--lr-scheduler-off-hours-bg` (`var(--lr-color-surface-container-low)`), `--lr-scheduler-slot-hover-bg`,
+`--lr-scheduler-selection-bg`, `--lr-scheduler-event-bg`, `--lr-scheduler-event-color`,
+`--lr-scheduler-event-hover-tint`, `--lr-scheduler-event-radius`, `--lr-scheduler-now-color`,
+`--lr-scheduler-today-color`, `--lr-scheduler-day-header-hover-bg`,
+`--lr-scheduler-day-header-active-bg`, `--lr-scheduler-nav-hover-bg`.
+
+Event text: `textColor` wins; otherwise an event with a `color` gets a readable foreground derived
+from its fill, as in `lr-calendar`.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-scheduler.js';
+</script>
+
+<lr-scheduler view="week" time-zone="Europe/Paris" editable></lr-scheduler>
+<script type="module">
+  const scheduler = document.querySelector('lr-scheduler');
+  scheduler.events = [
+    { id: 'standup', date: '2026-03-10T09:00', end: '2026-03-10T09:30', title: 'Standup' },
+    { id: 'offsite', date: '2026-03-11', end: '2026-03-13', title: 'Offsite' },
+  ];
+  scheduler.addEventListener('lr-event-create', (event) => {
+    const { start, end } = event.detail;
+    scheduler.events = [...scheduler.events, { date: start, end, title: 'New meeting' }];
+  });
+</script>
+```

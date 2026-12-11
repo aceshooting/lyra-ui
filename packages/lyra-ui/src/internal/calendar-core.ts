@@ -146,8 +146,8 @@ const FDOW: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, f
  * avoids overriding any base member.
  */
 type LocaleWithWeekInfo = Intl.Locale & {
-  weekInfo?: { firstDay: number };
-  getWeekInfo?: () => { firstDay: number };
+  weekInfo?: { firstDay: number; weekend?: readonly number[] };
+  getWeekInfo?: () => { firstDay: number; weekend?: readonly number[] };
 };
 
 /** Locale-derived first day of week (0=Sunday … 6=Saturday), or null if unsupported. */
@@ -160,6 +160,34 @@ function localeFirstDayOfWeek(locale: string): number | null {
   } catch {
     return null;
   }
+}
+
+const weekendMemo = new Map<string, readonly number[]>();
+
+/**
+ * Weekend days (0=Sunday … 6=Saturday) of `locale` from `Intl.Locale`'s week info, or Saturday
+ * and Sunday when the runtime has no week info for it.
+ */
+export function localeWeekend(locale?: string): readonly number[] {
+  const key = locale || 'en';
+  const cached = weekendMemo.get(key);
+  if (cached) return cached;
+  const days = readLocaleWeekend(key);
+  if (weekendMemo.size > 64) weekendMemo.clear();
+  weekendMemo.set(key, days);
+  return days;
+}
+
+function readLocaleWeekend(locale: string): readonly number[] {
+  try {
+    const l = new Intl.Locale(locale) as LocaleWithWeekInfo;
+    const weekend = (l.weekInfo ?? l.getWeekInfo?.())?.weekend;
+    if (Array.isArray(weekend)) {
+      const days = weekend.filter((day): day is number => Number.isInteger(day) && day >= 1 && day <= 7).map(day => day % 7);
+      if (days.length && days.length < 7) return Object.freeze(days);
+    }
+  } catch { /* fall through to the common default */ }
+  return Object.freeze([6, 0]);
 }
 
 /**

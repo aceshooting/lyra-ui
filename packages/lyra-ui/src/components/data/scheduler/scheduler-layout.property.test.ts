@@ -1,0 +1,123 @@
+import { expect } from '@open-wc/testing';
+import fc from 'fast-check';
+import { propertyRuns } from '../../../../test/property-options.js';
+import { layoutOverlaps, packLanes, type SchedulerInterval } from './scheduler-layout.js';
+
+const interval = fc.tuple(fc.integer({ min: 0, max: 1440 }), fc.integer({ min: 1, max: 600 }))
+  .map(([start, length]): SchedulerInterval => ({ start, end: start + length }));
+const intervals = fc.array(interval, { maxLength: 40 });
+const overlaps = (a: SchedulerInterval, b: SchedulerInterval) => a.start < b.end && b.start < a.end;
+
+/** Naive oracle: the largest number of intervals covering one point. */
+function maxConcurrency(items: readonly SchedulerInterval[]): number {
+  let best = 0;
+  for (const point of items.map(item => item.start)) {
+    best = Math.max(best, items.filter(item => item.start <= point && point < item.end).length);
+  }
+  return best;
+}
+
+describe('scheduler overlap layout properties', () => {
+  it('keeps every placement inside its cluster and overlapping intervals apart', () => {
+    fc.assert(fc.property(intervals, (items) => {
+      const placed = layoutOverlaps(items);
+      expect(placed).to.have.length(items.length);
+      placed.forEach((placement, index) => {
+        expect(placement.span >= 1).to.equal(true);
+        expect(placement.column + placement.span <= placement.columns).to.equal(true);
+        placed.forEach((other, otherIndex) => {
+          if (otherIndex === index || !overlaps(items[index]!, items[otherIndex]!)) return;
+          const disjoint = placement.column + placement.span <= other.column || other.column + other.span <= placement.column;
+          expect(disjoint, `${index} and ${otherIndex}`).to.equal(true);
+          // Overlapping intervals share one cluster, so they share its width denominator.
+          expect(placement.columns).to.equal(other.columns);
+        });
+      });
+    }), propertyRuns());
+  });
+
+  it('widens every interval as far as no overlapping interval blocks it', () => {
+    fc.assert(fc.property(intervals, (items) => {
+      const placed = layoutOverlaps(items);
+      placed.forEach((placement, index) => {
+        const next = placement.column + placement.span;
+        if (next >= placement.columns) return;
+        const blocked = placed.some((other, otherIndex) => otherIndex !== index && other.column === next &&
+          other.columns === placement.columns && overlaps(items[index]!, items[otherIndex]!));
+        expect(blocked, `interval ${index} could widen into column ${next}`).to.equal(true);
+      });
+    }), propertyRuns());
+  });
+
+  it('uses exactly as many columns as the cluster’s peak concurrency', () => {
+    fc.assert(fc.property(intervals, (items) => {
+      const placed = layoutOverlaps(items);
+      placed.forEach((placement, index) => {
+        const cluster = items.filter((_, other) => placed[other]!.columns === placement.columns &&
+          connected(items, index, other));
+        expect(placement.columns).to.equal(maxConcurrency(cluster));
+      });
+    }), propertyRuns());
+  });
+
+  it('lays out a lone interval full width regardless of the others far away', () => {
+    fc.assert(fc.property(intervals, interval, (items, lone) => {
+      const shifted = { start: lone.start + 10_000, end: lone.end + 10_000 };
+      const placed = layoutOverlaps([...items, shifted]);
+      expect(placed[placed.length - 1]).to.deep.equal({ column: 0, span: 1, columns: 1 });
+    }), propertyRuns());
+  });
+
+  it('packs lanes so that overlapping intervals never share one and the lane count is minimal', () => {
+    fc.assert(fc.property(intervals, (items) => {
+      const lanes = packLanes(items);
+      items.forEach((item, index) => items.forEach((other, otherIndex) => {
+        if (index !== otherIndex && overlaps(item, other)) expect(lanes[index]).not.to.equal(lanes[otherIndex]);
+      }));
+      const count = lanes.length ? Math.max(...lanes) + 1 : 0;
+      expect(count).to.equal(maxConcurrency(items));
+    }), propertyRuns());
+  });
+});
+
+/** Whether two intervals belong to one transitively overlapping cluster. */
+function connected(items: readonly SchedulerInterval[], a: number, b: number): boolean {
+  const seen = new Set([a]);
+  const queue = [a];
+  while (queue.length) {
+    const current = queue.shift()!;
+    if (current === b) return true;
+    items.forEach((item, index) => {
+      if (!seen.has(index) && overlaps(item, items[current]!)) { seen.add(index); queue.push(index); }
+    });
+  }
+  return false;
+}
+
+describe('scheduler overlap layout examples', () => {
+  it('places three mutually overlapping intervals in three columns and reuses a freed column', () => {
+    const placed = layoutOverlaps([
+      { start: 540, end: 600 },
+      { start: 540, end: 660 },
+      { start: 570, end: 630 },
+      { start: 615, end: 645 },
+    ]);
+    expect(placed).to.deep.equal([
+      { column: 1, span: 1, columns: 3 },
+      { column: 0, span: 1, columns: 3 },
+      { column: 2, span: 1, columns: 3 },
+      { column: 1, span: 1, columns: 3 },
+    ]);
+  });
+
+  it('reuses a freed column and widens into a following column nobody overlapping uses', () => {
+    const placed = layoutOverlaps([
+      { start: 0, end: 120 },
+      { start: 0, end: 30 },
+      { start: 60, end: 90 },
+    ]);
+    expect(placed[2]).to.deep.equal({ column: 1, span: 1, columns: 2 });
+    const wide = layoutOverlaps([{ start: 0, end: 30 }, { start: 0, end: 60 }, { start: 10, end: 20 }, { start: 40, end: 50 }]);
+    expect(wide[3]).to.deep.equal({ column: 1, span: 2, columns: 3 });
+  });
+});

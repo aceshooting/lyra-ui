@@ -1,4 +1,4 @@
-import { OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
+import { TextareaWidthObserver, clearTextareaFit, fitTextareaToContent } from '../../../internal/textarea-auto-size.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { AutocorrectState, installNativeSelectionAccessors, installNativeInputModeAliases, setNativeRangeText, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
@@ -13,7 +13,7 @@ import {
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { isAccessibilityVisible } from '../../../internal/accessibility-visibility.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { OwnedFrame, OwnedTimeout } from '../../../internal/owned-timer.js';
+import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import {
   FormAssociated,
   isBarredFromValidation,
@@ -425,9 +425,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
   }, () => this.ownerDocument.defaultView);
 
   @query('textarea') private textareaEl?: HTMLTextAreaElement;
-  private resizeObserver?: OwnedResizeObserver;
-  private lastObservedWidth?: number;
-  private readonly resizeRaf = new OwnedFrame(this);
+  private readonly widthObserver = new TextareaWidthObserver(this, () => this.fitToContent());
   private readonly countAnnounceTimer = new OwnedTimeout(this);
   private readonly countAnnouncementSink = new AnnouncementSinkController(this, { eager: ['polite'] });
   private readonly hostDescription = new HostDescriptionController(this, () => this.textareaEl ?? null);
@@ -521,7 +519,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // The debounce ensures text arrives later, but the live region itself still has to be mounted
     // before that first message and in the textarea's current owner document.
     if (this.resize === 'auto' && this.hasUpdated) {
-      this.armResizeObserver();
+      this.widthObserver.observe(this.textareaEl);
       this.fitToContent();
     }
   }
@@ -532,9 +530,7 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     // without this, but a re-parent (which also runs this) must leave the control able to debounce
     // a later edit -- the same reconnect contract `<lr-filter-bar>`'s own `cancelDebounce()` keeps.
     this.settledDebounce.cancel();
-    this.resizeObserver?.disconnect();
-    this.resizeObserver = undefined;
-    this.resizeRaf.cancel();
+    this.widthObserver.disconnect();
     this.countAnnounceTimer.cancel();
     super.disconnectedCallback();
   }
@@ -651,19 +647,14 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     }
     if (changed.has('resize')) {
       if (this.resize === 'auto') {
-        this.armResizeObserver();
+        this.widthObserver.observe(this.textareaEl);
       } else if (changed.get('resize') === 'auto') {
-        this.resizeObserver?.disconnect();
-        this.resizeObserver = undefined;
-        this.resizeRaf.cancel();
-        if (this.textareaEl) {
-          this.textareaEl.style.blockSize = '';
-          this.textareaEl.style.overflowY = '';
-        }
+        this.widthObserver.disconnect();
+        clearTextareaFit(this.textareaEl);
       }
     }
     if (this.resize === 'auto') {
-      this.armResizeObserver();
+      this.widthObserver.observe(this.textareaEl);
       // `size` and `wrap` change the content height without changing the observed width.
       if (['value', 'rows', 'resize', 'size', 'wrap'].some((key) => changed.has(key)))
         this.fitToContent();
@@ -675,48 +666,10 @@ export class LyraTextarea extends FormAssociated(LyraTextareaBase) {
     this.touched = false;
   }
 
-  private armResizeObserver(): void {
-    if (!this.isConnected) return;
-    const textarea = this.textareaEl;
-    if (this.resizeObserver || !textarea) return;
-    this.lastObservedWidth = textarea.getBoundingClientRect().width;
-    const observer = new OwnedResizeObserver(this, entries => {
-      const width = readInlineSize(entries[0]);
-      if (
-        width === undefined ||
-        (this.lastObservedWidth !== undefined &&
-          Math.abs(width - this.lastObservedWidth) < 0.5)
-      ) {
-        return;
-      }
-      this.lastObservedWidth = width;
-      this.resizeRaf.schedule(() => {
-        this.fitToContent();
-      });
-    });
-    this.resizeObserver = observer;
-    observer.observe(textarea);
-  }
-
   private fitToContent(): void {
     const ta = this.textareaEl;
     if (!this.isConnected || !ta || this.resize !== 'auto') return;
-    // Collapse first so a shrinking edit (e.g. deleting a wrapped line) can shrink the box back
-    // down too, not just grow it -- scrollHeight never reports smaller than the box's current
-    // height otherwise.
-    ta.style.blockSize = 'auto';
-    // Keep content scrollable when the cap or a flex parent constrains the rendered height.
-    ta.style.overflowY = 'auto';
-    // Native auto sizing honors rows. An empty textarea's scrollHeight can include its wrapped
-    // placeholder, so only measure scrollHeight when there is a value to fit.
-    if (ta.value === '') return;
-    const computed = ta.ownerDocument.defaultView?.getComputedStyle(ta);
-    if (!computed) return;
-    const borderBlock =
-      finiteNumber(parseFloat(computed.borderBlockStartWidth), 0) +
-      finiteNumber(parseFloat(computed.borderBlockEndWidth), 0);
-    // CSS resolves max-block-size against the current allocation, including percentage caps.
-    ta.style.blockSize = `${ta.scrollHeight + borderBlock}px`;
+    fitTextareaToContent(ta);
   }
 
   /** Whether `debounce` is a real, positive delay -- mirrors `<lr-filter-bar>`'s own predicate for

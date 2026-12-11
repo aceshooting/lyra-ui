@@ -45334,7 +45334,7 @@
     "current": {
       "version": "36.1.0",
       "sourceCommit": null,
-      "manifestSha256": "3a6a67c78bbf773ea77d5cf5a17f402b2ff03e9b8855eeac8718de1d5e47976b",
+      "manifestSha256": "307ceb03687133bbd83811a4b936250597ba42b6719cfc3c878a5ccc15793179",
       "tags": [
         "lr-accordion",
         "lr-accordion-item",
@@ -45497,6 +45497,7 @@
         "lr-intersection-observer",
         "lr-json-schema-viewer",
         "lr-json-viewer",
+        "lr-kanban",
         "lr-kbd",
         "lr-knowledge-base",
         "lr-knowledge-base-admin",
@@ -45512,6 +45513,7 @@
         "lr-map-anchor",
         "lr-markdown",
         "lr-markdown-core",
+        "lr-markdown-editor",
         "lr-mcp-app",
         "lr-media-card",
         "lr-memory-panel",
@@ -45594,6 +45596,7 @@
         "lr-rubric-form",
         "lr-sankey",
         "lr-scatter-chart",
+        "lr-scheduler",
         "lr-scroller",
         "lr-section-nav",
         "lr-segmented",

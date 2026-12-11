@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'ಪ್ಲಸ್ ಕೀ',
   kbdMinusWord: 'ಮೈನಸ್ ಕೀ',
   kbdCommandWord: 'Command ಕೀ',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Control ಕೀ',
   kbdOptionWord: 'Option ಕೀ',
   kbdAltWord: 'Alt ಕೀ',
-  kbdShiftWord: 'Shift ಕೀ',
   kbdShortcutSeparator: '+',
 };
 

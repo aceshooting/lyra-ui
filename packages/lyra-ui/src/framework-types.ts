@@ -115,10 +115,12 @@ import type { LyraFunnel } from './components/data/funnel/funnel.class.js';
 import type { LyraGauge } from './components/data/gauge/gauge.class.js';
 import type { LyraGraphQueryBuilder, LyraGraphQueryBuilderEventMap } from './components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmap, LyraHeatmapEventMap } from './components/data/heatmap/heatmap.class.js';
+import type { LyraKanban, LyraKanbanEventMap } from './components/data/kanban/kanban.class.js';
 import type { LyraPagination, LyraPaginationEventMap } from './components/data/pagination/pagination.class.js';
 import type { LyraPivotTable, LyraPivotTableEventMap } from './components/data/pivot-table/pivot-table.class.js';
 import type { LyraRadialBar } from './components/data/radial-bar/radial-bar.class.js';
 import type { LyraSankey, LyraSankeyEventMap } from './components/data/sankey/sankey.class.js';
+import type { LyraScheduler, LyraSchedulerEventMap } from './components/data/scheduler/scheduler.class.js';
 import type { LyraSequenceStrip, LyraSequenceStripEventMap } from './components/data/sequence-strip/sequence-strip.class.js';
 import type { LyraSparkline } from './components/data/sparkline/sparkline.class.js';
 import type { LyraStat } from './components/data/stat/stat.class.js';
@@ -153,6 +155,7 @@ import type { LyraNumberInput, LyraNumberInputEventMap } from './components/form
 import type { LyraRecurrenceInput } from './components/forms/input/recurrence-input.class.js';
 import type { LyraTimeInput, LyraTimeInputEventMap } from './components/forms/input/time-input.class.js';
 import type { LyraLocalePicker, LyraLocalePickerEventMap } from './components/forms/locale-picker/locale-picker.class.js';
+import type { LyraMarkdownEditor, LyraMarkdownEditorEventMap } from './components/forms/markdown-editor/markdown-editor.class.js';
 import type { LyraOtpInput, LyraOtpInputEventMap } from './components/forms/otp-input/otp-input.class.js';
 import type { LyraPeriodPicker, LyraPeriodPickerEventMap } from './components/forms/period-picker/period-picker.class.js';
 import type { LyraPhoneInput, LyraPhoneInputEventMap } from './components/forms/phone-input/phone-input.class.js';
@@ -8686,6 +8689,46 @@ export interface LyraComponentTypeMap {
       'max-nodes'?: LyraJsonViewer['maxNodes'];
     };
   };
+  'lr-kanban': {
+    element: LyraKanban;
+    properties: LyraElementProperties<
+      LyraKanban,
+      | 'cards'
+      | 'columns'
+      | 'disabled'
+      | 'enforceLimits'
+      | 'label'
+      | 'lanes'
+      | 'locale'
+      | 'renderCard'
+      | 'strings'
+      | 'virtualizeThreshold',
+      {}
+    >;
+    events: LyraKanbanEventMap;
+    eventNames:       | 'lr-card-move'
+      | 'lr-card-move-request';
+    cssNames:       | '--lr-kanban-card-bg'
+      | '--lr-kanban-card-border-color'
+      | '--lr-kanban-card-grabbed-bg'
+      | '--lr-kanban-card-grabbed-border-color'
+      | '--lr-kanban-card-hover-bg'
+      | '--lr-kanban-card-padding'
+      | '--lr-kanban-card-radius'
+      | '--lr-kanban-cell-max-block-size'
+      | '--lr-kanban-column-bg'
+      | '--lr-kanban-column-min-inline-size'
+      | '--lr-kanban-column-padding'
+      | '--lr-kanban-column-radius'
+      | '--lr-kanban-gap'
+      | '--lr-kanban-over-limit-bg'
+      | '--lr-kanban-over-limit-border-color'
+      | '--lr-kanban-over-limit-color';
+    attributeAliases: {
+      'enforce-limits'?: LyraKanban['enforceLimits'];
+      'virtualize-threshold'?: LyraKanban['virtualizeThreshold'];
+    };
+  };
   'lr-kbd': {
     element: LyraKbd;
     properties: LyraElementProperties<
@@ -10008,6 +10051,108 @@ export interface LyraComponentTypeMap {
       'without-gfm'?: LyraMarkdownCore['withoutGfm'];
       'without-images'?: LyraMarkdownCore['withoutImages'];
       'without-syntax-highlighting'?: LyraMarkdownCore['withoutSyntaxHighlighting'];
+    };
+  };
+  'lr-markdown-editor': {
+    element: LyraMarkdownEditor;
+    properties: LyraElementProperties<
+      LyraMarkdownEditor,
+      | 'accessibleLabel'
+      | 'actions'
+      | 'autocapitalize'
+      | 'autocorrect'
+      | 'autofocus'
+      | 'customError'
+      | 'defaultValue'
+      | 'disabled'
+      | 'errorText'
+      | 'form'
+      | 'hint'
+      | 'label'
+      | 'labelDisplay'
+      | 'locale'
+      | 'maxlength'
+      | 'minlength'
+      | 'mode'
+      | 'modes'
+      | 'name'
+      | 'placeholder'
+      | 'readonly'
+      | 'required'
+      | 'resize'
+      | 'rows'
+      | 'selectionDirection'
+      | 'selectionEnd'
+      | 'selectionStart'
+      | 'spellcheck'
+      | 'strings'
+      | 'value'
+      | 'withHint'
+      | 'withLabel'
+      | 'wrap',
+      {
+        form: HTMLFormElement | string | null;
+      }
+    >;
+    events: LyraMarkdownEditorEventMap;
+    eventNames:       | 'blur'
+      | 'change'
+      | 'focus'
+      | 'input'
+      | 'lr-change'
+      | 'lr-input'
+      | 'lr-invalid'
+      | 'lr-mode-change'
+      | 'lr-preview-error'
+      | 'lr-selection-change';
+    cssNames:       | '--lr-form-control-invalid-border-color'
+      | '--lr-form-control-label-color'
+      | '--lr-form-control-label-font-size'
+      | '--lr-form-control-label-font-weight'
+      | '--lr-form-control-label-gap'
+      | '--lr-form-control-label-line-height'
+      | '--lr-form-control-label-text-align'
+      | '--lr-form-control-label-text-transform'
+      | '--lr-form-control-required-color'
+      | '--lr-form-control-required-content'
+      | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
+      | '--lr-icon-button-active-bg'
+      | '--lr-icon-button-active-border'
+      | '--lr-icon-button-active-color'
+      | '--lr-icon-button-bg'
+      | '--lr-icon-button-border'
+      | '--lr-icon-button-color'
+      | '--lr-icon-button-hover-bg'
+      | '--lr-icon-button-hover-border'
+      | '--lr-icon-button-hover-color'
+      | '--lr-icon-button-radius'
+      | '--lr-markdown-editor-border-color'
+      | '--lr-markdown-editor-fill'
+      | '--lr-markdown-editor-focus-border-color'
+      | '--lr-markdown-editor-font-family'
+      | '--lr-markdown-editor-font-size'
+      | '--lr-markdown-editor-hover-border-color'
+      | '--lr-markdown-editor-max-block-size'
+      | '--lr-markdown-editor-mode-current-bg'
+      | '--lr-markdown-editor-mode-current-color'
+      | '--lr-markdown-editor-mode-fill'
+      | '--lr-markdown-editor-padding'
+      | '--lr-markdown-editor-placeholder-color'
+      | '--lr-markdown-editor-preview-hover-bg'
+      | '--lr-markdown-editor-preview-padding'
+      | '--lr-markdown-editor-radius'
+      | '--lr-markdown-editor-split-gap'
+      | '--lr-markdown-editor-toolbar-fill'
+      | '--lr-markdown-editor-toolbar-gap';
+    attributeAliases: {
+      'aria-label'?: LyraMarkdownEditor['accessibleLabel'];
+      'custom-error'?: LyraMarkdownEditor['customError'];
+      'error-text'?: LyraMarkdownEditor['errorText'];
+      'label-display'?: LyraMarkdownEditor['labelDisplay'];
+      'value'?: LyraMarkdownEditor['defaultValue'];
+      'with-hint'?: LyraMarkdownEditor['withHint'];
+      'with-label'?: LyraMarkdownEditor['withLabel'];
     };
   };
   'lr-mcp-app': {
@@ -14080,6 +14225,68 @@ export interface LyraComponentTypeMap {
       'y-label'?: LyraScatterChart['yLabel'];
       'y2-label'?: LyraScatterChart['y2Label'];
       'zoom-axis'?: LyraScatterChart['zoomAxis'];
+    };
+  };
+  'lr-scheduler': {
+    element: LyraScheduler;
+    properties: LyraElementProperties<
+      LyraScheduler,
+      | 'accessibleLabel'
+      | 'businessHoursEnd'
+      | 'businessHoursStart'
+      | 'dayEndHour'
+      | 'dayStartHour'
+      | 'editable'
+      | 'events'
+      | 'firstDayOfWeek'
+      | 'locale'
+      | 'slotDuration'
+      | 'strings'
+      | 'timeZone'
+      | 'view'
+      | 'viewDate'
+      | 'withoutHeader'
+      | 'withoutNavigation'
+      | 'withoutNowIndicator',
+      {}
+    >;
+    events: LyraSchedulerEventMap;
+    eventNames:       | 'lr-date-select'
+      | 'lr-event-create'
+      | 'lr-event-move'
+      | 'lr-event-resize'
+      | 'lr-event-select'
+      | 'lr-range-change';
+    cssNames:       | '--lr-scheduler-body-max-block-size'
+      | '--lr-scheduler-day-header-active-bg'
+      | '--lr-scheduler-day-header-hover-bg'
+      | '--lr-scheduler-event-bg'
+      | '--lr-scheduler-event-color'
+      | '--lr-scheduler-event-hover-tint'
+      | '--lr-scheduler-event-radius'
+      | '--lr-scheduler-gridline-color'
+      | '--lr-scheduler-hour-line-color'
+      | '--lr-scheduler-nav-hover-bg'
+      | '--lr-scheduler-now-color'
+      | '--lr-scheduler-off-hours-bg'
+      | '--lr-scheduler-selection-bg'
+      | '--lr-scheduler-slot-block-size'
+      | '--lr-scheduler-slot-hover-bg'
+      | '--lr-scheduler-time-gutter-inline-size'
+      | '--lr-scheduler-today-color';
+    attributeAliases: {
+      'aria-label'?: LyraScheduler['accessibleLabel'];
+      'business-hours-end'?: LyraScheduler['businessHoursEnd'];
+      'business-hours-start'?: LyraScheduler['businessHoursStart'];
+      'day-end-hour'?: LyraScheduler['dayEndHour'];
+      'day-start-hour'?: LyraScheduler['dayStartHour'];
+      'first-day-of-week'?: LyraScheduler['firstDayOfWeek'];
+      'slot-duration'?: LyraScheduler['slotDuration'];
+      'time-zone'?: LyraScheduler['timeZone'];
+      'view-date'?: LyraScheduler['viewDate'];
+      'without-header'?: LyraScheduler['withoutHeader'];
+      'without-navigation'?: LyraScheduler['withoutNavigation'];
+      'without-now-indicator'?: LyraScheduler['withoutNowIndicator'];
     };
   };
   'lr-scroller': {

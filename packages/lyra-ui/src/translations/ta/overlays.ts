@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'கூட்டல்',
   kbdMinusWord: 'கழித்தல்',
   kbdCommandWord: 'Command விசை',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Control விசை',
   kbdOptionWord: 'Option விசை',
   kbdAltWord: 'Alt விசை',
-  kbdShiftWord: 'Shift விசை',
   kbdShortcutSeparator: '+',
 };
 

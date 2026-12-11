@@ -139,6 +139,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: '選單',
   pause: '暫停',
   kbdBackspaceWord: '退格',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: '已跳轉到高亮段落。',
   anchorJumpedToPage: '已跳轉到第{page}頁。',

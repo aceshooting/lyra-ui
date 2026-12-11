@@ -360,6 +360,8 @@ export type LyraJsonSchemaViewerReactProps = LyraReactElementProps<'lr-json-sche
 
 export type LyraJsonViewerReactProps = LyraReactElementProps<'lr-json-viewer'>;
 
+export type LyraKanbanReactProps = LyraReactElementProps<'lr-kanban'>;
+
 export type LyraKbdReactProps = LyraReactElementProps<'lr-kbd'>;
 
 export type LyraKnowledgeBaseReactProps = LyraReactElementProps<'lr-knowledge-base'>;
@@ -389,6 +391,8 @@ export type LyraMapAnchorReactProps = LyraReactElementProps<'lr-map-anchor'>;
 export type LyraMarkdownReactProps = LyraReactElementProps<'lr-markdown'>;
 
 export type LyraMarkdownCoreReactProps = LyraReactElementProps<'lr-markdown-core'>;
+
+export type LyraMarkdownEditorReactProps = LyraReactElementProps<'lr-markdown-editor'>;
 
 export type LyraMcpAppReactProps = LyraReactElementProps<'lr-mcp-app'>;
 
@@ -553,6 +557,8 @@ export type LyraRubricFormReactProps = LyraReactElementProps<'lr-rubric-form'>;
 export type LyraSankeyReactProps = LyraReactElementProps<'lr-sankey'>;
 
 export type LyraScatterChartReactProps = LyraReactElementProps<'lr-scatter-chart'>;
+
+export type LyraSchedulerReactProps = LyraReactElementProps<'lr-scheduler'>;
 
 export type LyraScrollerReactProps = LyraReactElementProps<'lr-scroller'>;
 
@@ -884,6 +890,7 @@ export interface LyraReactIntrinsicElements {
   'lr-intersection-observer': LyraIntersectionObserverReactProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerReactProps;
   'lr-json-viewer': LyraJsonViewerReactProps;
+  'lr-kanban': LyraKanbanReactProps;
   'lr-kbd': LyraKbdReactProps;
   'lr-knowledge-base': LyraKnowledgeBaseReactProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminReactProps;
@@ -899,6 +906,7 @@ export interface LyraReactIntrinsicElements {
   'lr-map-anchor': LyraMapAnchorReactProps;
   'lr-markdown': LyraMarkdownReactProps;
   'lr-markdown-core': LyraMarkdownCoreReactProps;
+  'lr-markdown-editor': LyraMarkdownEditorReactProps;
   'lr-mcp-app': LyraMcpAppReactProps;
   'lr-media-card': LyraMediaCardReactProps;
   'lr-memory-panel': LyraMemoryPanelReactProps;
@@ -981,6 +989,7 @@ export interface LyraReactIntrinsicElements {
   'lr-rubric-form': LyraRubricFormReactProps;
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;
+  'lr-scheduler': LyraSchedulerReactProps;
   'lr-scroller': LyraScrollerReactProps;
   'lr-section-nav': LyraSectionNavReactProps;
   'lr-segmented': LyraSegmentedReactProps;

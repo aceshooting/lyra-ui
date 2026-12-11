@@ -169,6 +169,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'القائمة',
   pause: 'إيقاف مؤقت',
   kbdBackspaceWord: 'مسافة للخلف',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'تم الانتقال إلى المقطع المميّز.',
   anchorJumpedToPage: 'تم الانتقال إلى الصفحة {page}.',

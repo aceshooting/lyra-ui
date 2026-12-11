@@ -141,6 +141,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Ndepụta nhọrọ',
   pause: 'Kwụsịtụ',
   kbdBackspaceWord: 'Hichapụ azụ',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Mgbanwe',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Gagaraala na ebe e mere ka ọ pụta ìhè.',
   anchorJumpedToPage: 'Gagaraala na peeji {page}.',

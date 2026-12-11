@@ -32,7 +32,7 @@ version. Companions version independently: `lyra-map` 2.x, `lyra-3d` 2.x, `lyra-
 
 | Target | Kind | Open scope |
 |---|---|---|
-| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`/`lr-markdown-editor`, `lr-kanban`, `lr-scheduler`/`lr-gantt`, interactive `lr-pdf-viewer`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
+| **Following minors** | minor | High-demand new components (`lr-rich-text-editor`, `lr-gantt`, interactive `lr-pdf-viewer`); [test health](roadmap/test-health.md) coverage and suite speed; [generic network-monitoring showcase](roadmap/geospatial-scenes.md#p2); demand-gated look/locales. |
 | **Conditional major** | major | Conditional deprecation/removal of `lyra-ui`'s document viewers once `@aceshooting/lyra-docs` 1.0.0 qualifies viewer parity and its deprecation window has passed. |
 
 ### Open library work (prioritized)
@@ -50,14 +50,11 @@ Work below is sequenced for the 36.x minors.
    Lyra Lines ([generative-ui-evaluation.md](roadmap/generative-ui-evaluation.md)); graduate
    A2UI v1.0 once upstream stabilizes.
 3. **Planned new components and high-value extensions:**
-   - **`lr-rich-text-editor` / `lr-markdown-editor`:** lightweight, form-associated WYSIWYG /
-     Markdown editor bridging plain `lr-textarea` and `lr-docx-editor`, composable with
-     `lr-mention-popover`, `lr-selection-toolbar`, and `DOMPurify`.
-   - **`lr-kanban`:** accessible multi-column board with swimlanes, keyboard and pointer card
-     movement, WIP limits, and virtualization hooks (extending beyond single-column
-     `lr-reorder-list`).
-   - **`lr-scheduler` (week/day calendar views) and `lr-gantt` (resource timeline):** extending
-     beyond month/agenda-only `lr-calendar` and read-only `lr-time-strip`.
+   - **`lr-rich-text-editor`:** lightweight, form-associated WYSIWYG editor bridging
+     `lr-markdown-editor` and `lr-docx-editor`, composable with `lr-mention-popover`,
+     `lr-selection-toolbar`, and `DOMPurify`.
+   - **`lr-gantt` (resource timeline):** extending beyond the `lr-scheduler` day/week time grid
+     and read-only `lr-time-strip`.
    - **Interactive `lr-pdf-viewer` annotations and AcroForm/signature placement:** extending
      `lr-pdf-viewer` using existing `lr-image-editor` markup patterns and `lr-signature-pad`.
    - **Specialist follow-up (after the above):** `lr-audio-waveform` trimmer/player.

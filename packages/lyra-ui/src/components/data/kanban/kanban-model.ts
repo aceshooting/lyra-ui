@@ -1,0 +1,212 @@
+import { isRuntimeArray } from '../../../internal/object-guards.js';
+
+/** One board column. `limit` is its work-in-progress limit, counted across every lane. */
+export interface LyraKanbanColumn {
+  readonly id: string;
+  readonly label: string;
+  /** Work-in-progress limit. A negative, fractional or non-finite value means no limit. */
+  readonly limit?: number;
+}
+
+/** One swimlane: a horizontal band crossing every column. */
+export interface LyraKanbanLane {
+  readonly id: string;
+  readonly label: string;
+}
+
+/** One card. Order within a cell follows the order of the `cards` array. */
+export interface LyraKanbanCard {
+  readonly id: string;
+  /** Id of the column holding the card. */
+  readonly column: string;
+  /** Id of the lane holding the card. Ignored while the board has no lanes. */
+  readonly lane?: string;
+  /** Names the card visibly (by default) and in every announcement. */
+  readonly label: string;
+  readonly description?: string;
+  /** A disabled card stays focusable but cannot be picked up. */
+  readonly disabled?: boolean;
+}
+
+/** A card position: column, lane (`null` without lanes) and 0-based index in that cell. */
+export interface LyraKanbanPlacement {
+  readonly column: string;
+  readonly lane: string | null;
+  readonly index: number;
+}
+
+interface KanbanColumnModel {
+  readonly id: string;
+  readonly label: string;
+  readonly limit: number | null;
+}
+
+interface KanbanLaneModel {
+  readonly id: string | null;
+  readonly label: string;
+}
+
+export interface KanbanModel {
+  readonly columns: readonly KanbanColumnModel[];
+  /** Always at least one entry; a board without lanes has one `null` lane. */
+  readonly lanes: readonly KanbanLaneModel[];
+  readonly hasLanes: boolean;
+  /** Committed cards per cell key, in array order. */
+  readonly cells: ReadonlyMap<string, readonly LyraKanbanCard[]>;
+  /** Every rendered card by id with its committed placement. */
+  readonly placements: ReadonlyMap<string, LyraKanbanPlacement & { readonly card: LyraKanbanCard }>;
+}
+
+/** The stable key of the cell at `column` x `lane`. */
+export function cellKey(column: string, lane: string | null): string {
+  return `${column}\u0000${lane ?? ''}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function readString(record: Record<string, unknown>, key: string): string | undefined {
+  try {
+    const value = record[key];
+    return typeof value === 'string' ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function nonBlank(value: string | undefined): value is string {
+  return value !== undefined && value.trim() !== '';
+}
+
+/** A finite whole number at or above zero, otherwise no limit. */
+export function columnLimit(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function admitList<T>(source: unknown, admit: (record: Record<string, unknown>) => T | null, id: (item: T) => string): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const entry of isRuntimeArray(source) ? (source as readonly unknown[]) : []) {
+    if (!isRecord(entry)) continue;
+    const item = admit(entry);
+    if (!item || seen.has(id(item))) continue;
+    seen.add(id(item));
+    out.push(item);
+  }
+  return out;
+}
+
+/** The card's spoken and default visible name: its label, or its id when the label is blank. */
+export function cardLabel(card: LyraKanbanCard): string {
+  const label = readString(card as unknown as Record<string, unknown>, 'label');
+  return nonBlank(label) ? label : card.id;
+}
+
+/**
+ * Admits the caller's collections. The first column, lane and card per id wins; a record without
+ * a nonblank string id is skipped; a card naming an unknown column (or, with lanes, an unknown
+ * lane) is not placed. A blank label falls back to the id.
+ */
+export function buildKanbanModel(columns: unknown, lanes: unknown, cards: unknown): KanbanModel {
+  const columnList = admitList<KanbanColumnModel>(columns, (record) => {
+    const id = readString(record, 'id');
+    if (!nonBlank(id)) return null;
+    const label = readString(record, 'label');
+    let limit: unknown;
+    try {
+      limit = record['limit'];
+    } catch {
+      limit = undefined;
+    }
+    return { id, label: nonBlank(label) ? label : id, limit: columnLimit(limit) };
+  }, (column) => column.id);
+  const laneList = admitList<KanbanLaneModel & { id: string }>(lanes, (record) => {
+    const id = readString(record, 'id');
+    if (!nonBlank(id)) return null;
+    const label = readString(record, 'label');
+    return { id, label: nonBlank(label) ? label : id };
+  }, (lane) => lane.id);
+  const hasLanes = laneList.length > 0;
+  const laneModels: readonly KanbanLaneModel[] = hasLanes ? laneList : [{ id: null, label: '' }];
+  const columnIds = new Set(columnList.map((column) => column.id));
+  const laneIds = new Set(laneList.map((lane) => lane.id));
+  const cells = new Map<string, LyraKanbanCard[]>();
+  for (const column of columnList) {
+    for (const lane of laneModels) cells.set(cellKey(column.id, lane.id), []);
+  }
+  const placements = new Map<string, LyraKanbanPlacement & { card: LyraKanbanCard }>();
+  for (const entry of isRuntimeArray(cards) ? (cards as readonly unknown[]) : []) {
+    if (!isRecord(entry)) continue;
+    const id = readString(entry, 'id');
+    const column = readString(entry, 'column');
+    if (!nonBlank(id) || placements.has(id) || column === undefined || !columnIds.has(column)) continue;
+    let lane: string | null = null;
+    if (hasLanes) {
+      const laneId = readString(entry, 'lane');
+      if (laneId === undefined || !laneIds.has(laneId)) continue;
+      lane = laneId;
+    }
+    const card = entry as unknown as LyraKanbanCard;
+    const cell = cells.get(cellKey(column, lane))!;
+    placements.set(id, { card, column, lane, index: cell.length });
+    cell.push(card);
+  }
+  return { columns: columnList, lanes: laneModels, hasLanes, cells, placements };
+}
+
+/** Number of placed cards in `column` across every lane. */
+export function columnCount(model: KanbanModel, column: string): number {
+  let count = 0;
+  for (const lane of model.lanes) count += model.cells.get(cellKey(column, lane.id))?.length ?? 0;
+  return count;
+}
+
+/** The cells with `cardId` moved from its committed placement to `to` (index clamped). */
+export function previewCells(
+  model: KanbanModel,
+  cardId: string,
+  to: LyraKanbanPlacement,
+): ReadonlyMap<string, readonly LyraKanbanCard[]> {
+  const from = model.placements.get(cardId);
+  const targetKey = cellKey(to.column, to.lane);
+  if (!from || !model.cells.has(targetKey)) return model.cells;
+  const cells = new Map(model.cells);
+  const sourceKey = cellKey(from.column, from.lane);
+  const source = cells.get(sourceKey)!.filter((card) => card !== from.card);
+  cells.set(sourceKey, source);
+  const target = sourceKey === targetKey ? source.slice() : cells.get(targetKey)!.slice();
+  target.splice(Math.max(0, Math.min(to.index, target.length)), 0, from.card);
+  cells.set(targetKey, target);
+  return cells;
+}
+
+/**
+ * The caller's `cards` array with `cardId` moved to `to`: a new array whose moved entry is a shallow
+ * copy carrying the new column (and lane), every other entry, including skipped invalid records,
+ * kept by reference and in order. The source array is never mutated.
+ */
+export function applyKanbanMove(
+  source: readonly unknown[],
+  model: KanbanModel,
+  cardId: string,
+  to: LyraKanbanPlacement,
+): unknown[] {
+  const from = model.placements.get(cardId);
+  if (!from) return source.slice();
+  const cells = previewCells(model, cardId, to);
+  const targetCell = cells.get(cellKey(to.column, to.lane)) ?? [];
+  const position = targetCell.indexOf(from.card);
+  const moved: LyraKanbanCard = model.hasLanes && to.lane !== null
+    ? { ...from.card, column: to.column, lane: to.lane }
+    : { ...from.card, column: to.column };
+  const result = source.filter((entry) => entry !== from.card);
+  const after = position > 0 ? targetCell[position - 1] : undefined;
+  const before = targetCell[position + 1];
+  let at: number;
+  if (before !== undefined) at = result.indexOf(before);
+  else if (after !== undefined) at = result.indexOf(after) + 1;
+  else at = result.length;
+  result.splice(at < 0 ? result.length : at, 0, moved);
+  return result;
+}

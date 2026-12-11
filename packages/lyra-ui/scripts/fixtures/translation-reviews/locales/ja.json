@@ -2,12 +2,12 @@
   "locale": "ja",
   "direction": "ltr",
   "source": {
-    "keyCount": 2006,
-    "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+    "keyCount": 2049,
+    "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
   },
   "catalog": {
-    "keyCount": 2006,
-    "sha256": "sha256:b16f4c704d6c5022fac309818cfcf22291ea9c8588f60ec66fb50ab1d3ebd2d6"
+    "keyCount": 2049,
+    "sha256": "sha256:72589b33e7cb2d6ed7f20c3de11990bba2b601bbd734f108f4bb231174d94aec"
   },
   "translator": {
     "status": "complete-original",
@@ -177,6 +177,10 @@
     {
       "messagePath": "mapScaleMiles",
       "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
+    },
+    {
+      "messagePath": "markdownEditorLabel",
+      "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
     },
     {
       "messagePath": "notebookViewerInPrompt",

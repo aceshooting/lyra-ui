@@ -2,7 +2,7 @@
 
 # Component index
 
-342 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
+345 lyra-ui custom elements plus 3 companion-package elements (`lr-docx-editor` from `@aceshooting/lyra-docs`, `lr-gen-view` from `@aceshooting/lyra-gen`, `lr-gen-devtools` from `@aceshooting/lyra-gen`), grouped by the source family they live in.
 
 **Reading one component.** Its reference file path is derived from the tag — no search needed:
 `llms/components/<tag>.md` (e.g. `llms/components/lr-table.md`): import path, optional peers,
@@ -33,7 +33,7 @@ Optional peers: `llms/peers.md`. Safe `wa-*`/`sl-*` migration: `llms/migration.m
 by itself, rounded to whole KiB. The shared Lit and Lyra layers are counted again in every entry
 and optional peers are excluded, so a second component usually costs much less than its number.
 
-## Form controls & inputs — `components/forms/` (40)
+## Form controls & inputs — `components/forms/` (41)
 
 - `lr-combobox` · lr-combobox.js · `stable` since `4.0.0` · ~104 KiB gzip — a filterable single/multi select that combines a text input with a listbox.
 - `lr-option` · lr-option.js · `stable` since `4.0.0` · ~35 KiB gzip — a selectable option for `<lr-combobox>` and `<lr-select>`.
@@ -75,8 +75,9 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-period-picker` · lr-period-picker.js · `experimental` since `34.0.0` · ~119 KiB gzip — a dashboard period navigator: previous and next buttons around a trigger that names the current period (`‹ November 2026 ›`).
 - `lr-recurrence-input` · lr-recurrence-input.js · `experimental` since `35.0.0` · ~54 KiB gzip — Edits a five-field cron expression and submits the original text as its form value.
 - `lr-duration-input` · lr-duration-input.js · `experimental` since `35.0.0` · ~46 KiB gzip — Edits elapsed time in hours, minutes and optional seconds.
+- `lr-markdown-editor` · lr-markdown-editor.js · `experimental` since `unreleased` · ~107 KiB gzip — a lightweight, form-associated Markdown editor between `<lr-textarea>` and a full document editor.
 
-## Data display, dashboards & flow canvas — `components/data/` (39)
+## Data display, dashboards & flow canvas — `components/data/` (41)
 
 - `lr-sparkline` · lr-sparkline.js · `stable` since `4.0.0` · ~34 KiB gzip — a zero-dependency inline SVG trend chart.
 - `lr-stat` · lr-stat.js · `stable` since `4.0.0` · ~40 KiB gzip — a KPI/stat card.
@@ -96,7 +97,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-flow-controls` · lr-flow-controls.js · `stable` since `4.0.0` · ~29 KiB gzip — the canvas's button cluster: zoom in/out, fit, and interaction lock, so every flow surface ships the same affordances without hosts...
 - `lr-flow-run-status` · lr-flow-run-status.js · `stable` since `9.0.0` · ~32 KiB gzip — execution-state presentation for a `lr-flow-canvas`: pushes a `FlowRunDecorations` map into the resolved canvas (the canvas itself...
 - `lr-context-meter` · lr-context-meter.js · `stable` since `4.0.0` · ~40 KiB gzip — a segmented bar or ring showing either fixed capacity usage or each category's share of the observed total.
-- `lr-calendar` · lr-calendar.js · `stable` since `4.0.0` · ~47 KiB gzip — responsive calendar with month, agenda, and year views.
+- `lr-calendar` · lr-calendar.js · `stable` since `4.0.0` · ~48 KiB gzip — responsive calendar with month, agenda, and year views.
 - `lr-timeline` · lr-timeline.js · `stable` since `4.0.0` · ~45 KiB gzip — an ordered, connected sequence of past-event rows (an audit trail, an agent action history, a changelog) composed from...
 - `lr-timeline-item` · lr-timeline-item.js · `stable` since `4.0.0` · ~31 KiB gzip — one marker + title + optional timestamp + optional description row inside `<lr-timeline>`'s default slot.
 - `lr-file-tree` · lr-file-tree.js · `stable` since `4.0.0` · ~105 KiB gzip — a file-explorer preset over `<lr-tree>` + `<lr-file-icon>`: path-keyed nodes with git-status/diff-count badges, lazy directory loading...
@@ -117,6 +118,8 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-tile-map` · lr-tile-map.js · `experimental` since `35.0.0` · ~31 KiB gzip — Peer-free geographic comparison using equal-sized tiles, a sequential legend and a ranked native data table.
 - `lr-pivot-table` · lr-pivot-table.js · `experimental` since `unreleased` · ~49 KiB gzip — a read-only cross-tab that aggregates host records into row and column dimensions and measures, with subtotals, grand totals, collapsible...
 - `lr-data-view` · lr-data-view.js · `experimental` since `unreleased` · ~238 KiB gzip — a titled panel that shows one dataset as a table, a bar chart or a pie chart, switched from icon-only header toggles, with a value-column...
+- `lr-kanban` · lr-kanban.js · `experimental` since `unreleased` · ~42 KiB gzip — An accessible multi-column board of cards with optional swimlanes, work-in-progress limits, keyboard and pointer card movement, and...
+- `lr-scheduler` · lr-scheduler.js · `experimental` since `unreleased` · ~53 KiB gzip — day, week and work-week time-grid views of the same events `lr-calendar` shows by month.
 
 ## Layout, navigation & structure — `components/layout/` (42)
 

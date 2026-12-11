@@ -93059,6 +93059,389 @@
       }
     },
     {
+      "tag": "lr-kanban",
+      "family": "data",
+      "classModule": "src/components/data/kanban/kanban.class.ts",
+      "registrationModule": "src/components/lr-kanban.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "disabled",
+            "property": "disabled",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "enforce-limits",
+            "property": "enforceLimits",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string | null | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "virtualize-threshold",
+            "property": "virtualizeThreshold",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          }
+        ],
+        "properties": [
+          {
+            "name": "cards",
+            "attribute": null,
+            "type": "readonly LyraKanbanCard[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "columns",
+            "attribute": null,
+            "type": "readonly LyraKanbanColumn[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "disabled",
+            "attribute": "disabled",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "enforceLimits",
+            "attribute": "enforce-limits",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string | null | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "lanes",
+            "attribute": null,
+            "type": "readonly LyraKanbanLane[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "renderCard",
+            "attribute": null,
+            "type": "LyraKanbanCardRenderer | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "virtualizeThreshold",
+            "attribute": "virtualize-threshold",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 100
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-card-move",
+            "type": "CustomEvent<LyraKanbanMoveDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-card-move-request",
+            "type": "CustomEvent<LyraKanbanMoveDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "board",
+            "deprecated": null
+          },
+          {
+            "name": "card",
+            "deprecated": null
+          },
+          {
+            "name": "card-description",
+            "deprecated": null
+          },
+          {
+            "name": "card-disabled",
+            "deprecated": null
+          },
+          {
+            "name": "card-grabbed",
+            "deprecated": null
+          },
+          {
+            "name": "card-label",
+            "deprecated": null
+          },
+          {
+            "name": "cards",
+            "deprecated": null
+          },
+          {
+            "name": "cell",
+            "deprecated": null
+          },
+          {
+            "name": "column",
+            "deprecated": null
+          },
+          {
+            "name": "column-count",
+            "deprecated": null
+          },
+          {
+            "name": "column-header",
+            "deprecated": null
+          },
+          {
+            "name": "column-label",
+            "deprecated": null
+          },
+          {
+            "name": "column-over-limit",
+            "deprecated": null
+          },
+          {
+            "name": "content",
+            "deprecated": null
+          },
+          {
+            "name": "empty",
+            "deprecated": null
+          },
+          {
+            "name": "lane-label",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "limit-status",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-kanban-card-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-kanban-card-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-kanban-card-grabbed-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-fill-quiet)"
+          },
+          {
+            "name": "--lr-kanban-card-grabbed-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-kanban-card-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-raised)"
+          },
+          {
+            "name": "--lr-kanban-card-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-kanban-card-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
+          },
+          {
+            "name": "--lr-kanban-cell-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-32rem)"
+          },
+          {
+            "name": "--lr-kanban-column-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-neutral-fill-quiet)"
+          },
+          {
+            "name": "--lr-kanban-column-min-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-16rem)"
+          },
+          {
+            "name": "--lr-kanban-column-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-kanban-column-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius-container)"
+          },
+          {
+            "name": "--lr-kanban-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-s)"
+          },
+          {
+            "name": "--lr-kanban-over-limit-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger-fill-quiet)"
+          },
+          {
+            "name": "--lr-kanban-over-limit-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-kanban-over-limit-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger-on-quiet)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [
+            "disabled"
+          ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
       "tag": "lr-kbd",
       "family": "overlays",
       "classModule": "src/components/overlays/kbd/kbd.class.ts",
@@ -107093,6 +107476,1377 @@
         "native": {
           "forwardedEvents": [],
           "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-markdown-editor",
+      "family": "forms",
+      "classModule": "src/components/forms/markdown-editor/markdown-editor.class.ts",
+      "registrationModule": "src/components/lr-markdown-editor.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [
+        "dompurify",
+        "katex",
+        "marked",
+        "shiki"
+      ],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [
+          "lr-markdown"
+        ],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "actions",
+            "property": "actions",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "heading bold italic code link quote bulleted-list numbered-list"
+          },
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string | null",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "autocapitalize",
+            "property": "autocapitalize",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "autocorrect",
+            "property": "autocorrect",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "autofocus",
+            "property": "autofocus",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "custom-error",
+            "property": "customError",
+            "type": "string | null",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "disabled",
+            "property": "disabled",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "error-text",
+            "property": "errorText",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "form",
+            "property": "form",
+            "type": "HTMLFormElement | string | null",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "hint",
+            "property": "hint",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label",
+            "property": "label",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "label-display",
+            "property": "labelDisplay",
+            "type": "LyraLabelDisplay",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "maxlength",
+            "property": "maxlength",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "minlength",
+            "property": "minlength",
+            "type": "number | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "mode",
+            "property": "mode",
+            "type": "LyraMarkdownEditorMode",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "write"
+          },
+          {
+            "name": "modes",
+            "property": "modes",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "write preview split"
+          },
+          {
+            "name": "name",
+            "property": "name",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "placeholder",
+            "property": "placeholder",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "readonly",
+            "property": "readonly",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "required",
+            "property": "required",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "resize",
+            "property": "resize",
+            "type": "LyraTextResize",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "vertical"
+          },
+          {
+            "name": "rows",
+            "property": "rows",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 6
+          },
+          {
+            "name": "spellcheck",
+            "property": "spellcheck",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "value",
+            "property": "defaultValue",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "with-hint",
+            "property": "withHint",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "with-label",
+            "property": "withLabel",
+            "type": "boolean",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "wrap",
+            "property": "wrap",
+            "type": "LyraTextWrap",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "soft"
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "actions",
+            "attribute": "actions",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "heading bold italic code link quote bulleted-list numbered-list"
+          },
+          {
+            "name": "autocapitalize",
+            "attribute": "autocapitalize",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "autocorrect",
+            "attribute": "autocorrect",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "autofocus",
+            "attribute": "autofocus",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "customError",
+            "attribute": "custom-error",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "defaultValue",
+            "attribute": "value",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "disabled",
+            "attribute": "disabled",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "errorText",
+            "attribute": "error-text",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "form",
+            "attribute": "form",
+            "type": "HTMLFormElement | string | null",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": null
+          },
+          {
+            "name": "hint",
+            "attribute": "hint",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "input",
+            "attribute": null,
+            "type": "HTMLTextAreaElement | null",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "label",
+            "attribute": "label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "labelDisplay",
+            "attribute": "label-display",
+            "type": "LyraLabelDisplay",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "visible"
+          },
+          {
+            "name": "labels",
+            "attribute": null,
+            "type": "NodeList",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "maxlength",
+            "attribute": "maxlength",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "minlength",
+            "attribute": "minlength",
+            "type": "number | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "mode",
+            "attribute": "mode",
+            "type": "LyraMarkdownEditorMode",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "write"
+          },
+          {
+            "name": "modes",
+            "attribute": "modes",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "write preview split"
+          },
+          {
+            "name": "name",
+            "attribute": "name",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "placeholder",
+            "attribute": "placeholder",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "readonly",
+            "attribute": "readonly",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "required",
+            "attribute": "required",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "resize",
+            "attribute": "resize",
+            "type": "LyraTextResize",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "vertical"
+          },
+          {
+            "name": "rows",
+            "attribute": "rows",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 6
+          },
+          {
+            "name": "selectionDirection",
+            "attribute": null,
+            "type": "LyraSelectionDirection | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "selectionEnd",
+            "attribute": null,
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "selectionStart",
+            "attribute": null,
+            "type": "number | null",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "spellcheck",
+            "attribute": "spellcheck",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": true
+          },
+          {
+            "name": "validationMessage",
+            "attribute": null,
+            "type": "string",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "validity",
+            "attribute": null,
+            "type": "ValidityState",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "value",
+            "attribute": null,
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "willValidate",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "withHint",
+            "attribute": "with-hint",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withLabel",
+            "attribute": "with-label",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "wrap",
+            "attribute": "wrap",
+            "type": "LyraTextWrap",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "soft"
+          }
+        ],
+        "slots": [
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "hint",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          }
+        ],
+        "events": [
+          {
+            "name": "blur",
+            "type": "FocusEvent",
+            "cancelable": "never",
+            "constructor": "FocusEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
+            "name": "change",
+            "type": "Event",
+            "cancelable": "never",
+            "constructor": "Event",
+            "composed": true
+          },
+          {
+            "name": "focus",
+            "type": "FocusEvent",
+            "cancelable": "never",
+            "constructor": "FocusEvent",
+            "bubbles": true,
+            "composed": true
+          },
+          {
+            "name": "input",
+            "type": "InputEvent",
+            "cancelable": "never",
+            "constructor": "InputEvent",
+            "composed": true
+          },
+          {
+            "name": "lr-change",
+            "type": "CustomEvent<{ value: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-input",
+            "type": "CustomEvent<{ value: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-invalid",
+            "type": "CustomEvent<null>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-mode-change",
+            "type": "CustomEvent<{ mode: LyraMarkdownEditorMode }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-preview-error",
+            "type": "CustomEvent<{ error: unknown }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-selection-change",
+            "type": "CustomEvent<LyraMarkdownEditorSelectionDetail>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "body",
+            "deprecated": null
+          },
+          {
+            "name": "error",
+            "deprecated": null
+          },
+          {
+            "name": "form-control",
+            "deprecated": null
+          },
+          {
+            "name": "form-control-label",
+            "deprecated": null
+          },
+          {
+            "name": "formatting",
+            "deprecated": null
+          },
+          {
+            "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "hint",
+            "deprecated": null
+          },
+          {
+            "name": "label",
+            "deprecated": null
+          },
+          {
+            "name": "mode-button",
+            "deprecated": null
+          },
+          {
+            "name": "mode-switch",
+            "deprecated": null
+          },
+          {
+            "name": "preview",
+            "deprecated": null
+          },
+          {
+            "name": "preview-error",
+            "deprecated": null
+          },
+          {
+            "name": "preview-fallback",
+            "deprecated": null
+          },
+          {
+            "name": "textarea",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar",
+            "deprecated": null
+          },
+          {
+            "name": "toolbar-button",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-form-control-label-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-font-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-size-md-sm)"
+          },
+          {
+            "name": "--lr-form-control-label-font-weight",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-font-weight-semibold)"
+          },
+          {
+            "name": "--lr-form-control-label-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
+          },
+          {
+            "name": "--lr-form-control-label-line-height",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-align",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-label-text-transform",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-form-control-required-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-form-control-required-content",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": " *"
+          },
+          {
+            "name": "--lr-form-control-required-offset",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-form-control-touch-font-size-min",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "16px"
+          },
+          {
+            "name": "--lr-icon-button-active-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-active))"
+          },
+          {
+            "name": "--lr-icon-button-active-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0))"
+          },
+          {
+            "name": "--lr-icon-button-active-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-hover-color, var(--lr-icon-button-color, inherit))"
+          },
+          {
+            "name": "--lr-icon-button-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-icon-button-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "--lr-icon-button-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-icon-button-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "color-mix(in oklab, var(--lr-color-surface), var(--lr-color-mix-partner) var(--lr-color-mix-hover))"
+          },
+          {
+            "name": "--lr-icon-button-hover-border",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-border, 0)"
+          },
+          {
+            "name": "--lr-icon-button-hover-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-icon-button-color, inherit)"
+          },
+          {
+            "name": "--lr-icon-button-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
+          },
+          {
+            "name": "--lr-markdown-editor-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-markdown-editor-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface)"
+          },
+          {
+            "name": "--lr-markdown-editor-focus-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-markdown-editor-font-family",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "inherit"
+          },
+          {
+            "name": "--lr-markdown-editor-font-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-form-control-font-size)"
+          },
+          {
+            "name": "--lr-markdown-editor-hover-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-markdown-editor-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
+          },
+          {
+            "name": "--lr-markdown-editor-mode-current-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-markdown-editor-mode-current-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-markdown-editor-mode-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-markdown-editor-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-form-control-padding-inline)"
+          },
+          {
+            "name": "--lr-markdown-editor-placeholder-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-text-quiet)"
+          },
+          {
+            "name": "--lr-markdown-editor-preview-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-markdown-editor-fill)"
+          },
+          {
+            "name": "--lr-markdown-editor-preview-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-markdown-editor-padding)"
+          },
+          {
+            "name": "--lr-markdown-editor-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-form-control-radius)"
+          },
+          {
+            "name": "--lr-markdown-editor-split-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-border-width-thin)"
+          },
+          {
+            "name": "--lr-markdown-editor-toolbar-fill",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "transparent"
+          },
+          {
+            "name": "--lr-markdown-editor-toolbar-gap",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-2xs)"
+          }
+        ],
+        "cssStates": [
+          {
+            "name": "blank",
+            "deprecated": null
+          },
+          {
+            "name": "invalid",
+            "deprecated": null
+          },
+          {
+            "name": "optional",
+            "deprecated": null
+          },
+          {
+            "name": "required",
+            "deprecated": null
+          },
+          {
+            "name": "user-invalid",
+            "deprecated": null
+          },
+          {
+            "name": "user-valid",
+            "deprecated": null
+          },
+          {
+            "name": "valid",
+            "deprecated": null
+          }
+        ],
+        "methods": [
+          {
+            "name": "applyFormat",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "action",
+                    "type": "LyraMarkdownEditorAction",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "blur",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "checkValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "click",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "focus",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "options",
+                    "type": "FocusOptions",
+                    "optional": true,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formResetCallback",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "formStateRestoreCallback",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "state",
+                    "type": "string | File | FormData | null",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "reason",
+                    "type": "'autocomplete' | 'restore'",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "getForm",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "HTMLFormElement | null"
+              }
+            ]
+          },
+          {
+            "name": "reportValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "boolean"
+              }
+            ]
+          },
+          {
+            "name": "resetValidity",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "select",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "selectionRect",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "DOMRect | null"
+              }
+            ]
+          },
+          {
+            "name": "setCustomValidity",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "message",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "setRangeText",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "replacement",
+                    "type": "string",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "start",
+                    "type": "number",
+                    "optional": true,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "end",
+                    "type": "number",
+                    "optional": true,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "selectMode",
+                    "type": "'select' | 'start' | 'end' | 'preserve'",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "preserve"
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          },
+          {
+            "name": "setSelectionRange",
+            "overloads": [
+              {
+                "parameters": [
+                  {
+                    "name": "start",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "end",
+                    "type": "number",
+                    "optional": false,
+                    "hasDefault": false
+                  },
+                  {
+                    "name": "direction",
+                    "type": "LyraSelectionDirection",
+                    "optional": false,
+                    "hasDefault": true,
+                    "default": "none"
+                  }
+                ],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [
+          {
+            "name": "validators",
+            "type": "LyraFormValidator<LyraMarkdownEditor>[]",
+            "readonly": true,
+            "deprecated": null
+          }
+        ],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": true,
+          "properties": [
+            "defaultValue",
+            "disabled",
+            "form",
+            "labels",
+            "name",
+            "required",
+            "validationMessage",
+            "validity",
+            "value",
+            "willValidate"
+          ],
+          "methods": [
+            "checkValidity",
+            "getForm",
+            "reportValidity",
+            "setCustomValidity"
+          ]
+        },
+        "native": {
+          "forwardedEvents": [
+            "blur",
+            "change",
+            "focus",
+            "input"
+          ],
+          "delegatedMethods": [
+            "blur",
+            "click",
+            "focus",
+            "select",
+            "setRangeText",
+            "setSelectionRange"
+          ]
         }
       }
     },
@@ -153118,6 +154872,655 @@
             "labels",
             "type"
           ],
+          "methods": []
+        },
+        "native": {
+          "forwardedEvents": [],
+          "delegatedMethods": []
+        }
+      }
+    },
+    {
+      "tag": "lr-scheduler",
+      "family": "data",
+      "classModule": "src/components/data/scheduler/scheduler.class.ts",
+      "registrationModule": "src/components/lr-scheduler.ts",
+      "rootIncluded": true,
+      "rootExclusion": null,
+      "optionalPeers": [],
+      "maturity": {
+        "status": "experimental",
+        "since": "unreleased",
+        "deprecated": null,
+        "profile": "new-component-experimental",
+        "rationale": "This newly scaffolded component is an unreleased public-surface candidate whose API is still under maintainer review.",
+        "graduationCriteria": "Graduate to stable only after its documented API, populated accessibility state, three-engine behavior, and compatibility contract pass review and a release qualification.",
+        "deprecations": []
+      },
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "accessibility": "automated",
+        "scale": "unmeasured",
+        "ledger": "scripts/fixtures/component-qualification.json"
+      },
+      "dependencies": {
+        "direct": [],
+        "transitive": [],
+        "ledger": "scripts/fixtures/component-integration.json"
+      },
+      "counterparts": [],
+      "surface": {
+        "attributes": [
+          {
+            "name": "aria-label",
+            "property": "accessibleLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "business-hours-end",
+            "property": "businessHoursEnd",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 17
+          },
+          {
+            "name": "business-hours-start",
+            "property": "businessHoursStart",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 9
+          },
+          {
+            "name": "day-end-hour",
+            "property": "dayEndHour",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 24
+          },
+          {
+            "name": "day-start-hour",
+            "property": "dayStartHour",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "editable",
+            "property": "editable",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "first-day-of-week",
+            "property": "firstDayOfWeek",
+            "type": "LyraCalendarFirstDayOfWeek",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "locale",
+            "property": "locale",
+            "type": "string",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "slot-duration",
+            "property": "slotDuration",
+            "type": "number",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 30
+          },
+          {
+            "name": "time-zone",
+            "property": "timeZone",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "view",
+            "property": "view",
+            "type": "SchedulerView",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "week"
+          },
+          {
+            "name": "view-date",
+            "property": "viewDate",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "without-header",
+            "property": "withoutHeader",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-navigation",
+            "property": "withoutNavigation",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "without-now-indicator",
+            "property": "withoutNowIndicator",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "properties": [
+          {
+            "name": "accessibleLabel",
+            "attribute": "aria-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "businessHoursEnd",
+            "attribute": "business-hours-end",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 17
+          },
+          {
+            "name": "businessHoursStart",
+            "attribute": "business-hours-start",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 9
+          },
+          {
+            "name": "dayEndHour",
+            "attribute": "day-end-hour",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 24
+          },
+          {
+            "name": "dayStartHour",
+            "attribute": "day-start-hour",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 0
+          },
+          {
+            "name": "editable",
+            "attribute": "editable",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "events",
+            "attribute": null,
+            "type": "readonly SchedulerEvent[]",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "[]"
+          },
+          {
+            "name": "firstDayOfWeek",
+            "attribute": "first-day-of-week",
+            "type": "LyraCalendarFirstDayOfWeek",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "auto"
+          },
+          {
+            "name": "locale",
+            "attribute": "locale",
+            "type": "string",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "slotDuration",
+            "attribute": "slot-duration",
+            "type": "number",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": 30
+          },
+          {
+            "name": "timeZone",
+            "attribute": "time-zone",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "view",
+            "attribute": "view",
+            "type": "SchedulerView",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "week"
+          },
+          {
+            "name": "viewDate",
+            "attribute": "view-date",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "withoutHeader",
+            "attribute": "without-header",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutNavigation",
+            "attribute": "without-navigation",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
+            "name": "withoutNowIndicator",
+            "attribute": "without-now-indicator",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          }
+        ],
+        "slots": [],
+        "events": [
+          {
+            "name": "lr-date-select",
+            "type": "CustomEvent<{ date: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-event-create",
+            "type": "CustomEvent<SchedulerCreateDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-event-move",
+            "type": "CustomEvent<SchedulerChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-event-resize",
+            "type": "CustomEvent<SchedulerChangeDetail>",
+            "cancelable": "always",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-event-select",
+            "type": "CustomEvent<{ event: SchedulerEvent }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          },
+          {
+            "name": "lr-range-change",
+            "type": "CustomEvent<{ viewDate: string; start: string; end: string }>",
+            "cancelable": "never",
+            "constructor": "CustomEvent"
+          }
+        ],
+        "parts": [
+          {
+            "name": "all-day",
+            "deprecated": null
+          },
+          {
+            "name": "all-day-event",
+            "deprecated": null
+          },
+          {
+            "name": "all-day-label",
+            "deprecated": null
+          },
+          {
+            "name": "all-day-limit",
+            "deprecated": null
+          },
+          {
+            "name": "all-day-row",
+            "deprecated": null
+          },
+          {
+            "name": "base",
+            "deprecated": null
+          },
+          {
+            "name": "body",
+            "deprecated": null
+          },
+          {
+            "name": "columns",
+            "deprecated": null
+          },
+          {
+            "name": "corner",
+            "deprecated": null
+          },
+          {
+            "name": "day-column",
+            "deprecated": null
+          },
+          {
+            "name": "day-header",
+            "deprecated": null
+          },
+          {
+            "name": "day-header-date",
+            "deprecated": null
+          },
+          {
+            "name": "day-header-weekday",
+            "deprecated": null
+          },
+          {
+            "name": "day-headers",
+            "deprecated": null
+          },
+          {
+            "name": "event",
+            "deprecated": null
+          },
+          {
+            "name": "event-resize-handle",
+            "deprecated": null
+          },
+          {
+            "name": "event-time",
+            "deprecated": null
+          },
+          {
+            "name": "event-title",
+            "deprecated": null
+          },
+          {
+            "name": "header",
+            "deprecated": null
+          },
+          {
+            "name": "limit",
+            "deprecated": null
+          },
+          {
+            "name": "nav",
+            "deprecated": null
+          },
+          {
+            "name": "nav-glyph",
+            "deprecated": null
+          },
+          {
+            "name": "navigation",
+            "deprecated": null
+          },
+          {
+            "name": "next-button",
+            "deprecated": null
+          },
+          {
+            "name": "now-indicator",
+            "deprecated": null
+          },
+          {
+            "name": "off-hours",
+            "deprecated": null
+          },
+          {
+            "name": "previous-button",
+            "deprecated": null
+          },
+          {
+            "name": "slot",
+            "deprecated": null
+          },
+          {
+            "name": "slots",
+            "deprecated": null
+          },
+          {
+            "name": "time-gutter",
+            "deprecated": null
+          },
+          {
+            "name": "time-label",
+            "deprecated": null
+          },
+          {
+            "name": "title",
+            "deprecated": null
+          },
+          {
+            "name": "today-button",
+            "deprecated": null
+          }
+        ],
+        "cssProperties": [
+          {
+            "name": "--lr-scheduler-body-max-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-36rem)"
+          },
+          {
+            "name": "--lr-scheduler-day-header-active-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-scheduler-day-header-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-scheduler-event-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          },
+          {
+            "name": "--lr-scheduler-event-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-on-brand)"
+          },
+          {
+            "name": "--lr-scheduler-event-hover-tint",
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "--lr-scheduler-event-radius",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-radius)"
+          },
+          {
+            "name": "--lr-scheduler-gridline-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border-subtle)"
+          },
+          {
+            "name": "--lr-scheduler-hour-line-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-border)"
+          },
+          {
+            "name": "--lr-scheduler-nav-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-scheduler-now-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
+            "name": "--lr-scheduler-off-hours-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-surface-container-low)"
+          },
+          {
+            "name": "--lr-scheduler-selection-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-scheduler-slot-block-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-1-5rem)"
+          },
+          {
+            "name": "--lr-scheduler-slot-hover-bg",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand-quiet)"
+          },
+          {
+            "name": "--lr-scheduler-time-gutter-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-4rem)"
+          },
+          {
+            "name": "--lr-scheduler-today-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-brand)"
+          }
+        ],
+        "cssStates": [],
+        "methods": [
+          {
+            "name": "refreshTheme",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "void"
+              }
+            ]
+          }
+        ],
+        "staticProperties": [],
+        "staticMethods": [],
+        "moduleExports": [],
+        "form": {
+          "associated": false,
+          "properties": [],
           "methods": []
         },
         "native": {

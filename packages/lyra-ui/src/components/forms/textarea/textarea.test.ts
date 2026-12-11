@@ -1190,14 +1190,14 @@ describe('switching resize away from "auto"', () => {
       requestAnimationFrame(() => resolve())
     );
 
-    // Seeds a pending controller request so the next real width-change delivery finds `resizeRaf`
+    // Seeds a pending controller request so the next real width-change delivery finds the width observer's frame
     // already armed -- the ResizeObserver's own per-frame coalescing (only the latest width is
     // ever reported per rendering opportunity) combined with the spec-guaranteed
     // requestAnimationFrame-before-ResizeObserver delivery ordering within a frame make it
     // impractical to force two genuinely overlapping deliveries through real timing alone.
     const resizeRaf = (el as unknown as {
-      resizeRaf: { pending: boolean; schedule(callback: () => void): void };
-    }).resizeRaf;
+      widthObserver: { frame: { pending: boolean; schedule(callback: () => void): void } };
+    }).widthObserver.frame;
     const fakeRafId = requestAnimationFrame(() => {});
     const originalRequest = window.requestAnimationFrame;
     window.requestAnimationFrame = (() => fakeRafId) as typeof window.requestAnimationFrame;
@@ -2471,8 +2471,8 @@ it('lets native inline resize dimensions drive an unsized field and its chrome',
 it('defers auto sizing after removal while native editing and value updates remain live', async () => {
   const el = await fixture<LyraTextarea>(html`<lr-textarea resize="auto" rows="1" style="inline-size:300px" value="short"></lr-textarea>`);
   const ta = el.shadowRoot!.querySelector('textarea')!;
-  const state = el as unknown as { resizeObserver?: ResizeObserver; resizeRaf: { pending: boolean } };
-  await waitUntil(() => state.resizeObserver !== undefined && ta.getBoundingClientRect().height > 0);
+  const state = (el as unknown as { widthObserver: { observer?: unknown; frame: { pending: boolean } } }).widthObserver;
+  await waitUntil(() => state.observer !== undefined && ta.getBoundingClientRect().height > 0);
   const parent = el.parentNode!;
   const initialHeight = ta.getBoundingClientRect().height;
   const initialBlockSize = ta.style.blockSize;
@@ -2480,8 +2480,8 @@ it('defers auto sizing after removal while native editing and value updates rema
   el.rows = 2;
   el.remove();
   await el.updateComplete;
-  expect(state.resizeObserver === undefined, 'detached update must not recreate auto-size observation').to.equal(true);
-  expect(state.resizeRaf.pending).to.equal(false);
+  expect(state.observer === undefined, 'detached update must not recreate auto-size observation').to.equal(true);
+  expect(state.frame.pending).to.equal(false);
   expect(ta.style.blockSize).to.equal(initialBlockSize);
   expect(ta.value).to.equal('queued value');
   expect(ta.rows).to.equal(2);
@@ -2492,7 +2492,7 @@ it('defers auto sizing after removal while native editing and value updates rema
   expect(ta.value).to.equal(latest);
   expect(ta.style.blockSize, 'detached native editing must not measure and fit geometry').to.equal(initialBlockSize);
   parent.appendChild(el);
-  await waitUntil(() => state.resizeObserver !== undefined && ta.getBoundingClientRect().height > initialHeight);
+  await waitUntil(() => state.observer !== undefined && ta.getBoundingClientRect().height > initialHeight);
   expect(ta.scrollHeight).to.be.at.most(ta.clientHeight + 1);
   expect(ta.value).to.equal(latest);
 });
@@ -2512,12 +2512,14 @@ it('ignores a retired auto-size observer after same-document reconnect', async (
   let el: LyraTextarea | undefined;
   try {
     el = await fixture<LyraTextarea>(html`<lr-textarea resize="auto" value="content"></lr-textarea>`);
-    const state = el as unknown as {
-      resizeObserver?: { active: boolean };
-      lastObservedWidth?: number;
-      resizeRaf: { pending: boolean; cancel(): void };
-    };
-    await waitUntil(() => state.resizeObserver?.active === true);
+    const state = (el as unknown as {
+      widthObserver: {
+        observer?: { active: boolean };
+        lastWidth?: number;
+        frame: { pending: boolean; cancel(): void };
+      };
+    }).widthObserver;
+    await waitUntil(() => state.observer?.active === true);
     const field = el.shadowRoot!.querySelector('textarea')!;
     const retired = records.find(record => record.target === field)!;
     const parent = el.parentNode!;
@@ -2526,15 +2528,15 @@ it('ignores a retired auto-size observer after same-document reconnect', async (
     await el.updateComplete;
     const current = records.find(record => record.target === field && record.observer !== retired.observer)!;
     expect(current.observer === retired.observer).to.equal(false);
-    state.resizeRaf.cancel();
-    const width = state.lastObservedWidth!;
+    state.frame.cancel();
+    const width = state.lastWidth!;
     const entry = { target: el.shadowRoot!.querySelector('textarea')!, contentRect: { width: width + 17 } } as unknown as ResizeObserverEntry;
     retired.callback([entry], retired.observer);
-    expect(state.lastObservedWidth, 'retired observer must not overwrite the current width baseline').to.equal(width);
-    expect(state.resizeRaf.pending).to.equal(false);
+    expect(state.lastWidth, 'retired observer must not overwrite the current width baseline').to.equal(width);
+    expect(state.frame.pending).to.equal(false);
     current.callback([entry], current.observer);
-    expect(state.lastObservedWidth).to.equal(width + 17);
-    expect(state.resizeRaf.pending).to.equal(true);
+    expect(state.lastWidth).to.equal(width + 17);
+    expect(state.frame.pending).to.equal(true);
   } finally {
     el?.remove();
     window.ResizeObserver = original;

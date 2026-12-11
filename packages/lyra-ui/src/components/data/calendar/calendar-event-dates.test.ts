@@ -38,6 +38,24 @@ describe('lr-calendar event dates', () => {
   });
 });
 
+describe('lr-calendar timed event records', () => {
+  it('reads ISO date-time strings, so lr-scheduler records need no conversion', async () => {
+    const offsetInstant = new Date(2026, 2, 12, 10, 0).toISOString();
+    const events = [
+      { date: '2026-03-10T09:30', end: '2026-03-10T10:00', title: 'Wall time' },
+      { date: offsetInstant, title: 'UTC instant' },
+      { date: '2026-03-11T25:00', title: 'Bad hour' },
+      { date: '2026-02-30T09:00', title: 'Bad day' },
+    ] as unknown as CalendarEvent[];
+    const el = await fixture<LyraCalendar>(html`<lr-calendar view="month" view-date="2026-03-01" .events=${events}></lr-calendar>`);
+    const dayOf = (title: string) => [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="event"]')]
+      .find((event) => event.textContent!.trim() === title)?.closest<HTMLElement>('[data-date]')?.dataset['date'];
+    expect(dayOf('Wall time')).to.equal('2026-03-10');
+    expect(dayOf('UTC instant')).to.equal('2026-03-12');
+    expect(el.shadowRoot!.querySelectorAll('[part="event"]')).to.have.length(2);
+  });
+});
+
 describe('lr-calendar input limit announcement', () => {
   const oversized = () => Array.from({ length: 10_001 }, () => ({ date: '2026-01-01', title: 'Event' }));
 

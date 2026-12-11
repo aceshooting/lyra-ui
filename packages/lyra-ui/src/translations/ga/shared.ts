@@ -163,6 +163,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Roghchlár',
   pause: 'Cuir ar sos',
   kbdBackspaceWord: 'Cúlspás',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Iomlaoid',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Léimeadh go dtí an sliocht aibhsithe.',
   anchorJumpedToPage: 'Léimeadh go dtí leathanach {page}.',

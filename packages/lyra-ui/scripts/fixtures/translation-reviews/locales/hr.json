@@ -2,12 +2,12 @@
   "locale": "hr",
   "direction": "ltr",
   "source": {
-    "keyCount": 2006,
-    "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+    "keyCount": 2049,
+    "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
   },
   "catalog": {
-    "keyCount": 2006,
-    "sha256": "sha256:4850900de3db794e7040afb2f8c47d6ec282104c37728081ef83b1aa78dbaa98"
+    "keyCount": 2049,
+    "sha256": "sha256:9dda5cc56b33d6013171fd4694d8ba583042eed69ed9a581d967b2bedad6492c"
   },
   "translator": {
     "status": "complete-original",
@@ -349,6 +349,10 @@
     {
       "messagePath": "mapSquareMeters",
       "rationale": "International SI unit symbol, which this locale writes unchanged."
+    },
+    {
+      "messagePath": "markdownEditorLabel",
+      "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
     },
     {
       "messagePath": "model",

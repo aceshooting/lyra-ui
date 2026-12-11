@@ -151,6 +151,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Menu',
   pause: 'Pausar',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Navegou até o trecho destacado.',
   anchorJumpedToPage: 'Navegou até a página {page}.',

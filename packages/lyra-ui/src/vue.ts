@@ -355,6 +355,8 @@ export type LyraJsonSchemaViewerVueProps = LyraVueCustomElement<'lr-json-schema-
 
 export type LyraJsonViewerVueProps = LyraVueCustomElement<'lr-json-viewer'>;
 
+export type LyraKanbanVueProps = LyraVueCustomElement<'lr-kanban'>;
+
 export type LyraKbdVueProps = LyraVueCustomElement<'lr-kbd'>;
 
 export type LyraKnowledgeBaseVueProps = LyraVueCustomElement<'lr-knowledge-base'>;
@@ -384,6 +386,8 @@ export type LyraMapAnchorVueProps = LyraVueCustomElement<'lr-map-anchor'>;
 export type LyraMarkdownVueProps = LyraVueCustomElement<'lr-markdown'>;
 
 export type LyraMarkdownCoreVueProps = LyraVueCustomElement<'lr-markdown-core'>;
+
+export type LyraMarkdownEditorVueProps = LyraVueCustomElement<'lr-markdown-editor'>;
 
 export type LyraMcpAppVueProps = LyraVueCustomElement<'lr-mcp-app'>;
 
@@ -548,6 +552,8 @@ export type LyraRubricFormVueProps = LyraVueCustomElement<'lr-rubric-form'>;
 export type LyraSankeyVueProps = LyraVueCustomElement<'lr-sankey'>;
 
 export type LyraScatterChartVueProps = LyraVueCustomElement<'lr-scatter-chart'>;
+
+export type LyraSchedulerVueProps = LyraVueCustomElement<'lr-scheduler'>;
 
 export type LyraScrollerVueProps = LyraVueCustomElement<'lr-scroller'>;
 
@@ -879,6 +885,7 @@ export interface LyraVueGlobalComponents {
   'lr-intersection-observer': LyraIntersectionObserverVueProps;
   'lr-json-schema-viewer': LyraJsonSchemaViewerVueProps;
   'lr-json-viewer': LyraJsonViewerVueProps;
+  'lr-kanban': LyraKanbanVueProps;
   'lr-kbd': LyraKbdVueProps;
   'lr-knowledge-base': LyraKnowledgeBaseVueProps;
   'lr-knowledge-base-admin': LyraKnowledgeBaseAdminVueProps;
@@ -894,6 +901,7 @@ export interface LyraVueGlobalComponents {
   'lr-map-anchor': LyraMapAnchorVueProps;
   'lr-markdown': LyraMarkdownVueProps;
   'lr-markdown-core': LyraMarkdownCoreVueProps;
+  'lr-markdown-editor': LyraMarkdownEditorVueProps;
   'lr-mcp-app': LyraMcpAppVueProps;
   'lr-media-card': LyraMediaCardVueProps;
   'lr-memory-panel': LyraMemoryPanelVueProps;
@@ -976,6 +984,7 @@ export interface LyraVueGlobalComponents {
   'lr-rubric-form': LyraRubricFormVueProps;
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;
+  'lr-scheduler': LyraSchedulerVueProps;
   'lr-scroller': LyraScrollerVueProps;
   'lr-section-nav': LyraSectionNavVueProps;
   'lr-segmented': LyraSegmentedVueProps;

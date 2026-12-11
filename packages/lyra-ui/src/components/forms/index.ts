@@ -5,6 +5,7 @@ export * from '../lr-checkbox-group.js';
 export * from '../lr-code-editor.js';
 export * from '../lr-color-picker.js';
 export * from '../lr-combobox.js';
+export * from '../lr-markdown-editor.js';
 export * from '../lr-option.js';
 export * from '../lr-country-picker.js';
 export * from '../lr-currency-picker.js';

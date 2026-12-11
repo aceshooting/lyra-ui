@@ -295,6 +295,16 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
     layoutMeasurement: 'after-hydration', // current location follows the rendered sections in their scrollport
     observers: 'after-hydration', // the client discovers headings and tracks changes to the content root
   },
+  [tag('kanban')]: {
+    layoutMeasurement: 'after-hydration', // windowed columns measure their visible card range from the scrolling list
+  },
+  [tag('markdown-editor')]: {
+    layoutMeasurement: 'after-hydration', // automatic textarea height follows the measured source content
+  },
+  [tag('scheduler')]: {
+    layoutMeasurement: 'after-hydration', // the initial business-hours scroll depends on the rendered grid height
+    observers: 'after-hydration', // allocation determines whether a week collapses into the narrow day view
+  },
   [tag('virtual-list')]: {
     layoutMeasurement: 'after-hydration', // renders only the row window a measured container size selects
     observers: 'after-hydration', // a ResizeObserver drives which rows are in that window

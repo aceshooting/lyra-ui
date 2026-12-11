@@ -68,6 +68,23 @@ import type {
   BadgeVariant,
   BreakpointBasis,
   LyraBreadcrumbItemTarget,
+  LyraKanbanCard,
+  LyraKanbanCardContext,
+  LyraKanbanCardRenderer,
+  LyraKanbanColumn,
+  LyraKanbanEventMap,
+  LyraKanbanLane,
+  LyraKanbanMoveDetail,
+  LyraKanbanPlacement,
+  LyraMarkdownEditorAction,
+  LyraMarkdownEditorEventMap,
+  LyraMarkdownEditorMode,
+  LyraMarkdownEditorSelectionDetail,
+  LyraSchedulerEventMap,
+  SchedulerChangeDetail,
+  SchedulerCreateDetail,
+  SchedulerEvent,
+  SchedulerView,
   CalloutAppearance,
   CalloutSize,
   CategoryRubricKey,
@@ -1375,6 +1392,29 @@ declare const datePicker: LyraDatePicker;
 datePicker.firstDayOfWeek = 'mon';
 // @ts-expect-error The picker shares the closed weekday vocabulary with lr-date-input.
 datePicker.firstDayOfWeek = 'someday';
+
+declare const kanbanEvents: LyraKanbanEventMap;
+const kanbanMove: LyraKanbanMoveDetail = kanbanEvents['lr-card-move-request'].detail;
+const kanbanTarget: LyraKanbanPlacement = kanbanMove.to;
+const kanbanColumn: LyraKanbanColumn = { id: kanbanTarget.column, label: 'Backlog' };
+const kanbanLane: LyraKanbanLane = { id: 'release', label: 'Release' };
+const kanbanCard: LyraKanbanCard = { id: kanbanMove.card, label: 'Review', column: kanbanColumn.id, lane: kanbanLane.id };
+const kanbanRenderer: LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardContext) =>
+  `${card.label} (${context.index + 1} / ${context.total})`;
+void [kanbanCard, kanbanRenderer];
+
+declare const markdownEditorEvents: LyraMarkdownEditorEventMap;
+const editorMode: LyraMarkdownEditorMode = markdownEditorEvents['lr-mode-change'].detail.mode;
+const editorSelection: LyraMarkdownEditorSelectionDetail = markdownEditorEvents['lr-selection-change'].detail;
+const editorAction: LyraMarkdownEditorAction = 'bulleted-list';
+void [editorMode, editorSelection, editorAction];
+
+declare const schedulerEvents: LyraSchedulerEventMap;
+const scheduledEvent: SchedulerEvent = schedulerEvents['lr-event-select'].detail.event;
+const schedulerCreation: SchedulerCreateDetail = schedulerEvents['lr-event-create'].detail;
+const schedulerMove: SchedulerChangeDetail = schedulerEvents['lr-event-move'].detail;
+const schedulerView: SchedulerView = 'work-week';
+void [scheduledEvent, schedulerCreation, schedulerMove, schedulerView];
 
 declare const evalDataset: LyraEvalDataset;
 const evalDatasetSearchEditingProperties: [

@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Hlanganisa',
   kbdMinusWord: 'Susa',
   kbdCommandWord: 'Umyalo',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Lawula',
   kbdOptionWord: 'Inketho',
   kbdAltWord: 'Enye indlela',
-  kbdShiftWord: 'Shintsha',
   kbdShortcutSeparator: '+',
 };
 

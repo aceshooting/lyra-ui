@@ -95,6 +95,8 @@ export const LYRA_DEFAULT_items: LyraMessage = {
   };
 export const LYRA_DEFAULT_jumpToLatest: LyraMessage = 'Jump to latest';
 export const LYRA_DEFAULT_kbdBackspaceWord: LyraMessage = 'Backspace';
+export const LYRA_DEFAULT_kbdControlVisual: LyraMessage = 'Ctrl';
+export const LYRA_DEFAULT_kbdShiftWord: LyraMessage = 'Shift';
 export const LYRA_DEFAULT_knownDateMonth: LyraMessage = 'Month';
 export const LYRA_DEFAULT_knownDateYear: LyraMessage = 'Year';
 export const LYRA_DEFAULT_largeDataInvalid: LyraMessage = 'The data cannot be displayed because {column} is invalid.';

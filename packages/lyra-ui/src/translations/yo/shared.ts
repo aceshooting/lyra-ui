@@ -139,6 +139,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Àtòjọ aṣàyàn',
   pause: 'Dúró díẹ̀',
   kbdBackspaceWord: 'Bọ́tìnì ìpadàsẹ́yìn',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Yípadà',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'A fo sí apá tí a ṣe àfihàn rẹ̀.',
   anchorJumpedToPage: 'A fo sí ojúewé {page}.',

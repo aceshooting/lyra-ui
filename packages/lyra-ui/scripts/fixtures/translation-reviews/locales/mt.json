@@ -2,12 +2,12 @@
   "locale": "mt",
   "direction": "ltr",
   "source": {
-    "keyCount": 2006,
-    "sha256": "sha256:43818c66518f8a054453789bcae4996937e79d8138eb5167651f2514c6b775e5"
+    "keyCount": 2049,
+    "sha256": "sha256:02d9a8db3a3dc61d6f1a04b0bda2da61fe683c4104d1c839f648820803a9619a"
   },
   "catalog": {
-    "keyCount": 2006,
-    "sha256": "sha256:56a288f2e4bdd39df92f8d5e84c7778f639b4f05be551f6e710afde21376c669"
+    "keyCount": 2049,
+    "sha256": "sha256:48dba8ca4214034d4c4f6a054ab1dd6d26033b4bc5dfab9abaa57958e95b9fc0"
   },
   "translator": {
     "status": "complete-original",
@@ -365,6 +365,14 @@
     {
       "messagePath": "mapSquareMeters",
       "rationale": "International SI unit symbol, which this locale writes unchanged."
+    },
+    {
+      "messagePath": "markdownEditorLabel",
+      "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+    },
+    {
+      "messagePath": "markdownEditorLink",
+      "rationale": "“Link” is the established loanword for a hyperlink in this locale."
     },
     {
       "messagePath": "menuLabel",

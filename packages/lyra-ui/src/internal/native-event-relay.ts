@@ -162,19 +162,21 @@ export function dispatchNativeEvent(
 }
 
 /**
- * Dispatches a native `InputEvent`, preserving any editing payload supplied by the caller.
+ * Dispatches a native `InputEvent` (`input`, or a cancelable-capable `beforeinput`), preserving any
+ * editing payload supplied by the caller.
  * Fails closed when an inert owner document cannot expose its creator realm's InputEvent
  * constructor; using the ambient constructor would publish an event with incorrect identity.
  */
 export function dispatchNativeInputEvent(
   target: EventTarget,
   options: InputEventInit = {},
+  type: 'input' | 'beforeinput' = 'input',
 ): InputEvent {
   const InputEventConstructor = ownerEventRealm(target).InputEvent;
   if (!InputEventConstructor) {
     throw new TypeError('InputEvent is not available in the target realm.');
   }
-  const event = new InputEventConstructor('input', {
+  const event = new InputEventConstructor(type, {
     ...options,
     bubbles: options.bubbles ?? true,
     composed: options.composed ?? true,

@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Touche Plus',
   kbdMinusWord: 'Touche Minus',
   kbdCommandWord: 'Touche Command',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Touche Control',
   kbdOptionWord: 'Touche Option',
   kbdAltWord: 'Touche Alt',
-  kbdShiftWord: 'Touche Shift',
   kbdShortcutSeparator: '+',
 };
 

@@ -4,6 +4,7 @@
     "new-component-experimental": [
       "lr-date-time-input",
       "lr-duration-input",
+      "lr-markdown-editor",
       "lr-period-picker",
       "lr-recurrence-input"
     ],

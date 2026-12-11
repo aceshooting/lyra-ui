@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Valikko',
   pause: 'Keskeytä',
   kbdBackspaceWord: 'Askelpalautin',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent} %',
   anchorJumped: 'Siirrytty korostettuun kohtaan.',
   anchorJumpedToPage: 'Siirrytty sivulle {page}.',

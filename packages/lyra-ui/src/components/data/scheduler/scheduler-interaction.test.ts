@@ -1,0 +1,419 @@
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import type { LyraScheduler, SchedulerChangeDetail, SchedulerEvent } from './scheduler.class.js';
+import '../../lr-scheduler.js';
+
+// 2026-03-09 is a Monday; every fixture pins the zone and the week start.
+const EVENTS: SchedulerEvent[] = [
+  { id: 'standup', date: '2026-03-10T09:00', end: '2026-03-10T09:30', title: 'Standup' },
+  { id: 'offsite', date: '2026-03-11', end: '2026-03-13', title: 'Offsite' },
+  { id: 'thu', date: '2026-03-12T14:00', end: '2026-03-12T15:00', title: 'Planning' },
+];
+
+async function mount(events: readonly SchedulerEvent[] = EVENTS, options: { editable?: boolean; width?: string; slot?: number } = {}) {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style=${`inline-size: ${options.width ?? '60rem'}`}>
+    <lr-scheduler time-zone="UTC" view-date="2026-03-11" first-day-of-week="mon" slot-duration=${options.slot ?? 30}
+      ?editable=${options.editable ?? false} .events=${events}></lr-scheduler></div>`);
+  const el = wrapper.querySelector('lr-scheduler')!;
+  await el.updateComplete;
+  return el;
+}
+
+const root = (el: LyraScheduler) => el.shadowRoot!;
+const eventButton = (el: LyraScheduler, id: string) => root(el).querySelector<HTMLElement>(`[data-event-key="id:${id}"]`)!;
+const activeKey = (el: LyraScheduler) => (root(el).activeElement as HTMLElement | null)?.dataset['eventKey'];
+const visible = (node: Element | null) => Boolean(node && node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden');
+const tabStops = (el: LyraScheduler, selector: string) => [...root(el).querySelectorAll<HTMLElement>(`${selector}[tabindex="0"]`)];
+
+function pointer(target: Element, type: string, x: number, y: number, init: PointerEventInit = {}) {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, pointerId: 9, button: 0, clientX: x, clientY: y, isPrimary: true, pointerType: 'mouse', ...init }));
+}
+function point(el: LyraScheduler, dayIndex: number, minute: number) {
+  const column = root(el).querySelectorAll<HTMLElement>('[part="day-column"]')[dayIndex]!.getBoundingClientRect();
+  return { x: column.left + column.width / 2, y: column.top + (minute / 1440) * column.height };
+}
+function countEvents(el: LyraScheduler, names: readonly string[]) {
+  const seen: Event[] = [];
+  for (const name of names) el.addEventListener(name, event => seen.push(event));
+  return seen;
+}
+
+describe('<lr-scheduler> collapsed layout', () => {
+  it('keeps the events and slot tab stops on the shown day, before and after choosing another day', async () => {
+    const el = await mount(EVENTS, { editable: true, width: '320px' });
+    const check = () => {
+      const events = tabStops(el, '[data-event-key]');
+      const slots = tabStops(el, '[part~="slot"]');
+      expect(events).to.have.length(1);
+      expect(slots).to.have.length(1);
+      expect(visible(events[0]!), 'event tab stop is visible').to.equal(true);
+      expect(visible(slots[0]!), 'slot tab stop is visible').to.equal(true);
+      return events[0]!.dataset['eventKey'];
+    };
+    expect(check()).to.equal('id:offsite');
+    root(el).querySelectorAll<HTMLButtonElement>('[part~="day-header"]')[3]!.click();
+    await el.updateComplete;
+    expect(['id:offsite', 'id:thu']).to.include(check());
+    root(el).querySelectorAll<HTMLButtonElement>('[part~="day-header"]')[1]!.click();
+    await el.updateComplete;
+    expect(check()).to.equal('id:standup');
+  });
+
+  it('exposes aria-pressed on the day headers only while collapsed', async () => {
+    const wide = await mount();
+    expect(root(wide).querySelector('[part~="day-header"]')!.hasAttribute('aria-pressed')).to.equal(false);
+    const narrow = await mount(EVENTS, { width: '320px' });
+    await waitUntil(() => root(narrow).querySelector('[part~="day-header"]')!.hasAttribute('aria-pressed'));
+  });
+});
+
+describe('<lr-scheduler> all-day overflow', () => {
+  const many = Array.from({ length: 5 }, (_, index) => ({ id: `a${index}`, date: '2026-03-10', title: `All ${index}` }));
+
+  it('keeps hidden lanes out of keyboard navigation', async () => {
+    const el = await mount(many);
+    await focusByKeyboard(eventButton(el, 'a0'));
+    await sendKeys({ press: 'End' });
+    await el.updateComplete;
+    expect(activeKey(el)).to.equal('id:a2');
+    expect(tabStops(el, '[data-event-key]')).to.have.length(1);
+  });
+
+  it('reveals the hidden lanes from a focusable "+N more" disclosure', async () => {
+    const el = await mount(many);
+    const more = root(el).querySelector<HTMLElement>('[part~="all-day-limit"]')!;
+    expect(more.localName).to.equal('button');
+    expect(more.getAttribute('aria-expanded')).to.equal('false');
+    await focusByKeyboard(more);
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[part~="all-day-event"]')).to.have.length(5);
+    const less = root(el).querySelector<HTMLElement>('[part~="all-day-limit"]')!;
+    expect(less.getAttribute('aria-expanded')).to.equal('true');
+    expect(less.textContent!.trim()).to.equal('Show less');
+    less.click();
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[part~="all-day-event"]')).to.have.length(3);
+  });
+});
+
+describe('<lr-scheduler> change details and data changes', () => {
+  it('reports all-day moves as ISO days', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    await focusByKeyboard(eventButton(el, 'offsite'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowRight' });
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Space' });
+    const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
+    expect(detail.allDay).to.equal(true);
+    expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-12', '2026-03-14']);
+  });
+
+  it('abandons a pick-up whose event disappears from new data', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move', 'lr-event-resize']);
+    await focusByKeyboard(eventButton(el, 'thu'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowDown' });
+    el.events = EVENTS.filter(event => event.id !== 'thu');
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+    expect(sinkTexts()).to.include('Change cancelled');
+    expect(requests).to.have.length(0);
+  });
+
+  it('keeps a pick-up and its focus across new data that still holds the event', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    await focusByKeyboard(eventButton(el, 'thu'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowDown' });
+    const fresh = EVENTS.map(event => ({ ...event }));
+    el.events = fresh;
+    await el.updateComplete;
+    await waitUntil(() => activeKey(el) === 'id:thu');
+    expect(eventButton(el, 'thu').dataset['preview']).to.equal('true');
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Space' });
+    const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
+    expect(detail.event).to.equal(fresh[2]);
+    expect(detail.start.toISOString()).to.equal('2026-03-12T14:30:00.000Z');
+  });
+
+  it('announces an unanswered request as requested and drops its ghost on disconnect', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    await focusByKeyboard(eventButton(el, 'thu'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowDown' });
+    await sendKeys({ press: 'Space' });
+    await el.updateComplete;
+    expect(eventButton(el, 'thu').dataset['pending']).to.equal('true');
+    expect(sinkTexts().some(text => text.startsWith('Requested moving Planning'))).to.equal(true);
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[data-pending="true"]')).to.have.length(0);
+  });
+
+  it('keeps focus on the picked-up segment’s day for a multi-day timed event', async () => {
+    const el = await mount([{ id: 'night', date: '2026-03-10T22:00', end: '2026-03-11T02:00', title: 'Night' }], { editable: true });
+    const second = root(el).querySelector<HTMLElement>('[data-event-key="id:night"][data-day-index="2"]')!;
+    await focusByKeyboard(second);
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    await waitUntil(() => activeKey(el) === 'id:night');
+    expect((root(el).activeElement as HTMLElement).dataset['dayIndex']).to.equal('2');
+  });
+});
+
+describe('<lr-scheduler> pointer details', () => {
+  it('drags an all-day event across days', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move']);
+    const bar = eventButton(el, 'offsite');
+    const rect = bar.getBoundingClientRect();
+    const from = { x: point(el, 2, 0).x, y: rect.top + rect.height / 2 };
+    const to = { x: point(el, 4, 0).x, y: from.y };
+    pointer(bar, 'pointerdown', from.x, from.y);
+    pointer(bar, 'pointermove', to.x, to.y);
+    await el.updateComplete;
+    pointer(eventButton(el, 'offsite'), 'pointerup', to.x, to.y);
+    expect(requests).to.have.length(1);
+    expect((requests[0] as CustomEvent<SchedulerChangeDetail>).detail.startDay).to.equal('2026-03-13');
+  });
+
+  it('does not start a drag from a touch press, so the grid can scroll', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const thu = eventButton(el, 'thu');
+    expect(getComputedStyle(thu).touchAction).not.to.equal('none');
+    const start = point(el, 3, 14 * 60 + 10);
+    pointer(thu, 'pointerdown', start.x, start.y, { pointerType: 'touch' });
+    pointer(thu, 'pointermove', start.x + 150, start.y + 80, { pointerType: 'touch' });
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+  });
+
+  it('abandons a drag on lostpointercapture and on disconnect', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move']);
+    const start = point(el, 3, 14 * 60 + 10);
+    const target = point(el, 4, 16 * 60 + 10);
+    pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
+    pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+    await el.updateComplete;
+    pointer(eventButton(el, 'thu'), 'lostpointercapture', target.x, target.y);
+    pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
+    await el.updateComplete;
+    expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+
+    pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
+    pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
+    await el.updateComplete;
+    expect(requests).to.have.length(0);
+    expect(root(el).querySelectorAll('[data-preview="true"]')).to.have.length(0);
+  });
+
+  it('does not select the event a real mouse drag just moved', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const selects = countEvents(el, ['lr-event-select']);
+    const moves = countEvents(el, ['lr-event-move']);
+    const rect = eventButton(el, 'thu').getBoundingClientRect();
+    const x = Math.round(rect.left + rect.width / 2);
+    const y = Math.round(rect.top + 6);
+    try {
+      await sendMouse({ type: 'move', position: [x, y] });
+      await sendMouse({ type: 'down' });
+      await sendMouse({ type: 'move', position: [x, y + 40] });
+      await sendMouse({ type: 'move', position: [x, y + 60] });
+      await sendMouse({ type: 'up' });
+    } finally {
+      await resetMouse();
+    }
+    await waitUntil(() => moves.length === 1);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(selects).to.have.length(0);
+  });
+});
+
+describe('<lr-scheduler> slot grid', () => {
+  it('lets Escape through unless it collapses a selection', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const cell = root(el).querySelector<HTMLElement>('[part~="slot"][tabindex="0"]')!;
+    await focusByKeyboard(cell);
+    const escape = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+      (root(el).activeElement as HTMLElement).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(escape()).to.equal(false);
+    await sendKeys({ press: 'Shift+ArrowDown' });
+    await el.updateComplete;
+    expect(escape()).to.equal(true);
+  });
+
+  it('keeps the keyboard grid at quarter hours when slots are shorter', async () => {
+    const el = await mount(EVENTS, { editable: true, slot: 5 });
+    expect(root(el).querySelectorAll('[role="gridcell"]').length).to.equal(96 * 7);
+  });
+});
+
+describe('<lr-scheduler> forced colors', () => {
+  it('keeps events outlined and the selected range highlighted', async function () {
+    await setForcedColors('active').catch(() => undefined);
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await mount(EVENTS, { editable: true });
+      const thu = eventButton(el, 'thu');
+      expect(getComputedStyle(thu).borderTopStyle).to.equal('solid');
+      expect(getComputedStyle(eventButton(el, 'offsite')).borderTopStyle).to.equal('solid');
+      const cell = root(el).querySelector<HTMLElement>('[part~="slot"][tabindex="0"]')!;
+      await focusByKeyboard(cell);
+      await sendKeys({ press: 'Shift+ArrowDown' });
+      await el.updateComplete;
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'Highlight';
+      document.body.append(probe);
+      const highlight = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      expect(getComputedStyle(root(el).querySelector('[part~="slot-selected"]')!).backgroundColor).to.equal(highlight);
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
+  });
+});
+
+describe('<lr-scheduler> initial scroll', () => {
+  it('scrolls to the business hours once a hidden scheduler is shown', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div hidden><lr-scheduler time-zone="UTC" view-date="2026-03-11"></lr-scheduler></div>`);
+    const el = wrapper.querySelector('lr-scheduler')!;
+    await el.updateComplete;
+    wrapper.hidden = false;
+    const body = root(el).querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.scrollTop > 0, 'scrolled to business hours', { timeout: 2000 });
+  });
+});
+
+describe('<lr-scheduler> gesture ownership and focus continuity', () => {
+  for (const edit of ['move', 'resize']) {
+    it(`abandons a keyboard ${edit} when an unrelated ID-less event replaces its source`, async () => {
+      const first = { date: '2026-03-10T09:00', end: '2026-03-10T10:00', title: 'Original' };
+      const el = await mount([first], { editable: true });
+      const requests = countEvents(el, ['lr-event-move', 'lr-event-resize']);
+      await focusByKeyboard(root(el).querySelector<HTMLElement>('[part~="event"]')!);
+      await sendKeys({ press: 'Space' });
+      await sendKeys({ press: edit === 'resize' ? 'Shift+ArrowDown' : 'ArrowDown' });
+      el.events = [{ ...first, title: 'Replacement' }];
+      await el.updateComplete;
+      await sendKeys({ press: 'Enter' });
+      expect(requests.length).to.equal(0);
+      expect(root(el).querySelectorAll('[data-preview="true"], [data-pending="true"]').length).to.equal(0);
+    });
+  }
+
+  it('preserves distinct buttons when a caller ID looks like a duplicate suffix', async () => {
+    const row = { date: '2026-03-10T09:00', end: '2026-03-10T10:00' };
+    const events = [{ ...row, id: 'x', title: 'First' }, { ...row, id: 'x', title: 'Second' }, { ...row, id: 'x~1', title: 'Third' }];
+    const el = await mount(events);
+    const buttons = [...root(el).querySelectorAll<HTMLButtonElement>('[part~="event"]')];
+    await focusByKeyboard(buttons[0]!);
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(root(el).activeElement === buttons[1]).to.equal(true);
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(root(el).activeElement === buttons[2]).to.equal(true);
+    const selected = oneEvent(el, 'lr-event-select');
+    await sendKeys({ press: 'Enter' });
+    expect(((await selected) as CustomEvent<{ event: SchedulerEvent }>).detail.event === events[2]).to.equal(true);
+  });
+
+  it('does not deliver an obsolete pointer resize before the replacement array has rendered', async () => {
+    const first = { date: '2026-03-10T09:00', end: '2026-03-10T10:00', title: 'Original' };
+    const el = await mount([first], { editable: true });
+    const control = root(el).querySelector<HTMLElement>('[part~="event"]')!;
+    const start = point(el, 1, 10 * 60);
+    const end = point(el, 1, 11 * 60);
+    const requests = countEvents(el, ['lr-event-resize']);
+    pointer(control.querySelector('[data-resize]')!, 'pointerdown', start.x, start.y);
+    pointer(control, 'pointermove', end.x, end.y);
+    el.events = [{ ...first, title: 'Replacement' }];
+    pointer(control, 'pointerup', end.x, end.y);
+    expect(requests.length).to.equal(0);
+  });
+
+  it('leaves consumed arrows and modified or composing activation keys to their owners', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move']);
+    await focusByKeyboard(eventButton(el, 'standup'));
+    await sendKeys({ press: 'Space' });
+    const emitKey = (key: string, init: KeyboardEventInit = {}, handled = false) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true, ...init });
+      if (handled) event.preventDefault();
+      eventButton(el, 'standup').dispatchEvent(event);
+      return event;
+    };
+    emitKey('ArrowDown', {}, true);
+    await sendKeys({ press: 'ArrowDown' });
+    for (const [key, init] of [['Enter', { ctrlKey: true }], ['Escape', { isComposing: true }]] as const) {
+      expect(emitKey(key, init).defaultPrevented).to.equal(false);
+    }
+    await sendKeys({ press: 'Enter' });
+    expect(requests.length).to.equal(1);
+    expect((requests[0] as CustomEvent<SchedulerChangeDetail>).detail.start.toISOString()).to.equal('2026-03-10T09:30:00.000Z');
+  });
+
+  it('ignores composing Escape during a pointer move', async () => {
+    const el = await mount(EVENTS, { editable: true });
+    const requests = countEvents(el, ['lr-event-move']);
+    const start = point(el, 3, 14 * 60 + 10);
+    const target = point(el, 4, 16 * 60 + 10);
+    pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
+    pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+    await el.updateComplete;
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, cancelable: true, bubbles: true, composed: true });
+    eventButton(el, 'thu').dispatchEvent(escape);
+    expect(escape.defaultPrevented).to.equal(false);
+    pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
+    expect(requests.length).to.equal(1);
+  });
+
+  it('reports the exclusive local midnight after a 23-hour all-day event', async () => {
+    const el = await mount([{ id: 'release', date: '2026-03-07', title: 'Release' }], { editable: true });
+    el.timeZone = 'America/New_York';
+    el.viewDate = '2026-03-07';
+    await el.updateComplete;
+    await focusByKeyboard(eventButton(el, 'release'));
+    await sendKeys({ press: 'Space' });
+    await sendKeys({ press: 'ArrowRight' });
+    const moved = oneEvent(el, 'lr-event-move');
+    await sendKeys({ press: 'Enter' });
+    const { detail } = (await moved) as CustomEvent<SchedulerChangeDetail>;
+    expect([detail.startDay, detail.endDay]).to.deep.equal(['2026-03-08', '2026-03-09']);
+    expect([detail.start.toISOString(), detail.end.toISOString()]).to.deep.equal(['2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z']);
+  });
+
+  for (const change of ['remove', 'navigate']) {
+    it(`retains a day-header focus target when a read-only period becomes empty by ${change}`, async () => {
+      const el = await mount([EVENTS[0]!]);
+      el.withoutHeader = change === 'remove';
+      el.withoutNavigation = change === 'navigate';
+      await el.updateComplete;
+      await focusByKeyboard(eventButton(el, 'standup'));
+      if (change === 'remove') el.events = [];
+      else await sendKeys({ press: 'PageDown' });
+      await el.updateComplete;
+      await waitUntil(() => root(el).activeElement?.matches('[part~="day-header"]') === true);
+    });
+  }
+});

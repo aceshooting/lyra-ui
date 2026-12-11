@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: 'Artı',
   kbdMinusWord: 'Eksi',
   kbdCommandWord: 'Komut',
-  kbdControlVisual: 'Ctrl',
   kbdControlWord: 'Denetim',
   kbdOptionWord: 'Seçenek',
   kbdAltWord: 'Alt',
-  kbdShiftWord: 'Shift',
   kbdShortcutSeparator: '+',
 };
 

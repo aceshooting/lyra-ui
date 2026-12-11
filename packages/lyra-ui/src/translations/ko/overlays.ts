@@ -38,11 +38,9 @@ const strings: LyraLocaleStrings = {
   kbdPlusWord: '플러스',
   kbdMinusWord: '마이너스',
   kbdCommandWord: 'Command',
-  kbdControlVisual: '컨트롤',
   kbdControlWord: '컨트롤',
   kbdOptionWord: '옵션',
   kbdAltWord: '알트',
-  kbdShiftWord: 'Shift',
   kbdShortcutSeparator: '+',
 };
 

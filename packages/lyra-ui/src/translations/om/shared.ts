@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Baafata',
   pause: 'Dhaabi',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Kutaa calaqqisiifame bira ga\'e.',
   anchorJumpedToPage: 'Fuula {page} bira ga\'e.',

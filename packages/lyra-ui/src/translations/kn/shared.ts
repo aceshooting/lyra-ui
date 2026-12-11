@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'ಮೆನು',
   pause: 'ವಿರಾಮಗೊಳಿಸಿ',
   kbdBackspaceWord: 'Backspace ಕೀ',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift ಕೀ',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'ಹೈಲೈಟ್ ಮಾಡಿದ ಭಾಗಕ್ಕೆ ತೆರಳಲಾಗಿದೆ.',
   anchorJumpedToPage: '{page}ನೇ ಪುಟಕ್ಕೆ ತೆರಳಲಾಗಿದೆ.',

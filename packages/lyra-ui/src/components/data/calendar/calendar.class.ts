@@ -26,6 +26,7 @@ import {
 } from '../../../internal/calendar-core.js';
 import type { LyraDatePickerFirstDayOfWeek } from '../../forms/date-picker/date-picker.class.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
+import { eventLocalIsoDay } from '../../../internal/calendar-event-time.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styles } from './calendar.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -155,26 +156,6 @@ const canonicalEventSnapshots = new WeakMap<
   readonly CanonicalCalendarEvent[]
 >();
 
-function normalizeCalendarEventDate(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    const date = parseISO(value);
-    return date ? formatISO(date) : undefined;
-  }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return undefined;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? undefined : formatISO(date);
-  }
-  if (value === null || typeof value !== 'object') return undefined;
-  try {
-    const epoch = Date.prototype.getTime.call(value);
-    if (!Number.isFinite(epoch)) return undefined;
-    return formatISO(new Date(epoch));
-  } catch {
-    return undefined;
-  }
-}
-
 /** Copies only fields rendered by the calendar; the original event stays opaque and is emitted by identity. */
 /** A `repeat()` identity for a rendered event from its projected fields (the source stays opaque). */
 function calendarEventKey(event: CanonicalCalendarEvent): string {
@@ -196,7 +177,7 @@ function projectCalendarEvent(value: unknown): CanonicalCalendarEvent | undefine
     title.value.trim().length === 0
   )
     return undefined;
-  const normalizedDate = normalizeCalendarEventDate(date.value);
+  const normalizedDate = eventLocalIsoDay(date.value);
   if (!normalizedDate) return undefined;
   return Object.freeze({
     source: value as CalendarEvent & Record<string, unknown>,

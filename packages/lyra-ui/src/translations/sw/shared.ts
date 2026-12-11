@@ -145,6 +145,8 @@ const strings: LyraLocaleStrings = {
   menuLabel: 'Menyu',
   pause: 'Sitisha',
   kbdBackspaceWord: 'Backspace',
+  kbdControlVisual: 'Ctrl',
+  kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Imeenda kwenye sehemu iliyoangaziwa.',
   anchorJumpedToPage: 'Imeenda kwenye ukurasa {page}.',

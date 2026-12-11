@@ -87,6 +87,32 @@
       "profile": "standard",
       "comparisonPolicy": "evidence-only",
       "comparisonReason": "The current v8 capture differs from its historical baseline and awaits human visual review."
+    },
+    {
+      "id": "data-display-kanban--enforced-limits",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The populated board shows column limits and a disabled card. Human visual review is pending."
+    },
+    {
+      "id": "data-display-kanban--narrow",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Stacked columns and swimlanes share a 320px allocation with wrapping card titles. Human visual review is pending."
+    },
+    {
+      "id": "data-display-scheduler--week",
+      "profile": "forced-colors-state",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "The fixed week contains overlapping timed events and a multi-day all-day event. Human visual review is pending."
+    },
+    {
+      "id": "data-display-scheduler--narrow-rtl",
+      "profile": "narrow-evidence",
+      "narrowProbe": "viewport-fit",
+      "comparisonPolicy": "evidence-only",
+      "comparisonReason": "Long Arabic and unbroken event titles share a narrow right-to-left day view. Human visual review is pending."
     }
   ],
   "tagCoverage": {
@@ -125,6 +151,14 @@
     ],
     "lr-word-cloud": [
       "wordcloud--default"
+    ],
+    "lr-kanban": [
+      "data-display-kanban--enforced-limits",
+      "data-display-kanban--narrow"
+    ],
+    "lr-scheduler": [
+      "data-display-scheduler--week",
+      "data-display-scheduler--narrow-rtl"
     ]
   }
 }

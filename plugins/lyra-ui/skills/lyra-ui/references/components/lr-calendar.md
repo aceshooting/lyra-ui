@@ -34,12 +34,13 @@ either reaches 4.5:1, else white or black, whichever contrasts more; a transluce
 **Properties:**
 
 - `events: CalendarEvent[] = []` (attribute: false) — `{ readonly id?, readonly date, readonly
-title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts an ISO `YYYY-MM-DD` string, finite epoch
-  milliseconds, or a valid `Date`, then normalizes to the displayed ISO day. Invalid date/title rows
+title, readonly color?, readonly textColor?, readonly data? }`; `date` accepts an ISO `YYYY-MM-DD` string, an ISO
+  date-time string (`YYYY-MM-DDTHH:mm[:ss]`, local wall time, or with `Z`/an offset), finite epoch
+  milliseconds, or a valid `Date`, then normalizes to the displayed local ISO day. Invalid date/title rows
   are omitted; `lr-event-select.detail.event` remains the original admitted object. `color` is
   sanitized before use as the marker background; `textColor` is sanitized before use as its text
-  color. The former ignored `start`/`end` fields are not
-  part of the contract; use one event per displayed date. Input retains the first 10,000 events
+  color. `lr-scheduler` records (with `end`/`allDay`) are accepted unchanged; the calendar shows
+  each on its `date` only, so use one event per displayed date. Input retains the first 10,000 events
   while preserving event identity. A localized `limit` part discloses omitted input in all views; provide a smaller date range to include other events. Changed loss notices are
   announced politely after mount. Assign a new array to update; mutating an array and assigning it again does not.
 - `value: string = ''` — the selected ISO date

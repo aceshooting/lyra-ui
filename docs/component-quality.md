@@ -9,12 +9,12 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **342**
-- Exact same-test/same-instance populated or open axe evidence: **341**
+- Public tags: **345**
+- Exact same-test/same-instance populated or open axe evidence: **344**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
-- Visual-regression enrollment: **98** tags
-- Forced-colors visual enrollment: **11** tags
+- Visual-regression enrollment: **101** tags
+- Forced-colors visual enrollment: **14** tags
 - Manually verified assistive-technology pairings: **0**
 - Scale counter budgets: **103** tags
 
@@ -35,7 +35,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 - Capture date: 2026-08-02
 - Capture source commit: f9998fd0a9180ca8f641ba9ca871b71d29d3f4fc
 - Capture source tree dirty: yes
-- Tags with human approval for every enrolled capture: 3 of 98
+- Tags with human approval for every enrolled capture: 3 of 101
 
 ## Known limitations
 
@@ -227,6 +227,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-intersection-observer`](component-integration.md#lr-intersection-observer) | stable | automated | N/A | not recorded | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-json-schema-viewer`](component-integration.md#lr-json-schema-viewer) | stable | automated | source signal | source signal | not recorded | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-json-viewer`](component-integration.md#lr-json-viewer) | stable | automated | source signal | source signal | not recorded | source signal | configured CI | render-and-hydrate | pending human | N/A | source signal | not enrolled | not verified | measured |
+| [`lr-kanban`](component-integration.md#lr-kanban) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | pending human | N/A | source signal | visual enrolled | not verified | unmeasured |
 | [`lr-kbd`](component-integration.md#lr-kbd) | stable | automated | N/A | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-knowledge-base`](component-integration.md#lr-knowledge-base) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | measured |
 | [`lr-knowledge-base-admin`](component-integration.md#lr-knowledge-base-admin) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | measured |
@@ -242,6 +243,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-map-anchor`](component-integration.md#lr-map-anchor) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | unmeasured |
 | [`lr-markdown`](component-integration.md#lr-markdown) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | not enrolled | not verified | measured |
 | [`lr-markdown-core`](component-integration.md#lr-markdown-core) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | source signal | source signal | not enrolled | not verified | measured |
+| [`lr-markdown-editor`](component-integration.md#lr-markdown-editor) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | visual enrolled | not verified | unmeasured |
 | [`lr-mcp-app`](component-integration.md#lr-mcp-app) | stable | automated | N/A | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-media-card`](component-integration.md#lr-media-card) | stable | automated | not recorded | source signal | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-memory-panel`](component-integration.md#lr-memory-panel) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
@@ -324,6 +326,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-rubric-form`](component-integration.md#lr-rubric-form) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-sankey`](component-integration.md#lr-sankey) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-scatter-chart`](component-integration.md#lr-scatter-chart) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | not enrolled | not verified | measured |
+| [`lr-scheduler`](component-integration.md#lr-scheduler) | experimental | automated | source signal | not recorded | N/A | source signal | configured CI | render-and-hydrate | pending human | N/A | N/A | visual enrolled | not verified | unmeasured |
 | [`lr-scroller`](component-integration.md#lr-scroller) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-section-nav`](component-integration.md#lr-section-nav) | experimental | automated | source signal | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-segmented`](component-integration.md#lr-segmented) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |

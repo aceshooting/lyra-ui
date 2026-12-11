@@ -258,6 +258,13 @@ export type {
   TimeStripTick,
 } from './components/data/time-strip/time-strip.class.js';
 export type {
+  LyraSchedulerEventMap,
+  SchedulerChangeDetail,
+  SchedulerCreateDetail,
+  SchedulerEvent,
+  SchedulerView,
+} from './components/data/scheduler/scheduler.class.js';
+export type {
   EmojiPickerItem,
   EmojiPickerGroup,
   LyraEmojiPickerEventMap,
@@ -2462,9 +2469,25 @@ export type {
   LyraPivotToggleDetail,
   LyraPivotZone,
 } from './components/data/pivot-table/pivot-table.class.js';
+export type {
+  LyraKanbanCard,
+  LyraKanbanCardContext,
+  LyraKanbanCardRenderer,
+  LyraKanbanColumn,
+  LyraKanbanEventMap,
+  LyraKanbanLane,
+  LyraKanbanMoveDetail,
+  LyraKanbanPlacement,
+} from './components/data/kanban/kanban.class.js';
 export type { LyraTableEventMap } from './components/data/table/table.class.js';
 export type { LyraTabGroupEventMap } from './components/layout/tab-group/tab-group.class.js';
 export type { LyraTextareaEventMap } from './components/forms/textarea/textarea.class.js';
+export type {
+  LyraMarkdownEditorAction,
+  LyraMarkdownEditorEventMap,
+  LyraMarkdownEditorMode,
+  LyraMarkdownEditorSelectionDetail,
+} from './components/forms/markdown-editor/markdown-editor.class.js';
 export type { LyraThinkingPanelEventMap } from './components/agent-tools/thinking-panel/thinking-panel.class.js';
 export type { LyraTimeRangeEventMap } from './components/forms/time-range/time-range.class.js';
 export type { NotificationDismissReason } from './components/overlays/toast/toast-region-protocol.js';
