@@ -15240,6 +15240,7 @@ export interface LyraComponentTypeMap {
       | '--lr-style-panel-accent-max-inline-size'
       | '--lr-style-panel-column-min-inline-size'
       | '--lr-style-panel-columns'
+      | '--lr-style-panel-dialog-max-inline-size'
       | '--lr-style-panel-gap';
     attributeAliases: {
       'without-language'?: LyraStylePanel['withoutLanguage'];

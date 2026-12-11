@@ -1,6 +1,6 @@
 import { svg, type SVGTemplateResult } from 'lit';
 import { ifDefined } from 'lit/directives/if-defined.js';
-import { REFRESH_ICON_PATH, SEARCH_ICON_PATH } from './icon-paths.js';
+import { PALETTE_ICON_PATH, REFRESH_ICON_PATH, SEARCH_ICON_PATH } from './icon-paths.js';
 
 /**
  * Shared inline-SVG icon set. Every component in this library previously
@@ -81,6 +81,11 @@ export function moonIcon(): SVGTemplateResult {
 /** A display on a stand, for following the operating system's setting. */
 export function monitorIcon(): SVGTemplateResult {
   return iconFrame(svg`<rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8 M12 16v4"></path>`);
+}
+
+/** A paint palette, for appearance and design settings. */
+export function paletteIcon(): SVGTemplateResult {
+  return iconFrame(svg`<path d=${PALETTE_ICON_PATH}></path>`);
 }
 
 /** A three-bar "hamburger" glyph, for navigation and menu toggles. */

@@ -115,6 +115,23 @@ export const DesignActions: StoryObj = {
   `,
 };
 
+export const LauncherColumns: StoryObj = {
+  name: 'Design dialog in two columns',
+  parameters: {
+    docs: {
+      description: {
+        story: 'The column tokens also lay out the launcher\'s design dialog. `--lr-style-panel-dialog-max-inline-size` raises the dialog\'s 20rem default cap so two 12rem columns fit; the reset button and the design actions span both.',
+      },
+    },
+  },
+  render: () => html`
+    <lr-style-panel layout="launcher" axes="mode accent look surface density"
+      style="--lr-style-panel-columns: 2; --lr-style-panel-dialog-max-inline-size: 30rem;">
+      <lr-button slot="design-actions" size="small">Export preset</lr-button>
+    </lr-style-panel>
+  `,
+};
+
 export const SingleLanguageLauncher: StoryObj = {
   render: () => html`
     <lr-style-panel layout="launcher" axes="accent mode" without-reset without-language>

@@ -5,7 +5,10 @@ export const styles = css`
     display: block;
   }
 
-  [part='base'] {
+  /* The launcher's design dialog lays its controls out on the same column grid as the panel, so
+     the column tokens mean the same in both layouts. */
+  [part='base'],
+  .design-popover > .controls {
     --_lr-style-panel-gap: var(--lr-style-panel-gap, var(--lr-space-m));
     display: grid;
     gap: var(--_lr-style-panel-gap);
@@ -20,9 +23,13 @@ export const styles = css`
     )), 1fr));
   }
 
-  /* The accent row and the reset button span every column, so the swatches keep one row. */
+  /* The accent row, the reset button and the dialog's application actions span every column, so
+     the swatches and the actions keep one row. */
   [part='base'] > [part='accent'],
-  [part='base'] > [part='reset'] {
+  [part='base'] > [part='reset'],
+  .design-popover > .controls > [part='accent'],
+  .design-popover > .controls > [part='reset'],
+  .design-popover > .controls > .design-actions {
     grid-column: 1 / -1;
   }
 
@@ -45,6 +52,24 @@ export const styles = css`
      nine built-in accents 6 + 3; the positioner's available space still caps it on narrow screens. */
   .accent-popover {
     --lr-overlay-max-inline-size: var(--lr-style-panel-accent-max-inline-size, 100vi);
+  }
+
+  /* The dialog width token feeds the popover's private default tier, behind its public caps: an
+     explicit --lr-overlay-max-inline-size or --max-width still wins, and with none set the popover
+     keeps its own default cap. */
+  .design-popover {
+    --_lr-overlay-max-inline-size-default: var(--lr-style-panel-dialog-max-inline-size);
+  }
+
+  /* A shrink-to-fit popup only grows to its content, so with a column count requested the controls
+     ask for room for every column at its minimum; the popup's cap and the available space still
+     bound them and auto-fit drops the columns that no longer fit. Unset, the declaration is invalid
+     at computed time and the controls keep their content width. */
+  .design-popover > .controls {
+    inline-size: calc(
+      var(--lr-style-panel-columns) * var(--lr-style-panel-column-min-inline-size, var(--lr-size-12rem))
+      + (var(--lr-style-panel-columns) - 1) * var(--_lr-style-panel-gap)
+    );
   }
 
   .launcher-end {

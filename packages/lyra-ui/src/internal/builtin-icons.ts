@@ -1,4 +1,4 @@
-import { REFRESH_ICON_PATH, SEARCH_ICON_PATH } from './icon-paths.js';
+import { PALETTE_ICON_PATH, REFRESH_ICON_PATH, SEARCH_ICON_PATH } from './icon-paths.js';
 
 /** Path data of every glyph in `<lr-icon>`'s default library, keyed by `name`. */
 export const BUILTIN_ICON_PATHS: Readonly<Record<string, string>> = {
@@ -22,7 +22,7 @@ export const BUILTIN_ICON_PATHS: Readonly<Record<string, string>> = {
   monitor: 'M4 4h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 20h8m-4-5v5',
   gem: 'M7 4h10l4 5-9 11L3 9ZM3 9h18M9.5 4 8 9l4 11 4-11-1.5-5',
   'sliders-horizontal': 'M4 7h8m4 0h4M4 17h4m4 0h8M14 4.5v5M10 14.5v5',
-  palette: 'M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 1.1-2.5 1.5 1.5 0 0 1 1.1-2.5H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10ZM7.5 11.5h.01M10 7.5h.01M14.5 7.5h.01M17 11h.01',
+  palette: PALETTE_ICON_PATH,
 };
 
 /** Whether `name` is a glyph of the default library (a registered library may resolve more). */

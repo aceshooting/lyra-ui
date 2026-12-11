@@ -165207,7 +165207,6 @@
         "direct": [
           "lr-button",
           "lr-color-picker",
-          "lr-icon",
           "lr-icon-button",
           "lr-locale-picker",
           "lr-option",
@@ -165219,6 +165218,7 @@
         ],
         "transitive": [
           "lr-flag",
+          "lr-icon",
           "lr-skeleton"
         ],
         "ledger": "scripts/fixtures/component-integration.json"
@@ -165518,6 +165518,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 1
+          },
+          {
+            "name": "--lr-style-panel-dialog-max-inline-size",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-size-20rem)"
           },
           {
             "name": "--lr-style-panel-gap",

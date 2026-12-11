@@ -13,7 +13,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { monitorIcon, moonIcon, sunIcon } from '../../../internal/icons.js';
+import { monitorIcon, moonIcon, paletteIcon, sunIcon } from '../../../internal/icons.js';
 import { GEMSTONE_LABEL_KEYS } from '../../../internal/gemstone-labels.js';
 import { renderGemstoneGlyph } from '../../../internal/gemstone-glyph.js';
 import {
@@ -215,13 +215,18 @@ function isFailureAxis(value: unknown): value is LyraStylePanelFailureAxis {
  * @csspart clear-accent - The button that removes the current accent.
  * @csspart reset - The reset `lr-button`.
  * @cssprop [--lr-style-panel-gap=var(--lr-space-m)] - Space between the controls.
- * @cssprop [--lr-style-panel-columns=1] - Most columns the panel layout places its controls in; the
- *   accent row and the reset button span them all. Unset, the panel keeps one column.
+ * @cssprop [--lr-style-panel-columns=1] - Most columns the panel layout and the launcher's design
+ *   dialog place their controls in; the accent row, the reset button and the design actions span
+ *   them all. Unset, both keep one column.
  * @cssprop [--lr-style-panel-column-min-inline-size=var(--lr-size-12rem)] - Narrowest column: as the
- *   panel narrows it drops columns, down to one, rather than shrink one below this.
+ *   panel or design dialog narrows it drops columns, down to one, rather than shrink one below this.
  * @cssprop [--lr-style-panel-accent-max-inline-size=100vi] - Maximum inline size of the launcher's
  *   accent popover. Unset, the popover fits every gemstone on one row within the available space.
- * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent and light/dark icons (default `1em`).
+ * @cssprop [--lr-style-panel-dialog-max-inline-size=var(--lr-size-20rem)] -
+ *   Maximum inline size of the launcher's design dialog. Raise it with `--lr-style-panel-columns` so
+ *   the columns fit; an explicit `--lr-overlay-max-inline-size` on the launcher still takes
+ *   precedence, and the available space still caps the dialog on narrow screens.
+ * @cssprop [--lr-icon-size] - Inherited by the launcher glyphs: sets the size of the built-in accent, light/dark and design icons (default `1em`).
  * @status experimental
  * @since 32.0.0
  */
@@ -846,10 +851,10 @@ export class LyraStylePanel extends LyraElement<LyraStylePanelEventMap> {
       ${axes.includes('accent') ? popup(this.accentLabel(), renderGemstoneGlyph(accentName ? GEMSTONES[accentName].fill : undefined),
         this.renderAxis('accent'), 'accent-popover') : nothing}
       ${withDesign ? popup(this.localize('stylePanelLabel'),
-        html`<lr-icon name="palette" aria-hidden="true"></lr-icon>`,
+        paletteIcon(),
         html`${this.designBuilt ? html`${repeat(designAxes, axis => axis, axis => this.renderAxis(axis))}${reset}` : nothing}
           <div class="design-actions" ?hidden=${!this.slotPresence.has('design-actions')} ?inert=${this.disabled}><slot
-            name="design-actions"></slot></div>`, '', this.onDesignShow) : nothing}
+            name="design-actions"></slot></div>`, 'design-popover', this.onDesignShow) : nothing}
       <span class="launcher-end" ?inert=${this.disabled}><slot name="end"></slot></span>`;
   }
 

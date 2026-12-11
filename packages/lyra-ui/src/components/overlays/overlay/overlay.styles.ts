@@ -57,7 +57,7 @@ export const styles = css`
        default, so an assertive width is not silently clipped; the available space stays a hard
        limit either way. */
     inline-size: var(--lr-overlay-inline-size, auto);
-    max-inline-size: min(var(--max-width, var(--lr-overlay-max-inline-size, var(--lr-overlay-inline-size, var(--lr-size-20rem)))), var(--lr-positioner-available-inline-size, var(--lr-size-20rem)));
+    max-inline-size: min(var(--max-width, var(--lr-overlay-max-inline-size, var(--_lr-overlay-max-inline-size-default, var(--lr-overlay-inline-size, var(--lr-size-20rem))))), var(--lr-positioner-available-inline-size, var(--lr-size-20rem)));
     /* A floor for short content, itself capped by the available space so it never pushes the popup
        off-screen. The private arm lets a composing component (lr-context-menu) put its own
        component-scoped floor ahead of the shared one; it is only declared while that component's

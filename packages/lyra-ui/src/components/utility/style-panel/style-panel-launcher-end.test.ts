@@ -118,6 +118,6 @@ it('orders the launchers language, mode, accent, design, then application contro
   }
   expect(mode!.getAttribute('label')).to.match(/dark|light/i);
   expect(accent!.closest('lr-popover')?.classList.contains('accent-popover')).to.equal(true);
-  expect(design!.querySelector('lr-icon')?.getAttribute('name')).to.equal('palette');
+  expect(design!.querySelector(':scope > svg'), 'the design trigger draws its own palette glyph').to.not.equal(null);
 });
 

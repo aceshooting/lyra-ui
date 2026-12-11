@@ -2914,17 +2914,22 @@ and emits `lr-style-error-clear` for the axes it forgot; with none remembered it
 
 **CSS custom properties:** `--lr-style-panel-gap` (default `var(--lr-space-m)`) — space between the
 controls. `--lr-style-panel-columns` (default `1`) — the most columns the default `layout="panel"`
-lays its controls out in; the accent row and the reset button span every column. Unset, the panel
-keeps its single column. `--lr-style-panel-column-min-inline-size` (default `var(--lr-size-12rem)`) —
+and the design dialog of `layout="launcher"` lay their controls out in; the accent row, the reset
+button and the design actions span every column. Unset, both keep a single column. `--lr-style-panel-column-min-inline-size` (default `var(--lr-size-12rem)`) —
 the narrowest a column may get: as the panel's own width shrinks it drops columns, down to one, so
 `--lr-style-panel-columns: 2` gives two columns in a wide panel and one in a narrow one with no
 container query of your own, for example
 `lr-style-panel { --lr-style-panel-columns: 2; --lr-style-panel-column-min-inline-size: 14rem; }`.
-Neither token affects `layout="launcher"`. `--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
+In `layout="launcher"` the design dialog is capped at `--lr-style-panel-dialog-max-inline-size`
+(default `var(--lr-size-20rem)`; an explicit `--lr-overlay-max-inline-size` on the launcher still
+takes precedence), which is narrower than two default columns, so raise it with the column count, for example
+`lr-style-panel { --lr-style-panel-columns: 2; --lr-style-panel-dialog-max-inline-size: 30rem; }`;
+the available space still caps the dialog on narrow screens and it drops columns to fit.
+`--lr-style-panel-accent-max-inline-size` (default `100vi`) — maximum inline size of the
 launcher's accent popover. The accent caption reads `--lr-form-control-label-font-size`, `-font-weight` and `-color`
 like the other captions. In `layout="launcher"` the accent, light/dark and design dialog buttons are `lr-icon-button`s: the
 `--lr-icon-button-*` colour, border and radius tokens set on the host reach them, an inherited `--lr-icon-size` sizes
-their glyphs (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
+their built-in glyphs, which need no `lr-icon` registration (default `1em`), and their minimum size follows `--lr-icon-button-size-scope`, which the launcher
 group sets to the touch-target minimum.
 
 **Localization:** `stylePanelLabel`, `stylePanelMode`, `stylePanelModeLight`, `stylePanelModeDark`,

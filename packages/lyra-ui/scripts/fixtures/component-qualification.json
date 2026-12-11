@@ -59729,7 +59729,9 @@
           "src/components/utility/style-panel/style-panel-columns.test.ts",
           "src/components/utility/style-panel/style-panel-design-actions.test.ts",
           "src/components/utility/style-panel/style-panel-failed-pick.test.ts",
+          "src/components/utility/style-panel/style-panel-launcher-columns.test.ts",
           "src/components/utility/style-panel/style-panel-launcher-end.test.ts",
+          "src/components/utility/style-panel/style-panel-launcher-glyph.test.ts",
           "src/components/utility/style-panel/style-panel-lazy-launcher.test.ts",
           "src/components/utility/style-panel/style-panel.test.ts"
         ],
