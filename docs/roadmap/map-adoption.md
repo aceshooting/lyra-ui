@@ -1,6 +1,6 @@
 # Map adoption (`lr-map`, `@aceshooting/lyra-map` 2.x)
 
-Status: `@aceshooting/lyra-map` 2.1.x ships the modular MapLibre GL JS 6.20 renderer,
+Status: `@aceshooting/lyra-map` 2.2.x ships the modular MapLibre GL JS 6.20 renderer,
 `@aceshooting/lyra-map/scene` custom 3D layer support, and `@aceshooting/lyra-map/testing`, in
 addition to the camera, overlays, composition, ordering, controls, labels and lazy construction
 APIs from 1.x. Installed-package font and label rendering, selected application prototypes, visual
@@ -23,8 +23,6 @@ timers and engine CSS overrides):
 - [ ] World site application.
 - [ ] Regional site application (a separate fork of the main site's map package; re-sync first).
 - [ ] Applications already on `lr-map` drop the workarounds listed in the archived checklists.
-- [x] Publish concise non-Vite bundler worker setup guides (webpack, esbuild, Rspack) alongside
-  the Vite plugin guide.
 
 ## Exit
 
