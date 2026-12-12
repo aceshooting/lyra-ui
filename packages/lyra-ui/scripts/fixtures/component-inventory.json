@@ -101177,12 +101177,21 @@
                   },
                   {
                     "name": "options",
-                    "type": "LyraLiteChartExportOptions",
+                    "type": "LyraCsvTextOptions",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
                   }
                 ],
+                "returnType": "string"
+              }
+            ]
+          },
+          {
+            "name": "exportStandaloneSvg",
+            "overloads": [
+              {
+                "parameters": [],
                 "returnType": "string"
               }
             ]

@@ -1752,8 +1752,8 @@ view. Complete raw-source export remains host-owned.
 
 `exportData('svg')` returns the raw rendered markup: it references theme tokens such as
 `var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
-marks paint black and the grid lines disappear. `exportData('svg', { standalone: true })`
-(`LyraLiteChartExportOptions`) returns a standalone SVG document for files and other viewers: each
+marks paint black and the grid lines disappear. `exportStandaloneSvg()` returns a standalone SVG
+document for files and other viewers (`''` before the plot renders or without `XMLSerializer`): each
 element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
 weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
 `fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its
@@ -3369,8 +3369,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly decimal?: LyraCsvDecimalOption;
     readonly lineEnding?: string;
     readonly standalone?: boolean | undefined;
-  }` — `exportData()` options: the inherited CSV fields shape CSV text, and `standalone: true`
-  makes an SVG export self-contained.
+  }` — `lr-data-view`'s `exportData()` options: the inherited CSV fields shape CSV text, and
+  `standalone: true` returns the chart's `exportStandaloneSvg()` form instead of its raw SVG.
   The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;

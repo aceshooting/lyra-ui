@@ -216,7 +216,8 @@ const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined
 /** `exportData()` formats: spreadsheet-safe CSV, the serialized SVG markup, or a PNG data URL. */
 export type LyraLiteChartExportFormat = 'csv' | 'svg' | 'png';
 
-/** `exportData()` options: the shared CSV text options plus the SVG serialization mode. */
+/** `lr-data-view`'s `exportData()` options: the shared CSV text options plus the SVG
+ *  serialization mode (`lr-lite-chart` exposes the standalone form as `exportStandaloneSvg()`). */
 export interface LyraLiteChartExportOptions extends LyraCsvTextOptions {
   /** `'svg'` only. `true` returns a standalone SVG document that renders the same in isolation:
    *  the live computed paint (fill, stroke, opacity, stroke width and dashes) and typography (font
@@ -2370,12 +2371,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * returns a PNG data URL of the rendered plot at its CSS size times `devicePixelRatio`, with a
    * transparent background; it is empty while an update is pending, before the plot has a layout
    * box, or when the browser cannot draw or encode it. Use `snapshotPng()` for a settled, sized or
-   * backgrounded image. `'svg'` returns the raw rendered markup, which references the theme tokens
-   * and only paints inside this component's stylesheet; `options.standalone: true` returns a
-   * standalone SVG document with the live computed colors and fonts resolved into it, for a file
-   * download or any viewer without the component CSS.
+   * backgrounded image.
    */
-  exportData(format: LyraLiteChartExportFormat, options: LyraLiteChartExportOptions = {}): string {
+  exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
     if (format === 'png') {
       if (this.isUpdatePending || this.awaitingFitMeasurement() || !this.svgEl || this.loading || this.preparedPending || this.preparedRequestFailed) return '';
       try { return rasterizeSvgPng(this.svgEl, this.ownerDocument.defaultView?.devicePixelRatio || 1); }
@@ -2384,7 +2382,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (format === 'svg') {
       const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
       if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
-      if (options.standalone === true) return serializeStandaloneSvg(this.svgEl);
       return new XMLSerializerCtor().serializeToString(this.svgEl);
     }
     this.refreshPreparedModel();
@@ -2428,6 +2425,23 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       ], csv);
     });
     return csvLines([header, ...rows], csv);
+  }
+
+  /**
+   * Returns the rendered plot as a standalone SVG document that renders the same in isolation, for
+   * a file download, an image viewer or a design tool. `exportData('svg')` returns the raw rendered
+   * markup, which references the theme tokens and only paints inside this component's stylesheet;
+   * here the live computed paint (fill, stroke, opacity, stroke width and dashes) and typography
+   * (font family, size, weight, text fill and anchor) are written onto every element as concrete
+   * presentation attributes, `style` attributes and their `var()` references are dropped, and the
+   * root carries `xmlns`, its rendered `width`/`height` and a `viewBox`. The live plot is not
+   * modified; web fonts are named, not embedded. Returns `''` before the plot renders or when the
+   * browser cannot serialize it.
+   */
+  exportStandaloneSvg(): string {
+    const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
+    if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
+    return serializeStandaloneSvg(this.svgEl);
   }
 
   override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {

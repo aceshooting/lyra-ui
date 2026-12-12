@@ -791,16 +791,16 @@ export const ExportPng: Story = {
   </section>`,
 };
 
-/** `exportData('svg', { standalone: true })` writes the live colors and fonts into the markup, so
- *  the image below renders the themed chart with no component CSS in scope. Without the option the
- *  raw markup keeps token references that only resolve inside the component. */
+/** `exportStandaloneSvg()` writes the live colors and fonts into the markup, so the image below
+ *  renders the themed chart with no component CSS in scope. The raw `exportData('svg')` markup
+ *  keeps token references that only resolve inside the component. */
 export const ExportStandaloneSvg: Story = {
   render: () => html`<section>
     <button type="button" @click=${(event: Event) => {
       const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
       const chart = section.querySelector<LyraLiteChart>('[data-export-source]')!;
       const preview = section.querySelector('img')!;
-      const markup = chart.exportData('svg', { standalone: true });
+      const markup = chart.exportStandaloneSvg();
       const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
       preview.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
       preview.src = url;

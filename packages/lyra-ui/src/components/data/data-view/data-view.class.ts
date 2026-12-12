@@ -129,7 +129,8 @@ interface ChartExporter {
   readonly isUpdatePending: boolean;
   snapshotPng?(): Promise<string>;
   readonly updateComplete: Promise<unknown>;
-  exportData(format: string, options?: { readonly standalone?: boolean | undefined }): unknown;
+  exportData(format: string): unknown;
+  exportStandaloneSvg(): unknown;
 }
 
 /**
@@ -361,7 +362,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
     if (format === 'svg') {
       const chart = this.chartElement();
       if (this.isUpdatePending || chart?.isUpdatePending) return '';
-      const svg = chart?.exportData?.('svg', options.standalone === true ? { standalone: true } : {});
+      const svg = options.standalone === true ? chart?.exportStandaloneSvg?.() : chart?.exportData?.('svg');
       return typeof svg === 'string' ? svg : '';
     }
     const model = this.model;
@@ -569,7 +570,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         if (!chart) throw new Error('No chart is shown.');
         await chart.updateComplete;
         if (!current()) return;
-        let result: unknown = await chart.exportData(format, format === 'svg' ? { standalone: true } : {});
+        let result: unknown = format === 'svg' ? chart.exportStandaloneSvg() : await chart.exportData(format);
         if (current() && format === 'png' && result === '' && chart.snapshotPng) result = await chart.snapshotPng();
         if (!current()) return;
         if (format === 'svg') {

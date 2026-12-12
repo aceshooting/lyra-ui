@@ -753,7 +753,7 @@ describe('<lr-data-view>', () => {
     expect(raw).to.equal(chart(el)!.exportData('svg'));
     expect(raw.includes('var(')).to.equal(true);
     expect(el.exportData('svg', { standalone: false })).to.equal(raw);
-    expect(el.exportData('svg', { standalone: true })).to.equal(chart(el)!.exportData('svg', { standalone: true }));
+    expect(el.exportData('svg', { standalone: true })).to.equal(chart(el)!.exportStandaloneSvg());
   });
 
   it('downloads the chart PNG data URL and fails closed when the chart returns no PNG', async () => {

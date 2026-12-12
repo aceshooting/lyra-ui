@@ -634,8 +634,8 @@ view. Complete raw-source export remains host-owned.
 
 `exportData('svg')` returns the raw rendered markup: it references theme tokens such as
 `var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
-marks paint black and the grid lines disappear. `exportData('svg', { standalone: true })`
-(`LyraLiteChartExportOptions`) returns a standalone SVG document for files and other viewers: each
+marks paint black and the grid lines disappear. `exportStandaloneSvg()` returns a standalone SVG
+document for files and other viewers (`''` before the plot renders or without `XMLSerializer`): each
 element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
 weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
 `fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its

@@ -27777,7 +27777,7 @@ A chart is offered only when the data suits it (`availableViews`). The bar chart
 
 `view` is the requested view and the component never rewrites it. While the data or `views` rule it out, the table shows (`activeView`), and the chart returns when the data suits it again. Toggling and picking go through cancelable requests; programmatic writes are silent. A committed toggle is announced through the shared live region, and focus stays on the pressed toggle. Events of the composed children stay inside the component.
 
-Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportData('svg', { standalone: true })` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
+Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportStandaloneSvg()` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
 
 Sorting, pagination controls, multiple series and chart styling stay with `lr-table` and `lr-lite-chart`; compose those directly when a panel needs them.
 
@@ -53107,8 +53107,8 @@ view. Complete raw-source export remains host-owned.
 
 `exportData('svg')` returns the raw rendered markup: it references theme tokens such as
 `var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
-marks paint black and the grid lines disappear. `exportData('svg', { standalone: true })`
-(`LyraLiteChartExportOptions`) returns a standalone SVG document for files and other viewers: each
+marks paint black and the grid lines disappear. `exportStandaloneSvg()` returns a standalone SVG
+document for files and other viewers (`''` before the plot renders or without `XMLSerializer`): each
 element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
 weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
 `fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its
@@ -54723,8 +54723,8 @@ These named interfaces and helper signatures are available to typed integrations
     readonly decimal?: LyraCsvDecimalOption;
     readonly lineEnding?: string;
     readonly standalone?: boolean | undefined;
-  }` — `exportData()` options: the inherited CSV fields shape CSV text, and `standalone: true`
-  makes an SVG export self-contained.
+  }` — `lr-data-view`'s `exportData()` options: the inherited CSV fields shape CSV text, and
+  `standalone: true` returns the chart's `exportStandaloneSvg()` form instead of its raw SVG.
   The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;

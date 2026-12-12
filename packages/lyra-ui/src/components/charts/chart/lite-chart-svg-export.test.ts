@@ -50,7 +50,7 @@ const parts = (root: ParentNode, part: string): Element[] => Array.from(root.que
 describe('lr-lite-chart standalone SVG export', () => {
   it('resolves bar fills, themed grid strokes and axis typography for an isolated viewer', async () => {
     const el = await bar();
-    const markup = el.exportData('svg', { standalone: true });
+    const markup = el.exportStandaloneSvg();
     expect(markup.startsWith('<svg')).to.equal(true);
     expect(markup.includes('var(')).to.equal(false);
     const isolated = isolate(markup);
@@ -98,7 +98,7 @@ describe('lr-lite-chart standalone SVG export', () => {
 
   it('keeps distinct pie slice colors in an isolated viewer', async () => {
     const el = await pie();
-    const markup = el.exportData('svg', { standalone: true });
+    const markup = el.exportStandaloneSvg();
     expect(markup.includes('var(')).to.equal(false);
     const isolated = isolate(markup);
     try {
@@ -113,25 +113,24 @@ describe('lr-lite-chart standalone SVG export', () => {
   it('never modifies the live plot', async () => {
     const el = await bar();
     const before = new XMLSerializer().serializeToString(plot(el));
-    el.exportData('svg', { standalone: true });
+    el.exportStandaloneSvg();
     expect(new XMLSerializer().serializeToString(plot(el))).to.equal(before);
   });
 
-  it('keeps the raw rendered markup when standalone is unset or false', async () => {
+  it('keeps exportData(\'svg\') the raw rendered markup', async () => {
     const el = await bar();
     const raw = new XMLSerializer().serializeToString(plot(el));
     expect(el.exportData('svg')).to.equal(raw);
     expect(el.exportData('svg', {})).to.equal(raw);
-    expect(el.exportData('svg', { standalone: false })).to.equal(raw);
     expect(raw.includes('var(--lr-chart-color-1')).to.equal(true);
   });
 
-  it('returns an empty string in standalone mode when the owner realm has no XMLSerializer', async () => {
+  it('returns an empty standalone SVG when the owner realm has no XMLSerializer', async () => {
     const el = await bar();
     const descriptor = Object.getOwnPropertyDescriptor(window, 'XMLSerializer');
     try {
       Object.defineProperty(window, 'XMLSerializer', { configurable: true, value: undefined });
-      expect(el.exportData('svg', { standalone: true })).to.equal('');
+      expect(el.exportStandaloneSvg()).to.equal('');
     } finally {
       if (descriptor) Object.defineProperty(window, 'XMLSerializer', descriptor);
       else Reflect.deleteProperty(window, 'XMLSerializer');

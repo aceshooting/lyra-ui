@@ -18423,7 +18423,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 526,
+              "line": 527,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
