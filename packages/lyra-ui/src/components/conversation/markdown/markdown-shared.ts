@@ -117,20 +117,25 @@ export class MarkdownOwnedAnimationFrameController {
       resolve: resolveFrame,
     };
     this.pending = pending;
+    // Settles only after the frame's work: WebKit can drain microtasks inside synchronous DOM
+    // parsing, so settling first lets an `updateComplete` waiter resume before the frame renders.
+    const run = (): void => {
+      try { callback(); } finally { pending.resolve(); }
+    };
     try {
       pending.handle = owner.requestAnimationFrame(() => {
         if (this.pending !== pending) return;
         this.pending = undefined;
         owner.clearTimeout(pending.fallback);
-        pending.resolve();
-        callback();
+        run();
       });
       if (this.pending === pending) {
         // Background documents can stop receiving animation frames.
         pending.fallback = owner.setTimeout(() => {
           if (this.pending !== pending) return;
-          this.cancel();
-          callback();
+          this.pending = undefined;
+          owner.cancelAnimationFrame(pending.handle!);
+          run();
         }, 100);
       }
     } catch {

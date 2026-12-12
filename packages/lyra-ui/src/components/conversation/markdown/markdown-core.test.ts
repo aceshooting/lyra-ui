@@ -114,6 +114,15 @@ it("clears aria-busy when optional-peer loading settles without changing the fal
   }
 });
 
+/** Connects a fresh element whose first update is held, so its [part="content"] root is never
+ *  rendered. Relying on fixtureSync() timing is not enough: WebKit can drain microtasks inside the
+ *  connect-time sanitizer call, letting Lit's first update render before fixtureSync() returns. */
+function connectWithFirstUpdateHeld<T extends HTMLElement>(tag: string): T {
+  const el = document.createElement(tag) as T;
+  (el as unknown as { shouldUpdate(): boolean }).shouldUpdate = () => false;
+  return fixtureSync(html`${el}`) as unknown as T;
+}
+
 describe("lr-markdown-core", () => {
   it("renders sanitized GFM content (heading/bold/link/blockquote/table) identically to lr-markdown", async () => {
     const content = `# Heading
@@ -1174,9 +1183,8 @@ describe("heading anchors / scrollToAnchor (unaffected by the shiki split)", () 
   });
 
   it("applyAnchor/computeSelectionAnchor no-op when the content root is not yet in the DOM", async () => {
-    const el = fixtureSync(
-      html`<lr-markdown-core content=${"# Title"}></lr-markdown-core>`
-    ) as LyraMarkdownCore;
+    const el = connectWithFirstUpdateHeld<LyraMarkdownCore>("lr-markdown-core");
+    el.content = "# Title";
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );
@@ -1185,9 +1193,6 @@ describe("heading anchors / scrollToAnchor (unaffected by the shiki split)", () 
       computeSelectionAnchor(range: Range): unknown;
     };
     const internals = el as unknown as Internals;
-    // computeSelectionAnchor() first, synchronously -- awaiting applyAnchor() below yields at
-    // least one microtask, which is enough for Lit's already-scheduled first update to slip in
-    // and render [part="content"], which would otherwise make this a false negative.
     const range = document.createRange();
     expect(internals.computeSelectionAnchor(range)).to.equal(null);
     expect(await internals.applyAnchor({ kind: "fragment", id: "x" })).to.be
@@ -2231,11 +2236,8 @@ describe("scrollToAnchor / highlights (text-quote)", () => {
   assertMarkdownTextSelection('lr-markdown-core');
 
   it("repaintHighlights no-ops when the content root is not yet in the DOM", () => {
-    const el = fixtureSync(
-      html`<lr-markdown-core></lr-markdown-core>`
-    ) as LyraMarkdownCore;
-    // Precondition: fixtureSync() connects but does not await the first Lit update, so the
-    // [part="content"] wrapper hasn't been rendered into the shadow root yet.
+    const el = connectWithFirstUpdateHeld<LyraMarkdownCore>("lr-markdown-core");
+    // Precondition: the held first update has not rendered the [part="content"] wrapper.
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );

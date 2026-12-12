@@ -413,6 +413,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   private rememberedFocus?: { node: HTMLElement; index: number; selector: string };
   private readonly codeHeader: MarkdownCodeHeaderController;
   private codeBlocks: MarkdownCodeBlockRecord[] = [];
+  private renderGeneration = 0;
 
   private readonly handleKatexResolved = (): void => {
     if (!this.isConnected) return;
@@ -739,6 +740,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     session?.update(this.content ?? '');
     session?.step(true, true);
     this.codeBlocks = [];
+    const generation = ++this.renderGeneration;
     const outcome = renderMarkdownDocument({
       tag: this.markdownVariant.tag, deps, htmlMode: normalizeMarkdownHtmlMode(this.htmlMode), math: this.math,
       codeBlockHeader: this.codeBlockHeader, withoutImages: this.withoutImages, linkSchemes: parseLinkSchemes(this.linkSchemes),
@@ -746,6 +748,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
       onParsed: () => this.maybeLoadKatex(),
       isKatexConfirmedMissing: () => this.markdownVariant.katexState.isConfirmedMissing(),
     });
+    // WebKit can run pending microtasks inside the synchronous sanitizer, so a Lit update may have
+    // rendered newer content re-entrantly; this older outcome must not overwrite it.
+    if (generation !== this.renderGeneration) return;
     if (outcome.headingTree) this.headingTree = outcome.headingTree;
     if (outcome.status === 'fallback') {
       this.renderedHtml = null;

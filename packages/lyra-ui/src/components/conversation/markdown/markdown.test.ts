@@ -217,6 +217,15 @@ it("parses GFM tables, code blocks, links, headings, and blockquotes with part a
   ).to.be.false;
 });
 
+/** Connects a fresh element whose first update is held, so its [part="content"] root is never
+ *  rendered. Relying on fixtureSync() timing is not enough: WebKit can drain microtasks inside the
+ *  connect-time sanitizer call, letting Lit's first update render before fixtureSync() returns. */
+function connectWithFirstUpdateHeld<T extends HTMLElement>(tag: string): T {
+  const el = document.createElement(tag) as T;
+  (el as unknown as { shouldUpdate(): boolean }).shouldUpdate = () => false;
+  return fixtureSync(html`${el}`) as unknown as T;
+}
+
 describe("lr-content-settled", () => {
   it("fires a composed, bubbling, null-detail event once a fresh parse reaches [part='content']", async () => {
     const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
@@ -2385,9 +2394,8 @@ describe("scrollToAnchor (fragment)", () => {
   });
 
   it("applyAnchor/computeSelectionAnchor no-op when the content root is not yet in the DOM", async () => {
-    const el = fixtureSync(
-      html`<lr-markdown content=${"# Title"}></lr-markdown>`
-    ) as LyraMarkdown;
+    const el = connectWithFirstUpdateHeld<LyraMarkdown>("lr-markdown");
+    el.content = "# Title";
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );
@@ -2396,9 +2404,6 @@ describe("scrollToAnchor (fragment)", () => {
       computeSelectionAnchor(range: Range): unknown;
     };
     const internals = el as unknown as Internals;
-    // computeSelectionAnchor() first, synchronously -- awaiting applyAnchor() below yields at
-    // least one microtask, which is enough for Lit's already-scheduled first update to slip in
-    // and render [part="content"], which would otherwise make this a false negative.
     const range = document.createRange();
     expect(internals.computeSelectionAnchor(range)).to.equal(null);
     expect(await internals.applyAnchor({ kind: "fragment", id: "x" })).to.be
@@ -2651,9 +2656,8 @@ describe("scrollToAnchor / highlights (text-quote)", () => {
   });
 
   it("repaintHighlights no-ops when the content root is not yet in the DOM", () => {
-    const el = fixtureSync(html`<lr-markdown></lr-markdown>`) as LyraMarkdown;
-    // Precondition: fixtureSync() connects but does not await the first Lit update, so the
-    // [part="content"] wrapper hasn't been rendered into the shadow root yet.
+    const el = connectWithFirstUpdateHeld<LyraMarkdown>("lr-markdown");
+    // Precondition: the held first update has not rendered the [part="content"] wrapper.
     expect(el.shadowRoot!.querySelector('[part="content"]') === null).to.equal(
       true
     );
@@ -3258,6 +3262,36 @@ describe("shiki dark-theme signal", () => {
     wrapper.style.setProperty("--lr-theme-color-text-normal", "#f2f2f2");
     wrapper.style.setProperty("--lr-theme-color-surface-default", "#1a1a1a");
     await waitUntil(() => content.getAttribute("data-dark-theme") === "true");
+  });
+});
+
+describe("re-entrant rendering", () => {
+  it("keeps a newer render that ran inside the sanitizer instead of the older outcome", async () => {
+    const el = (await fixture(html`<lr-markdown content=${"# Old"}></lr-markdown>`)) as LyraMarkdown;
+    await waitUntil(() => el.shadowRoot!.querySelector("h1")?.textContent === "Old");
+    const purify = (await loadMarkdownDeps()).DOMPurify!;
+    const original = purify.sanitize;
+    let reentered = false;
+    // WebKit can drain microtasks inside synchronous DOM parsing, so a Lit update (and its render)
+    // may run in the middle of an outer sanitize call; simulate that deterministically.
+    purify.sanitize = function (this: unknown, ...args: Parameters<typeof original>) {
+      const result = original.apply(this, args);
+      if (!reentered) {
+        reentered = true;
+        el.content = "# Newer";
+        el.renderMarkdown();
+      }
+      return result;
+    } as typeof original;
+    try {
+      el.content = "# Stale";
+      await el.updateComplete;
+    } finally {
+      purify.sanitize = original;
+    }
+    expect(reentered).to.equal(true);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("h1")?.textContent).to.equal("Newer");
   });
 });
 
