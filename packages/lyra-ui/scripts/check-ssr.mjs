@@ -562,7 +562,13 @@ for (const mode of ['preview', 'split']) {
     { elementRenderers: animatedImageContext.elementRenderers }
   ));
   const fallback = editorHtml.match(/<div[^>]*part="preview-fallback"[^>]*>([\s\S]*?)<\/div>/)?.[1];
-  assert.equal(fallback?.replace(/<!--[\s\S]*?-->/g, ''), 'Draft &lt;sample&gt;');
+  // Strip template marker comments until none remain, so a removal cannot splice a new `<!--`.
+  let fallbackText = fallback;
+  for (let previous; fallbackText !== previous;) {
+    previous = fallbackText;
+    fallbackText = fallbackText?.replace(/<!--[\s\S]*?-->/g, '');
+  }
+  assert.equal(fallbackText, 'Draft &lt;sample&gt;');
 }
 
 const populatedFlowNodes = [
