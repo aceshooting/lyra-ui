@@ -15132,7 +15132,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "e62e6e99ddc586d2f9ba",
+      "fingerprint": "790300b88069590bf216",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -16814,7 +16814,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "c60318288070fe7ec66b",
+      "fingerprint": "a6baf3afb7300d34999b",
       "routes": [
         "src/svelte.ts"
       ],
@@ -16830,7 +16830,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "a860b1bd932858a22660",
+      "fingerprint": "d2c7ec4e7b358ed99df6",
       "routes": [
         "src/svelte.ts"
       ],
@@ -17455,7 +17455,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "dafa73b1c594fe875909",
+      "fingerprint": "43c9be03a9f06cae5ea1",
       "routes": [
         "src/vue.ts"
       ],
@@ -17847,7 +17847,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "b9d3bec67311dfedec8a",
+      "fingerprint": "2458efc1745b7d90e04c",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -26411,6 +26411,27 @@
         "kind": "utility",
         "name": "components-viewers-pdf-viewer-pdf-annotation-model-contracts",
         "declaration": "LyraPdfAnnotation"
+      }
+    },
+    {
+      "module": "src/components/charts/chart/lite-chart.class.ts",
+      "exportName": "LyraLiteChartExportOptions",
+      "kind": "interface",
+      "fingerprint": "a6a1df70589a92546160",
+      "routes": [
+        "src/all.ts",
+        "src/components/charts/chart/lite-chart.class.ts",
+        "src/components/charts/index.ts",
+        "src/components/lr-lite-chart.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/charts.md",
+      "family": "charts",
+      "locator": {
+        "kind": "utility",
+        "name": "components-charts-chart-lite-chart-contracts",
+        "declaration": "LyraLiteChartExportOptions"
       }
     }
   ],
