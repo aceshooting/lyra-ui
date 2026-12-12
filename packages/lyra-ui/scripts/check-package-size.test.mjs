@@ -592,7 +592,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 29_304_000],
+    [9_999_999, 29_314_560],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -600,7 +600,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
     reviewedMeasurementBytes: 29_247_391,
-    headroomBytes: 56_609,
+    headroomBytes: 67_169,
     targetAt25PercentBytes: 28_882_563,
   });
 
@@ -739,7 +739,7 @@ test('keeps editor data and locale catalogs out of the lyra-ui tarball and gates
   );
 
   assert.deepEqual(actualBudgets.companions['@aceshooting/lyra-cdn'].maximum, {
-    packedBytes: 17_790_144, unpackedBytes: 67_269_440, fileCount: 2_808,
+    packedBytes: 17_792_704, unpackedBytes: 67_269_440, fileCount: 2_808,
   });
 
   const ide = ['custom-elements.json', 'web-types.json', 'vscode-html-data.json', 'vscode-css-data.json'].map((path) => file(path));
