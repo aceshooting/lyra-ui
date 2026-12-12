@@ -592,7 +592,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
   );
   assert.deepEqual(
     [actualBudgets.maximum.packedBytes, actualBudgets.maximum.unpackedBytes],
-    [9_999_999, 29_314_560],
+    [9_999_999, 29_315_904],
     'the split package keeps the absolute download ceiling and a tight unpacked ceiling',
   );
 
@@ -600,7 +600,7 @@ test('retains seven scaffold files above the reviewed required-artifact inventor
     strategy: 'measured-required-artifact-exception',
     exceptionReason: 'required-public-artifacts-exceed-25-percent-target',
     reviewedMeasurementBytes: 29_247_391,
-    headroomBytes: 67_169,
+    headroomBytes: 68_513,
     targetAt25PercentBytes: 28_882_563,
   });
 

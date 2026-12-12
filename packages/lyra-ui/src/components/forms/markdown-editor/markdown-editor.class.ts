@@ -267,7 +267,7 @@ function isMode(value: unknown): value is LyraMarkdownEditorMode {
  * @cssstate user-valid - `valid` after the user has interacted.
  * @cssstate user-invalid - `invalid` after the user has interacted.
  * @status experimental
- * @since unreleased
+ * @since 36.2.0
  */
 export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   // GENERATED DEFAULT-STRING SLICE: START

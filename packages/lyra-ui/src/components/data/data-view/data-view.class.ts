@@ -194,7 +194,7 @@ interface ChartExporter {
  * @csspart chart - The `lr-lite-chart` of the bar and pie views.
  * @csspart export - The download `lr-export-button` in the panel header.
  * @status experimental
- * @since unreleased
+ * @since 36.2.0
  */
 export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

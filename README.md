@@ -399,7 +399,7 @@ To explore the repository without a local install, [open it in StackBlitz](https
 
 ## Status
 
-`@aceshooting/lyra-ui` source is versioned at `36.1.0`; `@aceshooting/lyra-flags` source at `3.0.0`
+`@aceshooting/lyra-ui` source is versioned at `36.2.0`; `@aceshooting/lyra-flags` source at `3.0.0`
 — see each package's own `CHANGELOG.md` for release history. Published npm versions can lag these
 source versions while a release is being qualified. `lyra-ide`, `lyra-translations` and `lyra-cdn` version in
 lockstep with `lyra-ui`; `lyra-flags`, `lyra-docs`, `lyra-gen`, `lyra-map` and `lyra-3d` version independently
