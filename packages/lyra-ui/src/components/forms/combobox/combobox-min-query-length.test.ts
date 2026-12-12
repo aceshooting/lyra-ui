@@ -378,3 +378,48 @@ it('retires settled rich results below the minimum and shows only the next provi
   expect(el.shadowRoot!.textContent).not.to.include('North');
   expect(calls).to.deep.equal(['north', 'south']);
 });
+
+describe('lr-combobox minimum query length with committed text', () => {
+  const apples: ComboboxSource = async () => [{ value: 'apples', label: 'Apples' }];
+  async function committedText(value: string, minimum = 1): Promise<LyraCombobox> {
+    const el = await fixture<LyraCombobox>(html`<lr-combobox label="Fruit" commit="text" min-query-length=${minimum}
+      source-delay="0" .source=${apples}></lr-combobox>`);
+    el.value = value;
+    await settle(el);
+    return el;
+  }
+
+  for (const key of ['ArrowDown', 'ArrowUp']) {
+    it(`opens on ${key} after Escape using the committed text show() reopens on`, async () => {
+      const el = await committedText('ap');
+      await focusByKeyboard(input(el));
+      await waitUntil(() => el.open, 'focus opens on the committed text');
+      await sendKeys({ press: 'Escape' });
+      await settle(el);
+      expectClosed(el);
+      expect(el.shadowRoot!.activeElement === input(el)).to.equal(true);
+      expect(input(el).value).to.equal('ap');
+      expect(el.value).to.equal('ap');
+
+      await sendKeys({ press: key });
+      await waitUntil(() => el.open, `${key} reopens on the committed text`);
+      expect(input(el).value).to.equal('ap');
+      expect(el.value).to.equal('ap');
+    });
+  }
+
+  for (const [value, minimum] of [['', 1], ['ap', 3]] as const) {
+    it(`keeps arrows and show() closed for committed text ${JSON.stringify(value)} below a minimum of ${minimum}`, async () => {
+      const el = await committedText(value, minimum);
+      await focusByKeyboard(input(el));
+      await sendKeys({ press: 'ArrowDown' });
+      await sendKeys({ press: 'ArrowUp' });
+      await settle(el);
+      expectClosed(el);
+      await el.show();
+      await settle(el);
+      expectClosed(el);
+      expect(el.value).to.equal(value);
+    });
+  }
+});

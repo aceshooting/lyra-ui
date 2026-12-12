@@ -731,9 +731,29 @@ describe('<lr-data-view>', () => {
   it('downloads the active chart as SVG', async () => {
     const el = await mount();
     await showView(el, 'bar');
+    await waitUntil(() => chart(el)!.shadowRoot?.querySelector('[part="bar"]') != null, 'bars rendered');
+    await chart(el)!.updateComplete;
     const download = await captureDownload(() => chooseFormat(el, 'svg'));
     expect(download.name).to.equal('data.svg');
     expect(download.text.startsWith('<svg')).to.equal(true);
+    // The saved file is the standalone form: no token reference survives and the bar paint is concrete.
+    expect(download.text.includes('var(')).to.equal(false);
+    expect(download.text).to.equal(el.exportData('svg', { standalone: true }));
+    const bar = chart(el)!.shadowRoot!.querySelector('[part="bar"]')!;
+    const parsed = new DOMParser().parseFromString(download.text, 'image/svg+xml');
+    expect(parsed.querySelector('[part="bar"]')!.getAttribute('fill')).to.equal(getComputedStyle(bar).fill);
+  });
+
+  it('keeps the synchronous SVG export raw unless standalone is requested', async () => {
+    const el = await mount();
+    await showView(el, 'bar');
+    await waitUntil(() => chart(el)!.shadowRoot?.querySelector('[part="bar"]') != null, 'bars rendered');
+    await chart(el)!.updateComplete;
+    const raw = el.exportData('svg');
+    expect(raw).to.equal(chart(el)!.exportData('svg'));
+    expect(raw.includes('var(')).to.equal(true);
+    expect(el.exportData('svg', { standalone: false })).to.equal(raw);
+    expect(el.exportData('svg', { standalone: true })).to.equal(chart(el)!.exportData('svg', { standalone: true }));
   });
 
   it('downloads the chart PNG data URL and fails closed when the chart returns no PNG', async () => {

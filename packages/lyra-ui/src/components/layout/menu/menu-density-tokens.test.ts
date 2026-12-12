@@ -74,6 +74,15 @@ describe('menu density tokens', () => {
     expect(icon.fontSize).to.equal(base.fontSize);
   });
 
+  it('take menu spacing from the menu token, not the popover content-padding token, inside a dropdown', async () => {
+    const { menu, list } = await openMenu('--lr-transition-fast: 0ms; --lr-overlay-content-padding: 23px; --lr-menu-padding: 7px');
+    const dropdown = menu.closest('lr-dropdown')!;
+    const content = getComputedStyle(dropdown.shadowRoot!.querySelector('[part~="content"]')!);
+    expect(content.paddingBlockStart).to.equal(resolvedInShadow(dropdown, 'padding: var(--lr-space-xs)', 'padding-block-start'));
+    expect(content.paddingBlockStart).not.to.equal('23px');
+    expect(list.paddingBlockStart).to.equal('7px');
+  });
+
   it('retune the list scrollbar from the theme-level scrollbar hooks, defaulting to auto', async () => {
     const { menu } = await openMenu('--lr-transition-fast: 0ms');
     const list = menu.shadowRoot!.querySelector('[part="list"]') as HTMLElement;

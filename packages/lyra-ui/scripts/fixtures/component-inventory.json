@@ -51188,7 +51188,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "LyraCsvTextOptions",
+                    "type": "LyraLiteChartExportOptions",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
@@ -65064,6 +65064,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "var(--lr-transition-fast)"
+          },
+          {
+            "name": "--lr-menu-padding",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-space-xs)"
           },
           {
             "name": "--lr-overlay-arrow-size",
@@ -101171,7 +101177,7 @@
                   },
                   {
                     "name": "options",
-                    "type": "LyraCsvTextOptions",
+                    "type": "LyraLiteChartExportOptions",
                     "optional": false,
                     "hasDefault": true,
                     "default": "{}"
@@ -112669,6 +112675,15 @@
             "default": null
           },
           {
+            "name": "copy-label",
+            "property": "copyLabel",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "copy-text",
             "property": "copyText",
             "type": "string",
@@ -112726,6 +112741,25 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "success-label",
+            "property": "successLabel",
+            "type": "string | undefined",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "tooltip",
+            "property": "tooltip",
+            "type": "LyraCopyButtonTooltip",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "full"
           }
         ],
         "properties": [
@@ -112748,6 +112782,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "[]"
+          },
+          {
+            "name": "copyLabel",
+            "attribute": "copy-label",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "copyText",
@@ -112816,6 +112859,25 @@
             "deprecated": null,
             "hasDefault": true,
             "default": false
+          },
+          {
+            "name": "successLabel",
+            "attribute": "success-label",
+            "type": "string | undefined",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "tooltip",
+            "attribute": "tooltip",
+            "type": "LyraCopyButtonTooltip",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "full"
           }
         ],
         "slots": [
@@ -188703,6 +188765,12 @@
         ],
         "cssProperties": [
           {
+            "name": "--lr-form-control-focus-outline",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)"
+          },
+          {
             "name": "--lr-form-control-focus-shadow",
             "deprecated": null,
             "hasDefault": true,
@@ -188799,6 +188867,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "16px"
+          },
+          {
+            "name": "--lr-form-control-transition",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "none"
           },
           {
             "name": "--lr-token-input-action-hover-bg",

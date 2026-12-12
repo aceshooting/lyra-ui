@@ -115,9 +115,38 @@ try {
   const bytes = await new HappyResponse('ok').bytes();
   assert.ok(bytes instanceof Uint8Array && bytes.length === 2, 'Response.bytes() resolves the body as a Uint8Array');
   removeBytes();
+
+  // An application renders the approval bar conditionally and awaits only its own update: the
+  // exported driver must still reach the bar's real action exactly once.
+  const { submitConfirmDecision } = await import('../dist/testing/index.js');
+  await import('../dist/components/lr-confirm-bar.js');
+  const { LitElement, html, nothing } = await import('lit');
+  class ConditionalApproval extends LitElement {
+    static properties = { pending: { type: Boolean } };
+    constructor() {
+      super();
+      this.pending = false;
+    }
+    render() {
+      return this.pending ? html`<lr-confirm-bar></lr-confirm-bar>` : nothing;
+    }
+  }
+  customElements.define('happy-conditional-approval', ConditionalApproval);
+  const approvalView = document.createElement('happy-conditional-approval');
+  document.body.append(approvalView);
+  await approvalView.updateComplete;
+  approvalView.pending = true;
+  await approvalView.updateComplete;
+  const approvalBar = approvalView.renderRoot.querySelector('lr-confirm-bar');
+  assert.ok(approvalBar?.isConnected, 'the conditional bar is connected');
+  let approveRequests = 0;
+  approvalBar.addEventListener('lr-approve-request', () => { approveRequests++; });
+  await submitConfirmDecision(approvalBar, 'approved');
+  assert.equal(approveRequests, 1, 'the driver dispatches exactly one approval request on a just-rendered bar');
+  assert.equal(approvalBar.decision, 'approved', 'the just-rendered bar settles its decision');
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(errors.map(String), [], 'no synchronous or deferred Happy DOM errors');
-  console.log('check-happy-dom: public shims support live shadow stylesheet lists and marked token scopes.');
+  console.log('check-happy-dom: public shims support live shadow stylesheet lists, marked token scopes and drivers on just-rendered components.');
 } finally {
   document.body.innerHTML = '';
   await window.happyDOM.abort();

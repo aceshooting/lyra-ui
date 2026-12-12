@@ -1,9 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse, settlePointer } from '../../../../test/wtr-mouse.js';
-import { setForcedColors } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 import '../../lr-token-input.js';
+import '../../lr-input.js';
 import type { LyraTokenInput } from '../../lr-token-input.js';
 
 function draft(field: LyraTokenInput): HTMLInputElement {
@@ -436,5 +437,64 @@ describe('token input limits, windowing and inert surfaces', () => {
     reusedFirst.querySelector<HTMLButtonElement>('[part~="remove"]')!.click();
     await field.updateComplete;
     expect(field.value).to.deep.equal(['Charlie']);
+  });
+});
+
+describe('lr-token-input: shared form-control transition and focus outline', () => {
+  const row = (el: Element): HTMLElement =>
+    el.shadowRoot!.querySelector<HTMLElement>('[part~="input-wrapper"]')!;
+
+  it('keeps no row transition while the shared token is unset', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="T"></lr-token-input>`);
+    expect(getComputedStyle(row(el)).transitionDuration).to.equal('0s');
+  });
+
+  it('applies --lr-form-control-transition to the row exactly as lr-input does', async () => {
+    const parent = await fixture<HTMLElement>(html`<div style="--lr-form-control-transition: border-color 333ms, box-shadow 333ms">
+      <lr-token-input label="T"></lr-token-input><lr-input label="I"></lr-input></div>`);
+    const token = getComputedStyle(row(parent.querySelector('lr-token-input')!));
+    const input = getComputedStyle(row(parent.querySelector('lr-input')!));
+    expect(token.transitionProperty).to.equal('border-color, box-shadow');
+    expect(token.transitionDuration).to.equal('0.333s, 0.333s');
+    expect([token.transitionProperty, token.transitionDuration]).to.deep.equal([input.transitionProperty, input.transitionDuration]);
+  });
+
+  it('stops the transition under reduced motion', async () => {
+    const parent = await fixture<HTMLElement>(html`<div style="--lr-form-control-transition: border-color 333ms, box-shadow 333ms">
+      <lr-token-input label="T"></lr-token-input></div>`);
+    await setReducedMotion('reduce');
+    try {
+      expect(getComputedStyle(row(parent.querySelector('lr-token-input')!)).transitionDuration).to.equal('0s');
+    } finally {
+      await setReducedMotion('no-preference');
+    }
+    expect(getComputedStyle(row(parent.querySelector('lr-token-input')!)).transitionDuration).to.equal('0.333s, 0.333s');
+  });
+
+  it('keeps the default focus outline while --lr-form-control-focus-outline is unset', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="T"></lr-token-input>`);
+    await focusByKeyboard(draft(el));
+    expect(getComputedStyle(row(el)).outlineStyle).to.equal('solid');
+    expect(parseFloat(getComputedStyle(row(el)).outlineWidth)).to.be.greaterThan(0);
+  });
+
+  it('replaces the focus outline with --lr-form-control-focus-outline, keeping the halo', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="T"
+      style="--lr-form-control-focus-outline: 0 solid transparent; --lr-form-control-focus-shadow: 0 0 0 3px rgb(20, 22, 24)"></lr-token-input>`);
+    await focusByKeyboard(draft(el));
+    expect(getComputedStyle(row(el)).outlineWidth).to.equal('0px');
+    expect(getComputedStyle(row(el)).boxShadow).to.contain('rgb(20, 22, 24)');
+  });
+
+  it('restores the standard ring under forced colors whatever the outline token says', async () => {
+    const el = await fixture<LyraTokenInput>(html`<lr-token-input label="T"
+      style="--lr-form-control-focus-outline: none"></lr-token-input>`);
+    await setForcedColors('active');
+    try {
+      await focusByKeyboard(draft(el));
+      expect(getComputedStyle(row(el)).outlineStyle).to.equal('solid');
+    } finally {
+      await setForcedColors('none');
+    }
   });
 });

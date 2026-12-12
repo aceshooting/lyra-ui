@@ -111,3 +111,15 @@ export const ActionSpacing: Story = {
       copy-text="An example response"></lr-message-actions>
   `,
 };
+
+/** `tooltip`, `copy-label` and `success-label` reach the copy built-in's `lr-copy-button`:
+ *  here the tooltip only confirms the copy, under a more specific name. */
+export const CopyTooltipAndLabels: Story = {
+  render: () => html`
+    <lr-message-actions .controls=${['copy', 'regenerate']}
+      copy-text="An example response"
+      tooltip="copy"
+      copy-label="Copy reply"
+      success-label="Reply copied"></lr-message-actions>
+  `,
+};

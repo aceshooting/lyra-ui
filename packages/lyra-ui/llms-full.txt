@@ -4869,12 +4869,15 @@ accepts either `<lr-confirm-bar>` or `<lr-tool-approval-dialog>`, which render t
 if a listener calls `preventDefault()` on either component, or `waitUntil()` on the confirm bar,
 the action may still be pending when the driver returns.
 
-Each driver is `async` and awaits `updateComplete` before returning, so assertions written
+Each driver is `async`. It first waits for the pending render of a connected component it drives
+and of the internal control it clicks, so a component the application has only just rendered (a
+conditionally rendered `<lr-confirm-bar>` after awaiting only the parent's update, for example) is
+driven correctly. It awaits `updateComplete` before returning, so assertions written
 immediately after it see the render reached by that interaction. Host-driven async decisions
 still need their own completion check. Each driver also throws a plain `Error` — never a
 silent no-op — when the requested interaction cannot actually happen: the target is disabled, the
 option owner/stepper is read-only or has no matching row/step currently rendered, or the confirm
-bar is already decided, or a popover's lifecycle event was vetoed. That is the exact failure mode a hand-rolled event misses (for example
+bar is already decided or its action button's click did not reach the action, or a popover's lifecycle event was vetoed. That is the exact failure mode a hand-rolled event misses (for example
 dispatching a confirm event without `cancelable`, which makes a `preventDefault()`-based
 pending-state handler a silent no-op that still looks tested) — these drivers exercise the
 component for real, so a precondition that blocks the interaction is surfaced as a thrown error
@@ -16453,6 +16456,13 @@ floor that input keeps once tokens have consumed the row), and `--lr-token-input
 - `--lr-form-control-focus-shadow` — The shared field halo, painted as a `box-shadow` while the
   row holds focus. Default: `none`. Additive — the focus outline and the focused border are
   never replaced by it.
+- `--lr-form-control-transition` — Opt-in `transition` for the row's border and halo, shared with
+  `lr-input`, `lr-select` and `lr-combobox` (for example `border-color 150ms, box-shadow 150ms`).
+  Default: `none`; `prefers-reduced-motion: reduce` always disables it.
+- `--lr-form-control-focus-outline` — Opt-in replacement for the row's focus outline, an `outline`
+  shorthand (for example `0 solid transparent` beside the shared halo). Default:
+  `var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)`. Forced colors always restore the
+  standard ring.
 - `--lr-token-input-invalid-border-color` overrides the shared `--lr-form-control-invalid-border-color` on this row. The default is `--lr-color-danger`.
 
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.
@@ -27767,7 +27777,7 @@ A chart is offered only when the data suits it (`availableViews`). The bar chart
 
 `view` is the requested view and the component never rewrites it. While the data or `views` rule it out, the table shows (`activeView`), and the chart returns when the data suits it again. Toggling and picking go through cancelable requests; programmatic writes are silent. A committed toggle is announced through the shared live region, and focus stays on the pressed toggle. Events of the composed children stay inside the component.
 
-Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding })` returns the same text synchronously (`''` for SVG while the table shows). Rows and columns are read, never mutated.
+Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportData('svg', { standalone: true })` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
 
 Sorting, pagination controls, multiple series and chart styling stay with `lr-table` and `lr-lite-chart`; compose those directly when a panel needs them.
 
@@ -38410,8 +38420,9 @@ default; style it only to debug the travel region.
 `var(--lr-transition-fast)`), mapped `--max-width` and `--arrow-size`, plus retained
 `--lr-overlay-max-inline-size` and `--lr-overlay-arrow-size` fallbacks, and the inherited
 `--lr-overlay-inline-size` / `--lr-overlay-min-inline-size` popup width hooks (a `top-layer` popup
-honours them too). The menu keeps its own compact `var(--lr-space-xs)` content padding, so
-`--lr-overlay-content-padding` does not reach it. The popup surface is
+honours them too). The popup keeps a fixed compact `var(--lr-space-xs)` padding around the menu,
+so `--lr-overlay-content-padding` does not reach it; tune menu spacing with `--lr-menu-padding`
+(default `var(--lr-space-xs)`), the contained `lr-menu`'s list padding. The popup surface is
 `lr-popover`'s, so the whole overlay-surface family reaches it unchanged: `--lr-overlay-surface`,
 `--lr-overlay-border`, `--lr-overlay-radius`, `--lr-overlay-shadow-anchored`, and the cascading
 `--lr-positioning-strategy` override documented on `<lr-popover>`
@@ -53094,6 +53105,16 @@ coordinates, a value in its own series column, and empty cells for other series.
 hide a zero bar but does not omit that admitted value from CSV. SVG exports the current rendered
 view. Complete raw-source export remains host-owned.
 
+`exportData('svg')` returns the raw rendered markup: it references theme tokens such as
+`var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
+marks paint black and the grid lines disappear. `exportData('svg', { standalone: true })`
+(`LyraLiteChartExportOptions`) returns a standalone SVG document for files and other viewers: each
+element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
+weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
+`fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its
+rendered `width`/`height` and a `viewBox`. The live plot is not modified. Web fonts are named, not
+embedded. `lr-data-view` saves this form from its SVG download.
+
 `exportData('png')` synchronously rasterizes the rendered plot at its CSS size times
 `devicePixelRatio` with a transparent background, like the canvas charts' current-canvas PNG. It
 returns `''` while an update is pending, before the plot has a layout box, or when the canvas
@@ -54697,6 +54718,9 @@ These named interfaces and helper signatures are available to typed integrations
   }`
   `LyraLiteChartBarInteraction = 'point' | 'category'`
   `LyraLiteChartExportFormat = 'csv' | 'svg' | 'png'`
+  `LyraLiteChartExportOptions extends LyraCsvTextOptions {
+    readonly standalone?: boolean | undefined;
+  }`
   The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;
@@ -62140,7 +62164,12 @@ are never toolbar stops. Roving navigation still operates on the actual toolbar 
 `MessageActionControl = 'copy' | 'regenerate' | 'edit' | 'feedback'` (exported here); which built-ins
 render, in that order. Duplicate names are omitted first-wins before rendering, roving focus, or
 intent events, so each built-in can occur at most once. `copyText: string = ''`
-(attribute `copy-text`) — required for the `copy` built-in to render at all. `feedbackRating:
+(attribute `copy-text`) — required for the `copy` built-in to render at all. `tooltip:
+LyraCopyButtonTooltip = 'full'`, `copyLabel?: string` (attribute `copy-label`) and
+`successLabel?: string` (attribute `success-label`) — forwarded unchanged to the `copy` built-in's
+`lr-copy-button`, with that component's meanings: `tooltip="copy"` keeps only the copy feedback,
+`"none"` disables the tooltip. Unset labels keep the copy button's localized Copy/Copied; an
+explicit empty string suppresses that fallback. `feedbackRating:
 MessageFeedbackValue = null` (attribute `feedback-rating`) — forwarded to the embedded, thumbs-only
 `lr-message-feedback` (its `detail`/`detailFor` are never forwarded, so its detail panel never
 opens). `feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in

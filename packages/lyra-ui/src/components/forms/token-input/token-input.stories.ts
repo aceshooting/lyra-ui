@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from '@storybook/web-components-vite'; import { html } from 'lit'; import '../../lr-token-input.js'; import type { LyraTokenInput } from './token-input.class.js'; import type { LyraSizeStep } from '../../../internal/variants.js';
+import type { Meta, StoryObj } from '@storybook/web-components-vite'; import { html } from 'lit'; import '../../lr-token-input.js'; import '../../lr-input.js'; import type { LyraTokenInput } from './token-input.class.js'; import type { LyraSizeStep } from '../../../internal/variants.js';
 const meta: Meta = { title: 'Token Input', component: 'lr-token-input', tags: ['autodocs'] }; export default meta; type Story = StoryObj;
 export const Default: Story = { render: () => html`<lr-token-input label="Recipients" placeholder="Add a recipient…" style="--lr-token-input-placeholder-color: var(--lr-color-neutral)" .value=${['Ada', 'Grace']}></lr-token-input>` };
 
@@ -366,5 +366,19 @@ export const DelimiterSet: Story = {
   name: 'Several single-character delimiters',
   render: () => html`
     <lr-token-input label="Tags" delimiter=";,|" hint="Separate entries with ; , or |."></lr-token-input>
+  `,
+};
+
+/** The shared form-control transition and focus outline: one ancestor declaration eases the border
+ *  and halo of the token row and the text field alike, and swaps the focus outline for the halo. */
+export const SharedFieldTransition: Story = {
+  render: () => html`
+    <div style="display: grid; gap: var(--lr-space-s); max-inline-size: var(--lr-size-24rem);
+      --lr-form-control-transition: border-color 333ms, box-shadow 333ms;
+      --lr-form-control-focus-shadow: 0 0 0 3px var(--lr-color-brand-quiet);
+      --lr-form-control-focus-outline: 0 solid transparent">
+      <lr-token-input label="Recipients" .value=${['Ada', 'Grace']}></lr-token-input>
+      <lr-input label="Subject"></lr-input>
+    </div>
   `,
 };

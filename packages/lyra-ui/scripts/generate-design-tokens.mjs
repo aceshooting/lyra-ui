@@ -735,20 +735,29 @@ function readLookInterchange(packageDir) {
 
 /**
  * Public custom properties outside the token tree and the component manifests: every name a shipped
- * stylesheet declares (style-axis inputs such as the Glass surface opacity) and every `@cssprop` a
- * non-component module documents (shared treatments such as the gemstone selection halo).
+ * stylesheet declares (style-axis inputs such as the Glass surface opacity), every input it reads
+ * through `var()` without declaring (the surface chrome fill, native element and layout utility
+ * inputs), and every `@cssprop` a non-component module documents (shared treatments such as the
+ * gemstone selection halo).
  */
 export function readPublicProperties(packageDir, tokenNames) {
   const sourceDir = path.join(packageDir, 'src');
   const names = new Set();
+  const inputs = new Set();
+  // Component @cssprop names reach consumers through the component manifests already.
+  const componentProperties = new Set();
   for (const file of readdirSync(sourceDir, { recursive: true }).map(String).sort()) {
     if (/(?:^|[\\/])[^\\/]+\.(?:test|property\.test|stories)\.[^\\/]+$/.test(file)) continue;
     if (file.endsWith('.css')) {
-      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/(?<![\w-])(--lr-[\w-]+)\s*:/g)) names.add(match[1]);
-    } else if (file.endsWith('.ts') && !file.endsWith('.d.ts') && !file.startsWith(`components${path.sep}`)) {
-      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/@cssprop\s+\[?(--lr-[\w-]+)/g)) names.add(match[1]);
+      const text = readFileSync(path.join(sourceDir, file), 'utf8');
+      for (const match of text.matchAll(/(?<![\w-])(--lr-[\w-]+)\s*:/g)) names.add(match[1]);
+      for (const match of text.matchAll(/var\(\s*(--lr-[\w-]+)/g)) inputs.add(match[1]);
+    } else if (file.endsWith('.ts') && !file.endsWith('.d.ts')) {
+      const documented = file.startsWith(`components${path.sep}`) ? componentProperties : names;
+      for (const match of readFileSync(path.join(sourceDir, file), 'utf8').matchAll(/@cssprop\s+\[?(--lr-[\w-]+)/g)) documented.add(match[1]);
     }
   }
+  for (const name of inputs) if (!componentProperties.has(name)) names.add(name);
   return [...names].filter(name => !tokenNames.has(name)).sort();
 }
 

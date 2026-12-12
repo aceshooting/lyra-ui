@@ -1,9 +1,9 @@
 import { formControlAppearance } from '../../../internal/form-control/appearance.styles.js';
-import { formControlActionRow, activeFill, focusRing, focusRingInsetOffset, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
+import { formControlActionRow, activeFill, focusRing, focusRingInsetOffset, focusRingOutlineFrom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { formControlLabelPlacement } from '../../../internal/form-control/chrome.styles.js';
-import { formControlTextDirection, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
+import { formControlTextDirection, formControlFieldTransition, formControlFocusHalo, formControlInvalidBorder, formControlLabelDisplay, formControlLabelTypography, formControlRequiredMarker, formControlSupportingTone, formControlTextWrap, formControlTouchFontFloor } from '../../../internal/form-control.styles.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -35,6 +35,13 @@ export const styles = css`
        declared; the PUBLIC name stays undeclared, so a value set on :root or any ancestor still
        reaches this row. */
     --_lr-form-control-focus-shadow: var(--lr-form-control-focus-shadow, none);
+    /* The shared opt-in field transition, resolved the same way as lr-input's. */
+    --_lr-form-control-transition: var(--lr-form-control-transition, none);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :host {
+      --_lr-form-control-transition: none;
+    }
   }
   :host([pill]) {
     --_lr-token-input-radius: var(--lr-radius-pill);
@@ -129,6 +136,7 @@ export const styles = css`
       var(--lr-token-input-border-color, var(--_lr-form-control-border-color));
     border-radius: var(--lr-token-input-radius, var(--_lr-token-input-radius));
     background: var(--lr-token-input-fill, var(--_lr-form-control-fill));
+    ${formControlFieldTransition}
   }
   [part~="input-wrapper"]:focus-within {
     border-color: var(
@@ -136,7 +144,15 @@ export const styles = css`
       var(--lr-color-brand)
     );
     ${focusRing}
+    /* Opt-in replacement for the focus outline (for example with the shared halo). Forced colours
+       below always restore the standard ring, so a visible indicator cannot be removed. */
+    ${focusRingOutlineFrom('--lr-form-control-focus-outline')}
     ${formControlFocusHalo}
+  }
+  @media (forced-colors: active) {
+    [part~="input-wrapper"]:focus-within {
+      ${focusRing}
+    }
   }
   /* padding-block: 0 replaces the UA's 1px default, as lr-input does on its [part='input']: the
      wrapper above owns this row's block padding, and the UA's spent two more pixels of the floor's

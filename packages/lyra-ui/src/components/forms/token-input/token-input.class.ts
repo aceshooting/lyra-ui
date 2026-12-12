@@ -308,6 +308,12 @@ const stringArrayConverter = {
  * `box-shadow` while this control is focused. One name for every field-shaped control in the
  * library, so a halo is configured once rather than per component. Additive: the focus outline and
  * border cue are the accessibility answer to focus and are never replaced by it.
+ * @cssprop [--lr-form-control-transition=none] - Opt-in `transition` for the input row's border and halo (for
+ * example `border-color 150ms, box-shadow 150ms`). Unset, nothing animates; reduced motion always disables it.
+ * @cssprop [--lr-form-control-focus-outline=var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)] - Opt-in
+ * replacement for the input row's focus outline, an `outline` shorthand, for use with
+ * `--lr-form-control-focus-shadow` or a border colour that still marks focus. Forced colours always
+ * restores the standard ring.
  * @cssprop [--lr-form-control-required-content=' *'] - The required marker appended to
  * `form-control-label` while `required` is set. Set it to `''` to suppress the marker, or to any
  * other quoted string (`' (required)'`, a localized word) to replace it.

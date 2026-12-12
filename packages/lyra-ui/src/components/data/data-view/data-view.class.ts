@@ -10,7 +10,7 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
-import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn, type LyraCsvTextOptions } from '../../../internal/csv.js';
+import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
 import { callerFormatterText } from '../../../internal/chart-number-format.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
@@ -23,7 +23,7 @@ import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
 import type { LyraWidgetView } from '../../layout/widget/widget.class.js';
-import type { LyraLiteChartSeries } from '../../charts/chart/lite-chart.class.js';
+import type { LyraLiteChartExportOptions, LyraLiteChartSeries } from '../../charts/chart/lite-chart.class.js';
 import type { LyraChartFormatter } from '../../charts/chart/chart.class.js';
 import type { TableColumn } from '../table/table.class.js';
 import type { LyraExportButton, LyraExportFormatDescriptor } from '../../utility/export-button/export-button.class.js';
@@ -129,7 +129,7 @@ interface ChartExporter {
   readonly isUpdatePending: boolean;
   snapshotPng?(): Promise<string>;
   readonly updateComplete: Promise<unknown>;
-  exportData(format: string): unknown;
+  exportData(format: string, options?: { readonly standalone?: boolean | undefined }): unknown;
 }
 
 /**
@@ -353,13 +353,15 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
   /**
    * Synchronous export. `'csv'` returns every row and column as spreadsheet-safe CSV with raw cell
    * values (`options.delimiter` default `,`, `options.lineEnding` default CRLF); `'svg'` returns the
-   * active chart's SVG markup, or `''` while the table shows.
+   * active chart's raw SVG markup, or `''` while the table shows. `options.standalone: true`
+   * returns the chart as a standalone SVG document with its live colors and fonts resolved, the
+   * form the built-in SVG download saves.
    */
-  exportData(format: 'csv' | 'svg', options: LyraCsvTextOptions = {}): string {
+  exportData(format: 'csv' | 'svg', options: LyraLiteChartExportOptions = {}): string {
     if (format === 'svg') {
       const chart = this.chartElement();
       if (this.isUpdatePending || chart?.isUpdatePending) return '';
-      const svg = chart?.exportData?.('svg');
+      const svg = chart?.exportData?.('svg', options.standalone === true ? { standalone: true } : {});
       return typeof svg === 'string' ? svg : '';
     }
     const model = this.model;
@@ -567,7 +569,7 @@ export class LyraDataView extends LyraElement<LyraDataViewEventMap> {
         if (!chart) throw new Error('No chart is shown.');
         await chart.updateComplete;
         if (!current()) return;
-        let result: unknown = await chart.exportData(format);
+        let result: unknown = await chart.exportData(format, format === 'svg' ? { standalone: true } : {});
         if (current() && format === 'png' && result === '' && chart.snapshotPng) result = await chart.snapshotPng();
         if (!current()) return;
         if (format === 'svg') {

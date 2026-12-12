@@ -30,8 +30,10 @@ import { deepActiveElementIn } from '../internal/active-element.js';
  * A small, typed set of interaction drivers that go through one `lr-*` component's own real
  * activation path -- the same shadow-part lookup and `.click()` the component's own tests use --
  * instead of a downstream suite reverse-engineering internal detail shapes or shadow-part
- * selectors itself. Each driver awaits `updateComplete` before returning, so assertions written
- * immediately after it see fully-settled DOM/state. Every driver throws a plain `Error` (not a
+ * selectors itself. Each driver first awaits the pending render of the component it drives (and of
+ * the internal control it clicks), so it also works on a component an application has only just
+ * rendered, and awaits `updateComplete` before returning, so assertions written immediately after
+ * it see fully-settled DOM/state. Every driver throws a plain `Error` (not a
  * localized, user-facing one) when the requested interaction cannot actually happen -- disabled,
  * read-only, or the target row/step is not currently rendered -- rather than silently doing
  * nothing, which is the exact class of mistake {@link chooseOption}, {@link toggleSwitch},
@@ -47,6 +49,12 @@ import { deepActiveElementIn } from '../internal/active-element.js';
  * closing a popover). Not a general "drive any component" toolkit -- render the real component and
  * interact with it directly for anything else.
  */
+
+/** Awaits a connected element's pending render. A never-connected element would never settle. */
+async function settleRender(element: Element): Promise<void> {
+  const pending = (element as Element & { readonly updateComplete?: Promise<unknown> }).updateComplete;
+  if (element.isConnected && pending) await pending;
+}
 
 /**
  * A `LyraElement` that opens an option listbox in its own shadow root and renders each option as
@@ -279,18 +287,22 @@ export async function setChecked(checkbox: LyraCheckbox, checked: boolean): Prom
  *
  * `<lr-confirm-bar>` and `<lr-tool-approval-dialog>` both render this exact pair of parts for the
  * same request-event veto contract (each one's own class doc says so), so this accepts either.
- * The driver waits for the owner's render, not for host work accepted through `waitUntil()` or
- * `preventDefault()`; a veto can leave the action pending when this promise resolves.
+ * The driver first waits for the owner and its action button to render, so an owner the
+ * application has only just rendered (a conditionally rendered bar after its parent's update, say)
+ * is driven correctly. It then waits for the owner's render, not for host work accepted through
+ * `waitUntil()` or `preventDefault()`; a veto can leave the action pending when this promise
+ * resolves.
  *
  * @throws {Error} if the requested button is not currently rendered, or is disabled/loading (the
  *   bar/dialog itself is disabled, already decided, or that action is loading/pending the other
- *   one's decision).
+ *   one's decision), or if its click does not reach the owner's action.
  */
 export async function submitConfirmDecision(
   owner: LyraConfirmBar | LyraToolApprovalDialog,
   decision: ApprovalDecision,
 ): Promise<void> {
   const part = decision === 'approved' ? 'approve-button' : 'deny-button';
+  await settleRender(owner);
   const button = owner.renderRoot?.querySelector<LyraButton>(`[part="${part}"]`);
   if (!button) {
     throw new Error(
@@ -304,7 +316,21 @@ export async function submitConfirmDecision(
         'to click().',
     );
   }
-  button.click();
+  await settleRender(button);
+  let reached = false;
+  const observe = (): void => { reached = true; };
+  button.addEventListener('click', observe, { once: true });
+  try {
+    button.click();
+  } finally {
+    button.removeEventListener('click', observe);
+  }
+  if (!reached) {
+    throw new Error(
+      `submitConfirmDecision(): the click on [part="${part}"] did not reach the action (the button ` +
+        'has not rendered or is not defined).',
+    );
+  }
   await owner.updateComplete;
 }
 
@@ -317,6 +343,7 @@ export async function submitConfirmDecision(
  * @throws {Error} if `switchEl` is disabled, directly or through an ancestor `<fieldset disabled>`.
  */
 export async function toggleSwitch(switchEl: LyraSwitch): Promise<void> {
+  await settleRender(switchEl);
   if (switchEl.effectiveDisabled) {
     throw new Error('toggleSwitch(): the switch is disabled and will not respond to click().');
   }
@@ -340,6 +367,7 @@ export async function activateStep(
   stepper: LyraStepper,
   target: number | string,
 ): Promise<void> {
+  await settleRender(stepper);
   if (stepper.readonly) {
     throw new Error('activateStep(): the stepper is read-only; its steps are not interactive.');
   }
@@ -506,6 +534,7 @@ export async function openPopover(popover: LyraPopover, options: PopoverDriverOp
   if (!trigger) {
     throw new Error('openPopover(): the popover has no slotted trigger or for target to activate; call show() instead.');
   }
+  await settleRender(trigger);
   const after = settled(popover, 'lr-after-show', options.timeoutMs ?? POPOVER_SETTLE_TIMEOUT_MS, 'openPopover()');
   trigger.click();
   if (!popover.open) {
@@ -529,13 +558,16 @@ export async function openPopover(popover: LyraPopover, options: PopoverDriverOp
 export async function closePopover(popover: LyraPopover, options: ClosePopoverOptions = {}): Promise<void> {
   await popover.updateComplete;
   if (!popover.open) return;
-  const after = settled(popover, 'lr-after-hide', options.timeoutMs ?? POPOVER_SETTLE_TIMEOUT_MS, 'closePopover()');
+  const trigger = options.via === 'trigger' ? popoverTrigger(popover) : undefined;
   if (options.via === 'trigger') {
-    const trigger = popoverTrigger(popover);
     if (!trigger) {
-      after.cancel();
       throw new Error('closePopover(): the popover has no slotted trigger or for target to activate.');
     }
+    await settleRender(trigger);
+    if (!popover.open) return;
+  }
+  const after = settled(popover, 'lr-after-hide', options.timeoutMs ?? POPOVER_SETTLE_TIMEOUT_MS, 'closePopover()');
+  if (trigger) {
     trigger.click();
   } else {
     const document = popover.ownerDocument;

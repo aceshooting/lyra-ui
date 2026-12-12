@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 22 parts, 41 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 22 parts, 43 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): the focused guides in `llms/shared/` (topic list in `llms/index.md`)
 
@@ -279,6 +279,13 @@ floor that input keeps once tokens have consumed the row), and `--lr-token-input
 - `--lr-form-control-focus-shadow` — The shared field halo, painted as a `box-shadow` while the
   row holds focus. Default: `none`. Additive — the focus outline and the focused border are
   never replaced by it.
+- `--lr-form-control-transition` — Opt-in `transition` for the row's border and halo, shared with
+  `lr-input`, `lr-select` and `lr-combobox` (for example `border-color 150ms, box-shadow 150ms`).
+  Default: `none`; `prefers-reduced-motion: reduce` always disables it.
+- `--lr-form-control-focus-outline` — Opt-in replacement for the row's focus outline, an `outline`
+  shorthand (for example `0 solid transparent` beside the shared halo). Default:
+  `var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)`. Forced colors always restore the
+  standard ring.
 - `--lr-token-input-invalid-border-color` overrides the shared `--lr-form-control-invalid-border-color` on this row. The default is `--lr-color-danger`.
 
 The start-placed label aligns to the first line of the field, measured with `--lr-form-control-height`.

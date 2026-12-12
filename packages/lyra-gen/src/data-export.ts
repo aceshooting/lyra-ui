@@ -110,11 +110,40 @@ function resolved(node: LyraGenNode, state?: LyraGenSurfaceState): Bag {
   return values;
 }
 
-/** ` (EUR)` or ` (kg)` for a column whose number format fixes a currency or unit; cells stay raw numbers. */
+const CURRENCY_CODE = /^[A-Z]{3}$/u;
+/** The row field holding each row's currency code, for a per-row currency column. */
+function currencyKey(format: unknown): string {
+  return isBag(format) && format['kind'] === 'number' && format['style'] === 'currency' ? text(format['currencyKey']) : '';
+}
+
+/** ` (EUR)` or ` (kg)` for a column whose number format fixes one currency or unit for every row; cells stay raw numbers. */
 function formatSuffix(format: unknown): string {
-  if (!isBag(format) || format['kind'] !== 'number') return '';
-  const unit = format['style'] === 'currency' ? text(format['currency']) : format['style'] === 'unit' ? text(format['unit']) : '';
+  if (!isBag(format) || format['kind'] !== 'number' || currencyKey(format)) return '';
+  const unit = format['style'] === 'currency' ? text(format['currency']).toUpperCase() : format['style'] === 'unit' ? text(format['unit']) : '';
   return unit ? ` (${unit})` : '';
+}
+
+/**
+ * Table and grid columns. A per-row currency column keeps its raw amounts and, unless its
+ * `currencyKey` field is itself an exported column, gains a companion column holding each row's
+ * effective code: the row's valid code, else the column `currency`, else empty, as displayed.
+ */
+function tableColumns(columns: readonly Bag[], rows: readonly Bag[], field: 'key' | 'field', h: DataExportHeadings): Pick<DataExportTable, 'columns' | 'rows'> {
+  const exported = new Set(columns.map(column => text(column[field])));
+  const headers: string[] = [];
+  const cells: ((row: Bag) => DataExportCell)[] = [];
+  for (const column of columns) {
+    const label = text(column['label']);
+    const key = text(column[field]);
+    headers.push(label + formatSuffix(column['format']));
+    cells.push(row => cell(own(row, key)));
+    const codeKey = currencyKey(column['format']);
+    if (!codeKey || exported.has(codeKey)) continue;
+    const fallback = text((column['format'] as Bag)['currency']).toUpperCase() || null;
+    headers.push(`${label} (${h.unit})`);
+    cells.push(row => { const code = own(row, codeKey); return typeof code === 'string' && CURRENCY_CODE.test(code) ? code : fallback; });
+  }
+  return { columns: headers, rows: rows.map(row => cells.map(read => read(row))) };
 }
 
 /**
@@ -137,9 +166,7 @@ function build(node: LyraGenNode, props: Bag, h: DataExportHeadings): Pick<DataE
   switch (node.type) {
     case 'table': case 'data-grid': {
       const grid = node.type === 'data-grid';
-      const columns = list(props[grid ? 'columns' : 'columns']).filter(isBag);
-      const rows = list(props[grid ? 'data' : 'rows']).filter(isBag);
-      return { columns: columns.map(column => text(column['label']) + formatSuffix(column['format'])), rows: rows.map(row => columns.map(column => cell(own(row, text(column[grid ? 'field' : 'key']))))) };
+      return tableColumns(list(props['columns']).filter(isBag), list(props[grid ? 'data' : 'rows']).filter(isBag), grid ? 'field' : 'key', h);
     }
     case 'chart': case 'series-chart': case 'donut-chart': case 'radial-chart': case 'radar-chart': case 'horizontal-bar': {
       const labels = list(props['labels']);

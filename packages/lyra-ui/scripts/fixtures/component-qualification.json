@@ -5719,6 +5719,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -6301,6 +6302,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -7421,6 +7423,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -10176,6 +10179,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -18419,7 +18423,7 @@
           "evidence": [
             {
               "file": "src/components/data/data-view/data-view.class.ts",
-              "line": 524,
+              "line": 526,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -21934,6 +21938,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -31478,6 +31483,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -31813,6 +31819,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -36182,6 +36189,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -36647,6 +36655,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -40933,7 +40942,7 @@
           "evidence": [
             {
               "file": "src/components/conversation/message-actions/message-actions.class.ts",
-              "line": 793,
+              "line": 808,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -47523,6 +47532,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -48104,6 +48114,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -51023,6 +51034,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -56026,6 +56038,7 @@
           "src/components/charts/chart/lite-chart-scale.test.ts",
           "src/components/charts/chart/lite-chart-series-colors.test.ts",
           "src/components/charts/chart/lite-chart-stream-table-scale.test.ts",
+          "src/components/charts/chart/lite-chart-svg-export.test.ts",
           "src/components/charts/chart/lite-chart-table-updates.test.ts",
           "src/components/charts/chart/lite-chart-time-comparison.property.test.ts",
           "src/components/charts/chart/lite-chart-time-zone.test.ts",
@@ -67892,7 +67905,7 @@
           "evidence": [
             {
               "file": "src/components/forms/token-input/token-input-remediation.test.ts",
-              "line": 177,
+              "line": 178,
               "kind": "rendered RTL test signal"
             }
           ]

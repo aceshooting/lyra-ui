@@ -59,6 +59,7 @@ import { csvLines, csvRow, resolveCsvTextOptions, type LyraCsvTextOptions } from
 import { PngSnapshotController, type LyraChartSnapshotOptions, type SnapshotLegendCompositor } from '../../../internal/png-snapshot.js';
 export type { LyraChartSnapshotOptions } from '../../../internal/png-snapshot.js';
 import { paintSvgToCanvas, rasterizeSvgPng, svgRasterBox, svgRasterSupported } from '../../../internal/svg-raster.js';
+import { serializeStandaloneSvg } from '../../../internal/svg-standalone.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
 import { styles } from './lite-chart.styles.js';
 import { loadingBlockStyles } from '../../../internal/loading-block.styles.js';
@@ -214,6 +215,17 @@ const autoNumberConverter: ComplexAttributeConverter<number | 'auto' | undefined
 
 /** `exportData()` formats: spreadsheet-safe CSV, the serialized SVG markup, or a PNG data URL. */
 export type LyraLiteChartExportFormat = 'csv' | 'svg' | 'png';
+
+/** `exportData()` options: the shared CSV text options plus the SVG serialization mode. */
+export interface LyraLiteChartExportOptions extends LyraCsvTextOptions {
+  /** `'svg'` only. `true` returns a standalone SVG document that renders the same in isolation:
+   *  the live computed paint (fill, stroke, opacity, stroke width and dashes) and typography (font
+   *  family, size, weight, text fill and anchor) are written onto every element as concrete
+   *  presentation attributes, `style` attributes and their `var()` references are dropped, and the
+   *  root carries `xmlns`, its rendered `width`/`height` and a `viewBox`. Defaults to `false`: the
+   *  raw rendered markup, which keeps token references and depends on the component stylesheet. */
+  readonly standalone?: boolean | undefined;
+}
 
 export type LyraLiteChartTableCellKind = 'value' | 'total';
 
@@ -2358,9 +2370,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    * returns a PNG data URL of the rendered plot at its CSS size times `devicePixelRatio`, with a
    * transparent background; it is empty while an update is pending, before the plot has a layout
    * box, or when the browser cannot draw or encode it. Use `snapshotPng()` for a settled, sized or
-   * backgrounded image.
+   * backgrounded image. `'svg'` returns the raw rendered markup, which references the theme tokens
+   * and only paints inside this component's stylesheet; `options.standalone: true` returns a
+   * standalone SVG document with the live computed colors and fonts resolved into it, for a file
+   * download or any viewer without the component CSS.
    */
-  exportData(format: LyraLiteChartExportFormat, options: LyraCsvTextOptions = {}): string {
+  exportData(format: LyraLiteChartExportFormat, options: LyraLiteChartExportOptions = {}): string {
     if (format === 'png') {
       if (this.isUpdatePending || this.awaitingFitMeasurement() || !this.svgEl || this.loading || this.preparedPending || this.preparedRequestFailed) return '';
       try { return rasterizeSvgPng(this.svgEl, this.ownerDocument.defaultView?.devicePixelRatio || 1); }
@@ -2369,6 +2384,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (format === 'svg') {
       const XMLSerializerCtor = this.ownerDocument?.defaultView?.XMLSerializer;
       if (!this.svgEl || typeof XMLSerializerCtor !== 'function') return '';
+      if (options.standalone === true) return serializeStandaloneSvg(this.svgEl);
       return new XMLSerializerCtor().serializeToString(this.svgEl);
     }
     this.refreshPreparedModel();

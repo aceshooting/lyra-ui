@@ -705,6 +705,7 @@ export type {
   LyraLiteChartCategoryAlignment,
   LyraLiteChartLayout,
   LyraLiteChartExportFormat,
+  LyraLiteChartExportOptions,
   LyraLiteChartTableCellKind,
   LyraLiteChartTableCellContext,
   LyraLiteChartTableCellFormatter,

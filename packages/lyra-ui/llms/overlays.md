@@ -2558,8 +2558,9 @@ default; style it only to debug the travel region.
 `var(--lr-transition-fast)`), mapped `--max-width` and `--arrow-size`, plus retained
 `--lr-overlay-max-inline-size` and `--lr-overlay-arrow-size` fallbacks, and the inherited
 `--lr-overlay-inline-size` / `--lr-overlay-min-inline-size` popup width hooks (a `top-layer` popup
-honours them too). The menu keeps its own compact `var(--lr-space-xs)` content padding, so
-`--lr-overlay-content-padding` does not reach it. The popup surface is
+honours them too). The popup keeps a fixed compact `var(--lr-space-xs)` padding around the menu,
+so `--lr-overlay-content-padding` does not reach it; tune menu spacing with `--lr-menu-padding`
+(default `var(--lr-space-xs)`), the contained `lr-menu`'s list padding. The popup surface is
 `lr-popover`'s, so the whole overlay-surface family reaches it unchanged: `--lr-overlay-surface`,
 `--lr-overlay-border`, `--lr-overlay-radius`, `--lr-overlay-shadow-anchored`, and the cascading
 `--lr-positioning-strategy` override documented on `<lr-popover>`

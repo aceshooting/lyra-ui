@@ -90,6 +90,11 @@ interface ConsumerMenuSnapshot {
  *   popover surface; also honoured by a `top-layer` popup.
  * @cssprop [--lr-overlay-min-inline-size=0px] - Minimum inline size of the popup, inherited from the
  *   popover surface and capped by the available viewport space.
+ * @cssprop --lr-overlay-content-padding - Inherited from the popover surface but inert here: the
+ *   popup keeps a fixed compact `var(--lr-space-xs)` padding around the menu. Use
+ *   `--lr-menu-padding` for menu spacing.
+ * @cssprop [--lr-menu-padding=var(--lr-space-xs)] - Menu spacing: padding of the contained
+ *   `lr-menu` list, inside the popup's fixed compact padding.
  * @cssprop --lr-overlay-arrow-size - Retained Lyra arrow-size fallback.
  * @cssprop [--lr-overlay-surface=var(--lr-color-surface-container-high)] - Shared floating-surface fill,
  *   inherited from the popover surface.

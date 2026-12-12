@@ -6112,6 +6112,7 @@ export interface LyraComponentTypeMap {
       | 'lr-show';
     cssNames:       | '--arrow-size'
       | '--hide-duration'
+      | '--lr-menu-padding'
       | '--lr-overlay-arrow-size'
       | '--lr-overlay-border'
       | '--lr-overlay-content-max-block-size'
@@ -10511,13 +10512,16 @@ export interface LyraComponentTypeMap {
       LyraMessageActions,
       | 'accessibleLabel'
       | 'controls'
+      | 'copyLabel'
       | 'copyText'
       | 'disabled'
       | 'feedbackRating'
       | 'label'
       | 'locale'
       | 'revealOnInteraction'
-      | 'strings',
+      | 'strings'
+      | 'successLabel'
+      | 'tooltip',
       {}
     >;
     events: LyraMessageActionsEventMap;
@@ -10531,9 +10535,11 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-message-actions-gap';
     attributeAliases: {
       'aria-label'?: LyraMessageActions['accessibleLabel'];
+      'copy-label'?: LyraMessageActions['copyLabel'];
       'copy-text'?: LyraMessageActions['copyText'];
       'feedback-rating'?: LyraMessageActions['feedbackRating'];
       'reveal-on-interaction'?: LyraMessageActions['revealOnInteraction'];
+      'success-label'?: LyraMessageActions['successLabel'];
     };
   };
   'lr-message-feedback': {
@@ -17267,7 +17273,8 @@ export interface LyraComponentTypeMap {
       | 'lr-token-add-request'
       | 'lr-token-edit-request'
       | 'lr-token-remove-request';
-    cssNames:       | '--lr-form-control-focus-shadow'
+    cssNames:       | '--lr-form-control-focus-outline'
+      | '--lr-form-control-focus-shadow'
       | '--lr-form-control-height'
       | '--lr-form-control-invalid-border-color'
       | '--lr-form-control-label-collapse-inline-size'
@@ -17284,6 +17291,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
       | '--lr-form-control-touch-font-size-min'
+      | '--lr-form-control-transition'
       | '--lr-token-input-action-hover-bg'
       | '--lr-token-input-border-color'
       | '--lr-token-input-control-height'

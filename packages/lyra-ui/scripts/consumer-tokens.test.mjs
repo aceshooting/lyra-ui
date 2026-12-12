@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -121,4 +121,33 @@ test('accepts custom properties that theme modules document and that shipped sty
   assert.equal(scan.status, 1, scan.stderr);
   assert.match(scan.stdout, /found 1 unknown/);
   assert.match(scan.stderr, /theme\.css:6:3: Unknown token --lr-theme-surface-opacityy\. Did you mean --lr-theme-surface-opacity\?/);
+});
+
+test('accepts the documented surface chrome fill and opacity inputs', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-surface-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  writeFileSync(join(cwd, 'surface.css'), `.lr-surface-chrome {
+  --lr-surface-background: white;
+  --lr-theme-surface-opacity: 1;
+}`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'surface.css'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 0, scan.stderr);
+  assert.match(scan.stdout, /found 0 unknown/);
+});
+
+test('accepts every public input a shipped stylesheet reads, not only those it declares', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'lyra-token-stylesheet-inputs-'));
+  t.after(() => rmSync(cwd, { force: true, recursive: true }));
+  const source = fileURLToPath(new URL('../src/', import.meta.url));
+  const names = new Set();
+  for (const file of readdirSync(source, { recursive: true }).map(String)) {
+    if (!file.endsWith('.css')) continue;
+    for (const match of readFileSync(join(source, file), 'utf8').matchAll(/var\(\s*(--lr-[\w-]+)/g)) names.add(match[1]);
+  }
+  // Inputs the native styles, layout utilities and surface chrome read with a fallback but never declare.
+  for (const name of ['--lr-surface-background', '--lr-native-dialog-padding', '--lr-prose-max-inline-size']) assert.ok(names.has(name), name);
+  writeFileSync(join(cwd, 'inputs.css'), `:root {\n${[...names].sort().map(name => `  ${name}: initial;`).join('\n')}\n}`);
+  const scan = spawnSync(process.execPath, [cli, 'check-tokens', 'inputs.css'], { cwd, encoding: 'utf8' });
+  assert.equal(scan.status, 0, scan.stderr);
+  assert.match(scan.stdout, /found 0 unknown/);
 });

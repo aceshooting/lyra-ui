@@ -1,4 +1,5 @@
 export type {} from '../../utility/copy-button/copy-button.class.js';
+import type { LyraCopyButtonTooltip } from '../../utility/copy-button/copy-button.class.js';
 export type {} from '../message-feedback/message-feedback.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
@@ -316,6 +317,20 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
   /** What the `copy` built-in copies. Required for it to render at all -- this component never
    *  interprets the slotted message body itself. */
   @property({ attribute: 'copy-text' }) copyText = '';
+
+  /** Forwarded to the `copy` built-in's `lr-copy-button` `tooltip`: normal hover or keyboard-focus
+   *  tooltip plus feedback (`full`), feedback only (`copy`), or disabled (`none`). */
+  @property() tooltip: LyraCopyButtonTooltip = 'full';
+
+  /** Forwarded to the `copy` built-in's `lr-copy-button` `copy-label`: its accessible name and
+   *  resting tooltip text. When omitted, the copy button's localized Copy applies; an explicit empty
+   *  string intentionally suppresses that fallback. */
+  @property({ attribute: 'copy-label' }) copyLabel?: string;
+
+  /** Forwarded to the `copy` built-in's `lr-copy-button` `success-label`: its confirmation
+   *  accessible name and tooltip text. When omitted, the copy button's localized Copied applies; an
+   *  explicit empty string intentionally suppresses that fallback. */
+  @property({ attribute: 'success-label' }) successLabel?: string;
 
   /** Forwarded to the embedded thumbs-only `lr-message-feedback` when enabled. */
   @property({ attribute: 'feedback-rating' })
@@ -878,6 +893,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
               part="copy-button"
               .disabled=${this.disabled}
               .value=${this.copyText}
+              .tooltip=${this.tooltip}
+              .copyLabel=${this.copyLabel}
+              .successLabel=${this.successLabel}
             ></lr-copy-button>`
           : nothing;
       case 'regenerate':

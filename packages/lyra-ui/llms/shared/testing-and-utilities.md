@@ -260,12 +260,15 @@ accepts either `<lr-confirm-bar>` or `<lr-tool-approval-dialog>`, which render t
 if a listener calls `preventDefault()` on either component, or `waitUntil()` on the confirm bar,
 the action may still be pending when the driver returns.
 
-Each driver is `async` and awaits `updateComplete` before returning, so assertions written
+Each driver is `async`. It first waits for the pending render of a connected component it drives
+and of the internal control it clicks, so a component the application has only just rendered (a
+conditionally rendered `<lr-confirm-bar>` after awaiting only the parent's update, for example) is
+driven correctly. It awaits `updateComplete` before returning, so assertions written
 immediately after it see the render reached by that interaction. Host-driven async decisions
 still need their own completion check. Each driver also throws a plain `Error` — never a
 silent no-op — when the requested interaction cannot actually happen: the target is disabled, the
 option owner/stepper is read-only or has no matching row/step currently rendered, or the confirm
-bar is already decided, or a popover's lifecycle event was vetoed. That is the exact failure mode a hand-rolled event misses (for example
+bar is already decided or its action button's click did not reach the action, or a popover's lifecycle event was vetoed. That is the exact failure mode a hand-rolled event misses (for example
 dispatching a confirm event without `cancelable`, which makes a `preventDefault()`-based
 pending-state handler a silent no-op that still looks tested) — these drivers exercise the
 component for real, so a precondition that blocks the interaction is surfaced as a thrown error

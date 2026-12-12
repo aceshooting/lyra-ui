@@ -632,6 +632,16 @@ coordinates, a value in its own series column, and empty cells for other series.
 hide a zero bar but does not omit that admitted value from CSV. SVG exports the current rendered
 view. Complete raw-source export remains host-owned.
 
+`exportData('svg')` returns the raw rendered markup: it references theme tokens such as
+`var(--lr-chart-color-1, …)` and relies on the component stylesheet, so outside the component the
+marks paint black and the grid lines disappear. `exportData('svg', { standalone: true })`
+(`LyraLiteChartExportOptions`) returns a standalone SVG document for files and other viewers: each
+element carries its live computed fill, stroke, opacity, stroke width and dashes, font family, size,
+weight and text anchor as concrete presentation attributes (colors as sRGB, an alpha folded into
+`fill-opacity`/`stroke-opacity`), `style` attributes are dropped, and the root gets `xmlns`, its
+rendered `width`/`height` and a `viewBox`. The live plot is not modified. Web fonts are named, not
+embedded. `lr-data-view` saves this form from its SVG download.
+
 `exportData('png')` synchronously rasterizes the rendered plot at its CSS size times
 `devicePixelRatio` with a transparent background, like the canvas charts' current-canvas PNG. It
 returns `''` while an update is pending, before the plot has a layout box, or when the canvas

@@ -3021,15 +3021,19 @@ export class LyraCombobox<
     });
   }
 
+  /** The query an opening filters by. Free-text mode reopens on the committed text, so the field
+   * stays editable in place rather than blanking into an empty filter. */
+  private get openingQuery(): string {
+    return this.commitsText && !this.textEdited && !this.explicitInputValue ? this._selected[0] ?? '' : this.query;
+  }
+
   /** Opens the listbox and resolves after `lr-after-show`; a below-minimum query resolves
    * immediately without starting an opening. */
   show(): Promise<void> {
     if (this.open || this.interactionBarred) return Promise.resolve();
-    // Free-text mode reopens on the committed text, so the field stays editable in place rather
-    // than blanking into an empty filter.
-    const committedText = this._selected[0] ?? '';
-    if (this.commitsText && !this.textEdited && !this.explicitInputValue && this.query !== committedText) {
-      this.query = committedText;
+    const openingQuery = this.openingQuery;
+    if (this.query !== openingQuery) {
+      this.query = openingQuery;
       if (this.source || this.serverRequests) this.runSource(this.query);
     }
     if (!this.meetsMinimumQuery(this.query)) return Promise.resolve();
@@ -3813,7 +3817,7 @@ export class LyraCombobox<
     switch (e.key) {
       case 'ArrowDown':
       case 'ArrowUp':
-        if (!this.meetsMinimumQuery(this.query)) return;
+        if (!this.meetsMinimumQuery(this.open ? this.query : this.openingQuery)) return;
         e.preventDefault();
         if (!this.open) {
           const selected = new Set(this.committed);

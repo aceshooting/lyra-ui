@@ -790,3 +790,25 @@ export const ExportPng: Story = {
     <img hidden alt="Exported quarterly orders and returns chart">
   </section>`,
 };
+
+/** `exportData('svg', { standalone: true })` writes the live colors and fonts into the markup, so
+ *  the image below renders the themed chart with no component CSS in scope. Without the option the
+ *  raw markup keeps token references that only resolve inside the component. */
+export const ExportStandaloneSvg: Story = {
+  render: () => html`<section>
+    <button type="button" @click=${(event: Event) => {
+      const section = (event.currentTarget as HTMLButtonElement).closest('section')!;
+      const chart = section.querySelector<LyraLiteChart>('[data-export-source]')!;
+      const preview = section.querySelector('img')!;
+      const markup = chart.exportData('svg', { standalone: true });
+      const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml' }));
+      preview.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+      preview.src = url;
+      preview.hidden = false;
+    }}>Preview standalone SVG</button>
+    <lr-lite-chart data-export-source type="bar" height="12rem"
+      style="inline-size: 24rem; --lr-chart-color-1: var(--lr-color-danger); --lr-chart-grid-color: var(--lr-color-brand-quiet)"
+      .labels=${['Alpha', 'Beta']} .datasets=${[{ label: 'Score', data: [1, 2] }]}></lr-lite-chart>
+    <img hidden alt="Exported standalone score chart">
+  </section>`,
+};

@@ -3,6 +3,8 @@ import '../translations/fr/forms.js';
 import '../translations/fr/shared.js';
 import { setFlagUrlResolver } from '../components/media/flag/flag.class.js';
 import { fixtureCleanup, fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { nothing } from 'lit';
+import { LyraElement } from '../internal/lyra-element.js';
 import '../components/lr-combobox.js';
 import '../components/lr-select.js';
 import '../components/lr-locale-picker.js';
@@ -646,4 +648,116 @@ describe('popover driver failure recovery', () => {
       expect(el.open).to.equal(false);
     });
   }
+});
+
+/** An application view that renders its approval chrome only while a request is pending. */
+class ConditionalApprovalView extends LyraElement {
+  pending = false;
+  show(): Promise<boolean> {
+    this.pending = true;
+    this.requestUpdate();
+    return this.updateComplete;
+  }
+  override render(): unknown {
+    return this.pending
+      ? html`<lr-confirm-bar></lr-confirm-bar><lr-switch>Remember</lr-switch><lr-stepper .steps=${stepperSteps()}></lr-stepper>`
+      : nothing;
+  }
+}
+customElements.define('lr-driver-conditional-view', ConditionalApprovalView);
+
+/** Runs `owner`'s pending first render now, before its own children have rendered. */
+function renderOwnerOnly(owner: Element): void {
+  (owner as unknown as { performUpdate(): void }).performUpdate();
+}
+
+describe('drivers on a just-rendered owner', () => {
+  it('submits a decision on a conditionally rendered confirm bar after only the parent update', async () => {
+    const view = await fixture<ConditionalApprovalView>(html`<lr-driver-conditional-view></lr-driver-conditional-view>`);
+    await view.show();
+    const bar = view.renderRoot.querySelector('lr-confirm-bar') as LyraConfirmBar;
+    let requests = 0;
+    bar.addEventListener('lr-approve-request', () => { requests++; });
+    await submitConfirmDecision(bar, 'approved');
+    expect(requests).to.equal(1);
+    expect(bar.decision).to.equal('approved');
+  });
+
+  it('waits for the confirm bar and its action buttons to render before clicking', async () => {
+    const bar = document.createElement('lr-confirm-bar') as LyraConfirmBar;
+    document.body.append(bar);
+    try {
+      renderOwnerOnly(bar);
+      let requests = 0;
+      bar.addEventListener('lr-deny-request', () => { requests++; });
+      await submitConfirmDecision(bar, 'denied');
+      expect(requests).to.equal(1);
+      expect(bar.decision).to.equal('denied');
+    } finally {
+      bar.remove();
+    }
+  });
+
+  it('waits for a confirm bar connected in the same task to render', async () => {
+    const bar = document.createElement('lr-confirm-bar') as LyraConfirmBar;
+    document.body.append(bar);
+    try {
+      const approved = oneEvent(bar, 'lr-approve-request');
+      await submitConfirmDecision(bar, 'approved');
+      await approved;
+      expect(bar.decision).to.equal('approved');
+    } finally {
+      bar.remove();
+    }
+  });
+
+  it('rejects instead of resolving silently when the click never reaches the action', async () => {
+    const bar = await fixture<LyraConfirmBar>(html`<lr-confirm-bar></lr-confirm-bar>`);
+    const button = bar.renderRoot.querySelector('[part="approve-button"]')!;
+    let requests = 0;
+    bar.addEventListener('lr-approve-request', () => { requests++; });
+    const swallow = (event: Event): void => event.stopImmediatePropagation();
+    button.shadowRoot!.addEventListener('click', swallow, { capture: true });
+    let error: unknown;
+    try { await submitConfirmDecision(bar, 'approved'); } catch (caught) { error = caught; }
+    button.shadowRoot!.removeEventListener('click', swallow, { capture: true });
+    expect(String(error)).to.include('did not reach');
+    expect(requests).to.equal(0);
+  });
+
+  it('toggles a switch and activates a step connected in the same task', async () => {
+    const view = await fixture<ConditionalApprovalView>(html`<lr-driver-conditional-view></lr-driver-conditional-view>`);
+    view.pending = true;
+    view.requestUpdate();
+    renderOwnerOnly(view);
+    const switchEl = view.renderRoot.querySelector('lr-switch') as LyraSwitch;
+    const stepper = view.renderRoot.querySelector('lr-stepper') as LyraStepper;
+    let changes = 0;
+    switchEl.addEventListener('lr-change', () => { changes++; });
+    await toggleSwitch(switchEl);
+    expect(changes).to.equal(1);
+    expect(switchEl.checked).to.equal(true);
+    const selected = oneEvent(stepper, 'lr-step-select');
+    await activateStep(stepper, 'inputs');
+    expect((await selected).detail).to.deep.equal({ stepId: 'inputs', index: 1 });
+  });
+
+  it('opens a popover whose lr-button trigger was connected in the same task', async () => {
+    const popover = document.createElement('lr-popover') as LyraPopover;
+    popover.style.setProperty('--show-duration', '0ms');
+    popover.style.setProperty('--hide-duration', '0ms');
+    const trigger = document.createElement('lr-button');
+    trigger.slot = 'trigger';
+    trigger.textContent = 'Open details';
+    popover.append(trigger);
+    document.body.append(popover);
+    try {
+      await openPopover(popover);
+      expect(popover.open).to.equal(true);
+      await closePopover(popover, { via: 'trigger' });
+      expect(popover.open).to.equal(false);
+    } finally {
+      popover.remove();
+    }
+  });
 });

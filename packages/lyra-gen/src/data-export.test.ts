@@ -243,6 +243,40 @@ test('formatted columns put the currency or unit in the header and keep raw numb
   assert.deepEqual(table.rows, [['x', 1234.5, 2, 0.25]]);
 });
 
+test('per-row currency columns export each row\'s effective code beside the raw amount', () => {
+  const net = (format: Record<string, unknown>, extra: Record<string, unknown>[] = []) => [{ key: 'c0', label: 'Net', format: { kind: 'number', style: 'currency', ...format } }, ...extra];
+  const rows = [{ c0: 8, c1: 'USD' }, { c0: 9, c1: 'GBP' }, { c0: 10 }, { c0: 11, c1: 'usd' }];
+  // A valid row code wins over the fallback; a missing or invalid one takes the fallback, as on screen.
+  const fallback = exportOne(sample('table', { columns: net({ currency: 'eur', currencyKey: 'c1' }), rows }));
+  assert.deepEqual(fallback.columns, ['Net', 'Net (Unit)']);
+  assert.deepEqual(fallback.rows, [[8, 'USD'], [9, 'GBP'], [10, 'EUR'], [11, 'EUR']]);
+  assert.equal(ok(toCsv(fallback as Parameters<typeof toCsv>[0])), 'Net,Net (Unit)\r\n8,USD\r\n9,GBP\r\n10,EUR\r\n11,EUR\r\n');
+  // Without a fallback a row with no valid code has no currency.
+  const bare = exportOne(sample('table', { columns: net({ currencyKey: 'c1' }), rows }));
+  assert.deepEqual(bare.columns, ['Net', 'Net (Unit)']);
+  assert.deepEqual(bare.rows, [[8, 'USD'], [9, 'GBP'], [10, null], [11, null]]);
+  // The companion heading is the localized unit heading.
+  assert.deepEqual(exportOne(sample('table', { columns: net({ currencyKey: 'c1' }), rows }), { unit: 'Unité' }).columns, ['Net', 'Net (Unité)']);
+  // A fixed currency keeps its single-currency header.
+  const fixed = exportOne(sample('table', { columns: net({ currency: 'EUR' }), rows }));
+  assert.deepEqual(fixed.columns, ['Net (EUR)']);
+  assert.deepEqual(fixed.rows, [[8], [9], [10], [11]]);
+  // A currency key that is already an exported column is not duplicated.
+  const shown = exportOne(sample('table', { columns: net({ currency: 'EUR', currencyKey: 'c1' }, [{ key: 'c1', label: 'Currency' }]), rows: rows.slice(0, 2) }));
+  assert.deepEqual(shown.columns, ['Net', 'Currency']);
+  assert.deepEqual(shown.rows, [[8, 'USD'], [9, 'GBP']]);
+  // Data grids follow the same rule, keyed by field.
+  const grid = exportOne(sample('data-grid', { label: 'Orders', columns: [{ field: 'c2', label: 'Customer' }, { field: 'c0', label: 'Total', format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c1' } }], data: [{ c0: 1250, c1: 'USD', c2: 'Acme' }, { c0: 7, c2: 'Beta' }] }));
+  assert.deepEqual(grid.columns, ['Customer', 'Total', 'Total (Unit)']);
+  assert.deepEqual(grid.rows, [['Acme', 1250, 'USD'], ['Beta', 7, 'EUR']]);
+});
+
+test('per-row currency export is the same through a validated view and its JSON', () => {
+  const tables = ok(exportViewData(view({ id: 't', type: 'table', props: { caption: 'Net', columns: [{ key: 'c0', label: 'Net', format: { kind: 'number', style: 'currency', currency: 'EUR', currencyKey: 'c1' } }], rows: [{ c0: 8, c1: 'USD' }, { c0: 9, c1: 'GBP' }] } })));
+  assert.deepEqual(JSON.parse(JSON.stringify(tables)), [{ nodeId: 't', role: 'table', title: 'Net', columns: ['Net', 'Net (Unit)'], rows: [[8, 'USD'], [9, 'GBP']] }]);
+  assert.equal(ok(toCsv(tables[0]!)), 'Net,Net (Unit)\r\n8,USD\r\n9,GBP\r\n');
+});
+
 test('CSV numbers are ASCII whatever the locale, with the locale decimal comma only', () => {
   const csv = (locale: string): string => ok(toCsv({ columns: ['n'], rows: [[-1234.5]] }, { locale })).split('\r\n')[1]!;
   assert.equal(csv('ar'), '-1234.5');

@@ -117,3 +117,85 @@ describe('lr-message-actions: composed lr-icon-buttons', () => {
     await expect(el).to.be.accessible();
   });
 });
+
+describe('lr-message-actions: copy button tooltip and labels', () => {
+  type NestedCopy = HTMLElement & {
+    tooltip: string;
+    copyLabel?: string;
+    successLabel?: string;
+    updateComplete: Promise<unknown>;
+  };
+  const nestedCopy = (el: LyraMessageActions): NestedCopy =>
+    el.shadowRoot!.querySelector('lr-copy-button') as NestedCopy;
+  const copyTrigger = (copy: NestedCopy): HTMLElement =>
+    copy.shadowRoot!.querySelector('[part~="base"]') as HTMLElement;
+  const tooltipTrigger = (copy: NestedCopy): string =>
+    (copy.shadowRoot!.querySelector('[part="copy-button"]') as HTMLElement & { trigger: string }).trigger;
+
+  it('leaves the nested copy button unchanged while the options are unset', async () => {
+    const el = (await fixture(html`
+      <lr-message-actions .controls=${['copy']} copy-text="hello"></lr-message-actions>
+    `)) as LyraMessageActions;
+    const copy = nestedCopy(el);
+    await copy.updateComplete;
+    expect(el.tooltip).to.equal('full');
+    expect(el.copyLabel).to.equal(undefined);
+    expect(el.successLabel).to.equal(undefined);
+    expect(el.hasAttribute('tooltip')).to.be.false;
+    expect(copy.tooltip).to.equal('full');
+    expect(copy.copyLabel).to.equal(undefined);
+    expect(copy.successLabel).to.equal(undefined);
+    expect(tooltipTrigger(copy)).to.equal('hover focus');
+    // The copy button's own localized fallback still names the trigger.
+    expect(copyTrigger(copy).getAttribute('aria-label')).to.equal('Copy');
+  });
+
+  it('forwards tooltip, copy-label and success-label to the nested copy button', async () => {
+    const el = (await fixture(html`
+      <lr-message-actions
+        .controls=${['copy']}
+        copy-text="hello"
+        tooltip="copy"
+        copy-label="Copy reply"
+        success-label="Reply copied"
+      ></lr-message-actions>
+    `)) as LyraMessageActions;
+    const copy = nestedCopy(el);
+    await copy.updateComplete;
+    expect([copy.tooltip, copy.copyLabel, copy.successLabel]).to.deep.equal(['copy', 'Copy reply', 'Reply copied']);
+    expect(tooltipTrigger(copy)).to.equal('manual');
+    expect(copyTrigger(copy).getAttribute('aria-label')).to.equal('Copy reply');
+
+    const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: () => Promise.resolve() },
+    });
+    try {
+      const copied = oneEvent(el, 'lr-copy');
+      (copyTrigger(copy).shadowRoot!.querySelector('[part~="button"]') as HTMLButtonElement).click();
+      await copied;
+      await copy.updateComplete;
+      expect(copyTrigger(copy).getAttribute('aria-label')).to.equal('Reply copied');
+    } finally {
+      if (originalClipboard) Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+
+    el.tooltip = 'none';
+    el.copyLabel = undefined;
+    await el.updateComplete;
+    await copy.updateComplete;
+    expect(copy.tooltip).to.equal('none');
+    expect(copy.copyLabel).to.equal(undefined);
+  });
+
+  it('forwards an explicit empty copy-label so the fallback stays suppressed', async () => {
+    const el = (await fixture(html`
+      <lr-message-actions .controls=${['copy']} copy-text="hello" .copyLabel=${''}></lr-message-actions>
+    `)) as LyraMessageActions;
+    const copy = nestedCopy(el);
+    await copy.updateComplete;
+    expect(copy.copyLabel).to.equal('');
+  });
+});

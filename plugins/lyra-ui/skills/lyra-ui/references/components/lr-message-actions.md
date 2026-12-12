@@ -45,7 +45,12 @@ are never toolbar stops. Roving navigation still operates on the actual toolbar 
 `MessageActionControl = 'copy' | 'regenerate' | 'edit' | 'feedback'` (exported here); which built-ins
 render, in that order. Duplicate names are omitted first-wins before rendering, roving focus, or
 intent events, so each built-in can occur at most once. `copyText: string = ''`
-(attribute `copy-text`) — required for the `copy` built-in to render at all. `feedbackRating:
+(attribute `copy-text`) — required for the `copy` built-in to render at all. `tooltip:
+LyraCopyButtonTooltip = 'full'`, `copyLabel?: string` (attribute `copy-label`) and
+`successLabel?: string` (attribute `success-label`) — forwarded unchanged to the `copy` built-in's
+`lr-copy-button`, with that component's meanings: `tooltip="copy"` keeps only the copy feedback,
+`"none"` disables the tooltip. Unset labels keep the copy button's localized Copy/Copied; an
+explicit empty string suppresses that fallback. `feedbackRating:
 MessageFeedbackValue = null` (attribute `feedback-rating`) — forwarded to the embedded, thumbs-only
 `lr-message-feedback` (its `detail`/`detailFor` are never forwarded, so its detail panel never
 opens). `feedbackPending: boolean` (read-only, nonreflecting) — true only while the current built-in
