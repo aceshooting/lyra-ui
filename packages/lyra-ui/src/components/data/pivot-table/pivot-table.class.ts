@@ -304,7 +304,7 @@ const sameStrings = (left: readonly string[], right: readonly string[]): boolean
  * @cssprop [--lr-pivot-table-chip-dragging-bg=var(--lr-color-brand-fill-quiet)] - Dragged chip fill.
  * @cssprop [--lr-pivot-table-zone-drop-bg=var(--lr-color-brand-quiet)] - Fill of the area a chip would drop into.
  * @status experimental
- * @since 36.2.0
+ * @since unreleased
  */
 export class LyraPivotTable extends LyraElement<LyraPivotTableEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
