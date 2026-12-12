@@ -3365,8 +3365,12 @@ These named interfaces and helper signatures are available to typed integrations
   `LyraLiteChartBarInteraction = 'point' | 'category'`
   `LyraLiteChartExportFormat = 'csv' | 'svg' | 'png'`
   `LyraLiteChartExportOptions extends LyraCsvTextOptions {
+    readonly delimiter?: string;
+    readonly decimal?: LyraCsvDecimalOption;
+    readonly lineEnding?: string;
     readonly standalone?: boolean | undefined;
-  }`
+  }` — `exportData()` options: the inherited CSV fields shape CSV text, and `standalone: true`
+  makes an SVG export self-contained.
   The same module exports the shared `LyraChartSnapshotOptions` interface.
   `LyraLiteChartCategoryActivateDetail {
     readonly index: number;
