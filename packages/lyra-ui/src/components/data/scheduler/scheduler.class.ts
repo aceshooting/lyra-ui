@@ -370,7 +370,7 @@ function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
  * @cssprop [--lr-scheduler-day-header-active-bg=var(--lr-color-brand-quiet)] - Fill of the shown day's header in the collapsed layout.
  * @cssprop [--lr-scheduler-nav-hover-bg=var(--lr-color-brand-quiet)] - Navigation button hover fill.
  * @status experimental
- * @since unreleased
+ * @since 36.2.0
  */
 export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

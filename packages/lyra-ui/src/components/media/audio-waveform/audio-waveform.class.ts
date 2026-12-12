@@ -195,7 +195,7 @@ function positive(value: number): number {
  * @cssprop --lr-icon-button-active-color - Pressed foreground of the play button.
  * @cssprop --lr-icon-button-radius - Corner radius of the play button.
  * @status experimental
- * @since unreleased
+ * @since 36.2.0
  */
 export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START

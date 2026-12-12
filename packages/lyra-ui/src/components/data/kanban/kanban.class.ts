@@ -173,7 +173,7 @@ const samePlacement = (a: LyraKanbanPlacement, b: LyraKanbanPlacement): boolean 
  * @cssprop [--lr-kanban-over-limit-border-color=var(--lr-color-danger)] - Column outline while over its limit.
  * @cssprop [--lr-kanban-cell-max-block-size=var(--lr-size-32rem)] - Block-size cap of a windowed cell's scroller.
  * @status experimental
- * @since unreleased
+ * @since 36.2.0
  */
 export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   // GENERATED DEFAULT-STRING SLICE: START
