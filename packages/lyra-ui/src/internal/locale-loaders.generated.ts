@@ -38,6 +38,7 @@ export const localeLoaders: Readonly<Record<string, () => Promise<unknown>>> = O
   'kn': () => import('../translations/kn.js'),
   'ko': () => import('../translations/ko.js'),
   'lah': () => import('../translations/pnb.js'),
+  'lb': () => import('../translations/lb.js'),
   'ln': () => import('../translations/ln.js'),
   'lt': () => import('../translations/lt.js'),
   'lv': () => import('../translations/lv.js'),

@@ -29,7 +29,7 @@ test('manifest and loader map preserve authored aliases while publishing canonic
   const { manifest, loaderLocales, inventory } = await analyzeLocaleInventory({ runtime: pinnedRuntime });
   const byLocale = new Map(manifest.locales.map((entry) => [entry.locale, entry]));
 
-  assert.equal(inventory.catalogs.size, 80);
+  assert.equal(inventory.catalogs.size, 81);
   assert.equal(manifest.standaloneFamilies['docx-editor'].sourceKeyCount, inventory.standaloneFamilies.get('docx-editor').length);
   assert.equal(manifest.standaloneFamilies['docx-editor'].humanReviewedLocaleCount, 0);
   assert.equal(manifest.standaloneFamilies['docx-editor'].nativeSpeakerReviewedLocaleCount, 0);

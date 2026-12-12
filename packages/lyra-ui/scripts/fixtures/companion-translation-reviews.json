@@ -427,6 +427,18 @@
           "humanReview": "not-reviewed",
           "nativeSpeakerReview": "not-reviewed"
         },
+        "lb": {
+          "catalog": {
+            "keyCount": 276,
+            "sha256": "sha256:eda5252004ac05737fee348ff48a4886747a06e05870b016bcd71133c4d31b1f"
+          },
+          "aiReview": {
+            "status": "spot-checked",
+            "scope": "Compared 138 of the 276 editor messages against the source, covering command descriptions, review and track-changes controls, table and image dialogs, document errors, colour names and numeric bounds, for terminology consistency with the core catalog, register and n-rule spelling; all placeholders were checked structurally."
+          },
+          "humanReview": "not-reviewed",
+          "nativeSpeakerReview": "not-reviewed"
+        },
         "ln": {
           "catalog": {
             "keyCount": 276,

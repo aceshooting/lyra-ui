@@ -176,7 +176,7 @@ From a project with Lyra UI installed, run `npx lyra-ui check-tokens app` or nar
   ship; [self-host or choose the fonts](./llms/shared/styles-and-tokens.md#fonts-are-not-bundled).
 - **Conversation and agent UI.** Progressive [Markdown](./llms/components/lr-markdown.md) and expandable
   [tool-call blocks](./llms/components/lr-tool-call-block.md).
-- **Languages and typography.** 80 optional catalogs in `@aceshooting/lyra-translations` plus built-in English
+- **Languages and typography.** 81 optional catalogs in `@aceshooting/lyra-translations` plus built-in English
   ([`locales.json`](./locales.json), [import guide](./llms/shared/localization-and-rtl.md#ready-made-catalogs-aceshootinglyra-translationslocalejs)) and
   [typography utilities](./llms/shared.md#typography).
 

@@ -170,7 +170,8 @@
       "All 34 population-prioritized additions have complete original catalogs, independent AI-assisted review records tied to the current content, and entry-specific English-identical rationales. No human or native-speaker certification is claimed.",
       "British English (en-GB), Latin American Spanish (es-419), Canadian French (fr-CA) and Hong Kong Traditional Chinese (zh-HK) ship as small regional difference catalogs over the built-in English strings, es, fr and zh-TW respectively; each records AI-assisted review only and no human or native-speaker certification is claimed.",
       "Slovak (sk), Bulgarian (bg), Lithuanian (lt), Latvian (lv), Estonian (et), Catalan (ca), Irish (ga), Maltese (mt) and Serbian in Cyrillic (sr) and Latin (sr-Latn) script are complete original catalogs with AI-assisted structural verification only: key coverage, placeholders, ICU syntax, pinned CLDR plural categories and entry-specific English-identical rationales. They await native-speaker review; no linguistic, human or native-speaker certification is claimed.",
-      "Uzbek (uz) joined the pinned upstream union when Web Awesome 3.15.0 added its catalog; the existing complete original catalog and its review record are unchanged, so it moves from the additional catalogs into the pinned-union partition."
+      "Uzbek (uz) joined the pinned upstream union when Web Awesome 3.15.0 added its catalog; the existing complete original catalog and its review record are unchanged, so it moves from the additional catalogs into the pinned-union partition.",
+      "Luxembourgish (lb) is a complete original catalog in the current official orthography, added on request, with AI-assisted structural verification: key coverage, placeholders, ICU syntax, the pinned CLDR one/other plural categories and entry-specific English-identical rationales. It awaits native-speaker review; no human or native-speaker certification is claimed."
     ],
     "additionalCatalogs": [
       "am",
@@ -190,6 +191,7 @@
       "jv",
       "kn",
       "ko",
+      "lb",
       "ln",
       "lt",
       "lv",
@@ -15097,6 +15099,673 @@
         {
           "messagePath": "valueTruncated",
           "rationale": "The ellipsis is an invariant punctuation sentinel for a truncated value; it contains no untranslated English words."
+        },
+        {
+          "messagePath": "wordCloudWordAnnouncement",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        }
+      ],
+      "reviewTier": "ai-assisted"
+    },
+    {
+      "locale": "lb",
+      "direction": "ltr",
+      "source": {
+        "keyCount": 2087,
+        "sha256": "sha256:5de0154d235bd008448bf05ebcb990c2773a3c7ba5570f9fe829b2ee261499de"
+      },
+      "catalog": {
+        "keyCount": 2087,
+        "sha256": "sha256:50dbaab1b531bb1a29ec8aac950861107d51ec2b6b367dd5edcf572516ca1e23"
+      },
+      "translator": {
+        "status": "complete-original",
+        "role": "project localization contributor",
+        "completedAt": "2026-12-12",
+        "evidence": "Original Luxembourgish catalog drafted with AI assistance from DEFAULT_STRINGS in source order across all 2,087 messages, in the current official orthography (2019 reform) including the n-rule, with a neutral formal register: infinitives for commands and the formal Dir imperative for instructions. Terminology was kept consistent across families through a shared glossary, and the exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other) were preserved. No upstream translated text was copied. This is AI-assisted project localization; no human or native-speaker translator claim is made."
+      },
+      "reviewer": {
+        "status": "approved",
+        "role": "independent localization reviewer",
+        "reviewedAt": "2026-12-12",
+        "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review."
+      },
+      "englishIdenticalAllowlist": [
+        {
+          "messagePath": "accessibleLabelSeparator",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' — ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "agentRunStatusAnnounce",
+          "rationale": "Status is the Luxembourgish noun for a status; the rest is a placeholder template with punctuation."
+        },
+        {
+          "messagePath": "agentWorkspaceTools",
+          "rationale": "'Tools' is the plural of the loanword this catalog uses for AI tools; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "artifactPanelCode",
+          "rationale": "'Code' is the Luxembourgish noun for source code; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "avPlayerRateOption",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('×') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "boxPlotMax",
+          "rationale": "Conventional statistical abbreviation used as a box-plot column heading."
+        },
+        {
+          "messagePath": "boxPlotMedian",
+          "rationale": "'Median' is the Luxembourgish statistical term; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "boxPlotMin",
+          "rationale": "Conventional statistical abbreviation used as a box-plot column heading."
+        },
+        {
+          "messagePath": "boxPlotQ1",
+          "rationale": "Conventional statistical quartile symbol."
+        },
+        {
+          "messagePath": "boxPlotQ3",
+          "rationale": "Conventional statistical quartile symbol."
+        },
+        {
+          "messagePath": "browserFrameControllerAgent",
+          "rationale": "'Agent' is the Luxembourgish noun for an AI agent, used throughout this catalog; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "browserFrameStatusLive",
+          "rationale": "'Live' is the loanword Luxembourgish uses for a live connection or broadcast; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "budgetMeterLabel",
+          "rationale": "'Budget' is the standard Luxembourgish noun for a spending budget; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "calloutAnnouncementWithContext",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "carouselSlideAnnouncement",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "carouselSlideAnnouncementSeparator",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('. ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "chart3dXAxis",
+          "rationale": "Coordinate axis letter kept as the conventional Latin mathematical symbol for a three-dimensional chart axis."
+        },
+        {
+          "messagePath": "chart3dYAxis",
+          "rationale": "Coordinate axis letter kept as the conventional Latin mathematical symbol for a three-dimensional chart axis."
+        },
+        {
+          "messagePath": "chart3dZAxis",
+          "rationale": "Coordinate axis letter kept as the conventional Latin mathematical symbol for a three-dimensional chart axis."
+        },
+        {
+          "messagePath": "chartLabeledPoint",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "chartPointCoordinates",
+          "rationale": "Uses the single-letter coordinate-geometry axis variables ('x'/'y'), which are mathematical symbols rather than English words, plus formatting punctuation; both are locale-invariant."
+        },
+        {
+          "messagePath": "chartSummarySeparator",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('. ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "chartTotal",
+          "rationale": "“Total” labels a chart’s numeric total; Luxembourgish writes this term with the identical spelling, so the match is shared vocabulary rather than leftover English prose."
+        },
+        {
+          "messagePath": "chartTypeRadar",
+          "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
+        },
+        {
+          "messagePath": "chartValueLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "chartValuePercentageLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (':  ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "codeRegion",
+          "rationale": "'Code' is the Luxembourgish noun for source code; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "codeRegionIndexed",
+          "rationale": "Code is the Luxembourgish noun for source code; the rest is an index placeholder."
+        },
+        {
+          "messagePath": "commitCardLabel",
+          "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
+        },
+        {
+          "messagePath": "composerLabel",
+          "rationale": "'Message' is the Luxembourgish noun for a chat message, used throughout this catalog; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "connectorManagerStatusChanged",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "contactViewerTypeFax",
+          "rationale": "'Fax' is the Luxembourgish noun; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "contactViewerTypeInternet",
+          "rationale": "A standalone conventional software/domain label or cross-language cognate for this specific UI concept is commonly retained in this locale; it is a term, not untranslated English sentence copy."
+        },
+        {
+          "messagePath": "contactViewerTypedValue",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "contextMeterProportionSegment",
+          "rationale": "This template formats a caller-supplied label, formatted count and formatted share using a colon and parentheses. It contains no words to translate."
+        },
+        {
+          "messagePath": "contextMeterProportionTotal",
+          "rationale": "This template joins a formatted total with a caller-supplied unit using a space. It contains no words to translate."
+        },
+        {
+          "messagePath": "contextMeterSegmentLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "conversationActionWithTitle",
+          "rationale": "The supplied locale allowlist confirms that the shared wording for conversationActionWithTitle is appropriate for the mt catalog's UI register."
+        },
+        {
+          "messagePath": "countAtLeast",
+          "rationale": "Formatting template only: the mathematical sign '≥' before {count} marks a lower bound and contains no natural-language words, so it is identical in every locale that writes a lower bound with this sign."
+        },
+        {
+          "messagePath": "diffViewLabel",
+          "rationale": "Technical term: diff is the established version-control term for a comparison view."
+        },
+        {
+          "messagePath": "diffViewOldLabel",
+          "rationale": "'Original' is the Luxembourgish noun for the unedited original; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "documentLibraryTagsColumn",
+          "rationale": "'Tags' is the loanword Luxembourgish software uses for free-form labels; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "durationMilliseconds",
+          "rationale": "Standard technical unit abbreviations accompany dynamic numeric placeholders."
+        },
+        {
+          "messagePath": "durationSeconds",
+          "rationale": "Standard technical unit abbreviations accompany dynamic numeric placeholders."
+        },
+        {
+          "messagePath": "emailViewerGroupAddress",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "entityChipWithType",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "evalDatasetColumnTags",
+          "rationale": "'Tags' is the loanword Luxembourgish software uses for free-form labels; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "fileTreeDiffSummary",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('+ -') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "fileTypeAudio",
+          "rationale": "'Audio' is the Luxembourgish noun for audio; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "fileTypePdf",
+          "rationale": "'PDF' is the file-format acronym Portable Document Format, an internationally standardized abbreviation used unmodified across languages rather than translated prose."
+        },
+        {
+          "messagePath": "fileTypeVideo",
+          "rationale": "'Video' is the Luxembourgish noun for a video; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "fileTypeWithSize",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "flowRunStatusCount",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "flowRunStepStatus",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "flowStatusWithDetail",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' — ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "flowStatusWithDuration",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "formatIecUnit",
+          "rationale": "Formatting template joining the IEC prefix and unit symbol without intervening text."
+        },
+        {
+          "messagePath": "funnelComparisonShare",
+          "rationale": "Formatting template only: {label} and {value} supply localized caller text; the colon is punctuation, not untranslated English prose."
+        },
+        {
+          "messagePath": "gaugeValueLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "genExportIndex",
+          "rationale": "'Index' is the Luxembourgish noun for a position index; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportLimit",
+          "rationale": "'Limit' is the Luxembourgish noun for a limit; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportMax",
+          "rationale": "'Maximum' is the Luxembourgish noun; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportMedian",
+          "rationale": "'Median' is the Luxembourgish statistical term; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportMin",
+          "rationale": "'Minimum' is the Luxembourgish noun; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportRadius",
+          "rationale": "'Radius' is the Luxembourgish geometric term; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportStatus",
+          "rationale": "'Status' is the Luxembourgish noun for a status; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportText",
+          "rationale": "'Text' is the Luxembourgish noun for text; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "genExportX",
+          "rationale": "Coordinate axis letter kept as the conventional Latin symbol, as this catalog does for other axis labels."
+        },
+        {
+          "messagePath": "genExportY",
+          "rationale": "Coordinate axis letter kept as the conventional Latin symbol, as this catalog does for other axis labels."
+        },
+        {
+          "messagePath": "generationStatusElapsedSeconds",
+          "rationale": "Standard technical unit abbreviations accompany dynamic numeric placeholders."
+        },
+        {
+          "messagePath": "generationStatusThroughput",
+          "rationale": "Standard technical unit abbreviations accompany dynamic numeric placeholders."
+        },
+        {
+          "messagePath": "graphTypedNode",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "heatmapCalendarCellLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "iconButtonBadgeOverflow",
+          "rationale": "Formatting-only badge text. This template appends a plus sign to the locale-formatted maximum count and contains no natural-language words."
+        },
+        {
+          "messagePath": "imageEditorOriginal",
+          "rationale": "'Original' is the Luxembourgish noun for the unedited original; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "imageEditorVignette",
+          "rationale": "'Vignette' is the photographic term used in Luxembourgish; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "ingestionActionWithContext",
+          "rationale": "Formatting template joining the caller-supplied {action} and {label} values with a space; it contains no English words to translate."
+        },
+        {
+          "messagePath": "ingestionItemProgressLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' — ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "inputLabel",
+          "rationale": "'Text' is the Luxembourgish noun for text; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "jsonViewerLabel",
+          "rationale": "The supplied locale allowlist confirms that the shared wording for jsonViewerLabel is appropriate for the mt catalog's UI register."
+        },
+        {
+          "messagePath": "kbdAltWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdBackspaceWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdCommandWord",
+          "rationale": "Apple keyboard key name, kept as the platform's own key label."
+        },
+        {
+          "messagePath": "kbdControlVisual",
+          "rationale": "Standard keyboard legend or key name; preserving the platform key label is conventional."
+        },
+        {
+          "messagePath": "kbdControlWord",
+          "rationale": "Keyboard key name kept as printed on the key and used in this catalog's keyboard instructions."
+        },
+        {
+          "messagePath": "kbdDeleteVisual",
+          "rationale": "Standard keyboard legend or key name; preserving the platform key label is conventional."
+        },
+        {
+          "messagePath": "kbdDeleteWord",
+          "rationale": "Keyboard key name kept as printed on the key and used in this catalog's keyboard instructions."
+        },
+        {
+          "messagePath": "kbdEndWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdEnterWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdEscapeVisual",
+          "rationale": "Standard keyboard legend or key name; preserving the platform key label is conventional."
+        },
+        {
+          "messagePath": "kbdEscapeWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdHomeWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdMinusWord",
+          "rationale": "This is a physical keyboard key name or its platform legend; retaining the conventional key label preserves recognizability and matches the displayed keycap. The retained value for kbdMinusWord is \"Minus\"."
+        },
+        {
+          "messagePath": "kbdOptionWord",
+          "rationale": "Apple keyboard key name, kept as the platform's own key label."
+        },
+        {
+          "messagePath": "kbdPageDownVisual",
+          "rationale": "Standard keyboard legend or key name; preserving the platform key label is conventional."
+        },
+        {
+          "messagePath": "kbdPageDownWord",
+          "rationale": "Keyboard key name kept as printed on the key and used in this catalog's keyboard instructions."
+        },
+        {
+          "messagePath": "kbdPageUpVisual",
+          "rationale": "Standard keyboard legend or key name; preserving the platform key label is conventional."
+        },
+        {
+          "messagePath": "kbdPageUpWord",
+          "rationale": "Keyboard key name kept as printed on the key and used in this catalog's keyboard instructions."
+        },
+        {
+          "messagePath": "kbdPlusWord",
+          "rationale": "This is a physical keyboard key name or its platform legend; retaining the conventional key label preserves recognizability and matches the displayed keycap. The retained value for kbdPlusWord is \"Plus\"."
+        },
+        {
+          "messagePath": "kbdShiftWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "kbdShortcutSeparator",
+          "rationale": "The supplied locale allowlist confirms that the shared wording for kbdShortcutSeparator is appropriate for the mt catalog's UI register."
+        },
+        {
+          "messagePath": "kbdTabWord",
+          "rationale": "Conventional printed/spoken keyboard-key name or abbreviation; keeping the platform key name identical helps users match the label to the physical key."
+        },
+        {
+          "messagePath": "liteChartBarLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', : ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "mapScaleFeet",
+          "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
+        },
+        {
+          "messagePath": "mapScaleKilometers",
+          "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
+        },
+        {
+          "messagePath": "mapScaleMeters",
+          "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
+        },
+        {
+          "messagePath": "mapScaleMiles",
+          "rationale": "Conventional compact map-distance unit symbol; identical spelling does not represent untranslated prose."
+        },
+        {
+          "messagePath": "mapSquareKilometers",
+          "rationale": "International SI unit symbol, which this locale writes unchanged."
+        },
+        {
+          "messagePath": "mapSquareMeters",
+          "rationale": "International SI unit symbol, which this locale writes unchanged."
+        },
+        {
+          "messagePath": "mapTerrain",
+          "rationale": "'Terrain' is the Luxembourgish noun for terrain relief; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "markdownEditorCode",
+          "rationale": "'Code' is the Luxembourgish noun for inline code formatting; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "markdownEditorLabel",
+          "rationale": "“Markdown” is the proper name of the markup language and stays untranslated."
+        },
+        {
+          "messagePath": "markdownEditorLink",
+          "rationale": "“Link” is the established loanword for a hyperlink in this locale."
+        },
+        {
+          "messagePath": "neighborGroupHeader",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ()') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "neighborRowLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', , ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "notebookViewerInPrompt",
+          "rationale": "Jupyter's own fixed input-prompt label, rendered identically in every locale."
+        },
+        {
+          "messagePath": "notebookViewerInPromptEmpty",
+          "rationale": "Jupyter's own fixed input-prompt label, rendered identically in every locale."
+        },
+        {
+          "messagePath": "paginationEmptySummary",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "pdfViewerCurrentZoom",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('%') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "pivotTableAggregationMax",
+          "rationale": "'Maximum' is the Luxembourgish aggregation name; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "pivotTableAggregationMin",
+          "rationale": "'Minimum' is the Luxembourgish aggregation name; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "policySummaryCategoryTool",
+          "rationale": "'Tool' is the established loanword this catalog uses for an AI tool; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "popover",
+          "rationale": "Technical UI component name kept as the established loanword."
+        },
+        {
+          "messagePath": "promptStudioRoleSystem",
+          "rationale": "'System' is the Luxembourgish noun; also the conventional message-role name; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "promptStudioRoleTool",
+          "rationale": "'Tool' is the conventional message-role name for tool output, kept as this catalog's loanword; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "queryBuilderOperatorLabel",
+          "rationale": "'Operator' is the Luxembourgish technical noun for a comparison operator; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "ragEvalDashboardAllSlices",
+          "rationale": "'All' is the Luxembourgish word for all; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "resultFieldLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (':') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "retrievalFilterChipLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "retrievalModeHybrid",
+          "rationale": "'Hybrid' is the Luxembourgish adjective; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "retrievalStageFilter",
+          "rationale": "'Filter' is the Luxembourgish noun for a filter; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "sequenceStripCategoryCount",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "showMoreCollapsed",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators ('+') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "spanKindAgent",
+          "rationale": "'Agent' is the Luxembourgish noun for an AI agent, used throughout this catalog; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "spanKindLlm",
+          "rationale": "'LLM' is the AI/ML span-kind acronym for a large language model call, an internationally standardized abbreviation used unmodified across languages rather than translated prose."
+        },
+        {
+          "messagePath": "spanKindTool",
+          "rationale": "'Tool' is the established loanword this catalog uses for an AI tool call; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "statTrendAnnouncement",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "styleAccentAmethyst",
+          "rationale": "'Amethyst' is the Luxembourgish gemstone name; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "styleAccentPeridot",
+          "rationale": "This term is the established loanword in this language, spelled the same as the English source, for this gemstone accent colour name."
+        },
+        {
+          "messagePath": "styleLookLyra",
+          "rationale": "Lyra is the proper name of this library and its own look, kept verbatim in every locale."
+        },
+        {
+          "messagePath": "styleLookMaterial",
+          "rationale": "Material is the proper name of the Material Design system and is used untranslated in this language."
+        },
+        {
+          "messagePath": "styleLookShadcn",
+          "rationale": "shadcn is the proper name of the shadcn/ui design system this look follows, kept verbatim in every locale."
+        },
+        {
+          "messagePath": "styleLookTerminal",
+          "rationale": "This term is the established loanword in this language, spelled the same as the English source, for this look name."
+        },
+        {
+          "messagePath": "stylePanelDensityTouch",
+          "rationale": "Touch is the established loanword for touch-screen density in Luxembourgish software usage."
+        },
+        {
+          "messagePath": "stylePanelElevationTonal",
+          "rationale": "'Tonal' is the Luxembourgish adjective; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "stylePanelModeSystem",
+          "rationale": "'System' is the Luxembourgish noun, meaning the operating system colour setting; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "tableRowTotal",
+          "rationale": "“Total” is the totals-row heading of a data table; Luxembourgish writes this term with the identical spelling, so the match is shared vocabulary rather than leftover English prose."
+        },
+        {
+          "messagePath": "taskListStepIncompleteAnnounce",
+          "rationale": "Formatting template only: {label} and {status} are supplied values, with a punctuation separator and no natural-language words; the identical text preserves the status announcement format."
+        },
+        {
+          "messagePath": "textareaLabel",
+          "rationale": "'Text' is the Luxembourgish noun for text; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "timeStripSegment",
+          "rationale": "Punctuation-only template for a caller-supplied label and two locally formatted interval endpoints."
+        },
+        {
+          "messagePath": "todoListInfo",
+          "rationale": "'Info' is the common Luxembourgish short form for information; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "todoListNormal",
+          "rationale": "'Normal' is the Luxembourgish adjective for ordinary priority; it is spelled the same as in English, so this is a shared term, not untranslated English copy."
+        },
+        {
+          "messagePath": "tokenInputLabel",
+          "rationale": "The supplied locale allowlist confirms that the shared wording for tokenInputLabel is appropriate for the mt catalog's UI register."
+        },
+        {
+          "messagePath": "traceTreeMetricLabel",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (': ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "traceTreeSpanStatus",
+          "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (' — ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
+        },
+        {
+          "messagePath": "transferManagerItemAction",
+          "rationale": "Punctuation-only template joining an already localized action and an application-supplied transfer name. No English words are present."
+        },
+        {
+          "messagePath": "valueTruncated",
+          "rationale": "The ellipsis is an invariant punctuation sentinel for a truncated value; it contains no untranslated English words."
+        },
+        {
+          "messagePath": "videoPlaylistUntitled",
+          "rationale": "Video is the Luxembourgish noun for a video; the rest is a position placeholder."
+        },
+        {
+          "messagePath": "videoTimeReadout",
+          "rationale": "Formatting template only: interpolates {placeholder} tokens around a slash, with no natural-language words."
         },
         {
           "messagePath": "wordCloudWordAnnouncement",

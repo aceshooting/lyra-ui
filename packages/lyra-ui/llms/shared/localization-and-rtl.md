@@ -301,7 +301,7 @@ silently defeats a registered catalog — omit it, or pass `undefined`.
 
 ### Ready-made catalogs: `@aceshooting/lyra-translations/<locale>.js`
 
-Eighty catalogs ship in the companion package `@aceshooting/lyra-translations` (`pnpm add @aceshooting/lyra-translations`, same version as `@aceshooting/lyra-ui`), each covering every key in `LYRA_DEFAULT_STRINGS`.
+Eighty-one catalogs ship in the companion package `@aceshooting/lyra-translations` (`pnpm add @aceshooting/lyra-translations`, same version as `@aceshooting/lyra-ui`), each covering every key in `LYRA_DEFAULT_STRINGS`.
 The public `@aceshooting/lyra-ui/locales.json` manifest lists their canonical identities, authored
 source spellings, import paths, and structural coverage. It also distinguishes translation
 coverage from linguistic review tier. Each entry also carries a fixed `nativeName` (endonym), an
@@ -354,8 +354,9 @@ likely script is Latin (`sr-ME`) reach `sr-Latn`; `sr-Cyrl-*`, `sr-RS`, `sr-BA` 
 `sr`. The `sk`, `bg`, `lt`, `lv`, `et`, `ca`, `ga`, `mt`, `sr` and `sr-Latn` catalogs are
 AI-assisted translations with structural verification only (keys, placeholders, ICU syntax and CLDR
 plural categories); they await native-speaker review, and no human or native-speaker review is
-claimed. Regional tags such as `ca-ES-valencia`, `ga-IE` and `mt-MT` reach their base catalog by
-truncation.
+claimed. The `lb` (Luxembourgish) catalog is likewise an AI-assisted translation that awaits
+native-speaker review; no human or native-speaker review is claimed. Regional tags such as
+`ca-ES-valencia`, `ga-IE`, `mt-MT` and `lb-LU` reach their base catalog by truncation.
 
 Import only the locales the application can actually offer — each is a separate module, so unimported
 ones cost nothing. A catalog registered this way is merged like any other, so a later

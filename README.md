@@ -218,7 +218,7 @@ available to or used by the maintainers.
 | [`packages/lyra-map`](./packages/lyra-map) | Optional modular renderer and shared module worker for `<lr-map>`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-map)](https://www.npmjs.com/package/@aceshooting/lyra-map) | See the [package README](./packages/lyra-map/README.md) |
 | [`packages/lyra-3d`](./packages/lyra-3d) | Optional WebGL engines (three.js) for opted-in 3D views, loaded on demand; not yet released. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-3d)](https://www.npmjs.com/package/@aceshooting/lyra-3d) | See the [package README](./packages/lyra-3d/README.md) |
 | [`packages/lyra-ide`](./packages/lyra-ide) | Editor data (Custom Elements Manifest, JetBrains web-types, VS Code HTML/CSS custom data), versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-ide)](https://www.npmjs.com/package/@aceshooting/lyra-ide) | *n/a — JSON data* |
-| [`packages/lyra-translations`](./packages/lyra-translations) | The 80 built-in locale catalogs, versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-translations)](https://www.npmjs.com/package/@aceshooting/lyra-translations) | *n/a — opt-in locale modules* |
+| [`packages/lyra-translations`](./packages/lyra-translations) | The 81 built-in locale catalogs, versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-translations)](https://www.npmjs.com/package/@aceshooting/lyra-translations) | *n/a — opt-in locale modules* |
 | [`packages/lyra-cdn`](./packages/lyra-cdn) | Single-script-tag build for pages without a bundler: every optional peer, the locale catalogs and the lyra-gen, lyra-docs, lyra-map, lyra-3d and lyra-flags companions bundled into lazy chunks, a self-starting autoloader, no import map; versioned with `lyra-ui`. | [![npm](https://img.shields.io/npm/v/%40aceshooting%2Flyra-cdn)](https://www.npmjs.com/package/@aceshooting/lyra-cdn) | See the [package README](./packages/lyra-cdn/README.md) |
 
 See each package's own README for full install/usage details. For generated interfaces, start with the
@@ -234,7 +234,7 @@ See each package's own README for full install/usage details. For generated inte
   expandable tool-call blocks.
 - **Navigation and overlays:** context menus, menubars, navigation menus, toggles, app-rail and multi-split, with
   opt-in browser top-layer popups.
-- **Localization:** 80 optional translation catalogs plus built-in English.
+- **Localization:** 81 optional translation catalogs plus built-in English.
 
 The [feature guide](./packages/lyra-ui/README.md#highlights) has APIs and examples; the [roadmap](./docs/roadmap.md)
 records shipped releases and open work, including [native document editing](./docs/roadmap/document-editing.md).

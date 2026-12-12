@@ -474,10 +474,10 @@ const TRANSLATIONS = '@aceshooting/lyra-translations';
 export const LYRA_TRANSLATION_LOCALES = Object.freeze([
   'am', 'ar', 'bg', 'bho', 'bn', 'ca', 'cs', 'da', 'de', 'de-CH', 'el', 'en-GB', 'es', 'es-419',
   'et', 'fa', 'fa-AF', 'fi', 'fr', 'fr-CA', 'ga', 'gu', 'ha', 'he', 'hi', 'hr', 'hu', 'id', 'ig',
-  'it', 'ja', 'jv', 'kk', 'kn', 'ko', 'ln', 'lt', 'lv', 'ml', 'mr', 'ms', 'mt', 'my', 'nb', 'ne',
-  'nl', 'nn', 'om', 'or', 'pa', 'pcm', 'pl', 'pnb', 'ps', 'pt-BR', 'pt-PT', 'ro', 'ru', 'sd', 'sk',
-  'sl', 'sr', 'sr-Latn', 'su', 'sv', 'sw', 'ta', 'te', 'th', 'tl', 'tr', 'uk', 'ur', 'uz', 'vi',
-  'yo', 'zh-CN', 'zh-HK', 'zh-TW', 'zu',
+  'it', 'ja', 'jv', 'kk', 'kn', 'ko', 'lb', 'ln', 'lt', 'lv', 'ml', 'mr', 'ms', 'mt', 'my', 'nb',
+  'ne', 'nl', 'nn', 'om', 'or', 'pa', 'pcm', 'pl', 'pnb', 'ps', 'pt-BR', 'pt-PT', 'ro', 'ru', 'sd',
+  'sk', 'sl', 'sr', 'sr-Latn', 'su', 'sv', 'sw', 'ta', 'te', 'th', 'tl', 'tr', 'uk', 'ur', 'uz',
+  'vi', 'yo', 'zh-CN', 'zh-HK', 'zh-TW', 'zu',
 ]);
 const LOCALE_BY_LOWERCASE = new Map(LYRA_TRANSLATION_LOCALES.map((locale) => [locale.toLowerCase(), locale]));
 

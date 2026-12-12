@@ -69,11 +69,10 @@ Work below is sequenced for the 36.x minors.
   validated (avoiding GPLv3 formula engines and style-stripping CE writers).
 - **Full PPTX slide editor:** out of scope absent a clean permissively licensed OOXML engine;
   revisit only as bounded template-placeholder patching if concrete consumer demand emerges.
-- **Demand-gated additions:** a restrained Fluent-informed look, additional full catalogs (such
-  as Luxembourgish), `lyra-3d` 100k-node progressive layout behind a real-GPU gate, broader
-  WebXR scenes beyond unlabeled 3D points, and conditional deprecation of `lyra-ui`'s read-only
-  document viewers only if `@aceshooting/lyra-docs` 1.0.0 qualifies an equivalently small
-  read-only viewer path.
+- **Demand-gated additions:** a restrained Fluent-informed look, `lyra-3d` 100k-node progressive
+  layout behind a real-GPU gate, broader WebXR scenes beyond unlabeled 3D points, and conditional
+  deprecation of `lyra-ui`'s read-only document viewers only if `@aceshooting/lyra-docs` 1.0.0
+  qualifies an equivalently small read-only viewer path.
 
 ### Independent companion programs
 

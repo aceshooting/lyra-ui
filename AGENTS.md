@@ -57,7 +57,7 @@ packages/lyra-map/                optional modular map renderer and shared modul
 packages/lyra-3d/                 optional WebGL engines (three.js) behind opted-in 3D views; loaded lazily
 packages/lyra-ide/                editor data (custom-elements/web-types/vscode-*-data json), copied from lyra-ui at prepack
 packages/lyra-cdn/                single-script-tag build (lit/tslib/floating-ui bundled, no import map); bundled from lyra-ui's dist; `pnpm --filter @aceshooting/lyra-cdn test` is its Playwright smoke test
-packages/lyra-translations/       the 80 locale catalogs, assembled from lyra-ui's dist/translations (pseudo stay in lyra-ui)
+packages/lyra-translations/       the 81 locale catalogs, assembled from lyra-ui's dist/translations (pseudo stay in lyra-ui)
 docs/agents/                      detail behind this file's digests
 .storybook/ | .agents/            Storybook docs site | Codex skill links + marketplace metadata
 plugins/lyra-ui/                  AUTHORED skills + commands (single source); shared Codex/Claude

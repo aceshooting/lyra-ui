@@ -14,7 +14,7 @@ Passing browser checks establish only the specific behaviors and corpus cases th
 Recent 0.7.x–0.9.x releases added bounded URL loading (`openUrl`/`fetchDocxBytes`), `exportBytes()`,
 agent fragment reads (`readFragment()`) and atomic edit batches (`applyEdits()` with formatting
 and `move-blocks`), `selectionBlock()`, `lr-paint`/`data-lr-block-index` CSS Highlight annotations,
-responsive `toolbar-placement="layout"` / `file-actions`, and the 80-locale `docx-editor`
+responsive `toolbar-placement="layout"` / `file-actions`, and the 81-locale `docx-editor`
 translation family; full `1.0.0` qualification remains in progress.
 
 ## Current state (lyra-docs 0.9.x)
