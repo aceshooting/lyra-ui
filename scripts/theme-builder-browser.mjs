@@ -263,7 +263,14 @@ try {
     check(focused, 'editing lost focus');
     await field.fill('banana'); await wait();
     assert.equal(await evaluate(() => document.querySelector('[data-theme-builder]').themeBuilder.model.overrides(document.querySelector('[data-theme-builder]').themeBuilder.draft)['--lr-theme-font-size-m']), '1.3rem');
-    await field.fill('1.2rem'); await wait();
+    // A rejected edit redraws at once, but an accepted one clears its error in the builder's next
+    // animation-frame draw; WebKit can defer that frame past a fixed wait on a loaded runner.
+    await field.fill('1.2rem');
+    assert.equal(await evaluate(async () => {
+      const c = document.querySelector('[data-theme-builder]').themeBuilder;
+      await c.whenSettled();
+      return c.model.overrides(c.draft)['--lr-theme-font-size-m'];
+    }), '1.2rem');
     assert.equal(await page.locator('[data-token="--lr-theme-font-size-m"]').evaluate(element => element.errorText), '');
   });
   await verify('real hover, keyboard focus and press produce state-labelled measurements', async () => {

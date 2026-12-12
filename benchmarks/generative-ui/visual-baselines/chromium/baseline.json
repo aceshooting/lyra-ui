@@ -4,9 +4,9 @@
   "identity": {
     "fixtureHash": "ea06d42b4e1de3fcd66bc2a5c2c2edc5c7e4806c1c242c79880769628c978b83",
     "node": "22.23.5",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "browser": "chromium",
-    "browserVersion": "159.0.8154.6",
+    "browserVersion": "160.0.8195.19",
     "os": "linux",
     "arch": "x64",
     "viewport": {
@@ -36,6 +36,6 @@
   },
   "review": {
     "kind": "agent-visual-inspection",
-    "scope": "Five authored synthetic fixture states with pinned Arial family resolving to LiberationSans-Bold for semibold chrome, captured with Playwright 1.65.1 and Chromium 159.0.8154.6 in the CI container image, then requalified unchanged under Playwright 1.65.2, which ships the same Chromium 159.0.8154.6 build (revision 1255): all five PNGs compare as matches. lr-scroller now pads its content's inline ends by the focus-ring room so the first and last items' focus rings stay inside the clipped viewport; the follow-up suggestion chip, rendered inside that scroller, therefore sits 3px further from the row's inline start. That chip box is the only changed region in every state (identical 1421-pixel difference within x 24-156, y 668-708); idle and reset remain byte-identical to each other. Each PNG was inspected against the previous baseline before retention. This is a regression baseline, not a design or accessibility qualification."
+    "scope": "Five authored synthetic fixture states with pinned Arial family resolving to LiberationSans-Bold for semibold chrome, captured with Playwright 1.65.1 and Chromium 159.0.8154.6 in the CI container image, requalified unchanged under Playwright 1.65.2, which ships the same Chromium 159.0.8154.6 build (revision 1255), and again under Playwright 1.66.0 with Chromium 160.0.8195.19 in its CI container image: every capture is byte-identical to the retained PNG (same SHA-256, zero differing pixels), so only the toolchain identity changes. lr-scroller now pads its content's inline ends by the focus-ring room so the first and last items' focus rings stay inside the clipped viewport; the follow-up suggestion chip, rendered inside that scroller, therefore sits 3px further from the row's inline start. That chip box is the only changed region in every state (identical 1421-pixel difference within x 24-156, y 668-708); idle and reset remain byte-identical to each other. Each PNG was inspected against the previous baseline before retention. This is a regression baseline, not a design or accessibility qualification."
   }
 }
