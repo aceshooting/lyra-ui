@@ -134,7 +134,8 @@ export function registerDeclarativeOverlay(
     if (released) return;
     released = true;
     if (targets.get(host) === target) targets.delete(host);
-    const remaining = (documentRegistrations.get(doc) ?? 1) - 1;
+    // This registration is still counted: `released` lets each one decrement once.
+    const remaining = documentRegistrations.get(doc)! - 1;
     if (remaining > 0) {
       documentRegistrations.set(doc, remaining);
       return;

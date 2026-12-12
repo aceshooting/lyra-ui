@@ -59,7 +59,7 @@ export interface GraphSpatialOptions {
   readonly engineFallback?: (detail: Engine3dFallbackDetail) => void;
   readonly engineMessage?: (key: Engine3dMessageKey) => string;
   readonly engineServices?: GraphEngineAdapterServices;
-  readonly categoryColors?: () => readonly string[];
+  readonly categoryColors: () => readonly string[];
   readonly model: () => NormalizedGraphModel;
   readonly locale: () => string;
   readonly direction: () => 'ltr' | 'rtl';
@@ -340,7 +340,7 @@ export class GraphSpatialController {
   }
   private columnData(paint: GraphBuiltin3dPaint) {
     const scene = this.columnScene!, data = scene.data;
-    const palette = this.options.categoryColors?.() ?? ['#808080'];
+    const palette = this.options.categoryColors();
     const colors = new Float32Array(data.nodeCount * 4), edges = new Float32Array(data.source.length * 4);
     // Resolve each palette entry once; the row loops below can span hundreds of thousands of items.
     const tuples = palette.map((color) => this.rgba(color));
@@ -659,7 +659,8 @@ export class GraphSpatialController {
           this.visibilityReported = false;
           const observer = new Intersection((entries) => {
             if (this.intersection !== observer || !current()) return;
-            this.visible = entries.at(-1)?.isIntersecting ?? false; this.visibilityReported = true; this.syncVisibility();
+            // An IntersectionObserver callback always receives at least one entry.
+            this.visible = entries.at(-1)!.isIntersecting; this.visibilityReported = true; this.syncVisibility();
             if (this.visible) { this.ensureEngine(); this.schedule(); }
           });
           this.intersection = observer; observer.observe(surface);
@@ -934,7 +935,8 @@ export class GraphSpatialController {
   private readonly wheel = (event: WheelEvent): void => {
     const focused = activeElementIn(this.host.shadowRoot);
     if (this.selection.renderer === 'webgl' ? focused !== this.engineSurface : focused !== this.canvas && !this.gesture) return;
-    const delta = wheelZoomDelta(event, (event.currentTarget as Element | null)?.clientHeight ?? 0);
+    // Only ever bound as a listener on the canvas or engine surface, so currentTarget is that element.
+    const delta = wheelZoomDelta(event, (event.currentTarget as Element).clientHeight);
     // A horizontal swipe carries no zoom and stays with the page.
     if (delta === 0) return;
     event.preventDefault();

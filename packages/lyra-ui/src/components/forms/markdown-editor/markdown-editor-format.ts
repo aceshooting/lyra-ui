@@ -73,7 +73,7 @@ function toggleInline(value: string, start: number, end: number, marker: string)
     return { from: start, to: end, text: inner, selectionStart: start, selectionEnd: start + inner.length };
   }
   // Markers hug the words, so leading/trailing whitespace stays outside them.
-  const lead = /^\s*/.exec(selected)?.[0].length ?? 0;
+  const lead = /^\s*/.exec(selected)![0].length;
   const core = selected.trim();
   const trail = core === '' ? 0 : selected.length - lead - core.length;
   const text = `${selected.slice(0, lead)}${marker}${core}${marker}${selected.slice(selected.length - trail)}`;
@@ -101,7 +101,7 @@ function formatCode(value: string, start: number, end: number): MarkdownEdit {
   // The selection carries its own code span: remove the fence and its single padding spaces.
   const own = /^(`+)( ?)([^]*?)\2\1$/.exec(selected);
   const ownInner = own?.[3] ?? '';
-  if (own && ownInner !== '' && longestBacktickRun(ownInner) < (own[1] ?? '').length) {
+  if (own && ownInner !== '' && longestBacktickRun(ownInner) < own[1]!.length) {
     const inner = ownInner;
     return { from: start, to: end, text: inner, selectionStart: start, selectionEnd: start + inner.length };
   }
@@ -124,7 +124,7 @@ function formatLink(value: string, start: number, end: number): MarkdownEdit {
   }
   const destination = 'https://';
   // Surrounding whitespace stays outside the brackets, like the inline markers.
-  const lead = /^\s*/.exec(selected)?.[0] ?? '';
+  const lead = /^\s*/.exec(selected)![0];
   const trail = trimmed === '' ? '' : selected.slice(lead.length + trimmed.length);
   const text = `${lead}[${trimmed}](${destination})${trail}`;
   if (trimmed === '') {
@@ -188,12 +188,11 @@ function formatLines(
  * non-blank line already carries the prefix. Pure: never reads or writes the DOM.
  */
 export function formatMarkdown(value: string, start: number, end: number, action: LyraMarkdownEditorAction): MarkdownEdit {
-  const source = typeof value === 'string' ? value : '';
-  const [a, b] = clampRange(source, start, end);
-  if (action === 'bold' || action === 'italic') return toggleInline(source, a, b, INLINE_MARKERS[action]);
-  if (action === 'code') return formatCode(source, a, b);
-  if (action === 'link') return formatLink(source, a, b);
-  return formatLines(source, a, b, action);
+  const [a, b] = clampRange(value, start, end);
+  if (action === 'bold' || action === 'italic') return toggleInline(value, a, b, INLINE_MARKERS[action]);
+  if (action === 'code') return formatCode(value, a, b);
+  if (action === 'link') return formatLink(value, a, b);
+  return formatLines(value, a, b, action);
 }
 
 /** Applies an edit to a string; the reference result of what the editor writes to its textarea. */

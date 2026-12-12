@@ -313,7 +313,7 @@ function rowFromOptionElement(element: Element): ComboboxOption {
   const label =
     typeof own === 'string' && own !== ''
       ? own
-      : element.getAttribute('label') ?? (element.textContent ?? '').trim();
+      : element.getAttribute('label') ?? element.textContent!.trim();
   const value = element.getAttribute('value') ?? '';
   return {
     value,
@@ -2098,7 +2098,7 @@ export class LyraCombobox<
   }
 
   private meetsMinimumQuery(query: string): boolean {
-    const minimum = this._minQueryLength ?? 0;
+    const minimum = this._minQueryLength;
     if (minimum === 0) return true;
     const trimmed = query.trim();
     let count = 0;
@@ -3219,8 +3219,7 @@ export class LyraCombobox<
     if (requested <= 0) return clear();
     const rows = listbox.querySelectorAll<HTMLElement>('[part="option"]');
     if (rows.length <= requested) return clear();
-    const boundary = rows[requested];
-    if (!boundary) return clear();
+    const boundary = rows[requested]!;
     // Measured in the listbox's unscrolled coordinates: a scrolled list moves its rows up.
     const cap =
       boundary.getBoundingClientRect().top - listbox.getBoundingClientRect().top + listbox.scrollTop;

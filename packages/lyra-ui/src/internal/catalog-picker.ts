@@ -4,7 +4,7 @@ import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
 import { AnchoredPopoverController } from './anchored-popover-controller.js';
 import { deferredPlace, syncTopLayerRelease, topLayerPlacement } from './anchored-overlay-runtime.js';
 import { foldSearchText, prepareNeedle } from './search-haystack.js';
-import { dispatchNativeEvent, relayNativeEvent } from './native-event-relay.js';
+import { relayNativeEvent } from './native-event-relay.js';
 import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';
 import { TypeAheadBuffer } from './type-ahead-buffer.js';
@@ -625,12 +625,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     emitSharedValueEvents(this.host, 'change', detail, this.options.emitChange);
   }
 
-  emitValueEvents(detail: CatalogPickerChangeDetail = { value: this._value, inCatalog: this.indexesFor(this.normalizedCatalog).has(this._value) }): void {
-    dispatchNativeEvent(this.host, 'input');
-    this.options.emitInput(detail);
-    dispatchNativeEvent(this.host, 'change');
-  }
-
   private admitsCatalogValue(value: string): boolean {
     const rows = this.normalizedCatalog;
     const index = this.indexesFor(rows).get(value);
@@ -963,7 +957,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     }
     this.overlay = activateNonmodalOverlay({
       host: this.host,
-      panel: () => this.host.renderRoot.querySelector<HTMLElement>('[part="listbox"]') ?? null,
+      panel: () => this.host.renderRoot.querySelector<HTMLElement>('[part="listbox"]'),
       onEscape: () => this.dismissFromEscape(),
       onBackdrop: () => this.hide(),
     });

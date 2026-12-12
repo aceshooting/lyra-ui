@@ -131,7 +131,7 @@ const BLANK_TEXT = /^[ \t\n\f\r]*$/;
 
 /** Template whitespace between slotted elements: a text node holding only ASCII whitespace. */
 function isBlankText(node: Node): boolean {
-  return node.nodeType === Node.TEXT_NODE && BLANK_TEXT.test(node.textContent ?? '');
+  return node.nodeType === Node.TEXT_NODE && BLANK_TEXT.test((node as Text).data);
 }
 
 type TooltipContentSnapshot = {
@@ -1447,11 +1447,12 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     // tooltip as empty/non-actionable. Temporarily replace only that internal visibility with the
     // host's inherited value; consumer-authored hidden/visibility rules on the content or its
     // outer composed ancestors still participate in each getComputedStyle() call below.
-    const popup = renderRoot?.querySelector<HTMLElement>('[part~="popup"]');
+    // The content slot is rendered inside the popup.
+    const popup = activeSlot.closest<HTMLElement>('[part~="popup"]')!;
     const bypassClosedVisibility =
-      popup?.hasAttribute('data-hidden') === true || this.placementPending;
-    const previousVisibility = popup?.style.getPropertyValue('visibility') ?? '';
-    const previousVisibilityPriority = popup?.style.getPropertyPriority('visibility') ?? '';
+      popup.hasAttribute('data-hidden') || this.placementPending;
+    const previousVisibility = popup.style.getPropertyValue('visibility');
+    const previousVisibilityPriority = popup.style.getPropertyPriority('visibility');
     // A settled-closed (or never-opened) popup also carries `hidden` -> `display: none`, which
     // -- unlike `visibility` -- generates no boxes for its whole subtree at all, so the
     // `visibility` bypass above alone can no longer make slotted content measurable. Bypass it
@@ -1460,8 +1461,8 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     // marks its own `[hidden] { display: none }` rule `!important`, which no inline override (even
     // `!important`, itself only ever an *author*-level declaration) can beat -- the `hidden`
     // property itself must come off.
-    const previousHidden = popup?.hidden ?? false;
-    if (popup && bypassClosedVisibility) {
+    const previousHidden = popup.hidden;
+    if (bypassClosedVisibility) {
       const hostVisibility = this.ownerDocument.defaultView?.getComputedStyle(this).visibility ?? 'visible';
       popup.style.setProperty('visibility', hostVisibility);
       popup.hidden = false;
@@ -1523,7 +1524,7 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
         snapshot.externalRoots.add(reference);
       }
     } finally {
-      if (popup && bypassClosedVisibility) {
+      if (bypassClosedVisibility) {
         if (previousVisibility) {
           popup.style.setProperty('visibility', previousVisibility, previousVisibilityPriority);
         } else {
@@ -1535,14 +1536,13 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     return snapshot;
   }
 
-  private observeContentNode(node: Node): void {
-    if (!this.contentObserver) return;
+  private observeContentNode(observer: MutationObserver, node: Node): void {
     if (node.nodeType === 3) {
-      this.contentObserver.observe(node, { characterData: true });
+      observer.observe(node, { characterData: true });
       return;
     }
     if (node.nodeType !== 1 && node.nodeType !== 11) return;
-    this.contentObserver.observe(node, {
+    observer.observe(node, {
       attributes: true,
       attributeFilter: [
         'aria-hidden',
@@ -1631,9 +1631,9 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
     if (pendingMatter) queueMicrotask(() => {
       if (this.isConnected && this.contentObserver === observer) this.updateInteractiveContent();
     });
-    this.observeContentNode(this);
-    for (const root of snapshot.externalRoots) this.observeContentNode(root);
-    for (const root of snapshot.shadowRoots) this.observeContentNode(root);
+    this.observeContentNode(observer, this);
+    for (const root of snapshot.externalRoots) this.observeContentNode(observer, root);
+    for (const root of snapshot.shadowRoots) this.observeContentNode(observer, root);
   }
 
   private updateInteractiveContent(fromShadowContentScan = false): void {

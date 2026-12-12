@@ -67,10 +67,8 @@ const POINT_TARGET_SIZE = 24;
 const NOTE_RADIUS = 8;
 
 /** Viewport box an annotation's focus target covers. */
-export function annotationTargetBox(geometry: PdfPageGeometry, annotation: LyraPdfAnnotation): { x: number; y: number; width: number; height: number } | undefined {
-  const bounds = pdfAnnotationBounds(annotation);
-  if (!bounds) return undefined;
-  const box = pdfRectToViewportBox(geometry.transform, bounds);
+export function annotationTargetBox(geometry: PdfPageGeometry, annotation: LyraPdfAnnotation): { x: number; y: number; width: number; height: number } {
+  const box = pdfRectToViewportBox(geometry.transform, pdfAnnotationBounds(annotation));
   if (box.width >= POINT_TARGET_SIZE && box.height >= POINT_TARGET_SIZE) return box;
   const width = Math.max(box.width, POINT_TARGET_SIZE), height = Math.max(box.height, POINT_TARGET_SIZE);
   return { x: box.x + box.width / 2 - width / 2, y: box.y + box.height / 2 - height / 2, width, height };
@@ -87,22 +85,21 @@ export function hitTestAnnotations(geometry: PdfPageGeometry, annotations: reado
       continue;
     }
     if (annotation.kind === 'note') {
-      const box = annotationTargetBox(geometry, annotation);
-      if (box && inside(box)) return annotation;
+      if (inside(annotationTargetBox(geometry, annotation))) return annotation;
       continue;
     }
-    const bounds = pdfAnnotationBounds(annotation);
-    if (bounds && inside(pdfRectToViewportBox(geometry.transform, bounds), 4)) return annotation;
+    if (inside(pdfRectToViewportBox(geometry.transform, pdfAnnotationBounds(annotation)), 4)) return annotation;
   }
   return undefined;
 }
 
+/** `annotation` is a snapshot: a highlight carries rects, ink and a signature carry strokes. */
 function paintAnnotation(geometry: PdfPageGeometry, annotation: LyraPdfAnnotation, active: boolean): SVGTemplateResult {
   const { transform } = geometry;
   const activePart = active ? ' annotation-active' : '';
   switch (annotation.kind) {
     case 'highlight':
-      return svg`${(annotation.rects ?? []).map((rect) => {
+      return svg`${annotation.rects!.map((rect) => {
         const box = pdfRectToViewportBox(transform, rect);
         return svg`<rect part=${`annotation-highlight${activePart}`} x=${box.x} y=${box.y} width=${box.width} height=${box.height}></rect>`;
       })}`;
@@ -111,13 +108,13 @@ function paintAnnotation(geometry: PdfPageGeometry, annotation: LyraPdfAnnotatio
       return svg`<rect part=${`annotation-rect${activePart}`} x=${box.x} y=${box.y} width=${box.width} height=${box.height}></rect>`;
     }
     case 'ink':
-      return svg`<path part=${`annotation-ink${activePart}`} d=${(annotation.strokes ?? []).map((stroke) => pathData(stroke.map((point) => pdfToViewportPoint(transform, point)))).join('')}></path>`;
+      return svg`<path part=${`annotation-ink${activePart}`} d=${annotation.strokes!.map((stroke) => pathData(stroke.map((point) => pdfToViewportPoint(transform, point)))).join('')}></path>`;
     case 'note': {
       const [x, y] = pdfToViewportPoint(transform, annotation.point!);
       return svg`<circle part=${`annotation-note${activePart}`} cx=${x} cy=${y} r=${NOTE_RADIUS}></circle>`;
     }
     case 'signature': {
-      return svg`<path part=${`annotation-signature${activePart}`} d=${signaturePath(geometry, annotation.rect!, annotation.strokes ?? [])}></path>`;
+      return svg`<path part=${`annotation-signature${activePart}`} d=${signaturePath(geometry, annotation.rect!, annotation.strokes!)}></path>`;
     }
   }
 }
@@ -158,7 +155,6 @@ export function renderAnnotationLayer(context: PdfAnnotationLayerContext): Templ
     (entry) => entry.annotation.id,
     ({ annotation, ordinal }) => {
       const target = annotationTargetBox(geometry, annotation);
-      if (!target) return nothing;
       const active = annotation.id === context.activeId;
       return html`<button type="button" part=${active ? 'annotation annotation-active' : 'annotation'}
         data-annotation-id=${annotation.id}
@@ -211,6 +207,7 @@ interface Gesture {
   readonly surface: HTMLElement;
   readonly tool: LyraPdfAnnotationTool;
   readonly pointerId: number | null;
+  /** Set on every pointer gesture (a non-null `pointerId`); keyboard gestures have none. */
   readonly listenerTarget?: EventTarget;
   readonly points: Point[];
 }
@@ -235,7 +232,7 @@ export class PdfDrawingController {
     this.gesture = undefined;
     if (!gesture) return;
     if (gesture.pointerId !== null) {
-      togglePointerGesture(gesture.listenerTarget ?? gesture.surface, false, this.move, this.up, this.cancel);
+      togglePointerGesture(gesture.listenerTarget!, false, this.move, this.up, this.cancel);
       releasePointer(gesture.surface, gesture.pointerId);
     }
     this.paintDraft(gesture.surface, []);
@@ -251,10 +248,10 @@ export class PdfDrawingController {
   }
 
   readonly down = (event: PointerEvent): void => {
-    const surface = event.currentTarget as HTMLElement | null;
-    const page = Number(surface?.dataset['page']);
+    const surface = event.currentTarget as HTMLElement;
+    const page = Number(surface.dataset['page']);
     const tool = this.host.tool();
-    if (!surface || event.button !== 0 || !event.isPrimary || this.gesture || tool === 'select' || tool === 'highlight') return;
+    if (event.button !== 0 || !event.isPrimary || this.gesture || tool === 'select' || tool === 'highlight') return;
     const geometry = this.host.geometry(page);
     const start = geometry && this.viewportPoint(surface, geometry, event);
     if (!start) return;
@@ -263,7 +260,7 @@ export class PdfDrawingController {
     const listenerTarget = capturePointer(surface, event.pointerId) ? surface : surface.ownerDocument;
     this.gesture = { page, surface, tool, listenerTarget, pointerId: event.pointerId, points: [start] };
     togglePointerGesture(listenerTarget, true, this.move, this.up, this.cancel);
-    this.paintDraft(surface, this.draftPoints());
+    this.paintDraft(surface, this.draftPoints(this.gesture));
   };
 
   private readonly move = (event: PointerEvent): void => {
@@ -280,7 +277,7 @@ export class PdfDrawingController {
       gesture.points.length = 1;
       gesture.points.push(next);
     }
-    this.paintDraft(gesture.surface, this.draftPoints());
+    this.paintDraft(gesture.surface, this.draftPoints(gesture));
   };
 
   private readonly up = (event: PointerEvent): void => {
@@ -288,7 +285,7 @@ export class PdfDrawingController {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     this.move(event);
     this.gesture = undefined;
-    togglePointerGesture(gesture.listenerTarget ?? gesture.surface, false, this.move, this.up, this.cancel);
+    togglePointerGesture(gesture.listenerTarget!, false, this.move, this.up, this.cancel);
     releasePointer(gesture.surface, gesture.pointerId);
     this.paintDraft(gesture.surface, []);
     this.finish(gesture);
@@ -326,9 +323,7 @@ export class PdfDrawingController {
     }
   }
 
-  private draftPoints(): Point[] {
-    const gesture = this.gesture;
-    if (!gesture) return [];
+  private draftPoints(gesture: Gesture): Point[] {
     if (gesture.tool === 'rect' && gesture.points.length > 1) {
       const [a, b] = [gesture.points[0]!, gesture.points[gesture.points.length - 1]!];
       return [a, [b[0], a[1]], b, [a[0], b[1]], a];
@@ -353,8 +348,8 @@ export class PdfDrawingController {
   /** Keyboard drawing: arrows move the marker in physical directions (the page never mirrors),
    *  Shift moves farther, Enter starts and finishes, Escape abandons. Returns whether it handled the key. */
   readonly keydown = (event: KeyboardEvent): boolean => {
-    const surface = event.currentTarget as HTMLElement | null;
-    if (!surface || shouldIgnoreNavigationKey(event)) return false;
+    const surface = event.currentTarget as HTMLElement;
+    if (shouldIgnoreNavigationKey(event)) return false;
     const page = Number(surface.dataset['page']);
     const geometry = this.host.geometry(page);
     const tool = this.host.tool();
@@ -377,7 +372,7 @@ export class PdfDrawingController {
       }
       if (!gesture) {
         this.gesture = { page, surface, tool, pointerId: null, points: [markerPoint()] };
-        this.paintDraft(surface, this.draftPoints());
+        this.paintDraft(surface, this.draftPoints(this.gesture));
         return true;
       }
       if (gesture.tool === 'rect') gesture.points.splice(1, gesture.points.length, markerPoint());
@@ -397,7 +392,7 @@ export class PdfDrawingController {
     if (gesture && gesture.pointerId === null && gesture.page === page) {
       if (gesture.tool === 'ink' && gesture.points.length < PDF_ANNOTATION_LIMITS.points) gesture.points.push(markerPoint());
       else if (gesture.tool === 'rect') gesture.points.splice(1, gesture.points.length, markerPoint());
-      this.paintDraft(surface, this.draftPoints());
+      this.paintDraft(surface, this.draftPoints(gesture));
     }
     return true;
   };

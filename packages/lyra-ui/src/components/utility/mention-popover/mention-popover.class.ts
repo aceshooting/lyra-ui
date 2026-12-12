@@ -1141,8 +1141,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  this library. */
   private commit(item: Readonly<LyraMentionItem>): void {
     if (item.disabled) return;
-    const index = this.itemPositions.get(item) ?? -1;
-    if (index < 0) return;
+    const index = this.itemPositions.get(item)!; // committed rows are snapshots normalizeItems() indexed
     const relationshipControl = this.anchorRelationship?.control;
     if (relationshipControl && isTextareaAnchor(relationshipControl)) {
       // A select listener may synchronously author textarea semantics. Restore the opening
@@ -1251,7 +1250,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private onListboxClick = (e: MouseEvent): void => {
     const optionEl = (e.target as HTMLElement).closest('[part="option"]') as HTMLElement | null;
     const index = Number(optionEl?.dataset['index']);
-    if (!Number.isInteger(index) || index < 0) return;
+    if (!Number.isInteger(index)) return;
     const item = this.visibleItems[index];
     if (item) this.commit(item);
   };

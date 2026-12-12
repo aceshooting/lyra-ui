@@ -648,7 +648,8 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
    *  `mailto:`/`tel:`/`sms:` are legitimate destinations but name no retrievable bytes. Presence is
    *  deliberate: native `download=""` still selects the stricter resource URL policy. */
   private get resolvedHref(): string | null {
-    const download = this.download !== undefined;
+    // A removed `download` attribute reads back as null: no download.
+    const download = this.download != null;
     const cached = this.linkHrefCache;
     if (cached && cached.href === this.href && cached.download === download) return cached.resolved;
     const resolved = download ? safeDownloadHref(this.href) : safeActionLinkHref(this.href);
@@ -1140,7 +1141,6 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         : ''}
     `;
 
-    const hasDownload = this.download !== undefined;
     const href = this.resolvedHref;
     if (href) {
       const disabled = this.effectiveDisabled || this.loading;
@@ -1165,7 +1165,7 @@ export class LyraButton extends LyraFormControlElement<LyraButtonEventMap> {
         href=${disabled ? nothing : href}
         target=${this.target || nothing}
         rel=${this.resolvedRel ?? nothing}
-        download=${hasDownload ? this.download ?? '' : nothing}
+        download=${this.download ?? nothing}
         role=${disabled ? 'link' : nothing}
         aria-label=${this.accessibleLabel ?? nothing}
         aria-haspopup=${this.triggerHasPopup ?? nothing}

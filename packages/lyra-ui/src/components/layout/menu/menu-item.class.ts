@@ -344,7 +344,8 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   /** Resolved, safety-checked `href` for the rendered anchor, or `undefined` when `href` is unset
    *  or fails the allowlist for its sink (`download` present narrows to `safeDownloadHref`). */
   private get resolvedHref(): string | undefined {
-    const hasDownload = this.download !== undefined;
+    // A removed `download` attribute reads back as null: no download.
+    const hasDownload = this.download != null;
     const href = hasDownload
       ? safeDownloadHref(this.href)
       : safeLinkHref(this.href);
@@ -1079,7 +1080,7 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
             href=${linkActive ? href : nothing}
             target=${this.target || nothing}
             rel=${this.resolvedRel ?? nothing}
-            download=${this.download !== undefined ? this.download ?? '' : nothing}
+            download=${this.download ?? nothing}
             aria-label=${linkName ?? nothing}
             tabindex="-1"
             @click=${(event: MouseEvent) => {

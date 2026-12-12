@@ -158,11 +158,11 @@ function projectDocumentCompareVersion(value: unknown): DocumentCompareVersion |
 function versionSourceIdentity(version: DocumentCompareVersion | undefined): string {
   if (!version) return '';
   return JSON.stringify([
-    version.id ?? '',
+    version.id,
     version.uri ?? '',
     version.version ?? '',
     version.mimeType ?? '',
-    version.name ?? '',
+    version.name,
   ]);
 }
 
@@ -589,7 +589,7 @@ export class LyraDocumentCompare extends LyraElement<LyraDocumentCompareEventMap
     if (!version) return html`<p part="pane-empty">${this.localize('documentCompareNoVersion')}</p>`;
     return html`
       <lr-document-preview
-        filename=${version.name ?? ''}
+        filename=${version.name}
         mime-type=${version.mimeType ?? ''}
         src=${version.uri ?? ''}
         .highlights=${version.highlights ?? EMPTY_HIGHLIGHTS}

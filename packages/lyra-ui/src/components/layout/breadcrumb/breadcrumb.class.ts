@@ -51,10 +51,8 @@ function patchDecorativeSeparator(desired: Element, clone: Element): void {
       if (currentElement.getAttribute(name) !== value) currentElement.setAttribute(name, value);
     }
     const nextChildren = [...nextElement.childNodes];
-    for (let index = 0; index < nextChildren.length; index += 1) {
-      const nextChild = nextChildren[index];
+    for (const [index, nextChild] of nextChildren.entries()) {
       const currentChild = currentElement.childNodes[index];
-      if (!nextChild) continue;
       if (!currentChild) {
         currentElement.append(nextChild.cloneNode(true));
         continue;
@@ -174,13 +172,14 @@ export class LyraBreadcrumb extends LyraElement {
 
   private syncSeparators = (): void => {
     if (!this.isConnected) return;
-    const separatorSlot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="separator"]');
-    const sources = separatorSlot?.assignedElements({ flatten: true }) ?? [];
+    // Every caller runs after the first render, which created both unconditional slots.
+    const separatorSlot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="separator"]')!;
+    const sources = separatorSlot.assignedElements({ flatten: true });
     this.observeSeparatorSources(sources);
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])');
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot:not([name])')!;
     // Flattened, so items forwarded through a composite's own slot still form this trail.
-    const items = slot?.assignedElements({ flatten: true })
-      .filter((item) => item.localName === tag('breadcrumb-item')) ?? [];
+    const items = slot.assignedElements({ flatten: true })
+      .filter((item) => item.localName === tag('breadcrumb-item'));
     this.setFirstItem(items.find((item) => !item.hasAttribute('hidden')));
     const owned = new Set(items);
 

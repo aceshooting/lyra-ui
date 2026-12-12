@@ -1528,7 +1528,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     if (target === null || (target as Node).nodeType !== 1) return false;
     const element = target as Element;
     if (composedContains(this, element)) return true;
-    const popup = this.renderRoot?.querySelector<HTMLElement>('[part~="popup"]') ?? null;
+    const popup = this.renderRoot?.querySelector<HTMLElement>('[part~="popup"]');
     if (popup && composedContains(popup, element)) return true;
     return this.triggerElement != null && composedContains(this.triggerElement, element);
   }

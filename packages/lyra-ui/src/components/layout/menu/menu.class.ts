@@ -339,7 +339,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private focusedItem: LyraMenuItem | null = null;
   private readonly listId = nextId('menu-list');
   private readonly owningMenu: MenuItemOwner = {
-    ownsItem: (item) => this.itemsSlot?.assignedElements({ flatten: true }).includes(item) ?? false,
+    // Items register only once the rendered default slot assigns them.
+    ownsItem: (item) => this.itemsSlot!.assignedElements({ flatten: true }).includes(item),
     activate: (item) => this.onOwnedItemSelect(item),
     uncheckRadioGroup: (item, group) => this.uncheckRadioGroupSiblings(item, group),
   };
@@ -462,10 +463,11 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
    * overwhelmingly common shape gains no host attribute of any kind.
    */
   private syncRegionState(): void {
+    // Every caller runs after the first render, which created the region slots.
     const assigned = (selector: string): number =>
       this.renderRoot
-        .querySelector<HTMLSlotElement>(selector)
-        ?.assignedElements({ flatten: true }).length ?? 0;
+        .querySelector<HTMLSlotElement>(selector)!
+        .assignedElements({ flatten: true }).length;
     this.toggleAttribute(
       'data-has-header',
       assigned('slot[name="header"]') > 0
@@ -973,9 +975,9 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     if (which === 'none') return;
     const navigable = this.items.filter((i) => this.isNavigable(i));
     if (!navigable.length) return;
+    // navigable is non-empty (checked above), so both ends exist.
     const item =
-      which === 'first' ? navigable[0] : navigable[navigable.length - 1];
-    if (!item) return; // navigable is non-empty (checked above), so item is always defined
+      which === 'first' ? navigable[0]! : navigable[navigable.length - 1]!;
     this.setActiveItem(item);
   }
 
@@ -1080,9 +1082,10 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     });
   };
 
-  /** Whether the default slot's items differ from the last reconciled `items`. */
+  /** Whether the default slot's items differ from the last reconciled `items`. Read from a
+   *  rendered list's focusout, so the slot exists. */
   private itemsAssignmentPending(): boolean {
-    const assigned = (this.itemsSlot?.assignedElements({ flatten: true }) ?? []).filter(isLyraMenuItemElement);
+    const assigned = this.itemsSlot!.assignedElements({ flatten: true }).filter(isLyraMenuItemElement);
     return assigned.length !== this.items.length || assigned.some((item, index) => item !== this.items[index]);
   }
 

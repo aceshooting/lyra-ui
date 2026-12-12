@@ -712,6 +712,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
   private renderYear(label: string, today: string): TemplateResult {
     const year = this.year;
     const fdow = this.normalizedFirstDayOfWeek;
+    // Seven labels each, in the same order.
     const weekdays = weekdayLabels(fdow, 'narrow', this.effectiveLocale);
     const weekdayNames = weekdayLabels(fdow, 'long', this.effectiveLocale);
     const title = getNumberFormat(this.effectiveLocale, { useGrouping: false }).format(year);
@@ -746,7 +747,8 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
             date: monthIso,
             today: monthIso.slice(0, 7) === todayMonth,
             selected: monthIso.slice(0, 7) === valueMonth,
-            events: Object.freeze(monthEvents[index] ?? []),
+            // eventsByMonth() always returns twelve month lists.
+            events: Object.freeze(monthEvents[index]!),
           })) : undefined;
           const contentId = `month-content-${index}`;
           return html`<div part="year-month">
@@ -756,7 +758,7 @@ export class LyraCalendar extends LyraElement<LyraCalendarEventMap> {
             ${content === undefined ? nothing : html`<div part="month-content" id=${contentId}>${content}</div>`}
             <div part="grid" role="grid" aria-label=${monthName}>
               <div part="week" role="row">${weekdays.map((day, column) =>
-                html`<span part="weekday" role="columnheader" aria-label=${weekdayNames[column] ?? day}>${day}</span>`)}</div>
+                html`<span part="weekday" role="columnheader" aria-label=${weekdayNames[column]!}>${day}</span>`)}</div>
               ${weeks.map(week => html`<div part="week" role="row">
                 ${week.map(date => date.getMonth() === index
                   ? this.renderDayCell(date, index, cell)

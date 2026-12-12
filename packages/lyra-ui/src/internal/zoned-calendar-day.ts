@@ -12,7 +12,7 @@ export function offsetReader(zone: string): (timestamp: number) => number {
   return timestamp => {
     const name = formatter.formatToParts(timestamp).find(part => part.type === 'timeZoneName')?.value;
     if (name === 'GMT' || name === 'UTC') return 0;
-    const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(name ?? '');
+    const match = /^GMT([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(name!);
     if (!match) throw new RangeError('Unrecognized time zone offset.');
     return (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 3600 + Number(match[3]) * 60 + Number(match[4] ?? 0)) * 1000;
   };

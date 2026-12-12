@@ -209,7 +209,7 @@ export class LyraClaimEvidence extends LyraElement<LyraClaimEvidenceEventMap> {
   /** One Tab stop across the claim triggers. Moving it rewrites two `tabindex` attributes instead
    *  of re-rendering every claim, and a key an earlier listener already handled is left alone. */
   private readonly roving = new RovingListController(this, {
-    items: () => [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[part="claim-trigger"]') ?? [])],
+    items: () => [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[part="claim-trigger"]')],
     wrap: true,
   });
   protected static override collectionSupport = collectionSupport;

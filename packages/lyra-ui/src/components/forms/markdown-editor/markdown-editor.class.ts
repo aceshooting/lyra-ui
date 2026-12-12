@@ -112,7 +112,7 @@ const MODE_LABELS = {
 const PARSED_HOTKEYS = new Map<string, ParsedHotkey | null>();
 function parsedHotkey(source: string): ParsedHotkey | null {
   if (!PARSED_HOTKEYS.has(source)) PARSED_HOTKEYS.set(source, parseHotkey(source));
-  return PARSED_HOTKEYS.get(source) ?? null;
+  return PARSED_HOTKEYS.get(source) as ParsedHotkey | null;
 }
 
 function isMode(value: unknown): value is LyraMarkdownEditorMode {
@@ -710,8 +710,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       event.stopPropagation();
       return;
     }
-    if (!this.textareaEl) return;
-    this.value = this.textareaEl.value;
+    // Fired by the rendered textarea.
+    this.value = this.textareaEl!.value;
     const value = this.value;
     if (this.resize === 'auto') this.fitToContent();
     relayNativeEvent(this, event);
@@ -724,8 +724,8 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
       event.stopPropagation();
       return;
     }
-    if (!this.textareaEl) return;
-    this.value = this.textareaEl.value;
+    // Fired by the rendered textarea.
+    this.value = this.textareaEl!.value;
     const value = this.value;
     this.touched = true;
     relayNativeEvent(this, event);
@@ -769,9 +769,9 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   }
 
   /** The chord as `aria-keyshortcuts` names it. */
-  private shortcutKeys(action: LyraMarkdownEditorAction): string | undefined {
+  private shortcutKeys(action: LyraMarkdownEditorAction): string | null | undefined {
     const spec = ACTION_SPECS[action];
-    if (spec.hotkey) return hotkeyAriaKeyShortcuts(parsedHotkey(spec.hotkey), this.shortcutIsMac) ?? undefined;
+    if (spec.hotkey) return hotkeyAriaKeyShortcuts(parsedHotkey(spec.hotkey), this.shortcutIsMac);
     const key = this.shiftedKey(action);
     return key ? `${this.shortcutIsMac ? 'Meta' : 'Control'}+Shift+${key}` : undefined;
   }

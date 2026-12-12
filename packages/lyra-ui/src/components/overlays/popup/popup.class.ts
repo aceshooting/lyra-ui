@@ -553,7 +553,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   /** The resolved side lives in the part name, never as an attribute after `::part()` — that
    *  selector shape silently never matches. */
   private applySidePart(placement: Placement): void {
-    const side = placement.split('-')[0] ?? 'bottom';
+    const side = placement.split('-')[0]!; // split() always yields a first entry
     this.popup?.setAttribute('part', `popup ${side}`);
   }
 

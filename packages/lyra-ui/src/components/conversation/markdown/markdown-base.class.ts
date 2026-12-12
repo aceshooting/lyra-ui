@@ -147,8 +147,7 @@ function keyboardHighlightIdFrom(
   );
   if (!anchor) return null;
   for (let index = ranges.length - 1; index >= 0; index--) {
-    const range = ranges[index];
-    if (!range) continue;
+    const range = ranges[index]!;
     try {
       if (range.range.intersectsNode(anchor)) return range.id;
     } catch {

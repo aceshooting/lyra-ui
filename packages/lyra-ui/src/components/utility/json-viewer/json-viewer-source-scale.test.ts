@@ -489,3 +489,11 @@ it('drops an immediate provider search superseded by a replacement before the fi
   expect(previousSearches).to.equal(0);
   expect(el.query).to.equal('after');
 });
+
+it('has no tree-source match to step to before the source runtime binds', async () => {
+  const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer .strings=${strings}></lr-json-viewer>`);
+  el.treeSource = source(10).provider;
+  expect(await el.searchNext()).to.equal(false);
+  expect(await el.searchPrevious()).to.equal(false);
+  await ready(el);
+});

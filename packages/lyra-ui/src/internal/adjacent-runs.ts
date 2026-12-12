@@ -54,7 +54,7 @@ export function measureAdjacentRuns(
       rectsAreActuallyAdjacent(prev!, next!, direction);
   }
   return items.map((_, index) => {
-    const joinsBefore = joinsPrevious[index] ?? false;
+    const joinsBefore = joinsPrevious[index]!;
     const joinsAfter = joinsPrevious[index + 1] ?? false;
     return joinsBefore
       ? joinsAfter ? 'middle' : 'end'

@@ -147,6 +147,20 @@ describe('<lr-markdown-editor> editing', () => {
     expect(el.shadowRoot!.activeElement === null).to.equal(true);
   });
 
+  it('relays no input, change or shortcut from the source while disabled', async () => {
+    const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor disabled value="word"></lr-markdown-editor>`);
+    const seen: string[] = [];
+    for (const type of ['input', 'change', 'keydown', 'lr-input', 'lr-change']) {
+      el.addEventListener(type, () => seen.push(type));
+    }
+    const ta = el.input!;
+    ta.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    ta.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', code: 'KeyB', ctrlKey: true, metaKey: true, bubbles: true, composed: true }));
+    expect(seen).to.deep.equal([]);
+    expect(el.value).to.equal('word');
+  });
+
   it('forwards focus, blur and click to the source and relays focus events', async () => {
     const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor></lr-markdown-editor>`);
     const focused = oneEvent(el, 'focus');
@@ -184,6 +198,32 @@ describe('<lr-markdown-editor> editing', () => {
     el.strings = { kbdControlVisual: 'Strg', kbdShiftWord: 'Umschalt' };
     await el.updateComplete;
     if (!isMac) expect(part(el, 'toolbar-button-bulleted-list')!.title).to.equal('Strg+Umschalt+8');
+  });
+
+  it('names and matches Command chords on Apple platforms', async () => {
+    const own = Object.getOwnPropertyDescriptor(navigator, 'userAgentData');
+    Object.defineProperty(navigator, 'userAgentData', { configurable: true, value: { platform: 'macOS' } });
+    try {
+      const el = await fixture<LyraMarkdownEditor>(html`<lr-markdown-editor value="word"></lr-markdown-editor>`);
+      const bold = part(el, 'toolbar-button-bold')!;
+      const quote = part(el, 'toolbar-button-quote')!;
+      expect([bold.getAttribute('aria-keyshortcuts'), bold.title]).to.deep.equal(['Meta+B', '⌘B']);
+      expect([quote.getAttribute('aria-keyshortcuts'), quote.title]).to.deep.equal(['Meta+Shift+.', '⇧⌘.']);
+      const ta = el.input!;
+      await focusAfterPointer(ta);
+      ta.setSelectionRange(0, 4);
+      const press = (init: KeyboardEventInit): boolean =>
+        ta.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, composed: true, ...init }));
+      expect(press({ key: 'b', code: 'KeyB', ctrlKey: true })).to.equal(true);
+      expect(el.value).to.equal('word');
+      expect(press({ key: 'b', code: 'KeyB', metaKey: true })).to.equal(false);
+      expect(el.value).to.equal('**word**');
+      expect(press({ key: '>', code: 'Period', metaKey: true, shiftKey: true })).to.equal(false);
+      expect(el.value).to.equal('> **word**');
+    } finally {
+      if (own) Object.defineProperty(navigator, 'userAgentData', own);
+      else Reflect.deleteProperty(navigator, 'userAgentData');
+    }
   });
 
   it('makes an overflowing preview a keyboard-reachable named region', async () => {

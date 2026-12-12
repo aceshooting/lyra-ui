@@ -961,8 +961,9 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
   private lineOffsetMeasurer(): (offset: number) => number {
     const measure = this.renderRoot.querySelector<HTMLElement>('.editor-measure');
     if (!measure) return () => 0;
+    // Text nodes only, whose textContent is never null.
     const nodes = Array.from(measure.childNodes).filter((node) => node.nodeType === 3);
-    const first = nodes.find((node) => (node.textContent?.length ?? 0) > 0);
+    const first = nodes.find((node) => node.textContent!.length > 0);
     if (!first) return () => 0;
     const range = this.ownerDocument.createRange();
     range.setStart(first, 0);
@@ -971,7 +972,7 @@ export class LyraCodeEditor extends FormAssociated(LyraCodeEditorBase) {
     return (offset) => {
       let remaining = offset;
       for (const node of nodes) {
-        const length = node.textContent?.length ?? 0;
+        const length = node.textContent!.length;
         if (remaining < length) {
           range.setStart(node, remaining);
           range.setEnd(node, remaining + 1);

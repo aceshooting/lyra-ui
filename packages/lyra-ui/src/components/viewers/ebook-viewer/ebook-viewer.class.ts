@@ -869,8 +869,7 @@ export class LyraEbookViewer extends DocumentAnchorTarget(LyraEbookViewerBase) {
         const start = inheritedDataValue(loc, 'start');
         const cfi = inheritedDataValue(start, 'cfi');
         const href = inheritedDataValue(start, 'href');
-        if (typeof cfi !== 'string' || cfi.trim() === '') return;
-        if (!cfi || cfi === this.location) return;
+        if (typeof cfi !== 'string' || cfi.trim() === '' || cfi === this.location) return;
         this.relocatedLocation = cfi;
         this.location = cfi;
         this.emit('lr-location-change', { cfi, href: typeof href === 'string' ? href : '' });

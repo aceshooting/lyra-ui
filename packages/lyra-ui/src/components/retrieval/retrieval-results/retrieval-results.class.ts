@@ -1377,6 +1377,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
       this.ordinalSource = processed.chunks;
       this.ordinalById = new Map(processed.chunks.map((chunk, index) => [chunk.id, index]));
     }
+    // Keyed by every id in processed.chunks.
     const ordinalById = this.ordinalById;
     const context = this.rowContext();
     const renderVirtualRow = (item: unknown): TemplateResult =>
@@ -1410,7 +1411,7 @@ export class LyraRetrievalResults extends LyraElement<LyraRetrievalResultsEventM
                   (_c, index) => chunkKeys[index],
                   (c) =>
                     html`<div part="row" role="listitem">
-                      ${this.renderRow(c, ordinalById.get(c.id) ?? 0, processed.chunks.length, context)}
+                      ${this.renderRow(c, ordinalById.get(c.id)!, processed.chunks.length, context)}
                     </div>`
                 )}
               </div>

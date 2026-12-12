@@ -867,7 +867,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     ctx.font = this.readToken(cs, 'label-font', FALLBACK_LABEL_FONT);
     let widest = 0;
     for (const label of labels) widest = Math.max(widest, this.labelWidth(ctx, label ?? ''));
-    const hostWidth = this.clientWidth || 0;
+    const hostWidth = this.clientWidth;
     const cap = hostWidth > 0 ? hostWidth * MAX_ROW_LABEL_FRACTION : Number.POSITIVE_INFINITY;
     return Math.min(Math.max(PAD_LEFT, Math.ceil(widest) + ROW_LABEL_INSET * 2), cap);
   }
@@ -5336,8 +5336,9 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     if (shouldIgnoreNavigationKey(event)) return;
     const target = event.currentTarget as HTMLElement;
     const axis = target.dataset['axis'] === 'row' ? 'row' : 'col';
-    const index = Number(target.dataset['axisIndex']);
-    const buttons = Array.from(target.parentElement?.querySelectorAll<HTMLButtonElement>('.axis-target:not([disabled])') ?? []);
+    // This handler is bound only to axis-target buttons, each rendered inside an `.axis-targets`
+    // container with its own `data-axis-index`.
+    const buttons = Array.from(target.parentElement!.querySelectorAll<HTMLButtonElement>('.axis-target:not([disabled])'));
     const position = buttons.indexOf(target as HTMLButtonElement);
     const back = axis === 'row' ? 'ArrowUp' : 'ArrowLeft';
     const forward = axis === 'row' ? 'ArrowDown' : 'ArrowRight';
@@ -5350,7 +5351,7 @@ export class LyraHeatmap extends LyraElement<LyraHeatmapEventMap> {
     target.setAttribute('tabindex', '-1');
     next.setAttribute('tabindex', '0');
     next.focus();
-    this.axisFocus = { ...this.axisFocus, [axis]: Number(next.dataset['axisIndex'] ?? index) };
+    this.axisFocus = { ...this.axisFocus, [axis]: Number(next.dataset['axisIndex']) };
   };
 
   private renderTooltip(): TemplateResult {

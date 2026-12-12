@@ -1010,7 +1010,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
 
     if (work.node.nodeType === 3) {
       if (work.referenced || (work.available && work.inheritedTextVisible)) {
-        appendBoundedText(context, work.node.textContent ?? '');
+        appendBoundedText(context, work.node.textContent!);
       }
       continue;
     }

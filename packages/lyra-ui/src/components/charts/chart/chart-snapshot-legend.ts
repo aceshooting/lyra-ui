@@ -79,8 +79,9 @@ export function appendSnapshotLegend(host: HTMLElement, plot: HTMLCanvasElement)
     // The DOM key isolates each placeholder in a localized label/value sentence.
     const label = Array.from(labelElement.childNodes, node =>
       node === swatch ? '' :
-      node.nodeType === 1 ? isolateCanvasText(node.textContent ?? '', direction) :
-        node.nodeType === 3 ? node.textContent ?? '' : '').join('').trim();
+      // Element and text nodes always report a string textContent.
+      node.nodeType === 1 ? isolateCanvasText(node.textContent!, direction) :
+        node.nodeType === 3 ? node.textContent! : '').join('').trim();
     const pad = pixels(button.paddingInlineStart);
     const swatchWidth = pixels(paint.width);
     const swatchHeight = pixels(paint.height);

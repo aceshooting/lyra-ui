@@ -825,7 +825,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
 
   private overlay?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
-    onCancel: () => { if (this.overlay?.isTopmost()) void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]') ?? this); },
+    // A native cancel comes from the rendered dialog, which holds the panel.
+    onCancel: () => { if (this.overlay?.isTopmost()) void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]')!); },
     onUnexpectedClose: () => {
       void this.hide().then(() => { if (this.open) this.modalSurface.show(); });
     },
@@ -1352,16 +1353,12 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     if (this.overlay?.isActive()) return;
     this.overlay = activateOverlay({
       host: this,
-      panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part~="panel"]') ?? null,
-      onEscape: () => {
-        const panel = this.renderRoot.querySelector('[part~="panel"]') ?? this;
-        void this.closeFrom('escape', panel);
-      },
-      onBackdrop: () => {
-        const backdrop = this.renderRoot.querySelector('[part="backdrop"]') ?? this;
-        void this.closeFrom('backdrop', backdrop);
-      },
-      preferredInitialFocus: () => this.shadowRoot?.querySelector<HTMLElement>('[part="close-button"]') ?? null,
+      // The overlay activates only after a render, which always draws the panel chrome.
+      panel: () => this.renderRoot.querySelector<HTMLElement>('[part~="panel"]'),
+      onEscape: () => void this.closeFrom('escape', this.renderRoot.querySelector('[part~="panel"]')!),
+      // Only the rendered backdrop's own click handler dismisses through the backdrop.
+      onBackdrop: () => void this.closeFrom('backdrop', this.renderRoot.querySelector('[part="backdrop"]')!),
+      preferredInitialFocus: () => this.renderRoot.querySelector<HTMLElement>('[part="close-button"]'),
       lockScroll: true,
       suspendWhenUnrendered: true,
     });
@@ -1377,9 +1374,8 @@ export class LyraLightbox extends LyraElement<LyraLightboxEventMap> {
     this.overlay?.dismissBackdrop();
   };
 
-  private onCloseButtonClick = (): void => {
-    const button = this.renderRoot.querySelector('[part="close-button"]') ?? this;
-    void this.closeFrom('close-button', button);
+  private onCloseButtonClick = (event: Event): void => {
+    void this.closeFrom('close-button', event.currentTarget as Element);
   };
 
   private onPanelKeyDown = (event: KeyboardEvent): void => {

@@ -91,17 +91,12 @@ const scopeRoots = new WeakMap<TextQuoteScope, TrackedScopeRoot>();
 const incrementalScopeFreshness = new WeakMap<TextQuoteScope, () => boolean>();
 export const incrementalScopeChanges = new WeakMap<TextQuoteScope, { owner: object; stableEnd: number; settledEnd: number }>();
 
-function trackScopeRoot(
-  scope: TextQuoteScope,
-  root: Node,
-  includesRootPrefix = false,
-  includesRootSuffix = false,
-  traversalLimit: number = TEXT_QUOTE_LIMITS.maxTraversalNodes,
-): TextQuoteScope {
-  const first = scope.segments[0]?.node;
-  const last = scope.segments.at(-1)?.node;
-  if (!first || !last) return scope;
-  let node: Node | null = includesRootPrefix ? nextNodeWithin(root, root, true) : first;
+function trackScopeRoot(scope: TextQuoteScope, root: Node): TextQuoteScope {
+  // The only caller passes the common ancestor of a non-empty segment list.
+  const first = scope.segments[0]!.node;
+  const last = scope.segments.at(-1)!.node;
+  const traversalLimit = TEXT_QUOTE_LIMITS.maxTraversalNodes;
+  let node: Node | null = first;
   const textInterval: Text[] = [];
   const textValues: string[] = [];
   let segmentIndex = 0;
@@ -115,18 +110,15 @@ function trackScopeRoot(
       textValues.push(text.data);
       if (text === scope.segments[segmentIndex]?.node) {
         segmentIndex++;
-      } else if (!includesRootPrefix) {
+      } else {
         unexpectedItemText = true;
       }
       if (node === last) {
         reachedLast = true;
-        if (!includesRootSuffix) break;
+        break;
       }
     }
-    const descend = !includesRootPrefix
-      || node.nodeType !== Node.ELEMENT_NODE
-      || !SKIP_TAGS.has((node as Element).tagName);
-    node = nextNodeWithin(root, node, descend);
+    node = nextNodeWithin(root, node, true);
   }
   scopeRoots.set(scope, {
     root,
@@ -134,11 +126,10 @@ function trackScopeRoot(
     textInterval,
     valid: reachedLast
       && segmentIndex === scope.segments.length
-      && !unexpectedItemText
-      && (!includesRootSuffix || node === null),
+      && !unexpectedItemText,
     textValues,
-    includesRootPrefix,
-    includesRootSuffix,
+    includesRootPrefix: false,
+    includesRootSuffix: false,
   });
   return scope;
 }
@@ -169,8 +160,8 @@ const MARK_RE = /\p{Mark}/u;
 type HangulSyllableType = 'L' | 'V' | 'T' | 'LV' | 'LVT' | null;
 
 function hangulSyllableType(character: string): HangulSyllableType {
-  const codePoint = character.codePointAt(0);
-  if (codePoint === undefined) return null;
+  // Both callers pass one non-empty code point.
+  const codePoint = character.codePointAt(0)!;
   if (
     (codePoint >= 0x1100 && codePoint <= 0x115f)
     || (codePoint >= 0xa960 && codePoint <= 0xa97c)
@@ -1044,15 +1035,12 @@ function locate(
   normalizedOffset: number,
   endCharacter: boolean,
 ): { node: Text; offset: number } | null {
-  if (!Number.isInteger(normalizedOffset) || normalizedOffset < 0 || normalizedOffset >= scope.text.length) {
-    return null;
-  }
+  // `rangeFromOffsets()` validated both offsets against the scope text and resolved the same
+  // source offsets to segment indexes of at least zero before calling.
   const sourceOffset = endCharacter
     ? mapScopeOffset(scope, normalizedOffset + 1, true, true) - 1
     : mapScopeOffset(scope, normalizedOffset, true, false);
-  const found = segmentIndexAt(scope, sourceOffset);
-  if (found === -1) return null;
-  const segment = scope.segments[found]!; // safe: found is an in-bounds index (set from mid, != -1)
+  const segment = scope.segments[segmentIndexAt(scope, sourceOffset)]!;
   const local = sourceOffset - segment.normalizedStart;
   if (local < 0 || local >= segment.normalizedLength) return null;
   const cluster = clusterAt(segment, local, false);

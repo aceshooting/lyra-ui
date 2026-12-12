@@ -1201,7 +1201,7 @@ function popupText(host: Element, markup: string): string {
   for (const hidden of template.content.querySelectorAll(
     'script, style, template, [hidden], [aria-hidden="true"]',
   )) hidden.remove();
-  return (template.content.textContent ?? '').replace(/\s+/gu, ' ').trim();
+  return template.content.textContent.replace(/\s+/gu, ' ').trim();
 }
 
 function markerPopupText(host: Element, markup: unknown): string {
@@ -7059,7 +7059,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
       }
     }
     if ((args[0] === 'projection' || args[0] === 'terrain') && this.isUpdatePending) {
-      this.sceneRequest = (this.sceneRequest ?? 0) + 1;
+      this.sceneRequest += 1;
       this.sceneControlsRequestPending = true;
       this.controlLifecycle?.refreshSceneControls();
     }
@@ -10173,7 +10173,7 @@ export class LyraMap extends LyraElement<LyraMapEventMap> {
           element.part.toggle('attribution-expanded', !!attribution && attributionExpanded(attribution));
         }
         if (part === 'scale') {
-          const text = element.textContent ?? '';
+          const text = element.textContent;
           const units = [...this.scaleLabels.keys()].sort((a, b) => b.length - a.length);
           const unit = units.find(value => text.endsWith(` ${value}`) || text.endsWith(`\u00a0${value}`));
           if (unit) {

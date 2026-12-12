@@ -422,7 +422,8 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     const iconOnly = this.hasAttribute('icon-only');
     const itemTag = tag('app-rail-item');
     for (const node of this.querySelectorAll(itemTag)) {
-      if ((node.parentElement?.closest(itemTag) ?? null) !== this) continue;
+      // A descendant always has a parent element.
+      if (node.parentElement!.closest(itemTag) !== this) continue;
       node.toggleAttribute('icon-only', iconOnly);
     }
   }

@@ -173,7 +173,8 @@ export class LyraLightboxItem extends LyraElement {
   get captionText(): string {
     if (this.caption) return this.caption;
     return slotConsumerNodes(this, 'caption')
-      .map((node) => node.textContent?.trim() ?? '')
+      // Slotted nodes are elements, text or comments, whose text is never null.
+      .map((node) => node.textContent!.trim())
       .filter(Boolean)
       .join(' ');
   }

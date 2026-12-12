@@ -52,7 +52,7 @@ export function withStaticValidityCheck<T>(host: EventTarget, run: () => T): T {
   try {
     return run();
   } finally {
-    const depth = (staticValidityCheckDepth.get(host) ?? 1) - 1;
+    const depth = staticValidityCheckDepth.get(host)! - 1;
     if (depth <= 0) staticValidityCheckDepth.delete(host);
     else staticValidityCheckDepth.set(host, depth);
   }

@@ -260,11 +260,11 @@ export class LyraRetrievalCompare extends LyraElement<LyraRetrievalCompareEventM
     const current = shadowFocusTarget(this);
     if (!mayRestoreHostFocus(this, pending.origin)) return;
     if (pending.pageAction) {
-      const pages = [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-page-action]:not(:disabled)') ?? [])];
+      const pages = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[data-page-action]:not(:disabled)')];
       const page = pages.find(button => button.dataset['pageAction'] === pending.pageAction) ?? pages[0];
       if (page) { if (current !== page) page.focus(); return; }
     }
-    const buttons = [...(this.shadowRoot?.querySelectorAll<HTMLButtonElement>('[data-chunk-id]') ?? [])];
+    const buttons = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[data-chunk-id]')];
     const inSet = (button: HTMLButtonElement): boolean => button.closest<HTMLElement>('[data-set-id]')?.dataset['setId'] === pending.setId;
     // A removed chunk hands focus to its own column's roving stop before any other column.
     const target = buttons.find(button => button.dataset['chunkId'] === pending.chunkId && inSet(button)) ??

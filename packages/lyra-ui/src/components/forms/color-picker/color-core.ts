@@ -132,8 +132,7 @@ export function hslToHsv(h: number, s: number, l: number): { h: number; s: numbe
   };
 }
 
-function parseNumber(text: string | undefined, percentBase: number): number | null {
-  if (text === undefined) return null;
+function parseNumber(text: string, percentBase: number): number | null {
   const match = NUMBER_PATTERN.exec(text.trim());
   if (!match) return null;
   const raw = Number(match[1]);
@@ -142,8 +141,7 @@ function parseNumber(text: string | undefined, percentBase: number): number | nu
   return match[2] === '%' ? (clamp(raw, 0, 100) / 100) * percentBase : raw;
 }
 
-function parseAngle(text: string | undefined): number | null {
-  if (text === undefined) return null;
+function parseAngle(text: string): number | null {
   const match = ANGLE_PATTERN.exec(text.trim());
   if (!match) return null;
   const raw = Number(match[1]);
@@ -242,7 +240,8 @@ function settleOnBytes(color: LyraColorHsva, bytes: readonly [number, number, nu
   const channels = [r, g, b];
   if (channels.every((channel, index) => Math.round(channel) === bytes[index])) return color;
   const [red = 0, green = 0, blue = 0] = channels.map((channel, index) => {
-    const byte = bytes[index] ?? 0;
+    // `channels` and `bytes` both hold the three RGB channels.
+    const byte = bytes[index]!;
     return clamp(channel, byte - 0.5 + BYTE_MARGIN, byte + 0.5 - BYTE_MARGIN);
   });
   const settled = rgbToHsv(red, green, blue);
@@ -255,23 +254,25 @@ function parseFunctional(text: string): LyraColorHsva | null {
   const match = FUNCTION_PATTERN.exec(text);
   if (!match) return null;
   const name = match[1]!.toLowerCase();
-  const { channels, alpha } = splitArguments(match[2] ?? '');
+  // Group 2 always participates in a match.
+  const { channels, alpha } = splitArguments(match[2]!);
   if (channels.length !== 3) return null;
+  const [firstText, secondText, thirdText] = channels as [string, string, string];
   const alphaValue = alpha === undefined ? 1 : parseNumber(alpha, 1);
   if (alphaValue === null) return null;
 
   if (name === 'rgb' || name === 'rgba') {
-    const r = parseNumber(channels[0], 255);
-    const g = parseNumber(channels[1], 255);
-    const b = parseNumber(channels[2], 255);
+    const r = parseNumber(firstText, 255);
+    const g = parseNumber(secondText, 255);
+    const b = parseNumber(thirdText, 255);
     if (r === null || g === null || b === null) return null;
     const converted = rgbToHsv(r, g, b);
     return hsva(converted.h, converted.s, converted.v, alphaValue);
   }
   if (name === 'hsl' || name === 'hsla' || name === 'hsv' || name === 'hsva') {
-    const h = parseAngle(channels[0]);
-    const second = parseNumber(channels[1], 100);
-    const third = parseNumber(channels[2], 100);
+    const h = parseAngle(firstText);
+    const second = parseNumber(secondText, 100);
+    const third = parseNumber(thirdText, 100);
     if (h === null || second === null || third === null) return null;
     if (name.startsWith('hsv')) return hsva(h, second, third, alphaValue);
     const converted = hslToHsv(h, second, third);

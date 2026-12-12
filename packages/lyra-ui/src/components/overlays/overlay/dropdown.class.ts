@@ -294,20 +294,22 @@ export class LyraDropdown extends LyraPopover<LyraDropdownEventMap> {
     });
   }
 
+  /** Releases the current consumer menu. Adopting it ran configureMenu() while connected, which
+   *  recorded the menu's own state, so a snapshot always exists here. */
   private releaseConsumerMenu(menu: LyraMenu | undefined): void {
     if (!menu) return;
     // Close while the engine is still structurally contained. Releasing containment first would
     // reinterpret this owner teardown as a standalone, cancelable menu dismissal.
-    const snapshot = menu === this.consumerMenu ? this.consumerMenuSnapshot : undefined;
+    const snapshot = this.consumerMenuSnapshot!;
     menu.dropdownOpen = false;
-    menu.dropdownOwner = snapshot?.dropdownOwner ?? null;
-    menu.dropdownContained = snapshot?.dropdownContained ?? false;
-    menu.dropdownRendersMenuRole = snapshot?.dropdownRendersMenuRole ?? false;
-    menu.dropdownStayOpenOnSelect = snapshot?.dropdownStayOpenOnSelect ?? false;
-    menu.dropdownSize = snapshot?.dropdownSize;
-    menu.dropdownLabel = snapshot?.dropdownLabel;
-    if (snapshot) menu.dropdownOpen = snapshot.dropdownOpen;
-    if (menu === this.consumerMenu) this.consumerMenuSnapshot = undefined;
+    menu.dropdownOwner = snapshot.dropdownOwner;
+    menu.dropdownContained = snapshot.dropdownContained;
+    menu.dropdownRendersMenuRole = snapshot.dropdownRendersMenuRole;
+    menu.dropdownStayOpenOnSelect = snapshot.dropdownStayOpenOnSelect;
+    menu.dropdownSize = snapshot.dropdownSize;
+    menu.dropdownLabel = snapshot.dropdownLabel;
+    menu.dropdownOpen = snapshot.dropdownOpen;
+    this.consumerMenuSnapshot = undefined;
   }
 
   private onContentSlotChange = (event: Event): void => {

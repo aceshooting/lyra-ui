@@ -367,7 +367,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   }
 
   private cardElement(id: string): HTMLElement | null {
-    for (const card of this.shadowRoot?.querySelectorAll<HTMLElement>('[data-card-id]') ?? []) {
+    for (const card of this.renderRoot.querySelectorAll<HTMLElement>('[data-card-id]')) {
       if (card.dataset['cardId'] === id) return card;
     }
     return null;
@@ -785,8 +785,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   private onCellScroll = (event: Event): void => {
     const list = event.currentTarget as HTMLElement;
-    const key = list.dataset['key'];
-    if (key === undefined) return;
+    // Only a cell's card list, which always carries its cell key, binds this listener.
+    const key = list.dataset['key']!;
     this.cellScroll.set(key, { top: list.scrollTop, height: list.clientHeight });
     // Re-render only when the scroll moves the rendered slice.
     const cards = this.shownCells.get(key) ?? [];
@@ -798,7 +798,7 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
   /** Measures the card stride from two adjacent cards of a windowed cell, once per renderer. */
   private measureStride(): void {
     if (this.stride > 0) return;
-    for (const list of this.shadowRoot?.querySelectorAll<HTMLElement>('[part~="cards"].windowed') ?? []) {
+    for (const list of this.renderRoot.querySelectorAll<HTMLElement>('[part~="cards"].windowed')) {
       for (const card of list.querySelectorAll<HTMLElement>('[data-card-id]')) {
         const next = card.nextElementSibling as HTMLElement | null;
         if (!next || next.dataset['cardId'] === undefined) continue;
@@ -840,7 +840,8 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
 
   private renderCell(column: string, lane: string | null, laneLabel: string, ids: { column: string; lane: string }): TemplateResult {
     const key = cellKey(column, lane);
-    const cards = this.shownCells.get(key) ?? [];
+    // Every model cell is in the shown cells, a preview included.
+    const cards = this.shownCells.get(key)!;
     const tabStop = this.tabStopId();
     const windowed = this.isWindowed(cards.length);
     // Rows: a card with its index in the cell, or a spacer standing for unrendered cards.
@@ -855,10 +856,9 @@ export class LyraKanban extends LyraElement<LyraKanbanEventMap> {
       const spacer = (name: string, count: number): void => {
         rows.push({ key: `\u0000${name}`, index: -1, size: Math.max(0, count) * stride });
       };
-      // The moving card, or else the tab stop, stays rendered at its own offset outside the viewport
-      // slice, so the board always keeps a tab stop and focus never falls out of the DOM.
-      const keep = this.grab?.id ?? tabStop;
-      const kept = keep === null ? -1 : cards.findIndex((card) => card.id === keep);
+      // The tab stop (the moving card during a move) stays rendered at its own offset outside the
+      // viewport slice, so the board always keeps a tab stop and focus never falls out of the DOM.
+      const kept = cards.findIndex((card) => card.id === tabStop);
       if (kept >= 0 && kept < start) {
         spacer('before', kept);
         pushCards(kept, kept + 1);

@@ -256,10 +256,9 @@ export function snapshotColumns<Row>(
       >();
       for (const property of DATA_GRID_COLUMN_PROPERTIES)
         descriptors.set(property, getOwnDataDescriptor(column, property));
-      const idDescriptor =
-        descriptors.get('id') ?? MISSING_OWN_DATA_DESCRIPTOR;
-      const fieldDescriptor =
-        descriptors.get('field') ?? MISSING_OWN_DATA_DESCRIPTOR;
+      // Both keys are in DATA_GRID_COLUMN_PROPERTIES, and every read stores a result.
+      const idDescriptor = descriptors.get('id')!;
+      const fieldDescriptor = descriptors.get('field')!;
       // An unsafe id can poison the first-wins identity. A safe id is sufficient on its own,
       // however, so an unsafe optional field is omitted from the projection.
       if (idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;

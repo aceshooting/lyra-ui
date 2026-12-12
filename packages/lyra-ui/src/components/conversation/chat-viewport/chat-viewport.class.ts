@@ -214,7 +214,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   @state() private unreadDividerTop: number | null = null;
 
-  @query('[part="scroll"]') private scrollEl?: HTMLElement;
+  @query('[part="scroll"]') private scrollEl!: HTMLElement | null;
   @query('[part="content"]') private contentEl?: HTMLElement;
   @query('[part="content"] > slot') private contentSlot?: HTMLSlotElement;
 
@@ -433,7 +433,7 @@ export class LyraChatViewport extends LyraElement<LyraChatViewportEventMap> {
 
   private transcriptFocusOwner(): HTMLElement | null {
     const list = this.virtualListEl;
-    if (!list) return this.scrollEl ?? null;
+    if (!list) return this.scrollEl;
     return collectComposedFocusTargets(list, {
       includeRoot: false,
       mode: 'programmatic',

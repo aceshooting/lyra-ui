@@ -241,8 +241,9 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
 
   private syncMenu = (): void => {
     if (!this.isConnected) return;
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="menu"]');
-    const assigned = slot?.assignedElements({ flatten: true }) ?? [];
+    // Every caller runs after the first render, which created the slot.
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="menu"]')!;
+    const assigned = slot.assignedElements({ flatten: true });
     const candidate = assigned.find(element => element.localName === tag('menu')) as SubmenuPanel | undefined;
     this.restoreIgnoredElements();
     for (const element of assigned) {

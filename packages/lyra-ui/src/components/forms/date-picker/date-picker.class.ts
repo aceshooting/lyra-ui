@@ -863,14 +863,15 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
    * of the selected period and `to` is `null`. Writes share `valueAsRange` normalization and stay
    * silent. */
   get selection(): DateRange {
+    // split() always yields a first part.
     const parts = (this.value ?? '').split('/');
     const granularity = this.effectiveGranularity;
     if (granularity === 'month' || granularity === 'year') {
-      const text = parts[0] ?? '';
+      const text = parts[0]!;
       const date = parseISO(text) ?? parseCoarsePeriod(text);
       return { from: date && this.viewPeriodStart(date, granularity === 'year' ? 'years' : 'days'), to: null };
     }
-    return { from: parseISO(parts[0] ?? ''), to: parseISO(parts[1] ?? '') };
+    return { from: parseISO(parts[0]!), to: parseISO(parts[1] ?? '') };
   }
 
   set selection(next: DateRange) {
@@ -976,8 +977,9 @@ export class LyraDatePicker extends LyraElement<LyraDatePickerEventMap> {
     }
     this.syncGranularityView(changed);
     const activeElement = shadowFocusTarget(this);
+    // Every rendered view item carries data-view-start.
     const activeViewStart = activeElement?.matches('[part~="view-item"]')
-      ? parseISO(activeElement.getAttribute('data-view-start') ?? '')
+      ? parseISO(activeElement.getAttribute('data-view-start')!)
       : null;
     if (changed.has('value')) {
       const external = this.committedValue !== this.value;

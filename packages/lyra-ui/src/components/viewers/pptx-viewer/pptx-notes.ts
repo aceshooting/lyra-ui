@@ -137,7 +137,7 @@ function paragraphText(paragraph: Element): string {
   let text = '';
   const visit = (node: Element): void => {
     for (const child of node.children) {
-      if (child.namespaceURI === DRAWING && child.localName === 't') text += child.textContent ?? '';
+      if (child.namespaceURI === DRAWING && child.localName === 't') text += child.textContent;
       else if (child.namespaceURI === DRAWING && child.localName === 'br') text += '\n';
       else visit(child);
     }

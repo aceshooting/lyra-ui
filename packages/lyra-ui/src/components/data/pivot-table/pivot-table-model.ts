@@ -164,8 +164,8 @@ export interface PivotModel {
   readonly sourceCount: number;
   /** Whether `data` had more entries than the record cap. */
   readonly recordLimited: boolean;
-  /** The path key of `record`'s member at `depth` on `axis` (`''` for a non-object record). */
-  memberPath(record: unknown, axis: LyraPivotAxis, depth: number): string;
+  /** The path key of `record`'s member at `depth` on `axis`. */
+  memberPath(record: object, axis: LyraPivotAxis, depth: number): string;
 }
 
 interface ModelInternals extends PivotModel {
@@ -203,16 +203,13 @@ function readField(field: PivotFieldInfo, record: object): unknown {
 }
 
 function dateTime(value: unknown): number | undefined {
-  try {
-    let time: number;
-    if (isDateObject(value)) time = Date.prototype.getTime.call(value);
-    else if (typeof value === 'number') time = value;
-    else if (typeof value === 'string' && value.trim() !== '') time = Date.parse(value);
-    else return undefined;
-    return Number.isFinite(time) && Math.abs(time) <= 8.64e15 ? time : undefined;
-  } catch {
-    return undefined;
-  }
+  let time: number;
+  // isDateObject() has already brand-checked the receiver, so getTime() cannot throw here.
+  if (isDateObject(value)) time = Date.prototype.getTime.call(value);
+  else if (typeof value === 'number') time = value;
+  else if (typeof value === 'string' && value.trim() !== '') time = Date.parse(value);
+  else return undefined;
+  return Number.isFinite(time) && Math.abs(time) <= 8.64e15 ? time : undefined;
 }
 
 const DAY = 86_400_000;
@@ -565,8 +562,7 @@ export function buildPivotModel(input: PivotInput): PivotModel {
     sortTree(rowRoot);
   }
 
-  const memberPath = (record: unknown, axis: LyraPivotAxis, depth: number): string => {
-    if (!isRecord(record)) return '';
+  const memberPath = (record: object, axis: LyraPivotAxis, depth: number): string => {
     const axisFields = axis === 'row' ? rowFields : columnFields;
     const keys = axisFields.slice(0, depth).map((field) => memberOf(readField(field, record), field).key);
     return JSON.stringify(keys);
@@ -588,7 +584,7 @@ export interface PivotColumn {
   readonly node: PivotNode;
 }
 
-/** Render caps of a grid. */
+/** Render caps of a grid: whole numbers of at least one. */
 export interface PivotGridCaps {
   readonly maxRows: number;
   readonly maxColumns: number;
@@ -620,8 +616,7 @@ export function ancestorAt(node: PivotNode, depth: number): PivotNode {
 /** Applies collapse and the render caps, then aggregates the cells the grid shows. */
 export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string>, caps: PivotGridCaps): PivotGrid {
   const model = source as ModelInternals;
-  const maxRows = Math.max(1, Math.floor(Number.isFinite(caps.maxRows) ? caps.maxRows : 1));
-  const maxColumns = Math.max(1, Math.floor(Number.isFinite(caps.maxColumns) ? caps.maxColumns : 1));
+  const { maxRows, maxColumns } = caps;
   const M = model.measures.length;
   const R = model.rowFields.length;
   const C = model.columnFields.length;
@@ -679,8 +674,8 @@ export function buildPivotGrid(source: PivotModel, collapsed: ReadonlySet<string
   }
 
   const value = (row: PivotNode, column: PivotColumn, measure: number): number | null => {
-    const aggregation = model.measures[measure]?.aggregation;
-    if (!aggregation) return null;
+    // Callers pass a measure position of this model.
+    const aggregation = model.measures[measure]!.aggregation;
     let accumulator: Accumulator | undefined;
     if (column.node.depth === 0) accumulator = model.rowMargin[row.index * M + measure];
     else if (row.depth === 0) accumulator = model.colMargin[column.node.index * M + measure];

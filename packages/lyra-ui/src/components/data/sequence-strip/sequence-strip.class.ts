@@ -16,7 +16,7 @@ import { AllocationObserverController } from '../../../internal/owned-observer.j
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
-import { clampIndex, finiteCount, finiteInteger, nearestEnabledIndex } from '../../../internal/numbers.js';
+import { clampIndex, finiteCount, nearestEnabledIndex } from '../../../internal/numbers.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { deepActiveElementIn, captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -107,8 +107,8 @@ function buildSequenceStripCells(items: readonly SequenceStripItem[]): SequenceS
     const counts = new Map<string, number>();
     let marker = false;
     for (let index = start; index <= end; index++) {
-      const item = items[index];
-      if (!item) continue;
+      // Buckets tile 0..total-1 exactly, and `items` is dense.
+      const item = items[index]!;
       if (item.marker === true) marker = true;
       counts.set(item.categoryId, (counts.get(item.categoryId) ?? 0) + 1);
     }
@@ -295,12 +295,12 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     } else {
       this.sourceAnnouncements?.setExclusiveChannel(undefined);
     }
-    this.invalidateSource(); this.sourceVersion = (this.sourceVersion ?? 0) + 1; this.requestUpdate('source', previous);
+    this.invalidateSource(); this.sourceVersion += 1; this.requestUpdate('source', previous);
   }
   private get sourceMode(): boolean { return this.source != null; }
   private invalidateSource(): void {
-    this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
-    this.sourceFocusIntent = (this.sourceFocusIntent ?? 0) + 1;
+    this.sourceEpoch += 1;
+    this.sourceFocusIntent += 1;
     this.sourceMetadataFailed = false;
     this.sourceModuleFailed = false;
     this.sourceInputs = undefined; this.sourceSelection = undefined; this.sourceCursor = undefined;
@@ -467,18 +467,14 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
    * non-integer value selects nothing rather than throwing.
    */
   // numeric-guard-exempt: selectedCellIndex() below rejects anything that is not an in-range
-  // integer, and cellIndexForItem() re-clamps through finiteInteger() before the bucket division,
-  // so a non-finite or fractional write selects nothing rather than reaching layout, Intl, canvas
-  // or timer math.
+  // integer before cellIndexForItem() reaches the bucket division, so a non-finite or fractional
+  // write selects nothing rather than reaching layout, Intl, canvas or timer math.
   @property({ converter: blankNumberConverter(-1), attribute: 'selected-index' }) selectedIndex = -1;
 
-  /** Index of the cell that owns `itemIndex`, or `-1` for an unusable index. Below the cell cap
-   *  this is the identity mapping; past it, the bucket whose range contains the item. */
-  private cellIndexForItem(itemIndex: number): number {
-    const total = finiteCount(this.items.length);
-    if (total === 0) return -1;
-    const index = finiteInteger(itemIndex, -1, -1, total - 1);
-    if (index < 0) return -1;
+  /** Index of the cell that owns `index`, an in-range item index (the caller checks it). Below the
+   *  cell cap this is the identity mapping; past it, the bucket whose range contains the item. */
+  private cellIndexForItem(index: number): number {
+    const total = this.items.length;
     const cellCount = Math.min(total, MAX_RENDERED_CELLS);
     if (cellCount === total) return index;
     return Math.min(cellCount - 1, Math.floor((index * cellCount) / total));
@@ -495,8 +491,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
     ) {
       return null;
     }
-    const cellIndex = this.cellIndexForItem(this.selectedIndex);
-    return cellIndex >= 0 ? cellIndex : null;
+    return this.cellIndexForItem(this.selectedIndex);
   }
 
   /**
@@ -513,7 +508,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
 
   /** A cell's disabled state follows the item it activates: the first item in its range. */
   private cellDisabled(cell: SequenceStripCell): boolean {
-    return this.items[cell.start]?.disabled === true;
+    // Every caller passes a cell of this.cells(), which always projects the current items.
+    return this.items[cell.start]!.disabled === true;
   }
 
   /** Returns the nearest enabled cell, preferring forward then backward; `-1` means none exists. */
@@ -769,10 +765,8 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
   /** A cell's accessible name and tooltip text: the item's own label for a one-item cell, and a
    *  "dominant category, items X to Y" range name once the cell stands for several. */
   private cellLabel(cell: SequenceStripCell, categories: ReadonlyMap<string, SequenceStripCategory>, number: Intl.NumberFormat): string {
-    if (cell.end <= cell.start) {
-      const item = this.items[cell.start];
-      return item ? this.itemLabel(item, categories) : this.categoryLabel(cell.categoryId, categories);
-    }
+    // Callers pass cells of this.cells(), which always projects the current items.
+    if (cell.end <= cell.start) return this.itemLabel(this.items[cell.start]!, categories);
     return this.localize('sequenceStripBucketLabel', undefined, {
       label: this.categoryLabel(cell.categoryId, categories),
       start: number.format(cell.start + 1),
@@ -1073,7 +1067,7 @@ export class LyraSequenceStrip extends LyraElement<LyraSequenceStripEventMap> {
           (cell, index) => html`
             <span
               part="cell"
-              data-item-id=${this.items[cell.start]?.id ?? ''}
+              data-item-id=${this.items[cell.start]!.id}
               data-index=${index}
               data-range-start=${cell.start}
               data-range-end=${cell.end}

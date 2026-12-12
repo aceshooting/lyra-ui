@@ -20,7 +20,7 @@ export class DocumentObjectUrl {
     this.clear();
     if (!URL || typeof URL.createObjectURL !== 'function' || typeof URL.revokeObjectURL !== 'function') return '';
 
-    const mime = data.type.split(';', 1)[0]?.trim() ?? '';
+    const mime = data.type.split(';', 1)[0]!.trim();
     const passiveMimeType =
       rasterMimeTypes.has(mime) || mediaMimeType.test(mime) ? mime : binaryMimeType;
     const url = URL.createObjectURL(data.type === passiveMimeType ? data : data.slice(0, data.size, passiveMimeType));

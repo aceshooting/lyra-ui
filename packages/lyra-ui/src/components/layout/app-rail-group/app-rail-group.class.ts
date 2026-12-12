@@ -297,7 +297,8 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     for (const node of this.querySelectorAll(`${tag('app-rail-item')}, ${groupTag}`)) {
       // Resolved from the PARENT, never the node: `closest()` matches the node itself first, so a
       // nested group asked directly would always answer "I own myself" and never be marked.
-      if ((node.parentElement?.closest(groupTag) ?? null) !== this) continue;
+      // A descendant always has a parent element.
+      if (node.parentElement!.closest(groupTag) !== this) continue;
       node.toggleAttribute('icon-only', iconOnly);
     }
   }

@@ -1181,8 +1181,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
   private onNativeCancel = (event: Event): void => {
     event.preventDefault();
     if (!this.open || !this.overlay?.isTopmost()) return;
-    const panel = this.renderRoot.querySelector('[part~="panel"]') ?? this;
-    this.requestClose('keyboard', 'escape', panel);
+    // A native cancel comes from the rendered dialog, which holds the panel.
+    this.requestClose('keyboard', 'escape', this.renderRoot.querySelector('[part~="panel"]')!);
   };
 
   private onBackdropClick = (): void => {
@@ -1190,9 +1190,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.overlay?.dismissBackdrop();
   };
 
-  private onCloseButtonClick = (): void => {
-    const button = this.renderRoot.querySelector('[part~="close-button"]') ?? this;
-    this.requestClose('close-button', 'close-button', button);
+  private onCloseButtonClick = (event: Event): void => {
+    this.requestClose('close-button', 'close-button', event.currentTarget as Element);
   };
 
   private requestClose(
@@ -1239,14 +1238,10 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
       ...(this.explicitReturnFocusTarget() ? { restoreFocusTo: this.restoreFocusTarget() } : {}),
       host: this,
       panel: () => this.shadowRoot?.querySelector<HTMLElement>('[part~="panel"]') ?? null,
-      onEscape: () => {
-        const panel = this.renderRoot.querySelector('[part~="panel"]') ?? this;
-        this.requestClose('keyboard', 'escape', panel);
-      },
-      onBackdrop: () => {
-        const backdrop = this.renderRoot.querySelector('[part~="backdrop"]') ?? this;
-        this.requestClose('overlay', 'backdrop', backdrop);
-      },
+      // Escape and backdrop dismissals arrive as later input events, after the panel rendered;
+      // only the rendered backdrop's own click handler dismisses through the backdrop.
+      onEscape: () => this.requestClose('keyboard', 'escape', this.renderRoot.querySelector('[part~="panel"]')!),
+      onBackdrop: () => this.requestClose('overlay', 'backdrop', this.renderRoot.querySelector('[part~="backdrop"]')!),
       // Preserve Lyra's body-first initial-focus contract now that the mapped close affordance is
       // present by default. Explicit autofocus still wins inside the manager; with no body target,
       // the panel itself is the safe fallback instead of an unexpectedly destructive close action.

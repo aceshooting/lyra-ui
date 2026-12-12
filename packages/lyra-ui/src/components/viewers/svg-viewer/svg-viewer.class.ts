@@ -317,12 +317,10 @@ export class LyraSvgViewer extends DocumentAnchorTarget(LyraSvgViewerBase) {
   }
 
   private resolveRegionHighlights(): ResolvedRegionHighlight[] {
+    // The `highlights` snapshot already holds unique ids.
     const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId);
-    const seen = new Set<string>();
     const resolved: ResolvedRegionHighlight[] = [];
     for (const highlight of candidates) {
-      if (seen.has(highlight.id)) continue;
-      seen.add(highlight.id);
       if (highlight.anchor.kind !== 'region') continue;
       const rect = sanitizePercentRect(highlight.anchor.rect);
       if (!rect) continue;

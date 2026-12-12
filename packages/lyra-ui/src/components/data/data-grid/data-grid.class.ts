@@ -853,7 +853,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private resolveSelectedRowsAssignment(candidates: readonly Row[], assignment: number): void {
     const source = this.allSourceRows;
     const sourceSet = new Set(source);
-    const sourceIndexes = this.sourceIndexMap(source);
     const seen = new Set<Row>();
     const rows = candidates.filter((row) => {
       if (!sourceSet.has(row) || seen.has(row)) return false;
@@ -861,9 +860,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       return true;
     });
     const limited = this.selectionMode === 'single' ? rows.slice(0, 1) : rows;
-    const keys = limited.map((row) =>
-      this.keyForRow(row, this.sourceIndexFor(row, sourceIndexes) ?? 0)
-    );
+    const keys = limited.map((row) => this.keyForRow(row));
     if (assignment !== this.selectionAssignment) return;
     this.assignSelectedRowKeys(keys, assignment);
   }
@@ -1194,9 +1191,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     ) {
       // A truncated projection cannot prove a key invalid -- its row may lie beyond the budget --
       // so controlled selection is pruned only against a complete projection.
-      const validKeys = this.allSourceRows.map((row, index) =>
-        this.keyForRow(row, index)
-      );
+      const validKeys = this.allSourceRows.map((row) => this.keyForRow(row));
       const validKeySet = new Set(validKeys);
       const selectedKeys = this.selectedKeys.filter((key) =>
         validKeySet.has(key)
@@ -1578,10 +1573,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private sourceIndexFor(
     row: Row,
     indexes: ReadonlyMap<Row, number>
-  ): number | undefined {
+  ): number {
     // Every row reaching here is a member of the current source projection (page rows come from
     // its canonical roots, children from `canonicalMembers()`), so reference lookup is complete.
-    return indexes.get(row);
+    return indexes.get(row)!;
   }
 
   private canonicalRowIndex(rows: readonly Row[] = this.allSourceRows): ReadonlyMap<DataGridKey, Row> {
@@ -1779,7 +1774,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     }
   }
 
-  private keyForRow(row: Row, _index: number): DataGridKey {
+  private keyForRow(row: Row): DataGridKey {
     return this.rowIdentity(row)!;
   }
 
@@ -1879,10 +1874,10 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   /** Expands every expandable row without emitting user events. */
   expandAllRows(): void {
     const keys: DataGridKey[] = [];
-    this.allSourceRows.forEach((row, index) => {
+    for (const row of this.allSourceRows) {
       if (this.childrenFor(row).length > 0 || this.rowDetail)
-        keys.push(this.keyForRow(row, index));
-    });
+        keys.push(this.keyForRow(row));
+    }
     for (const group of this.groupItems(this.processedClientRows))
       keys.push(group.key);
     this.expandedKeys = keys;
@@ -2191,13 +2186,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     const rows = this.getVisibleRows();
     if (rows.length === 0) return;
     const requestedIndex = finiteInteger(index, 0, 0, rows.length - 1);
-    const requestedRow = rows[requestedIndex]!;
-    const sourceIndexes = this.sourceIndexMap();
-    const sourceIndex = this.sourceIndexFor(requestedRow, sourceIndexes);
-    const requestedKey = this.keyForRow(
-      requestedRow,
-      sourceIndex ?? requestedIndex
-    );
+    const requestedKey = this.keyForRow(rows[requestedIndex]!);
     const items = this.displayItems;
     const target = this.displayIndexes.get(`row:${typeof requestedKey}:${String(requestedKey)}`) ?? -1;
     if (target < 0) return;
@@ -2343,7 +2332,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       const explicit = this.columnWidths.get(id) ?? column.width;
       const fallback = explicit !== undefined && explicit > 0
         ? this.estimatedColumnWidth(column, id)
-        : Number.isFinite(column.maxWidth) && (column.maxWidth ?? 0) > 0
+        : Number.isFinite(column.maxWidth) && column.maxWidth! > 0
           ? bounds.maximum
           : bounds.minimum || this.estimatedColumnWidth(column, id);
       return total + finiteRange(measuredWidths.get(id) || fallback, fallback, 0);
@@ -2356,14 +2345,13 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       (largest, value) => Math.max(largest, value),
       0
     );
-    const scaledFlex = flexValues.map((value) =>
-      flexScale > 0 ? value / flexScale : value
-    );
-    const totalFlex =
-      scaledFlex.reduce((sum, value) => sum + value, 0) || flexible.length;
+    // `flexible` keeps only columns whose flex is positive and is non-empty, so `flexScale` and the
+    // scaled total are positive and `scaledFlex` lines up index for index.
+    const scaledFlex = flexValues.map((value) => value / flexScale);
+    const totalFlex = scaledFlex.reduce((sum, value) => sum + value, 0);
     const next = new Map(this.columnWidths);
     for (const [index, { column, id }] of flexible.entries()) {
-      const share = available * ((scaledFlex[index] ?? 0) / totalFlex);
+      const share = available * (scaledFlex[index]! / totalFlex);
       const { minimum, maximum } = this.columnBounds(column);
       next.set(id, finiteRange(share, minimum, minimum, maximum));
     }
@@ -2705,9 +2693,6 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     key: DataGridKey;
   }> {
     const result: Array<{ row: Row; key: DataGridKey }> = [];
-    const sourceIndex = new Map(
-      this.allSourceRows.map((row, index) => [row, index])
-    );
     const visited = new Set<unknown>();
     const stack = [...this.pageRows]
       .reverse()
@@ -2721,9 +2706,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       if (trackIdentity && visited.has(current.row)) continue;
       if (trackIdentity) visited.add(current.row);
       inspected += 1;
-      const index = this.sourceIndexFor(current.row, sourceIndex);
-      if (index === undefined) continue;
-      const key = this.keyForRow(current.row, index);
+      const key = this.keyForRow(current.row);
       if (this.rowIsSelectable(current.row))
         result.push({ row: current.row, key });
       if (current.depth >= DATA_GRID_TREE_DEPTH_LIMIT) continue;
@@ -2896,10 +2879,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         typeof current.row === 'function';
       if (trackIdentity && visited.has(current.row)) continue;
       if (trackIdentity) visited.add(current.row);
-      const sourceIndex = this.sourceIndexFor(current.row, indexes);
-      if (sourceIndex === undefined) continue;
-      const safeIndex = sourceIndex;
-      const key = this.keyForRow(current.row, safeIndex);
+      const safeIndex = this.sourceIndexFor(current.row, indexes);
+      const key = this.keyForRow(current.row);
       result.push({
         kind: 'row',
         row: current.row,
@@ -2935,15 +2916,12 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     if (!field) return [];
     const entry = this.groupedColumnIndex.get(field);
     if (!entry)
-      return rows.map((row, index) => ({
+      return rows.map((row) => ({
         kind: 'row',
         row,
-        key: this.keyForRow(
-          row,
-          this.sourceIndexFor(row, sourceIndexes) ?? index
-        ),
+        key: this.keyForRow(row),
         depth,
-        sourceIndex: this.sourceIndexFor(row, sourceIndexes) ?? index,
+        sourceIndex: this.sourceIndexFor(row, sourceIndexes),
       }));
     const buckets = new Map<unknown, Row[]>();
     for (const row of rows) {
@@ -2980,9 +2958,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
           result.push({
             kind: 'row',
             row,
-            key: this.keyForRow(row, sourceIndex ?? result.length),
+            key: this.keyForRow(row),
             depth: depth + 1,
-            sourceIndex: sourceIndex ?? result.length,
+            sourceIndex,
           });
         }
       }
@@ -3418,7 +3396,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   private measureCurrentItems(): void {
     const rowHeightChanged = this.recordMeasurementRowHeight();
     if (rowHeightChanged) this.invalidateRowMeasurements();
-    const estimate = this.measurementRowHeight ?? this.resolvedRowHeight;
+    // recordMeasurementRowHeight() has just stored the resolved row height.
+    const estimate = this.measurementRowHeight!;
     const grouped = new Map<string, HTMLElement[]>();
     this.renderRoot
       .querySelectorAll<HTMLElement>(
@@ -3721,11 +3700,11 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       const minimum =
         bounds.minimum > 0
           ? `${bounds.minimum}px`
-          : Number.isFinite(column.maxWidth) && (column.maxWidth ?? 0) > 0
+          : Number.isFinite(column.maxWidth) && column.maxWidth! > 0
           ? '0px'
           : 'var(--lr-size-7rem)';
       const maximum =
-        Number.isFinite(column.maxWidth) && (column.maxWidth ?? 0) > 0
+        Number.isFinite(column.maxWidth) && column.maxWidth! > 0
           ? `${bounds.maximum}px`
           : `${finiteRange(column.flex ?? 1, 1, 0)}fr`;
       return `minmax(${minimum}, ${maximum})`;
@@ -3747,7 +3726,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         const width = this.columnWidths.get(id) ?? column.width;
         if (width !== undefined && Number.isFinite(width) && width > 0)
           pixels += finiteRange(width, bounds.minimum, bounds.minimum, bounds.maximum);
-        else if (Number.isFinite(column.maxWidth) && (column.maxWidth ?? 0) > 0) pixels += bounds.maximum;
+        else if (Number.isFinite(column.maxWidth) && column.maxWidth! > 0) pixels += bounds.maximum;
         else if (bounds.minimum > 0) pixels += bounds.minimum;
         else fallbacks += 1;
       }
@@ -3867,7 +3846,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       'grid-column': String((this.columnLayout.positions.get(id) ?? 0) + 1 + (this.selectionEnabled ? 1 : 0)),
       ...(side ? { '--pin-offset': `${pinOffset}px` } : {}),
       ...(Number.isFinite(column.width) &&
-      (column.width ?? 0) > 0 &&
+      column.width! > 0 &&
       !this.columnWidths.has(id)
         ? { '--column-authored-width': `${column.width}px` }
         : {}),
@@ -4236,13 +4215,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
             .flatMap((candidate) => this.descendantRows(candidate.row))
             .filter((row) => this.rowIsSelectable(row))
         : [];
-    const sourceIndexes = this.sourceIndexMap();
     const keys = [
       ...affected.map((candidate) => candidate.key),
-      ...descendants.map((row, index) => {
-        const sourceIndex = this.sourceIndexFor(row, sourceIndexes);
-        return this.keyForRow(row, sourceIndex ?? index);
-      }),
+      ...descendants.map((row) => this.keyForRow(row)),
     ];
     // Each affected key leaves its old place and, when selecting, is appended in the order of its
     // last occurrence -- in one pass instead of one filter over the selection per affected key.
@@ -4312,7 +4287,8 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
         if (visiting.has(row) || depth > DATA_GRID_TREE_DEPTH_LIMIT) return false;
         visiting.add(row);
         let count = 0; let selected = 0;
-        for (const child of children.get(row) ?? []) {
+        // Every visited row is a source row or a canonical child, and each has an entry.
+        for (const child of children.get(row)!) {
           if (!visit(child, depth + 1)) return false;
           const total = totals.get(child)!;
           count += total.count; selected += total.selected;
@@ -4344,14 +4320,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       this.rowIsSelectable(row)
     );
     if (descendants.length === 0) return { checked: own, indeterminate: false };
-    const sourceIndexes = this.sourceIndexMap();
-    const selected = descendants.filter((row, index) => {
-      const sourceIndex = this.sourceIndexFor(row, sourceIndexes);
-      return arrayHasKey(
-        this.selectedKeys,
-        this.keyForRow(row, sourceIndex ?? index)
-      );
-    }).length;
+    const selected = descendants.filter((row) =>
+      arrayHasKey(this.selectedKeys, this.keyForRow(row))
+    ).length;
     const checked = own && selected === descendants.length;
     return {
       checked,
@@ -4750,7 +4721,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     // Display construction emits every nested tree row and every grouped row after its parent (row
     // or group), so the walk always finds one; the first row is a root, which bounds it.
     let parent = rowPosition - 1;
-    while (parent > 0 && (items[parent]?.depth ?? 0) >= item.depth) parent -= 1;
+    while (parent > 0 && items[parent]!.depth >= item.depth) parent -= 1;
     this.focusCell(parent, 0);
     return true;
   }
@@ -4917,13 +4888,12 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
       const group = this.displayItems[rowPosition];
       if (group?.kind === 'group' && this.selectionMode === 'multiple') {
         const eligible = group.rows.filter((row) => this.rowIsSelectable(row));
-        const sourceIndexes = this.sourceIndexMap();
         const allSelected =
           eligible.length > 0 &&
-          eligible.every((row, index) =>
+          eligible.every((row) =>
             arrayHasKey(
               this.selectedKeys,
-              this.keyForRow(row, this.sourceIndexFor(row, sourceIndexes) ?? index)
+              this.keyForRow(row)
             )
           );
         this.setGroupSelected(group, !allSelected);
@@ -4937,11 +4907,7 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
     selected: boolean
   ): void {
     const eligible = group.rows.filter((row) => this.rowIsSelectable(row));
-    const sourceIndexes = this.sourceIndexMap();
-    const groupKeys = eligible.map((row, index) => {
-      const sourceIndex = this.sourceIndexFor(row, sourceIndexes);
-      return this.keyForRow(row, sourceIndex ?? index);
-    });
+    const groupKeys = eligible.map((row) => this.keyForRow(row));
     const groupKeySet = new Set(groupKeys.map(typedKey));
     let next = this.selectedKeys.filter((key) => !groupKeySet.has(typedKey(key)));
     if (selected) next = [...next, ...groupKeys];
@@ -5664,14 +5630,9 @@ export class LyraDataGrid<Row = Record<string, unknown>> extends LyraElement<
   ): TemplateResult {
     const expanded = arrayHasKey(this.expandedKeys, item.key);
     const eligible = this.memoize(`eligible:${item.key}`, [item.rows, this.selectable, this.selectableRows], () => item.rows.filter(row => this.rowIsSelectable(row)));
-    const sourceIndexes = this.sourceIndexMap();
-    const selected = this.memoize(`groupSelected:${item.key}`, [eligible, this.selectedKeys], () => eligible.filter((row, index) => {
-      const sourceIndex = this.sourceIndexFor(row, sourceIndexes);
-      return arrayHasKey(
-        this.selectedKeys,
-        this.keyForRow(row, sourceIndex ?? index)
-      );
-    }).length);
+    const selected = this.memoize(`groupSelected:${item.key}`, [eligible, this.selectedKeys], () => eligible.filter((row) =>
+      arrayHasKey(this.selectedKeys, this.keyForRow(row))
+    ).length);
     return html`
       <div
         part="group-row"

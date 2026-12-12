@@ -83,7 +83,7 @@ export interface SvgChartConfig {
    * Measures the rendered plot so a chart can lay out in CSS pixels, starting from this size until
    * the first measurement. The chart's styles must give the plot a definite block size.
    */
-  readonly measure?: SvgChartPlotSize;
+  readonly measure: SvgChartPlotSize;
   /** Announces a later change into an error state assertively. The initial state stays silent. */
   readonly announcer?: AnnouncementSinkController;
 }
@@ -102,31 +102,29 @@ export class SvgChartInteraction implements ReactiveController {
   private marksById = new Map<string, SvgChartMark>();
   private restoreMarkFocus?: () => boolean;
   private errorText = '';
-  private size?: SvgChartPlotSize;
+  private size: SvgChartPlotSize;
   private observedPlot?: Element;
-  private readonly plotObserver?: OwnedResizeObserver;
+  private readonly plotObserver: OwnedResizeObserver;
 
-  constructor(private readonly host: ChartHost, private readonly config: SvgChartConfig = {}) {
+  constructor(private readonly host: ChartHost, private readonly config: SvgChartConfig) {
     host.addController(this);
     this.size = config.measure;
-    if (config.measure) {
-      this.plotObserver = new OwnedResizeObserver(host, entries => {
-        for (const entry of entries) {
-          if (entry.target !== this.observedPlot) continue;
-          const { width, height } = entry.contentRect;
-          if (!(width > 0 && height > 0)) continue;
-          const size = this.plotSize;
-          if (Math.abs(width - size.width) < 0.5 && Math.abs(height - size.height) < 0.5) continue;
-          this.size = { width, height };
-          host.requestUpdate();
-        }
-      });
-    }
+    this.plotObserver = new OwnedResizeObserver(host, entries => {
+      for (const entry of entries) {
+        if (entry.target !== this.observedPlot) continue;
+        const { width, height } = entry.contentRect;
+        if (!(width > 0 && height > 0)) continue;
+        const size = this.size;
+        if (Math.abs(width - size.width) < 0.5 && Math.abs(height - size.height) < 0.5) continue;
+        this.size = { width, height };
+        host.requestUpdate();
+      }
+    });
   }
 
   /** The measured plot size, or the configured starting size before the first measurement. */
   get plotSize(): SvgChartPlotSize {
-    return this.size ?? { width: 0, height: 0 };
+    return this.size;
   }
 
   get detailId(): string | undefined {
@@ -140,7 +138,6 @@ export class SvgChartInteraction implements ReactiveController {
 
   /** Follows the rendered plot, which is replaced when a status message takes its place. */
   private observePlot(): void {
-    if (!this.plotObserver) return;
     const plot = this.host.shadowRoot?.querySelector('svg[part~="plot"]') ?? undefined;
     if (plot === this.observedPlot) return;
     this.plotObserver.clear();
@@ -173,7 +170,7 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   hostDisconnected(): void {
-    this.plotObserver?.clear();
+    this.plotObserver.clear();
     this.observedPlot = undefined;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;

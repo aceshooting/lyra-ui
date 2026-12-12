@@ -313,3 +313,36 @@ it('shares one formatter for equal plain options built in another realm', () => 
     frame.remove();
   }
 });
+
+it('keeps earlier and later plain options around one proxied option that needs native coercion', () => {
+  let coercions = 0;
+  const values: Record<string, unknown> = {
+    style: 'currency',
+    currency: { toString() { coercions += 1; return 'EUR'; } },
+    currencyDisplay: 'code',
+  };
+  const options = new Proxy({}, {
+    get(target, key, receiver) {
+      return typeof key === 'string' && key in values ? values[key] : Reflect.get(target, key, receiver);
+    },
+  }) as Intl.NumberFormatOptions;
+  const resolved = getNumberFormat('en-US', options).resolvedOptions();
+  expect([resolved.style, resolved.currency, resolved.currencyDisplay]).to.deep.equal(['currency', 'EUR', 'code']);
+  expect(coercions).to.equal(1);
+  // The coerced bag stays out of the shared cache, so a plain lookup is unaffected.
+  expect(getNumberFormat('en-US', { style: 'currency', currency: 'USD' }).resolvedOptions().currency).to.equal('USD');
+});
+
+it('returns an unshared default formatter on request and resolves over-long locale tags without caching them', () => {
+  const first = getNumberFormat('en-US', undefined, false);
+  const second = getNumberFormat('en-US', undefined, false);
+  expect(first === second).to.equal(false);
+  expect(first === getNumberFormat('en-US')).to.equal(false);
+  expect(first.resolvedOptions().locale).to.equal('en-US');
+  const percent = getNumberFormat('en-US', { style: 'percent' }, false);
+  expect(percent === getNumberFormat('en-US', { style: 'percent' }, false)).to.equal(false);
+  expect(percent.format(0.5)).to.equal('50%');
+  const longTag = `en-${'a'.repeat(600)}`;
+  expect(resolveIntlLocale(longTag)).to.equal(resolveIntlLocale(longTag));
+  expect(resolveIntlLocale(longTag)).to.equal('en');
+});

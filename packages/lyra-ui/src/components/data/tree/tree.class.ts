@@ -1590,7 +1590,8 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     const records = allRecords.filter(
       (record) =>
         record.type !== 'attributes' ||
-        (record.oldValue !== null) !== (record.target as Element).hasAttribute(record.attributeName ?? ''),
+        // An attributes record always names its attribute.
+        (record.oldValue !== null) !== (record.target as Element).hasAttribute(record.attributeName!),
     );
     if (records.length === 0) return;
     if (records.some((record) => record.attributeName === 'inert')) this.inertMutationPending = true;
@@ -1962,8 +1963,7 @@ export class LyraTree extends LyraElement<LyraTreeEventMap> {
     // A roving target that is not visible acts from the first visible row, consistently for every key.
     const foundIndex = visible.findIndex((n) => n.nodeId === this.activeId);
     const currentIndex = foundIndex >= 0 ? foundIndex : 0;
-    const current = visible[currentIndex];
-    if (!current) return; // visible is non-empty (checked above), so current is always defined
+    const current = visible[currentIndex]!; // visible is non-empty (checked above)
     // Ctrl/Cmd+ArrowUp/ArrowDown reorders instead of navigating, matching
     // <lr-dashboard-grid>'s `cells-draggable` keyboard move. ArrowUp/ArrowDown
     // are not direction-sensitive, so this branch is deliberately *not*

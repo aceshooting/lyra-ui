@@ -1986,7 +1986,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     const visible = headers ?? this.visibleHeaders();
     if (visible.length === 0) return;
     if (!visible.some((header) => header.dataset['colKey'] === this.activeColKey)) {
-      this.activeColKey = visible[0]!.dataset['colKey'] ?? null; // safe: length === 0 returned above
+      // Safe: length === 0 returned above, and every visible header matches HEADER_CELL_SELECTOR,
+      // which requires data-col-key.
+      this.activeColKey = visible[0]!.dataset['colKey']!;
     }
   }
 
@@ -2575,8 +2577,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     }
     let runningEnd = 0;
     for (let i = this.columns.length - 1; i >= 0; i--) {
-      const col = this.columns[i];
-      if (!col) continue; // safe: counted loop over this.columns — never undefined in-bounds
+      // The forward loop above has already read every entry's `sticky`, so none is missing.
+      const col = this.columns[i]!;
       if (stickyDirection(col.sticky) !== 'end') continue;
       offsets.set(col.key, runningEnd);
       runningEnd += headerWidth(col.key);
@@ -2696,7 +2698,8 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     if (!col.barValue || !maxima) return null;
     const v = this.readBar(col, row);
     if (v == null || !Number.isFinite(v)) return null;
-    const max = maxima.get(col.key) ?? 0;
+    // barMaxima() keys every column of these same columns that has a barValue.
+    const max = maxima.get(col.key)!;
     const t = max > 0 && v > 0 ? Math.min(1, v / max) : 0;
     return `${(t * 100).toFixed(2)}%`;
   }
@@ -3333,19 +3336,19 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     switch (e.key) {
       case 'ArrowLeft':
         e.preventDefault();
-        this.focusHeader(headers[rtl ? Math.min(headers.length - 1, index + 1) : Math.max(0, index - 1)] ?? null);
+        this.focusHeader(headers[rtl ? Math.min(headers.length - 1, index + 1) : Math.max(0, index - 1)]!);
         return;
       case 'ArrowRight':
         e.preventDefault();
-        this.focusHeader(headers[rtl ? Math.max(0, index - 1) : Math.min(headers.length - 1, index + 1)] ?? null);
+        this.focusHeader(headers[rtl ? Math.max(0, index - 1) : Math.min(headers.length - 1, index + 1)]!);
         return;
       case 'Home':
         e.preventDefault();
-        this.focusHeader(headers[0] ?? null);
+        this.focusHeader(headers[0]!);
         return;
       case 'End':
         e.preventDefault();
-        this.focusHeader(headers[headers.length - 1] ?? null);
+        this.focusHeader(headers[headers.length - 1]!);
         return;
       case 'PageUp':
       case 'PageDown': {
@@ -3437,7 +3440,7 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
       }
       case 'ArrowDown':
         e.preventDefault();
-        this.focusRow(bodyRows[Math.min(bodyRows.length - 1, index + 1)] ?? null);
+        this.focusRow(bodyRows[Math.min(bodyRows.length - 1, index + 1)]!);
         return;
       case 'ArrowUp':
         e.preventDefault();
@@ -3446,16 +3449,16 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
           const key = this.focusedColKey();
           this.focusHeader(headers.find((h) => h.dataset['colKey'] === key) ?? headers[0] ?? null);
         } else {
-          this.focusRow(bodyRows[index - 1] ?? null);
+          this.focusRow(bodyRows[index - 1]!);
         }
         return;
       case 'Home':
         e.preventDefault();
-        this.focusRow(bodyRows[0] ?? null);
+        this.focusRow(bodyRows[0]!);
         return;
       case 'End':
         e.preventDefault();
-        this.focusRow(bodyRows[bodyRows.length - 1] ?? null);
+        this.focusRow(bodyRows[bodyRows.length - 1]!);
         return;
       default:
         return;

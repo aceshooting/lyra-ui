@@ -2,6 +2,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import { fixture, expect, html, waitUntil } from '@open-wc/testing';
 import '../../lr-sequence-strip.js';
 import type { LyraSequenceStrip } from '../../lr-sequence-strip.js';
+import type { SequenceStripItem } from './sequence-strip.class.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
 
@@ -185,6 +186,18 @@ describe('sequence-strip naming, snapshots and focus continuity', () => {
     el.categories = hostile([{ id: 'a', color: 'red' }]);
     expect(el.items.map((item) => item.id)).to.deep.equal(['x', 'y']);
     expect(el.categories.map((category) => category.id)).to.deep.equal(['a']);
+  });
+
+  it('admits nothing from a non-array or an array whose length cannot be read', async () => {
+    const el = await fixture<LyraSequenceStrip>(html`<lr-sequence-strip .items=${[{ id: 'x', categoryId: 'a' }]}></lr-sequence-strip>`);
+    el.items = 'x' as unknown as SequenceStripItem[];
+    expect(el.items.length).to.equal(0);
+    el.items = new Proxy([{ id: 'y', categoryId: 'a' }], {
+      getOwnPropertyDescriptor: () => { throw new Error('length'); },
+    });
+    expect(el.items.length).to.equal(0);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part~="cell"]').length).to.equal(0);
   });
 
   it('leaves focus where the page moved it while an items refresh was restoring it', async () => {

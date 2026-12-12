@@ -390,8 +390,9 @@ export function aggregateValues<Row>(
     const sorted = [...numeric].sort((left, right) => left - right);
     const middle = Math.floor(sorted.length / 2);
     if (sorted.length % 2 !== 0) return sorted[middle];
-    const left = sorted[middle - 1] ?? 0;
-    const right = sorted[middle] ?? 0;
+    // An even, non-empty list has both middle entries.
+    const left = sorted[middle - 1]!;
+    const right = sorted[middle]!;
     const median = Math.sign(left) === Math.sign(right)
       ? left + (right - left) / 2
       : left / 2 + right / 2;

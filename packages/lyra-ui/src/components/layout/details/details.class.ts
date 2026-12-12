@@ -319,7 +319,8 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    syncAriaDescribedByElements(this, this.summaryElement ?? undefined, this.hostDescribedBy);
+    // The summary renders unconditionally.
+    syncAriaDescribedByElements(this, this.summaryElement!, this.hostDescribedBy);
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -657,9 +658,11 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   /** The visible summary text in rendering order: slotted summary content wins over `summary`. */
   private summaryText(): string {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="summary"]');
-    const slotted = (slot?.assignedNodes({ flatten: true }) ?? [])
-      .map((node) => node.textContent ?? '')
+    // Only read once the content part exists, so the summary slot has rendered too; slotted nodes
+    // are elements and text, whose textContent is never null.
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="summary"]')!;
+    const slotted = slot.assignedNodes({ flatten: true })
+      .map((node) => node.textContent!)
       .join('')
       .replace(/\s+/g, ' ')
       .trim();

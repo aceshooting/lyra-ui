@@ -595,10 +595,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       this.sourceBinding = { source, query, locale };
   }
   private invalidateSourceSearch(): void {
-    this.sourceSearchIntent = (this.sourceSearchIntent ?? 0) + 1;
+    this.sourceSearchIntent += 1;
     this.searchController?.invalidate();
     this.copyController?.invalidate();
-    this.copyIntent = (this.copyIntent ?? 0) + 1;
+    this.copyIntent += 1;
     if (this.activeSearchIndex !== undefined && (this._treeSource !== undefined || this.sourceMode)) this.activeSearchIndex = -1;
     this.copyFeedback?.clear();
   }
@@ -1054,7 +1054,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
 
   private renderCopyButton(
     value: JsonSnapshotValue,
-    label: string | undefined,
+    label: string,
     pathKey: string,
   ): TemplateResult | typeof nothing {
     if (!this.copyable) return nothing;
@@ -1063,14 +1063,13 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     // key/index) or an already-localized type noun (jsonArray/jsonObject/
     // jsonValue), matching how e.g. `rename: 'Rename {title}'` composes a verb
     // with arbitrary/derived data elsewhere in this registry.
-    const resolvedLabel = label ?? this.localize('jsonValue');
     return html`
       <button
         part="copy-button"
         type="button"
         aria-label=${this.copyLabel(
           pathKey,
-          this.localize('jsonCopyLabel', undefined, { label: resolvedLabel }),
+          this.localize('jsonCopyLabel', undefined, { label }),
         )}
         @click=${(e: Event) => {
           e.stopPropagation();
@@ -1323,8 +1322,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     const match = this.searchState.orderedMatches[this.activeSearchIndex];
     if (!match) return;
     // Every `pathKey` is the `JSON.stringify` of a path array written by this class's search pass.
-    const path = JSON.parse(match.pathKey) as unknown;
-    if (!Array.isArray(path)) return;
+    const path = JSON.parse(match.pathKey) as unknown[];
     let next: Map<string, boolean> | null = null;
     for (let depth = 0; depth < path.length; depth++) {
       const ancestorKey = JSON.stringify(path.slice(0, depth));

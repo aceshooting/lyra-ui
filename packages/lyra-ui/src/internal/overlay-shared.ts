@@ -154,7 +154,8 @@ export function resolveOverlayAnchor(
   },
 ): Element | VirtualAnchor | null {
   if (sources.virtualAnchor) return sources.virtualAnchor;
-  if (liveDirectAnchor(sources.anchor)) return sources.anchor ?? null;
+  // A live anchor is never nullish.
+  if (liveDirectAnchor(sources.anchor)) return sources.anchor!;
   if (sources.for) {
     const root = host.getRootNode() as Document | ShadowRoot;
     const target = root.getElementById?.(sources.for) ?? null;

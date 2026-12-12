@@ -2417,6 +2417,16 @@ describe('lr-menu-item link support (href/target/rel/download)', () => {
     expect(base(item).getAttribute('aria-label')).to.equal('Export records');
   });
 
+  it('stops downloading when the download attribute is removed', async () => {
+    const item = await fixtureInMenu(html`<lr-menu-item href="mailto:hello@example.com" download>Email</lr-menu-item>`);
+    expect(base(item).tagName).to.not.equal('A');
+    item.removeAttribute('download');
+    await item.updateComplete;
+    expect(base(item).tagName).to.equal('A');
+    expect(base(item).getAttribute('href')).to.equal('mailto:hello@example.com');
+    expect(base(item).hasAttribute('download')).to.equal(false);
+  });
+
   it('drops a mailto: href when download is set, narrowing the safe-scheme allowlist', async () => {
     const item = await fixtureInMenu(
       html`<lr-menu-item href="mailto:a@b.com" download="x">Email</lr-menu-item>`

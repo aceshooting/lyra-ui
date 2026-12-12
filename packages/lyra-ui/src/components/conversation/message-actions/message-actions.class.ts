@@ -579,8 +579,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     const direct = [...base.children].filter(
       (element) => element.localName !== 'slot'
     );
-    const slot = base.querySelector<HTMLSlotElement>('slot');
-    return [...direct, ...(slot?.assignedElements({ flatten: true }) ?? [])];
+    // render() emits the default slot inside every base it renders.
+    const slot = base.querySelector<HTMLSlotElement>('slot')!;
+    return [...direct, ...slot.assignedElements({ flatten: true })];
   }
 
   private sameAction(

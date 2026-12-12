@@ -74,7 +74,8 @@ const toolDescriptionKeys = {
   redact: 'imageEditorToolRedactDescription',
 } as const satisfies Record<LyraImageEditorTool, string>;
 const toolList = {
-  fromAttribute: (value: string | null) => normalizeEditorTools(value ?? ''),
+  // A removed attribute (null) normalizes to no tools, exactly like an empty one.
+  fromAttribute: (value: string | null) => normalizeEditorTools(value),
   toAttribute: (value: readonly LyraImageEditorTool[]) => value.join(' '),
 };
 const noAnnotations: readonly LyraImageEditorAnnotation[] = Object.freeze([]);

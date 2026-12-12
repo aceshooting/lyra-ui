@@ -475,7 +475,7 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     let eligibleIndex = 0;
     assignedChildren.forEach((element) => {
       if (!this.authorHidden.has(element)) this.authorHidden.set(element, element.hasAttribute('hidden'));
-      const authored = this.authorHidden.get(element) ?? false;
+      const authored = this.authorHidden.get(element)!; // recorded just above
       const eligible = !authored && !element.hasAttribute('inert');
       const managed = eligible && overflowing && !this.expanded && eligibleIndex >= (max as number);
       this.setManagedHidden(element, authored || managed);

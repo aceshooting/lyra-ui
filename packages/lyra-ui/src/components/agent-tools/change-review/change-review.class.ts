@@ -151,7 +151,8 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     this.focusedHeader = file && isHtmlElement(active)
       ? {
           control: active,
-          fileId: file.dataset['fileId'] ?? '',
+          // Every rendered file part carries data-file-id.
+          fileId: file.dataset['fileId']!,
           index: [...this.renderRoot.querySelectorAll('[part="file"]')].indexOf(file),
         }
       : undefined;

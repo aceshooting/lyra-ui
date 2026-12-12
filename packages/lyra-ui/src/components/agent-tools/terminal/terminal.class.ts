@@ -466,7 +466,8 @@ export class LyraTerminal extends LyraElement<LyraTerminalEventMap> {
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.announceRegionEl = this.renderRoot.querySelector<HTMLElement>('[part="announcer"]') ?? undefined;
+    // render() always emits the announcer mirror.
+    this.announceRegionEl = this.renderRoot.querySelector<HTMLElement>('[part="announcer"]')!;
     this.bindViewportSelection();
   }
 

@@ -1,8 +1,8 @@
 import { parseCssTime } from '../../../internal/css-motion-time.js';
 
+/** Never empty: `split()` yields at least one entry, so a modular index below always lands. */
 function cssList(value: string): string[] {
-  const values = value.split(',').map((item) => item.trim());
-  return values.length ? values : [''];
+  return value.split(',').map((item) => item.trim());
 }
 
 /** @internal */
@@ -17,8 +17,8 @@ export function maxPairedAnimationEndMs(
   let latestEnd = 0;
   names.forEach((name, index) => {
     if (name.toLowerCase() === 'none') return;
-    const duration = durations[index % durations.length] ?? 0;
-    const delay = delays[index % delays.length] ?? 0;
+    const duration = durations[index % durations.length]!;
+    const delay = delays[index % delays.length]!;
     latestEnd = Math.max(latestEnd, duration + delay, 0);
   });
   return latestEnd;

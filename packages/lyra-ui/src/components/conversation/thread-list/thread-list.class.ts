@@ -956,7 +956,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     for (const wrapper of wrappers) {
       if (wrapper.parentElement?.localName !== tag('conversation-item')) continue;
       const present = Array.from(wrapper.childNodes).some(node =>
-        node.nodeType === 1 || (node.nodeType === 3 && (node.textContent ?? '').trim().length > 0));
+        node.nodeType === 1 || (node.nodeType === 3 && node.textContent!.trim().length > 0));
       const slot = present ? 'excerpt' : '';
       if (wrapper.slot !== slot) wrapper.slot = slot;
     }

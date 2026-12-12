@@ -256,7 +256,7 @@ function staticSheetApplies(sheet: CSSStyleSheet): boolean {
   const owner = sheet.ownerNode as (Node & { readonly sheet?: StyleSheet | null }) | null;
   if (!owner || !owner.isConnected) return false;
   if ('sheet' in owner && owner.sheet !== sheet) return false;
-  const media = sheet.media?.mediaText.trim() ?? '';
+  const media = sheet.media.mediaText.trim();
   if (media === '' || media === 'all') return true;
   const view = owner.ownerDocument?.defaultView;
   return view && typeof view.matchMedia === 'function' ? mediaMatches(view, media) : /\bscreen\b/.test(media);

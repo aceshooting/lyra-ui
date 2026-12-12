@@ -353,7 +353,7 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       const childCopy = this.cloneSvgNode(child);
       if (childCopy) copy.append(childCopy);
       else if (child.nodeType === 3) {
-        copy.append(this.ownerDocument.createTextNode(child.textContent ?? ''));
+        copy.append(this.ownerDocument.createTextNode((child as Text).data));
       }
     }
     return copy;

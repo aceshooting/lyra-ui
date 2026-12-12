@@ -226,8 +226,9 @@ function snapshotNotebookDocument(value: unknown): NotebookDoc | typeof OMIT_NOT
   return root as unknown as NotebookDoc;
 }
 
-function joinSource(source: string | readonly string[] | undefined): string {
-  return typeof source === 'string' ? source : (source?.join('') ?? '');
+/** Rendered cells passed `isNotebookShape()`, which requires a text `source`. */
+function joinSource(source: string | readonly string[]): string {
+  return typeof source === 'string' ? source : source.join('');
 }
 
 function isDenseArray(value: readonly unknown[]): boolean {

@@ -70,8 +70,8 @@ export class ChartTokenCache {
     };
   }
 
+  /** Every caller passes a custom-property name (`--*`). */
   private trackVariableName(name: string): void {
-    if (!name.startsWith('--')) return;
     this.drawColorVariables.add(name);
     this.colorVariables.add(name);
   }

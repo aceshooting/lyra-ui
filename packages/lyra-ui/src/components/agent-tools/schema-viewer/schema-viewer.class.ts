@@ -313,7 +313,8 @@ export class LyraJsonSchemaViewer extends LyraElement<LyraJsonSchemaViewerEventM
   private onTreeFocusIn = (event: FocusEvent): void => {
     const trigger = (event.target as Element | null)?.closest<HTMLElement>('[part~="node-trigger"]');
     if (!trigger) return;
-    this.focusStopPath = trigger.dataset['path'] ?? null;
+    // The tree has no slots, so the trigger is one of ours, and each renders data-path.
+    this.focusStopPath = trigger.dataset['path']!;
     this.syncFocusStop();
   };
 

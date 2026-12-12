@@ -39,15 +39,11 @@ function parseAmbientDuration(value: string): number | undefined {
   return token && !token.rest && token.ms > 0 ? token.ms : undefined;
 }
 
-/** Multiplies two untrusted canvas inputs without allowing an overflowing intermediate to escape
- * the requested drawing range. `finiteRange()` intentionally falls back for non-finite values;
- * an overflow has a known sign, so it saturates at that edge instead. */
+/** Scales an amplitude by the caller's gain and clamps it to the requested drawing range. Every
+ * amplitude source (byte samples, their RMS, the clamped `level`, the ambient patterns) stays
+ * within [-1, 1] and the gain is forced finite, so the product cannot overflow. */
 function clampAmplitudeProduct(amplitude: number, gain: number, min: number, max: number): number {
-  const product = finiteNumber(amplitude, 0) * finiteNumber(gain, 1);
-  if (Number.isFinite(product)) return finiteRange(product, 0, min, max);
-  if (product > 0) return max;
-  if (product < 0) return min;
-  return 0;
+  return finiteRange(finiteNumber(amplitude, 0) * finiteNumber(gain, 1), 0, min, max);
 }
 
 /**

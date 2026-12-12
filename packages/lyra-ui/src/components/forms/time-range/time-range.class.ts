@@ -717,7 +717,8 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     return Math.max(bounded, finiteRange(this.start, lo, lo, hi));
   }
 
-  private setValue(handle: TimeRangeHandle, value: number, commit: boolean): boolean {
+  /** Moves one handle as a user edit and emits `input`; the gesture's end emits `change`. */
+  private setValue(handle: TimeRangeHandle, value: number): boolean {
     const clamped = this.clamp(handle, value);
     const previous = handle === 'start' ? this.start : this.end;
     if (clamped === previous) return false;
@@ -729,8 +730,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     // A handle that actually moved is an interaction the instant it happens, the same way a
     // toggle is for `<lr-checkbox>` — that is what turns the `user-*` custom states on.
     this.markInteracted();
-    const detail = this.emitInput();
-    if (commit) this.emitChange(detail);
+    this.emitInput();
     return true;
   }
 
@@ -809,7 +809,7 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       if (delta === 0) return;
       next = finiteAdd(current, Math.sign(action) * delta, current);
     }
-    this.keyboardChanged = this.setValue(handle, next, false) || this.keyboardChanged;
+    this.keyboardChanged = this.setValue(handle, next) || this.keyboardChanged;
   };
 
   /** Commit and retire the component-wide keyboard gesture latch. A handle can lose focus before
@@ -881,19 +881,15 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
       this.renderRoot.querySelectorAll('[part="handle-start"],[part="handle-end"]'),
     ) as HTMLElement[];
     if (handles.length === 0 || handles.includes(e.target as HTMLElement)) return;
-    const base = this.renderRoot.querySelector('[part="base"]') as HTMLElement | null;
-    if (!base) return;
-    const rect = base.getBoundingClientRect();
+    // Bound on the rendered base, which always holds both handles.
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     if (rect.width === 0) return;
     const target = this.valueAtPointer(e.clientX, rect, this.effectiveDirection === 'rtl');
     const handle = this.nearestHandle(target);
-    const handleEl = this.renderRoot.querySelector(
-      `[part="handle-${handle}"]`,
-    ) as HTMLElement | null;
-    if (!handleEl) return;
+    const handleEl = this.renderRoot.querySelector<HTMLElement>(`[part="handle-${handle}"]`)!;
     const drag = this.beginDrag(handle, e, handleEl, rect);
     if (!drag) return;
-    if (this.setValue(handle, target, false)) drag.changed = true;
+    if (this.setValue(handle, target)) drag.changed = true;
     // Keyboard interaction (arrow keys, Home/End, ...) continues seamlessly right after the click,
     // exactly as if the user had tabbed to that handle and grabbed it directly. An input listener
     // can disable or detach the control synchronously, before the render that drops tabindex.
@@ -919,9 +915,9 @@ export class LyraTimeRange extends LyraFormControlElement<LyraTimeRangeEventMap>
     // right edge under RTL), so the pointer ratio has to mirror that or a
     // rightward drag would move the handle the wrong way -- `valueAtPointer`
     // owns that mirroring for both this and click-to-seek.
-    if (!drag.rect) return;
-    const value = this.valueAtPointer(e.clientX, drag.rect, drag.rtl);
-    drag.changed = this.setValue(drag.handle, value, false) || drag.changed;
+    // beginDrag() always measures a rect.
+    const value = this.valueAtPointer(e.clientX, drag.rect!, drag.rtl);
+    drag.changed = this.setValue(drag.handle, value) || drag.changed;
   };
 
   private onPointerUp = (e: PointerEvent): void => {

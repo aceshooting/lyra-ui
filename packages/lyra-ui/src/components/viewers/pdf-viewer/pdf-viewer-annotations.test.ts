@@ -554,4 +554,59 @@ describe('lr-pdf-viewer annotations', () => {
     });
   }
 
+  it('places a note and opens the signature dialog from a pointer click on the drawing surface', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate annotation-tool="note"></lr-pdf-viewer>`);
+    await open(el);
+    let target = await surface(el);
+    pointer(target, 'pointerdown', 40, 60);
+    expect(target.querySelector('[part~="annotation-draft"]')!.getAttribute('d')).to.equal('');
+    pointer(target, 'pointerup', 40, 60);
+    await el.updateComplete;
+    const editor = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea');
+    expect(editor !== null).to.equal(true);
+    editor!.value = 'Pinned';
+    const created = oneEvent(el, 'lr-annotation-create');
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part="comment-editor"] button')!.click();
+    const { annotation } = (await created).detail;
+    expect([annotation.kind, annotation.text]).to.deep.equal(['note', 'Pinned']);
+    // Some engines truncate a synthetic event's clientX/Y to integers; allow that pixel.
+    const [x, y] = annotation.point!;
+    expect(Math.abs(x - 40) <= 1 && Math.abs(y - 240) <= 1, String(annotation.point)).to.equal(true);
+
+    el.annotationTool = 'signature';
+    target = await surface(el);
+    pointer(target, 'pointerdown', 100, 150);
+    pointer(target, 'pointerup', 100, 150);
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-dialog[open]'), 'signature dialog opens');
+  });
+
+  it('runs the toolbar highlight, comment and delete actions on the selection and active annotation', async () => {
+    const el = await fixture<LyraPdfViewer>(html`<lr-pdf-viewer annotate .annotations=${sample}></lr-pdf-viewer>`);
+    await open(el);
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="annotation-toolbar"]'), 'annotation toolbar');
+    await waitUntil(() => toolbarButton(el, 'Highlight selection').getAttribute('aria-disabled') === 'false', 'runtime ready');
+    // Without a text selection the action explains itself and creates nothing.
+    toolbarButton(el, 'Highlight selection').click();
+    await waitUntil(() => announcementTexts().includes('Select text on a page first.'), 'no-selection notice');
+    expect(el.annotations.length).to.equal(3);
+
+    el.activeAnnotationId = 'n1';
+    await el.updateComplete;
+    toolbarButton(el, 'Edit comment').click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment-editor"] textarea')!.value).to.equal('Check this');
+    el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="comment-editor"] button')[1]!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="comment-editor"]') === null).to.equal(true);
+
+    const deleted = oneEvent(el, 'lr-annotation-delete');
+    toolbarButton(el, 'Delete annotation').click();
+    expect((await deleted).detail.annotation.id).to.equal('n1');
+    expect(el.annotations.map((annotation) => annotation.id)).to.deep.equal(['h1', 'r1']);
+    // An unknown id and an empty redo stack commit nothing.
+    expect(el.deleteAnnotation('missing')).to.equal(false);
+    expect(el.redo()).to.equal(false);
+    expect(el.annotations.length).to.equal(2);
+  });
+
 });

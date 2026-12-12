@@ -345,7 +345,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   // open drawer's dialog owner, following later reference and target changes live.
   private readonly hostDescription = new HostDescriptionController(this, () =>
     this.view === 'mobile' && this.navOpen
-      ? this.renderRoot.querySelector<HTMLElement>('[data-native-modal-carrier]') ?? this.drawerElement ?? null
+      ? this.renderRoot.querySelector<HTMLElement>('[data-native-modal-carrier]') ?? this.drawerElement
       : null);
   private navigationTriggerOwner?: HTMLElement;
   /** Whether the opening control is an assigned `navigation-toggle`, whose replacement retargets
@@ -362,7 +362,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   >();
 
   @query('[part~="main"]') private mainElement?: HTMLElement;
-  @query('[part~="drawer"]') private drawerElement?: HTMLElement;
+  @query('[part~="drawer"]') private drawerElement!: HTMLElement | null;
   @query('[part~="page"]') private pageElement!: HTMLElement;
 
   override connectedCallback(): void {
@@ -588,8 +588,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
           : null;
       this.overlayHandle = activateOverlay({
         host: this,
-        panel: () => this.drawerElement ?? null,
-        modalRoot: () => this.drawerElement ?? null,
+        panel: () => this.drawerElement,
+        modalRoot: () => this.drawerElement,
         onEscape: () => this.hideNavigation(),
         onBackdrop: () => this.hideNavigation(),
         ...(this.navigationTriggerOwner
@@ -660,17 +660,17 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   };
 
   private syncCustomToggle(): void {
-    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>(
+    // Every caller runs after the first render (an update, a slotchange or a rendered control's
+    // click), so the slot exists.
+    const slot = this.shadowRoot!.querySelector<HTMLSlotElement>(
       'slot[name="navigation-toggle"]'
-    );
+    )!;
     // With no assigned light-DOM node, assignedElements({ flatten: true }) may return the fallback
     // shadow button. That control is rendered declaratively and must not enter the custom-toggle
     // ownership lifecycle below. Every assigned custom control is otherwise an equal trigger:
     // leaving later controls actionable but semantically stale would create conflicting disclosure
     // buttons for the same drawer.
-    const nextToggles = (
-      slot?.assignedElements({ flatten: true }) ?? []
-    ).filter(
+    const nextToggles = slot.assignedElements({ flatten: true }).filter(
       (candidate): candidate is HTMLElement =>
         candidate.nodeType === 1 && candidate.getRootNode() !== this.shadowRoot
     );
@@ -687,7 +687,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     }
 
     const localizedLabel = this.localize('toggleNavigation');
-    const drawer = this.drawerElement;
+    // Assigned toggles come from the rendered toggle slot, so the drawer beside it is rendered too.
+    const drawer = this.drawerElement!;
 
     for (const host of nextToggles) {
       const accessible = resolveAccessibleTrigger(host);
@@ -695,24 +696,16 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       if (!ownership) {
         ownership = {
           accessible,
-          accessibleAuthoredLabel: accessible.hasAttribute('aria-label')
-            ? accessible.getAttribute('aria-label') ?? ''
-            : null,
+          accessibleAuthoredLabel: accessible.getAttribute('aria-label'),
           hostAria: acquireAriaOwnership(null, {}),
-          hostAuthoredLabel: host.hasAttribute('aria-label')
-            ? host.getAttribute('aria-label') ?? ''
-            : null,
+          hostAuthoredLabel: host.getAttribute('aria-label'),
         };
         this.customToggleOwnership.set(host, ownership);
       } else if (accessible !== ownership.accessible) {
         ownership.accessibleAria?.release();
         ownership.accessibleAria = undefined;
         ownership.accessible = accessible;
-        ownership.accessibleAuthoredLabel = accessible.hasAttribute(
-          'aria-label'
-        )
-          ? accessible.getAttribute('aria-label') ?? ''
-          : null;
+        ownership.accessibleAuthoredLabel = accessible.getAttribute('aria-label');
       }
 
       ownership.hostAria.update(host, {
@@ -721,7 +714,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
           'aria-expanded': this.navOpen ? 'true' : 'false',
           'aria-label': ownership.hostAuthoredLabel ?? localizedLabel,
         },
-        controls: drawer ? [drawer] : [],
+        controls: [drawer],
       });
 
       const distinctAccessible = accessible === host ? null : accessible;
@@ -734,7 +727,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
             ownership.hostAuthoredLabel ??
             localizedLabel,
         },
-        controls: drawer ? [drawer] : [],
+        controls: [drawer],
       };
       if (ownership.accessibleAria) {
         ownership.accessibleAria.update(

@@ -82,7 +82,7 @@ export async function collectMapExportAttribution(peer: MapExportAttributionPeer
         if (typeof clean !== 'string') return fail();
         const detached = context.document.createElement('template'); check();
         detached.innerHTML = clean; check();
-        text = detached.content.textContent ?? ''; check();
+        text = detached.content.textContent; check();
         if (value.trim() && !text.trim()) return fail();
       }
       text = text.replace(/\s+/g, ' ').trim();

@@ -521,13 +521,13 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         if (!widgetIds.has(id)) this.widgetDocuments.delete(id);
       }
     }
-    if (!changed.has('parts') && this.hasUpdated) return;
+    // The `parts` initializer marks it changed for the first update too.
+    if (!changed.has('parts')) return;
     this.citationRanks.clear();
     for (const part of this.effectiveParts) {
       if (part.type === 'citation') this.citationRanks.set(part.id, this.citationRanks.size + 1);
     }
     this.redactionByInvocation = this.projectRedactions();
-    if (!changed.has('parts')) return;
     const current = this.effectiveParts.filter((part) => part.type === 'error');
     // The `hasUpdated` half of this guard is a deliberate mount exclusion, not an oversight, and
     // deliberately carries no `announce` opt-in the way `<lr-callout>`/`<lr-empty>`/`<lr-table>` do:

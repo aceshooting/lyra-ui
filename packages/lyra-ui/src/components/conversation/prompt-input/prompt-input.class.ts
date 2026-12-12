@@ -602,7 +602,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     const start = caret - match[2]!.length - 1;
     const items = match[1] === '@' ? this.mentionItems : this.commandItems;
     this.activeSuggestion = items.length
-      ? { trigger: match[1], start, query: match[2] ?? '' }
+      ? { trigger: match[1], start, query: match[2]! }
       : null;
   }
 

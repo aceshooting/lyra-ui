@@ -416,6 +416,7 @@ export class TableViewerController<M extends { row: number; col: number }> {
   }
 
 
+  /** Afterwards the width, row height and allocation are all set. */
   private ensureGeometry(): void {
     if (this.geometryWidth !== undefined && this.rowHeightPx !== undefined) return;
     const view = this.host.ownerDocument.defaultView;
@@ -439,14 +440,14 @@ export class TableViewerController<M extends { row: number; col: number }> {
 
   rowHeight(): number {
     this.ensureGeometry();
-    return this.rowHeightPx ?? 48;
+    return this.rowHeightPx!;
   }
 
   /** Shared geometry bounds both header and body work to the visible inline range. */
   columnWindow(key: unknown, count: number, limit = count): { columns: number[]; style: StyleInfo } {
     this.ensureGeometry();
     const width = this.geometryWidth!;
-    const allocation = this.geometryAllocation ?? 0;
+    const allocation = this.geometryAllocation!;
     let window = this.windows.get(key);
     const offset = this.hooks.pageScroll?.() ? this.forcedPageOffset ?? this.pageOffset : window?.offset ?? 0;
     const start = Math.min(Math.max(0, count - 1), Math.max(0, Math.floor(offset / width) - 2));

@@ -118,13 +118,13 @@ const now = (): number => Date.now();
  *  library copies agree. */
 const FOREIGN_SURFACE_TAGS = new Set([tag('popover'), tag('dropdown')]);
 
-function firstElement(path: readonly EventTarget[]): Element | null {
-  for (const entry of path) if (isElementNode(entry)) return entry;
-  return null;
+/** The innermost element on a live event path. Every caller is a listener on a rendered element,
+ *  which the path always includes. */
+function firstElement(path: readonly EventTarget[]): Element {
+  return path.find(isElementNode)!;
 }
 
-function isEditableTarget(element: Element | null): boolean {
-  if (!element) return false;
+function isEditableTarget(element: Element): boolean {
   if (element.localName === 'input' || element.localName === 'textarea') return true;
   return isHtmlElement(element) && element.isContentEditable;
 }
@@ -412,7 +412,6 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     }
     const path = event.composedPath();
     const target = firstElement(path);
-    if (!target) return;
     const rect = target.getBoundingClientRect();
     const pointInside =
       event.clientX >= rect.left - 1 &&
@@ -449,7 +448,6 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     claimed.add(event);
     const path = event.composedPath();
     const anchor = firstElement(path);
-    if (!anchor) return;
     const [x, y] = this.elementPoint(anchor);
     if (this.open) {
       event.preventDefault();
@@ -485,7 +483,7 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
     const target = firstElement(path);
     const ownerDocument = this.ownerDocument;
     const view = ownerDocument.defaultView;
-    if (!target || !view) return;
+    if (!view) return;
     const selection = ownerDocument.getSelection();
     const press: PendingPress = {
       pointerId: event.pointerId,

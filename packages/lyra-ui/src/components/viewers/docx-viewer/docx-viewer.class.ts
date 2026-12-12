@@ -128,10 +128,10 @@ function normalizeDocxConversion(value: unknown): NormalizedDocxConversion | nul
   return Object.freeze({ value: markup.value, messages: Object.freeze(messages) });
 }
 
-/** Decorates bounded search marks while sharing the fallback painter. */
+/** Decorates bounded search marks while sharing the fallback painter. Search ranges start in
+ *  text nodes, which always have an owner document. */
 function wrapRangeInSearchMarks(range: Range, part: string, budget: TextMarkPaintBudget): HTMLElement[] {
-  const doc = range.startContainer.ownerDocument;
-  return doc ? wrapTextRangeInMarks(range, doc, budget, (mark) => mark.setAttribute('part', part)) : [];
+  return wrapTextRangeInMarks(range, range.startContainer.ownerDocument!, budget, (mark) => mark.setAttribute('part', part));
 }
 
 export interface LyraDocxViewerEventMap extends LyraAnchorTargetEventMap {
@@ -521,7 +521,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       const heading = node as Element;
       if (!/^H[1-6]$/.test(heading.tagName)) continue;
       const level = Number(heading.tagName.slice(1));
-      const label = (heading.textContent ?? '').trim();
+      const label = heading.textContent.trim();
       const slug = slugger.slug(label);
       if (slug) heading.id = slug;
       tree.push({ id: slug, label, level });

@@ -44,6 +44,7 @@ import { LYRA_DEFAULT_navigation } from '../../../internal/default-strings/share
 interface TabDef {
   slotName: string;
   panel: string;
+  /** Never empty: the visible label, else the slot name (an authored panel or a synthetic key). */
   label: string;
   href: string | null;
   disabled: boolean;
@@ -1645,7 +1646,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.closeOverflow(true);
       return;
     }
-    const items = Array.from(this.menuPanel()?.querySelectorAll<HTMLElement>('[part="overflow-item"][aria-disabled="false"]') ?? []);
+    // Bound on the overflow menu itself.
+    const items = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[part="overflow-item"][aria-disabled="false"]'));
     const current = items.findIndex(item => event.composedPath().includes(item));
     if ((event.key === ' ' || event.key === 'Spacebar') && items[current]?.localName === 'a') {
       event.preventDefault();
@@ -1889,15 +1891,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       aria-current=${this.noPanels && selected && !collapsed ? 'page' : nothing}
       ?disabled=${this.noPanels && !href && tab.disabled}
       aria-disabled=${tab.disabled ? 'true' : 'false'}
-      aria-label=${tab.label ? tab.label : nothing}
+      aria-label=${tab.label}
       aria-controls=${this.noPanels ? nothing : this.panelId(tab.slotName)}
       aria-keyshortcuts=${closable ? 'Delete' : nothing}
       tabindex=${!collapsed && (this.noPanels ? this.isNavigable(tab) : !this.moreFocused && tab.slotName === rovingTab) ? '0' : '-1'}
       @click=${(event: MouseEvent) => this.onControlClick(event, tab)}
     >
-      <span data-tab-label><slot name=${this.tabSlotName(tab.slotName)} @slotchange=${this.queueProjectionReconciliation}></slot></span>${tab.label
-        ? html`<span hidden aria-hidden="true">${tab.label}</span>`
-        : nothing}${selected && !collapsed
+      <span data-tab-label><slot name=${this.tabSlotName(tab.slotName)} @slotchange=${this.queueProjectionReconciliation}></slot></span><span hidden aria-hidden="true">${tab.label}</span>${selected && !collapsed
         ? html`<span part="active-tab-indicator" aria-hidden="true"></span>`
         : nothing}
     </${control}>`;

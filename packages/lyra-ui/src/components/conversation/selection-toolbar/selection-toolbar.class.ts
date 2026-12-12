@@ -772,20 +772,17 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   /** Resolves the shared selection-anchor and collision-edge distance from the host's live
    *  custom property. Placement works in viewport pixels, so it must not pass an unresolved CSS
    *  expression into geometry math; unsupported values retain the historical 8px fallback. */
-  private placementGapPx(): number {
-    const view = this.ownerDocument.defaultView;
-    const computed = view?.getComputedStyle(this);
+  private placementGapPx(view: Window): number {
+    const computed = view.getComputedStyle(this);
     const publicValue = resolveCssTokenLength(
-      computed
-        ?.getPropertyValue('--lr-selection-toolbar-placement-gap')
-        .trim() ?? '',
+      computed.getPropertyValue('--lr-selection-toolbar-placement-gap').trim(),
       { host: this },
     );
     if (publicValue !== undefined) {
       return finiteRange(publicValue, DEFAULT_PLACEMENT_GAP_PX, 0, Number.MAX_VALUE);
     }
     const tokenValue = resolveCssTokenLength(
-      computed?.getPropertyValue('--lr-space-s').trim() ?? '',
+      computed.getPropertyValue('--lr-space-s').trim(),
       { host: this },
     );
     return finiteRange(
@@ -805,7 +802,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       0,
       Math.min(viewport.width, viewport.height),
     );
-    const gap = finiteRange(this.placementGapPx(), DEFAULT_PLACEMENT_GAP_PX, 0, maxEdge);
+    const gap = finiteRange(this.placementGapPx(view), DEFAULT_PLACEMENT_GAP_PX, 0, maxEdge);
     const edge = gap;
     const fallbackInline = finiteMidpoint(viewport.left, viewport.right);
     const rect = this.rect

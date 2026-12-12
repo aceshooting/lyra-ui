@@ -242,7 +242,7 @@ export class AccessibleTextController implements ReactiveController {
   private notify(records: readonly MutationRecord[]): void {
     this.onChange(records);
     if (!records.some((record) => record.type === 'attributes' &&
-      ['class', 'style', 'hidden'].includes(record.attributeName ?? ''))) return;
+      ['class', 'style', 'hidden'].includes(record.attributeName!))) return;
     // Slot inheritance can settle after mutation delivery, particularly when a visible descendant
     // overrides a newly hidden parent. Recheck once after the owner realm has applied its cascade.
     if (this.visibilityFrame.pending || this.visibilityTimer.pending) return;

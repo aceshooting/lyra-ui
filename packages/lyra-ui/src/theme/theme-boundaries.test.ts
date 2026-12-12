@@ -657,4 +657,22 @@ describe('theme validation, canvas fallback, legacy ownership, and preset bounda
     expect(() => importLyraStyle(JSON.stringify(exported))).to.throw(TypeError, 'Invalid style preset fields');
     expect(getLyraStyle().mode).to.equal('dark');
   });
+
+  it('rejects an importLyraStyle preset whose scalar field only normalizes to its canonical value', () => {
+    setLyraStyle({ mode: 'dark' });
+    const exported = JSON.parse(exportLyraStyle()) as Record<string, unknown>;
+    // The retired 'auto' spelling still restores as 'system' from storage, but a preset must be canonical.
+    exported['mode'] = 'auto';
+    expect(() => importLyraStyle(JSON.stringify(exported))).to.throw(TypeError, 'Invalid style preset fields');
+    exported['mode'] = 'system';
+    expect(importLyraStyle(JSON.stringify(exported)).mode).to.equal('system');
+    expect(getLyraStyle().mode).to.equal('system');
+  });
+
+  it('treats an accent record that names no semantic role as no accent', () => {
+    setLyraStyle({ accent: { brand: '#123456' } });
+    expect(getLyraStyle().accentName).to.equal(null);
+    setLyraStyle({ accent: { highlight: '#123456' } as never });
+    expect([getLyraStyle().accent, getLyraStyle().accentName]).to.deep.equal([null, null]);
+  });
 });

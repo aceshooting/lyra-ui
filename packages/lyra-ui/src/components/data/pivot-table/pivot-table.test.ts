@@ -399,3 +399,25 @@ it('keeps host-controlled sort and collapse replacements assigned inside their r
   expect(header.getAttribute('aria-sort')).to.equal('descending');
   expect([toggled, sorted]).to.deep.equal([0, 0]);
 });
+
+it('treats non-array collections as empty and keeps only well-formed fields and measures', async () => {
+  const el = await pivot(html`<lr-pivot-table label="Sales" .data=${'rows'} .fields=${{ id: 'region' }}
+    .rows=${'region'} .columns=${7} .measures=${null} .collapsedKeys=${'North'}></lr-pivot-table>`);
+  // Non-array data holds no records, so the empty state replaces the grid.
+  expect(rowHeaders(el)).to.deep.equal([]);
+  expect(root(el).querySelector('[part="empty"]') !== null).to.equal(true);
+  el.data = sales();
+  el.fields = [{ id: 'region', label: 'Region' }, { id: 'revenue', type: 'number' },
+    { id: 'year', type: 'number', format: (value: unknown) => `FY${String(value)}` }];
+  el.rows = ['region'];
+  el.columns = ['year'];
+  // A non-record, a blank id, a non-string field and a later duplicate id are all skipped.
+  el.measures = [null, { id: ' ', field: 'revenue', aggregation: 'sum' }, { id: 'odd', field: 7, aggregation: 'sum' }, sum,
+    { ...sum, label: 'Duplicate' }] as unknown as LyraPivotMeasure[];
+  await el.updateComplete;
+  expect([...root(el).querySelectorAll('thead th[part~="column-header"]')].map((th) => text(th)))
+    .to.deep.equal(['FY2024', 'FY2025', 'Grand total']);
+  expect([...root(el).querySelectorAll('thead th[part~="measure-header"]')].map((th) => text(th)))
+    .to.deep.equal(['Sum of revenue', 'Sum of revenue', 'Sum of revenue']);
+  expect(cells(rowByLabel(el, 'North'))).to.deep.equal(['15.5', '20', '35.5']);
+});

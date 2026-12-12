@@ -2874,7 +2874,7 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
     const redistributedShare = new Array<number>(panels.length).fill(0);
     if (collapsingIndex === -1) {
       let freedPercent = 0;
-      const growableIndexes: number[] = [];
+      const growable: Array<readonly [index: number, percent: number]> = [];
       let growableTotal = 0;
       for (let i = 0; i < panels.length; i++) {
         if (collapsed.has(i)) continue;
@@ -2889,14 +2889,13 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
             : percent;
           if (clamped < percent) freedPercent += percent - clamped;
         } else {
-          growableIndexes.push(i);
+          growable.push([i, percent]);
           growableTotal += percent;
         }
       }
       if (freedPercent > 0 && growableTotal > 0) {
-        for (const i of growableIndexes) {
-          redistributedShare[i] =
-            freedPercent * ((this.sizes[i] ?? 0) / growableTotal);
+        for (const [i, percent] of growable) {
+          redistributedShare[i] = freedPercent * (percent / growableTotal);
         }
       }
     }
@@ -3004,7 +3003,8 @@ export class LyraMultiSplit extends LyraElement<LyraMultiSplitEventMap> {
         } else if (collapsingIndex !== -1 && i !== collapsingIndex) {
           flex = `${percent} 1 0%`;
         } else {
-          flex = `0 1 ${percent + (redistributedShare[i] ?? 0)}%`;
+          // redistributedShare has one entry per panel.
+          flex = `0 1 ${percent + redistributedShare[i]!}%`;
         }
         applyOwnedPanelStyleValue(panel, snapshot, 'flex', flex);
       }

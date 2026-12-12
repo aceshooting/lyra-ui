@@ -627,7 +627,7 @@ export function createMarkdownRenderContext(options: ParseMarkdownOptions): Mark
         return `<input part='task-checkbox'${checked} disabled='' type='checkbox'${labelAttr}>`;
       },
       code(token) {
-        const lang = (token.lang ?? '').trim().split(/\s+/)[0] ?? '';
+        const lang = (token.lang ?? '').trim().split(/\s+/)[0]!;
         const body = `${token.text.replace(/\n$/, '')}\n`;
         const text = token.escaped ? body : escapeHtml(body);
         if (highlightCodeOption && lang && body.length <= MARKDOWN_HIGHLIGHT_SOURCE_MAX) {

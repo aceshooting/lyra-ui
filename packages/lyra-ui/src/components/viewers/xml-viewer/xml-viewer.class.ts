@@ -144,7 +144,7 @@ function findParserError(doc: Document): string | null {
   const body = root?.localName === 'html' && root.namespaceURI === 'http://www.w3.org/1999/xhtml' && first?.localName === 'body'
     ? first.firstElementChild : undefined;
   const errorEl = [root, first, body].find(isParserError);
-  return errorEl ? (errorEl.textContent ?? 'XML parse error') : null;
+  return errorEl ? errorEl.textContent : null;
 }
 
 class XmlDoctypeError extends Error {
@@ -213,7 +213,7 @@ function parseXmlDocument(raw: string, ownerDocument: Document, maxBytes: number
 
 function isRenderedXmlChild(node: Node): boolean {
   return node.nodeType === Node.ELEMENT_NODE
-    || (node.nodeType === Node.TEXT_NODE && Boolean((node.textContent ?? '').trim()))
+    || (node.nodeType === Node.TEXT_NODE && Boolean((node as Text).data.trim()))
     || node.nodeType === Node.COMMENT_NODE
     || node.nodeType === Node.CDATA_SECTION_NODE
     || node.nodeType === Node.PROCESSING_INSTRUCTION_NODE;
@@ -268,9 +268,7 @@ function resolvePath(
     // truthy `{ element: undefined }` for a trailing segment (a false "found" result) or a
     // TypeError on the next iteration for a non-trailing one.
     if (!Number.isInteger(segment) || segment < 0 || segment >= children.length) return null;
-    const child = children.item(segment);
-    if (!child) return null;
-    current = child;
+    current = children.item(segment)!; // safe: the integer range check above
   }
   return { element: current };
 }
@@ -599,7 +597,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
       this.sourceBinding = { source, query, locale };
   }
   private invalidateSourceSearch(): void {
-    this.sourceSearchIntent = (this.sourceSearchIntent ?? 0) + 1;
+    this.sourceSearchIntent += 1;
     this.searchController?.invalidate();
     this.copyController?.invalidate();
     this.sourceAnchorTask = undefined;
@@ -1100,7 +1098,7 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
         }
         const ownTextParts = function* (): Generator<string> {
           for (const child of el.childNodes) {
-            if (child.nodeType === Node.TEXT_NODE) yield child.textContent ?? '';
+            if (child.nodeType === Node.TEXT_NODE) yield (child as Text).data;
           }
         };
         if (budget.complete && budget.includesJoined(ownTextParts(), query, locale)) {
@@ -1210,10 +1208,8 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     const byPath = new Map<string, { highlight: LyraHighlight; index: number; total: number }>();
     if (this.treeSource !== undefined) {
       const admitted: Array<{ highlight: LyraHighlight; key: string }> = [];
-      const seen = new Set<string>();
+      // The `highlights` snapshot already holds unique ids.
       for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
-        if (seen.has(highlight.id)) continue;
-        seen.add(highlight.id);
         const key = highlight.anchor.kind === 'node-path' ? this.sourcePathKey(highlight.anchor.path) : undefined;
         if (key !== undefined) admitted.push({ highlight, key });
         if (admitted.length >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
@@ -1224,13 +1220,10 @@ export class LyraXmlViewer extends DocumentAnchorTarget(LyraXmlViewerBase) {
     if (this.xmlState.kind !== 'loaded') return byPath;
     const root = this.xmlState.doc.documentElement;
     if (!root) return byPath;
-    const seen = new Set<string>();
     const resolved: Array<{ highlight: LyraHighlight; pathKey: string }> = [];
     const candidates = prioritizedHighlightCandidates(this.highlights, this.activeHighlightId);
     const resolutionBudget: PathResolutionBudget = { remaining: this.effectiveMaxNodes };
     for (const highlight of candidates) {
-      if (seen.has(highlight.id)) continue;
-      seen.add(highlight.id);
       if (highlight.anchor.kind !== 'node-path') continue;
       if (!resolvePath(root, highlight.anchor.path, resolutionBudget)) continue;
       resolved.push({

@@ -882,15 +882,16 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       for (const item of items) item.style.removeProperty('--_lr-timeline-item-lane');
       return;
     }
+    // `offsets` holds one entry per item.
     const order = items
       .map((_, index) => index)
-      .sort((a, b) => (offsets[a] ?? 0) - (offsets[b] ?? 0));
+      .sort((a, b) => offsets[a]! - offsets[b]!);
     // Lane -> the offset of the last item placed in it. An item may reuse a lane once the previous
     // occupant is far enough away to no longer overlap.
     const laneTails: number[] = [];
     const lanes = new Array<number>(items.length).fill(0);
     for (const index of order) {
-      const offset = offsets[index] ?? 0;
+      const offset = offsets[index]!;
       let lane = laneTails.findIndex(
         (tail) => offset - tail >= TIMELINE_COLLISION_THRESHOLD,
       );
@@ -899,7 +900,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
       lanes[index] = lane;
     }
     items.forEach((item, index) => {
-      item.style.setProperty('--_lr-timeline-item-lane', String(lanes[index] ?? 0));
+      item.style.setProperty('--_lr-timeline-item-lane', String(lanes[index]!));
     });
   }
 
@@ -911,12 +912,10 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     offsets: readonly number[],
     threshold: number
   ): readonly TimelineCluster[] {
+    // `offsets` holds one entry per item.
     const order = items
       .map((_, index) => index)
-      .sort(
-        (a, b) =>
-          (offsets[a] ?? 0) - (offsets[b] ?? 0) || a - b
-      );
+      .sort((a, b) => offsets[a]! - offsets[b]! || a - b);
     const clusters: TimelineCluster[] = [];
     let window: number[] = [];
     let windowStart = 0;
@@ -935,7 +934,7 @@ export class LyraTimeline extends LyraElement<LyraTimelineEventMap> {
     };
 
     for (const index of order) {
-      const offset = offsets[index] ?? 0;
+      const offset = offsets[index]!;
       if (
         window.length > 0 &&
         offset - windowStart >= threshold

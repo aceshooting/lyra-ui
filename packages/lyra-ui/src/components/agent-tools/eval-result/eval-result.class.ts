@@ -200,7 +200,7 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
   get dataSource(): EvalResultSource | undefined { return this._dataSource; }
   set dataSource(value: EvalResultSource | undefined) {
     const old = this._dataSource; this._dataSource = value;
-    this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
+    this.sourceEpoch += 1;
     this.requestUpdate('dataSource', old);
   }
   /** Zero-based provider page. Null selection uses the first global row, primed with a size-one

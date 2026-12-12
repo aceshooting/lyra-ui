@@ -727,7 +727,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       const focusedStep = shadowFocusTarget(this) as HTMLElement | null;
       if (focusedStep?.getAttribute('part') === 'step') {
         this.pendingStepFocus = {
-          stepId: focusedStep.dataset['stepId'] ?? '',
+          // Every rendered step part carries data-step-id.
+          stepId: focusedStep.dataset['stepId']!,
           index: Number(focusedStep.dataset['index']),
         };
       }
@@ -1067,14 +1068,15 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     const steps = this.readChildSteps().filter((step) => !step.hidden);
     const target = steps.find((step) => stepName(step) === name);
     if (!target || !this.isReachable(target, steps)) return;
-    const previousStep = this.resolveActiveStep(steps) ?? null;
+    // The visible steps include the target, so some step always resolves as the current one.
+    const previousStep = this.resolveActiveStep(steps)!;
     if (target === previousStep) return;
     const active = this.active;
     const version = this.stepChangeVersion;
     const renderedPreviousStep = this.currentChildStep ?? previousStep;
     const detail: LyraStepChangeDetail = {
       name,
-      previousName: previousStep ? stepName(previousStep) : null,
+      previousName: stepName(previousStep),
       step: target,
       previousStep,
     };
@@ -1098,7 +1100,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       });
       this.emit('lr-step-change', {
         name,
-        previousName: renderedPreviousStep ? stepName(renderedPreviousStep) : null,
+        previousName: stepName(renderedPreviousStep),
         step: target,
         previousStep: renderedPreviousStep,
       } satisfies LyraStepChangeDetail);

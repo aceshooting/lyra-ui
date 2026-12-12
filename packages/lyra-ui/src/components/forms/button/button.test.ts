@@ -1425,6 +1425,18 @@ describe("lr-button", () => {
         .be.false;
     });
 
+    it('stops downloading when the download attribute is removed', async () => {
+      const mail = (await fixture(html`
+        <lr-button href="mailto:hello@example.com" download>Email</lr-button>
+      `)) as LyraButton;
+      expect(mail.shadowRoot!.querySelector('a') === null).to.be.true;
+      mail.removeAttribute('download');
+      await mail.updateComplete;
+      const anchor = mail.shadowRoot!.querySelector('a')!;
+      expect(anchor.getAttribute('href')).to.equal('mailto:hello@example.com');
+      expect(anchor.hasAttribute('download')).to.be.false;
+    });
+
     it("allows a mailto: href (anchor-safe link scheme)", async () => {
       const el = (await fixture(
         html`<lr-button href="mailto:hello@example.com">Email</lr-button>`

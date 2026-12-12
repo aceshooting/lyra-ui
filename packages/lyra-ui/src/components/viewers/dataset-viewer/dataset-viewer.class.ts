@@ -426,7 +426,7 @@ export class LyraDatasetViewer extends DocumentAnchorTarget(
     this.tableController.updated(changed, this.fetchState);
     const list = this.renderRoot.querySelector<HTMLElement & { scrollElement?: HTMLElement }>(tag('virtual-list'));
     if (list && this.scrollMode === 'self') {
-      list.scrollElement = this.renderRoot.querySelector<HTMLElement>('[part="body"]') ?? undefined;
+      list.scrollElement = this.renderRoot.querySelector<HTMLElement>('[part="body"]')!; // render() always draws it
     }
     if (this.isConnected && changed.has('fetchState') && this.dataSource === undefined && (this.fetchState.kind === 'loaded' || this.fetchState.kind === 'empty')) this.emit('lr-load', null);
   }

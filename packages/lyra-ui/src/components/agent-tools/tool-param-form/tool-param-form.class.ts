@@ -1171,7 +1171,7 @@ export class LyraToolParamForm extends LyraFormControlElement<LyraToolParamFormE
     const errId = fieldError ? `${fieldId}-err` : '';
     const describedBy = [descId, this.touchedFields.has(key) ? errId : ''].filter(Boolean).join(' ');
     const hasError = this.touchedFields.has(key) && Boolean(fieldError);
-    const errorMessage = hasError ? (fieldError ?? '') : '';
+    const errorMessage = hasError ? fieldError! : '';
     const effective = this._effectiveValue[key];
     const isBoolean = prop.type === 'boolean';
     const isComposedSelect = (prop.type === 'string' || prop.type === 'array') && Boolean(toolParamChoices(prop)?.length);

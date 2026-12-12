@@ -734,9 +734,9 @@ function readonlySetFacade(
 /** Creates a frozen facade whose mutating `Map` methods and mutable backing store are unreachable. */
 function snapshotIdentityMap(
   entries: IterableIterator<readonly [unknown, unknown]>,
-  realm = snapshotRealm(),
-  budget?: CollectionSnapshotBudget,
-  entryLimit = budget?.entryLimit ?? PUBLIC_COLLECTION_ENTRY_LIMIT
+  realm: SnapshotRealm,
+  budget: CollectionSnapshotBudget | undefined,
+  entryLimit: number
 ): ReadonlyMap<unknown, unknown> | typeof EXHAUSTED_COLLECTION_VALUE {
   const backing = new realm.Map<unknown, unknown>();
   for (let count = 0; count < entryLimit; count += 1) {
@@ -752,9 +752,9 @@ function snapshotIdentityMap(
 /** Creates a frozen facade whose mutating `Set` methods and mutable backing store are unreachable. */
 function snapshotIdentitySet(
   values: IterableIterator<unknown>,
-  realm = snapshotRealm(),
-  budget?: CollectionSnapshotBudget,
-  entryLimit = budget?.entryLimit ?? PUBLIC_COLLECTION_ENTRY_LIMIT
+  realm: SnapshotRealm,
+  budget: CollectionSnapshotBudget | undefined,
+  entryLimit: number
 ): ReadonlySet<unknown> | typeof EXHAUSTED_COLLECTION_VALUE {
   const backing = new realm.Set<unknown>();
   for (let count = 0; count < entryLimit; count += 1) {

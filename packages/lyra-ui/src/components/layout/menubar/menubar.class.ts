@@ -174,8 +174,9 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
   }
 
   private syncItems = (): void => {
-    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot');
-    const assigned = (slot?.assignedElements({ flatten: true }) ?? []).filter(
+    // Runs after the first render (a slotchange, or a microtask queued once rendered).
+    const slot = this.renderRoot.querySelector<HTMLSlotElement>('slot')!;
+    const assigned = slot.assignedElements({ flatten: true }).filter(
       (element): element is LyraMenubarItem => element.localName === tag('menubar-item'),
     );
     if (assigned.length === this.items.length && assigned.every((item, index) => item === this.items[index])) return;

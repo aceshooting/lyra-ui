@@ -519,8 +519,7 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return next;
   }
 
-  private focusRow(span: LyraSpan | undefined): void {
-    if (!span) return;
+  private focusRow(span: LyraSpan): void {
     this.syncTabStop(span.id)?.focus();
   }
 
@@ -541,7 +540,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     });
     if (next !== null) {
       e.preventDefault();
-      this.focusRow(rows[next]);
+      // resolveListMove() returns an index within `count`.
+      this.focusRow(rows[next]!);
       return;
     }
     switch (e.key) {
@@ -729,8 +729,8 @@ export class LyraSpanWaterfall extends LyraElement<LyraSpanWaterfallEventMap> {
     return html`
       <div part="axis" aria-hidden="true">
         ${ticks.map((t) => {
+          // finiteRatio() clamps to [0, 1].
           const pct = finiteRatio(t, view.start, view.end) * 100;
-          if (pct < 0 || pct > 100) return nothing;
           return html`<span
             part="tick"
             data-edge=${pct > 95 ? 'end' : nothing}

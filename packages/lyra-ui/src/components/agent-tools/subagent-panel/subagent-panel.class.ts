@@ -400,8 +400,7 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     );
   }
 
-  private focusRow(row: SubagentRow | undefined): void {
-    if (!row) return;
+  private focusRow(row: SubagentRow): void {
     const focusIsCurrent = captureFocusContinuity(this);
     this.focusedId = row.run.id;
     void this.updateComplete.then(() => {
@@ -421,7 +420,8 @@ export class LyraSubagentPanel extends LyraElement<LyraSubagentPanelEventMap> {
     });
     if (next !== null) {
       e.preventDefault();
-      this.focusRow(rows[next]);
+      // resolveListMove() returns an index within `count`.
+      this.focusRow(rows[next]!);
       return;
     }
     switch (e.key) {

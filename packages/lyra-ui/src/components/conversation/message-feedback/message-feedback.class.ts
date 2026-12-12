@@ -632,8 +632,10 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     return this.detailCommentable && limit !== undefined && this.commentDraft.length > limit;
   }
 
+  // Shown only while commentExceedsLimit holds (willUpdate clears the error otherwise), so the
+  // projection has a limit.
   private get commentErrorText(): string {
-    return this.localize('feedbackCommentTooLong', undefined, { max: this.currentDetailProjection.commentMaxLength ?? 0 });
+    return this.localize('feedbackCommentTooLong', undefined, { max: this.currentDetailProjection.commentMaxLength! });
   }
 
   private onCommentInput = (e: Event): void => {

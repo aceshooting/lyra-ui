@@ -426,4 +426,21 @@ describe('lr-kanban', () => {
     const unwindowed = await board(html`<lr-kanban virtualize-threshold="0" .columns=${columns} .cards=${many}></lr-kanban>`);
     expect(root(unwindowed).querySelectorAll('[data-card-id]').length).to.equal(300);
   });
+
+  it('treats non-array collections as an empty board and admits only well-formed lanes', async () => {
+    const el = await board(html`<lr-kanban label="Sprint" .columns=${'todo'} .lanes=${7} .cards=${{ id: 'a' }}></lr-kanban>`);
+    expect(root(el).querySelectorAll('[part="column"]').length).to.equal(0);
+    // A lane without an id is skipped, and a blank lane label falls back to the id.
+    el.columns = [{ id: 'todo', label: 'To do' }, { id: 'done', label: 'Done' }];
+    el.lanes = [{ id: '', label: 'No id' }, { id: 'x', label: ' ' }, { id: 'y', label: 'Lane Y' }];
+    el.cards = 'cards' as unknown as LyraKanbanCard[];
+    await el.updateComplete;
+    expect([...root(el).querySelectorAll('[part="column-count"]')].map((node) => node.textContent?.trim())).to.deep.equal(['0', '0']);
+    expect([...new Set([...root(el).querySelectorAll('[part="lane-label"]')].map((node) => node.textContent))]).to.deep.equal(['x', 'Lane Y']);
+    expect(root(el).querySelectorAll('[tabindex="0"]').length).to.equal(0);
+    el.cards = [{ id: 'a', column: 'todo', lane: 'x', label: 'A' }, { id: 'b', column: 'done', lane: 'y', label: 'B' }];
+    await el.updateComplete;
+    expect(cellIds(el, 'todo', 'x')).to.deep.equal(['a']);
+    expect(cellIds(el, 'done', 'y')).to.deep.equal(['b']);
+  });
 });

@@ -199,7 +199,7 @@ export function createFileTypeMetadataRegistry(
 
   const release = (mimeType: string, extensions: readonly string[]): void => {
     for (const extension of extensions) {
-      const owners = claims.get(extension) ?? [];
+      const owners = claims.get(extension)!; // install() claimed every extension it recorded
       const index = owners.indexOf(mimeType);
       if (index >= 0) owners.splice(index, 1);
       if (byExtension.get(extension)?.mimeType !== mimeType) continue;

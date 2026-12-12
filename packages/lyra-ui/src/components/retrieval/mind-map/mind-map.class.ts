@@ -335,9 +335,11 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
       if (!current()) return;
       this.sourceDiagramRows = connected; this.sourceDiagramCurrent = current;
       this.sourceDiagramContext = context;
-      this.cachedLayout = { ...layout, placed: layout.placed.map(node => ({ ...node,
-        hasChildren: Boolean(connected.get(node.id)?.childCount), childCount: connected.get(node.id)?.childCount ?? 0,
-        expanded: connected.get(node.id)?.expanded ?? false })) };
+      // One source root lays out without a synthetic hub, so every placed id is a connected row.
+      this.cachedLayout = { ...layout, placed: layout.placed.map(node => {
+        const row = connected.get(node.id)!;
+        return { ...node, hasChildren: Boolean(row.childCount), childCount: row.childCount, expanded: row.expanded };
+      }) };
       this.layoutInvalidated = false;
       this.requestUpdate('sourceDiagram', false);
     });
@@ -635,8 +637,9 @@ export class LyraMindMap extends LyraElement<LyraMindMapEventMap> {
     return index;
   }
 
+  /** `node` is placed in the current layout, so its parent's list holds at least `node` itself. */
   private siblingsOf(node: PlacedTopic): readonly PlacedTopic[] {
-    return this.layoutIndex().childrenByParent.get(node.parentId) ?? [];
+    return this.layoutIndex().childrenByParent.get(node.parentId)!;
   }
 
   private childrenOf(id: string): readonly PlacedTopic[] {

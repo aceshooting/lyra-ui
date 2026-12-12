@@ -616,13 +616,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // every current slotted action / rendered view-toggle rides along on its own controller's
     // single ResizeObserver instance instead of a second one of its own. The actions row is real
     // slotted (author) content, read via the live assigned-elements list rather than a
-    // `[part="action"]` selector, which doesn't exist -- author markup owns its own parts.
+    // `[part="action"]` selector, which doesn't exist -- author markup owns its own parts. The
+    // slot renders unconditionally.
     const actionsSlot = this.renderRoot.querySelector<HTMLSlotElement>(
       'slot[name="actions"]'
-    );
-    this.actionsScrollOverflow.observeExtra(
-      actionsSlot ? actionsSlot.assignedElements({ flatten: true }) : []
-    );
+    )!;
+    this.actionsScrollOverflow.observeExtra(actionsSlot.assignedElements({ flatten: true }));
     this.viewTogglesScrollOverflow.observeExtra(
       this.renderRoot.querySelectorAll('[part="view-toggle"]')
     );

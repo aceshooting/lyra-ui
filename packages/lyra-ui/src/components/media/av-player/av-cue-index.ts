@@ -22,7 +22,7 @@ export class AvCueIndex {
     const events: CueBoundary[] = [];
     cues.forEach((cue, index) => {
       const start = finiteRange(cue.start, 0, 0, max);
-      const next = nextStarts.get(cue.start) ?? Infinity;
+      const next = nextStarts.get(cue.start)!; // every cue start is a key
       const end = cue.end == null
         ? start >= max || next === Infinity ? Infinity : Math.min(next, max)
         : finiteRange(cue.end, start, start, max);

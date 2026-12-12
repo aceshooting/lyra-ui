@@ -816,10 +816,10 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return digits.get(key);
   }
 
-  /** Formats a canonical constraint value through the same locale pattern as the segment UI. */
+  /** Formats a canonical constraint value through the same locale pattern as the segment UI. Only
+   *  a valid `min` or `max` can be violated, so the value always parses. */
   private displayTime(value: string): string {
-    const parsed = parseTimeValue(value);
-    if (!parsed) return value;
+    const parsed = parseTimeValue(value)!;
     const includeSeconds = parsed.precision !== 'minute';
     const labels = this.periodLabels;
     return localeTimePattern(this.effectiveLocale, this.hourFormat, includeSeconds)
@@ -875,8 +875,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     return { min: 0, max: 59 };
   }
 
-  private setDraftSegment(name: SegmentName, value: number | DayPeriod | null, user = true): void {
-    if (isLiveDisabled(this) || (user && this.readonly)) return;
+  private setDraftSegment(name: SegmentName, value: number | DayPeriod | null): void {
+    if (isLiveDisabled(this) || this.readonly) return;
     if (name === 'hour') {
       if (value === null) {
         this.draft.hour = null;
@@ -901,10 +901,6 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
       this.draft.dayPeriod = period;
     } else {
       this.draft[name] = value === null ? null : Number(value);
-    }
-    if (!user) {
-      this.requestUpdate();
-      return;
     }
     this.publishDraftEdit();
   }
@@ -1573,8 +1569,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const key = JSON.stringify([this.step, this.min, this.max, this.defaultValue, this.value, order, selection]);
     if (this.pickerColumnsCache?.key === key) return this.pickerColumnsCache.values;
 
-    const numericStep = finiteNumber(Number(this.step), 60);
-    const stepMilliseconds = numericStep > 0 ? numericStep * 1000 : 60_000;
+    // The step setter stores 'any' (read here as 60) or a positive finite number.
+    const stepMilliseconds = finiteNumber(Number(this.step), 60) * 1000;
     const stepBase = timeStepBaseMilliseconds(this.min, this.defaultValue);
     const baseRemainder = ((stepBase % stepMilliseconds) + stepMilliseconds) % stepMilliseconds;
     const everyWholeSecondIsOnGrid = stepMilliseconds <= 1000 &&
@@ -1648,8 +1644,8 @@ export class LyraTimeInput extends FormAssociated(LyraTimeInputBase) {
     const key = `${this.step}|${this.min}|${this.max}|${this.defaultValue}`;
     if (key === this.pickerGridKey) return this.pickerGridMilliseconds;
     this.pickerGridKey = key;
-    const numericStep = finiteNumber(Number(this.step), 60);
-    const stepMilliseconds = (numericStep > 0 ? numericStep : 60) * 1000;
+    // The step setter stores 'any' (read here as 60) or a positive finite number.
+    const stepMilliseconds = finiteNumber(Number(this.step), 60) * 1000;
     const base = timeStepBaseMilliseconds(this.min, this.defaultValue);
     const parsedMin = parseTimeValue(this.min);
     const parsedMax = parseTimeValue(this.max);

@@ -1184,11 +1184,10 @@ export class LyraSlider extends LyraSliderBase {
     this.assignValueFor(handle, this.directionalStep(this.valueForHandle(handle), count));
   }
 
-  /** Add a signed number of steps without allowing IEEE-754 overflow to reverse direction when
-   * the downstream finite fallback runs. */
+  /** Add a signed, non-zero number of steps without allowing IEEE-754 overflow to reverse
+   * direction when the downstream finite fallback runs. */
   private directionalStep(current: number, count: number): number {
     const { lo, hi } = this.domain();
-    if (count === 0) return current;
     const direction = Math.sign(count);
     const magnitude = (this.step > 0 ? this.step : (hi - lo) / 100) * Math.abs(count);
     if (!Number.isFinite(magnitude)) return direction > 0 ? hi : lo;
@@ -1354,11 +1353,10 @@ export class LyraSlider extends LyraSliderBase {
     return true;
   }
 
-  /** Assign one handle as a user edit and publish the matching event pairs. */
-  private setValueFor(handle: SliderHandle, raw: number, commit: boolean): boolean {
+  /** Assign one handle as a pointer edit and publish its `input` pair; the drag's end commits. */
+  private setValueFor(handle: SliderHandle, raw: number): boolean {
     if (!this.assignValueFor(handle, raw)) return false;
     this.emitInput(handle);
-    if (commit) this.emitChange(handle);
     return true;
   }
 
@@ -1431,9 +1429,9 @@ export class LyraSlider extends LyraSliderBase {
     return drag;
   }
 
-  private trackRect(): DOMRect | null {
-    const track = this.renderRoot.querySelector('[part="track"]') as HTMLElement | null;
-    return track?.getBoundingClientRect() ?? null;
+  /** Read by pointer handlers of the rendered control, whose track renders unconditionally. */
+  private trackRect(): DOMRect {
+    return this.renderRoot.querySelector<HTMLElement>('[part="track"]')!.getBoundingClientRect();
   }
 
   private onPointerDown = (handle: SliderHandle, e: PointerEvent): void => {
@@ -1454,7 +1452,6 @@ export class LyraSlider extends LyraSliderBase {
     const thumbs = Array.from(this.renderRoot.querySelectorAll('[part~="thumb"]')) as HTMLElement[];
     if (thumbs.length === 0 || thumbs.includes(e.target as HTMLElement)) return;
     const rect = this.trackRect();
-    if (!rect) return;
     const rtl = this.effectiveDirection === 'rtl';
     const { lo, hi } = this.domain();
     const target = finiteInterpolate(lo, hi, this.ratioFromPointer(e, rect, rtl));
@@ -1463,7 +1460,7 @@ export class LyraSlider extends LyraSliderBase {
     if (!thumb) return;
     const drag = this.beginDrag(e, handle, thumb, rect, rtl);
     if (!drag) return;
-    if (this.setValueFor(handle, target, false)) drag.changed = true;
+    if (this.setValueFor(handle, target)) drag.changed = true;
     // Keyboard interaction (arrow keys, Home/End, ...) can continue
     // seamlessly right after the click, exactly as if the user had tabbed to
     // that handle and started dragging it directly -- unless an input listener
@@ -1483,10 +1480,10 @@ export class LyraSlider extends LyraSliderBase {
       this.endDrag(e.pointerId, false);
       return;
     }
-    if (!drag.rect) return;
     const { lo, hi } = this.domain();
-    const value = finiteInterpolate(lo, hi, this.ratioFromPointer(e, drag.rect, drag.rtl));
-    if (this.setValueFor(drag.handle, value, false)) drag.changed = true;
+    // Every drag starts from a pointerdown that measured the rendered track.
+    const value = finiteInterpolate(lo, hi, this.ratioFromPointer(e, drag.rect!, drag.rtl));
+    if (this.setValueFor(drag.handle, value)) drag.changed = true;
   };
 
   private onPointerUp = (e: PointerEvent): void => {
@@ -1603,7 +1600,8 @@ export class LyraSlider extends LyraSliderBase {
   private syncMarkLabels(): void {
     const container = this.renderRoot.querySelector<HTMLElement>('[part="marks"]');
     const labels = container ? [...container.querySelectorAll<HTMLElement>('[part~="mark-label"]')] : [];
-    const observed = labels.length > 0 ? container ?? undefined : undefined;
+    // Labels are only found inside a rendered container.
+    const observed = labels.length > 0 ? container! : undefined;
     if (this.observedMarks !== observed || labels.length !== this.observedMarkLabels.length ||
         labels.some((label, index) => label !== this.observedMarkLabels[index])) {
       this.markObserver.clear();

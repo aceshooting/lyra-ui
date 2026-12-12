@@ -780,11 +780,9 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     const order = new Map<LyraHighlight, number>();
     const ops = this.diffOps;
     if (ops.length === 0) return { perOp, owners, order, total: 0 };
-    const seen = new Set<string>();
+    // The `highlights` snapshot already holds unique ids.
     for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
       if (order.size >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
-      if (seen.has(highlight.id)) continue;
-      seen.add(highlight.id);
       if (highlight.anchor.kind !== 'line-range') continue;
       // Same validity rule as `applyAnchor`: a start outside the diff resolves to nothing.
       const start = highlight.anchor.start;

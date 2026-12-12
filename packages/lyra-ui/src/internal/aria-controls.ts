@@ -388,7 +388,8 @@ function restoreRelationshipBaseline(
   try {
     state.writing += 1;
     if (state.baseline.kind === 'attribute' && state.baseline.had) {
-      state.target.setAttribute(definition.attribute, state.baseline.value ?? '');
+      // A baseline that had the attribute snapshotted its string value.
+      state.target.setAttribute(definition.attribute, state.baseline.value!);
     } else {
       state.target.removeAttribute(definition.attribute);
     }

@@ -655,8 +655,8 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.mediaLayoutSize = { width, height };
   }
 
+  /** Callers run only while connected. */
   private scheduleMediaLayoutSize(width: number, height: number): void {
-    if (!this.isConnected) return;
     const view = this.ownerDocument.defaultView;
     if (!view) {
       this.updateMediaLayoutSize(width, height);
@@ -710,18 +710,17 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     this.fit = (event.target as HTMLSelectElement).value as LyraImageFit;
   };
 
-  private announceDraftPosition(): void {
-    if (!this.draft) return;
+  private announceDraftPosition(draft: AnnotationDraft): void {
     const formatter = getNumberFormat(this.effectiveLocale, {
       maximumFractionDigits: 0,
       useGrouping: false,
     });
     this.politeAnnouncer.announce(
       this.localize('imageViewerAnnotationBoxPosition', undefined, {
-        x: formatter.format(Math.round(this.draft.x)),
-        y: formatter.format(Math.round(this.draft.y)),
-        width: formatter.format(Math.round(this.draft.width)),
-        height: formatter.format(Math.round(this.draft.height)),
+        x: formatter.format(Math.round(draft.x)),
+        y: formatter.format(Math.round(draft.y)),
+        width: formatter.format(Math.round(draft.width)),
+        height: formatter.format(Math.round(draft.height)),
       }),
     );
   }
@@ -733,7 +732,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       if (event.key === 'Enter') {
         event.preventDefault();
         this.draft = { x: 37.5, y: 37.5, width: 25, height: 25 };
-        this.announceDraftPosition();
+        this.announceDraftPosition(this.draft);
       }
       return;
     }
@@ -764,7 +763,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
         break;
       case 'Enter':
         event.preventDefault();
-        this.commitDraft();
+        this.commitDraft(this.draft);
         return;
       case 'Escape':
         event.preventDefault();
@@ -774,12 +773,11 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       default:
         return;
     }
-    this.announceDraftPosition();
+    this.announceDraftPosition(this.draft);
   };
 
-  private commitDraft(): void {
-    if (!this.draft) return;
-    const rect: LyraImageRegionRect = { x: this.draft.x, y: this.draft.y, width: this.draft.width, height: this.draft.height };
+  private commitDraft(draft: AnnotationDraft): void {
+    const rect: LyraImageRegionRect = { x: draft.x, y: draft.y, width: draft.width, height: draft.height };
     this.draft = null;
     this.emit('lr-annotation-create', { anchor: { kind: 'region', rect } });
     this.politeAnnouncer.announce(this.localize('imageViewerAnnotationAdded'), { force: true });
@@ -838,10 +836,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     if (this.pointerDraftId !== event.pointerId) return;
     const draft = this.draft;
     this.cancelPointerDraft(event.pointerId);
-    if (draft && draft.width >= MIN_REGION_PERCENT && draft.height >= MIN_REGION_PERCENT) {
-      this.draft = draft;
-      this.commitDraft();
-    }
+    if (draft && draft.width >= MIN_REGION_PERCENT && draft.height >= MIN_REGION_PERCENT) this.commitDraft(draft);
   };
 
   private regionHighlights?: [readonly LyraHighlight[], NormalizedRegionHighlight[]];
@@ -920,7 +915,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
     } else return;
     event.preventDefault();
     const target = buttons[next]!;
-    this.highlightFocusId = target.dataset['highlightId'] ?? null;
+    this.highlightFocusId = target.dataset['highlightId']!; // every highlight button carries its id
     this.requestUpdate();
     target.focus();
   }
@@ -941,7 +936,7 @@ export class LyraImageViewer extends DocumentAnchorTarget(LyraImageViewerBase) {
       ? this.highlightFocusId
       : visible.some(({ highlight }) => highlight.id === this.activeHighlightId)
         ? this.activeHighlightId
-        : visible[0]?.highlight.id ?? null;
+        : visible[0]!.highlight.id; // a non-empty list always shows its first entries
     const zoom = normalizeImageZoom(this.zoom, this.minZoom, this.maxZoom);
     const layout = this.mediaLayoutSize;
     return html`<div

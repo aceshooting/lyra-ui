@@ -228,14 +228,15 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     let text = '';
     for (const node of this.childNodes) {
       if (node.nodeType === 3) {
-        text += node.nodeValue ?? '';
+        // Text nodes, template fragments and elements always report string text.
+        text += node.nodeValue!;
       } else if (node.nodeType === 1) {
         const element = node as Element;
         if (element.hasAttribute('slot')) continue;
         if (element.localName === 'template') {
-          text += (element as HTMLTemplateElement).content.textContent ?? '';
+          text += (element as HTMLTemplateElement).content.textContent!;
         } else {
-          text += element.textContent ?? '';
+          text += element.textContent!;
         }
       }
     }

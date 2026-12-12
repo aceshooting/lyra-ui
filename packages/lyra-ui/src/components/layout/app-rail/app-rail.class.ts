@@ -901,7 +901,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       // focus or restores it), and it orders the peek among other overlays.
       this.peekHandle = activateOverlay({
         host: this,
-        panel: () => this.baseEl ?? null,
+        panel: () => this.baseEl,
         modal: false,
         trapFocus: false,
         onEscape: () => this.dismissPeek(),
@@ -1090,8 +1090,8 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
    *  own ancestor; the item list it actually re-presents is `[part="nav"]`. */
   private readonly navRegionId = nextId('app-rail-nav-region');
 
-  @query('[part="base"], [part="panel"]') private baseEl?: HTMLElement;
-  @query('[part="toggle"]') private toggleEl?: HTMLButtonElement;
+  @query('[part="base"], [part="panel"]') private baseEl!: HTMLElement | null;
+  @query('[part="toggle"]') private toggleEl!: HTMLButtonElement | null;
   private resizePointerId?: number;
   private readonly resizeController = new SeparatorDragController(
     this,
@@ -1110,7 +1110,9 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
 
   private syncSlottedItems(): void {
     this.itemsPresentation = `${this._mode}:${this._peeking}`;
-    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('[part="nav"] > slot');
+    // Every caller runs after the first render (an update, a slotchange or a reconnect), so the
+    // unconditional nav slot exists.
+    const slot = this.shadowRoot!.querySelector<HTMLSlotElement>('[part="nav"] > slot')!;
     const itemTag = tag('app-rail-item');
     const groupTag = tag('app-rail-group');
     const railTag = tag('app-rail');
@@ -1120,7 +1122,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     // and having two owners write the same attribute on the same node is how the ownership bugs in
     // this file started. Referenced by tag name only, so no import edge (and no cycle) is created.
     const next = new Set(
-      (slot?.assignedElements({ flatten: true }) ?? []).filter(
+      slot.assignedElements({ flatten: true }).filter(
         (item): item is HTMLElement =>
           item.localName === itemTag || item.localName === groupTag,
       ),
@@ -1419,12 +1421,12 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
     if (this.contentOnly && strip && (changed.has('mode') || changed.has('_peeking') || changed.has('contentOnly'))) {
       const nav = root.querySelector('[part="nav"]');
       if (nav) {
-        repairComposedFocus(nav, () => [root.querySelector<HTMLElement>('[part="collapse-toggle"]'), this.baseEl ?? null]);
+        repairComposedFocus(nav, () => [root.querySelector<HTMLElement>('[part="collapse-toggle"]'), this.baseEl]);
       }
     }
     const pin = root.querySelector('[part="pin-button"]');
     const keepsPin = this.autoHide && this._mode !== 'mobile' && (this._peeking || this._mode === 'full');
-    if (pin && !keepsPin) repairComposedFocus(pin, () => this.baseEl ?? null);
+    if (pin && !keepsPin) repairComposedFocus(pin, () => this.baseEl);
   }
 
   // Runs after render (not willUpdate) so [part="panel"] and its slotted
@@ -1678,7 +1680,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       preferredInitialFocus: () => {
         const panel = this.shadowRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null;
         if (!panel) return null;
-        const toggle = this.toggleEl ?? null;
+        const toggle = this.toggleEl;
         const stops = collectFocusableElements(panel).filter((stop) => stop !== toggle);
         return stops[0] ?? panel;
       },
@@ -2090,7 +2092,7 @@ export class LyraAppRail extends LyraElement<LyraAppRailEventMap> {
       this.releaseExternalTriggerA11y();
       return;
     }
-    const panel = this.baseEl ?? null;
+    const panel = this.baseEl;
     const contribution = {
       attributes: {
         'aria-expanded': (mobile ? this.open : this._mode === 'full') ? 'true' : 'false',

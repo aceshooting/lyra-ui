@@ -864,7 +864,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   }
 
   private focusItem(id: string): void {
-    const row = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[part="item"]') ?? [])].find(
+    const row = [...this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]')].find(
       (candidate) => candidate.dataset['id'] === id,
     );
     row?.focus();

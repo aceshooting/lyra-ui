@@ -158,8 +158,8 @@ export class LyraLiveRegion extends LyraElement {
 
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
-    this.regionEl = this.renderRoot.querySelector<HTMLElement>('[part="region"]') ?? undefined;
-    if (this.pendingWrite !== undefined && this.regionEl) {
+    this.regionEl = this.renderRoot.querySelector<HTMLElement>('[part="region"]')!; // render() always draws it
+    if (this.pendingWrite !== undefined) {
       // Only the mirror is caught up here. The announcement itself already happened, back when
       // `write()` ran -- routing this back through `write()` would announce that text a second
       // time.

@@ -957,7 +957,8 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   private syncDividerSources(): void {
-    const assigned = new Set(this.dividerSlot?.assignedElements({ flatten: true }) ?? []);
+    // Every caller runs after the first render, which created the unconditional divider slot.
+    const assigned = new Set(this.dividerSlot!.assignedElements({ flatten: true }));
     for (const [source, snapshot] of this.dividerSourceSnapshots) {
       this.adoptDividerSourceInert(source, snapshot);
       if (!assigned.has(source)) {

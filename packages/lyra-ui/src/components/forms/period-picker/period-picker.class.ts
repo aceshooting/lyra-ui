@@ -717,7 +717,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
     const custom = draft === 'custom';
     const pickerGranularity: LyraDatePickerGranularity = custom ? 'day' : draft;
     let pickerValue = '';
-    if (custom) pickerValue = this.customPeriod ? this.customDraft : this.customDraft.split('/')[0] ?? '';
+    if (custom) pickerValue = this.customPeriod ? this.customDraft : this.customDraft.split('/')[0]!;
     else {
       // The draft is the period of this granularity holding the reported end.
       const anchor = this.reportedBounds?.end ?? (current?.granularity === draft ? current.start : null);

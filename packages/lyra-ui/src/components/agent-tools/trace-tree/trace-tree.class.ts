@@ -708,8 +708,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
   }
 
-  private focusRow(row: SpanRow | undefined): void {
-    if (!row) return;
+  private focusRow(row: SpanRow): void {
     this.focusedId = row.span.id;
     void this.updateComplete.then(() => {
       this.renderedRowById(row.span.id)?.focus();
@@ -729,8 +728,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     if (rows.length === 0) return;
     const currentIndex = rows.findIndex((r) => r.span.id === this.focusedId);
     const safeIndex = currentIndex >= 0 ? currentIndex : 0;
-    const current = rows[safeIndex];
-    if (!current) return; // rows is non-empty (checked above), so this never fires; narrows for the switch below
+    // rows is non-empty (checked above), so the safe index always names a row.
+    const current = rows[safeIndex]!;
     const rtl = this.effectiveDirection === 'rtl';
     const expandKey = rtl ? 'ArrowLeft' : 'ArrowRight';
     const collapseKey = rtl ? 'ArrowRight' : 'ArrowLeft';
@@ -740,7 +739,8 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     });
     if (next !== null) {
       e.preventDefault();
-      this.focusRow(rows[next]);
+      // resolveListMove() returns an index within `count`.
+      this.focusRow(rows[next]!);
       return;
     }
     switch (e.key) {

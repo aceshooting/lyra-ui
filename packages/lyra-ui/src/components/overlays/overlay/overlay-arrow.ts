@@ -20,9 +20,9 @@ const OPPOSITE_SIDE: Record<OverlayArrowSide, OverlayArrowSide> = {
   right: 'left',
 };
 
+/** A Floating UI placement always starts with one of the four sides. */
 function sideOf(placement: Placement): OverlayArrowSide {
-  const side = placement.split('-')[0];
-  return side === 'top' || side === 'bottom' || side === 'left' || side === 'right' ? side : 'bottom';
+  return placement.split('-')[0] as OverlayArrowSide;
 }
 
 export interface OverlayArrowOptions {
@@ -39,8 +39,8 @@ export interface OverlayArrowOptions {
   rtl: boolean;
   /** The component-scoped custom property holding half the arrow's width. */
   sizeProperty: string;
-  /** Optional legacy component-scoped property retained behind the mapped public property. */
-  fallbackSizeProperty?: string;
+  /** Legacy component-scoped property retained behind the mapped public property. */
+  fallbackSizeProperty: string;
 }
 
 /**
@@ -63,9 +63,7 @@ export function applyOverlayArrow(
   style.right = '';
   style.bottom = '';
 
-  const half = options.fallbackSizeProperty
-    ? `var(${options.sizeProperty}, var(${options.fallbackSizeProperty}, var(--lr-size-0-375rem)))`
-    : `var(${options.sizeProperty}, var(--lr-size-0-375rem))`;
+  const half = `var(${options.sizeProperty}, var(${options.fallbackSizeProperty}, var(--lr-size-0-375rem)))`;
   const padding = `${options.arrowPadding}px`;
   const onInlineEdge = side === 'top' || side === 'bottom';
 

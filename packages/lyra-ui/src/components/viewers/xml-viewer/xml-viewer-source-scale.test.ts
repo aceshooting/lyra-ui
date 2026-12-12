@@ -680,3 +680,11 @@ it('lets an ancestor --lr-xml-viewer-max-height size the source tree unless max-
   expect(blockSize(el)).to.equal('320px');
 });
 
+
+it('has no tree-source match to step to before the source runtime binds', async () => {
+  const el = await fixture<LyraXmlViewer>(html`<lr-xml-viewer .strings=${strings}></lr-xml-viewer>`);
+  el.treeSource = source(10).provider;
+  expect(await el.searchNext()).to.equal(false);
+  expect(await el.searchPrevious()).to.equal(false);
+  await ready(el);
+});

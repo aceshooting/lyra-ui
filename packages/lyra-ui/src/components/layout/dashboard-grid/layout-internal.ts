@@ -307,8 +307,8 @@ export function findDashboardCollisions(
     [...candidates]
       .filter((cell) => overlapsDashboardCells(cell, candidate))
       .sort(
-        (a, b) =>
-          (index.orderById.get(a.cellId) ?? 0) - (index.orderById.get(b.cellId) ?? 0)
+        // Every bucketed cell was indexed in the same createDashboardSpatialIndex() pass.
+        (a, b) => index.orderById.get(a.cellId)! - index.orderById.get(b.cellId)!
       )
       .map((cell) => cell.cellId)
   );
@@ -414,7 +414,8 @@ function pushResolve(
     }
   }
 
-  return Object.freeze(layout.map((cell) => placedById.get(cell.cellId) ?? cell));
+  // `ordered` holds the candidate and every other layout cell, so each id was placed.
+  return Object.freeze(layout.map((cell) => placedById.get(cell.cellId)!));
 }
 
 export function resolveDashboardPlacement(

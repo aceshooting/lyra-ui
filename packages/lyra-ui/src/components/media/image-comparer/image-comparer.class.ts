@@ -184,7 +184,8 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     setCustomState(this.internals, 'dragging', false);
   };
 
-  private keyboardPosition(key: string): number | undefined {
+  /** `key` passed `isSliderKey()`, so every branch below maps it to a position. */
+  private keyboardPosition(key: string): number {
     if (key === 'Home') return 0;
     if (key === 'End') return 100;
     // The vertical divider runs top to bottom, so PageUp moves it up like ArrowUp does.
@@ -193,15 +194,11 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
     if (key === 'PageDown') return this.normalizedPosition - page;
     const rtl = this.effectiveDirection === 'rtl';
     if (this.orientation === 'vertical') {
-      if (key === 'ArrowUp' || key === 'ArrowLeft') return this.normalizedPosition - 1;
-      if (key === 'ArrowDown' || key === 'ArrowRight') return this.normalizedPosition + 1;
-      return undefined;
+      return this.normalizedPosition + (key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1);
     }
     if (key === 'ArrowLeft') return this.normalizedPosition + (rtl ? 1 : -1);
     if (key === 'ArrowRight') return this.normalizedPosition + (rtl ? -1 : 1);
-    if (key === 'ArrowUp') return this.normalizedPosition + 1;
-    if (key === 'ArrowDown') return this.normalizedPosition - 1;
-    return undefined;
+    return this.normalizedPosition + (key === 'ArrowUp' ? 1 : -1);
   }
 
   private onKeyDown = (event: KeyboardEvent): void => {
@@ -211,7 +208,6 @@ export class LyraImageComparer extends LyraElement<LyraImageComparerEventMap> {
       return;
     }
     const next = this.keyboardPosition(event.key);
-    if (next === undefined) return;
     event.preventDefault();
     const normalized = finiteRange(next, this.normalizedPosition, 0, 100);
     if (normalized === this.normalizedPosition) return;

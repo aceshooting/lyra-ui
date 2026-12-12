@@ -384,7 +384,8 @@ function collectDiscoveryBatch(
     }
     for (const element of result.elements) {
       batchElements.push(element);
-      elementDepths.set(element, result.elementDepths.get(element) ?? request.depth);
+      // The traversal records a depth beside every element it returns.
+      elementDepths.set(element, result.elementDepths.get(element)!);
     }
   }
   return {
@@ -422,7 +423,7 @@ function parentAcrossOpenShadowBoundary(node: Node): Node | null {
       ownerWindow?.ShadowRoot ?? (typeof ShadowRoot === 'undefined' ? undefined : ShadowRoot);
     const getter =
       ShadowRootConstructor && nativeGetter(ShadowRootConstructor.prototype, 'host');
-    const host = (getter?.call(node) as Element | undefined) ?? undefined;
+    const host = getter?.call(node) as Element | null | undefined;
     return host && isElement(host) ? host : null;
   } catch {
     return null;
@@ -551,7 +552,7 @@ function prepareDiscoveryBatch(
       if (integration && registryForRoot(element) === globalRegistry) {
         definedElements.push({
           element,
-          depth: elementDepths.get(element) ?? 0,
+          depth: elementDepths.get(element)!,
           markerClaim: markPending(context, element),
           integration,
         });
@@ -574,7 +575,7 @@ function prepareDiscoveryBatch(
       const markerClaim = markPending(context, element);
       definedElements.push({
         element,
-        depth: elementDepths.get(element) ?? 0,
+        depth: elementDepths.get(element)!,
         markerClaim,
         integration: allowedIntegration,
       });
@@ -602,7 +603,7 @@ function prepareDiscoveryBatch(
       elementsToFinish.push(
         ...matches.map((element) => ({
           element,
-          depth: elementDepths.get(element) ?? 0,
+          depth: elementDepths.get(element)!,
           markerClaim: markerClaims.get(element),
           definition,
           integration,

@@ -134,8 +134,7 @@ export class IncrementalMarkdownDetector {
   private boundaryPending = false;
   private previous?: string;
   scannedCodeUnits = 0;
-  update(value: string): boolean {
-    const source = typeof value === 'string' ? value : '';
+  update(source: string): boolean {
     if (!source.startsWith(this.source)) {
       this.source = '';
       for (const signal of this.signals) signal.reset();

@@ -70,15 +70,10 @@ const PALETTE = [
 function decimatePoints<T>(items: readonly T[], max: number): T[] {
   if (items.length <= max || max <= 0) return [...items];
   if (max === 1) return [items[0]!];
+  // `step` exceeds 1 here, so consecutive rounded positions never repeat.
   const step = (items.length - 1) / (max - 1);
   const result: T[] = [];
-  const seen = new Set<number>();
-  for (let i = 0; i < max; i++) {
-    const index = Math.min(items.length - 1, Math.round(i * step));
-    if (seen.has(index)) continue;
-    seen.add(index);
-    result.push(items[index]!);
-  }
+  for (let i = 0; i < max; i++) result.push(items[Math.min(items.length - 1, Math.round(i * step))]!);
   return result;
 }
 

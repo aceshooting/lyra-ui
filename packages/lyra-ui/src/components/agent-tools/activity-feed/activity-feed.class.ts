@@ -737,7 +737,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const fallbackLabel = this.localize('activityFeedLabel');
     const label = this.label == null ? fallbackLabel : this.label;
     const headerText = this.mode === 'live' ? entries[entries.length - 1]?.text ?? '' : this.completedStepsSummary(entries.length);
-    const listAriaLabel = this.hasAttribute('aria-label') ? this.getAttribute('aria-label') ?? '' : fallbackLabel;
+    const listAriaLabel = this.getAttribute('aria-label') ?? fallbackLabel;
     const headerAriaLabel = `${label} ${headerText}`.trim() ? nothing : fallbackLabel;
     const virtualized = entries.length > this.effectiveVirtualizeAt;
     const inputLimit = this.inputLimitMessage();

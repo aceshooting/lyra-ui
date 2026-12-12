@@ -153,7 +153,8 @@ export class LyraPermissionRules extends LyraElement<LyraPermissionRulesEventMap
     this.focusedDecision = row && isHtmlElement(active)
       ? {
           control: active,
-          ruleId: row.dataset['ruleId'] ?? '',
+          // Every rendered rule part carries data-rule-id.
+          ruleId: row.dataset['ruleId']!,
           index: [...this.renderRoot.querySelectorAll('[part="rule"]')].indexOf(row),
         }
       : undefined;

@@ -421,7 +421,7 @@ export class LyraInclude extends TextViewerTarget(LyraIncludeBase) {
         else element.removeAttribute(attribute);
       }
       for (const attribute of element.getAttributeNames()) {
-        const value = element.getAttribute(attribute) ?? '';
+        const value = element.getAttribute(attribute)!; // only an earlier name is ever removed
         if (!/url\s*\(/i.test(value)) continue;
         const match = /^\s*url\(\s*(['"]?)#([A-Za-z_][\w:.-]*)\1\s*\)\s*$/i.exec(value);
         const replacement = match ? idMap.get(match[2]!) : undefined;

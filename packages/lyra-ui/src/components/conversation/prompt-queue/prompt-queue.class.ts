@@ -509,7 +509,7 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       this.shadowRoot?.querySelector<HTMLElement>('[part="base"]')?.focus();
       return;
     }
-    const targetItem = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-id]') ?? [])]
+    const targetItem = [...this.renderRoot.querySelectorAll<HTMLElement>('[data-id]')]
       .find((item) => item.dataset['id'] === pending.targetId);
     if (pending.editor && !this.readonly && !this.disabled) {
       const editor = targetItem?.querySelector<HTMLElement>('[part="editor"]');

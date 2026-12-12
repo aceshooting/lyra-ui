@@ -120,7 +120,8 @@ export function formatScaledUnit(value: LyraFormattableNumber, options: LyraScal
   // only places the decimal point within the literal's own digits, as scaled minor units do.
   if (typeof value === 'string' && Number(match[4] ?? 0) > 0 && !Number.isFinite(Number(source))) return undefined;
   const fraction = match[3] ?? '';
-  const coefficient = ((match[2] ?? '') + fraction).replace(/^0+/, '') || '0';
+  // The integer-digit group is not optional, so it always captures (possibly empty) text.
+  const coefficient = (match[2]! + fraction).replace(/^0+/, '') || '0';
   const exponent = Number(match[4] ?? 0) - fraction.length;
   if (!Number.isSafeInteger(exponent)) return undefined;
   const order = coefficient === '0' ? 0 : coefficient.length - 1 + exponent;

@@ -1391,8 +1391,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private hiddenDatumIndexes(count: number): readonly number[] {
+    // hiddenDatums always reads back an array (its setter falls back to a frozen empty one), and
+    // normalizeHiddenDatasets() only returns undefined for an undefined input.
     return this.datumVisibilityByKey.resolve(this.datumKeys, this.hiddenDatumKeys, count)?.indexes ??
-      normalizeHiddenDatasets(this.hiddenDatums, count) ?? [];
+      normalizeHiddenDatasets(this.hiddenDatums, count)!;
   }
 
   /** @internal Current source indexes for either legend contract. */
@@ -1798,7 +1800,8 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     let next: LyraChartConfiguration | undefined;
     if (script) {
       try {
-        const parsed: unknown = JSON.parse(script.textContent ?? '');
+        // An element's textContent is always a string (only documents and doctypes report null).
+        const parsed: unknown = JSON.parse(script.textContent!);
         next = projectChartConfiguration(parsed);
       } catch {
         next = undefined;
@@ -2972,7 +2975,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       palette[index % palette.length];
     const sourceColors = this.binColors() ?? projectChartStrings(series.color);
     const authoredColors = sourceColors?.length && rowIndexes
-      ? rowIndexes.map((rowIndex) => sourceColors[rowIndex % sourceColors.length] ?? '')
+      ? rowIndexes.map((rowIndex) => sourceColors[rowIndex % sourceColors.length]!)
       : typeof series.color === 'string'
         ? series.color
         : sourceColors;
@@ -3022,7 +3025,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       : undefined;
     const authoredPointColors =
       series.pointColors?.length && rowIndexes
-      ? rowIndexes.map((rowIndex) => series.pointColors![rowIndex % series.pointColors!.length] ?? '')
+      ? rowIndexes.map((rowIndex) => series.pointColors![rowIndex % series.pointColors!.length]!)
       : series.pointColors;
     const backgroundColors = projectChartStrings(backgroundColor);
     const backgroundColorValue = typeof backgroundColor === 'string' ? backgroundColor : undefined;
@@ -3324,12 +3327,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Resolves an annotation tone to a canvas-ready color, through the same
    *  `getComputedStyle`-then-`resolveCanvasColor` path every other chart color takes — canvas
    *  silently ignores an unparseable `strokeStyle`/`fillStyle`. */
-  private annotationColor(tone: LyraVariant | undefined, rawTokens?: ReadonlyMap<string, string>): string {
+  private annotationColor(tone: LyraVariant | undefined, rawTokens: ReadonlyMap<string, string>): string {
     const token = `--lr-color-${tone ?? 'neutral'}`;
-    if (rawTokens?.has(token)) {
-      return this.canvasTokens.resolveProperty(token, rawTokens.get(token)!, FALLBACK_TICK_COLOR);
-    }
-    return this.canvasTokens.styleColor(token, FALLBACK_TICK_COLOR);
+    // annotationOptions() pre-reads the token of every annotation's tone.
+    return this.canvasTokens.resolveProperty(token, rawTokens.get(token)!, FALLBACK_TICK_COLOR);
   }
 
   /**
@@ -3921,13 +3922,14 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       const dataset = datasets[datasetIndex];
       if (!dataset || chartDatasetValue(dataset, 'legend') === false) return;
       const values = chartDatasetValues(dataset);
+      // Both samples index local positions below rowIndexes.length / datasets.length.
       sample.rowIndexes.forEach((localIndex) => {
-        const sourceIndex = rowIndexes[localIndex] ?? localIndex;
+        const sourceIndex = rowIndexes[localIndex]!;
         const value = values[sourceIndex];
         if (value == null) return;
         if (typeof value === 'number' && !Number.isFinite(value)) return;
         datums.push({
-          datasetIndex: datasetIndexes[datasetIndex] ?? datasetIndex,
+          datasetIndex: datasetIndexes[datasetIndex]!,
           index: sourceIndex,
           label: normalizedChartPoint(value)?.label ?? (labelText(labels[localIndex]) || undefined),
           value,

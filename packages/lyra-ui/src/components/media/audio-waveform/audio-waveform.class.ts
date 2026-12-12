@@ -22,7 +22,7 @@ import { booleanProperty } from '../../../internal/native-boolean-property.js';
 import { finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { OwnedResizeObserver, VisibilityGate, watchDevicePixelRatio } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
-import { RangeDragController, rangeKeyAction, rangePointerRatio } from '../../../internal/range-drag.js';
+import { RangeDragController, rangeKeyAction, rangePointerRatio, type RangeDragState } from '../../../internal/range-drag.js';
 import { DEFAULT_MAX_RESOURCE_BYTES, isAbortError, LyraResourceLimitError, resolveMaxResourceBytes } from '../../../internal/resource-loader.js';
 import { clampSteppedValue } from '../../../internal/step-value.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -893,43 +893,45 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
 
   // ---- pointer ---------------------------------------------------------------------------------
 
-  private beginDrag(target: DragTarget, event: PointerEvent): boolean {
+  /** Every drag this starts records its track box, so `rect` is always set on its state. */
+  private beginDrag(target: DragTarget, event: PointerEvent): RangeDragState<DragTarget> | undefined {
     const track = this.trackEl;
-    if (event.button !== 0 || !track || (target === 'seek' ? !this.canSeek : this.disabled || !(this.duration > 0))) return false;
-    const started = this.drags.begin(event, {
+    if (event.button !== 0 || !track || (target === 'seek' ? !this.canSeek : this.disabled || !(this.duration > 0))) return undefined;
+    return this.drags.begin(event, {
       handle: target,
       changed: false,
       captureTarget: event.currentTarget as HTMLElement,
       rect: track.getBoundingClientRect(),
       rtl: false,
     });
-    return started !== undefined;
   }
 
   private onSeekPointerDown = (event: PointerEvent): void => {
-    if (!this.beginDrag('seek', event)) return;
-    const drag = this.drags.active.get(event.pointerId);
-    if (drag?.rect) this.seek(rangePointerRatio(event.clientX, 0, drag.rect, false) * this.duration);
+    const drag = this.beginDrag('seek', event);
+    if (!drag) return;
+    this.seek(rangePointerRatio(event.clientX, 0, drag.rect!, false) * this.duration);
     (event.currentTarget as HTMLElement).focus();
   };
 
   private onTrimPointerDown(handle: TrimHandle, event: PointerEvent): void {
     // One handle at a time: a second pointer would overwrite the range a cancel restores.
-    if (this.dragOrigin || !this.beginDrag(handle, event)) return;
+    if (this.dragOrigin) return;
+    const drag = this.beginDrag(handle, event);
+    if (!drag) return;
     this.dragOrigin = { start: this.trimStart, end: this.trimEnd };
-    const rect = this.drags.active.get(event.pointerId)?.rect;
-    this.dragOffset = rect ? event.clientX - (rect.left + (this.trimRange[handle] / this.duration) * rect.width) : 0;
+    const rect = drag.rect!;
+    this.dragOffset = event.clientX - (rect.left + (this.trimRange[handle] / this.duration) * rect.width);
   }
 
+  // The drag controller reports only pointers beginDrag() started.
   private onDragMove(event: PointerEvent): void {
-    const drag = this.drags.active.get(event.pointerId);
-    if (!drag?.rect) return;
+    const drag = this.drags.active.get(event.pointerId)!;
     if (this.disabled) {
       this.abortGestures();
       return;
     }
     const x = event.clientX - (drag.handle === 'seek' ? 0 : this.dragOffset);
-    const seconds = rangePointerRatio(x, 0, drag.rect, false) * this.duration;
+    const seconds = rangePointerRatio(x, 0, drag.rect!, false) * this.duration;
     if (drag.handle === 'seek') {
       this.currentTime = seconds;
       this.emitTimeChange(false);
@@ -942,8 +944,7 @@ export class LyraAudioWaveform extends LyraElement<LyraAudioWaveformEventMap> {
   }
 
   private onDragEnd(event: PointerEvent): void {
-    const drag = this.drags.end(event.pointerId);
-    if (!drag) return;
+    const drag = this.drags.end(event.pointerId)!;
     if (drag.handle === 'seek') {
       this.emitTimeChange(true);
       return;

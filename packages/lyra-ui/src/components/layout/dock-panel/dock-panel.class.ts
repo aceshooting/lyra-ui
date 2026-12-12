@@ -328,8 +328,9 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     return parent;
   }
 
+  /** Read only after the first render, which created the unconditional `rail` slot. */
   private railElements(): Element[] {
-    return this.renderRoot.querySelector<HTMLSlotElement>('slot[name="rail"]')?.assignedElements({ flatten: true }) ?? [];
+    return this.renderRoot.querySelector<HTMLSlotElement>('slot[name="rail"]')!.assignedElements({ flatten: true });
   }
 
   /** Whether the `rail` slot holds content, so the collapsed rail lays out as a stack. */

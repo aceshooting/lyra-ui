@@ -596,13 +596,13 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     this.syncActiveSegmentFromSelection();
   };
 
-  /** Keeps fixed-cell keyboard editing aligned with a public compact-string selection write. */
+  /** Keeps fixed-cell keyboard editing aligned with a public compact-string selection write. Every
+   *  caller runs with the text control rendered, and a text input's selection is never null. */
   private syncActiveSegmentFromSelection(): void {
-    const control = this.control;
-    if (!control || control.selectionStart === null) return;
+    const control = this.control!;
     this.writtenCaret = undefined;
     const selected = this.selectedSegmentRange;
-    this.activeSegmentIndex = selected?.first ?? this.segmentIndexAtCompactOffset(control.selectionStart);
+    this.activeSegmentIndex = selected?.first ?? this.segmentIndexAtCompactOffset(control.selectionStart!);
   }
 
   /** Start offset of the native compact-string selection, or `null` before first render. */
@@ -667,26 +667,20 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
   setRangeText(replacement: string, start?: number, end?: number, selectMode?: SelectionMode): void {
     const control = this.control;
     if (!control) return;
-    const selectionPrefixLength = (value: string, offset: number | null): number | null => {
-      if (offset === null) return null;
-      const boundedOffset = Math.min(MAX_VALUE_SOURCE_LENGTH, Math.max(0, offset));
+    // The control is a text input, whose selection offsets and direction are never null.
+    const selectionPrefixLength = (value: string, offset: number | null): number => {
+      const boundedOffset = Math.min(MAX_VALUE_SOURCE_LENGTH, Math.max(0, offset!));
       return this.sanitize(value.slice(0, boundedOffset)).length;
     };
 
     const currentRaw = control.value;
     const currentSelectionStart = selectionPrefixLength(currentRaw, control.selectionStart);
     const currentSelectionEnd = selectionPrefixLength(currentRaw, control.selectionEnd);
-    const currentSelectionDirection = control.selectionDirection;
+    const currentSelectionDirection = control.selectionDirection!;
     const boundedCurrent = this.sanitize(currentRaw);
     if (currentRaw !== boundedCurrent) {
       control.value = boundedCurrent;
-      if (currentSelectionStart !== null && currentSelectionEnd !== null) {
-        control.setSelectionRange(
-          currentSelectionStart,
-          currentSelectionEnd,
-          currentSelectionDirection ?? undefined,
-        );
-      }
+      control.setSelectionRange(currentSelectionStart, currentSelectionEnd, currentSelectionDirection);
     }
 
     const boundedReplacement = this.sanitize(replacement);
@@ -695,14 +689,12 @@ export class LyraOtpInput extends FormAssociated(LyraOtpInputBase) {
     const raw = control.value;
     const selectionStart = selectionPrefixLength(raw, control.selectionStart);
     const selectionEnd = selectionPrefixLength(raw, control.selectionEnd);
-    const selectionDirection = control.selectionDirection;
+    const selectionDirection = control.selectionDirection!;
     const normalized = this.sanitize(raw);
 
     this.value = normalized;
     control.value = normalized;
-    if (selectionStart !== null && selectionEnd !== null) {
-      control.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
-    }
+    control.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
     this.syncActiveSegmentFromSelection();
   }
   /** Clear the code (`input`, `change`, `lr-clear`); inert while blank, disabled or readonly. */

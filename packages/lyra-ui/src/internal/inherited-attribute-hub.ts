@@ -38,7 +38,7 @@ function deliver(hub: RootHub, records: MutationRecord[]): void {
     if (!signals) continue;
     const relevant = records.filter((record) =>
       record.type === 'attributes'
-        ? signals.attributes.has(record.attributeName ?? '')
+        ? signals.attributes.has(record.attributeName!)
         : record.type === 'childList'
           ? signals.childList
           : signals.characterData,

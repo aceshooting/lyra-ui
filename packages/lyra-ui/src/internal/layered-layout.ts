@@ -203,6 +203,8 @@ export function layeredLayout(input: {
 
   // 1. Cycle handling: DFS from every unvisited node in stable input order; a back edge (into a
   //    node still on the current DFS stack) is reversed for layering purposes only.
+  //    Every per-node map below is seeded for each id in `order`, and every edge endpoint is a
+  //    known node id, so their lookups always hit.
   const adjacency = new Map<string, string[]>(order.map((id) => [id, []]));
   for (const e of rawEdges) adjacency.get(e.source)!.push(e.target);
 
@@ -229,7 +231,7 @@ export function layeredLayout(input: {
     const stack: DfsFrame[] = [{ id: root, nextTarget: 0 }];
     while (stack.length > 0) {
       const frame = stack[stack.length - 1]!;
-      const targets = adjacency.get(frame.id) ?? [];
+      const targets = adjacency.get(frame.id)!;
       const target = targets[frame.nextTarget];
       if (target === undefined) {
         state.set(frame.id, DONE);
@@ -256,16 +258,16 @@ export function layeredLayout(input: {
   const indegree = new Map<string, number>(order.map((id) => [id, 0]));
   for (const e of dagEdges) {
     dagAdjacency.get(e.source)!.push(e.target);
-    indegree.set(e.target, (indegree.get(e.target) ?? 0) + 1);
+    indegree.set(e.target, indegree.get(e.target)! + 1);
   }
   const layer = new Map<string, number>(order.map((id) => [id, 0]));
   const remaining = new Map(indegree);
   const queue = order.filter((id) => indegree.get(id) === 0);
   for (let qi = 0; qi < queue.length; qi++) {
     const id = queue[qi]!;
-    for (const target of dagAdjacency.get(id) ?? []) {
-      layer.set(target, Math.max(layer.get(target) ?? 0, (layer.get(id) ?? 0) + 1));
-      const left = (remaining.get(target) ?? 0) - 1;
+    for (const target of dagAdjacency.get(id)!) {
+      layer.set(target, Math.max(layer.get(target)!, layer.get(id)! + 1));
+      const left = remaining.get(target)! - 1;
       remaining.set(target, left);
       if (left === 0) queue.push(target);
     }
@@ -274,7 +276,7 @@ export function layeredLayout(input: {
   // 3. Per-layer slot lists (stable input order) plus virtual waypoints for any edge spanning
   //    more than one layer -- waypoints occupy intermediate layers for ordering purposes only.
   let maxLayer = 0;
-  for (const id of order) maxLayer = Math.max(maxLayer, layer.get(id) ?? 0);
+  for (const id of order) maxLayer = Math.max(maxLayer, layer.get(id)!);
   type Slot = {
     width: number;
     height: number;
@@ -282,15 +284,15 @@ export function layeredLayout(input: {
   const layers: Slot[][] = Array.from({ length: maxLayer + 1 }, () => []);
   for (const id of order) {
     const node = nodeById.get(id)!;
-    layers[layer.get(id) ?? 0]!.push({ id, virtual: false, width: node.width, height: node.height });
+    layers[layer.get(id)!]!.push({ id, virtual: false, width: node.width, height: node.height });
   }
 
   let waypointCounter = 0;
   let truncated = false;
   const waypointChains = new Map<LayeredLayoutEdge, symbol[]>();
   for (const e of dagEdges) {
-    const sourceLayer = layer.get(e.source) ?? 0;
-    const targetLayer = layer.get(e.target) ?? 0;
+    const sourceLayer = layer.get(e.source)!;
+    const targetLayer = layer.get(e.target)!;
     const waypointCount = targetLayer - sourceLayer - 1;
     if (waypointCount <= 0) continue;
     if (waypointCounter + waypointCount > maxVirtualWaypoints) {
@@ -313,7 +315,7 @@ export function layeredLayout(input: {
     getOrInit(orderingUp, b, () => []).push(a);
   };
   for (const e of dagEdges) {
-    const span = (layer.get(e.target) ?? 0) - (layer.get(e.source) ?? 0);
+    const span = layer.get(e.target)! - layer.get(e.source)!;
     if (span === 1) {
       addOrderingEdge(e.source, e.target);
     } else if (span > 1) {

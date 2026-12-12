@@ -24,7 +24,7 @@ function inspect(markup: string, document: Document): { readonly text: string; r
   template.innerHTML = `${markup}<b></b>`;
   const probe = template.content.lastChild;
   const closed = probe !== null && probe.nodeType === 1 && (probe as Element).localName === 'b' && !probe.hasChildNodes();
-  return { text: (template.content.textContent ?? '').replace(/\s+/g, ' ').trim(), closed };
+  return { text: template.content.textContent.replace(/\s+/g, ' ').trim(), closed };
 }
 
 /**

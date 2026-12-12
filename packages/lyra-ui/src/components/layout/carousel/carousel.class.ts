@@ -387,7 +387,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       oldValue !== newValue &&
       this.hasAttribute('currentslide')
     ) {
-      this.currentSlide = finiteInteger(Number(this.getAttribute('currentslide') ?? 0), 0);
+      this.currentSlide = finiteInteger(Number(this.getAttribute('currentslide')), 0);
     }
   }
 
@@ -395,7 +395,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
     // Attribute reaction order follows author order. Make the canonical Lyra spelling win on the
     // initial dual-spelling case regardless of how the two attributes were ordered in markup.
     if (!this.hasUpdated && this.hasAttribute('current-slide')) {
-      this.currentSlide = finiteInteger(Number(this.getAttribute('current-slide') ?? 0), 0);
+      this.currentSlide = finiteInteger(Number(this.getAttribute('current-slide')), 0);
     }
     super.connectedCallback();
     this.announcementsArmed = false;
@@ -457,7 +457,8 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       if (record.target === this) return record.type !== 'attributes';
       if (
         record.type !== 'attributes' ||
-        !CAROUSEL_MANAGED_SLIDE_ATTRIBUTES.has(record.attributeName ?? '')
+        // An attributes record always names its attribute.
+        !CAROUSEL_MANAGED_SLIDE_ATTRIBUTES.has(record.attributeName!)
       ) {
         return this.loop;
       }

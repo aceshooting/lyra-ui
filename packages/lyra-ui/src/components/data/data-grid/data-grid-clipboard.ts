@@ -116,7 +116,8 @@ export function parseHtmlTable(html: string, owner: Document): string[][] {
       if (cell.localName !== 'td' && cell.localName !== 'th') continue;
       if (cells >= DATA_GRID_PASTE_CELL_LIMIT) break;
       for (const br of Array.from(cell.querySelectorAll('br'))) br.replaceWith('\n');
-      row.push(cell.textContent ?? '');
+      // An element's textContent is never null.
+      row.push(cell.textContent!);
       cells += 1;
     }
     rows.push(row);

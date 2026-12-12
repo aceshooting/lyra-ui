@@ -580,7 +580,8 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
     const svgEl = this.fallbackSvgEl;
     if (!svgEl) return;
     svgEl.replaceChildren();
-    const assigned = this.slotEl?.assignedElements({ flatten: true }) ?? [];
+    // The fallback SVG renders right beside the default slot, so the slot exists too.
+    const assigned = this.slotEl!.assignedElements({ flatten: true });
     for (const el of assigned) {
       if (!needsSvgNamespaceFallback(el)) continue;
       const copy = cloneToSvgNamespace(el);
@@ -631,8 +632,9 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       ? html`<svg part="fallback" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"></svg>`
       : nothing}<slot @slotchange=${this.onSlotChange}></slot></span>`;
     // Empty is still present for native anchors: `download=""` asks the browser to derive a
-    // filename and must select the same strict resource-URL policy as a named download.
-    const hasDownload = this.download !== undefined;
+    // filename and must select the same strict resource-URL policy as a named download. A removed
+    // attribute reads back as null: no download.
+    const hasDownload = this.download != null;
     const href = hasDownload ? safeDownloadHref(this.href) : safeActionLinkHref(this.href);
 
     const disabled = this.effectiveDisabled;
@@ -650,7 +652,7 @@ export class LyraIconButton extends LyraElement<LyraIconButtonEventMap> {
       href=${disabled ? nothing : href}
       target=${this.target || nothing}
       rel=${this.resolvedRel ?? nothing}
-      download=${hasDownload ? this.download ?? '' : nothing}
+      download=${this.download ?? nothing}
       role=${disabled ? 'link' : nothing}
       aria-label=${label}
       aria-haspopup=${this.triggerHasPopup ?? nothing}

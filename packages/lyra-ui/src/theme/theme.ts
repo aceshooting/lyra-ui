@@ -268,7 +268,8 @@ export function isSafeLyraThemeTokenValue(value: unknown): value is string {
   if (!trimmed || trimmed.length > TOKEN_VALUE_MAX_LENGTH) return false;
   if (TOKEN_FORBIDDEN_PATTERN.test(trimmed) || TOKEN_CSS_WIDE_PATTERN.test(trimmed)) return false;
   for (const match of trimmed.matchAll(TOKEN_FUNCTION_PATTERN)) {
-    if (!TOKEN_ALLOWED_FUNCTIONS.includes((match[1] ?? '').toLowerCase())) return false;
+    // The function-name capture group is mandatory, so every match carries it.
+    if (!TOKEN_ALLOWED_FUNCTIONS.includes(match[1]!.toLowerCase())) return false;
   }
   return isBalancedCssValue(trimmed);
 }
@@ -380,35 +381,33 @@ function normalizeColor(value: unknown, owner: Document = document): string | nu
  * (missing key, malformed color) collapses to `null` -- same "nothing to offer" meaning as a bare
  * `null`, so callers never need to distinguish an empty per-mode object from an absent role.
  */
-function normalizeAccentValue(value: unknown): LyraThemeAccentValue {
+function normalizeAccentValue(value: LyraThemeAccentValue): LyraThemeAccentValue {
   if (typeof value === 'string' || value === null) return normalizeColor(value);
-  if (typeof value !== 'object' || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
-  if (!('light' in record) && !('dark' in record)) return null;
-  const light = normalizeColor(record['light']);
-  const dark = normalizeColor(record['dark']);
+  const light = normalizeColor(value.light);
+  const dark = normalizeColor(value.dark);
   return light || dark ? { light, dark } : null;
 }
 
-/** Normalizes a whole `accent` field: a bare color string, a per-role accent-value map, or `null`. */
-function normalizeAccent(value: unknown): LyraThemeAccent {
+/**
+ * Normalizes a whole `accent` field against the document: a bare color string, a per-role
+ * accent-value map, or `null`. Its input is style state, which `styleAccent()` has already reduced
+ * to a color string, `null`, or a map holding at least one semantic role whose value is a color
+ * string, `null`, or a `{ light, dark }` pair.
+ */
+function normalizeAccent(value: LyraThemeAccent): LyraThemeAccent {
   if (typeof value === 'string') return normalizeColor(value);
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
-  const record = value as Record<string, unknown>;
+  if (value === null) return null;
   const result: Partial<Record<LyraThemeSemanticRole, LyraThemeAccentValue>> = {};
-  let hasRole = false;
   for (const role of SEMANTIC_ROLES) {
-    if (!(role in record)) continue;
-    hasRole = true;
-    result[role] = normalizeAccentValue(record[role]);
+    if (role in value) result[role] = normalizeAccentValue(value[role]!);
   }
-  return hasRole ? result : null;
+  return result;
 }
 
 /** Resolves one role's (possibly per-mode) accent value to the concrete color for `mode`. */
-function resolveAccentValueForMode(value: LyraThemeAccentValue, mode: ResolvedThemeMode): string | null {
+function resolveAccentValueForMode(value: NonNullable<LyraThemeAccentValue>, mode: ResolvedThemeMode): string | null {
   if (typeof value === 'string') return value;
-  return value ? value[mode] ?? null : null;
+  return value[mode] ?? null;
 }
 
 /** Structural equality for one role's `LyraThemeAccentValue`. */
@@ -539,18 +538,16 @@ function createRoleRamp(
  * resolved (or, for a `{ light, dark }` role value, still carry an unpainted branch for the other
  * mode), so callers can tell a total failure apart from what was requested and so a later mode
  * change can still resolve a branch that the active mode did not paint -- plus the ramp properties
- * and `--lr-theme-accent` to write. With no resolved mode nothing is painted and the accent is
- * retained, since there is no known surface to contrast against.
+ * and `--lr-theme-accent` to write. The caller paints each resolved mode branch separately.
  */
 function paintAccent(
   accent: LyraThemeAccent,
-  mode: ResolvedThemeMode | null,
+  mode: ResolvedThemeMode,
   background: Rgb,
   owner: Document = document,
 ): { applied: LyraThemeAccent; properties: Map<string, string> } {
   const properties = new Map<string, string>();
   if (!accent) return { applied: null, properties };
-  if (!mode) return { applied: accent, properties };
   if (typeof accent === 'string') {
     const ramp = createRoleRamp('brand', accent, mode, background, owner);
     if (!ramp) return { applied: null, properties };
@@ -585,9 +582,8 @@ function paintAccent(
 }
 
 /** The values a token map writes for `mode`: every bare value, plus that mode's non-null branches. */
-function tokenEntries(tokens: LyraThemeTokens | null, mode: ResolvedThemeMode | null): Map<string, string> {
+function tokenEntries(tokens: LyraThemeTokens, mode: ResolvedThemeMode | null): Map<string, string> {
   const entries = new Map<string, string>();
-  if (!tokens) return entries;
   for (const [name, value] of Object.entries(tokens) as [string, LyraThemeTokenValue][]) {
     if (typeof value === 'string') entries.set(name, value);
     else if (mode) {
@@ -743,7 +739,7 @@ function applyStoredThemeBeforePaint() {
     if (!trimmed || trimmed.length > tokenValueMaxLength) return null;
     if (tokenForbiddenPattern.test(trimmed) || tokenCssWidePattern.test(trimmed)) return null;
     for (const match of trimmed.matchAll(tokenFunctionPattern)) {
-      if (!tokenAllowedFunctions.includes((match[1] ?? '').toLowerCase())) return null;
+      if (!tokenAllowedFunctions.includes(match[1]!.toLowerCase())) return null;
     }
     return isBalanced(trimmed) ? trimmed : null;
   };
@@ -827,9 +823,9 @@ function applyStoredThemeBeforePaint() {
         context.fillStyle = value;
         context.fillRect(0, 0, 1, 1);
         const channelsData = context.getImageData(0, 0, 1, 1).data;
-        const alpha = (channelsData[3] ?? 0) / 255;
+        const alpha = channelsData[3]! / 255;
         return [0, 1, 2].map((index) =>
-          Math.round((channelsData[index] ?? 0) * alpha + (background[index] ?? 0) * (1 - alpha)));
+          Math.round(channelsData[index]! * alpha + background[index]! * (1 - alpha)));
       } catch {
         return null;
       }
@@ -1025,7 +1021,7 @@ function applyStoredStyleBeforePaint(
     return `--_lr-${accent ? 'a' : 'l'}${mode === 'light' ? 'l' : 'd'}-${name.slice(11)}`;
   }
   function styleBranch(name: string, mode: 'light' | 'dark'): string {
-    const flags = membership.get(name) ?? 0;
+    const flags = membership.get(name)!;
     let result = `var(${styleSlot(name, mode)})`;
     if (flags & 2) {
       const key = mode === 'light' ? 'l' : 'd';
@@ -1036,7 +1032,7 @@ function applyStoredStyleBeforePaint(
   }
   function styleResolvedInput(name: string): string {
     const input = `var(--_lr-dark-on,${styleBranch(name, 'light')})var(--_lr-light-on,${styleBranch(name, 'dark')})`;
-    if (!((membership.get(name) ?? 0) & 1)) return input;
+    if (!(membership.get(name)! & 1)) return input;
     const spacing = name.startsWith('--lr-theme-space-');
     return `var(--_lr-dense-on,${input})var(--_lr-dense-off,max(calc((${input}) * var(--_lr-density-${spacing ? 'space' : 'control'},1)),${spacing ? '0px' : 'var(--_lr-density-target-min,0px)'}))`;
   }
@@ -1710,7 +1706,6 @@ function styleFromRecord(value: unknown, browserColors = false, defaults?: LyraS
     state.accent = STYLE_GEMSTONES[accentName]!;
   }
   state.tokens = normalizeTokens(readOwnDataValue(record, 'tokens'));
-  if (state.tokens && !styleId(readOwnDataValue(record, 'look'))) state.look = 'custom';
   return state;
 }
 /** Detaches and validates profile defaults, including named and runtime looks. */
@@ -1890,13 +1885,14 @@ function styleReferences(state: StyleState, entries: ReadonlyMap<string, string>
   const projected = names.flatMap((name, index) => {
     const slot = styleSlot(name, mode);
     const owned = ownership.get(slot);
-    const before = style?.getPropertyValue(slot) ?? '';
-    const priority = style?.getPropertyPriority(slot) ?? '';
+    const before = style.getPropertyValue(slot);
+    const priority = style.getPropertyPriority(slot);
     const owns = owned && before === owned.written && !priority;
     if (supplied[index] !== undefined && previous?.[index] === supplied[index] && owns) return [];
     if (supplied[index] === undefined && !owns) return [];
     const value = supplied[index] ?? owned?.before ?? '';
-    const nextPriority = supplied[index] === undefined ? owned?.priority ?? '' : '';
+    // An unsupplied input reaches here only when this runtime owns its slot.
+    const nextPriority = supplied[index] === undefined ? owned!.priority : '';
     return before === value && priority === nextPriority ? [] : [{ slot, before, priority, value, nextPriority }];
   });
   // Project changed inputs and restore removed ones together before resolving cross-reference aliases.
@@ -2075,7 +2071,6 @@ function diagnoseStyleSheets(element: Element, state: StyleState, fields?: Reado
       optionalLookLoader(element.ownerDocument)?.pending !== state.look) {
     required.push(['--_lr-look-installed', `${state.look}-1`, `the stylesheet for look '${state.look}'`]);
   }
-  if (selected('surface') && state.surface === 'glass' && state.surface !== DEFAULT_STYLE.surface) required.push(['--_lr-surface-installed', '1', 'surfaces/glass.css']);
   if (selected('density') && state.density !== 'comfortable') required.push(['--_lr-density-installed', '1', 'density.css']);
   if (selected('accent') && state.accentName && state.accentName !== DEFAULT_STYLE.accentName) required.push(['--_lr-accent-installed', `${state.accentName}-1`, 'accents.css']);
   // A scoped runtime look paints private branches that theme.css resolves at that boundary.

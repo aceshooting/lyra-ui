@@ -370,9 +370,9 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     this.tickTimer.cancel();
   }
 
+  /** Runs from updated() or a tick timer, both after a render drew the live region. */
   private announce(text: string): void {
-    const region = this.liveRegion;
-    if (!region) return;
+    const region = this.liveRegion!;
     region.mode = 'polite';
     region.announce(text, { force: true });
   }

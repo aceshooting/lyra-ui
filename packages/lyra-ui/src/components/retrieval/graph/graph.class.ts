@@ -4310,7 +4310,8 @@ export class LyraGraph extends LyraElement<LyraGraphEventMap> {
         seedForSpawn != null
           ? (hashNodeSeed(seedForSpawn, n.id) / 4294967296) * Math.PI * 2
           : Math.random() * Math.PI * 2;
-      n.x = (neighbor.x ?? 0) + Math.cos(angle) * jitterRadius;
+      // The neighbor was chosen above for having a non-null x.
+      n.x = neighbor.x! + Math.cos(angle) * jitterRadius;
       n.y = (neighbor.y ?? 0) + Math.sin(angle) * jitterRadius;
     }
 

@@ -308,7 +308,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   get dataSource(): EvalDatasetSource | undefined { return this._dataSource; }
   set dataSource(value: EvalDatasetSource | undefined) {
     const previous = this._dataSource; this._dataSource = value;
-    this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
+    this.sourceEpoch += 1;
     this.requestUpdate('dataSource', previous);
   }
   /** Zero-based provider page; legacy table paging is unchanged. */

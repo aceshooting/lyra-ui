@@ -901,6 +901,18 @@ describe('lr-icon-button — mapped Shoelace surface', () => {
     expect(mail.shadowRoot!.querySelector('a')!.hasAttribute('download')).to.be.false;
   });
 
+  it('stops downloading when the download attribute is removed', async () => {
+    const mail = (await fixture(html`
+      <lr-icon-button name="close" label="Email" href="mailto:hello@example.com" download></lr-icon-button>
+    `)) as LyraIconButton;
+    expect(mail.shadowRoot!.querySelector('a') === null).to.be.true;
+    mail.removeAttribute('download');
+    await mail.updateComplete;
+    const anchor = mail.shadowRoot!.querySelector('a')!;
+    expect(anchor.getAttribute('href')).to.equal('mailto:hello@example.com');
+    expect(anchor.hasAttribute('download')).to.be.false;
+  });
+
   it('renders tel: and sms: hrefs as anchors, but not as download targets', async () => {
     for (const href of ['tel:+40700000100', 'sms:+40700000100']) {
       const el = (await fixture(html`

@@ -138,17 +138,12 @@ export function finiteInterpolate(start: number, end: number, ratio: number): nu
   if (t === 0 || safeStart === safeEnd) return safeStart;
   if (t === 1) return safeEnd;
 
+  // Both forms stay finite: a finite span scaled by t in (0, 1) lands between the endpoints, and a
+  // span only overflows for endpoints of opposite sign, whose weighted terms then cancel.
   const span = safeEnd - safeStart;
-  let result = Number.isFinite(span)
+  const result = Number.isFinite(span)
     ? safeStart + span * t
     : safeStart * (1 - t) + safeEnd * t;
-  if (!Number.isFinite(result)) {
-    const scale = Math.max(Math.abs(safeStart), Math.abs(safeEnd), 1);
-    result = ((safeStart / scale) * (1 - t) + (safeEnd / scale) * t) * scale;
-  }
-  if (!Number.isFinite(result)) {
-    result = result < 0 ? -Number.MAX_VALUE : Number.MAX_VALUE;
-  }
   return Math.min(Math.max(result, Math.min(safeStart, safeEnd)), Math.max(safeStart, safeEnd));
 }
 

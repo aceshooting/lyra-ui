@@ -253,8 +253,9 @@ export function viewportBoxToPdfRect(transform: PdfTransform, from: LyraPdfPoint
   return Object.freeze([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const);
 }
 
-/** Bounding user-space rect of any annotation (a note is a zero-size rect at its point). */
-export function pdfAnnotationBounds(annotation: LyraPdfAnnotation): LyraPdfRect | undefined {
+/** Bounding user-space rect of any annotation (a note is a zero-size rect at its point). Every
+ *  snapshotted kind carries a rect, a point, rects or non-empty strokes, so a box always exists. */
+export function pdfAnnotationBounds(annotation: LyraPdfAnnotation): LyraPdfRect {
   if (annotation.rect) return annotation.rect;
   if (annotation.point) return [annotation.point[0], annotation.point[1], annotation.point[0], annotation.point[1]];
   let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
@@ -271,7 +272,7 @@ export function pdfAnnotationBounds(annotation: LyraPdfAnnotation): LyraPdfRect 
   for (const stroke of annotation.strokes ?? []) {
     for (const [x, y] of stroke) include(x, y);
   }
-  return left === Infinity ? undefined : [left, bottom, right, top];
+  return [left, bottom, right, top];
 }
 
 let idCounter = 0;

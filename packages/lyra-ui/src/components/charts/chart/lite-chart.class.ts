@@ -164,12 +164,9 @@ function isLiteChartSeries(value: unknown): value is LyraLiteChartSeries {
   return hasArraySeriesData(value);
 }
 
+/** `value` is a snapshotPublicCollection() result: a frozen plain array when it is an array. */
 function normalizeLiteChartSeries(value: unknown): readonly LyraLiteChartSeries[] {
-  try {
-    return Object.freeze(Array.isArray(value) ? value.filter(isLiteChartSeries) : []);
-  } catch {
-    return Object.freeze([]);
-  }
+  return Object.freeze(Array.isArray(value) ? value.filter(isLiteChartSeries) : []);
 }
 
 /** The activation target for categorical bar charts. */
@@ -321,9 +318,8 @@ function measureTickLabel(label: string, font: string, fontSize: number): number
 function logDomainFraction(value: number, lo: number, hi: number): number {
   const top = Math.max(hi, 0);
   if (!Number.isFinite(top) || top <= 0) return domainFraction(value, lo, hi);
-  // A zero/negative lower bound has no logarithm; fall back to a decade below the maximum so the
-  // axis still spans a sensible range instead of collapsing.
-  const bottom = lo > 0 ? lo : top / 10;
+  // The only caller passes logDomainFloor(), which always resolves a positive floor.
+  const bottom = lo;
   if (!Number.isFinite(bottom) || bottom <= 0 || bottom >= top) {
     return domainFraction(value, lo, hi);
   }
@@ -1036,7 +1032,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       invalidCount: formatChartValue(model.invalidCount, this.effectiveLocale),
       displayedCount: formatChartValue(model.displayedCount, this.effectiveLocale),
     });
-    const domains = (this.preparedBaseModel ?? model).series.flatMap((series, datasetIndex) => {
+    // preparedModel is only ever set together with, or derived from, preparedBaseModel.
+    const domains = this.preparedBaseModel!.series.flatMap((series, datasetIndex) => {
       if (!series.yDomain) return [];
       const first = series.samples[0]?.y ?? 0, last = series.samples.at(-1)?.y ?? 0;
       const formatExtreme = (value: number, statistic: 'min' | 'max') =>
@@ -2076,7 +2073,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       paths = memo.paths;
     } else {
       const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
-      const series = sample.seriesIndexes.map(index => displayDatasets[index]?.data ?? []);
+      const series = sample.seriesIndexes.map(index => displayDatasets[index]!.data);
       let lo = Number.POSITIVE_INFINITY;
       let hi = Number.NEGATIVE_INFINITY;
       for (const data of series) {
@@ -2716,7 +2713,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     for (const title of this.svgEl.querySelectorAll<SVGTextElement>('[part="axis-title"]')) {
       const text = Array.from(title.childNodes).find((node) => node.nodeType === 3) as Text | undefined;
       if (!text) continue;
-      const source = title.getAttribute('aria-label') ?? '';
+      // Both axis titles render their full text as aria-label.
+      const source = title.getAttribute('aria-label')!;
       const extent = finiteRange(Number(title.getAttribute('data-title-extent')), 0, 0, MAX_SCROLL_CONTENT_WIDTH);
       const previous = this.axisTitleFits.get(title);
       if (
@@ -2752,17 +2750,14 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   /** Truncate one category-axis tick to a real measured `extent`, the same binary-search shape
    *  fitAxisTitles() uses for axis titles: getComputedTextLength() measures what the browser
    *  actually painted, which a character-count estimate (APPROX_LABEL_CHARACTER_WIDTH, used only
-   *  for the pre-layout initial paint) cannot. Returns the far edge this tick actually occupies --
-   *  `x + width` for a 'start' anchor, `x - width` for 'end', `x` (its own position; a 'middle'
-   *  anchor's occupied edges are each derived from this by its own caller, since a centered label
-   *  splits `width` in half each direction) otherwise -- so a caller resolving a neighboring tick
-   *  can bound it against what this one really painted instead of its nominal budget. */
+   *  for the pre-layout initial paint) cannot. Only boundary ticks ('start' or 'end' anchors) reach
+   *  here. Returns the far edge this tick actually occupies -- `x + width` toward the inline end,
+   *  `x - width` toward the inline start -- so a caller resolving a neighboring tick can bound it
+   *  against what this one really painted instead of its nominal budget. */
   private fitOneCategoryLabel(tick: SVGTextElement, x: number, anchor: string, extent: number): number {
-    const width = this.fitCategoryBatch([{ tick, extent }])[0] ?? 0;
+    const width = this.fitCategoryBatch([{ tick, extent }])[0]!;
     const rtl = this.effectiveDirection === 'rtl';
-    if (anchor === (rtl ? 'end' : 'start')) return x + width;
-    if (anchor === (rtl ? 'start' : 'end')) return x - width;
-    return x;
+    return anchor === (rtl ? 'end' : 'start') ? x + width : x - width;
   }
 
   /** Write a whole candidate round before measuring it, so one tick cannot flush another's write. */
@@ -2771,7 +2766,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
   ): number[] {
     const candidates = items.map(({ tick, extent }) => {
       const text = Array.from(tick.childNodes).find(node => node.nodeType === 3) as Text | undefined;
-      const source = tick.getAttribute('data-full-label') ?? '';
+      // Category ticks are queried by, and band labels always render, data-full-label.
+      const source = tick.getAttribute('data-full-label')!;
       const bounded = finiteRange(extent, 0, 0, MAX_SCROLL_CONTENT_WIDTH);
       if (!bandLabels) tick.setAttribute('data-label-extent', String(bounded));
       if (text) text.data = source;
@@ -2865,7 +2861,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     if (count === 0) return;
     const MARGIN = BAR_CORNER_RADIUS;
     const positionOf = (tick: SVGTextElement): number => Number(tick.getAttribute('x')) || 0;
-    const anchorOf = (tick: SVGTextElement): string => tick.getAttribute('text-anchor') ?? 'middle';
+    // Every category tick renders an explicit text-anchor.
+    const anchorOf = (tick: SVGTextElement): string => tick.getAttribute('text-anchor')!;
 
     const first = ticks[0]!;
     const last = ticks[count - 1]!;
@@ -2998,14 +2995,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return this.forcedColorsMemo ??= forcedColorsActive(this.ownerDocument?.defaultView);
   }
 
-  /** The paint a mark of `index` uses: a texture reference under forced colors, else the color. */
-  private markPaint(index: number, series: LyraLiteChartSeries): string {
-    const color = this.colorFor(index, series);
-    return this.effectiveType === 'bar' && this.forcedColors()
-      ? `url(#${this.forcedColorPatternId}-${index})`
-      : color;
-  }
-
   /** The legend swatch's texture key, or `nothing` on a normal palette. */
   private legendEncoding(index: number): ForcedColorEncodingName | typeof nothing {
     return this.forcedColors() ? forcedColorEncoding(index).name : nothing;
@@ -3054,13 +3043,13 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     label: string,
     value: number,
     datasetIndex: number,
-    index?: number,
+    index: number,
   ): string | undefined {
     return callerFormatterText(this.formatter, {
       value,
       surface: 'visual',
       datasetIndex,
-      ...(index === undefined ? {} : { index }),
+      index,
       label,
       seriesLabel: this.displayDatasets[datasetIndex]?.label,
       axis: 'y',
@@ -3089,8 +3078,8 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     let total = 0;
     let hasValue = false;
     for (const seriesIndex of seriesIndexes) {
-      const series = this.displayDatasets[seriesIndex];
-      if (!series) continue;
+      // Sampled series indexes come from seriesVisibility() over these same displayDatasets.
+      const series = this.displayDatasets[seriesIndex]!;
       const value = series.data[index];
       if (value == null || !Number.isFinite(value)) continue;
       total = finiteAdd(total, value);
@@ -4125,8 +4114,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         let pos = 0;
         let neg = 0;
         for (const datasetIndex of recordSample.seriesIndexes) {
-          const s = this.displayDatasets[datasetIndex];
-          if (!s) continue;
+          const s = this.displayDatasets[datasetIndex]!;
           const v = s.data[i];
           if (v == null || !Number.isFinite(v)) continue;
           if (this.skipZero && v === 0) continue;
@@ -4142,9 +4130,10 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const bars: TemplateResult[] = [];
     for (const i of recordSample.rowIndexes) {
       if (recordSample.missing.has(i)) continue;
-      // The pre-resolved origin preserves the normal slot fallback while ensuring a public
-      // callback runs only once per category and never leaks non-finite coordinates.
-      const origin = barOrigins.get(i) ?? plotX + i * slot;
+      // The pre-resolved origin (one per sampled row, since bars are always band-centered) keeps
+      // the normal slot fallback while a public callback runs once and never leaks non-finite
+      // coordinates.
+      const origin = barOrigins.get(i)!;
       const slotStart = origin + (slot - groupW) / 2;
       const segments: TemplateResult[] | undefined = byCategory ? [] : undefined;
       let stackPos = 0; // running positive-side offset (value units) -- kept only for the stackedSqrt branch below
@@ -4159,11 +4148,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       // per category (not per segment) -- see barValueToY()'s doc comment for why this differs from
       // the old, buggy per-segment-cumulative-position sqrt. Scaled against each side's own available
       // room (posAvailH/negAvailH), not the full plotH, so the compressed stack stops at the zero line.
+      // The pre-pass above filled both totals maps for every sampled row whenever stackedSqrt is set.
       const posCompressedH = stackedSqrt
-        ? Math.sqrt(Math.min(domainMax, posTotals.get(i) ?? 0) / domainMax) * posAvailH
+        ? Math.sqrt(Math.min(domainMax, posTotals.get(i)!) / domainMax) * posAvailH
         : 0;
       const negCompressedH = stackedSqrt
-        ? Math.sqrt(Math.min(negDomainMax, -(negTotals.get(i) ?? 0)) / negDomainMax) * negAvailH
+        ? Math.sqrt(Math.min(negDomainMax, -negTotals.get(i)!) / negDomainMax) * negAvailH
         : 0;
       const logTotal = posTotals.get(i) ?? 0;
       const logStackH = stackedLog ? this.valueFraction(logTotal, lo, hi) * plotH : 0;
@@ -4179,8 +4169,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         }
       }
       recordSample.seriesIndexes.forEach((di, sampledDatasetIndex) => {
-        const s = this.displayDatasets[di];
-        if (!s) return;
+        const s = this.displayDatasets[di]!;
         const v = s.data[i];
         if (v === null && this.displaysGaps(s) && (prepared?.kind !== 'series' || prepared.series[di]?.samples[i])) {
           const x = prepared?.kind === 'series' ? this.preparedX(di, i, plotX + barW / 2, Math.max(0, plotW - barW)) - barW / 2
@@ -4190,7 +4179,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         if (v == null || !Number.isFinite(v)) return;
         if (this.skipZero && v === 0) return;
         const color = sanitizeCssColor(s.colors?.[i]) ?? this.colorFor(di, s);
-        const paint = this.forcedColors() ? this.markPaint(di, s) : color;
+        const paint = this.forcedColors() ? `url(#${this.forcedColorPatternId}-${di})` : color;
         let rectX: number;
         let y1: number;
         let y2: number;
@@ -4201,7 +4190,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             // by this segment's share of the category's own positive total
             // -- proportional by construction, unlike compressing each
             // segment's absolute cumulative position independently.
-            const total = posTotals.get(i) ?? 0;
+            const total = posTotals.get(i)!;
             const shareLo = total > 0 ? stackPos / total : 0;
             const nextStackPos = finiteAdd(stackPos, v);
             const shareHi = total > 0 ? nextStackPos / total : 0;
@@ -4213,7 +4202,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             // segment can leave `pos` at exactly 0), `total` here can never be 0 or negative --
             // this branch only runs for a strictly negative v, and that same v already
             // contributed to negTotals[i] in the pre-pass above, making it strictly negative too.
-            const total = -(negTotals.get(i) ?? 0);
+            const total = -negTotals.get(i)!;
             const shareLo = -stackNeg / total;
             const nextStackNeg = finiteAdd(stackNeg, v);
             const shareHi = -nextStackNeg / total;

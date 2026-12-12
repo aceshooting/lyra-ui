@@ -414,9 +414,9 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
     this.managedPool = nextPool;
   }
 
+  /** `item` is managed, and reconcileManagedPool() recorded its author state on admission. */
   private restoreAuthorState(item: Element): void {
-    const original = this.authorState.get(item);
-    if (!original) return;
+    const original = this.authorState.get(item)!;
     if (original.hiddenAttribute === null) item.removeAttribute('hidden');
     else item.setAttribute('hidden', original.hiddenAttribute);
     if (original.ariaHidden === null) item.removeAttribute('aria-hidden');
@@ -455,12 +455,11 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   /** Records author writes to managed candidates; returns whether any managed candidate changed. */
   private captureAuthorStateMutations(records: MutationRecord[]): boolean {
     let captured = false;
+    // The observer watches attributes only, and every managed item has a recorded author state.
     for (const record of records) {
-      if (record.type !== 'attributes') continue;
       const item = record.target as Element;
       if (!this.managedPool.has(item)) continue;
-      const state = this.authorState.get(item);
-      if (!state) continue;
+      const state = this.authorState.get(item)!;
       if (record.attributeName === 'hidden') state.hiddenAttribute = item.getAttribute('hidden');
       if (record.attributeName === 'aria-hidden') state.ariaHidden = item.getAttribute('aria-hidden');
       captured = true;

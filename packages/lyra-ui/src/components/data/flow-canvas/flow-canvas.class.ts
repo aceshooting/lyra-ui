@@ -2451,8 +2451,8 @@ export class LyraFlowCanvas extends LyraElement<LyraFlowCanvasEventMap> {
     // `renderNodes()`'s `repeat()`) and don't generally match -- resolving the target element BY ID
     // instead of by its position in a DOM-order query keeps the focused element in sync with the
     // announced one even when `nodes`/`edges` aren't pre-sorted spatially.
-    const item = this.rovingItems()[normalized];
-    if (!item) return;
+    // nearestEnabledIndex() returned an index inside rovingItems() (-1 returned above).
+    const item = this.rovingItems()[normalized]!;
     this.revealItem(item);
     // Only the newest request focuses, and only while this canvas stays in the same document.
     const request = ++this.focusRequest;

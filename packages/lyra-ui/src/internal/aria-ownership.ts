@@ -128,7 +128,8 @@ function applyOwnedAttributes(state: AttributeTargetState): void {
     }
     if (owned.baseline.had) {
       if (state.target.getAttribute(name) !== owned.baseline.value || !state.target.hasAttribute(name)) {
-        state.target.setAttribute(name, owned.baseline.value ?? '');
+        // A baseline that had the attribute snapshotted its string value.
+        state.target.setAttribute(name, owned.baseline.value!);
       }
     } else if (state.target.hasAttribute(name)) {
       state.target.removeAttribute(name);

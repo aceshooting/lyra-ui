@@ -243,7 +243,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   }
 
   private get subject(): string {
-    return (this.message ?? '').split('\n')[0] ?? '';
+    return (this.message ?? '').split('\n')[0]!;
   }
 
   private get body(): string {

@@ -1363,12 +1363,12 @@ function selectAbsentMarker(template: string): string {
     const counts = new Uint32Array(65_536);
     for (let index = 0; index < template.length; index += 1) {
       const code = template.charCodeAt(index);
-      counts[code] = (counts[code] ?? 0) + 1;
+      counts[code] = counts[code]! + 1;
     }
     let leastCode = 0;
     let leastCount = Number.POSITIVE_INFINITY;
     for (let code = 0; code < counts.length; code += 1) {
-      const count = counts[code] ?? 0;
+      const count = counts[code]!;
       if (count === 0) {
         marker = String.fromCharCode(code);
         break;

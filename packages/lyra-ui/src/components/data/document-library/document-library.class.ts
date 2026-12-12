@@ -294,7 +294,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   set cursorSource(value: DocumentLibraryCursorSource | undefined) {
     const previous = this._cursorSource;
     this._cursorSource = value;
-    this.cursorEpoch = (this.cursorEpoch ?? 0) + 1;
+    this.cursorEpoch += 1;
     this.requestUpdate('cursorSource', previous);
   }
   private get cursorMode(): boolean { return this._cursorSource !== undefined; }
@@ -466,7 +466,7 @@ export class LyraDocumentLibrary extends LyraElement<LyraDocumentLibraryEventMap
   get dataSource(): DocumentLibrarySource | undefined { return this._dataSource; }
   set dataSource(value: DocumentLibrarySource | undefined) {
     const previous = this._dataSource; this._dataSource = value;
-    this.sourceEpoch = (this.sourceEpoch ?? 0) + 1;
+    this.sourceEpoch += 1;
     this.requestUpdate('dataSource', previous);
   }
   /** Zero-based provider page; legacy table paging is unchanged. */

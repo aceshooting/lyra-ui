@@ -151,8 +151,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
-    const layer = this.layer;
-    if (!layer) return;
+    const layer = this.layer!; // render() always draws the layer
     if (this.active) promoteToTopLayer(layer);
     else releaseTopLayer(layer);
   }

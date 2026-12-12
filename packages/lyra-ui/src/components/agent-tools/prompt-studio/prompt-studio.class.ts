@@ -408,7 +408,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     this.scheduleAfterUpdate(() => {
       if (!this.pendingMessageRemoveFocus) return;
       this.pendingMessageRemoveFocus = false;
-      const rows = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])];
+      const rows = [...this.renderRoot.querySelectorAll<HTMLElement>('[data-message-id]')];
       const row = rows[Math.min(index, rows.length - 1)];
       restoreComposedFocus(this, true, row?.querySelector<HTMLElement>('[part="remove-message"]') ?? this.shadowRoot?.querySelector<HTMLElement>('[part="add-message"]'));
     }, 'prompt-studio-message-remove-focus');
@@ -492,7 +492,7 @@ export class LyraPromptStudio extends LyraElement<LyraPromptStudioEventMap> {
     const pending = this.pendingMessageMoveFocus;
     this.pendingMessageMoveFocus = undefined;
     if (!pending?.focusIsCurrent()) return;
-    const rows = this.shadowRoot?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [];
+    const rows = this.renderRoot.querySelectorAll<HTMLElement>('[data-message-id]');
     const row = [...rows].find(
       (candidate) => candidate.dataset['messageId'] === pending.messageId,
     );

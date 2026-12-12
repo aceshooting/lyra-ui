@@ -379,9 +379,9 @@ function boundedPdfCanvas(
   });
 }
 
+/** Search ranges start in a mounted text layer's text nodes, which always have an owner document. */
 function wrapPdfSearchRange(range: Range, part: string, budget: TextMarkPaintBudget): HTMLElement[] {
-  const doc = range.startContainer.ownerDocument;
-  return doc ? wrapTextRangeInMarks(range, doc, budget, (mark) => mark.setAttribute('part', part)) : [];
+  return wrapTextRangeInMarks(range, range.startContainer.ownerDocument!, budget, (mark) => mark.setAttribute('part', part));
 }
 
 type PdfLoadState =
@@ -1605,8 +1605,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container) return null;
     if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
-    const mounted = this.mountedPageTextIndex(pageNumber);
-    if (!mounted) return null;
+    const mounted = this.mountedPageTextIndex(pageNumber)!; // the page's text layer is mounted
     const match = mounted.index.resolve(anchor);
     return match ? rangeFromTextQuoteMatch(mounted.scope, match) : null;
   }
@@ -1682,8 +1681,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container?.contains(range.endContainer)) return null;
     if (container.querySelector('mark[part~="search-match"]')) this.clearSearchPaint(container);
-    const mounted = this.mountedPageTextIndex(pageNumber);
-    if (!mounted) return null;
+    const mounted = this.mountedPageTextIndex(pageNumber)!; // the page's text layer is mounted
     const anchor = buildQuoteAnchor(range, mounted.scope);
     return anchor.kind === 'text-quote' ? { ...anchor, page: pageNumber } : anchor;
   }
@@ -2058,7 +2056,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       textRunOwners.set(node, run);
       if (node.nodeType !== textNodeType) continue;
       const textNode = node as Text;
-      const element = textNode.parentElement ?? container;
+      // The walker is rooted at an element, so every text node it yields has an element parent.
+      const element = textNode.parentElement!;
       items.push({
         text: textNode.data,
         element,
@@ -2075,7 +2074,8 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     return scope;
   }
 
-  private mountedPageTextIndex(pageNumber: number, forceMappingRefresh = false): PdfPageTextIndex | null {
+  /** Null only while the page has no mounted text layer. */
+  private mountedPageTextIndex(pageNumber: number): PdfPageTextIndex | null {
     const container = this.textLayerContainers.get(pageNumber);
     if (!container) return null;
     const cached = this.mountedPageTextIndexes.get(pageNumber);
@@ -2084,7 +2084,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       && cached.container === container
       && cached.locale === this.effectiveLocale
       && !cached.mappingDirty
-      && !forceMappingRefresh
     ) return cached;
     const scope = this.buildMountedPageScope(container);
     if (
@@ -2308,8 +2307,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
         candidate.match.start < match.start + match.length && match.start < candidateEnd)) continue;
       nonOverlapping.push(candidate);
     }
-    const mounted = this.mountedPageTextIndex(page);
-    if (!mounted) return;
+    const mounted = this.mountedPageTextIndex(page)!; // the page's text layer is mounted
     const materialized = rangesFromTextQuoteMatches(
       mounted.scope,
       nonOverlapping.map(({ match }) => ({
@@ -2320,7 +2318,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     const ranges: Array<{ matchIndex: number; match: PdfSearchMatch; range: Range }> = [];
     for (let position = 0; position < nonOverlapping.length; position++) {
       const { match, matchIndex } = nonOverlapping[position]!;
-      const range = materialized[position] ?? null;
+      const range = materialized[position];
       if (range) ranges.push({ matchIndex, match, range });
     }
     ranges.sort((a, b) => b.match.start - a.match.start);
@@ -2398,7 +2396,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     this.pageHighlightItems.clear();
     const results = new Map<number, HighlightLayerItem[]>();
     for (const pageNumber of pages) results.set(pageNumber, []);
-    const textIndexes = new Map<number, PdfPageTextIndex | null>();
+    const textIndexes = new Map<number, PdfPageTextIndex>();
     const searchPaintPages = new Set<number>();
     const budget: PdfHighlightPaintBudget = {
       work: { remainingCodeUnits: TEXT_QUOTE_LIMITS.maxSearchWorkCodeUnits },
@@ -2427,7 +2425,6 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
           pageRect = canvas.getBoundingClientRect();
           pageRects.set(pageNumber, pageRect);
         }
-        let textIndex: PdfPageTextIndex | undefined;
         if (highlight.anchor.kind === 'text-quote') {
           if (budget.remainingResolutionAttempts <= 0) break;
           if (!textIndexes.has(pageNumber)) {
@@ -2435,10 +2432,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
               searchPaintPages.add(pageNumber);
               this.clearSearchPaint(container);
             }
-            textIndexes.set(pageNumber, this.mountedPageTextIndex(pageNumber));
+            textIndexes.set(pageNumber, this.mountedPageTextIndex(pageNumber)!); // container checked above
           }
-          textIndex = textIndexes.get(pageNumber) ?? undefined;
-          if (!textIndex) continue;
+          const textIndex = textIndexes.get(pageNumber)!;
           budget.remainingResolutionAttempts--;
           const match = textIndex.index.resolve(highlight.anchor, budget.work);
           if (!match) continue;
@@ -2457,8 +2453,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     // mounted page, then materialize every admitted candidate for that page as one synchronous
     // batch instead of multiplying the comparison by the 1,000-candidate admission ceiling.
     for (const [pageNumber, options] of textOptionsByPage) {
-      const textIndex = textIndexes.get(pageNumber);
-      if (!textIndex) continue;
+      const textIndex = textIndexes.get(pageNumber)!; // every planned page indexed its text above
       const ranges = rangesFromTextQuoteMatches(
         textIndex.scope,
         options.map(({ match }) => match),
@@ -2960,7 +2955,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
   // toolbar ---------------------------------------------------------------------------------------------
 
   private annotationToolbarButtons(): HTMLElement[] {
-    return Array.from(this.shadowRoot?.querySelectorAll<HTMLElement>('[part~="annotation-tool"]') ?? []);
+    return Array.from(this.renderRoot.querySelectorAll<HTMLElement>('[part~="annotation-tool"]'));
   }
 
   private focusAnnotationToolbar(): void {
@@ -3002,8 +2997,9 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
     }));
     items.push(
       { label: this.localize('pdfViewerHighlightSelection'), disabled: !ready, run: this.highlightCurrentSelection },
-      { label: this.localize('pdfViewerEditComment'), disabled: !active, run: () => { if (active) this.openCommentEditor({ id: active.id }); } },
-      { label: this.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => { if (active) this.deleteWithFocusRepair(active, null); } },
+      // A disabled item never runs, so these two run only with an active annotation.
+      { label: this.localize('pdfViewerEditComment'), disabled: !active, run: () => this.openCommentEditor({ id: active!.id }) },
+      { label: this.localize('pdfViewerDeleteAnnotation'), disabled: !active, run: () => this.deleteAnnotation(active!.id) },
       { label: this.localize('pdfViewerUndo'), disabled: this.annotationHistoryIndex <= 0, run: () => { this.undo(); } },
       { label: this.localize('pdfViewerRedo'), disabled: this.annotationHistoryIndex >= this.annotationHistory.length, run: () => { this.redo(); } },
     );
@@ -3054,13 +3050,12 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
 
   // per-page layers ---------------------------------------------------------------------------------
 
-  private deleteWithFocusRepair(annotation: LyraPdfAnnotation, target: HTMLElement | null): void {
-    const siblings = target ? Array.from(target.parentNode?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? []) : [];
-    const index = target ? siblings.indexOf(target) : -1;
+  /** `target` is the focused annotation button handling a key, so it is rendered in its list. */
+  private deleteWithFocusRepair(annotation: LyraPdfAnnotation, target: HTMLElement): void {
+    const siblings = Array.from(target.parentNode!.querySelectorAll<HTMLElement>('[part~="annotation"]'));
+    const index = siblings.indexOf(target);
     const neighbour = (siblings[index + 1] ?? siblings[index - 1])?.dataset['annotationId'] ?? null;
-    const hadFocus = target !== null;
     if (!this.deleteAnnotation(annotation.id)) return;
-    if (!hadFocus) return;
     this.focusedAnnotationId = neighbour;
     const list = this.shadowRoot?.querySelector<LyraVirtualList>(tag('virtual-list'));
     void Promise.resolve(list?.updateComplete).then(() => {
@@ -3084,7 +3079,7 @@ export class LyraPdfViewer extends DocumentAnchorTarget(LyraPdfViewerBase) {
       this.activateAnnotation(null);
       return;
     }
-    const buttons = Array.from(target.parentNode?.querySelectorAll<HTMLElement>('[part~="annotation"]') ?? []);
+    const buttons = Array.from(target.parentNode!.querySelectorAll<HTMLElement>('[part~="annotation"]'));
     const next = resolveListMove(event, { count: buttons.length, current: buttons.indexOf(target), orientation: 'both', direction: this.effectiveDirection });
     if (next === null) return;
     event.preventDefault();

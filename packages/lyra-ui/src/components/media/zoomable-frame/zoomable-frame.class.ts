@@ -215,8 +215,9 @@ function safeReferrerPolicy(value: unknown): ReferrerPolicy | null {
 function parseZoomLevels(value: unknown): readonly number[] {
   if (typeof value !== 'string') return DEFAULT_ZOOM_LEVEL_VALUES;
   const source = value.slice(0, MAX_ZOOM_LEVEL_SOURCE_CODE_UNITS);
+  // Both code units exist once the value is longer than the admitted prefix.
   const finalTokenContinues = value.length > MAX_ZOOM_LEVEL_SOURCE_CODE_UNITS &&
-    /\S/u.test(source.at(-1) ?? '') && /\S/u.test(value[MAX_ZOOM_LEVEL_SOURCE_CODE_UNITS] ?? '');
+    /\S/u.test(source.at(-1)!) && /\S/u.test(value[MAX_ZOOM_LEVEL_SOURCE_CODE_UNITS]!);
   const tokenPattern = /\S+/g;
   const unique = new Set<number>();
   let tokenCount = 0;
@@ -765,8 +766,7 @@ export class LyraZoomableFrame extends LyraElement<LyraZoomableFrameEventMap> {
   };
 
   private handleFrameEvent(type: 'load' | 'error', source: Event): void {
-    const frame = source.currentTarget as HTMLIFrameElement | null;
-    const meta = frame ? this.frameMeta.get(frame) : undefined;
+    const meta = this.frameMeta.get(source.currentTarget as HTMLIFrameElement);
     if (!meta) {
       source.stopPropagation();
       return;

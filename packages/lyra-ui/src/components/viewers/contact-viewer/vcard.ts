@@ -176,7 +176,7 @@ function parseProperty(line: string): ParsedProperty {
   const colon = propertyColon(line);
   if (colon <= 0) throw malformed('property is missing its value delimiter');
   const head = splitOutsideQuotes(line.slice(0, colon), ';');
-  const rawName = head.shift()?.trim() ?? '';
+  const rawName = head.shift()!.trim(); // splitOutsideQuotes() always returns at least one part
   const name = rawName.slice(rawName.lastIndexOf('.') + 1).toUpperCase();
   if (!/^[A-Z][A-Z0-9-]*$/.test(name)) throw malformed('invalid property name');
 

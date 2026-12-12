@@ -722,9 +722,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
 
   private focusCellAt(index: number): void {
     const cells = this.sortedLayout;
-    if (index < 0 || index >= cells.length) return;
     this.activeCellIndex = index;
-    const cell = cells[index]!; // safe: bounds checked above (0 <= index < cells.length)
+    const cell = cells[index]!; // safe: the only caller clamps index into sortedLayout
     this.activeCellId = cell.cellId;
     const number = getNumberFormat(this.effectiveLocale);
     this.announcer.announce(
@@ -789,8 +788,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (key === 'ArrowRight') dx = rtlFlip;
     else if (key === 'ArrowLeft') dx = -rtlFlip;
     else if (key === 'ArrowDown') dy = 1;
-    else if (key === 'ArrowUp') dy = -1;
-    else return false;
+    else dy = -1; // ArrowUp: the only caller passes arrow keys (isArrowKey)
     return this.commitPlacement(
       cell.cellId,
       { x: cell.x + dx, y: cell.y + dy, w: cell.w, h: cell.h },
@@ -808,8 +806,7 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (key === 'ArrowRight') dw = rtlFlip;
     else if (key === 'ArrowLeft') dw = -rtlFlip;
     else if (key === 'ArrowDown') dh = 1;
-    else if (key === 'ArrowUp') dh = -1;
-    else return false;
+    else dh = -1; // ArrowUp: the only caller passes arrow keys (isArrowKey)
     return this.commitPlacement(
       cell.cellId,
       { x: cell.x, y: cell.y, w: cell.w + dw, h: cell.h + dh },

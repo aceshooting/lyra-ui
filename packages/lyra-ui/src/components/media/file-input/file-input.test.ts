@@ -2009,6 +2009,11 @@ describe("reviewed Web Awesome Pro file-input surface", () => {
     expect(el.checkValidity()).to.be.false;
     el.resetValidity();
     expect(el.checkValidity()).to.be.true;
+    // A nullable binding clears the custom error like an empty message.
+    el.setCustomValidity("Rejected again.");
+    Reflect.apply(el.setCustomValidity, el, [null]);
+    expect(el.validity.customError).to.equal(false);
+    expect(el.validationMessage).to.equal("");
   });
 
   it("removes files through the public part and emits native input/change", async () => {

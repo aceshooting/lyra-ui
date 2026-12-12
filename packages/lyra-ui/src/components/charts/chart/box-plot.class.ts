@@ -106,12 +106,9 @@ function isBoxPlotSeries(value: unknown): value is LyraBoxPlotSeries {
   return hasArraySeriesData(value);
 }
 
+/** `value` is a snapshotPublicCollection() result: a frozen plain array when it is an array. */
 function normalizeBoxPlotSeries(value: unknown): readonly LyraBoxPlotSeries[] {
-  try {
-    return Object.freeze(Array.isArray(value) ? value.filter(isBoxPlotSeries) : []);
-  } catch {
-    return Object.freeze([]);
-  }
+  return Object.freeze(Array.isArray(value) ? value.filter(isBoxPlotSeries) : []);
 }
 
 // FALLBACK_GRID_COLOR/FALLBACK_TICK_COLOR/FALLBACK_LEGEND_COLOR/FALLBACK_TOOLTIP_BG/
@@ -991,17 +988,12 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   private formatValue(
     value: number,
-    surface: Exclude<LyraChartFormatSurface, 'export'>,
+    surface: Exclude<LyraChartFormatSurface, 'export' | 'visual'>,
     metadata: LyraChartFormatterMetadata = {},
   ): string {
-    const legacyContext: LyraChartValueFormatterContext | undefined =
-      surface === 'spoken'
-        ? 'table'
-        : surface === 'visual'
-          ? undefined
-          : surface;
+    const legacyContext: LyraChartValueFormatterContext = surface === 'spoken' ? 'table' : surface;
     return callerFormatterText(this.formatter, { value, surface, ...metadata }) ??
-      (legacyContext ? callerFormatterText(this.valueFormatter, value, legacyContext) : undefined) ??
+      callerFormatterText(this.valueFormatter, value, legacyContext) ??
       formatChartValue(value, this.effectiveLocale);
   }
 
@@ -1164,8 +1156,8 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
     if (this.boxDatumsMemo?.sample === sample) return this.boxDatumsMemo.value;
     const datums: LyraBoxPlotPointDetail[] = [];
     for (const datasetIndex of sample.seriesIndexes) {
-      const series = this.datasets[datasetIndex];
-      if (!series) continue;
+      // The sample is memoized on these datasets and indexes within their count.
+      const series = this.datasets[datasetIndex]!;
       for (const index of sample.rowIndexes) {
         const point = series.data[index];
         if (!this.validPoint(point)) continue;

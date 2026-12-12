@@ -355,6 +355,19 @@ describe('<lr-audio-waveform> trim selection', () => {
     expect(start.getAttribute('aria-valuetext')).to.equal('0:01.4');
   });
 
+  it('moves a handle by the default step when trim-step is not positive', async () => {
+    const el = await mountTrim();
+    el.trimStep = 0;
+    await el.updateComplete;
+    await focusByKeyboard(part(el, 'trim-end')!);
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(el.trimEnd).to.be.closeTo(1.4, 1e-9);
+    el.trimStep = -2;
+    await el.updateComplete;
+    await sendKeys({ press: 'ArrowLeft' });
+    expect(el.trimEnd).to.be.closeTo(1.3, 1e-9);
+  });
+
   it('drags a handle with the pointer and commits once on release', async () => {
     const el = await mountTrim();
     const handle = part(el, 'trim-end')!;

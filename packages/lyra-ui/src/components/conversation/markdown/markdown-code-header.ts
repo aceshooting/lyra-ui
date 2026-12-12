@@ -13,7 +13,7 @@ interface HeaderOptions {
   isEnabled(): boolean;
   contentVersion(): unknown;
   getContentRoot(): ParentNode | null;
-  getChangedRoots?(): readonly ParentNode[];
+  getChangedRoots(): readonly ParentNode[];
   localize(key: string, fallback?: string, values?: Record<string, string>): string;
   /** Formats a 1-based block ordinal for the effective locale. */
   formatIndex(index: number): string;
@@ -148,7 +148,7 @@ export class MarkdownCodeHeaderController implements ReactiveController {
     if (root !== this.contentRoot || version !== this.contentVersion) {
       this.contentRoot = root;
       this.contentVersion = version;
-      const roots = this.options.getChangedRoots?.() ?? [root];
+      const roots = this.options.getChangedRoots();
       if (roots.includes(root)) { this.liveButtons.clear(); this.liveFrames.clear(); }
       else for (const [index, frame] of this.liveFrames) if (!frame.isConnected) {
         this.liveFrames.delete(index); this.liveButtons.delete(index);

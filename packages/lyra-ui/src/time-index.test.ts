@@ -20,7 +20,9 @@ it('rejects malformed timestamp identity without reading accessors or truncating
   const accessor = [0];
   Object.defineProperty(accessor, '0', { get: () => { reads++; return 0; } });
   const revoked = Proxy.revocable([], {}); revoked.revoke();
-  for (const values of [accessor, revoked.proxy, [1, 1], [2, 1], [NaN], [Infinity], [8.64e15 + 1], new Array<number>(2), Array.from({ length: 10001 }, (_, i) => i)]) {
+  // An array-like record is not an array, even with an in-range length.
+  const arrayLike = { length: 1, 0: 1 } as unknown as number[];
+  for (const values of [accessor, revoked.proxy, arrayLike, [1, 1], [2, 1], [NaN], [Infinity], [8.64e15 + 1], new Array<number>(2), Array.from({ length: 10001 }, (_, i) => i)]) {
     expect(() => createTimeIndex(values)).to.throw(TimeIndexError);
   }
   expect(reads).to.equal(0);

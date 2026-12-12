@@ -1124,6 +1124,16 @@ it('opts into isolated SI text, reacts to unit and locale changes and exposes fa
   expect(field.shadowRoot?.querySelector('slot')?.assignedNodes()[0]?.textContent).to.equal('Unavailable');
 });
 
+it('restores the default SI prefix bounds when their attributes are removed', async () => {
+  const el = await fixture<LyraFormatNumber>(html`<lr-format-number locale="en" scale="si" unit="W" min-prefix="k" max-prefix="k" value="1500000000"></lr-format-number>`);
+  const text = () => el.shadowRoot?.querySelector('bdi')?.textContent;
+  expect(text()).to.include('kW');
+  el.removeAttribute('min-prefix');
+  el.removeAttribute('max-prefix');
+  await el.updateComplete;
+  expect(text()).to.equal('1.5\u202fGW');
+});
+
 it('formats exact minor units from markup and property writes and restores the default scale', async () => {
   const el = await fixture<LyraFormatNumber>(html`<lr-format-number locale="en-US" value="900719925474099301" minor-units="2" type="currency">Unknown</lr-format-number>`);
   const text = () => el.shadowRoot?.querySelector('bdi')?.textContent;

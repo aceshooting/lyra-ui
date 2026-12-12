@@ -984,7 +984,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
       if (pending.kind === 'chip') {
         if (pending.targetValue) {
           const part = pending.group === 'relationship' ? 'relationship-chips' : 'node-type-chips';
-          const chip = [...(this.shadowRoot?.querySelectorAll<HTMLElement>(`[part="${part}"] ${tag('chip')}`) ?? [])].find(
+          const chip = [...this.renderRoot.querySelectorAll<HTMLElement>(`[part="${part}"] ${tag('chip')}`)].find(
             (candidate) => candidate.getAttribute('value') === pending.targetValue
           );
           if (chip) {
@@ -997,7 +997,7 @@ export class LyraGraphQueryBuilder extends LyraFormControlElement<LyraGraphQuery
         return;
       }
       if (pending.targetId) {
-        const item = [...(this.shadowRoot?.querySelectorAll<HTMLElement>('[data-query-id]') ?? [])].find(
+        const item = [...this.renderRoot.querySelectorAll<HTMLElement>('[data-query-id]')].find(
           (candidate) => candidate.dataset['queryId'] === pending.targetId
         );
         const action = item?.querySelector<HTMLElement>(`[part="${pending.action}"]`);

@@ -756,8 +756,8 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     const rawIndex = this.activeIndex;
     const previousIndex = this.clampIndex(rawIndex);
     const open = this.open;
-    const step = this.steps[index];
-    if (!step) return;
+    // next(), back() and goToStep() only pass an index already clamped into the non-empty list.
+    const step = this.steps[index]!;
     const request = this.emit(
       'lr-tour-step-change-request',
       Object.freeze({ index, previousIndex, step, via }),
@@ -1128,7 +1128,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
 
     const total = this.steps.length;
     const isLastStep = this.activeIndex >= total - 1;
-    const headingName = (step.heading ?? '').trim();
+    const headingName = step.heading.trim();
     // Presence-based, matching lr-dialog's `hostAriaLabel !== null` test: `aria-label=""` is the
     // author declaring the panel has no accessible name, which is a different statement from not
     // declaring one. Reading it truthily did not merely ignore that -- with a `heading` present it
@@ -1180,7 +1180,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
             ?data-unanchored=${this.unanchored}
             @keydown=${this.onPopoverKeyDown}
           >
-            <span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading ?? ''}</span>
+            <span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span>
             <div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}>
               <slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}
             </div>

@@ -445,7 +445,7 @@ function labelText(label: Element, exclude?: Node): string {
   let remaining = LABEL_TEXT_MAX_NODES;
   const read = (node: Node, depth: number): string => {
     if (node === exclude || depth > LABEL_TEXT_MAX_DEPTH || --remaining < 0) return '';
-    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? '';
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent!;
     let children: ArrayLike<Node> = node.childNodes;
     if (node.nodeType === Node.ELEMENT_NODE) {
       const element = node as Element;
@@ -736,7 +736,8 @@ export class ExternalLabelController implements ReactiveController {
       return;
     }
     if (target.getAttribute('aria-label') !== name) return;
-    if (had) target.setAttribute('aria-label', previous ?? '');
+    // `had` and `previous` are read together, so a present attribute recorded its string value.
+    if (had) target.setAttribute('aria-label', previous!);
     else target.removeAttribute('aria-label');
   }
 
