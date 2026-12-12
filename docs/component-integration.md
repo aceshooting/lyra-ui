@@ -277,7 +277,7 @@ imports directly. Transitive edges are other registrations reachable through tho
 | <a id="lr-rubric-form"></a>`lr-rubric-form` | forms | `import '@aceshooting/lyra-ui/components/lr-rubric-form.js';` | none | `lr-checkbox`, `lr-checkbox-group`, `lr-option`, `lr-segmented`, `lr-select`, `lr-slider`, `lr-textarea` | none | 133.4 KiB |
 | <a id="lr-sankey"></a>`lr-sankey` | data | `import '@aceshooting/lyra-ui/components/lr-sankey.js';` | none | none | none | 51.4 KiB |
 | <a id="lr-scatter-chart"></a>`lr-scatter-chart` | charts | `import '@aceshooting/lyra-ui/components/lr-scatter-chart.js';` | `chart.js`, `chartjs-plugin-annotation`, `chartjs-plugin-datalabels`, `chartjs-plugin-zoom` | `lr-chart`, `lr-skeleton` | none | 113.8 KiB |
-| <a id="lr-scheduler"></a>`lr-scheduler` | data | `import '@aceshooting/lyra-ui/components/lr-scheduler.js';` | none | none | none | 53.5 KiB |
+| <a id="lr-scheduler"></a>`lr-scheduler` | data | `import '@aceshooting/lyra-ui/components/lr-scheduler.js';` | none | none | none | 53.4 KiB |
 | <a id="lr-scroller"></a>`lr-scroller` | layout | `import '@aceshooting/lyra-ui/components/lr-scroller.js';` | none | none | none | 32.8 KiB |
 | <a id="lr-section-nav"></a>`lr-section-nav` | layout | `import '@aceshooting/lyra-ui/components/lr-section-nav.js';` | none | none | none | 29.6 KiB |
 | <a id="lr-segmented"></a>`lr-segmented` | layout | `import '@aceshooting/lyra-ui/components/lr-segmented.js';` | none | none | none | 38.1 KiB |

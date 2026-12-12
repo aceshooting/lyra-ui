@@ -29,7 +29,7 @@
   "toolchain": {
     "@types/node": "22.20.8",
     "@types/react": "19.3.3",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "react": "19.3.1",
     "svelte": "5.60.2",
     "typescript": "7.0.2",
@@ -38,7 +38,7 @@
   },
   "packageManagers": {
     "npm": "10.9.9",
-    "pnpm": "12.28.0"
+    "pnpm": "12.29.0"
   },
   "profiles": [
     {

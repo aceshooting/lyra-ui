@@ -220,9 +220,11 @@ const coreRawBudget = {
   // PDF annotations and forms (with their lazily loaded drawing and form runtime chunk), the audio
   // waveform and this release's reentrancy, focus and export fixes bring the installed graph to
   // 6,955,723 raw bytes across 23 files. The next 64-byte boundary is 6,955,776.
-  reviewedCoreMeasurementBytes: 6_955_723,
+  // The scheduler's collapsed-column track sizing for current WebKit brings the same 23-file graph
+  // to 6,955,795 raw bytes. The next 64-byte boundary is 6,955,840.
+  reviewedCoreMeasurementBytes: 6_955_795,
   reviewedRequiredShikiAssetBytes: 466_610,
-  selectedRegressionHeadroomBytes: 53,
+  selectedRegressionHeadroomBytes: 45,
 };
 
 /**

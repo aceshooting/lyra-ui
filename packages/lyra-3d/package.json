@@ -29,7 +29,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "sideEffects": [
     "./dist/**/*.worker.js"
   ],
@@ -103,7 +103,7 @@
     "@types/node": "^22.20.8",
     "@types/three": "^0.187.0",
     "fast-check": "^4.11.0",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2"
   },

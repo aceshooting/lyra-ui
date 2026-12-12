@@ -130,8 +130,11 @@ export const styles = css`
     block-size: calc(var(--_lr-scheduler-slots) * var(--_lr-scheduler-slot));
     pointer-events: none;
   }
+  /* An explicit block size, not grid stretch: a column holds only positioned events, and an engine
+     that relays out one column after its events change can otherwise drop it to zero height. */
   [part='day-column'] {
     position: relative; min-inline-size: 0;
+    block-size: calc(var(--_lr-scheduler-slots) * var(--_lr-scheduler-slot));
     border-inline-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
     background-image:
       repeating-linear-gradient(to bottom,

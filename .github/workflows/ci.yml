@@ -280,7 +280,7 @@ jobs:
     if: needs.changes.outputs.runtime != 'false'
     timeout-minutes: 20
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --shm-size=2g
     env:
       WTR_BROWSER: chromium
@@ -328,7 +328,7 @@ jobs:
     # degraded -- apt sets no default Acquire::Retries and its timeout only fires on a fully idle
     # socket. The tag MUST match the `playwright` devDependency; release-integrity asserts it.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # Docker defaults /dev/shm to 64MB. Chromium keeps its tile/compositor buffers
       # there, and this repo has already been bitten once by exhausting it (see the
       # --disable-dev-shm-usage note in web-test-runner.config.js): the renderer dies with
@@ -422,7 +422,7 @@ jobs:
     # degraded -- apt sets no default Acquire::Retries and its timeout only fires on a fully idle
     # socket. The tag MUST match the `playwright` devDependency; release-integrity asserts it.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # Docker defaults /dev/shm to 64MB. Chromium keeps its tile/compositor buffers
       # there, and this repo has already been bitten once by exhausting it (see the
       # --disable-dev-shm-usage note in web-test-runner.config.js): the renderer dies with
@@ -753,7 +753,7 @@ jobs:
     # Same Playwright image as the Storybook crawl: browsers and OS dependencies ship inside it.
     # The tag MUST match the `playwright` devDependency.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --shm-size=2g
     env:
       HOME: /root
@@ -847,7 +847,7 @@ jobs:
         lane: [contract, peers-and-frameworks]
     # The matching image provides all three engines and their OS dependencies before consumers.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --shm-size=2g -v /usr/share/fonts:/usr/share/host-fonts:ro
     env:
       HOME: /root
@@ -1141,7 +1141,7 @@ jobs:
     # degraded -- apt sets no default Acquire::Retries and its timeout only fires on a fully idle
     # socket. The tag MUST match the `playwright` devDependency; release-integrity asserts it.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # Docker defaults /dev/shm to 64MB. Chromium keeps its tile/compositor buffers
       # there, and this repo has already been bitten once by exhausting it (see the
       # --disable-dev-shm-usage note in web-test-runner.config.js): the renderer dies with
@@ -1206,7 +1206,7 @@ jobs:
     # degraded -- apt sets no default Acquire::Retries and its timeout only fires on a fully idle
     # socket. The tag MUST match the `playwright` devDependency; release-integrity asserts it.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # Docker defaults /dev/shm to 64MB. Chromium keeps its tile/compositor buffers
       # there, and this repo has already been bitten once by exhausting it (see the
       # --disable-dev-shm-usage note in web-test-runner.config.js): the renderer dies with
@@ -1262,7 +1262,7 @@ jobs:
     name: docs-and-storybook / show-code
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --shm-size=2g -v /usr/share/fonts:/usr/share/host-fonts:ro
     env:
       HOME: /root
@@ -1377,7 +1377,7 @@ jobs:
     # degraded -- apt sets no default Acquire::Retries and its timeout only fires on a fully idle
     # socket. The tag MUST match the `playwright` devDependency; release-integrity asserts it.
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       # Docker defaults /dev/shm to 64MB. Chromium keeps its tile/compositor buffers
       # there, and this repo has already been bitten once by exhausting it (see the
       # --disable-dev-shm-usage note in web-test-runner.config.js): the renderer dies with
@@ -1488,7 +1488,7 @@ jobs:
     # and container create/teardown, which measured 20-30 s and occasionally over five minutes for
     # about a minute of work. An empty image means no job container, as in test-all-browsers.yml.
     container:
-      image: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && 'mcr.microsoft.com/playwright:v1.65.2-noble' || '' }}
+      image: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && 'mcr.microsoft.com/playwright:v1.66.0-noble' || '' }}
       options: --shm-size=2g
     env:
       HOME: ${{ contains(fromJSON('["lyra-3d","lyra-map"]'), matrix.package) && '/root' || '/home/runner' }}
@@ -1554,7 +1554,7 @@ jobs:
             shard_total: 1
             install_browser: chromium
             docx_browser: chromium
-            container: 'mcr.microsoft.com/playwright:v1.65.2-noble'
+            container: 'mcr.microsoft.com/playwright:v1.66.0-noble'
           - browser: chrome
             node-version: 22
             shard_index: 1
@@ -1575,21 +1575,21 @@ jobs:
             shard_total: 2
             install_browser: firefox
             docx_browser: webkit
-            container: 'mcr.microsoft.com/playwright:v1.65.2-noble'
+            container: 'mcr.microsoft.com/playwright:v1.66.0-noble'
           - browser: firefox
             node-version: 22
             shard_index: 2
             shard_total: 2
             install_browser: firefox
             docx_browser: firefox
-            container: 'mcr.microsoft.com/playwright:v1.65.2-noble'
+            container: 'mcr.microsoft.com/playwright:v1.66.0-noble'
           - browser: safari
             node-version: 22
             shard_index: 1
             shard_total: 1
             install_browser: webkit
             docx_browser: ''
-            container: 'mcr.microsoft.com/playwright:v1.65.2-noble'
+            container: 'mcr.microsoft.com/playwright:v1.66.0-noble'
     runs-on: ubuntu-latest
     # 4 of 6 legs run in the official Playwright image, which ships the browser binaries and
     # every OS-level dependency -- no apt, no browser download. Only the branded chrome/msedge

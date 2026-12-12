@@ -241,6 +241,24 @@ describe('<lr-scheduler>', () => {
       expect(root(el).querySelector('[part~="event-pending"]')!.textContent).to.contain('New event');
     });
 
+    it('keeps every day column at the full grid height after an event moves between days', async () => {
+      const el = await mount(EVENTS, { editable: true });
+      const start = point(el, 3, 14 * 60 + 10);
+      const target = point(el, 4, 16 * 60 + 10);
+      pointer(eventButton(el, 'thu'), 'pointerdown', start.x, start.y);
+      pointer(eventButton(el, 'thu'), 'pointermove', target.x, target.y);
+      await el.updateComplete;
+      const moved = oneEvent(el, 'lr-event-move');
+      pointer(eventButton(el, 'thu'), 'pointerup', target.x, target.y);
+      await moved;
+      el.events = [...EVENTS];
+      await el.updateComplete;
+      const grid = root(el).querySelector<HTMLElement>('[part="columns"]')!.getBoundingClientRect().height;
+      const heights = [...root(el).querySelectorAll<HTMLElement>('[part="day-column"]')].map(column => column.getBoundingClientRect().height);
+      expect(grid).to.be.above(0);
+      expect(heights).to.deep.equal(heights.map(() => grid));
+    });
+
     it('moves and resizes an event by dragging, and a cancelled pointer leaves no change', async () => {
       const el = await mount(EVENTS, { editable: true });
       const thu = eventButton(el, 'thu');

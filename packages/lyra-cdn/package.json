@@ -34,7 +34,7 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "pnpm@12.28.0",
+  "packageManager": "pnpm@12.29.0",
   "sideEffects": true,
   "jsdelivr": "./dist/lyra-ui.loader.js",
   "unpkg": "./dist/lyra-ui.loader.js",
@@ -76,6 +76,6 @@
     "@aceshooting/lyra-gen": "workspace:*",
     "@aceshooting/lyra-map": "workspace:*",
     "@aceshooting/lyra-ui": "workspace:*",
-    "playwright": "^1.65.2"
+    "playwright": "^1.66.0"
   }
 }

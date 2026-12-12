@@ -688,7 +688,7 @@ it('settles fractional bordered row and detail heights under CSS zoom', async ()
   expect(Math.abs(measuredAfterBorder - borderChanged), `border-only measured ${measuredAfterBorder} vs ${borderChanged}`).to.be.at.most(0.1);
   element.scrollToIndex(2, { align: 'start' });
   await settleFrames();
-  const viewportTop = body.getBoundingClientRect().top + body.clientTop * 1.25;
+  const viewportTop = body.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(body).borderTopWidth) * 1.25;
   expect(Math.abs(row.getBoundingClientRect().top - viewportTop)).to.be.at.most(1);
   const outer = wrapper.querySelector<HTMLElement>('#outer')!;
   const initialWindowY = window.scrollY;

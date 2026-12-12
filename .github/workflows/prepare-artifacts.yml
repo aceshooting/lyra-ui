@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
-      image: ${{ inputs.mode == 'release' && 'mcr.microsoft.com/playwright:v1.65.2-noble' || '' }}
+      image: ${{ inputs.mode == 'release' && 'mcr.microsoft.com/playwright:v1.66.0-noble' || '' }}
       options: --shm-size=2g
     defaults:
       run:
