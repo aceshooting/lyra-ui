@@ -4629,9 +4629,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 80750,
+        "bytes": 80781,
         "kib": 78.9,
-        "bundleSha256": "09735a1625ee738559b41395f6d76b0aac6ab04b1f6024608410d2df607569e1",
+        "bundleSha256": "6f31437a7400ea771cf1bdda770ce880c133195331c1b90fee87584f832c6e2f",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -4652,9 +4652,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 97264,
+        "bytes": 97299,
         "kib": 95,
-        "bundleSha256": "a3e55734f218a58ad793e806220cda8e0810405f42ed5917b42a901df4517215",
+        "bundleSha256": "7d7127e981a8b20f6ae0e2fa850b17aa9f88ca77ca819e25347ae53a130df6da",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -5481,9 +5481,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 189481,
-        "kib": 185,
-        "bundleSha256": "00d1cc33aba965e429a98230d1699821ad81fc94dd38da4c3988787117ed6ace",
+        "bytes": 189512,
+        "kib": 185.1,
+        "bundleSha256": "1add808bfb55d2d28d1268413998abee3ec7e697b0e8681dfee45d5d9df39c4e",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
@@ -7987,9 +7987,9 @@
       },
       "gzip": {
         "status": "measured",
-        "bytes": 82737,
+        "bytes": 82752,
         "kib": 80.8,
-        "bundleSha256": "83ea625fdc54683c6d05e7f2bb6259ef21ea4b2114d56903b88fcb17893abb44",
+        "bundleSha256": "38802ccff4939c63f42e49df52dae10ea14162d70b26c0ac60ed551ecafef7fe",
         "limitation": "Self-contained standalone entry; shared Lit/Lyra layers are counted again for every component and optional peers are externalized."
       }
     },
