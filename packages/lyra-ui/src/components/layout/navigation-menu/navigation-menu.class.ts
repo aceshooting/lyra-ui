@@ -11,7 +11,7 @@ import { styleMap } from '../../../internal/style-map.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { resolveCssLength } from '../../../internal/css-length.js';
-import { hasCustomState, setCustomState } from '../../../internal/custom-states.js';
+import { setCustomState } from '../../../internal/custom-states.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
@@ -1172,7 +1172,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
    * The row is measured as the bar layout would draw it: the `collapsed` custom state and the
    * items' stacked layout markers are lifted for the read, so styles shown only while collapsed
    * (icons in the folded list, say) never count against the expanded row. Both are restored in the
-   * same task, before any observer or paint can see them.
+   * same task, before any observer or paint can see them. The state comes from `collapsedLayout`,
+   * never read back from the state set: WebKit can collect the set's script wrapper, after which
+   * `has()` answers `false` while `:state(collapsed)` still matches.
    */
   private measureAutoRow(): AutoRowSizes | undefined {
     const list = this.listElement;
@@ -1181,7 +1183,7 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     if (this.collapsedLayout && this.openItem) return this.autoRow;
     if (this.measuringAutoRow) return this.autoRow;
     this.measuringAutoRow = true;
-    const collapsedState = hasCustomState(this.menuInternals, 'collapsed');
+    const collapsedState = this.collapsedLayout;
     const stackedBases: HTMLElement[] = [];
     const stages: AutoRowStage[] = [];
     const actions = this.hasActions ? this.actionsElement : null;

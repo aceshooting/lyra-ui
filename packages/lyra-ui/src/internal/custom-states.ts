@@ -12,13 +12,30 @@
  */
 
 /**
+ * Each element's `CustomStateSet`, held strongly for as long as its `ElementInternals` lives.
+ * WebKit can garbage-collect the set's script wrapper when nothing references it, and the
+ * replacement wrapper then reads back empty (`has()` answers false) while `:state()` still matches,
+ * so every read must go through the first wrapper this module saw.
+ */
+const retainedStates = new WeakMap<ElementInternals, CustomStateSet>();
+
+function statesOf(internals: ElementInternals | undefined): CustomStateSet | undefined {
+  if (!internals) return undefined;
+  const retained = retainedStates.get(internals);
+  if (retained) return retained;
+  const states: CustomStateSet | undefined = internals.states;
+  if (states) retainedStates.set(internals, states);
+  return states;
+}
+
+/**
  * Adds or removes one CSS custom state, tolerating every environment that cannot take it: a DOM
  * with no `ElementInternals` at all (`states` undefined behind a shim), and the engines that
  * shipped `CustomStateSet` accepting only dashed idents. A custom state is a styling convenience,
  * so a rejected state name must never break the validity it describes.
  */
 export function setCustomState(internals: ElementInternals | undefined, name: string, present: boolean): void {
-  const states: CustomStateSet | undefined = internals?.states;
+  const states = statesOf(internals);
   if (!states) return;
   try {
     if (present) states.add(name);
@@ -35,7 +52,7 @@ export function setCustomState(internals: ElementInternals | undefined, name: st
  */
 export function hasCustomState(internals: ElementInternals | undefined, name: string): boolean {
   try {
-    return internals?.states?.has(name) === true;
+    return statesOf(internals)?.has(name) === true;
   } catch {
     return false;
   }

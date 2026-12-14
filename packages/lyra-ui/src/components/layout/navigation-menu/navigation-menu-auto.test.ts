@@ -271,6 +271,30 @@ describe('lr-navigation-menu mobile-breakpoint="auto" with collapsed-only item s
     header.style.inlineSize = `${Math.floor(needed) - 1 + CHROME}px`;
     await waitUntil(() => menu.collapsed, 'a row 1px too wide still collapses');
   });
+
+  it('lifts the collapsed state for the measurement even when the state set reads back empty', async () => {
+    // WebKit can collect a CustomStateSet's script wrapper under memory pressure; the replacement
+    // then answers has() with false although :state() still matches. Model that with a stub.
+    const wide = await foldedIconHeader(2000);
+    const needed = layoutRow(wide.menu);
+    const { header, menu } = await foldedIconHeader(CHROME + 120);
+    await waitUntil(() => menu.collapsed, 'a narrow header collapses');
+    const proto = CustomStateSet.prototype;
+    const has = Object.getOwnPropertyDescriptor(proto, 'has')!;
+    Object.defineProperty(proto, 'has', { ...has, value: () => false });
+    try {
+      header.style.inlineSize = `${CHROME + 140}px`;
+      await settle();
+      await settle();
+      expect(menu.collapsed, 'still too narrow').to.equal(true);
+      expect(menu.matches(':state(collapsed)'), 'a measurement restores the collapsed state').to.equal(true);
+      header.style.inlineSize = `${Math.ceil(needed) + 3 + CHROME}px`;
+      await waitUntil(() => !menu.collapsed, `the ${needed}px words-only row fits ${Math.ceil(needed) + 3}px`);
+      expect(menu.matches(':state(collapsed)'), 'the expanded menu drops the collapsed state').to.equal(false);
+    } finally {
+      Object.defineProperty(proto, 'has', has);
+    }
+  });
 });
 
 for (const mode of ['icons', 'labels'] as const) {

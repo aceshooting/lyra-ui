@@ -24,6 +24,24 @@ describe('custom states', () => {
     expect(hasCustomState(probe.internals, 'user-invalid')).to.equal(false);
   });
 
+  it('keeps reading the first state set when the engine later hands out a fresh empty wrapper', () => {
+    // Simulates WebKit collecting an unreferenced CustomStateSet wrapper: the replacement reads back
+    // empty although the element still matches :state().
+    const probe = document.createElement('lr-custom-states-probe') as StatesProbe;
+    document.body.append(probe);
+    try {
+      setCustomState(probe.internals, 'collapsed', true);
+      Object.defineProperty(probe.internals, 'states', { configurable: true, get: () => new Set<string>() });
+      expect(hasCustomState(probe.internals, 'collapsed')).to.equal(true);
+      expect(probe.matches(':state(collapsed)')).to.equal(true);
+      setCustomState(probe.internals, 'collapsed', false);
+      expect(hasCustomState(probe.internals, 'collapsed')).to.equal(false);
+      expect(probe.matches(':state(collapsed)')).to.equal(false);
+    } finally {
+      probe.remove();
+    }
+  });
+
   it('treats missing internals, a missing CustomStateSet and a rejecting engine as an absent state', () => {
     expect(hasCustomState(undefined, 'blank')).to.equal(false);
     expect(hasCustomState({} as ElementInternals, 'blank')).to.equal(false);

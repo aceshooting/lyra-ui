@@ -54,13 +54,13 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-checkbox` · lr-checkbox.js · `stable` since `4.0.0` · ~50 KiB gzip — a boolean form control.
 - `lr-switch` · lr-switch.js · `stable` since `4.0.0` · ~49 KiB gzip — a boolean toggle-switch form control.
 - `lr-slider` · lr-slider.js · `stable` since `4.0.0` · ~51 KiB gzip — a numeric range control (e.g.
-- `lr-radio` · lr-radio.js · `stable` since `4.0.0` · ~49 KiB gzip — a form-associated single-choice control.
+- `lr-radio` · lr-radio.js · `stable` since `4.0.0` · ~50 KiB gzip — a form-associated single-choice control.
 - `lr-radio-button` · lr-radio-button.js · `stable` since `8.0.0` · ~49 KiB gzip — a single-choice control rendered as a button rather than a circle.
 - `lr-otp-input` · lr-otp-input.js · `stable` since `8.0.0` · ~48 KiB gzip — a form-associated one-time-code field: several character segments that together hold one value.
 - `lr-radio-group` · lr-radio-group.js · `stable` since `4.0.0` · ~48 KiB gzip — a labeled, keyboard-navigable group of radios.
 - `lr-checkbox-group` · lr-checkbox-group.js · `stable` since `4.0.0` · ~47 KiB gzip — a form-associated group of `<lr-checkbox>` elements.
-- `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~51 KiB gzip — an editable, form-associated list of removable tokens.
-- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~56 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
+- `lr-token-input` · lr-token-input.js · `stable` since `4.0.0` · ~52 KiB gzip — an editable, form-associated list of removable tokens.
+- `lr-code-editor` · lr-code-editor.js · `stable` since `4.0.0` · ~57 KiB gzip — dependency-free multiline code editing surface with optional line numbers.
 - `lr-color-picker` · lr-color-picker.js · `stable` since `4.0.0` · ~76 KiB gzip — a form-associated colour picker: a compact swatch trigger that opens a popover with a saturation/brightness grid, a hue slider, an...
 - `lr-emoji-picker` · lr-emoji-picker.js · `stable` since `4.0.0` · ~55 KiB gzip — a searchable, keyboard-navigable, form-associated emoji picker.
 - `lr-rubric-form` · lr-rubric-form.js · `stable` since `4.0.0` · ~133 KiB gzip — a configurable annotation rubric (LangSmith annotation-queue style): score, category, and freeform-comment keys with a submit-and-next...
@@ -326,7 +326,7 @@ and optional peers are excluded, so a second component usually costs much less t
 - `lr-usage-badge` · lr-usage-badge.js · `stable` since `4.0.0` · ~58 KiB gzip — a compact, static resource strip for one message or run: tokens in/out, cost, latency, with a hover or keyboard-focus tooltip breakdown.
 - `lr-widget-renderer` · lr-widget-renderer.js · `stable` since `4.0.0` · ~128 KiB gzip — renders an agent-streamed declarative JSON widget tree through an allowlisted `type -> lyra tag` registry (see `registry.ts`/`resolve.ts`...
 - `lr-voice-picker` · lr-voice-picker.js · `stable` since `4.0.0` · ~81 KiB gzip — a TTS voice selector over a host-supplied `catalog`, mirroring `lr-model-select`'s closed-dropdown/free-text-combobox dual mode...
-- `lr-agent-workspace` · lr-agent-workspace.js · `stable` since `4.2.0` · ~351 KiB gzip — a responsive, controlled shell for an AI conversation and its supporting agent state.
+- `lr-agent-workspace` · lr-agent-workspace.js · `stable` since `4.2.0` · ~352 KiB gzip — a responsive, controlled shell for an AI conversation and its supporting agent state.
 - `lr-message-parts` · lr-message-parts.js · `stable` since `7.0.0` · ~232 KiB gzip — renders ordered, interleavable provider-neutral AI message parts.
 - `lr-prompt-input` · lr-prompt-input.js · `stable` since `7.0.0` · ~185 KiB gzip — a composed AI prompt surface combining the chat composer with attachments, model and voice selection, retrieval sources, mentions, slash...
 - `lr-prompt-queue` · lr-prompt-queue.js · `stable` since `7.0.0` · ~69 KiB gzip — a controlled queue of follow-up prompts that can be edited, reordered, removed, or sent immediately while another agent turn is active.
