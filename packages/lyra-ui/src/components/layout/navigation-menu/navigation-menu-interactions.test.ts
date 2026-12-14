@@ -2,6 +2,7 @@ import { aTimeout, expect, fixture, html, nextFrame, waitUntil } from '@open-wc/
 import { sendKeys } from '@web/test-runner-commands';
 import type { TemplateResult } from 'lit';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
 import type {
   LyraNavigationMenuItem,
@@ -529,6 +530,9 @@ it('rebinds a moved disclosure to the new bar and its keyboard direction after t
   await products.updateComplete;
   await sendKeys({ press: 'Enter' });
   await sendKeys({ press: 'ArrowDown' });
+  // This is the file's first floating panel, so keyboard entry waits for the positioner's on-demand
+  // import; wait for that module before polling, so a slow chunk fetch cannot consume the focus wait.
+  await loadAnchoredOverlayRuntime();
   await waitUntil(() => document.activeElement?.id === 'products-a', 'keyboard entry uses the new owner');
   expect(getComputedStyle(panel).position).to.equal('fixed');
   await sendKeys({ press: 'Escape' });

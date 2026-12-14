@@ -1207,6 +1207,41 @@ interface RenderMarkdownOptions {
 }
 
 /**
+ * Sanitize mode renders untrusted content inside the consumer's page, where a form submits to
+ * that page's own origin with the viewer's credentials. Markdown never produces form controls, so
+ * authored ones are removed (their text content stays) along with the attributes that retarget a
+ * submission. `<input>` survives the policy only because GFM task items render a disabled checkbox;
+ * `neutralizeMarkdownInputs()` removes every other input after sanitizing.
+ */
+const MARKDOWN_FORBIDDEN_FORM_TAGS = ['form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea'];
+const MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES = [
+  'form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget',
+];
+
+/** Keeps only inert checkboxes (the GFM task-item shape) among sanitized `<input>` elements. */
+function neutralizeMarkdownInputs(markup: string): string {
+  if (!/<input\b/i.test(markup)) return markup;
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  let changed = false;
+  for (const input of template.content.querySelectorAll('input')) {
+    const type = input.getAttribute('type')?.trim().toLowerCase();
+    if (type === 'image') {
+      // Same outcome as `withoutImages`: an image button reads as its alt text.
+      input.replaceWith(input.ownerDocument.createTextNode(input.getAttribute('alt') ?? ''));
+      changed = true;
+    } else if (type !== 'checkbox') {
+      input.remove();
+      changed = true;
+    } else if (!input.hasAttribute('disabled')) {
+      input.setAttribute('disabled', '');
+      changed = true;
+    }
+  }
+  return changed ? template.innerHTML : markup;
+}
+
+/**
  * The optional-peer load / parse / sanitize / fallback pipeline both variants run, returning what
  * changed rather than mutating the instance -- the caller owns every `@state` assignment and every
  * event, so this stays a pure function of its inputs.
@@ -1221,9 +1256,12 @@ export function markdownSanitizerPolicy(options: {
   if (options.htmlMode !== 'sanitize') return null;
   return {
     ADD_ATTR: ['target'],
-    FORBID_ATTR: ['style', 'data-lr-code-chrome'],
+    FORBID_ATTR: ['style', 'data-lr-code-chrome', ...MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES],
     // Authored style elements can fetch images through CSS, so `withoutImages` forbids them too.
-    ...(options.codeBlockHeader || options.withoutImages ? { FORBID_TAGS: ['style'] } : {}),
+    FORBID_TAGS: [
+      ...MARKDOWN_FORBIDDEN_FORM_TAGS,
+      ...(options.codeBlockHeader || options.withoutImages ? ['style'] : []),
+    ],
     ...(options.math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
   };
 }
@@ -1310,7 +1348,7 @@ export function finishMarkdownHtml(
     if (!deps.DOMPurify) throw new Error('The HTML sanitizer is unavailable.');
     const sanitized = deps.DOMPurify.sanitize(rawHtml, policy);
     if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
-    result = sanitized;
+    result = neutralizeMarkdownInputs(sanitized);
   }
   const styled = restoreMarkdownHighlightStyles(result);
   const guarded = hasRawHtml ? enforceMarkdownAnchorRelGuard(styled) : styled;

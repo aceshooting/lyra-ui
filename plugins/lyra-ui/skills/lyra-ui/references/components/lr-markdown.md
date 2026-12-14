@@ -81,7 +81,11 @@ uses for its own `[part="body"]`.
   `marked` version.
 - `htmlMode: 'sanitize' | 'escape' | 'trusted' = 'sanitize'` (attribute `html-mode`) — controls raw
   authored HTML. `sanitize` passes the complete rendered document through DOMPurify and fails closed
-  to plain text if the peer is unavailable; `escape` displays raw HTML source as text while ordinary
+  to plain text if the peer is unavailable; it also removes authored form controls (`form`,
+  `button`, `select`, `option`, `optgroup`, `datalist`, `textarea`, keeping their text) and the
+  `form`/`formaction`/`formenctype`/`formmethod`/`formnovalidate`/`formtarget` attributes, keeps
+  only disabled checkboxes among `<input>` elements (an image input becomes its alt text), so
+  untrusted content cannot submit a request to the page's origin; `escape` displays raw HTML source as text while ordinary
   Markdown still renders; `trusted` renders raw HTML without sanitization and is only for trusted
   content. In escape mode, a consumer `renderer.text` or `renderer.html` override replaces the
   escaping and is the consumer's responsibility.

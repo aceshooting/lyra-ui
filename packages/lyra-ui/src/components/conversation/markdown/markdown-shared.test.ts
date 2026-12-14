@@ -851,8 +851,12 @@ describe('code-block header parse contract', () => {
       const policy = markdownSanitizerPolicy({ htmlMode: 'sanitize', math, codeBlockHeader });
       expect(policy).to.deep.equal({
         ADD_ATTR: ['target'],
-        FORBID_ATTR: ['style', 'data-lr-code-chrome'],
-        ...(codeBlockHeader ? { FORBID_TAGS: ['style'] } : {}),
+        FORBID_ATTR: [
+          'style', 'data-lr-code-chrome', 'form', 'formaction', 'formenctype', 'formmethod', 'formnovalidate', 'formtarget',
+        ],
+        FORBID_TAGS: [
+          'form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea', ...(codeBlockHeader ? ['style'] : []),
+        ],
         ...(math ? { ADD_TAGS: ['semantics', 'annotation'] } : {}),
       });
       expect(policy === markdownSanitizerPolicy({ htmlMode: 'sanitize', math, codeBlockHeader })).to.equal(false);

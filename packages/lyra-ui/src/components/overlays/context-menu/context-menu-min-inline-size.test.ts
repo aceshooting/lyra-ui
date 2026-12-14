@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import '../../lr-context-menu.js';
 import '../../lr-dropdown-item.js';
+import { loadAnchoredOverlayRuntime } from '../../../internal/anchored-overlay-runtime.js';
 import type { LyraContextMenu } from './context-menu.class.js';
 
 const NO_MOTION = '--show-duration: 0ms; --hide-duration: 0ms; --lr-transition-fast: 0ms';
@@ -16,6 +17,9 @@ async function openWidth(style: string): Promise<number> {
   const popup = shell.shadowRoot!.querySelector<HTMLElement>('[part~="popup"]')!;
   const trigger = el.querySelector('button')!.getBoundingClientRect();
   el.showAt({ x: trigger.left + 5, y: trigger.top + 5 });
+  // The first open imports the shared positioner on demand; wait for that module before polling
+  // for placement, so a slow chunk fetch cannot consume the placement wait.
+  await loadAnchoredOverlayRuntime();
   await waitUntil(() => el.matches(':state(open)') && popup.style.left !== '' && popup.getBoundingClientRect().height > 0, 'the menu is placed');
   const width = popup.getBoundingClientRect().width;
   el.hide();

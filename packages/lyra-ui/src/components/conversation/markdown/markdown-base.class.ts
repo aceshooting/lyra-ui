@@ -237,7 +237,9 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   @property({ attribute: 'tab-size', converter: blankNumberConverter(4) }) tabSize = 4;
 
   /** How authored raw HTML is handled: sanitized through DOMPurify (default), escaped as visible
-   * text, or deliberately trusted. In escape mode, a consumer `renderer.text` or `renderer.html`
+   * text, or deliberately trusted. Sanitize mode also removes authored form controls and the
+   * attributes that retarget a submission, keeping only disabled checkboxes among inputs, so
+   * untrusted content cannot submit a request to the page's origin. In escape mode, a consumer `renderer.text` or `renderer.html`
    * override replaces the escaping and is the consumer's responsibility. Independently of this,
    * every markdown-native link/image `href`/`src` is always scheme-validated
    * (`http:`/`https:`/`blob:`/`mailto:`, plus `data:` for images) unless `htmlMode` is `trusted`

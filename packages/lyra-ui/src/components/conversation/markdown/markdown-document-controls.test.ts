@@ -207,11 +207,33 @@ for (const name of ['lr-markdown', 'lr-markdown-core']) {
 
 for (const name of ['lr-markdown', 'lr-markdown-core']) {
   it(`${name} applies the target policy to rendered forms`, async () => {
-    const el = await fixture<LyraMarkdown>(`<${name}></${name}>`);
+    // Sanitize mode removes forms, so the guard is exercised on trusted raw HTML.
+    const el = await fixture<LyraMarkdown>(`<${name} html-mode="trusted"></${name}>`);
     el.content = '<form target="results" rel="help"><p>Search</p></form>';
     await waitUntil(() => Boolean(el.shadowRoot!.querySelector('form')));
     const form = el.shadowRoot!.querySelector('form')!;
     expect(form.target).to.equal('results');
     expect([...form.relList].sort()).to.deep.equal(['help', 'noopener', 'noreferrer']);
+  });
+}
+
+for (const name of ['lr-markdown', 'lr-markdown-core']) {
+  it(`${name} sanitize mode removes authored form controls and keeps task checkboxes inert`, async () => {
+    const el = await fixture<LyraMarkdown>(`<${name} without-images></${name}>`);
+    el.content = [
+      '- [x] done',
+      '',
+      '<form action="/api/delete" method="post"><input name="id" value="1"><button>Confirm</button></form>',
+      '<button formaction="/api/delete" form="app">Go</button><textarea>note</textarea>',
+      '<select><option>a</option></select><input type="checkbox" form="app" formaction="/x"><input type="image" alt="pic">',
+    ].join('\n');
+    await waitUntil(() => el.shadowRoot!.textContent!.includes('Confirm'));
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll('form, button, select, option, textarea').length).to.equal(0);
+    expect(root.querySelectorAll('[form], [formaction]').length).to.equal(0);
+    const inputs = [...root.querySelectorAll('input')];
+    expect(inputs.map((input) => input.type)).to.deep.equal(['checkbox', 'checkbox']);
+    expect(inputs.every((input) => input.disabled)).to.equal(true);
+    expect(root.textContent).to.include('pic');
   });
 }

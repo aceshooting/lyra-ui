@@ -197,9 +197,9 @@ for (const tag of TAGS) {
 describe('without-images helpers', () => {
   it('forbids style elements in the sanitize policy only when requested', () => {
     expect(markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false, codeBlockHeader: false, withoutImages: true }))
-      .to.have.deep.property('FORBID_TAGS', ['style']);
+      .to.have.property('FORBID_TAGS').that.includes('style');
     expect(markdownSanitizerPolicy({ htmlMode: 'sanitize', math: false, codeBlockHeader: false, withoutImages: false }))
-      .to.not.have.property('FORBID_TAGS');
+      .to.have.property('FORBID_TAGS').that.does.not.include('style');
     expect(markdownSanitizerPolicy({ htmlMode: 'trusted', math: false, codeBlockHeader: false, withoutImages: true })).to.equal(null);
   });
 
@@ -213,6 +213,8 @@ describe('without-images helpers', () => {
 
 it('drops an image with missing alt text and keeps an ordinary input in the document', async () => {
   const el = mount('lr-markdown-core', host => {
+    // Sanitize mode removes text inputs on its own, so trusted mode isolates the images pass.
+    host.htmlMode = 'trusted';
     host.withoutImages = true;
     host.content = `<p>Before <img src="${beaconUrl()}"> after.</p>\n\n<p><input type="text" value="Draft"></p>`;
   });

@@ -568,13 +568,10 @@ describe('code-block header: forgery, fallback highlights and focus restore', ()
           'real();',
           '```',
         ].join('\n'), { props: { htmlMode: 'sanitize' } });
+        // Sanitize mode removes authored buttons outright; only the real copy button remains.
         const fake = [...el.shadowRoot!.querySelectorAll<HTMLElement>('button')].find((button) => button.textContent === 'Fake');
-        expect(fake !== undefined, 'authored decoy button was not rendered').to.equal(true);
-        fake!.click();
-        // wait-reason: asserts a decoy button click never writes to the clipboard
-        await aTimeout(50);
+        expect(fake === undefined, 'authored decoy button survived sanitizing').to.equal(true);
         expect(writes.length).to.equal(0);
-        expect(fake!.hasAttribute('data-lr-code-chrome')).to.equal(false);
         const anchor = el.shadowRoot!.querySelector<HTMLElement>('a')!;
         const span = el.shadowRoot!.querySelector<HTMLElement>('span[data-language="bash"]');
         // An authored link keeps the UA's own pointer cursor; what must not reach it is the chrome
