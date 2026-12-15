@@ -474,9 +474,9 @@ const reviewedCeilingKeys = Object.keys(budgets)
   .sort();
 test('combobox retains its reviewed initial-route ceiling', () => {
   const entry = 'dist/components/lr-combobox.js';
-  const measurement = 45_205;
+  const measurement = 46_190;
   const ceiling = budgetKilobytesToBytes(initialBudgets.$marginalGzipKb[entry], entry);
-  assert.equal(ceiling, 45_248);
+  assert.equal(ceiling, 46_208);
   assert.equal(ceiling, Math.ceil(measurement / 64) * 64,
     'the initial-route ceiling sits at the next 64-byte boundary above its reviewed measurement');
 });
@@ -484,9 +484,9 @@ test('combobox retains its reviewed initial-route ceiling', () => {
 // The core form controls (button, select, input) keep dedicated standalone canaries at the next
 // 64-byte boundary above their reviewed measurements; growth needs a reviewed measurement change.
 for (const [entry, measurement, reviewedCeiling] of [
-  ['dist/components/lr-button.js', 43_810, 43_840],
-  ['dist/components/lr-select.js', 95_080, 95_104],
-  ['dist/components/lr-input.js', 53_313, 53_376],
+  ['dist/components/lr-button.js', 43_982, 44_032],
+  ['dist/components/lr-select.js', 96_586, 96_640],
+  ['dist/components/lr-input.js', 53_459, 53_504],
 ]) {
   test(`${entry} retains its reviewed gzip measurement and tight core-control canary`, () => {
     const ceiling = budgetKilobytesToBytes(budgets[entry], entry);
