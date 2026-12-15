@@ -35,7 +35,9 @@ applies to the button appearance of `lr-radio`.
 **Properties:** live, non-reflecting `checked`; reflected `defaultChecked` (attribute `checked`);
 reflected `customError: string | null` (attribute `custom-error`); `disabled`, `required`, `name`,
 `value` and its native alias `defaultValue`. A selected standalone radio submits its value through
-`ElementInternals`.
+`ElementInternals`. `value` reads `'on'` when unset and mirrors a written string to the `value`
+attribute like a native radio; assigning `null`, or removing the attribute, restores the `'on'`
+default and removes the attribute rather than materializing `value="on"`.
 An empty `name` is canonicalized to an omitted attribute rather than reappearing as `name=""`.
 `effectiveRequired` exposes the required state inherited from a containing radio group.
 `effectiveName` and `effectiveSize` expose the owning group's aggregate projections while `name`
@@ -48,9 +50,11 @@ radio's owning form and the aggregate group's owning form while the radio is gro
   `2xs`/`xs`/`s`/`m`/`l`/`xl` and `small`/`medium`/`large`. It scales the indicator off the same
   values `lr-input`/`lr-select`/`lr-button` read, so controls of one `size` line up in a row. The
   slotted label keeps the standard control-label type size at every tier — restyle it through
-  `::part(label)` to make it track the control.
+  `::part(label)` to make it track the control. An unsupported value, and a removed attribute,
+  resolve to `m`.
 - `appearance: 'default' | 'button' = 'default'` (reflected) — WA's button presentation on the
-  same `<lr-radio>` tag; it retains radio semantics, group ownership, value, and events
+  same `<lr-radio>` tag; it retains radio semantics, group ownership, value, and events. An
+  unsupported value, and a removed attribute, resolve to `default`
 - `pill: boolean = false` (reflected) — rounds the control's own chrome into a pill instead of the
   shared control radius. A plain `<lr-radio>`'s indicator is a circle at every setting, so this is
   visible on `<lr-radio-button>`, which inherits this class and renders rectangular chrome; it is
@@ -148,7 +152,10 @@ survives the pointer. `--lr-radio-invalid-border-color` (default `var(--lr-color
 the shared `--lr-form-control-invalid-border-color` when that is set) is the indicator border while
 the radio matches `:state(user-invalid)`; `lr-radio-button` and `appearance="button"` apply it to
 the button border, including while a checked button is hovered or pressed. Under forced colors the
-checked dot and a checked button's fill and border use `Highlight`.
+checked dot and a checked button's fill and border use `Highlight`; a disabled radio or button,
+checked or not, uses `GrayText` instead. A radio disabled by an ancestor `<fieldset disabled>` takes
+its disabled styling (cursor, dimming, no hover or press feedback) in the same task, before its next
+render.
 WA's `--checked-icon-color` and `--checked-icon-scale` aliases feed the selected indicator's color
 and scale.
 

@@ -99,9 +99,12 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
 - `adapter?: LyraPhoneNumberAdapter` (attribute: false) — synchronous numbering-plan
   parser/formatter. No metadata implementation is imported by the component itself. Runtime
   results are validated exhaustively: unknown statuses, hostile getters, wrong optional-field
-  types, and a `valid` result without E.164 all fail closed to `invalid`.
+  types, and a `valid` result without E.164 all fail closed to `invalid`. Re-reading the text after
+  an `adapter`, `countries`, `country` or `defaultCountry` change is not an edit: a pristine control
+  keeps following its default value. Removing `label-display`, `label-placement` or `appearance`
+  restores its default.
 - `countries?: readonly LyraPhoneCountry[]` (attribute: false) — `undefined` discovers
-  `adapter.countries`; every supplied array, including `[]`, is authoritative. Rows are copied and
+  `adapter.countries` (an adapter whose `countries` getter throws offers no rows); every supplied array, including `[]`, is authoritative. Rows are copied and
   validated at the boundary; a row without a two-letter code or 1–3 digit calling code, a duplicate,
   or a throwing getter is skipped without hiding later valid rows. Explicit and adapter-provided
   catalogs are bounded to 512 rows and captured as frozen owned snapshots when assigned.
@@ -172,7 +175,7 @@ null` (attribute `custom-error`) carries a consumer-supplied validation message.
   `name` is forwarded to the internal field.
 - `readonly: boolean = false` (reflected) — forwards to the native telephone input, locks the
   country selector and all user edit handlers, and bars validation while retaining focus,
-  selection/copying, canonical form value, and submission.
+  selection/copying, canonical form value, and submission. Validity follows a write at once.
 - `autofocus: boolean = false` (reflected) — forwarded to the actual native telephone input; it is
   never stranded on the non-focusable host.
 - readonly `input: HTMLInputElement | undefined` — the internal native telephone input.

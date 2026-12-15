@@ -52,6 +52,8 @@ form reset, browser state restoration, or a narrowing `type` change — funnels 
 so none of them can produce a value another could not. Characters the current `type` rejects are
 dropped silently: pasting or assigning `"ABC-123"` to a numeric field yields `123`. Programmatic,
 reset, and restoration paths remain event-silent and preserve native dirty/default-value semantics.
+Re-sanitizing for a changed `length`, `type`, `case` or `format` is not a value write either: a
+pristine field keeps following later `defaultValue` changes.
 
 Public `--lr-otp-input-*` theme inputs stay undeclared on the host, so an ancestor theme wrapper
 can override appearance fallbacks; a value set directly on the element still wins.
@@ -117,8 +119,11 @@ edit the cell at the live compact caret rather than a stale internal index.
 **Events:** native `InputEvent` `input` (including editing payload), native `Event` `change`,
 their typed aliases `lr-input` and `lr-change` (`detail: { value }`), and
 `lr-clear` (no detail) after `clear()`'s `input`/`change` — editing the field empty with
-Backspace/Delete or typing never emits it. Fixed-cell edits
-emit `input` immediately and one `change` when the field settles on blur or Enter. Intermediate IME
+Backspace/Delete or typing never emits it. Fixed-cell and native-input edits (autofill, mobile
+keyboards) emit `input` immediately and one `change` when the field settles on blur or Enter; the
+platform's own blur-time `change` after an Enter commit is not repeated. Native input is refused
+while disabled (including a same-task fieldset cascade) or `readonly`. Pasting the code already
+entered emits nothing. Intermediate IME
 composition events stay on the real input without sanitizing or committing; the final
 non-composing input commits and relays once. `lr-complete` (`detail: { value }`) fires only on an
 incomplete-to-complete transition, so replacing a filled cell does not complete again. It always
@@ -141,7 +146,7 @@ Programmatic value/default/reset/state-restoration writes do not emit `input`, `
 `lr-complete`.
 
 **Keyboard and paste:** Left/Right move through visually adjacent fixed cells, with the index delta
-mirrored in RTL. Backspace clears the current cell and moves back; Delete clears it in place.
+mirrored in RTL; Shift+Left/Right are left to the native input, extending its selection. Backspace clears the current cell and moves back; Delete clears it in place.
 Neither operation shifts later characters. Typing replaces the active cell and advances. A
 nonempty native selection maps its compact-string offsets back to occupied visual cells: typing
 replaces the selection at its first cell, while either deletion key clears every selected cell.
@@ -197,7 +202,8 @@ raised, bordered row whose radius remains controlled by `--segment-border-radius
 Active and invalid states are independently themeable through
 `--lr-otp-input-active-border-color`, `--lr-otp-input-active-ring-color`, and
 `--lr-otp-input-invalid-border-color`, with the shared focus color and the shared invalid border
-(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks.
+(`--lr-form-control-invalid-border-color`, then `--lr-color-danger`) as fallbacks. Under `contained`, the invalid border paints
+the single row (and the row's hover step pauses) instead of edging each cell.
 
 `--lr-otp-input-hover-border-color` (default `var(--lr-color-brand)`) is the border of a hovered segment that is neither active nor invalid; under `contained` it steps the single row border instead.
 

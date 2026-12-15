@@ -264,6 +264,11 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
 
 ---
 
+`country` and `language` take strings; any other runtime value names no flag. Registering a
+resolver supersedes any resolution still in flight through the previous one, so a slow outgoing
+resolver can neither win nor report a missing resolver. A same-task DOM move keeps a pending
+load's error announcement region mounted.
+
 ## `lr-sequence-playback`
 
 Steps a current index through `[0, itemCount)` on a fixed interval — explicit discrete-sequence
@@ -307,7 +312,8 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across its
   container, the range taking the spare width; off by default, so it keeps its content width.
 - `hidden: boolean = false` (reflected; re-declared over the native IDL property so Lit's
-  change-tracking sees it and auto-pauses on `hidden = true`)
+  change-tracking sees it and auto-pauses on `hidden = true`). While hidden, standalone `play()` and
+  `toggle()` start nothing.
 - `durationMs: number = 0` (attribute `duration-ms`) — a positive value opts into **time mode**;
   `0` keeps index stepping unchanged. See "Time mode" below.
 - `currentTimeMs: number = 0` (attribute `current-time-ms`) — the time-mode position, clamped to
@@ -320,6 +326,12 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   `rate`) in either mode.
 - `rates: readonly number[] = [0.5, 1, 1.5, 2]` (property-only) — the offered rates; snapshotted,
   deduplicated, limited to `[0.0625, 16]` and 32 entries. An off-list current rate is inserted in order.
+  Only own data entries are read: holes, accessors and entries a proxy refuses are skipped, and a
+  list whose length cannot be read falls back to the defaults.
+
+The `slider` and `rate` controls always show the held state: when an edit is clamped, refused by a
+bound clock, or reverted by an event listener, the native control returns to the current position or
+rate instead of keeping the rejected value.
 
 **Methods:**
 
@@ -576,6 +588,8 @@ available. Its open height counts toward `legendClearance` for its corner or row
 Escape closes the current disclosure and returns focus to its summary. A press outside the open
 control closes it without moving focus. The `::part(layers-control)`,
 `::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
+While the map is `disabled` the control is inert and its trigger shows the disabled affordance
+(reduced opacity, `not-allowed` cursor) without hover or press feedback.
 
 The base reports the engine's loading state through `aria-busy`. An application can set
 `aria-busy` on the host independently. Removing that attribute resumes the loading-state mirror.
@@ -588,7 +602,8 @@ Temporary drawing layers accept unitless `--lr-map-drawing-fill-opacity` (defaul
 `--lr-map-drawing-stroke-width` (2), `--lr-map-drawing-vertex-radius` (5), and
 `--lr-map-drawing-preview-dash` (two positive lengths, default `2 2`).
 `--lr-map-drawing-vertex-hover-bg` and `--lr-map-drawing-vertex-active-bg` theme edit handles.
-Scene, pick and drawing buttons and the anchor close action accept `--lr-map-action-hover-bg` and `--lr-map-action-active-bg`; the native zoom, compass, geolocate and scene controls and the compact attribution button take `--lr-map-control-hover-bg` and `--lr-map-control-active-bg` instead. The open attribution button rests transparent like the other native controls unless `--lr-map-attribution-toggle-open-bg` sets a fill. A pressed or mixed scene control paints `--lr-map-control-pressed-bg` (default `var(--lr-color-brand-quiet)`), with the scene glyph in `--lr-map-control-pressed-color` (default `var(--lr-color-brand)`); a hovered or pressed interactive marker shows a `--lr-map-marker-hover-halo-color` halo (default `var(--lr-color-brand)`). Under forced colors, pressed controls and the open attribution button take the system highlight.
+Scene, pick and drawing buttons and the anchor close action accept `--lr-map-action-hover-bg` and `--lr-map-action-active-bg`; the native zoom, compass, geolocate and scene controls and the compact attribution button take `--lr-map-control-hover-bg` and `--lr-map-control-active-bg` instead. The open attribution button rests transparent like the other native controls unless `--lr-map-attribution-toggle-open-bg` sets a fill. A pressed or mixed scene control paints `--lr-map-control-pressed-bg` (default `var(--lr-color-brand-quiet)`), with the scene glyph in `--lr-map-control-pressed-color` (default `var(--lr-color-brand)`), also
+while hovered or pressed; a hovered or pressed interactive marker shows a `--lr-map-marker-hover-halo-color` halo (default `var(--lr-color-brand)`). Under forced colors, pressed controls and the open attribution button take the system highlight.
 
 **Control chrome tokens:** one host token set restyles every native control (zoom, compass,
 geolocate, scene controls, the attribution toggle) and the initialization outlines, with parts kept
@@ -895,7 +910,11 @@ only that module's resources. Groups are appended after `overlays`, `images` and
 in ascending `order` (default 0), then in first-registration order, so later groups paint above.
 IDs stay unique across the property and every group. All writes in one task apply in one update,
 and `whenIdle()` resolves after the latest merged state without rejecting for superseded writes.
-Replace a group object to change it; never mutate it.
+Replace a group object to change it; never mutate it. `setOverlayGroup()` returns `false` for a
+group that is not a plain object. Groups and the merged properties are read as own data: an
+accessor, an unknown key, a sparse list or a field that is not an array (and a `null` `overlays`)
+fails the merged input closed, exactly as the same mistake in `overlays` alone does, rather than
+being skipped.
 
 ```ts
 map.setOverlayGroup('roads', { sources: roadSources, layers: roadLayers }, { order: 20 });
@@ -1196,7 +1215,9 @@ This local-source budget is separate from the atlas-image budget used by `images
 Keep an input blob URL available until preparation finishes. The owned URL survives style replay
 and is released after its native use retires or the map disconnects. Tile and remote image URLs
 are HTTP(S), or on the page's own custom-scheme origin (`app://host/...`); credentials and other
-custom-scheme origins are refused.
+custom-scheme origins are refused. The vouching origin is the map's own window (after adoption into
+another window, that window's); an opaque-origin document, such as a sandboxed frame, admits only
+HTTP(S) sources.
 
 Paint-only data-layer and choropleth changes request one repaint per synchronous mutation batch.
 Equal paint produces no repaint; camera movement is not needed to show a metric or theme change.
@@ -1223,6 +1244,8 @@ shows the point. The default English text, `Copy latitude, longitude`, does not 
 Set `mapsUrlTemplate` (attribute `maps-url-template`, default empty) to add a web link, for example
 `https://www.openstreetmap.org/?mlat={lat}&mlon={lng}`. The menu inherits direction and can be
 styled through `::part(coordinate-menu-popup)`. Prevent `lr-map-contextmenu` to veto opening.
+The menu's own `lr-show`/`lr-hide`/`lr-select` lifecycle stays inside the map, it uses the map's
+`strings`, and a menu that cannot open is dismissed instead of staying pending.
 Escape returns focus to the canvas. Moving the map or clicking elsewhere dismisses the menu.
 
 Open a custom menu at the pointer without touching the engine:
@@ -1391,6 +1414,10 @@ for the `anchor` slot and every `lr-map-anchor` child without its own `safeArea`
 removing an element or disconnecting the map releases the observers. `anchorAvoidGap` (attribute
 `anchor-avoid-gap`, CSS pixels, default `0`) keeps that much extra room beyond each edge an
 obstacle reserves, so a panel never sits flush against it; edges no obstacle reserves stay zero.
+Overlaps are measured in the map's own CSS pixels, so a map inside a `transform: scale()` or CSS
+`zoom` ancestor reserves the same insets as an unscaled one. When `anchorAvoid` overlaps the map,
+an invalid `anchorSafeArea` (an explicitly `undefined` edge, an unknown key or a non-plain object)
+still hides the anchor rather than being repaired by the merge.
 Obstacles that are not rendered reserve nothing: detached, zero-size, `display: none` or
 `visibility: hidden` (also inherited). A change to the `style`, `class` or `hidden` attribute of an
 obstacle or of any ancestor it inherits visibility from re-measures it.
@@ -1433,7 +1460,9 @@ Static `LyraMap.preload(engine)` loads the engine without constructing a map.
 `exportImage(options?: LyraMapImageExportOptions): Promise<Blob>` captures the current native
 frame with `type` of `image/png` (default), `image/jpeg`, or `image/webp`. Attribution is included
 by default, including admitted source credits and custom attribution, in the control's
-`attributionOrder` (custom credits first when `'declared'`); preserve required credits
+`attributionOrder` (custom credits first when `'declared'`); every credit is sanitized before
+credits are compared by text, so a source credit that sanitizes to nothing fails the export with
+`attribution-failed` in either order; preserve required credits
 when sharing an export. DOM markers, popups and slotted overlays are excluded. Export waits for
 current-frame readiness; handle rejection as `LyraMapImageExportError` with a sanitized `code`.
 `lr-map-export-error` carries `LyraMapImageExportErrorDetail`, never raw renderer errors. The first
@@ -1579,7 +1608,8 @@ split), and is drawn right-to-left, aligned to the right edge, inside an RTL map
   legend); an explicit `stepBaseColor` becomes its own `< first` band, otherwise the first band
   absorbs the values below the first threshold exactly as the fill does, and a lone stop without a
   base colour describes nothing so it adds no band. A `'linear'` or `'logarithmic'` ramp renders the
-  gradient bar from `choropleth.stops` (a logarithmic one sampled as the fill is) with the interior
+  gradient bar from `choropleth.stops` (a logarithmic one sampled as the fill is; stop colors pass
+  the same CSS color admission as `legendGradient`, and fewer than two usable colors draw no bar) with the interior
   stop values as ticks, because a continuous ramp has no bands to list. When `choropleth.noData`
   is set, a hatched swatch (`data-pattern="diagonal"`, the non-colour cue) captioned with its
   `label`, or the localized "No data", ends the derived rows. Authored input wins where it overlaps:
@@ -1862,7 +1892,8 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   `countFont` names the font stack when your style's glyph source lacks MapLibre's spec default.
   Without `countColor`, each count takes a readable foreground for its own circle fill: the
   on-tone color when it reaches 4.5:1 contrast with that fill, otherwise white or black, so a
-  light `colorSteps` or `color` fill keeps a legible count. `countColor` sets one foreground for
+  light `colorSteps` or `color` fill keeps a legible count. A translucent on-tone color is scored as
+  it looks over the fill. `countColor` sets one foreground for
   every circle instead. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
   CSS pixel with a halo color and is bounded to 0–3 (one quarter of the 12px label size). An
   explicit width of 0 disables the outline. Both count colors accept CSS colors or `var(--lr-…)`
@@ -1928,7 +1959,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   supplies a constant width. An unusable or unset width defaults to 2 CSS pixels. Point colors and
   polygon fills are unaffected. Cluster and heatmap entries ignore `line`.
 
-  For a string-valued field, `line.colors` pairs each category with a CSS color.
+  For a string-valued field, `line.colors` pairs each category with a CSS color. Any category
+  string works as a key, including names such as `constructor` or `toString`.
   For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]], opacities: [['air', 0.7]], widthStops: [[9, 2], [14, 8]] }`
   draws solid green rail routes and dashed blue flights at 70% opacity. Unmatched categories use the flat stroke
   color and a solid line. Usable categorical colors take precedence over numeric stops. A constant
@@ -1967,7 +1999,9 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   Set `point.image: { field: 'thumbnail', size: 40, shape: 'circle', border: 'white' }` to
   show a thumbnail from a string URL property on visible unclustered points. The map center-crops
   each image. The default size is 32 CSS pixels (range 1–96), the shape is `'circle'` or
-  `'square'`, and an optional CSS color adds a one-pixel border. The point circle remains visible
+  `'square'`, and an optional CSS color adds a one-CSS-pixel border at every display density.
+  A thumbnail whose transfer was interrupted (the map briefly left the document, or its image ID
+  was taken meanwhile) is retried on the next settle; a failed request is not. The point circle remains visible
   while loading or after a failed request. Clusters retain their count, click and expansion behavior.
   After the map settles, up to 128 visible thumbnails across layers are retained, with
   four concurrent transfers. Panning away releases their atlas entries. Relative URLs resolve
@@ -2057,7 +2091,9 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   unconstrained map plus a dev-mode warning. The defensive camera snapshots are inside the same
   failure boundary, so a peer whose damaged transform already throws from `getZoom()` or
   `getCenter()` is also reduced to an unconstrained map instead of leaking through Lit's update.
-  A malformed box is rejected rather than clamped
+  A malformed box is rejected rather than clamped: exactly two corners of two coordinates each,
+  read as own data, every coordinate a number or numeric string (never a coerced `null` or
+  boolean).
 - `controls?: Readonly<LyraMapControls>` (attribute: false) — `LyraMapControls { navigation?: boolean |
   LyraMapNavigationControlOptions; scale?: boolean | LyraMapScaleControlOptions;
   geolocate?: boolean | LyraMapGeolocateControlOptions;
@@ -2263,6 +2299,8 @@ settles, the element writes it into `center`/`zoom` and emits `lr-map-view-chang
   the fit runs; a non-finite value sets no ceiling beyond `maxZoom`.
 - `options.animate` — defaults to `true`. The camera never animates under
   `prefers-reduced-motion: reduce`.
+- The box and options are read as own data properties, without invoking getters or iterators; a
+  coordinate must be a number.
 - Latitudes lie in `[-90, 90]`, with `south <= north`, and longitudes in `[-180, 180]`. A box
   crossing the antimeridian takes either of MapLibre's forms: `west > east`, or `east` unwrapped
   past 180, up to one full turn east of `west` (`[[170, -10], [190, 10]]`, the form MapLibre's
@@ -2288,15 +2326,18 @@ admitted (not from your raw values), so you no longer compute a box yourself. It
 the union of their extents, with the same options, queueing, `cameraPadding`, write-back and
 `source: 'fit'`. `maxZoom` defaults to `16`, so one marker does not zoom to the street; pass it
 (a non-finite value for no ceiling) to change that. The extent is a plain west-to-east span, so data
-on both sides of the antimeridian frames the long way round. Returns `false`, doing nothing, when
-nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
+on both sides of the antimeridian frames the long way round. Self-referencing or cyclic GeoJSON
+and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever.
+Returns `false`, doing nothing, when nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
 tick are already counted.
 
 `fitBounds()`, `fitToData()` and the camera commands below are not interrupted by a `center` or
 `zoom` assignment made in the same tick: they run after the update that pushes that assignment, so
 the order you wrote them in is the order they take effect (`el.center = x; el.fitBounds(box)` no
 longer needs an `await el.updateComplete` in between). Their return value is `true` once accepted
-or deferred.
+or deferred. A deferred call is dropped when a different `center` or `zoom` is assigned after it in
+the same tick (the newer intent wins, as for a call queued before construction) or when the element
+is removed; a removed element whose engine is still being torn down returns `false`.
 
 `flyTo(options)`, `easeTo(options)` and `jumpTo(options)` (`LyraMapCameraOptions { center?, zoom?,
 bearing?, pitch?, duration? }`; each returns `boolean`) move the camera with the engine's own
@@ -2519,7 +2560,8 @@ with `lngLat`, container `point` and an optional admitted `hit`. Format `hit.pro
 data layer or choropleth value. Use `lngLat` to sample application-owned raster or grid data even
 without a hit. Return plain text to show, or return `null` or `undefined` to hide the readout.
 It stays inside the map in either direction and clears on leave, blur, hidden layout, and
-disconnect. Keyboard focus on the map canvas inspects the camera center and associates
+disconnect; a sample whose container point is not finite shows nothing. Under forced colors the
+readout keeps a system-colored border. Keyboard focus on the map canvas inspects the camera center and associates
 the result with the canvas description. Escape dismisses the readout.
 `lr-map-contextmenu` (interaction detail) reports a secondary click and preserves the native
 context menu by default; `lr-map-pick` (frozen `LyraMapPickDetail { lngLat, hit?, trigger }`, `trigger` being
@@ -2810,7 +2852,8 @@ geometry and foreground overrides remain available through the existing public p
 - `--lr-map-height` (default `var(--lr-size-24rem)`) — host block size, shared with the optional
   pre-upgrade reservation stylesheet. An explicit outer `block-size` still wins.
 - `--lr-map-choropleth-fill-opacity` (default `0.75`) — fill opacity for the declarative
-  `choropleth` layer and polygon fills in every `dataLayers` entry. It intentionally inherits from
+  `choropleth` layer and polygon fills in every `dataLayers` entry, a number or percentage clamped
+  into `[0, 1]`. It intentionally inherits from
   an ancestor, so one scoped declaration rethemes every nested map without setting each host.
 - `--lr-map-hidden-category-opacity` (default `0.15`) — opacity a category listed in
   `hiddenCategories` is muted to in the rendered MapLibre paint: `circle-opacity` and
@@ -3193,9 +3236,9 @@ separate APIs.
 Path `interpolation: 'great-circle'` follows the shortest route on the globe, sampled at most one
 degree apart; `'linear'` joins vertices straight in longitude/latitude. Both cross the antimeridian
 the shorter way. An arc follows the great circle from `start` to `end`; its altitude interpolates
-linearly between the endpoint altitudes and adds a parabolic rise of `height` meters,
-`height * 4t(1 - t)`, peaking at the midpoint. Generated vertices carry that altitude as the third
-GeoJSON coordinate.
+linearly between the endpoint altitudes and adds a parabolic rise of `height` meters (`0` to
+`100,000,000`, like position altitude), `height * 4t(1 - t)`, peaking at the midpoint. Generated
+vertices carry that altitude as the third GeoJSON coordinate.
 
 A path or arc at zero altitude against the displayed surface (`sea-level` without terrain, or
 `terrain`) drapes on the flat line layer. Any other altitude, a nonzero arc `height`, or `sea-level`
@@ -3206,8 +3249,14 @@ globe horizons hide the far side. `terrain` altitude adds displayed terrain heig
 elevation query; a segment between a `terrain` and a `sea-level` endpoint blends the two references
 linearly. When the bridge is not installed, fails to load or fails to render, those lines are drawn
 as ground tracks and the scene reports `partial` with code `altitude`. Changing terrain re-evaluates
-this. A style replacement reinstalls scene lines after the new style loads; clearing the scene,
-removing every path and arc, or disconnecting the map removes them.
+this. A style replacement reinstalls scene lines after the new style loads, and a 3D renderer that
+failed against the previous style is retried; WebGL context loss reports `context-lost` and
+reinstalls the lines once the restored style loads. Clearing the scene, removing every path and arc,
+or disconnecting the map removes them. 3D lines are drawn in runs that each stay within a few tiles
+of their own origin, so lines spanning many tiles at higher zooms keep their shape; a segment with
+one endpoint behind the camera draws its visible part. Marker colors that cannot be resolved, and
+marker renderer `limit`/`engine` errors before installation, report `unavailable` rather than
+staying `loading`.
 
 A connected assignment snapshots and admits input synchronously before returning. A detached
 assignment is accepted on connection in that document's realm. Assign a new scene object to
@@ -3750,7 +3799,8 @@ reimplemented.
 - `target: Element | null = null` (property only) — the same, with an element reference; takes
   precedence over `for` while it is connected.
 - `readonly dragging: boolean` — `true` during an active drag session. Assignment is ignored, so a framework binding that spreads every property cannot throw.
-- `size: LyraSize = 'm'` (reflected) — density tier for the overlay's padding, icon and
+- `size: LyraSize = 'm'` (reflected; an unsupported value or a removed attribute reads back as `m`,
+  and a foreign token is repaired) — density tier for the overlay's padding, icon and
   instructional text; identical contract and scale to `lr-file-input`'s own `size`, so a drop-zone
   can match a neighboring small-tier `lr-file-input` in the same dense layout.
 
@@ -3898,7 +3948,9 @@ The shared file-intake event detail and rejection types are available as type-on
   `lr-drop-zone` and `lr-attachment-trigger`; bare `multiple` opts into batches
 - `disabled: boolean = false` (reflected)
 - `files: File[] = []` — selected files; programmatic writes are event-silent and immediately
-  synchronize rendering, validity, and form submission
+  synchronize rendering, validity, and form submission. Only genuine `File` entries among the first
+  10,000 are kept; a non-array, or one whose entries cannot be read, selects no files. A picker,
+  drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`.
 - `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
@@ -3955,7 +4007,8 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
-- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected; an unsupported
+  value or a removed attribute reads back as `top`) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
   collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
   [Label beside the field](shared/forms-and-accessibility.md#label-beside-the-field-label-placement). The selected-file list wraps under the field like the hint
@@ -3967,7 +4020,8 @@ The shared file-intake event detail and rejection types are available as type-on
   (attributes `with-label`, `with-hint`, and `with-error`) — SSR slot-presence hints. Use
   `with-error` when the rich `error` slot is populated in initial declarative-shadow-DOM output,
   before hydration can observe the assigned light-DOM content.
-- `size: LyraSize = 'm'` (reflected) — tier for the whole dropzone (see the custom properties
+- `size: LyraSize = 'm'` (reflected; an unsupported value or a removed attribute reads back as `m`,
+  and a foreign token is repaired) — tier for the whole dropzone (see the custom properties
   below); `s` and the steps below it give a denser dropzone for constrained spaces (a toolbar, a
   table cell).
 - `validators: LyraFileInputValidator[] = []` (attribute: false) — additional JavaScript
@@ -4312,6 +4366,9 @@ cleared on pointer cancellation, blur, or disconnect.
 
 ---
 
+An out-of-range, blank or non-numeric `position` attribute is repaired to the clamped value it
+reads as (for example `150` becomes `100`), not left disagreeing with the property.
+
 ## `lr-zoomable-frame`
 
 Sandboxed iframe preview that mirrors Web Awesome's zoomable-frame contract. It scales a real
@@ -4331,7 +4388,7 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 - `src: string = ''` — iframe URL. Relative, `http:`, `https:`, `blob:`, and exact `about:blank`
   values are accepted; active `data:`/`javascript:` and non-embeddable schemes are omitted.
 - `srcdoc: string = ''` — inline iframe document. A present `srcdoc` wins over `src`, including an
-  explicitly empty `srcdoc` attribute.
+  explicitly empty `srcdoc` attribute. A nonstring property value renders as an empty document.
 - `allow: string = ''` — Permissions Policy, filtered: only `accelerometer`, `autoplay`,
   `clipboard-write`, `encrypted-media`, `fullscreen`, `gyroscope`, `magnetometer`,
   `picture-in-picture` and `web-share` survive, each limited to the `'self'`/`'src'`/`'none'`
@@ -4382,7 +4439,7 @@ actions.
 
 **Events:** `lr-zoom-change` (`detail: { zoom }`) when `zoomIn()`/`zoomOut()` (buttons or keys)
 change `zoom`. The event reports the last action that reaches the rendered frame. Direct assignments stay silent. Internal `focus`/`blur` from the iframe are relayed exactly once as owner-realm native
-`FocusEvent`s (bubbling and composed, preserving external `relatedTarget`; a transition to or from an internal zoom control uses `null` because retargeting that control to the host would suppress the relay);
+`FocusEvent`s (bubbling and composed, preserving external `relatedTarget`; a transition to or from an internal zoom control uses `null` because retargeting that control to the host would suppress the relay); enabling `without-interaction` closes any relayed `focus` with its `blur`, even after focus already left the frame;
 native `load` and `error` are relayed exactly once from the current iframe
 generation as non-bubbling, non-composed `Event` instances. Navigation/source-policy changes
 replace the iframe, so a late event from an earlier document is ignored; detached frames do not
@@ -4430,7 +4487,8 @@ import "@aceshooting/lyra-ui/components/lr-zoomable-frame.js";
 ## `lr-pan-zoom`
 
 Scrollable inspection surface for slotted DOM or one image, with bounded zoom and native-scroll
-panning. A primary-button mouse drag also pans an overflowing `src` image. This is the
+panning. A primary-button mouse drag also pans an overflowing `src` image, tracking the pointer
+even when an ancestor CSS transform scales the frame. This is the
 compatibility destination for Lyra's former `lr-zoomable-frame` behavior:
 existing consumers that inspect DOM/images should rename the tag to `lr-pan-zoom` (and the class
 import to `LyraPanZoom`); `lr-zoomable-frame` now means the mapped iframe component above.
@@ -4454,7 +4512,8 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   `src`, using the same `contain`/`width`/`actual` vocabulary as `<lr-image-viewer>`. `actual`
   uses the natural image size. `contain` fits both viewport dimensions and `width` fits the
   viewport width at 100% zoom. The fitted modes update when the allocation changes, including
-  when an image loads after the frame first renders.
+  when an image loads after the frame first renders. An unsupported value falls back to `actual`,
+  and a stale reflected attribute is repaired.
 - `clickToZoom: boolean = false` (reflected as `click-to-zoom`) — a click on the source image
   switches between the fitted mode and natural size at the pointer. Each view uses multiplier 1
   within the configured bounds. An initially actual-size image toggles to `contain`. Enter on the
@@ -4463,7 +4522,8 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
   controls so the viewport uses the full available block size. Keyboard zoom, scrolling, and zoom
   methods remain available. If a control was focused when removed, focus returns to the viewport.
 - `frame: LyraFrame = 'card'` (reflected) — `frame="plain"` removes the viewport background,
-  border, and rounding. The keyboard focus outline is drawn inside the viewport.
+  border, and rounding. The keyboard focus outline is drawn inside the viewport. An unsupported
+  value falls back to `card`, and a stale reflected attribute is repaired.
 - `accessibleLabel: string | null` (attribute `aria-label`) — names the focusable viewport; a host
   `aria-label` attribute does the same; an empty or blank value is ignored. Without either (or with
   an empty property) the viewport gets the localized inspection-surface name.
@@ -4479,7 +4539,8 @@ Use `centerView()` to center both scroll axes at the current zoom.
 `zoomTo(zoom, { x, y })` keeps the content under that point in place across the rendered scale
 change, within native scroll limits. Its point has the shape
 `LyraPanZoomPoint { readonly x: number; readonly y: number }`. Coordinates are physical CSS pixels from the viewport’s
-inner top-left corner in LTR and RTL. Omit the point to anchor the center. Changing `fit` on its
+inner top-left corner in LTR and RTL. Omit the point to anchor the center; an unreadable point
+(a throwing getter or revoked proxy) also anchors the center. Changing `fit` on its
 own preserves the center of the viewed image. Set `fit` and call `zoomTo` in the same update
 to choose another anchor, including when the multiplier stays the same. For example:
 
@@ -4494,7 +4555,8 @@ await frame.updateComplete;
 `focus(options?)`, `blur()`, and `click()` forward to the scrollable `viewport`, which is the
 component's own keyboard target — a bare host `.focus()` would otherwise be a silent no-op.
 
-**Events:** `lr-zoom-change` carries `detail: { zoom }`. `lr-render-error` carries
+**Events:** `lr-zoom-change` carries `detail: { zoom }`; a host detached before its update does not
+fire it. `lr-render-error` carries
 `detail: { error: Error }` when an image fails to load. The frame displays and announces a
 localized failure message. The viewport relays `focus` and `blur` once as bubbling, composed
 native `FocusEvent`s from the owner realm, preserving `relatedTarget`.
@@ -4550,7 +4612,10 @@ coalesce into one update.
 
 - `file?: File` (attribute `false`, i.e. property-only) — when set, `name`/`bytes`/`mimeType` are
   derived from it, taking precedence over those independent props, and the image thumbnail and
-  preview source default to a temporary blob URL of it unless `thumbnailSrc`/`previewSrc` supply them
+  preview source default to a temporary blob URL of it unless `thumbnailSrc`/`previewSrc` supply them.
+  Metadata is read once per assigned object; a value that is not a genuine `File` (a file-shaped
+  object, a revoked proxy) contributes only readable string/number fields and never gets a blob URL,
+  and a document realm without working object URLs keeps the generic file glyph
 - `name: string = ''` — filename, used only while `file` is unset
 - `bytes?: number` — file size in bytes, used only while `file` is unset. `0` is a known empty file
   and renders `0 B`; omission means unknown. Negative/non-finite writes normalize to omission.
@@ -4568,7 +4633,8 @@ coalesce into one update.
 - `withoutPreview: boolean = false` (reflected, attribute `without-preview`) — hides the preview
   action, which otherwise renders whenever a `file` or `preview-src` is available.
 - `status: LyraAttachmentUploadStatus = 'pending'` (reflected) — `'pending' | 'uploading' |
-'error' | 'success'`; invalid values normalize to `pending`. Drives the accent tint and which of
+'error' | 'success'`; invalid values, `null` and a removed attribute read back as `pending`
+  immediately, and a foreign reflected token is repaired in place. Drives the accent tint and which of
   `progress`/`spinner`/`retry-button` renders.
 - `progress: number = 0` — upload completion, 0-100; only meaningful while `status="uploading"`, a
   value of `0` or `NaN` falls back to the indeterminate spinner
@@ -4981,6 +5047,13 @@ the video's own native controls bubble up and spuriously fire `lr-media-open`.
 
 ---
 
+`kind` and `frame` read back the value the card actually uses: an unsupported `kind` reads
+`undefined` (the card infers from `mime-type`) and its stale attribute is removed, and an unsupported
+`frame` reads `'card'`. Removing the `filename` attribute restores the default. `src`, `href` and
+`download` URLs are checked against the card's own document. When an image fails, the action's
+accessible name includes the visible failure text. Under forced colors a pressed card shows a
+`Highlight` cue.
+
 ## `lr-attachment-trigger`
 
 A compact attach affordance designed for a chat composer's start slot (see `lr-chat-composer`'s
@@ -5249,6 +5322,9 @@ variant's quiet tint.
 
 ---
 
+An image error is attributed to the image that failed: a late error from a replaced `image` no
+longer hides the new one. Image URLs are checked against the avatar's own document.
+
 ## `lr-animated-image`
 
 An animated GIF/APNG/WebP with a play/pause control, frozen to a captured still frame at rest and
@@ -5325,6 +5401,11 @@ button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-p
 
 - `click()` — Activate the play/pause control.
 
+Every `src` assignment restarts loading, including the same URL re-assigned or padded with
+whitespace; the previous frame is cleared at once instead of lingering, and a late load or error
+from the old image is ignored. An image that finished loading before its listener attached is still
+settled. A non-string `src` reads as no source.
+
 ## `lr-animation`
 
 Declaratively animates one slotted element through the native Web Animations API.
@@ -5357,12 +5438,15 @@ start/finish lifecycle, including reduced motion.
 - `timingPreset: LyraAnimationTimingPreset = 'custom'` (attribute `timing-preset`, reflected) —
   `'custom' | 'fast' | 'base' | 'ambient'`. Anything other than `'custom'` derives `duration` and
   `easing` from the matching `--lr-transition-*` token (read off computed style and decomposed into
-  the numeric ms + easing string WAAPI needs), ignoring the `duration`/`easing` properties.
+  the numeric ms + easing string WAAPI needs), ignoring the `duration`/`easing` properties. Any
+  other value, written as a property or an attribute, and removing the attribute, read and reflect
+  as `'custom'`.
 - `ignoreReducedMotion: boolean = false` (attribute `ignore-reduced-motion`, reflected) — plays
   normally even under `prefers-reduced-motion: reduce`. Unset, that preference caps playback at one
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
   resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
-  for a `playbackRate` of `0`. Reserve it for genuine user-triggered feedback.
+  for a `playbackRate` of `0`; replaying a finished animation finishes and reports `lr-finish`
+  again. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;
@@ -5384,7 +5468,8 @@ to its own CSS: the `play = false` that the resulting `lr-cancel` sets never re-
 `Animation`, which per the Web Animations API would un-cancel it back to keyframe zero and freeze the
 target there.
 
-**Events:** `lr-start` (a new animation was created and playback began/restarted), `lr-finish`
+**Events:** `lr-start` (a new animation was created and playback began/restarted; a listener that
+calls `cancel()`, sets `play = false` or removes the element wins, and playback does not begin), `lr-finish`
 (natural end, including the reduced-motion instant-finish path), `lr-cancel` (the public `cancel()`
 method or external cancellation). `lr-finish`/`lr-cancel` both reset `play` to `false`.
 
@@ -5403,7 +5488,7 @@ for the slide presets), `--lr-animation-zoom-scale` (default `0.5` — start/end
 wins over `setDefaultAnimation()`; a keyframes-only registration retains this component's
 property- or token-derived timing, and `rtlKeyframes` is selected from the live inherited text
 direction. Both setters return an idempotent cleanup. Passing `null` disables interpolation but
-still emits `lr-start` then `lr-finish`, so code sequencing work from the lifecycle does not stall.
+still emits `lr-start` then `lr-finish`, also at a `playbackRate` of `0`, so code sequencing work from the lifecycle does not stall.
 Direct `keyframes` property input remains the strongest, instance-local override and does not use a
 registry name. Register an override before the first render when creating an animation
 programmatically. For an already-rendered `<lr-animation>`, the override is selected on its next
@@ -5539,6 +5624,10 @@ tiers still paint an exactly avatar-sized disc instead of an oversized circle.
 
 `--lr-avatar-group-badge-hover-ring-color` sets the overflow badge ring color on hover and press.
 
+`size`, `shape` and `variant` normalize when set, so an unsupported value reads back as the
+default straight away and children moved in during the same task receive valid values. Under forced
+colors the pressed overflow badge shows a `Highlight` fill.
+
 ## `lr-lightbox`
 
 A modal, full-screen image viewer with prev/next navigation, captions, and pan/zoom delegated to one
@@ -5601,7 +5690,8 @@ thumbnails for jumping between items in every mode; each uses the item's `thumbn
 full image (a bounded 15-position window with `imageSource`). `withoutNavigation` (attribute `without-navigation`, default
 `false`): Hides the previous/next buttons. Swiping and the arrow keys still navigate. `withoutZoom`
 (attribute `without-zoom`, default `false`): Disables zooming and removes the zoom button and the
-embedded zoom controls.
+embedded zoom controls (unmounted, not just hidden; focus on them moves to the close button). The
+embedded frame receives the lightbox's `.strings` overrides.
 
 **Methods:** promise-based `show()`, `hide()`, and `close(reason?)`, plus `next()`, `previous()`, and
 `goTo(index)`. `show()`/`hide()` resolve after the successful rendered transition; a veto resolves
@@ -5647,8 +5737,10 @@ object. Use
 `lr-close-request` for vetoes and `lr-close` for accepted dismissals.
 `lr-after-hide` follows once the exit animation has finished. Both after-events fire straight after
 the render under `prefers-reduced-motion` or a zero duration, `show()`/`hide()` resolve with them,
-and a transition interrupted by the opposite one emits no after-event. Removal while open cannot be vetoed and reports reason
-`unmount`. `lr-index-change` (`detail: { index }`, fired
+and a transition interrupted by the opposite one emits no after-event. The closing surface keeps its
+top-layer stacking and scroll lock until the exit animation finishes; removal during that animation
+ends it without `lr-after-hide`. Removal while open cannot be vetoed and reports reason
+`unmount`; moving an open lightbox re-presents it, including inside a newly opened native modal. `lr-index-change` (`detail: { index }`, fired
 for internally-driven navigation — a button, a thumbnail, a swipe, a keyboard shortcut, or
 `next()`/`previous()`/`goTo()` — and when a shrinking active collection normalizes the index; **not** when a consumer sets
 `index` directly); `lr-item-change` (`detail: { index, previousIndex, item, previousItem }`, the
@@ -5823,7 +5915,9 @@ Match them with `[part~="…"]` when querying.
 Motion: `--show-duration`/`--hide-duration` (or `--lr-lightbox-panel-duration`, default
 `--lr-duration-base`) drive the open/close and slide animations, which are flattened under
 `prefers-reduced-motion`; `lr-after-show`/`lr-after-hide` wait for the open/close motion to finish
-(the host stays painted with `data-closing` until the exit motion ends).
+(the host stays painted with `data-closing` until the exit motion ends). With slotted items only the
+viewer surface joins the top layer: the host stays `display: contents`, and the gallery items stay
+in place and inert while the viewer is open.
 `--slide-gap` (`--lr-lightbox-slide-gap`), `--thumbnail-size` (`--lr-lightbox-thumbnail-size`) and
 `--media-border-radius` (`--lr-lightbox-media-radius`) style slides and the strip.
 Upstream-named styling properties: `--backdrop-color` (scrim), `--backdrop-filter` (default `none`,
@@ -5841,12 +5935,15 @@ glyph inside the `play-icon` slot).
 
 ## `lr-qr-code`
 
-Renders `value` as a QR code using the optional `qrcode` peer dependency. **Properties:** `value`,
-`label`, `size` (clamped to `1`–`2048` CSS px), `radius` (clamped to `0`–`0.5`), and
+Renders `value` as a QR code using the optional `qrcode` peer dependency. **Properties:** `value`
+(a finite number is stringified; `null`, a removed attribute and other non-strings read back as `''`;
+input longer than 7,089 characters, the most any QR symbol holds, renders the generation-failed error
+without reaching the peer), `label` (non-strings read back as `''`), `size` (clamped to `1`–`2048` CSS px), `radius` (clamped to `0`–`0.5`), and
 `errorCorrection` (`error-correction`, `L`/`M`/`Q`/`H`, default `H`). Standard host `color` and
 `background-color` control paint; optional `--lr-qr-code-fill` and
 `--lr-qr-code-bg` aliases override those host styles, while the permanent upstream parity
-properties `fill` and `background` remain the highest-precedence paint inputs. `image` accepts
+properties `fill` and `background` remain the highest-precedence paint inputs (a nullish or
+non-string write to them or to `imageBackground` is treated as unset). `image` accepts
 a safe media URL for a centered overlay, `imageBackground` (`image-background`) paints its coverage
 box, `imageCoverage` (`image-coverage`, default `0.5`) controls that box as a fraction of the canvas
 side, and `imagePadding` (`image-padding`, default `0`) pads the image within it. Image geometry is
@@ -5942,7 +6039,9 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 
 **Properties:** `src: string = ''`, `name: string = ''`, `alt?: string`,
 `fit: LyraImageFit = 'contain' | 'width' | 'actual'` (reflected; invalid writes normalize to
-`contain`), `zoom: number = 1` (reflected), `minZoom: number = 0.5` (attribute
+`contain`), `zoom: number = 1` (reflected; out-of-range and non-finite writes, and a later
+`minZoom`/`maxZoom` change, clamp it into the active bounds on update so the property and attribute
+read back the scale shown), `minZoom: number = 0.5` (attribute
 `min-zoom`), `maxZoom: number = 4` (attribute `max-zoom`), `zoomStep: number = 0.25` (attribute
 `zoom-step`) — `minZoom`/`maxZoom`/`zoomStep` are pure pass-throughs to the embedded
 `<lr-pan-zoom>` as its own `.minZoom`/`.maxZoom`/`.zoomStep`, which does the actual
@@ -5962,7 +6061,11 @@ even when they were assigned in the same task; `resetZoom()` keeps the pan posit
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions
-report false.
+report false. Replacing `src` retires a navigation still retrying against the previous image (it
+resolves false without `lr-anchor-result`); a request made after the new `src` was assigned, or a
+declarative `anchor` assigned in the same update, targets the new image. Embedded zoom controls
+receive this element's `.strings` overrides. An unfinished annotation draft is discarded when the
+panorama renderer takes over the image.
 
 **Events:** `lr-load` (`detail: { naturalWidth, naturalHeight }`), `lr-zoom-change` (`detail: {
 zoom }`), `lr-rotation-change` (`detail: { rotation }`) and `lr-fit-change` (`detail: { fit }`),
@@ -6419,6 +6522,17 @@ or upstream counterpart uses for its caller-facing name: `lr-av-player` `name`, 
 different names, so map them by component rather than expecting a shared `label`; each section
 documents how a host `aria-label` combines with it.
 
+`cues`, `rates`, `peaks` and `tracks` are snapshots: mutating the assigned array afterwards changes
+nothing; assign a new array. Timeline markers render for at most 1,000 highlights (the active one
+first) and read only own data `start`/`end` from a `time-range` anchor; a missing, negative or
+non-finite start draws no marker and a jump to it is refused. A time-range jump that is still
+waiting for metadata is cancelled when `src`, `kind` or `mime-type` changes. Invalid
+`playback-rate`, `volume` and `controls-surface` attributes are repaired to the value they read as.
+With a `cueSource`, a `getCue()` reply of `null` marks only that row unavailable, and a later
+healthy page clears an earlier transcript failure; only the newest active-cue reveal scrolls. Under
+reduced transparency or increased contrast the `clear` toolbar keeps its theme with an opaque
+scrim; system colors apply only under forced colors.
+
 ## `lr-video`
 
 Experimental inline native video player with custom controls, safe declarative sources/tracks,
@@ -6619,6 +6733,11 @@ the cue images it names load as `<img>` and need `img-src`.
 </lr-video>
 ```
 
+The picture-in-picture control stays available while a session is active, so it can always be
+left even after entry is withdrawn. Thumbnail track timestamps follow the WebVTT grammar
+(`mm:ss.ttt` or `hh:mm:ss.ttt`, minutes and seconds below 60); any other timing line skips its cue.
+Thumbnail image URLs are checked against the video's own document.
+
 ## `lr-video-playlist`
 
 Experimental direct-child `<lr-video>` playlist with a visible current-video stage and
@@ -6734,6 +6853,11 @@ records the stopped state but never changes selection; recovery and retry remain
   </lr-video>
 </lr-video-playlist>
 ```
+
+`items` is copied into a frozen snapshot of at most 10,000 entries holding only own data
+`title`, `poster`, `duration` and `unavailable` fields; an accessor or revoked proxy reads as absent,
+and later mutation of the assigned array changes nothing. With `repeat="one"`, a playlist removed
+while restarting does not resume playback.
 
 ## Exported TypeScript contracts
 
@@ -8107,7 +8231,7 @@ For a separate stage, assign an existing canvas to `editor.previewCanvas`. Give 
 
 Set `preview-max-edge` (property `previewMaxEdge`, default 1024, maximum 4096 pixels) to limit the preview’s longest edge at rest. When you drag a crop box with color adjustments applied, the editor temporarily draws the photo at up to 768 pixels on its longest edge, or your configured limit if smaller. The preview canvas keeps its dimensions and the handles stay sharp. Releasing or cancelling the drag restores full preview detail on the next paint. Keyboard crop edits use the configured preview resolution throughout. Export uses the source pixel density even during a drag.
 
-`comparison="split"` puts neutral and adjusted colors on opposite sides of the same transformed crop. Drag the divider on either canvas, or use the labeled comparison slider with the keyboard. The Before side starts at inline-start. The default `comparison="buttons"` keeps separate Before and After views. `density="compact"` places each label, range, and precise numeric field together in one row; the default is `default`. Set `without-builtin-presets` (property `withoutBuiltinPresets`) to hide Monochrome and Vivid while retaining Original and your application presets. To keep only Vivid alongside your own looks, assign `editor.builtinPresets = ['vivid']`. Both built-ins are offered by default. Original remains available for a neutral baseline, and `without-builtin-presets` takes precedence over the individual selection.
+`comparison="split"` puts neutral and adjusted colors on opposite sides of the same transformed crop. Drag the divider on either canvas, or use the labeled comparison slider with the keyboard. The Before side starts at inline-start. The default `comparison="buttons"` keeps separate Before and After views. `density="compact"` places each label, range, and precise numeric field together in one row; the default is `default`. Set `without-builtin-presets` (property `withoutBuiltinPresets`) to hide Monochrome and Vivid while retaining Original and your application presets. To keep only Vivid alongside your own looks, assign `editor.builtinPresets = ['vivid']`. Only the array's own entries are read, at most 32; an unreadable array restores both built-ins. Both built-ins are offered by default. Original remains available for a neutral baseline, and `without-builtin-presets` takes precedence over the individual selection.
 
 - `LyraImageEditorBuiltinPreset = 'monochrome' | 'vivid'`
 
@@ -8121,9 +8245,9 @@ Read `editState` to save a deeply frozen snapshot of the nine color adjustments,
 - `LyraImageEditorAdjustments { readonly exposure: number; readonly contrast: number; readonly highlights: number; readonly shadows: number; readonly saturation: number; readonly vibrance: number; readonly warmth: number; readonly tint: number; readonly vignette: number }`
 - `LyraImageEditorEditState { readonly adjustments: LyraImageEditorAdjustments; readonly aspect: number; readonly freeCrop: boolean; readonly cropScale: number; readonly cropX: number; readonly cropY: number; readonly straighten: number; readonly turns: number; readonly flipX: boolean; readonly flipY: boolean }`
 
-`exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Set `export-src` (property `exportSrc`) to the higher-resolution copy of the same oriented photo to use it for both the built-in PNG action and programmatic exports. This URL loads only when exporting. Override it for one call with the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails.
+`exportBlob(type?, quality?, source?)` encodes the captured edit at full cropped resolution, even while the Before view, divider or crop overlay is visible. Set `export-src` (property `exportSrc`) to the higher-resolution copy of the same oriented photo to use it for both the built-in PNG action and programmatic exports. This URL loads only when exporting. Override it for one call with the third argument, e.g. `await editor.exportBlob('image/jpeg', 0.92, originalUrl)`. The editor loads it with anonymous CORS, leaving the preview source and current edits in place. PNG is the default format. The promise rejects if the preview is unavailable, the original cannot be loaded, or encoding fails. The full-resolution working canvas is released as soon as encoding settles, and a disconnected editor releases its split-comparison scratch canvas.
 
-Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.tools = ['rect', 'redact']`. Unknown and repeated names are ignored, and the toolbar keeps your order. Without `tools`, the default, the editor shows no markup toolbar and behaves as before. The labelled toolbar holds one toggle per tool, followed by Undo and Redo. Arrow keys move between its buttons, reversed in right-to-left layouts, and Home and End jump to the ends; unavailable buttons are skipped. Tools are disabled while the crop box or split comparison is shown, and selecting a tool switches Before to After. Drag on the preview to draw. A `pointercancel` or lost capture discards the stroke. On the focused canvas, press Enter to start a shape at the marker, move the marker with arrow keys (Shift+arrow moves farther), press Enter again to finish, or Escape to cancel. Ctrl+Z or Cmd+Z undoes on the canvas and toolbar; Ctrl+Shift+Z, Cmd+Shift+Z or Ctrl+Y redoes. Call `undo()` and `redo()` programmatically; each returns `false` when there is nothing to step to. Undo and redo cover markup only, not adjustments, crop or orientation.
+Set `tools` to offer markup, e.g. `tools="pen rect arrow redact"` or `editor.tools = ['rect', 'redact']`. Unknown and repeated names are ignored, and the toolbar keeps your order. Without `tools`, the default, the editor shows no markup toolbar and behaves as before. The labelled toolbar holds one toggle per tool, followed by Undo and Redo. Arrow keys move between its buttons, reversed in right-to-left layouts, and Home and End jump to the ends; unavailable buttons are skipped. Tools are disabled while the crop box or split comparison is shown, and selecting a tool switches Before to After. Drag on the preview to draw. A `pointercancel` or lost capture discards the stroke. On the focused canvas, press Enter to start a shape at the marker, move the marker with arrow keys (Shift+arrow moves farther), press Enter again to finish, or Escape to cancel. A held Enter key acts once per press. Crop and markup keys already handled by an earlier listener, or typed during an IME composition, are ignored. Ctrl+Z or Cmd+Z undoes on the canvas and toolbar; Ctrl+Shift+Z, Cmd+Shift+Z or Ctrl+Y redoes. Call `undo()` and `redo()` programmatically; each returns `false` when there is nothing to step to. Undo and redo cover markup only, not adjustments, crop or orientation.
 
 `annotations` holds the markup as plain JSON in the natural pixels of `src`, before rotation, flips, straightening and crop, so shapes stay on the same image content as you rotate or crop. Pen strokes are polylines. Rectangles, arrows and redactions keep exactly a start and an end point. Assigning `annotations` stores a frozen, validated copy, drops malformed shapes, clears the undo history and emits no event. Save `JSON.stringify(editor.annotations)` and assign the parsed value to restore it. Replacing the source clears markup unless you assign annotations in the same update. `reset()` also removes markup, and `undo()` can restore it.
 
@@ -8193,7 +8317,9 @@ local bytes, such as a recorder `Blob`, and takes precedence over `src`. `preloa
 **Trim.** `trim` (default `false`) shows two slider handles. The range is `trimStart` (`trim-start`,
 default `0`) to `trimEnd` (`trim-end`, default `null`, the end of the clip), in seconds; `trimRange` returns the effective
 `{ start, end }`. Handles move in `trimStep` (`trim-step`) increments (default `0.1`) and stay at least one step
-apart. Dragging reports `lr-trim-input` live and `lr-trim-change` once on release; keyboard changes
+apart; a selection already narrower than one step can only widen, never pushing a handle backwards.
+An inverted pair (`trimStart` after `trimEnd`) shows as the ordered range, and moving either handle
+rewrites the other property to the value it shows, so that handle stays put. Dragging reports `lr-trim-input` live and `lr-trim-change` once on release; keyboard changes
 commit on key release or blur. A cancelled pointer restores the range it started from. Programmatic
 writes are silent. Replacing the active clip resets the range unless the same update also
 writes it. Changing the fallback `src` while local `data` is present preserves the selection and waveform. While trimming, playback starts at the selection start when the playhead is outside it,
@@ -8201,11 +8327,13 @@ stops at the selection end, and with `loop` (default `false`) repeats the select
 handle never moves it; only dragging does.
 
 **Playback API.** `play()` (returns the native promise), `pause()`, `toggle()`, `seek(seconds)`
-(reports `lr-time-change`), `reload()` (retries a failed clip or decode), and the `currentTime`
+(reports `lr-time-change`), `reload()` (retries a failed clip or decode, stopped at the start; called while detached it waits
+for the next connection), and the `currentTime`
 accessor (silent seek). Read-only `duration` (seconds; 0 while unknown) and `paused`. `muted`
 (default `false`) mutes the audio. `disabled` (default `false`) blocks the play button, seeking and
 trimming. `label` names the player group when the host has no `aria-label`; omitted, it is the
-localized "Audio player". `focus()` moves to the play button and `click()` toggles playback.
+localized "Audio player". `focus()` moves to the play button and `click()` toggles playback. A
+detached host refuses `play()`, `toggle()` and `click()`.
 
 **Time axis and keyboard.** The track is a physical left-to-right time axis in every text direction,
 like native media controls, so ArrowLeft and ArrowRight move earlier and later under `dir="rtl"`

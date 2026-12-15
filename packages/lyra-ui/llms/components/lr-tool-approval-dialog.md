@@ -81,8 +81,10 @@ renders at the start of the action row, before Deny/Edit/Approve.
   `disabled` (Approve is also still `disabled` while an in-progress edit is invalid JSON,
   independent of `pendingAction`). Escape and an enabled backdrop dismissal are suppressed while
   `pendingAction` is set. Finalize by calling `close('approve'|'deny')`, or clear `.pendingAction`
-  back to `null` to bounce back to the undecided state; `pendingAction` also resets to `null` every
-  time the dialog re-opens. If that same listener resolves the decision itself synchronously
+  back to `null` to bounce back to the undecided state; `pendingAction`, `editing` and any draft
+  also reset whenever the dialog opens or closes (`close()`/`hide()` reset them before emitting
+  `lr-close`; setting `open = false` directly resets them in that update) or its open proposal
+  changes. If that same listener resolves the decision itself synchronously
   (calling `close('approve'|'deny')` or setting `.pendingAction` directly before returning), that
   wins outright: the component's own built-in `pendingAction` bookkeeping only applies when the
   listener left both `.pendingAction` and `.open` untouched.
@@ -167,8 +169,8 @@ malformed edit can never be silently approved as either the broken text or a sta
 original args. The same button relabels to "Cancel" while editing; clicking it discards the draft
 entirely and returns to the read-only view of the _original_ `args` — there is no separate "save"
 step independent of Approve itself. Both `editing` and any in-progress draft reset back to the
-read-only view whenever the dialog opens or `proposalKey`/`toolName`/`args` identifies a replacement
-proposal, so a reused instance never leaks one proposal's half-finished edit into the next.
+read-only view whenever the dialog opens or closes, or `proposalKey`/`toolName`/`args` identifies a
+replacement proposal, so a reused instance never leaks one proposal's half-finished edit into the next.
 
 The raw-JSON editor deliberately fixes native `resize` to `vertical`, so a user can make a long
 draft taller without changing the dialog's constrained inline size. This focused approval flow has

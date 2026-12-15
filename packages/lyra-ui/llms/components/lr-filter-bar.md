@@ -19,7 +19,8 @@
 
 A checkbox-menu trigger reserves space for the field name. Long selection summaries ellipsize in the remaining space.
 
-Set `.strings` on the host to override messages in its composed fields as well as its own controls.
+Set `.strings` on the host to override messages in its composed fields as well as its own controls,
+including the active-filter chips, their chip group and the loading spinner.
 
 Dashboard filter row that composes Lyra inputs and removable chips, with reset and loading states.
 
@@ -73,7 +74,10 @@ until something else registers it, the same trade `icon-button-register.js` docu
   definitions and nested collection entries are detached and deeply frozen at assignment; the
   optional Lit `icon` payload retains its rendering identity. Create and reassign a new array after
   changes; reassigning the same array is ignored, so a parent re-render keeps a pending debounced edit. Writing `null` or `undefined` clears the schema; reads remain the canonical non-null
-  empty array.
+  empty array. Definitions and options are copied from their own enumerable data properties even
+  when they are class instances; one whose prototype cannot be read (a revoked or trapping Proxy)
+  is omitted. A declared `defaultValue` is normalized like `value`, so a foreign default (`{}`,
+  `[123]`) reads as unset instead of keeping Reset enabled with nothing to restore.
 - `value: LyraFilterBarValue = {}` (attribute: false) — sparse current values keyed by `filterId`.
   Cleared fields are omitted. Reads, writes, event details, and string-array fields are immutable
   snapshots rather than references to caller-owned data, capped at 10,000 record keys and 10,000
@@ -82,7 +86,11 @@ until something else registers it, the same trade `icon-button-register.js` docu
   `undefined` clears the value; reads remain the canonical non-null empty record. Built-in controls
   use strings/string arrays; if an untyped boundary supplies a boolean, `false` is canonical empty
   and omitted while `true` remains set. Custom controls instead use their adapter's `isEmpty` or
-  `clearValue` contract, so either boolean can be meaningful in a custom domain.
+  `clearValue` contract, so either boolean can be meaningful in a custom domain. A write that
+  changes a filter's committed value discards that filter's pending debounced draft (a draft whose
+  filter the write leaves unchanged still commits), and every composed select, combobox and date
+  input re-syncs to the committed value, so an edit the host rejects by writing the previous value
+  back in its `lr-input` listener does not stay on screen.
 - `label: string = ''` — accessible-name fallback for the internal `role="group"`. A host
   `aria-label` wins by attribute presence, including an explicitly empty value.
 - `disabled: boolean = false` (reflected) — disables every filter control and reset action.
@@ -117,7 +125,12 @@ until something else registers it, the same trade `icon-button-register.js` docu
   In `'all'` and `'hidden'` modes, active filters also enable Reset when they match their defaults.
   Clearing a defaulted filter makes Reset available even with an empty chip row.
   When Reset disables itself, keyboard focus moves to the first available control or to the bar
-  if no control remains.
+  if no control remains. Any other update that removes or disables the focused part (a chip hidden
+  by this property or cleared by a `value` write, a control whose filter left `filters`, every
+  control under `disabled`) moves focus to the chip now at the same position, else the first
+  available control, else the bar's group surface; focus outside the bar is never moved. A foreign
+  value normalizes to `'all'` (rewriting the reflected attribute), and removing the attribute
+  restores `'all'`.
 
 The composed reset action uses `lr-button`'s default `m` size tier, matching the default rendered
 height of adjacent select, combobox, input, and date fields instead of introducing a shorter action

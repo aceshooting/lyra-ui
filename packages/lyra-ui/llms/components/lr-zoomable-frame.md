@@ -33,7 +33,7 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 - `src: string = ''` — iframe URL. Relative, `http:`, `https:`, `blob:`, and exact `about:blank`
   values are accepted; active `data:`/`javascript:` and non-embeddable schemes are omitted.
 - `srcdoc: string = ''` — inline iframe document. A present `srcdoc` wins over `src`, including an
-  explicitly empty `srcdoc` attribute.
+  explicitly empty `srcdoc` attribute. A nonstring property value renders as an empty document.
 - `allow: string = ''` — Permissions Policy, filtered: only `accelerometer`, `autoplay`,
   `clipboard-write`, `encrypted-media`, `fullscreen`, `gyroscope`, `magnetometer`,
   `picture-in-picture` and `web-share` survive, each limited to the `'self'`/`'src'`/`'none'`
@@ -84,7 +84,7 @@ actions.
 
 **Events:** `lr-zoom-change` (`detail: { zoom }`) when `zoomIn()`/`zoomOut()` (buttons or keys)
 change `zoom`. The event reports the last action that reaches the rendered frame. Direct assignments stay silent. Internal `focus`/`blur` from the iframe are relayed exactly once as owner-realm native
-`FocusEvent`s (bubbling and composed, preserving external `relatedTarget`; a transition to or from an internal zoom control uses `null` because retargeting that control to the host would suppress the relay);
+`FocusEvent`s (bubbling and composed, preserving external `relatedTarget`; a transition to or from an internal zoom control uses `null` because retargeting that control to the host would suppress the relay); enabling `without-interaction` closes any relayed `focus` with its `blur`, even after focus already left the frame;
 native `load` and `error` are relayed exactly once from the current iframe
 generation as non-bubbling, non-composed `Event` instances. Navigation/source-policy changes
 replace the iframe, so a late event from an earlier document is ignored; detached frames do not

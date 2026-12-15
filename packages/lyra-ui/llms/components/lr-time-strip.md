@@ -69,6 +69,8 @@ Hatch labels also appear in segment details and the table. The hatch remains vis
 with system colors in forced-colors mode. Matching textures keep each kind identifiable in the
 strip and legend.
 
+Mouse or pen hover shows a segment's details; a touch contact does not. Moving keyboard focus to a
+segment replaces details left open by a stationary pointer over another segment.
 Left and Right inspect adjacent segments in the reading direction. In packed mode,
 Up and Down move to the closest segment by midpoint in the adjacent row. Home and End
 inspect the first and last segments. Escape dismisses the tooltip. Set `summary` to
@@ -81,7 +83,8 @@ Existing one-argument formatters still work. For a half-open interval on a whole
 subtract one day only for the `end` role to show the last included date in the tooltip,
 accessible name and table. Geometry uses the original numeric coordinates. Choose the
 time zone, origin and unit in the callback. A formatter that throws or returns blank or non-string text falls back
-to the supplied tick label or the locale-formatted number. The interval count stays numeric.
+to the supplied tick label or the locale-formatted number. Negative zero is passed and displayed
+as `0`. The interval count stays numeric.
 Tick labels use available space between adjacent positions and show an ellipsis when needed.
 The full text remains available in the tick's text content and native tooltip. When multiple
 ticks share a position, the first supplies the visible label.

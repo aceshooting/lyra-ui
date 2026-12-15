@@ -45,8 +45,8 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 
 - `label: string = ''`
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — when `href` is safe, this
-  host-level override names the real whole-card anchor; removing it restores the natural
-  label/value/unit name
+  host-level override names the real whole-card anchor; removing it, or leaving it empty or
+  whitespace-only, keeps the natural label/value/unit name
 - `value: string = ''`
 - `unit: string = ''`
 - `href?: string` — when it resolves to a safe URL, the root is a real whole-stat `<a>`; unsafe
@@ -59,16 +59,19 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 - `variant: LyraVariant = 'neutral'` (reflected) — the library's shared
   one semantic-tone vocabulary, tinting `[part="value"]`. **`brand` is new in 8.0.0**, so a stat
   whose headline is the primary metric no longer has to borrow `emphasis` (which is a card-chrome
-  accent) to read as branded
+  accent) to read as branded. `null`, an unsupported value or a removed attribute normalizes to
+  `neutral`
 - `deltaPercent: number | null = null` (attribute `delta-percent`) — a finite percentage delta;
   `null` hides the trend pill and any non-finite assignment normalizes to `null`
 - `caption: string = ''`
 - `goodDirection: 'up'|'down' = 'up'` (attribute `good-direction`) — which trend direction counts
   as "good"; inverts arrow/color polarity for cost/latency/error-rate-style metrics where a
-  _decrease_ is the win.
+  _decrease_ is the win. `null`, an unsupported value or a removed attribute normalizes to `up`.
 - `rows: readonly StatRow[] = []` (attribute: false) — `StatRow { readonly label: string; readonly
 value: string; readonly exactValue?: string }`; at most the first 10,000 rows are snapshotted and
-  frozen at assignment. Reassign `rows` after changing it. The snapshot renders as a simple
+  frozen at assignment. Only own data elements and fields are read: accessors are never invoked, a
+  record with an accessor-backed field is skipped, and a hole or non-object entry keeps its
+  position as a blank row without reading an inherited value. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
   label/value breakdown list (`[part="rows"]`/`[part="row"]`/
   `[part="row-label"]`/`[part="row-value"]`) beneath the caption, hidden entirely when empty. A row's
   optional `exactValue` mirrors the headline `exactValue`/`exact-value` pattern: rendered as a `title`
@@ -79,7 +82,7 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
 - `emphasis: boolean = false` (reflected) — visual emphasis (e.g. for a "headline" stat in a group):
   a brand-colored accent edge, orthogonal to the status `variant`; status semantics still win over
   it — `emphasis` only additionally tints `[part="value"]` brand-colored when `variant` is still
-  `'neutral'`, never overriding an actual `success`/`warning`/`danger` value color
+  `'neutral'` (including a removed `variant` attribute), never overriding an actual `success`/`warning`/`danger` value color
 - `exactValue: string = ''` (attribute `exact-value`) — rendered as a `title` attribute on
   `[part="value"]` for a hover tooltip (e.g. `value="$1.2K" exact-value="$1,204.37"`). An unlinked
   value with exact text is a tab stop and exposes that text as its accessible description; while it
@@ -90,8 +93,9 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   every script; set `--lr-stat-value-font-family: var(--lr-font-mono)` for the previous monospace look.
 - `sub: string = ''` — a secondary line distinct from `caption`, e.g. a comparison-period label,
   rendered as `[part="sub"]` between the trend pill and the caption; hidden entirely when unset
-- `prose: boolean = false` (reflected) — CSS-only variant that shrinks/lightens `[part="value"]` and
-  hides `[part="unit"]`, for rendering a loading/status message in place of a numeric value
+- `prose: boolean = false` (reflected) — shrinks/lightens `[part="value"]` and hides
+  `[part="unit"]`, for rendering a loading/status message in place of a numeric value; the hidden
+  unit is also left out of the value's accessible name and role and of a linked stat's name
 - `size?: LyraSize` (reflected, unset by default) — density on the library's one size ladder,
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'` or `'small'|'medium'|'large'`. `s` and the steps below it select the
   compact density (tighter padding and gap for constrained spaces); `m` and above keep the default
@@ -105,8 +109,9 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   `emphasis`'s accent edge — that edge is card chrome — while `emphasis`'s brand value tint still
   applies. A `plain` stat with a safe `href` swaps the card's border-color/lift hover affordance
   (invisible with no border) for an underline on `[part="value"]`; the `:focus-visible` ring is
-  unchanged
-- `orientation: 'vertical'|'horizontal' = 'vertical'` (reflected) — layout axis. `'vertical'` stacks
+  unchanged. `null`, an unsupported value or a removed attribute normalizes to `card`
+- `orientation: 'vertical'|'horizontal' = 'vertical'` (reflected) — layout axis. `null`, an
+  unsupported value or a removed attribute normalizes to `vertical`. `'vertical'` stacks
   label, value, trend, sub and caption. `'horizontal'` lays label, value+unit, trend, sub and caption
   out on a single wrapping baseline row; `[part="spark"]` and `[part="rows"]` have no sensible place
   on a text baseline and stay stacked on their own full-width line beneath that row

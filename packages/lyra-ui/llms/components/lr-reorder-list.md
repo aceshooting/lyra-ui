@@ -94,7 +94,8 @@ observation; otherwise the item refreshes its cached accessible name when slotte
 - `label: string = ''` — accessible-name fallback for the internal `role="list"`. A present host
   `aria-label` always wins over `label`, including when the host value is explicitly empty.
 - `disabled: boolean = false` (reflected) — disables every item's move buttons and the Ctrl/Cmd+
-  Arrow shortcut, without mutating any item's own `disabled` attribute.
+  Arrow shortcut, without mutating any item's own `disabled` attribute. Disabling the list while a
+  move is held reverts that move, with the `reorderMoveCancelled` announcement.
 - `controlled: boolean = false` (reflected) — opts into the controlled mode described above:
   an accepted move waits for a matching host re-render (reconciled by `value`) instead of moving
   the DOM itself. Every move action stays disabled for the whole wait, every item exposes
@@ -113,7 +114,8 @@ observation; otherwise the item refreshes its cached accessible name when slotte
   the first mounted valid row; offsets `fromIndex`/`toIndex` and the announced position. Blank,
   negative and non-finite values read as `0`. Ignored unless `controlled`.
 - `totalCount?: number` (attribute `total-count`) — while `controlled`, the whole
-  sequence's length, used as the announced total. Unset (or zero, negative or non-finite), a list
+  sequence's length, used as the announced total; a fraction is truncated. Unset (or zero, a
+  fraction below one, negative or non-finite), a list
   with `hasPrevious`, `hasNext` or a nonzero `windowStart` announces only the position, and any
   other list totals by its mounted rows. Ignored unless `controlled`.
 
@@ -134,7 +136,10 @@ availability remain valid after dispatch — or, while `controlled`, starts wait
 own re-render to reach that `order` instead. `preventDefault()` holds the move instead: the
 internal list exposes `aria-busy="true"`, every move action is disabled, the affected item exposes
 `:state(pending)`, and no other move can start until the host resolves it — see **Methods** below.
-Synchronous finalize/revert calls from the canceling listener are supported.
+Synchronous finalize/revert calls from the canceling listener are supported. A held move whose row
+or swap target becomes disabled while it waits is reverted the same way. A neighbour that was
+already disabled is still a valid swap target: an item's `disabled` removes only its own move
+controls, so another row can move past it.
 
 **Methods:** `finalizePendingMove()` — applies a move held via `preventDefault()` (or, while
 `controlled`, starts waiting for the host's own re-render instead of moving the DOM itself).
@@ -190,7 +195,8 @@ between rows.
 - `value: string = ''` — required unique, nonempty stable identifier included in the parent's
   `lr-reorder-request` order array.
 - `aria-label` (host attribute) — names the row and is appended to each repeated move action's
-  accessible name in place of the row content.
+  accessible name in place of the row content. A blank or whitespace-only value counts as absent,
+  so the row content is used; an explicitly empty value omits the row context.
 When the host has no `aria-label`, the item derives a bounded accessible text projection from its
 row content for the repeated move-action names.
 - `disabled: boolean = false` (reflected) — disables this row's own move buttons only; does not

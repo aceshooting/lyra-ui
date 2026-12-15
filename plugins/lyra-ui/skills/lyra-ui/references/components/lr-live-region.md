@@ -88,7 +88,8 @@ messageTtlMs?: number /* = 5000 */ }`. Library components pass their host as `so
   subtree; bind `source` to a semantic box when that exact distinction matters. A source adopted
   away from the acquired `document` also fails closed until its owner reacquires a sink.
   Returns an `AnnouncementSink` handle: `element`, `politeness`, a writable `messageTtlMs`,
-  `announce(text: string): void` and `release(): void`.
+  `announce(text: string): boolean` (`true` when the message is accepted, `false` when it is
+  dropped) and `release(): void`.
 - One region per `(document, politeness)` pair, shared by every consumer and **ref-counted**: it is
   mounted on the first `acquire()` and removed from the DOM when the last handle `release()`s.
   Mounting happens at acquire time, ahead of any text, because assistive tech has to have been

@@ -72,7 +72,12 @@ stepping is unavailable. Commits always write the canonical form.
   buttons. The trigger and bounded `step()` method remain available.
 - `disabled: boolean = false` (reflected) — disables the steps and the trigger and closes the dialog
 - `formatLabel?: LyraPeriodLabelFormatter` (attribute: false) — `(period, defaultLabel) => string`;
-  replaces the trigger text and the step announcement
+  replaces the trigger text and the step announcement. A formatter that throws or returns a
+  non-string keeps the built-in label
+
+Removing `granularities`, `min`, `max`, `time-zone`, `today` or `first-day-of-week` restores the
+declared default. `updateComplete` includes the date picker's registration when the dialog first
+opens.
 
 The built-in label formats through `Intl` in the effective locale: `2026`, `November 2026`,
 `Week 48, 23–29 Nov 2026` (the ISO week number of the week's first day, as the date picker numbers
@@ -96,8 +101,11 @@ announcement); `false` when the step is unavailable or was vetoed. `focus(option
 
 - `lr-change-request` (cancelable) — `detail: { value, period, previousValue, previousPeriod }` for a
   step or a pick, while `value` still holds the current period. `preventDefault()` keeps it and
-  suppresses `lr-change`; a listener may instead answer by assigning `value` itself
+  suppresses `lr-change`; a listener may instead answer by assigning `value` itself. A listener that
+  disables, removes or adopts the picker withdraws the request: nothing commits
 - `lr-change` — the same detail after `value` changed
+
+The custom endpoint fields' own value and validity events (`lr-invalid` included) stay inside the picker.
 
 **Helpers:** `parsePeriodValue(text, firstDayOfWeek?)`, `formatPeriodValue(period)` and
 `shiftPeriod(period, steps, firstDayOfWeek?)` are pure and exported for persistence and server code

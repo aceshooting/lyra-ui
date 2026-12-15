@@ -47,7 +47,9 @@ into the cycle error is announced assertively. If `valueFormatter` throws, the v
 default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so node and
-link labels keep their token font size at any width. Labels use the available stage gap. Set
+link labels keep their token font size at any width. Label boxes grow to the rendered line height
+(an enlarged root font size, for example); a node or ribbon thinner than that line shows no label.
+Labels use the available stage gap. Set
 `--lr-sankey-label-max-size` to cap their inline size. Set `--lr-sankey-height` to change the
 plot's block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 

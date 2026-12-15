@@ -13,7 +13,8 @@ Large inputs retain at most 500 plotted samples, using the first and last finite
 bucket minima and maxima in source order. The accessible summary reports the full finite count
 and actual final value. Admission scans the current array or numeric string once without keeping
 a second full numeric array; this existing input path still performs synchronous work proportional
-to input length. Invalid samples are omitted, so plotted positions refer to finite-sample order.
+to input length. The generated summary announces a negative-zero final value as `0` and a nonzero
+final value below `1e-18` in scientific notation. Invalid samples are omitted, so plotted positions refer to finite-sample order.
 
 **Properties:**
 
@@ -31,7 +32,11 @@ to input length. Invalid samples are omitted, so plotted positions refer to fini
 **Additive Lyra extensions:**
 
 - `values: readonly number[] = []` (attribute: false) — property-only programmatic data source used
-  while `data` is empty; foreign/non-array assignments render the empty state rather than throwing
+  while `data` is empty; foreign/non-array assignments, including a revoked proxy, render the empty
+  state rather than throwing. Only own numeric data elements are read: holes, accessor-backed
+  elements (never invoked) and inherited prototype values are skipped. An array whose length
+  exceeds 1,000,000 is scanned through its present index keys, at most 1,000,000 of them, so a huge
+  sparse length does no work for its holes
 - `mark: LyraSparklineMark = 'line'`, where `LyraSparklineMark = 'line'|'bar'` (reflected) —
   chooses line/path versus bounded rectangle geometry. Fill treatment remains solely on the
   mirrored `appearance` axis
@@ -151,8 +156,8 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 
 - `label: string = ''`
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — when `href` is safe, this
-  host-level override names the real whole-card anchor; removing it restores the natural
-  label/value/unit name
+  host-level override names the real whole-card anchor; removing it, or leaving it empty or
+  whitespace-only, keeps the natural label/value/unit name
 - `value: string = ''`
 - `unit: string = ''`
 - `href?: string` — when it resolves to a safe URL, the root is a real whole-stat `<a>`; unsafe
@@ -165,16 +170,19 @@ attribute now, so a stat left on `appearance="plain"` silently renders full card
 - `variant: LyraVariant = 'neutral'` (reflected) — the library's shared
   one semantic-tone vocabulary, tinting `[part="value"]`. **`brand` is new in 8.0.0**, so a stat
   whose headline is the primary metric no longer has to borrow `emphasis` (which is a card-chrome
-  accent) to read as branded
+  accent) to read as branded. `null`, an unsupported value or a removed attribute normalizes to
+  `neutral`
 - `deltaPercent: number | null = null` (attribute `delta-percent`) — a finite percentage delta;
   `null` hides the trend pill and any non-finite assignment normalizes to `null`
 - `caption: string = ''`
 - `goodDirection: 'up'|'down' = 'up'` (attribute `good-direction`) — which trend direction counts
   as "good"; inverts arrow/color polarity for cost/latency/error-rate-style metrics where a
-  _decrease_ is the win.
+  _decrease_ is the win. `null`, an unsupported value or a removed attribute normalizes to `up`.
 - `rows: readonly StatRow[] = []` (attribute: false) — `StatRow { readonly label: string; readonly
 value: string; readonly exactValue?: string }`; at most the first 10,000 rows are snapshotted and
-  frozen at assignment. Reassign `rows` after changing it. The snapshot renders as a simple
+  frozen at assignment. Only own data elements and fields are read: accessors are never invoked, a
+  record with an accessor-backed field is skipped, and a hole or non-object entry keeps its
+  position as a blank row without reading an inherited value. The empty default is frozen too. Reassign `rows` after changing it. The snapshot renders as a simple
   label/value breakdown list (`[part="rows"]`/`[part="row"]`/
   `[part="row-label"]`/`[part="row-value"]`) beneath the caption, hidden entirely when empty. A row's
   optional `exactValue` mirrors the headline `exactValue`/`exact-value` pattern: rendered as a `title`
@@ -185,7 +193,7 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
 - `emphasis: boolean = false` (reflected) — visual emphasis (e.g. for a "headline" stat in a group):
   a brand-colored accent edge, orthogonal to the status `variant`; status semantics still win over
   it — `emphasis` only additionally tints `[part="value"]` brand-colored when `variant` is still
-  `'neutral'`, never overriding an actual `success`/`warning`/`danger` value color
+  `'neutral'` (including a removed `variant` attribute), never overriding an actual `success`/`warning`/`danger` value color
 - `exactValue: string = ''` (attribute `exact-value`) — rendered as a `title` attribute on
   `[part="value"]` for a hover tooltip (e.g. `value="$1.2K" exact-value="$1,204.37"`). An unlinked
   value with exact text is a tab stop and exposes that text as its accessible description; while it
@@ -196,8 +204,9 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   every script; set `--lr-stat-value-font-family: var(--lr-font-mono)` for the previous monospace look.
 - `sub: string = ''` — a secondary line distinct from `caption`, e.g. a comparison-period label,
   rendered as `[part="sub"]` between the trend pill and the caption; hidden entirely when unset
-- `prose: boolean = false` (reflected) — CSS-only variant that shrinks/lightens `[part="value"]` and
-  hides `[part="unit"]`, for rendering a loading/status message in place of a numeric value
+- `prose: boolean = false` (reflected) — shrinks/lightens `[part="value"]` and hides
+  `[part="unit"]`, for rendering a loading/status message in place of a numeric value; the hidden
+  unit is also left out of the value's accessible name and role and of a linked stat's name
 - `size?: LyraSize` (reflected, unset by default) — density on the library's one size ladder,
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'` or `'small'|'medium'|'large'`. `s` and the steps below it select the
   compact density (tighter padding and gap for constrained spaces); `m` and above keep the default
@@ -211,8 +220,9 @@ value: string; readonly exactValue?: string }`; at most the first 10,000 rows ar
   `emphasis`'s accent edge — that edge is card chrome — while `emphasis`'s brand value tint still
   applies. A `plain` stat with a safe `href` swaps the card's border-color/lift hover affordance
   (invisible with no border) for an underline on `[part="value"]`; the `:focus-visible` ring is
-  unchanged
-- `orientation: 'vertical'|'horizontal' = 'vertical'` (reflected) — layout axis. `'vertical'` stacks
+  unchanged. `null`, an unsupported value or a removed attribute normalizes to `card`
+- `orientation: 'vertical'|'horizontal' = 'vertical'` (reflected) — layout axis. `null`, an
+  unsupported value or a removed attribute normalizes to `vertical`. `'vertical'` stacks
   label, value, trend, sub and caption. `'horizontal'` lays label, value+unit, trend, sub and caption
   out on a single wrapping baseline row; `[part="spark"]` and `[part="rows"]` have no sensible place
   on a text baseline and stay stacked on their own full-width line beneath that row
@@ -440,7 +450,10 @@ changing borrowed row content or callback-dependent external state in place.
   or 64 nesting levels; controlled `selectedRowKeys` remain because omitted keys may exist.
 - `filterFromLeafRows: boolean = false` (`filter-from-leaf-rows`) — retains ancestors of matching
   tree descendants.
-- `filters: readonly Array<{ readonly id: string; readonly value: unknown }> = []` (JS-only).
+- `filters: readonly Array<{ readonly id: string; readonly value: unknown }> = []` (JS-only). An
+  array or `Set` filter value is copied as a frozen array of at most its first 10,000 entries (an
+  array without its own iterator is read by own data property, and holes stay holes so a range's
+  `[start, end]` slots never shift).
 - `groupBy: string | readonly string[] | null = null` (`group-by`) — a string accepts comma- or
   whitespace-separated column ids/fields.
 - `label: string | null = null` (`label`).
@@ -472,6 +485,8 @@ changing borrowed row content or callback-dependent external state in place.
   The mirrored `selectedKeys` spelling remains a compatibility alias for this same state.
 - `selectedRows: readonly Row[]` (writable, JS-only) — assigning rows that belong to the current source
   maps them to `selectedRowKeys`; detached rows are ignored and single-selection mode keeps the first.
+  At most the first 100,000 own positions are read; a revoked proxy or throwing element keeps the
+  rows read before it.
 - `selectionMode: 'none' | 'single' | 'multiple'` (`selection-mode`) — `<lr-table>` spelling
   for `selectable`; both names read and write the same state, so they cannot drift. `selectable`
   remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here. A
@@ -482,7 +497,8 @@ changing borrowed row content or callback-dependent external state in place.
   entry is the primary sort and the only header whose `aria-sort` is not `none`; later entries show
   their priority in `sort-number`. A Shift+click (or Shift+Enter) on a column already in the sort
   reverses or removes it in place, keeping its priority; a new column joins at the end.
-- `sortDescFirst: boolean = false` (`sort-desc-first`).
+- `sortDescFirst: boolean = false` (`sort-desc-first`). `null`, `undefined`, non-finite numbers
+  and invalid `Date`s sort as missing values, placed by the column's `sortUndefined`.
 - `striped: boolean = false` (`striped`, reflected).
 - `total: number = -1` (`total`) — server total; `-1` derives from loaded/matching rows.
 - `undoLimit: number = 100` (`undo-limit`) — undo history depth, 0–1,000; `0` disables history.
@@ -527,10 +543,14 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 
 - `editor: 'text' | 'number' | 'date' | 'select' | 'checkbox' = 'text'` picks the native control.
   `number` parses locale text with the grid's `effectiveLocale` (`1.234,5` under `de`; blank is
-  `null`); `date` uses `YYYY-MM-DD` (a `Date` value stays a local-midnight `Date`; blank is `null`);
+  `null`), also accepts exponent notation (`1e-7`, `1e21`, and `1,5e3` in comma-decimal locales) so an
+  unmodified exponent value commits unchanged, and stores `-0` as `0`; `date` uses `YYYY-MM-DD` (a `Date` value stays a local-midnight `Date`; blank is `null`);
   `select` lists `editorOptions: readonly { value: string | number | boolean | null; label: string }[]`
   after an empty "no choice" option named by the localized `dataGridEditorNoValue` text ("No value";
-  blank is `null`, never an unknown value); `checkbox` toggles on
+  blank is `null`, never an unknown value). An option whose value is `''` or `null` replaces that
+  generic choice (blank then commits that option's value). A current value missing from the options
+  shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
+  column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
   Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
 - `parseValue(text, row)` replaces that conversion; `valueSetter(row, value) => Row` returns the
   replacement row (default: an immutable `field` dot-path write that copies each object on the path,
@@ -567,17 +587,23 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   commit and move to the next/previous cell (at the row edge they commit and focus stays on the
   edited cell, from where the next Tab leaves the grid), Escape cancels (prevented, so an enclosing
   dialog stays open), and focus leaving the editor within the page commits (an invalid draft is
-  then discarded and reported). Whenever editing ends while the editor holds focus — from a key,
+  then discarded and reported). An `lr-cell-edit-invalid` listener that ends editing (turns
+  `editable` off, disconnects the grid, or opens another editor) keeps it closed, and an
+  `lr-cell-edit` listener that moves focus elsewhere keeps that focus after Enter or Tab. The
+  editor's native `input` events stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
   `stopEditing()`, or a data change that removes the cell — focus returns to the cell.
   Delete/Backspace clears the editable cells of the range; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Y and
   Ctrl/Cmd+Shift+Z redo. Each is left to the page when there is nothing to clear, undo or redo.
 - With `cell-selection`: Shift+Arrow (inline arrows mirror under RTL) and Shift+Home/End extend the
-  range from its anchor while focus follows; Shift+click extends it; a primary-button mouse or pen
+  range from its anchor while focus follows (Shift+ArrowUp/Down step over group rows); a `cellRange`
+  whose anchor or focus no longer resolves (hidden column, filtered, collapsed or off-page row)
+  selects nothing, and the next extension restarts from the active cell; Shift+click extends it; a primary-button mouse or pen
   drag from a data cell selects the cells it crosses (capturing the pointer only once it leaves the
   pressed cell, so plain clicks and double-clicks keep their cell; the click that ends a selecting
   drag is not a cell click and keeps the range, while the next click collapses it; auto-scrolling
   the body
-  when held near or past its edge, and focus moving to the last cell on release; `pointercancel` or
+  when held near or past its edge, and still extending to the cell nearest the edge of the
+  scrollbar-free viewport, and focus moving to the last cell on release; `pointercancel` or
   lost capture ends it in place, and no drag starts while an editor is open). Touch is left to
   scroll the body: on touch, extend a range with Shift+Arrow, `cellRange` or the API; Ctrl/Cmd+A selects every cell of
   the rendered rows (instead of selecting rows); Escape or an unshifted move collapses it.
@@ -630,7 +656,7 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `filename` aliases were **removed in 9.0.0** — rename them to `columnIds` and `fileName` (the
   spellings `wa-data-grid` uses); an unrenamed call silently falls back to every visible column and
   `data.csv`. An empty delimiter uses the default separator. Formula escaping applies to text
-  cells by default. Finite numbers retain numeric text and are quoted if they include the separator.
+  cells and to header labels (or ids) by default; `escapeFormulas: false` turns both off. Finite numbers retain numeric text and are quoted if they include the separator.
   `delimiter: 'auto'` picks `;` when the grid's effective locale writes a decimal comma, else `,`.
   `decimal: '.' | ',' | 'auto'` sets the decimal mark of finite numeric cells (`'auto'`: the
   effective locale's); it defaults to `'auto'` with the auto delimiter, else `'.'`. Numbers are never
@@ -638,7 +664,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   delimiter is quoted.
 - `focus(options?)` focuses the current roving header/cell stop.
 - `getColumnFacets(columnId)` returns `{ uniqueValues: Map, minMax? }`, computed after every other
-  filter but before the named column's own filter. Server mode returns an empty map.
+  filter but before the named column's own filter. Server mode returns an empty map. `minMax`, the
+  numeric aggregations and `number-range` filters count only finite numbers and non-blank numeric
+  strings: `null`, booleans, empty strings, arrays and other objects are not numbers (so an open
+  `[min, null]` range restored from `getState()` stays open).
 - `getColumnPin(columnId)`, `pinColumn(columnId, side: 'left' | 'right' | 'start' | 'end' | false)`, and
   `toggleColumn(columnId, visible)` read or change column state without emitting the corresponding
   user-only events. `left`/`start` mean logical inline-start and `right`/`end` mean logical
@@ -647,7 +676,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `getVisibleRows()` returns a frozen readonly snapshot of the current effective page.
 - `getState()`, `setState(state)`, `resetState()`, and `resetColumns()` serialize or restore view
   state. `getState()` is detached, frozen, and JSON-safe (Set filter values become arrays). Unknown
-  column ids are ignored. `resetState()` intentionally preserves selection, page, and page size.
+  column ids are ignored. `setState()` ignores a field of the wrong shape (a non-array key list keeps
+  the current selection or expansion) and reads `widths`/`visibility`/`pinning` only as own
+  enumerable data properties named by known column ids. `resetState()` intentionally preserves
+  selection, page, and page size.
 - `handleColumnsChange()`, `handlePageChange()`, and `handleSearchTermChange()` are public handler
   seams used by the built-in controls.
 - `reload()` forces the current server request.
@@ -662,7 +694,9 @@ waits for `filterDebounce`. Obsolete results and errors cannot update the grid e
 ignores the signal. A rejected current request keeps prior rows and emits `lr-data-error`.
 Request listeners can disconnect the grid, replace its source or query, or call `reload()`;
 the superseded invocation stops before emitting further notifications or starting its loader.
-Filter/search requests use `filterDebounce`; sorting and paging load immediately.
+Filter/search requests use `filterDebounce`; sorting and paging load immediately. A listener-driven
+request still waiting for its debounce when the grid is moved or reattached is re-emitted on
+reconnect.
 For event-driven loading, set `server`, listen to the mirrored `request` event, and assign `data`,
 `total`, and `loading` yourself. The redundant Lyra-only `lr-data-request` event was removed in
 9.0.0; rename that listener to `request`. Each dispatch carries a fresh frozen detail that cannot
@@ -678,10 +712,15 @@ column-menu, and resize controls remain Tab stops. Selection controls are named 
 "Select" plus the first visible cell; selection sets `aria-multiselectable`. Alt+Arrow/Cmd+Arrow
 stay browser history. Separator ArrowLeft/ArrowRight resizes 10px (Shift: 50px); Home/End set min/
 authored max; Enter fits the column to its content (as double-click does). Home/End reach a row's first/last cell; Ctrl+Home/End reach grid ends; PageUp/Down page; Enter
-sorts/activates; Space selects; Shift+Arrow reorders headers; Ctrl+A selects the current page;
-Ctrl+C copies the selected rows (with no row selected, or with a live text selection, the native copy
-runs); Shift+F10 requests a cell context menu. Inline arrows swap under RTL; formatter
-descendants keep their own keys.
+sorts/activates; Space selects (on a row that cannot be selected it stays the page's); Shift+Arrow
+reorders headers, and focus stays on the moved header; Ctrl+A selects the current page; Ctrl+C
+copies the selected rows (with no row selected, or with a live text selection, the native copy
+runs); Ctrl+A/C with Shift or Alt are left to the page; Shift+F10 requests a cell context menu.
+Inline arrows swap under RTL; formatter descendants that are interactive, including controls inside
+their open shadow roots, keep their own keys, while a non-interactive `tabindex="-1"` descendant
+does not block navigation. When the focused column or row disappears, focus moves to the nearest
+surviving cell instead of the page. Events from a grid nested in a formatter or `rowDetail` belong to
+that inner grid only.
 
 **Events:** `lr-request` followed by `request` for a server-data request (each carries sort,
 filters, search, page, page size, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
@@ -691,7 +730,8 @@ filters, search, page, page size, and an abort signal); `lr-cell-click` and canc
 same id; `finished` marks commit); cancelable `lr-column-resize-request`
 (`{ columnId, columnKey, width }`)
 proposes committed keyboard/drag-end widths; veto
-keeps the previous width and discards preview. `pointerup` commits; cancel/lost capture restores the
+keeps the previous width and discards preview. Only a primary-button drag resizes; a press or
+double-click without movement emits neither event. `pointerup` commits; cancel/lost capture restores the
 exact pre-gesture width, emits it with `finished: false` after live movement, never canceled
 `finished: true`. `lr-data-error`, `lr-filter-change`, `lr-page-change`;
 `lr-search-change` (`{ searchTerm }` after user edits/clears `with-search`, not programmatic
@@ -769,7 +809,15 @@ native checkbox semantic owner; and, while it is open, `aria-controls` links tri
 column-filter trigger likewise names its open panel). The per-column group, column-filter panel, and
 all-columns visibility menu (the composed `lr-dropdown` of `columns-menu`) are mutually exclusive and use the shared
 topmost overlay router, so Escape closes only the active disclosure and returns focus to its own
-trigger. Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
+trigger. A disclosure whose column is hidden or removed, whose filter is turned off, or whose
+`with-column-menu` is cleared closes for good (showing the column again does not reopen it), and
+focus inside it moves to the roving header cell. An open panel or an active resize keeps its column
+mounted while a wide grid scrolls it out of view. The `columns-menu` dropdown uses
+`positioning-strategy="fixed"`, so the grid frame never clips it. Clicks on non-button space inside
+an open filter panel or column menu do not sort the column, and a drag that starts in a filter
+input, menu or resize handle does not reorder columns. Clearing a filter returns focus to its input
+only when focus has not moved elsewhere, and the search, filter and editor inputs' native `input`
+events stay inside the grid (listen for `lr-search-change` and `lr-filter-change`). Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
 `aria-valuenow`; inverted bounds collapse to the minimum. Revoking resize/reorder capability during
 a gesture rolls it back, and column drops require the current grid's owned drag token plus current
 source/target capability.
@@ -867,7 +915,7 @@ states. Sort requests are cancelable; accepted client requests update `sortKey`/
 rows, while server mode leaves that state controlled. `columns[].heatValue` opts into a shared heat
 scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing column.
 
-Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid and associate the visible message with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values.
+Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid (danger border) and associate the visible message, painted in the danger tone, with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values; a value that overflows to an infinity is refused like a malformed one, and the editor stays open. A localized persistent (`'always'`) numeric editor keeps a draft in progress across unrelated `rows` updates, commits once per Enter, and keeps its own request, validity and settle events inside the table.
 
 The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
 renders skeleton loading rows.
@@ -960,7 +1008,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `priority` hides a column when its `[part='base']` content overflows: `'low'` hides first,
   then `'medium'` if overflow remains. It uses the `ResizeObserver` check from
   `scroll-mode="auto"`, adapts to actual overflow rather than a fixed token threshold, and can be
-  reversed with `[part='reveal-columns-button']`; `sticky` pins headers/cells to the logical start
+  reversed with `[part='reveal-columns-button']`. Nothing is priority-hidden while the table is
+  stacked, and replacing `columns` re-measures rather than reusing the old columns' widths; `sticky` pins headers/cells to the logical start
   or end while scrolling. Sticky columns stack in logical order using
   `--lr-table-sticky-offset` rather than overlap. Open overlays in a sticky cell stay on top. A sticky body cell's
   background always matches its own row's effective fill — striped, selected, hovered, or pressed —
@@ -1014,8 +1063,11 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `resizable` adds a focusable separator `[part='resize-handle']` and emits `lr-column-resize` with
   the live width in CSS pixels. Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
-  `maxWidth`, and Enter (or double-click) to fit the column to its content; explicit pixel `minWidth`/`maxWidth` values bound both input paths. The separator
-  exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes. Only the
+  `maxWidth`; explicit pixel `minWidth`/`maxWidth` values (a single `px` length, any letter case)
+  bound both input paths, and any other value falls back to the themed minimum. Only a primary
+  button press starts a drag. The separator
+  exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes, its current
+  value always clamped into that range. Only the
   _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
   restores the separator's value with the width. Stacked tables hide the handle, since column
   widths do not apply to stacked cards.
@@ -1027,6 +1079,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the shared domain, so the _other_ tinted columns' scale shifts around a cell that shows no tint at
   all. Define both on one column only when that override is the intent; to tint _and_ style, return
   only non-background declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
+  A `cellStyle` that throws, returns a non-object or a record whose keys cannot be read styles that
+  cell with nothing; camelCase vendor names (`webkitTextStroke`) gain their leading dash.
 - `columns[].editTrigger: 'double-click' | 'always'` — `'double-click'` opens one transient editor:
   Enter commits/closes, Escape cancels/closes, and native `change` commits (including blur after
   a text edit). Closing returns focus to the cell only while the editor still held it, so a
@@ -1146,7 +1200,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   not work under `table-layout: auto`, so `'auto'` can never mean "never fixed". See the gotchas for
   the two consequences of the fixed algorithm worth knowing before opting in
 - `sortKey: string = ''` (attribute `sort-key`)
-- `sortDir: 'asc'|'desc' = 'asc'` (attribute `sort-dir`)
+- `sortDir: 'asc'|'desc' = 'asc'` (attribute `sort-dir`) — a removed or unsupported value reads
+  as `'asc'`
 - `sortIndicators: TableSortIndicators = 'active'` (attribute `sort-indicators`) — `'all'` adds a
   muted bidirectional indicator to each inactive sortable header, reserving the same space as the
   active chevron. The default retains only the active column's indicator. This presentation does
@@ -1159,14 +1214,16 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (the default) `'client'` is a **no-op** — the
   input order is preserved verbatim — so a table that never sorts renders identically either way.
   Sorting applies to the whole filtered set _before_ client pagination slices the page, so page 1
-  holds the globally-smallest rows rather than a re-sorted slice
+  holds the globally-smallest rows rather than a re-sorted slice. Dates sort by time even when they
+  come from another realm (an iframe). A removed or unsupported value reads as `'client'`
 - `defaultSortDir: 'asc'|'desc' = 'asc'` (attribute `default-sort-dir`) — the direction applied
   whenever header activation switches sorting to a **different** column, including the first column
   ever sorted, for any column that does not declare its own `columns[].defaultSortDir` (that
   column-level value wins first when set — see `columns` above). Re-activating the column that is
   already `sortKey` toggles between `'asc'` and `'desc'` instead, so `defaultSortDir` never
   overrides a direction the user just chose for the column they are still on. Set `'desc'` for a
-  most-recent-first or highest-first table
+  most-recent-first or highest-first table. A removed or unsupported value, here or in a column's
+  `defaultSortDir`, reads as `'asc'`
 - `viewRows: readonly T[]` (readonly; computed, no attribute) — `rows` after filtering and
   (client-mode) sorting, ignoring pagination — the same set `columns[].footer(rows)`/
   `grandTotal(rows)`/the heat-tint domain already compute over. Read this instead of
@@ -1176,7 +1233,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `pageRows: readonly T[]` (readonly; computed, no attribute) — `viewRows` sliced to the page
   currently rendered in `<tbody>`. This frozen projection retains its identity until its row,
   sort, filter or page inputs change
-- `rowsTruncated: boolean` (readonly) — `true` when the assigned rows exceed admission capacity;
+- `rowsTruncated: boolean` (readonly) — `true` when admission stopped at `maxRows` with at least
+  one further row still to come (a source that throws part-way or misreports its `length` is
+  judged by what admission actually read);
   excluded rows are not shown, counted, paged or exported. The localized `row-limit` part reports
   the number actually retained, and post-mount truncation changes are announced politely.
 - `rowKey?: (row: T) => K` (attribute: false) — derives each row's stable identity for
@@ -1187,7 +1246,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   omitted; the first valid occurrence wins. The element's second type parameter (`K`, default `string | number`) is this callback's return
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
-  opt-in self-managed row selection; the default remains presentational
+  opt-in self-managed row selection; the default remains presentational. A removed or unsupported
+  value reads (and reflects) as `'none'`
 - `maxSelected?: number` (attribute `max-selected`) — caps multiple selection at a nonnegative
   whole count. Adding a key at the cap replaces the oldest key. Bulk assignments keep the newest
   admitted keys in insertion order, including off-page keys. Zero allows no selection. Omission
@@ -1195,13 +1255,16 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `selectedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
   toggles membership. Malformed and whitespace-only string keys are omitted, while valid
-  unmatched/off-page keys remain controlled state for server pagination. Reads return immutable detached `ReadonlySet`
+  unmatched/off-page keys remain controlled state for server pagination. Reading the assigned
+  iterable stops after a bounded number of entries even when they are all duplicates or invalid,
+  and an assignment made while it is being read (from its own iterator) wins. Reads return immutable detached `ReadonlySet`
   facades; reassign a new set to update
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the
-  attribute clears the effective filter safely while retaining native removal readback; a later
-  supplied value filters normally.
+  attribute clears the effective filter safely while retaining native removal readback (and offers
+  no clear control for it); a later supplied value filters normally. The field re-asserts this
+  value on every render, so a listener that resets it during `lr-filter-change` is reflected.
 - `filter?: (row: T, text: string) => boolean` (attribute: false) — typed predicate used by the
   filter field; when omitted, rows are matched against their JSON representation. Default search
   reuses locale-folded text for primitive and frozen scalar records. Mutable rows, nested containers,
@@ -1221,7 +1284,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (attribute `loading-label`) — controls the busy appearance while loading;
   omission localizes `tableLoading`, while a supplied string (including `''`) renders verbatim
 - `loadingAppearance: 'spinner'|'skeleton'|'refresh' = 'spinner'` (attribute `loading-appearance`, reflected) —
-  how `loading` renders. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
+  how `loading` renders (a removed or unsupported value reads as `'spinner'`). Skeleton placeholder
+  rows take no hover, press or pointer cursor. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
   and keeps the filter and header available. A refresh with no visible rows uses the spinner.
   `'spinner'` replaces the whole grid with an indeterminate spinner.
   `'skeleton'` instead renders the real table — the same `<colgroup>` (declared _and_ drag-resized
@@ -1244,7 +1308,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the total from filtered rows
 - `paginationMode: 'client'|'server' = 'client'` (attribute `pagination-mode`, reflected) — client
   mode slices rows and updates `page`; server mode leaves `page` controlled and bounds the supplied
-  page to `pageSize`
+  page to `pageSize`. A removed or unsupported value reads as `'client'`
 - `unknownTotal: boolean = false` (attribute `unknown-total`, reflected) — server pagination with
   no total, only `hasNext`: the pager's indeterminate mode (previous/next around a page-number
   field; no numbered page list, `/ totalPages` readout or item-range summary). Ignored outside
@@ -1266,7 +1330,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   renders no selector
 - Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
-  group row wherever this key changes between consecutive rendered rows. Supply `rows` with each
+  group row wherever this key changes between consecutive rendered rows (compared as `Map` keys
+  are, so consecutive `NaN` keys stay one group). Supply `rows` with each
   group already contiguous; the table renders the groups in their first-appearance order in `rows`
   and never reorders them. A client-mode sort is applied **within** each group, so sorting a
   grouped table on a column unrelated to the group key reorders rows inside their groups and
@@ -1327,7 +1392,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `lr-row-expand-toggle` (`expanded: false`) immediately **before** the accepted one — the one
   exception being a displaced row that is filtered or paged out of view, which has no `row` object
   for the detail to carry and is reported through `expandedRowKeys` alone. An unrecognized attribute
-  value falls back to the controlled behaviour rather than self-managing
+  value reads (and reflects) as `'none'`, the controlled behaviour. A request listener that removes
+  the table, switches `expansionMode` or replaces `expandedContent` cancels that activation
 - `expandedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false; `ReadonlySet<K>` on a
   parameterized element) — expanded state bounded to `maxRows` keys. Who writes it depends on
   `expansionMode`: under the default `'none'` the table never mutates it and consumers reassign it
@@ -1550,7 +1616,7 @@ parts. While `error` is set, the built-in failed-load `error` host exports `erro
 the error host and its inner parts render standalone.
 
 - `scrollMode: 'self' | 'page' | 'auto' = 'self'` (attribute `scroll-mode`, reflected) — which element
-  scrolls when the table overflows. `'self'` makes `[part="base"]` the scroll container, which is
+  scrolls when the table overflows (a removed or unsupported value reads as `'self'`). `'self'` makes `[part="base"]` the scroll container, which is
   what pairs with `--lr-table-max-height` and makes the sticky header pin inside the table's own
   viewport. `'page'` hands scrolling back to the document. Needed because a scroll container clips
   **both** axes — CSS offers no way to scroll one and not the other — so an *uncapped* table that is
@@ -1816,7 +1882,7 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   non-negative number it derives `page` as `floor(offset / pageSize) + 1` whenever it changes, and
   again on a `pageSize` change (a non-multiple floors to the page that contains it); `page` wins when
   both are set in the same update, a `page` written on its own leaves the stale `offset` inert until
-  `offset` is written again, and negative or non-finite values normalize to unset. Pair it
+  `offset` is written again (even with the same value), and negative or non-finite values normalize to unset. Pair it
   with `detail.offset` on the change events and no call site converts page numbers by hand:
 
   ```js
@@ -1853,7 +1919,9 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   no total to derive a page count from)
 - `hasNext: boolean = true` (attribute `has-next`, reflected) — whether at least one more page
   exists past the current one. Consulted only in indeterminate mode; previous availability is always
-  derivable from `page` alone
+  derivable from `page` alone. Once it is `false` in indeterminate mode, typing a page past the
+  current one marks the page field `aria-invalid="true"` and announces the correction, like an
+  out-of-range page with a known total
 - `disabled: boolean = false` (reflected)
 - `loading: boolean = false` (reflected) — disables all controls and sets `aria-busy="true"` on the
   internal navigation landmark
@@ -1958,7 +2026,11 @@ by the usual applied-page announcement when `page` changes too. Focus stays on t
 `focus` and `blur` are re-dispatched as exactly one bubbling, composed native `FocusEvent` from
 whichever internal control the user reached — a page button or link, previous/next, first/last,
 the page input, or the page-size selector. The shadow-origin event is stopped, and the host event preserves its native focus
-payload, including `relatedTarget`.
+payload, including `relatedTarget`. The page field's own editing events (`beforeinput`, `input`,
+`change`, and the localized field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay
+inside the pager, so an ancestor can neither observe nor veto a typed draft; text the field cannot
+parse marks it `aria-invalid="true"` while typed. A disabled or loading current page keeps its
+resting paint under the pointer.
 
 **Methods:** `focus(options?)`, `blur()` and `click()` resolve the primary control for the active
 format at call time: the applied `[part="page-current"]` button/link in `standard`, or the
@@ -2451,7 +2523,8 @@ its own tab stop would be a poor keyboard experience. Instead, like `lr-heatmap`
 `[part="svg"]` is **one tab stop with roving arrow-key focus**: `ArrowRight`/`ArrowDown` move the
 focus cursor to the next word in **declaration order** (not weight/placement order),
 `ArrowLeft`/`ArrowUp` to the previous, `Home`/`End` to the first/last, and `Enter`/`Space` fires
-`lr-word-activate` for the currently-focused word. Tab focus announces the current word, starting with the first word on initial entry.
+`lr-word-activate` for the currently-focused word (an auto-repeated Enter/Space is consumed so a
+held key never scrolls the page, but it does not activate again). Tab focus announces the current word, starting with the first word on initial entry.
 Enter/Space can activate it immediately. A
 `[part="focus-ring"]` `<rect>` is drawn around the focused word, and a
 shared light-DOM polite sink announces `"${text}, ${weight}"` on every focus move. Mount is silent,
@@ -2488,7 +2561,10 @@ number, color?: string, group?: string }` snapshots; malformed/hostile records a
   records, bounds each string to 256 characters and all retained word strings to 16,384 characters,
   marking shortened strings with an ellipsis and disclosing omitted input through `[part="limit"]`.
   The returned sequence and records are frozen; assign a new array after changes (re-assigning the
-  same array is ignored).
+  same array is ignored). An assignment made from inside a record getter while an outer array is
+  being read wins over that outer array. A collection whose `length` is not a nonnegative safe
+  integer (for example a proxy reporting a fractional or non-finite length, or one that throws) is
+  treated as empty for `words` and `legend`, and leaves `palette` unset.
 - `minFontSize: number = 12` (attribute `min-font-size`) — px, applied to the lowest-weight word;
   a finite value is clamped to `[1, 512]` (so `0`/a negative value floors at `1px`, and an oversized
   value caps at `512px`); a non-finite value (`NaN`/`Infinity`) falls back to the default `12px`
@@ -2550,7 +2626,8 @@ selected words; it does not relabel top-K omission or rejected source labels as 
 Invalid input uses `part="error"` and `wordCloudPreparedUnavailable`. Numeric values use the
 effective locale; `.strings` overrides apply to visible messages and announcements. Mount,
 reconnect and adoption are quiet; later changed summaries announce politely and invalid-input
-transitions announce assertively through the shared light-DOM sink.
+transitions announce assertively through the shared light-DOM sink. A locale, `lang` or `.strings`
+change that only rewords an unchanged summary is not announced again.
 
 The component captures a bounded immutable snapshot of host-authored metadata. After changing a
 mutable descriptor or its revision, assign `preparedWords` again (the same identity is accepted)
@@ -2575,8 +2652,15 @@ of arbitrary raw tokens belongs to the caller's keyed catalog. The result is imm
 
 **Methods:** `refreshTheme(): void` — forces a relayout so the `--lr-font` custom property is
 re-read from computed style (font-family affects the canvas text measurement layout depends on).
-The component's theme watcher calls it automatically when inherited theme typography changes; the
+The component's theme watcher calls it automatically when inherited theme typography changes, and
+the component re-checks typography and palette tokens when it is moved to another parent or
+adopted into another document (where the same font tokens can resolve to different faces); the
 method remains available for a host theme system that needs an explicit synchronous refresh.
+
+**Descriptions:** a host `aria-describedby` or `ariaDescribedByElements` (including a target
+added after render) describes the focusable `[part="svg"]`, followed by the prepared `summary` and
+the `limit` row when they render. Host IDREFs are resolved in the host's tree and never copied
+verbatim into the shadow root.
 
 **Events:** `lr-word-activate` fires from the single SVG pointer surface or Enter/Space on the
 current word. Its frozen readonly detail is typed `{ text: string; weight: number; group?: string;
@@ -2837,8 +2921,9 @@ coordinates make no provider call; absent, failed, noninteractive or revoked tar
 `false`. Revealing outside an explicit viewport silently pans a same-size clamped rectangle by
 updating `matrixViewport`; a null/full viewport stays full. Focus restoration respects intervening
 user movement. Arrow keys move exact coordinates using physical left/right even under RTL;
-Home/End reach row endpoints, Ctrl+Home/Ctrl+End source endpoints, and PageUp/PageDown move up to
-20 rows. Each action examines at most 32 excluded candidates. With `accessibleCells: true`,
+Home/End reach the nearest interactive cell from the row's endpoints, Ctrl+Home/Ctrl+End (or
+Meta+Home/Meta+End) from the source's endpoints, and PageUp/PageDown move up to 20 rows. Each
+action examines at most 32 excluded candidates. With `accessibleCells: true`,
 `source-exact-window` is a separate at-most-20×20 exact grid below the overview, with full logical
 ARIA counts and absolute one-based row/column indices; the overview canvas is hidden from assistive
 technology. Without it, the named canvas owns the exact cursor.
@@ -2851,6 +2936,9 @@ aggregate means. Multi-cell tile pointer activation or Shift+Enter emits noncanc
 `{ revision, rowStart, rowEnd, columnStart, columnEnd, count, validCount, min, max, sum }`.
 It proposes an aggregate without expanding `selectedCells` or synthesizing exact activation.
 `selectedCell`/bounded `selectedCells` stay controlled and programmatic assignments are silent;
+with `multiple`, the overview rings every in-viewport `selectedCells` entry and the exact window
+reports `aria-multiselectable="true"`. A failed or unchanged request keeps its state across
+resizes and reveals, and a reconnected source reloads (busy until it settles);
 row/column, drag and Shift-range expansion remain legacy-only. Source geometry is proportional:
 `matrixGeometry` is `undefined` and source paints emit no `lr-matrix-geometry-change`.
 
@@ -3109,12 +3197,12 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   same `sqrtStep()` magnitude compression as matrix mode, so one heavy day doesn't wash out the rest
 - `domain?: [number, number]` (attribute: false) — pins the color ramp's input domain instead of
   deriving it from the data's own extremes, so two heatmaps of comparable data can share a scale
-  rather than each normalizing to its own min/max. A reversed pair is normalized; a degenerate or
-  non-finite one falls back to the derived range
+  rather than each normalizing to its own min/max. A reversed pair is normalized; a degenerate,
+  non-finite or malformed one falls back to the derived range and does not opt into signed data
 - `midpoint?: number` — anchors a diverging ramp's neutral color on this value rather than at the
   middle of the domain, scaling the two halves independently (`lo`→0, `midpoint`→0.5, `hi`→1). A
   midpoint outside the resolved domain degrades to plain normalization rather than distorting the
-  ramp
+  ramp; a non-finite midpoint is ignored
 - **Signed data.** Setting either `domain` or `midpoint` opts the component into signed data, where
   only a **non-finite** value is no-data. With neither set (the default), a negative value is
   no-data — matching the long-documented `-1` sentinel, since a matrix of counts has no meaningful
@@ -3137,7 +3225,9 @@ col?: number; date?: string; label?: string }`: matrix mode matches by `row`/`co
   While a label names the chart, that summary moves to the `[part="description"]` accessible
   description. The selected-cell and projection-limit wording stay appended to the name.
 - `description: string | null = null` — accessible chart description wired through
-  `aria-describedby` to the canvas (or the `accessibleCells` grid, or the `matrixSource` canvas).
+  `aria-describedby` to the canvas (or the `accessibleCells` grid, or the `matrixSource` canvas or
+  exact window). A host `aria-describedby` (IDREFs or `ariaDescribedByElements`) is projected onto
+  the same element alongside the internal descriptions, never replacing them.
   It REPLACES the generated summary as the description rather than adding to it; without a `label`
   the summary still names the chart. Blank text is ignored.
 - `selectedCell: HeatmapSelectedCell | null = null` (attribute: false) — `HeatmapSelectedCell {
@@ -3151,8 +3241,9 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   The existing `selectedCell` is ignored while enabled and resumes when disabled. Single-cell
   behavior is unchanged when omitted.
 - `selectedCells: readonly HeatmapSelectedCell[] = []` (attribute: false) — clone-owned selection
-  input, inspected up to `MAX_HEATMAP_CELLS` (10,000) entries. Duplicates, non-integer/out-of-grid
-  coordinates and non-interactive cells are ignored. Matrix records use `{ row, col }`; calendar
+  input, inspected up to `MAX_HEATMAP_CELLS` (10,000) entries. Duplicates, non-object entries,
+  non-integer/out-of-grid coordinates and non-interactive cells are ignored; a non-array value
+  selects nothing. Matrix records use `{ row, col }`; calendar
   records use `{ date }`, including interactive calendar gaps. The component never assigns this
   property in response to user input. It draws selected rings and, with `accessibleCells`, exposes
   per-cell `aria-selected` plus grid `aria-multiselectable="true"`. The localized accessible summary
@@ -3241,7 +3332,8 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   overrides the weekday-axis label text; receives the real JS weekday index (`0` Sunday ..
   `6` Saturday) for a row that would otherwise render a label and, when it returns a string, uses it
   instead of the built-in `Intl.DateTimeFormat`-derived short weekday name. Unset (the default)
-  uses the locale-derived name.
+  uses the locale-derived name. A callback that throws or returns a non-string keeps the built-in
+  label (the same holds for `monthLabelText`), and an empty calendar still labels Mon/Wed/Fri.
 - `data.monthLabelText?: (jsMonth: number, year: number) => string | undefined` (calendar branch
   only) — the month-axis analogue of `weekdayLabelText`: receives the real JS month
   index (`0` January .. `11` December) and full year for a month boundary that would otherwise
@@ -3256,7 +3348,9 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   exact ramp steps instead of linearly interpolating between `--lr-heatmap-scale-lo`/`-hi`;
   governs both `mode`s and both `scale` values, discretizing whichever scale would otherwise
   interpolate continuously into `colorSteps.length` buckets instead. Unset (the default, or fewer
-  than 2 entries) keeps the 2-endpoint interpolation. Invalid colors use the canvas
+  than 2 entries) keeps the 2-endpoint interpolation. Scope-dependent colors (`currentColor`,
+  `inherit`, `var()`, `light-dark()`), here and in the `--lr-heatmap-*` color tokens, resolve in
+  the heatmap's own theme scope and repaint when it changes. Invalid colors use the canvas
   fallback color and prevent the custom legend gradient from being assigned.
 - `legendStops?: readonly HeatmapLegendStop[]` (attribute: false) — clone-owned, bounded, frozen `HeatmapLegendStop { value: number;
 color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one with neither a
@@ -3293,7 +3387,8 @@ underlying matrix/calendar values (`options.delimiter` defaults to `,`, `'auto'`
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
 numeric record for a date owns it and a later duplicate is not exported again. Malformed records
-(a `null` day, a non-array row) are skipped rather than failing the export. Finite numeric
+(a `null` day, a non-array row) are skipped rather than failing the export, and the work is bounded
+by the populated entries, so a sparse array or an oversized `length` adds no rows or time. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain
 guarded against spreadsheet formulas. The PNG form
 includes the painted axes, cells, focus/selection/annotation overlays, and frozen
@@ -3560,8 +3655,8 @@ is a labeled `role="list"` and each cell a named `role="listitem"` (`aria-label`
 `aria-setsize`), so the sequence is walkable item by item rather than collapsed into one summary
 string. Exactly one cell is tabbable at a time (roving `tabindex`); ArrowLeft/ArrowRight and
 Home/End move the stop — direction-aware, so the arrows swap under RTL — and keyboard focus on a
-cell shows the same `[part="tooltip"]` detail that pointer hover does (a click-focused cell keeps no
-tooltip once the pointer leaves). That tooltip is positioned from the
+cell shows the same `[part="tooltip"]` detail that mouse or pen hover does (a click-focused cell keeps no
+tooltip once the pointer leaves; a touch contact opens no hover tooltip). That tooltip is positioned from the
 active cell and stays inside the strip. Escape dismisses it while preserving focus. Enabled cells
 provide the `sequenceStripCellKeyboardHelp` keyboard activation hint. The tooltip is visual only and is not
 wired through `aria-describedby`, because the cell's own `aria-label` already exposes the identical
@@ -3581,7 +3676,9 @@ identity and connection generation, so a same-turn replacement or disconnect/rec
 focus an unrelated cell that merely inherited the old numeric index.
 
 With `source` unset, high-cardinality strips retain at most the first 10,000 assigned items and categories as detached,
-frozen canonical snapshots; reassign either collection after changing it. At most 200 cells are
+frozen canonical snapshots; reassign either collection after changing it. Each record field is read
+once, and an assignment made from inside a record accessor while an earlier assignment is still
+being read wins over it. At most 200 cells are
 rendered. **At or below that cap each cell is one item. Past it the strip becomes a span-preserving
 overview rather than a window:** the retained items are distributed over exactly 200 contiguous
 ranges, each cell painted by its range's dominant category (a tie goes to the category appearing
@@ -3654,7 +3751,10 @@ missing/disabled positions; it does not scan for enabled items. Its localized ke
 (`sequenceStripSourceKeyboardHelp`) is its accessible description, a pointer `title`, and shown below
 the button while it has keyboard focus. Enter/Space or click activates only
 the current admitted enabled exact item. Pending/unavailable detail keeps a focusable localized
-inspector fallback. Controlled `selectedIndex` changes resolve exact detail silently. Source-only
+inspector fallback. Controlled `selectedIndex` changes resolve exact detail silently; selecting the
+already-inspected item (an `lr-item-activate` listener writing back the index it received) keeps
+that detail without fetching it again. An unavailable or disabled `source-exact` shows no hover or
+press feedback. Source-only
 parts are `source-status`, `source-retry` and `source-exact`; `base`, `cell`, `marker`, `tooltip`,
 `bucket-summary`, `empty` and existing legend parts remain applicable. Initial errors are quiet;
 later status transitions use localized light-DOM announcements. No completion event is added.
@@ -3949,7 +4049,9 @@ deeply-nested node's own shadow root still reaches it).
   Normalization accepts at most `maxNodes` valid nodes (default 1,000) and 64 descendant levels, and lazily
   inspects at most 10,000 root/child array positions globally in depth-first order. It never
   invokes caller accessors and exposes `dataTruncated = true` when malformed or over-budget input
-  was omitted or the inspected-position ceiling was reached. When more than `maxNodes` valid nodes are
+  was omitted or the inspected-position ceiling was reached. An `icon` that cannot be inspected
+  without running caller code (a revoked proxy, or an accessor-backed template marker) is omitted
+  the same way; the row itself still renders. When more than `maxNodes` valid nodes are
   supplied, the localized `limit` part reports the retained-node cap; malformed input alone does
   not show that cap notice. Collapsed branches do not instantiate descendants; disclosure projects only normalized
   children while `aria-setsize` preserves the declared sibling count. `LyraTreeNodeData` is
@@ -3986,14 +4088,19 @@ from that event to correlate a response with the current request.
   `[part="base"]` element. A host `aria-label` takes precedence by attribute presence, including an
   explicit empty string. Removing it restores the `label` fallback. A whitespace-only name uses
   the localized tree name when no other name is available. External `aria-labelledby`
-  idrefs are not forwarded across the shadow boundary.
+  idrefs are not forwarded across the shadow boundary. A host `aria-describedby` (or
+  `ariaDescribedByElements`) is carried onto the internal `role="tree"` element in every mode, and
+  the `limit` notice joins that description while it is shown.
 - `size: LyraSize | undefined` — optional row density for object data and declarative items.
   Accepts `2xs`, `xs`, `s`, `m`, `l`, `xl` and the `small`, `medium`, `large` aliases.
   `size="s"` gives a 32px single-line row with the standard tokens and a 16px root font.
   Unset and unsupported values use the original density. Provider rows keep their measured layout.
 - `pointerReorderable: boolean = false` (attribute `pointer-reorderable`) enables pointer reorder
   requests for data and declarative rows. Drag the row with a mouse or pen. On touchscreens, drag
-  the grip or scroll from the label. Escape cancels a drag.
+  the grip or scroll from the label. Escape cancels a drag once it has started; before the pointer
+  crosses the drag threshold, Escape stays with the page (an enclosing dialog, for example). The
+  click a finished drag produces is suppressed only within the same task, so a drag released where
+  no click follows never swallows a later click.
 - `allowCrossParentReorder: boolean = false` (attribute `allow-cross-parent-reorder`) permits a
   pointer drop beside a visible row under another parent. The destination remains at that row's depth.
 - `canDrop?: (request: LyraTreePointerReorderDetail) => boolean` supplies a synchronous predicate
@@ -4016,7 +4123,9 @@ child) or moves into an already-expanded node's first child. ArrowLeft collapses
 moves focus to its parent. Home/End jump to the first/last visible node. Alt-modified keys are left
 to the browser (Alt+Arrow is back/forward on Windows and Linux). Enter/Space activate
 `select()` on the focused node. Interactive content inside an item's label (a button, a link, a
-nested control) keeps its own keys and clicks: they neither navigate nor select the row. The roving
+nested control) keeps its own keys and clicks: they neither navigate nor select the row. A
+`<lr-tree>` nested inside a row's label owns every key pressed inside it, including keys it leaves
+unhandled, so they never drive the outer tree. The roving
 stop follows real focus, including focus a host moves by
 script; a programmatic `expand()`/`expandAll()` leaves it in place, and a collapse that hides it moves
 it to the collapsed row. While `reorderable`, **Ctrl/Cmd**+ArrowUp/ArrowDown moves the focused
@@ -4024,21 +4133,27 @@ node within its own parent's child list instead of navigating. Ctrl/Cmd rather t
 browser back/forward on Windows and Linux. ArrowUp/ArrowDown are not direction-sensitive, so this
 binding is deliberately **not** RTL-swapped — "down" always means later in the sibling list.
 If a same-id data refresh disables an expanded branch, that reused branch collapses immediately;
-enabled descendants are never left visibly stranded outside this navigation walk.
+enabled descendants are never left visibly stranded outside this navigation walk. A refresh that
+moves the roving row under a collapsed branch (or otherwise stops rendering it) hands the stop to
+the first enabled top-level row, so the tree always keeps a tab stop. Focus tracking matches rows
+by element, never by id alone, so two trees rendering the same ids never move focus between them.
 
-**`inert` excludes an item and its whole subtree from that walk, exactly as `disabled` does.**
-`role="treeitem"` and the roving `tabindex` both live on the `<lr-tree-item>` host itself, so an
-inert item literally refuses `focus()` — stepping the roving index onto one would leave focus behind
-on `<body>` and kill every later arrow press. Marking the focused item inert therefore moves the
-roving stop to the next reachable row instead of stranding it, and the state is observed live
-(`attributeFilter: ['selected', 'disabled', 'inert', 'lazy']`). Two deliberate limits:
+**`inert`, `hidden` and `aria-hidden="true"` exclude an item and its whole subtree from that walk,
+exactly as `disabled` does.** `role="treeitem"` and the roving `tabindex` both live on the
+`<lr-tree-item>` host itself, so an inert or hidden item literally refuses `focus()` — stepping the
+roving index onto one would leave focus behind on `<body>` and kill every later arrow press — and
+an `aria-hidden` one would take focus that assistive technology cannot follow. Marking the focused
+item excluded therefore moves the roving stop (and real focus) to the next reachable row instead of
+stranding it, and the state is observed live (`attributeFilter: ['selected', 'disabled', 'inert',
+'hidden', 'aria-hidden', 'lazy']`). Two deliberate limits:
 
-- **Only inertness _inside_ the tree counts** — the item's own `inert`, or that of an ancestor item
-  between it and the `<lr-tree>`. An inert ancestor _outside_ the tree (the page behind an open
+- **Only exclusion _inside_ the tree counts** — the item's own attribute, or that of any element
+  between it and the `<lr-tree>` in the composed tree, including the internal shadow DOM of a data
+  row's ancestors. An inert ancestor _outside_ the tree (the page behind an open
   modal) inerts every item uniformly, and excluding them all would empty the walk, null out
   `activeId`, and leave the tree with no `tabindex="0"` stop for anything to restore once the dialog
   closes. That case needs no handling: focus cannot be inside the tree at all.
-- **Selection ignores it.** An inert subtree is temporarily non-interactive, not deselected, so
+- **Selection ignores it.** An excluded subtree is temporarily non-interactive, not deselected, so
   `selectedItems` and the multiple-mode cascade are unchanged and a modal that inerts the page can
   never silently wipe a tree's selection.
 
@@ -4143,7 +4258,8 @@ when assigned):
 - `selected: boolean = false` (reflected) — renders the selected state and is exposed as
   `aria-selected`
 - `lazy: boolean = false` (reflected) — defers expansion, renders the spinner, and emits
-  `lr-lazy-load` until children arrive or `lazy` is cleared
+  `lr-lazy-load` until children arrive or `lazy` is cleared. A lazy item that already has loaded
+  child items (in either model) expands directly without another request
 
 **Properties — data model:**
 
@@ -4158,7 +4274,9 @@ when assigned):
 
 **Properties — shared:**
 
-- `expanded: boolean = false` (reflected)
+- `expanded: boolean = false` (reflected). A direct write (property or attribute) is a state
+  change, not a toggle: it emits no `lr-expand`/`lr-collapse`, and it ends any expand or collapse
+  motion still in progress, whose pending `lr-after-expand`/`lr-after-collapse` is then not emitted
 - `loading: boolean` (read-only) — a lazy expansion is waiting for children
 - `indeterminate: boolean` (read-only) — an enabled branch has some but not all selectable
   descendants selected
@@ -4230,7 +4348,12 @@ the declarative model has no icon/description/badge inputs, so a row written as 
 `item` and its four state aliases are real painted row containers: consumer background, border,
 padding, and opacity rules reach the visible row rather than a boxless wrapper.
 The enabled disclosure `toggle` has its own pointer-hover feedback in addition to the row's hover
-treatment; disabled toggles remain visually inert.
+treatment; disabled toggles remain visually inert. Only a primary-button press paints the toggle's
+pressed state or moves focus to the row; a secondary (context-menu) press does neither. Row hover
+and pressed fills and text tints apply to enabled rows only, so a disabled row keeps its resting
+paint under the pointer. In forced colors, a selected row's description, icon, disclosure glyph and
+reorder grip use `HighlightText`, and its keyboard focus ring switches to `HighlightText` so it
+stays visible on the `Highlight` fill.
 In the data model, every recursively rendered child forwards this complete part list under the
 same names, so one selector on the outer item, such as `lr-tree-item::part(row)`, reaches matching
 parts at every rendered depth. Declarative children remain light-DOM hosts and can be matched
@@ -4699,7 +4822,26 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   they share one exported constant.
 - Pan/drag/zoom track the pointer's physical direction; under an RTL ancestor the pan and node-drag
   deltas are mirrored so content still visually follows the cursor, matching every other
-  RTL-mirrored surface in this library.
+  RTL-mirrored surface in this library. Node cards sit in the same physical coordinate plane as
+  edges, `fit()`, drop points and `toContentPoint()` in both directions and orientations.
+- Only a primary-button press (and only the first touch) starts a pan, node drag or connection;
+  the click a browser synthesizes after a moved node drag is not an activation. An unreleased
+  connection ends on Escape or when the window loses focus. On a canvas that is both
+  `nodes-draggable` and `connectable`, a press on an output handle starts a connection.
+- The dotted `background` part always covers the viewport, whatever the pan and zoom; it follows
+  them by background offset and size rather than being a fixed-size layer inside the world.
+- `toContentPoint()` and emitted positions are always finite and never `-0`. Unpositioned node ids
+  such as `__proto__` appear as own keys in `lr-layout-change` positions, and decorations are read
+  only from the record's own keys.
+- A whitespace-only `data.label` names a node by its id; a whitespace-only edge `label` draws no
+  caption. A host `aria-describedby` reaches the focusable viewport, and `strings` overrides reach
+  the default node cards.
+- Focus on a node, edge or navigator control that an update removes or disables moves to the
+  next available item (or the viewport) instead of the document. Keyboard connect mode ends when
+  focus moves to another item or leaves the canvas, and Ctrl/Cmd+Arrow does not move nodes while
+  it is active. Escape inside a node's card content returns focus to that node.
+- A drag passing over a node keeps the drop highlight; under forced colors the focused drop
+  target keeps a system-colored focus indicator.
 
 **Additional API surface:**
 
@@ -4740,6 +4882,13 @@ owns none of that.
   nonblank node heading is included in its localized accessible name.
 - `statusDetail: string = ''` (attribute `status-detail`) — appended to the status line
 - `durationMs: number | null = null` (attribute `duration-ms`) — formatted into the status line
+- `statusVariant: string = ''` (attribute `status-variant`) — a host-defined state refining
+  `status` (for example `skipped`, `waiting`, `uncertain`), painted from
+  `--lr-flow-status-<variant>-color` with the `status` color as fallback. Only a lowercase key of
+  1–64 characters (`a-z`, `0-9`, `-`, starting with a letter) applies, and only while `status` is
+  set
+- `statusLabel: string = ''` (attribute `status-label`) — localized name replacing the built-in
+  status name in the chip; whitespace-only text keeps the built-in name
 - `selected: boolean = false` (reflected)
 - `size?: LyraSize` (reflected, unset by default) — density on the library's one size ladder,
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'` or `'small'|'medium'|'large'`. `s` and the steps below it select the
@@ -4923,7 +5072,13 @@ viewport-to-content ratio. The token inherits from ancestors; set it to `0` to o
 - On a canvas whose node bounds dwarf the visible viewport — the case the minimap exists for — the
   raw viewport rectangle can collapse to a couple of pixels. The separate transparent hit area is
   floored and grown symmetrically around the exact visible rectangle; keyboard and drag math still
-  read the canvas viewport directly.
+  read the canvas viewport directly. The floor is recomputed when the minimap is resized or
+  revealed from `display: none`.
+- Only a primary-button press drags the viewport rectangle. Its focus ring is drawn inside the
+  rectangle so the map's clipping never hides it. A host `aria-describedby` is projected onto the
+  map region and follows a description element that mounts later. A `for` written before the
+  first update is still resolved. Nodes with a `statusVariant` paint from
+  `--lr-flow-status-<variant>-color`.
 
 **Additional API surface:**
 
@@ -5007,6 +5162,9 @@ on the built-in controls; plus shared tokens —
   goes together (same as `lr-flow-run-status`'s `plain`).
 - Under a narrow allocation the group wraps without overflowing, while each button retains the
   shared hit-area floor.
+- A `for` written before the first update is still resolved. Zoom and fit buttons re-check the
+  canvas lock when pressed, so a canvas made `readonly` before its next snapshot is never moved. A
+  host `aria-describedby` reaches the button group.
 
 ---
 
@@ -5022,7 +5180,10 @@ poll, or time anything — pure pushed state; `durationMs` is host-computed.
 - `for: string = ''` — id of the target `lr-flow-canvas`; empty resolves to the nearest ancestor
 - `decorations: FlowRunDecorations = {}` (attribute: false) — a detached, deeply frozen readonly
   record bounded to 10,000 keys plus finite nested depth/entry budgets and pushed onto the resolved
-  canvas; invalid statuses and records with unreadable `status`, `progress`, `durationMs` or `detail` fields are omitted independently, retaining valid neighbors, and consumers reassign the record after changes
+  canvas; invalid statuses and records with unreadable `status`, `progress`, `durationMs` or `detail` fields are omitted independently, retaining valid neighbors, and consumers reassign the record after changes.
+  Each `FlowRunDecoration` may also carry `statusVariant` (a host-defined state key, same rules as
+  `lr-flow-node`'s `status-variant`) and `statusLabel` (its localized name); an invalid key or a
+  blank label is dropped while the entry is kept
 - `withoutSummary: boolean = false` (attribute `without-summary`) — omits the "{done} of {total}
   steps complete" strip, keeping only the decoration push. With nothing slotted either, the empty
   `base` drops its card chrome instead of painting an empty bordered strip.
@@ -5039,8 +5200,9 @@ poll, or time anything — pure pushed state; `durationMs` is host-computed.
 badge).
 
 **CSS parts:** `base`, `summary` (the "{done} of {total} steps complete" line), `count` (one per
-status present, text + tone dot, never color-only), `live-region` (a visually-hidden, `aria-hidden`
-mirror of the last step-transition announcement).
+status present, text + tone dot, never color-only; a decoration with a `statusVariant` counts under
+its own chip after the built-in ones, named by its first `statusLabel`), `live-region` (a
+visually-hidden, `aria-hidden` mirror of the last step-transition announcement).
 
 `live-region` carries no live-region role of its own — it is a styling and inspection surface. The
 announcement itself goes to the library's shared **light-DOM** polite region, appended to the
@@ -5055,7 +5217,10 @@ element announces nothing, so the mirror keeps the last text actually announced.
 `--lr-flow-status-pending-color`, `--lr-flow-status-running-color`,
 `--lr-flow-status-success-color`, `--lr-flow-status-error-color`, and
 `--lr-flow-status-denied-color` hooks, also consumed by `lr-flow-node` and `lr-flow-minimap`.
-Set the palette on a canvas/theme ancestor to keep all three presentations in sync.
+Set the palette on a canvas/theme ancestor to keep all three presentations in sync. A
+`statusVariant` paints from `--lr-flow-status-<variant>-color` (for example
+`--lr-flow-status-skipped-color`) on all three, falling back to its `status` color while unset.
+Under forced colors the count dots use `CanvasText`, beside their always-present text.
 
 **Optional peer deps:** none.
 
@@ -5077,6 +5242,18 @@ Set the palette on a canvas/theme ancestor to keep all three presentations in sy
   `decorations` (including `durationMs`) on whatever cadence its own execution engine ticks at.
 - `for` resolution matches `lr-flow-minimap`/`lr-flow-controls`. A `for` written before the first
   update (a pre-upgrade property or a write right after `append()`) is still resolved and watched.
+- Done-ness, the edge tone and the node's base paint always follow the built-in `status`; a
+  variant only refines the name and color. Steps are announced by their `statusLabel` when they
+  have one, and a variant or label change under an unchanged status is announced too. A host
+  `aria-describedby` reaches the summary group.
+
+```js
+run.decorations = {
+  fetch: { status: "success", statusVariant: "skipped", statusLabel: "Skipped" },
+  approve: { status: "pending", statusVariant: "waiting", statusLabel: "Waiting for approval" },
+};
+// CSS: lr-flow-canvas { --lr-flow-status-skipped-color: var(--lr-color-neutral-fill-loud); }
+```
 - The public identity is `lr-flow-run-status` / `LyraFlowRunStatus`. The former overlay name is
   removed rather than retained as a second runtime tag or public type.
 
@@ -5095,7 +5272,8 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   `color`, when supplied, is a sanitized arbitrary CSS color that takes precedence over `tone`.
   `disabled`, when set, marks that band non-actionable while `interactive` is set: its control
   renders genuinely disabled (no tab stop, no hover/press affordance) and activating it emits no
-  `lr-segment-activate-request`.
+  `lr-segment-activate-request`. An optional field present with the value `undefined` counts as
+  omitted; any other wrong-typed value skips that segment.
 - `total: number = 0` — the full capacity segments are measured against (e.g. a model's context
   window size).
 - `mode: ContextMeterMode = 'capacity'` (`'capacity' | 'proportion'`, reflected) — capacity mode
@@ -5208,7 +5386,8 @@ color hook as `segment`) and `legend-label`, plus `legend-value` and `legend-per
 matching `legendDisplay` settings. While `interactive` is set, `segment` and `legend-item` are
 `<button>`s (a `role="button"` arc under `shape="ring"`) and a selected one carries a second part
 token — `segment-selected` / `legend-item-selected` — because nothing but a pseudo-class may follow
-`::part()`, so the state has to live in the part name. Two further state tokens join them, and they
+`::part()`, so the state has to live in the part name. In forced-colors mode a selected legend row
+is painted in the system highlight colors and keeps the keyboard focus outline. Two further state tokens join them, and they
 compose: `segment-empty` / `legend-item-empty` on a band whose `value` is 0, and
 `segment-disabled` / `legend-item-disabled` on a band whose `segments` entry sets `disabled`. The
 empty pair is DERIVED and carries no built-in treatment — it is the hook for your own "nothing in
@@ -5466,7 +5645,9 @@ the day), Home/End to the month's first/last day; stepping past the rendered gri
 `lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
 `lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves),
 `lr-month-select` (the selected month's first local day in `detail.viewDate`), and
-`lr-year-change` (`detail: { year, viewDate }` when navigating years).
+`lr-year-change` (`detail: { year, viewDate }` when navigating years). A month-view event's
+`click` bubbles to host and ancestor listeners; it emits `lr-event-select` and does not select the
+day. Changing `view` or `viewDate` while a day holds focus moves focus to the new view's tab stop.
 
 For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
 Use a visible shape or border style to distinguish the state when system colors are active:
@@ -5569,13 +5750,16 @@ for the latest item, which sits at the axis end, so it never overlaps the conten
 `[part='base']` a horizontally scrollable row. `auto` measures the timeline's own inline size with a
 `ResizeObserver` and runs it as a row while every item gets about 10em (in the timeline's computed
 font size), as a column otherwise, so a 320px phone or a narrow pane stacks with no breakpoint to
-author; it renders as a column until measured (server-rendered markup included). Read-only
+author; it renders as a column until measured (server-rendered markup included). A client-rendered
+first update measures the same untransformed content-box inline size the observer reports, so an
+ancestor `transform: scale()` or host padding and borders never flip the axis after first paint. Read-only
 `effectiveOrientation: 'vertical' | 'horizontal'` reports the axis in effect, and while `auto` the
 host carries a matching `data-effective-orientation` attribute. RTL mirrors the row like
 `horizontal`.
 `accessibleLabel: string | null = null` (attribute `aria-label`) overrides the localized `"Timeline"`
 name — omitting it reads back `null` and falls back to `label`, then that default, while an
-explicitly empty `aria-label` stays empty
+explicitly empty `aria-label` attribute stays empty; a whitespace-only `aria-label` or `label` is
+ignored rather than becoming the list's name
 (the `role="list"` element is in the shadow root and never inherits a host attribute).
 `label: string = ''` (attribute `label`) is the accessible name used when no host `aria-label` is
 set. Read-only
@@ -5632,18 +5816,24 @@ rail from the timeline's own tokens (the one place that stylesheet paints color)
 `ordered` timeline numbers its markers with a CSS counter from 1; for another `start`, also set
 `style="counter-reset: lr-timeline-step N"` where N is `start - 1`. Write the title text first, then
 the slotted elements. The step numbers become real text, and the list semantics apply, once the
-definitions load. Horizontal and `scale="time"` timelines are not reserved.
+definitions load, including items a wrapper component forwards into its timeline through a slot.
+Horizontal and `scale="time"` timelines are not reserved.
 `rangeStart` / `rangeEnd` (`Date | string | number`, attribute: false) pin the axis instead of
 deriving it from the earliest/latest item; a reversed or non-finite pair falls back to the derived
-range. An item with no parseable `timestamp` (including one supplied only through the `timestamp`
+range. Only a `Date`, a string or a number is read as an instant; other objects (whose conversion
+hooks never run) and a throwing `timestamp` getter count as unparseable, and finite numbers spanning
+the whole number range still produce finite positions. An item with no parseable `timestamp`
+(including one supplied only through the `timestamp`
 slot, which carries no machine-readable instant) keeps document order and is spread evenly, so a
 partially-timestamped list degrades rather than stacking at the origin. Reassigning an item's
 `timestamp` reclusters without requiring a slot mutation. Positions are written to
 each child as a private `--_lr-timeline-item-offset` custom property and removed again on a switch
-back to `'flow'`. Cluster mode adds and removes a private visibility marker on non-representative
+back to `'flow'` or on disconnect. When an item moves to another timeline, only the timeline that
+currently presents it clears its number, position, visibility marker or count action. Cluster mode adds and removes a private visibility marker on non-representative
 members and temporarily changes only the representative item's shadow presentation; switching
 mode, shrinking the data, or disconnecting restores every ordinary row. If regrouping would remove
-the focused row content or count action, focus moves to the replacement cluster action, the first
+the focused row content or count action (including focus inside the shadow root of a slotted
+control such as `<lr-button>`), focus moves to the replacement cluster action, the first
 surviving item action, or the timeline list as a programmatic fallback.
 
 **`lr-timeline-item` properties:** `timestamp?: Date | string | number` (attribute: false — `Date`
@@ -5824,8 +6014,10 @@ children; an empty result ends the busy state without expanding. No placeholder 
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
 valid `focusIndex` for successful reveal. `expandAll()` and `collapseAll()` forward to the underlying
 `<lr-tree>` only in legacy mode and are no-ops in source mode; `collapseAll()` also collapses
-directories beyond the row budget and supersedes a pending `expandAll()`. `setChildren()` updates the legacy
-`nodes` input; it does not mutate the provider. Source branch toggles use `project(toggle)` rather
+directories beyond the row budget and supersedes a pending `expandAll()`; replacing `nodes` or
+`treeSource`, disconnecting, or moving to another document also abandons it. `setChildren()` updates the legacy
+`nodes` input; it does not mutate the provider. Malformed or over-budget `children` set
+`dataTruncated`. Source branch toggles use `project(toggle)` rather
 than `lr-load-children`.
 
 **Events:** `lr-file-select` (frozen readonly `detail: { filePath, node }`, a row was activated),
@@ -5858,6 +6050,8 @@ secret entry's reveal toggle and re-masks any revealed entry), `withoutCopyButto
 (attribute `without-copy-button`, reflected; omits every entry's copy button), and
 `label?: string`. An omitted label uses localized `envListLabel`; an explicit empty string remains
 empty. A host `aria-label` wins by attribute presence, including when empty.
+
+An entry's `secret` defaults to `true` and is honored only as a boolean: a missing or non-boolean value (`null`, `0`, `''`, `NaN`) keeps the entry masked; only `secret: false` shows the value. Reveal and copy act only on a current entry of a connected list: a reveal is ignored while `withoutReveal` is set or once the row stops being secret, and a copy is ignored, or abandoned before the clipboard write starts, while `withoutCopyButton` is set or once that name/value pair is gone; turning `withoutCopyButton` on clears copy feedback. A reentrant `entries` write made while an assignment is being read wins over the outer one.
 
 Names and values are bidi-isolated (`dir="auto"`). A whitespace-only `label` falls back to the localized default. Entries or `withoutReveal` changes that re-mask a revealed row emit `lr-reveal-change` with `revealed: false` for it. After a copy the button shows the localized copied or failed text for a moment (`data-copy-state`). The text buttons keep the minimum 24px target.
 
@@ -5892,10 +6086,11 @@ library-wide brand tokens.
 A semantic `dl` for label/value facts in a detail panel. Use property-only
 `items: readonly LyraDescriptionListItem[] = []` with
 `LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string; readonly hint?: string }`. Number
-values use the effective locale, align at the logical end by default and use tabular figures.
+values use the effective locale (negative zero renders as `0`), align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
 Items are read from own data fields when assigned (reassign a new array to change them; an item
-whose fields are getters is skipped), and at most the first 10,000 render.
+whose fields are getters is skipped), and at most the first 10,000 render. An `items` write made
+while an assignment is being read wins over the outer one.
 An item `icon` (an `<lr-icon>` name, from the optional `icon-library` attribute, property `iconLibrary`) or `swatch` (any CSS
 color; an invalid one, or one that could load a resource such as `url()` or `image-set()`, is
 ignored) adds a decorative `aria-hidden` lead before the label, which
@@ -5974,6 +6169,11 @@ changes), public controlled `searchTerm: string = ''`
 (`search-term`), `sortKey: LibraryDocumentSortKey = 'name'` (`sort-key`), canonical
 `sortDir: 'asc'|'desc' = 'asc'` (`sort-dir`), and clone-owned frozen
 `tagFilter: readonly string[] = []` (at most 10,000 unique tags; reassign after changes).
+`selectedDocumentIds` and `tagFilter` read an assigned array through its own data entries only
+(accessor entries, holes and iterators are skipped, never invoked), and a write made while an
+assignment is being read wins over the outer one. The search field, the selection checkboxes and
+the tag picker stay in sync with these properties when a listener reverts or rejects an edit; the
+search field's `lr-change-request` stays inside the library, so an ancestor cannot veto it.
 `size?: LyraSize` (reflected) — opt-in density tier forwarded to BOTH composed toolbar controls, the
 search `lr-input` and the tag-filter `lr-combobox`, on the library's one six-step ladder
 (`2xs`/`xs`/`s`/`m`/`l`/`xl`, or `small`/`medium`/`large`). Forwarding is the only way to reach them:
@@ -6066,7 +6266,10 @@ The nested table renders only the current batch. `sourcePageSize` supplies the r
 `sourceTotal` remains `null`, including at the end. No match count, facet catalogue or total is
 inferred from visited batches. The built-in tag picker and omitted-facet count are absent;
 document tags still render, and a host may bind `tagFilter` from an external control. Partial
-batches never prune that filter.
+batches never prune that filter. Clearing `cursorSource` prunes the selection and tag filter
+against the local documents again and clears a rejected cursor selection or tag filter, and
+reassigning a previously accepted array recovers from a rejected one. The cursor navigation region
+shows the focus ring when it receives keyboard focus.
 
 Readonly frozen `cursorNavigation: LyraCursorNavigationState` contains `status` (`'idle' |
 'loading' | 'ready' | 'error'`), `canGoBack`, `canGoForward`, `atEnd`, and `historyTruncated` only:
@@ -6179,10 +6382,13 @@ slotted content pass through. Programmatic query assignments remain silent.
 
 The normalized `value` present at the first update is the form reset default. Later property writes
 and user edits change only the live query; `form.reset()` restores that initial model, clears
-interaction/touched state and the save-name draft, and retains a caller-set custom validity message
-like a native control. Validation messages follow later `locale`, `.strings` and catalog changes.
-While disabled (directly or through a fieldset) the builder reports `aria-invalid="false"` and its
-fields show no inline error. Committing either hop select reveals an invalid hop range on
+interaction/touched state and the save-name draft, resets the nested fields' own user-invalid
+state, and retains a caller-set custom validity message like a native control. Validation messages
+follow later `locale`, `.strings` and catalog changes. Controlled fields always show the builder's
+model, even when a listener reverts `value` or a save name is cut to 256 characters.
+While disabled (directly or through a fieldset, including the moment before `formDisabledCallback()`
+runs) the builder reports `aria-invalid="false"`, `errors` is empty, its fields show no inline
+error, blurs are not interaction, and edits including the save-name draft are ignored. Committing either hop select reveals an invalid hop range on
 `max-hops`.
 
 Removing a focused relationship/node filter chip moves focus to the adjacent chip, or to that
@@ -6197,7 +6403,8 @@ move external focus. A saved query with a blank `name` is labelled by its `id`.
 `nodeTypeOptions: readonly GraphQueryTypeOption[]`, `relationshipTypeOptions: readonly
 GraphQueryTypeOption[]`, and `savedQueries: readonly GraphQuerySavedItem[]`; `hopLimit`, frozen
 `errors`, `form`, `validity`, `validationMessage`, and `willValidate`. Type-option values and saved
-query ids are nonblank unique first-wins identities; malformed/hostile records are skipped, nested queries
+query ids are nonblank unique first-wins identities; only own data properties are read (no accessors,
+proxy `get` traps or species constructors), whitespace-only type entries are dropped, malformed/hostile records are skipped, nested queries
 are normalized snapshots, collections are capped at 500 options / 200 saved queries, and strings
 at 256 characters. `value.relationshipTypes` and `value.nodeTypes` are each capped at 500 entries.
 Create and reassign a new value, options array, or saved-query array after changes; mutating a
@@ -6221,8 +6428,10 @@ the aggregate `valueMissing` constraint. `focus(options?)` and `click()` target 
 field (start/end/hop-limit/direction/save-name, in that order), `blur()` releases whichever nested
 owner contains deep focus, and all entry actions are inert while directly or fieldset disabled.
 
-The group is named by a host `aria-label` when present; otherwise `aria-labelledby` points to the
-visible label element, so slotted/property/localized label text is also the announced name.
+The group is named by a host `aria-label` when present. Otherwise an authored `label` property or
+slot names it through `aria-labelledby` on the visible label element; without one, the group carries
+the localized default as a plain `aria-label`, so an associated external `<label for>` names it
+instead of being shadowed by the fallback.
 
 **Events:** all query/model details are readonly frozen snapshots. `lr-validity-change` publishes
 effective native validity, including custom errors and own/fieldset validation barring.
@@ -6287,7 +6496,7 @@ Further custom properties:
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -6325,6 +6534,14 @@ because they disagree with the current field metadata. That preservation also ap
 arrive after `value` or their operator/type definition later changes.
 Returned arrays and records are frozen snapshots, so mutate-and-reuse does not bypass Lit's
 assignment boundary. Create and reassign a new `fields` array or `value` record after changes.
+Arrays are read through their own data entries up to the bound: accessor entries, holes, an
+overridden `slice`/`Symbol.species` and proxy traps cannot run caller code past the bound or widen
+it, and an array whose length cannot be read is treated as absent. A `fields` or `value` write made while an assignment
+is being read wins over the outer one. Every row control keeps its displayed value in sync with the
+model, including after a listener reverts an edit synchronously. When a programmatic change removes
+or disables the focused control (a row removed, a lowered `maxConditions`, a unary operator that
+unmounts the value editor), keyboard focus moves to the same row's operator or field control, else
+the last row's field control, else the enabled Add button.
 
 `validationIssues` is a live frozen list of `{ conditionId, code }` rows, where `code` is
 `field-unavailable`, `operator-not-allowed`, `operator-arity`, or `value-type`.
@@ -6838,7 +7055,14 @@ These named interfaces and helper signatures are available to typed integrations
     readonly progress?: number;
     readonly durationMs?: number;
     readonly detail?: string;
+    readonly statusVariant?: string;
+    readonly statusLabel?: string;
   }`
+  `statusVariant` is an optional host-defined key refining `status` (lowercase, 1-64 characters of
+  `a-z`, `0-9` and `-`, starting with a letter; an invalid key is dropped) painted from
+  `--lr-flow-status-<variant>-color` with the `status` color as fallback; `statusLabel` is a
+  caller-supplied localized name replacing the built-in status name (whitespace-only text is
+  dropped).
   Import: `@aceshooting/lyra-ui/components/data/flow-canvas/flow-types.js`.
   `FlowStructureEdgeSnapshot {
     readonly id: string;
@@ -6854,7 +7078,9 @@ These named interfaces and helper signatures are available to typed integrations
     readonly width: number;
     readonly height: number;
     readonly status?: LyraToolStatus;
+    readonly statusVariant?: string;
   }`
+  `statusVariant` mirrors the node decoration's host-defined variant, when it has one.
   Import: `@aceshooting/lyra-ui/components/data/flow-canvas/flow-types.js`.
   `FlowStructureSnapshot {
     readonly source?: Readonly<{
@@ -7233,7 +7459,9 @@ available through the tooltip, the tile's accessible name, and the data table.
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` used for displayed and accessible values. Formatting follows the effective locale by default. |
 
-Each `LyraTreemapNode` has an `id`, a `label`, and optional `value` and `children`.
+Each `LyraTreemapNode` has an `id`, a `label`, and optional `value` and `children`. A missing,
+non-string, empty or whitespace-only `label` uses the node's `id` for the tile, legend, table,
+accessible name and `lr-datum-activate` detail.
 Use unique string IDs throughout the tree and positive finite weights for leaves. Branch
 weights are derived from their children. The table identifies descendants by their full path
 and remains available to assistive technology while visually collapsed. The chart displays up to
@@ -7256,7 +7484,8 @@ Down enters the first child and Up returns to the parent. Home and End move to t
 sibling list. Hover or keyboard focus reveals the tooltip. Escape dismisses it.
 
 **Events:** `lr-datum-activate` fires on click, Enter, or Space. It bubbles, is composed, and
-carries `{ id, label, value }` with the numeric weight.
+carries `{ id, label, value }` with the numeric weight. A chart removed from the document does
+not emit it.
 
 The legend and tiles use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
 A nested tile's accessible name and table row include its level and parent path.
@@ -7328,7 +7557,9 @@ into the cycle error is announced assertively. If `valueFormatter` throws, the v
 default formatting.
 
 The plot fills the host's inline size and its coordinates follow the rendered size, so node and
-link labels keep their token font size at any width. Labels use the available stage gap. Set
+link labels keep their token font size at any width. Label boxes grow to the rendered line height
+(an enlarged root font size, for example); a node or ribbon thinner than that line shows no label.
+Labels use the available stage gap. Set
 `--lr-sankey-label-max-size` to cap their inline size. Set `--lr-sankey-height` to change the
 plot's block size; it defaults to `clamp(var(--lr-size-12rem), 62.5cqi, var(--lr-size-30rem))`.
 
@@ -7490,6 +7721,10 @@ geographic orientation in right-to-left layouts.
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` for displayed and accessible numeric values. Formatting follows the effective locale by default. |
 
+Removing the `field`, `label-field`, `object`, `projection` or `palette` attribute restores that
+property's default, and an unsupported `projection` or `palette` attribute reads as the default.
+A `-0` region value reads as `0` in labels, the table, the legend and `lr-datum-activate`.
+
 Set `geography` to a GeoJSON Polygon, MultiPolygon, GeometryCollection, Feature, or
 FeatureCollection, or to a TopoJSON Topology with named polygon or collection objects.
 Use longitude in [−180°, 180°] and latitude in [−90°, 90°]. Projected coordinates, such as a
@@ -7622,13 +7857,14 @@ first 10,000 entries, and entries without a string `label` are skipped. An empty
 
 - `items: readonly LyraBarListItem[] = []` (property only)
 - `labelWrap: boolean = false` (attribute `label-wrap`, reflected) — wraps a long row label onto several lines at any width instead of truncating it with an ellipsis; a narrow allocation already wraps.
-- `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip.
+- `hintMode: LyraBarListHintMode = 'disclosure'` (attribute `hint-mode`). Use `tooltip` to show the row's hint on label hover or keyboard focus. Escape dismisses the tooltip. An unsupported value or a removed attribute reads as `disclosure`.
 - `selectable: boolean = false` (attribute `selectable`, reflected) enables native toggle buttons for uniquely keyed rows.
-- `selected: string = ''` (attribute `selected`, reflected) is the selected key. The empty string means no selection.
+- `selected: string = ''` (attribute `selected`, reflected) is the selected key. The empty string means no selection; removing the attribute restores it.
 - `label: string = ''` (accessible name of the list)
 - `max?: number` (attribute `max`; unset, non-finite or non-positive uses the largest value)
 - `sort: LyraBarListSort = 'descending'` (attribute `sort`, reflected; `'descending' | 'ascending' | 'none'`,
-  where `none` keeps the order of `items`)
+  where `none` keeps the order of `items`; an unsupported value or a removed attribute reads as
+  `descending`, and a present reflected attribute is repaired to match)
 - `valueFormatter?: LyraBarListValueFormatter` (property only; `(value: number) => string`)
 
 ```ts
@@ -7814,7 +8050,9 @@ group instead.
 - `values: readonly number[] = []` (property only; range widths)
 - `variants?: readonly LyraVariant[]` (property only; matched by position)
 - `min: number = 0` sets the absolute scale origin. Range widths stay relative to each other.
-- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker)
+- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker; a programmatic
+  blank string, boolean or other non-numeric write is unset too, a numeric string reads as its number,
+  and `-0` reads as `0`)
 - `markers: readonly LyraCategoryBarMarker[] = []` adds named comparison markers alongside
   `marker`. Each entry has a finite absolute `value`, a nonblank `label`, and an optional
   semantic `variant`. The component snapshots the array on assignment. Each valid point appears
@@ -7960,6 +8198,8 @@ Hatch labels also appear in segment details and the table. The hatch remains vis
 with system colors in forced-colors mode. Matching textures keep each kind identifiable in the
 strip and legend.
 
+Mouse or pen hover shows a segment's details; a touch contact does not. Moving keyboard focus to a
+segment replaces details left open by a stationary pointer over another segment.
 Left and Right inspect adjacent segments in the reading direction. In packed mode,
 Up and Down move to the closest segment by midpoint in the adjacent row. Home and End
 inspect the first and last segments. Escape dismisses the tooltip. Set `summary` to
@@ -7972,7 +8212,8 @@ Existing one-argument formatters still work. For a half-open interval on a whole
 subtract one day only for the `end` role to show the last included date in the tooltip,
 accessible name and table. Geometry uses the original numeric coordinates. Choose the
 time zone, origin and unit in the callback. A formatter that throws or returns blank or non-string text falls back
-to the supplied tick label or the locale-formatted number. The interval count stays numeric.
+to the supplied tick label or the locale-formatted number. Negative zero is passed and displayed
+as `0`. The interval count stays numeric.
 Tick labels use available space between adjacent positions and show an ellipsis when needed.
 The full text remains available in the tick's text content and native tooltip. When multiple
 ticks share a position, the first supplies the visible label.
@@ -8105,13 +8346,21 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 - `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
   arrangement; ignored while `tiles` is set
 - `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
-  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`
+  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
+  after 4,096 keys (the grid's cell count), and only own data positions are read
 - `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
-  takes precedence for the plot and table names
-- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column
+  takes precedence for the plot and table names. Blank or whitespace-only text never names anything:
+  the localized `"Map"` names the plot and table and the figure caption stays hidden. An
+  authored empty host `aria-label` marks the plot decorative (`aria-hidden`), while the ranked
+  table keeps a real caption
+- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column; a
+  blank value uses the localized `"Value"`
 - `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
+
+`regions` and `tiles` are read by identity: reassign them, or call `requestUpdate()` with no
+arguments after changing them in place, to refresh the projection.
 
 The legend uses the minimum and maximum plotted values, including negative values. `valueLabel` (`value-label`) labels the legend and the table's value column. `valueFormatter` formats values across the plot, legend and table. The ranked native table is available to screen readers by default. Set `withDataTable` (`with-data-table`) to show it visually. Forced-colors mode always displays the numeric alternative.
 
@@ -8138,8 +8387,8 @@ root:
 | --- | --- | --- |
 | `data` | — | `readonly unknown[]`, default `[]`. The records; never mutated. Assign a new array to re-aggregate. |
 | `fields` | — | `readonly LyraPivotField[]`, default `[]`. `accessor` defaults to the record's own property named `id`; `type: 'date'` groups into calendar days in `timeZone` (default `'UTC'`); `type: 'number'` groups and orders numeric strings as numbers. |
-| `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first. |
-| `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first. |
+| `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first; at most 32 are nested (later ids are ignored). |
+| `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first; at most 32 are nested (later ids are ignored). |
 | `measures` | — | `readonly LyraPivotMeasure[]`, default `[]`. Empty counts records. |
 | `sort` | — | `LyraPivotSort \| null`, default `null`. Orders row members within each parent by that measure's row total. |
 | `collapsedKeys` | — | `readonly string[]`, default `[]`. Keys of collapsed row groups, stable across data changes. |
@@ -8147,6 +8396,12 @@ root:
 | `withBuilder` | `with-builder` | Shows the field builder. Defaults to `false`; reflects. |
 | `maxRenderedRows` | `max-rendered-rows` | Most row members rendered (the grand-total row is extra). Defaults to `500`; at least 1. |
 | `maxRenderedColumns` | `max-rendered-columns` | Most value columns rendered, counting each measure. The grand-total columns always render. Defaults to `100`; at least 1. |
+
+Arrays (`data`, `fields`, `rows`, `columns`, `measures`, `collapsedKeys`) are read through their own
+data properties only: an accessor-backed entry is skipped, and a revoked proxy or unreadable array
+counts as empty. At most 10,000 entries of each config array are read. Each property of a field,
+measure or sort object is read once, and one that throws reads as missing. A zero aggregate is
+always `0`, never `-0`, so `min` and `max` do not depend on which zero came first.
 
 **Methods:** `exportData(format: 'csv' | 'tsv', options?: LyraCsvTextOptions): string`
 serializes the rendered grid: one header row per column field plus a measure row, one leading column
@@ -8237,7 +8492,10 @@ of `option` chips, so screen readers pass the keys through; the Values area adds
 aggregation `<select>` per field-backed measure beside its chips. Removing the measure `sort` refers
 to also clears `sort` and fires `lr-pivot-sort-change`. Chips also drag by mouse, pen or touch, so a
 touch that starts on a chip moves it instead of scrolling the page; Escape, a cancelled
-pointer or a lost capture abandons the drag. Each applied change is announced through the shared
+pointer, a lost capture, turning `with-builder` off, or a change that removes the dragged chip
+abandons the drag. When a change removes the focused chip or disclosure button, focus moves to the
+same field's chip (else a neighbour) or to the nearest visible parent group, unless focus has
+already moved to another control. Each applied change is announced through the shared
 polite live region, and a prevented one the host did not apply is announced as not applied.
 
 For a visible copy control, compose `lr-copy-button` and let the table supply the text:
@@ -8281,13 +8539,13 @@ html`<lr-data-view label="Sales by region" value-column="revenue"
 </lr-data-view>`;
 ```
 
-`LyraDataViewColumn` is `{ id, label?, type?: 'text' | 'number', additive?: boolean, format?: (value) => string }`. Each column reads its row's own data property `id`. Without `type`, a column is numeric when at least one cell is present and all present cells are finite numbers (`null`, `undefined` and `''` are missing); strings are never parsed. The label column is `labelColumn` or the first non-numeric column, and the other numeric columns are the value choices (`numericColumns`).
+`LyraDataViewColumn` is `{ id, label?, type?: 'text' | 'number', additive?: boolean, format?: (value) => string }`. Each column reads its row's own data property `id`. Without `type`, a column is numeric when at least one cell is present and all present cells are finite numbers (`null`, `undefined` and `''` are missing); strings are never parsed. The label column is `labelColumn` or the first non-numeric column, and the other numeric columns are the value choices (`numericColumns`). The table end-aligns and locale-formats every numeric column other than the label column, including on an all-numeric dataset that has no label column and therefore no chart.
 
 A chart is offered only when the data suits it (`availableViews`). The bar chart needs a label column and a value column with a finite value; negatives are fine. The pie chart needs an additive column (`additive` not `false`) whose finite values are non-negative and have a finite positive total. Missing and non-finite values are skipped, never drawn as zero. Each chart plots `valueColumn` when it suits that chart, else its first suitable column. In a chart view with two or more suitable columns, the `column-picker` lists only those. Beyond `maxSlices` the pie keeps the largest slices, largest first, and adds one localized "Others" slice (`dataViewOthers`) holding the rest. The toggles render only when two or more views are available.
 
-`view` is the requested view and the component never rewrites it. While the data or `views` rule it out, the table shows (`activeView`), and the chart returns when the data suits it again. Toggling and picking go through cancelable requests; programmatic writes are silent. A committed toggle is announced through the shared live region, and focus stays on the pressed toggle. Events of the composed children stay inside the component.
+`view` is the requested view and the component never rewrites it. While the data or `views` rule it out, the table shows (`activeView`), and the chart returns when the data suits it again. Toggling and picking go through cancelable requests; programmatic writes are silent. A committed toggle is announced through the shared live region, and focus stays on the pressed toggle. Events of the composed children stay inside the component; requests and export events from content slotted into `empty` or `actions` (for example a nested `lr-widget`) pass through untouched. `.strings` overrides are forwarded to every composed child.
 
-Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportStandaloneSvg()` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
+Downloads: the data as CSV or an Excel workbook (XLSX) in every view, with the raw cell values of every column (never `format`), and the active chart as SVG or PNG. The SVG download is the chart's standalone form (`exportStandaloneSvg()` on `lr-lite-chart`): live colors and fonts are resolved into it, so the file renders the same in any viewer. PNG first tries the chart's `exportData('png')` and awaits `snapshotPng()` when the synchronous result is empty. An SVG or PNG download requested while an update is pending waits for it, so data changed just before the click exports the newly rendered chart; a download in a document without a browsing context fails with `lr-export-error`. A failed download fires `lr-export-error` and uses the localized `exportFailed` announcement. `exportData('csv' | 'svg', { delimiter, lineEnding, standalone })` returns the same text synchronously (`''` for SVG while the table shows); SVG is the chart's raw rendered markup unless `standalone: true` requests the downloaded standalone form. Rows and columns are read, never mutated.
 
 Sorting, pagination controls, multiple series and chart styling stay with `lr-table` and `lr-lite-chart`; compose those directly when a panel needs them.
 
@@ -8298,8 +8556,12 @@ Sorting, pagination controls, multiple series and chart styling stay with `lr-ta
 - `columns: readonly LyraDataViewColumn[] = []` (attribute: false) — display order; blank and repeated
   ids are skipped, first wins
 - `views: readonly LyraDataViewKind[] = ['table', 'bar', 'pie']` — attribute: a space-separated
-  list; the table stays the fallback even when omitted
-- `view: LyraDataViewKind = 'table'` (reflected) — the requested view, `'table' | 'bar' | 'pie'`
+  list; the table stays the fallback even when omitted. An assigned array is read once through its
+  own data entries (no getters or iterators) into a frozen, deduplicated subset in table, bar, pie
+  order; unknown entries are skipped and a non-array or unreadable value offers every view.
+  Mutating the assigned array afterwards changes nothing: assign a new array
+- `view: LyraDataViewKind = 'table'` (reflected) — the requested view, `'table' | 'bar' | 'pie'`;
+  an unknown value becomes `'table'` and the attribute is repaired to match
 - `activeView: LyraDataViewKind` (read-only) — `view` when available, else `'table'`
 - `availableViews: readonly LyraDataViewKind[]` (read-only) — offered and suited to the data
 - `numericColumns: readonly string[]` (read-only) — ids of the value choices
@@ -8365,6 +8627,12 @@ and `LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardCont
 `from` and `to` are `{ column, lane, index }`; `lane` is `null` without lanes, and `to.index` counts
 the target cell without the moved card. `lr-card-move` — the same detail, fired after the board
 assigned the new `cards` array.
+
+A moving card returns to where it started when the host disables it or the board, or truncates
+`cards`, mid-move. Its preview index follows a target cell that shrinks, and a move into a column or
+lane the host removed is never committed. A disabled card never paints the hover fill. A move keeps
+repeated references to the same card object and any skipped records that share the moved card's
+id, so the moved card stays the one admitted.
 
 **CSS parts:** `base`, `board`, `column`, `column-over-limit`, `column-header`, `column-label`,
 `column-count`, `limit-status`, `cell`, `lane-label`, `cards`, `card`, `card-grabbed`,
@@ -8489,8 +8757,9 @@ segment per day.
   current-time line; empty or unknown uses the runtime's zone. Day columns are civil days, so
   daylight-saving days keep one column. A wall time skipped by a forward change resolves to the
   change itself and a repeated one to its earlier instant, so later wall times never map to earlier
-  instants; skipped slots are `aria-disabled` and the keyboard steps over them, and every request
-  ends at least one slot after it starts.
+  instants; skipped slots are `aria-disabled`, show no hover or press feedback, and the keyboard
+  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped), and
+  every request ends at least one slot after it starts.
 - `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
   nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
   rows are never shorter than 15 minutes (96 rows a day).
@@ -8503,7 +8772,7 @@ segment per day.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler".
+  localized "Scheduler" (also for a blank value).
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).
@@ -8524,7 +8793,10 @@ is midnight in `timeZone`) so the record stays all-day on the same days. Unless 
 and is announced as requested until `events`, `view`, `viewDate` or `timeZone` next changes or the
 element leaves the document; a prevented request restores the original placement and announces the
 cancellation. New `events` during a drag or keyboard pick-up keep following the same event (by
-identity, then `id`) or abandon the gesture when it is gone.
+identity, then `id`) or abandon the gesture when it is gone. A requested new event still drawn as
+pending is not a record yet and cannot be picked up. A picked-up event's arrow moves stop at the
+visible hours and days; a timed move across midnight carries focus to the next day, which the
+collapsed layout then shows.
 
 ```js
 scheduler.addEventListener('lr-event-move', (event) => {
@@ -8712,7 +8984,9 @@ gantt.addEventListener('lr-task-move', (event) => {
 
 **Pointer** (`editable`): drag a bar to move it (vertically in the resource view to reassign it),
 its `resize-handle-start`/`resize-handle-end` to change an edge, its `progress-handle` to change
-progress. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
+progress. The progress handle follows the progress along the bar's lower edge but stops short of the
+resize handles, so all three stay reachable at 0% and 100%; an editable chart leaves a little space
+below its last row for it. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
 hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
 finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
 and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
@@ -8733,9 +9007,11 @@ edge changes only by pointer; a move plus an end change reaches the same placeme
 and dragged rows, are mounted; connectors are drawn for visible dependencies touching the mounted
 row window.
 
-**Responsive:** below a 40rem allocation the table shows only the title column; below 30rem it
-narrows and the splitter hides; below 20rem the table is visually hidden (row headers stay
-available to assistive technology) and the toolbar is icon-only.
+**Responsive:** below a 40rem allocation the table shows only the title column (the keyboard
+skips the hidden columns); below 30rem it narrows and the splitter hides; below 20rem the table
+is visually hidden (row headers stay available to assistive technology) and the toolbar is
+icon-only. The thresholds measure the host's content box (padding, borders and transforms do not
+count) and follow the root font size.
 
 **Forced colors:** bars and milestones keep a border, critical bars a double border, connectors
 use `CanvasText` (violated ones stay dashed), and progress, the today line and the selected row use

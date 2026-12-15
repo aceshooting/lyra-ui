@@ -93,13 +93,17 @@ readback. Explicit empty strings remain empty; later supplied text renders norma
 events from a removed tab stop. If a controlled locale, `hourFormat`, or `step` change removes the
 segment that currently owns focus, the first surviving segment receives focus after the new pattern
 renders. A format change never reclaims focus from another control. `show()` and `hide()` control the
-picker, while its form methods are described above. Disconnecting force-closes without a veto and
+picker, while its form methods are described above. A press outside closes the picker through the
+overlay stack: a press inside a higher stacked surface (a dialog, a popover or another field's
+popup) leaves it open, and one outside press closes only the topmost picker. A `step` too large to
+express in milliseconds offers only the step base in the picker. Disconnecting force-closes without a veto and
 reconnects with `open`, its attribute, ARIA, popup visibility, and `:state(open)` all closed. A
 visible incomplete draft retains its segments, digit buffer, empty submitted value, and `badInput`
 state across detach/adoption/reconnect.
 
 **Keyboard:** only one segment is in the tab order. Digits fill the active segment and advance when
-no further digit can be accepted; Left/Right moves in locale order and reverses under RTL;
+no further digit can be accepted; Left/Right moves through the segments in their rendered order,
+which stays left-to-right under RTL (the segments keep the hour-before-minute visual order there);
 Up/Down steps, Home/End selects the segment edge, and Backspace/Delete clears the segment.
 Pasting a canonical time replaces the full value as one edit. Alt+ArrowDown opens the picker.
 Inside a picker column, one enabled option is tabbable; ArrowUp/ArrowDown rove, Home/End jump to
@@ -139,7 +143,8 @@ fixed-size actions, and the open picker contained.
 `error` is ordinary visible validation text referenced by the segmented input through
 `aria-describedby`, not a shadow `role="alert"`. It shows only consumer `errorText` or `error`-slot
 content, like every sibling field. Style the invalid state with `:state(user-invalid)` or
-the `data-invalid` host attribute (present while invalid after interaction). Native `reportValidity()`/focus feedback therefore
+the `data-invalid` host attribute (present while invalid after interaction; `reportValidity()` on a
+disabled or readonly field is not interaction). Native `reportValidity()`/focus feedback therefore
 has one description path instead of being duplicated by a second live-region announcement.
 The group and every spinbutton expose explicit stateful `aria-invalid`: visible property/slotted
 error chrome makes it `"true"` immediately, as does intrinsic/custom invalidity after interaction;

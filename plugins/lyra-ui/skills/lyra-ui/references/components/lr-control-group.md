@@ -27,7 +27,8 @@ toolbars that combine segmented controls, selects, buttons, and other interactiv
 - `label: string = ''` — accessible-name fallback for the internal `role="group"`; a host
   `aria-label`, when present, wins including an explicitly empty value.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — the group's accessible name,
-  taking precedence over `label`; an explicitly empty value leaves the group unnamed.
+  taking precedence over `label`; an explicitly empty value leaves the group unnamed only while
+  no non-empty host `aria-label` attribute is set (a non-empty host attribute always wins).
 - `responsive: boolean = false` (reflected) — makes the host a CSS size-query container
   (`container-type: inline-size`) so a future `@container` rule can react to this group's own
   allocated width. Left unset, the host is `container-type: normal` and hugs its children. Size

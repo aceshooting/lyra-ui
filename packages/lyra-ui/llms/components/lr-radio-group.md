@@ -57,7 +57,18 @@ options off the same values the controls themselves use, and projects that tier 
 `<lr-radio>`/`<lr-radio-button>` child (including children added later). Group size and name are
 authoritative through each option's `effectiveSize`/`effectiveName`, but never rewrite the child's
 authored public properties or attributes; late child writes are restored immediately on removal or
-reparenting.
+reparenting. An unsupported `orientation`, `size`, `label-display` or `label-placement` value, and a
+removed attribute, resolve to `vertical`, `m`, `visible` and `top`.
+
+`value = null` (or `undefined`) clears the selection; `''` is a value like any other and selects an
+`<lr-radio value="">`, now or once one arrives. An authored `value=""` attribute is an empty-string
+reset default that `form.reset()` restores; a `defaultValue = ''` property write without that
+attribute means no default. The Shoelace `default-value` attribute is applied synchronously on
+upgrade, so `value`, `defaultValue` and `FormData` read it immediately.
+
+When the focused radio is removed, disabled, hidden or inerted, focus moves to the group's current
+tab stop instead of falling to the document body; focus the user already moved elsewhere is left
+alone.
 
 When renaming `<sl-radio-group>` manually, set `name="option"` if the old markup relied on
 Shoelace's implicit form-data key. Lyra deliberately defaults `name` to empty; the bundled migration
@@ -70,6 +81,9 @@ form ownership, fieldset disablement, reset, and session restoration all live on
 `value` is non-reflecting live state; `defaultValue`/the `value` attribute is the current reset
 default and cannot overwrite a dirty selection. Reset restores that current default, and session
 restore selects the stored value silently even when it arrives before the radio children.
+`checkValidity()` and `reportValidity()` first reconcile the current children, so a radio removed in
+the same task is already reflected in the answer. A disabled group's `reportValidity()` does not mark
+it interacted, so re-enabling it does not open in `:state(user-invalid)`.
 A required but pristine group keeps `aria-invalid="false"` on its internal radiogroup; the value
 error is projected only after interaction (a selection, or focus leaving the group) or a native
 validity check (`reportValidity()`, or form-level validation), while explicit error chrome is
@@ -92,7 +106,8 @@ those events. Before a user activation moves the selection, the group dispatches
 holds the current selection), like the request events of `lr-checkbox-group` and
 `lr-toggle-group`: `preventDefault()` keeps the current selection and fires no value events, and a
 listener that resolves the request by assigning `value` (or a radio's `checked`) suppresses the
-built-in commit. A refused or redirected request emits no `lr-activate`, and an arrow key it refused
+built-in commit, as does one that changes the acted-on radio's `value` (the approved proposal no
+longer matches what would commit). A refused or redirected request emits no `lr-activate`, and an arrow key it refused
 leaves focus on the radio it started from, as in `lr-segmented` and `lr-tab-group`. `lr-invalid` (no detail) is the group's
 cancelable alias of a failed validity check; `preventDefault()` also cancels the native `invalid`
 event behind it.

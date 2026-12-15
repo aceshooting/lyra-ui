@@ -40,13 +40,23 @@ preserving the full option count through `aria-setsize`/`aria-posinset`.
 `groups` retains at most 64 groups, 20,000 emoji items in total and 64 shortcodes per item. The
 localized `limit` part reports omitted input through `emojiPickerInputLimit`. Built-in datasets
 are admitted once per loaded dataset and shared as frozen snapshots; caller assignments retain
-their owned snapshot behavior.
+their owned snapshot behavior. Lengths are read once, copies are made by index (an array
+subclass's species constructor never runs), and a list whose `length` cannot be read is admitted as
+empty. The optional loader's adapter stops just past the same ceilings, so oversized peer data still
+reaches the `limit` notice without being copied in full.
 
 Removing `label`, `hint`, or `error-text` treats the removed value as absent for rendering while
 preserving native attribute-removal property readback. Host `aria-describedby` references resolve in
 the host root onto the value-owning listbox before its local error/hint guidance. Target
 replacement, removal, reinsertion, reconnect, and adoption keep that relationship current. The
 search input keeps its separate description ownership.
+
+`aria-invalid` on the listbox follows the same interaction flag as `:state(user-invalid)`: a blur
+that leaves the picker, a pick, `reportValidity()` or a submit attempt. Moving focus between the
+search field and the grid is not interaction.
+
+The label's gap above the field reads `--lr-form-control-label-gap`, then
+`--lr-emoji-picker-control-gap`; a collapsed `label-placement="start"` row uses the label gap alone.
 
 `form.reset()` restores the default value and pristine interaction feedback. Required constraints
 and persistent custom validity remain in force; a required-empty value remains invalid. Composing
@@ -215,11 +225,14 @@ genuine zero-match search or a deliberate `groups = []` opt-out. It announces th
 through the document's shared assertive live region (not a shadow-root `role="alert"`, which
 announces unreliably) and emits `lr-load-error` (no detail) in both cases. A failed load is not
 cached: the `load-retry` button (or a later locale change) loads again, and a successful retry
-clears the failure. No Retry button is offered for a missing peer, since retrying cannot install
+clears the failure. Activating Retry from the keyboard moves focus to the search field, since the
+button leaves with the failure surface. No Retry button is offered for a missing peer, since retrying cannot install
 it. Assigning `groups` also clears it. The adapter buckets the peer's flat
 entry list by numeric group id and returns only the public `{ key, label, emojis }` shape. The picker
 privately maps auto-loaded group ids 0–9 to the existing `emojiPickerGroup*` locale strings; override
 those through `registerLyraLocale()` or `.strings`. An unknown future group id uses `Group {id}`.
+A consumer group whose `label` is blank (whitespace only) is headed `Group {key}` with its own key;
+consumer keys never take a built-in heading.
 
 **Additional API surface:**
 

@@ -87,13 +87,13 @@ When the optional comment textarea renders, `spellcheck: boolean = true`,
 `MessageFeedbackWrap` is `'soft' | 'hard' | 'off'`, the native textarea wrap vocabulary.
 
 **Methods:** `focus()` focuses the thumb matching the current `rating` (the up thumb when `null`);
-`blur()` blurs both thumbs; `click()` activates that same thumb when enabled.
+`blur()` blurs whichever internal thumb or open detail-panel control currently holds focus; `click()` activates that same thumb when enabled.
 `getToolbarActions()` returns the ordered logical thumb actions used by an enclosing toolbar.
 `finalizePendingSubmit(submissionId?: string): boolean` completes a prevented submit after persistence succeeds, closing the
 panel, announcing success, and returning focus to the active thumb.
 `revertPendingSubmit(submissionId?: string): boolean` releases
 the pending state after failure without clearing the draft or announcing success, restoring the
-prior rating and panel state. A detail-panel submit remains open for retry, while a thumbs-only
+prior rating, panel state, selected reasons, and comment draft. A detail-panel submit remains open for retry, while a thumbs-only
 submit remains panel-free; it likewise accepts an optional `submissionId` and returns `boolean`. The event
 supplies a nonblank, never-reused id; a later/current settlement must use that exact id. Legacy
 no-argument settlement remains available only for the first transaction that has never been

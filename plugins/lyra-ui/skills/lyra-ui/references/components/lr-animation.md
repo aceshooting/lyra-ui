@@ -46,12 +46,15 @@ start/finish lifecycle, including reduced motion.
 - `timingPreset: LyraAnimationTimingPreset = 'custom'` (attribute `timing-preset`, reflected) —
   `'custom' | 'fast' | 'base' | 'ambient'`. Anything other than `'custom'` derives `duration` and
   `easing` from the matching `--lr-transition-*` token (read off computed style and decomposed into
-  the numeric ms + easing string WAAPI needs), ignoring the `duration`/`easing` properties.
+  the numeric ms + easing string WAAPI needs), ignoring the `duration`/`easing` properties. Any
+  other value, written as a property or an attribute, and removing the attribute, read and reflect
+  as `'custom'`.
 - `ignoreReducedMotion: boolean = false` (attribute `ignore-reduced-motion`, reflected) — plays
   normally even under `prefers-reduced-motion: reduce`. Unset, that preference caps playback at one
   iteration and calls `finish()` immediately instead of playing, so the target snaps to its
   resolved end state; `lr-start`/`lr-finish` still fire in order, also for a later `start()` and
-  for a `playbackRate` of `0`. Reserve it for genuine user-triggered feedback.
+  for a `playbackRate` of `0`; replaying a finished animation finishes and reports `lr-finish`
+  again. Reserve it for genuine user-triggered feedback.
 - `playOnVisible: boolean = false` (attribute `play-on-visible`, reflected) — starts playback via
   `IntersectionObserver` once the target intersects. `playOnVisibleRepeat: boolean = false`
   (attribute `play-on-visible-repeat`, reflected) — re-plays on each re-entry and pauses on exit;
@@ -73,7 +76,8 @@ to its own CSS: the `play = false` that the resulting `lr-cancel` sets never re-
 `Animation`, which per the Web Animations API would un-cancel it back to keyframe zero and freeze the
 target there.
 
-**Events:** `lr-start` (a new animation was created and playback began/restarted), `lr-finish`
+**Events:** `lr-start` (a new animation was created and playback began/restarted; a listener that
+calls `cancel()`, sets `play = false` or removes the element wins, and playback does not begin), `lr-finish`
 (natural end, including the reduced-motion instant-finish path), `lr-cancel` (the public `cancel()`
 method or external cancellation). `lr-finish`/`lr-cancel` both reset `play` to `false`.
 
@@ -92,7 +96,7 @@ for the slide presets), `--lr-animation-zoom-scale` (default `0.5` — start/end
 wins over `setDefaultAnimation()`; a keyframes-only registration retains this component's
 property- or token-derived timing, and `rtlKeyframes` is selected from the live inherited text
 direction. Both setters return an idempotent cleanup. Passing `null` disables interpolation but
-still emits `lr-start` then `lr-finish`, so code sequencing work from the lifecycle does not stall.
+still emits `lr-start` then `lr-finish`, also at a `playbackRate` of `0`, so code sequencing work from the lifecycle does not stall.
 Direct `keyframes` property input remains the strongest, instance-local override and does not use a
 registry name. Register an override before the first render when creating an animation
 programmatically. For an already-rendered `<lr-animation>`, the override is selected on its next

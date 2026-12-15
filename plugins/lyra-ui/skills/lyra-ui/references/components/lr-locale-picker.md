@@ -64,7 +64,8 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   custom labels, or a locale offered before its strings are registered. An entry's `label` overrides
   the derived `localeNativeName(tag)` endonym only when it is non-blank; an explicitly blank (or
   whitespace-only) `label` is treated the same as an omitted one and still falls back to
-  `localeNativeName(tag)`. Derived endonyms resolve lazily: a closed picker resolves only the
+  `localeNativeName(tag)`. The pinned endonym table is read by own key only, so a tag such as
+  `constructor` or `__proto__` falls back to the tag itself. Derived endonyms resolve lazily: a closed picker resolves only the
   locale its trigger shows (nothing when that row has a non-blank `label`), and the other rows
   resolve when the listbox opens, or when closed typeahead or the search filter needs them, then
   stay cached until `locales` or the registry changes. Supplying `{ tag, label }` rows therefore
@@ -83,7 +84,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   ignores case and accents across language tags, native names, English names, localized names and
   caller labels; for example, `german` finds Deutsch even in a French interface, where `allemand`
   also matches. Filtering emits no selection events and does not invoke a
-  locale loader. Arrow keys and Enter select an offered match; ordinary text editing and IME
+  locale loader. A printable key on the closed trigger opens the menu with that character as the
+  filter and its first match active, so Enter commits it; if a listener vetoes that `lr-show`, the
+  typed filter is discarded. Arrow keys and Enter select an offered match; ordinary text editing and IME
   composition remain native. Escape clears any nonempty filter first, including whitespace, while
   keeping the menu open and preserving focus. Escape with an empty filter closes and restores
   trigger focus. Composing Escape leaves the filter and menu unchanged. Empty results show
@@ -130,7 +133,9 @@ readonly LyraLocaleEntry[]`, `LyraLocaleEntry { tag: string; label?: string; cou
   them until `form.reset()` restores the current default.
 - `customError: string | null` (attribute `custom-error`) — reflected consumer validation message.
 - `required: boolean = false`, `disabled: boolean = false`, `name: string = ''` — standard
-  form-associated properties.
+  form-associated properties. Clearing `name` removes the attribute. `checkValidity()` and
+  `reportValidity()` recompute validity first; `reportValidity()` counts as interaction only while
+  the picker is not barred (own `disabled` or a disabled ancestor fieldset).
 - `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute `error-text`) —
   same opt-in form-control chrome as `lr-select` (props + matching named slots + parts); unset
   renders none of it.

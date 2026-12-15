@@ -185,3 +185,10 @@ the video's own native controls bubble up and spuriously fire `lr-media-open`.
 `--lr-media-card-hover-border-color` sets the hovered border of an image or file action. With `frame="plain"` (no border) hover and press instead draw an outline in `--lr-media-card-hover-border-color` and `--lr-media-card-active-border-color`.
 
 ---
+
+`kind` and `frame` read back the value the card actually uses: an unsupported `kind` reads
+`undefined` (the card infers from `mime-type`) and its stale attribute is removed, and an unsupported
+`frame` reads `'card'`. Removing the `filename` attribute restores the default. `src`, `href` and
+`download` URLs are checked against the card's own document. When an image fails, the action's
+accessible name includes the visible failure text. Under forced colors a pressed card shows a
+`Highlight` cue.

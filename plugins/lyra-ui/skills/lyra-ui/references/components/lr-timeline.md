@@ -62,13 +62,16 @@ for the latest item, which sits at the axis end, so it never overlaps the conten
 `[part='base']` a horizontally scrollable row. `auto` measures the timeline's own inline size with a
 `ResizeObserver` and runs it as a row while every item gets about 10em (in the timeline's computed
 font size), as a column otherwise, so a 320px phone or a narrow pane stacks with no breakpoint to
-author; it renders as a column until measured (server-rendered markup included). Read-only
+author; it renders as a column until measured (server-rendered markup included). A client-rendered
+first update measures the same untransformed content-box inline size the observer reports, so an
+ancestor `transform: scale()` or host padding and borders never flip the axis after first paint. Read-only
 `effectiveOrientation: 'vertical' | 'horizontal'` reports the axis in effect, and while `auto` the
 host carries a matching `data-effective-orientation` attribute. RTL mirrors the row like
 `horizontal`.
 `accessibleLabel: string | null = null` (attribute `aria-label`) overrides the localized `"Timeline"`
 name — omitting it reads back `null` and falls back to `label`, then that default, while an
-explicitly empty `aria-label` stays empty
+explicitly empty `aria-label` attribute stays empty; a whitespace-only `aria-label` or `label` is
+ignored rather than becoming the list's name
 (the `role="list"` element is in the shadow root and never inherits a host attribute).
 `label: string = ''` (attribute `label`) is the accessible name used when no host `aria-label` is
 set. Read-only
@@ -125,18 +128,24 @@ rail from the timeline's own tokens (the one place that stylesheet paints color)
 `ordered` timeline numbers its markers with a CSS counter from 1; for another `start`, also set
 `style="counter-reset: lr-timeline-step N"` where N is `start - 1`. Write the title text first, then
 the slotted elements. The step numbers become real text, and the list semantics apply, once the
-definitions load. Horizontal and `scale="time"` timelines are not reserved.
+definitions load, including items a wrapper component forwards into its timeline through a slot.
+Horizontal and `scale="time"` timelines are not reserved.
 `rangeStart` / `rangeEnd` (`Date | string | number`, attribute: false) pin the axis instead of
 deriving it from the earliest/latest item; a reversed or non-finite pair falls back to the derived
-range. An item with no parseable `timestamp` (including one supplied only through the `timestamp`
+range. Only a `Date`, a string or a number is read as an instant; other objects (whose conversion
+hooks never run) and a throwing `timestamp` getter count as unparseable, and finite numbers spanning
+the whole number range still produce finite positions. An item with no parseable `timestamp`
+(including one supplied only through the `timestamp`
 slot, which carries no machine-readable instant) keeps document order and is spread evenly, so a
 partially-timestamped list degrades rather than stacking at the origin. Reassigning an item's
 `timestamp` reclusters without requiring a slot mutation. Positions are written to
 each child as a private `--_lr-timeline-item-offset` custom property and removed again on a switch
-back to `'flow'`. Cluster mode adds and removes a private visibility marker on non-representative
+back to `'flow'` or on disconnect. When an item moves to another timeline, only the timeline that
+currently presents it clears its number, position, visibility marker or count action. Cluster mode adds and removes a private visibility marker on non-representative
 members and temporarily changes only the representative item's shadow presentation; switching
 mode, shrinking the data, or disconnecting restores every ordinary row. If regrouping would remove
-the focused row content or count action, focus moves to the replacement cluster action, the first
+the focused row content or count action (including focus inside the shadow root of a slotted
+control such as `<lr-button>`), focus moves to the replacement cluster action, the first
 surviving item action, or the timeline list as a programmatic fallback.
 
 **`lr-timeline-item` properties:** `timestamp?: Date | string | number` (attribute: false — `Date`

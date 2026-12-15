@@ -149,7 +149,9 @@ owning form. `setCustomValidity(message)` carries a
 rejection no client-side constraint can express
 ("that tag is reserved"): a non-empty message raises `customError` and blocks submission, `''`
 restores the control's own computed validity so a `required` control with no tokens goes back to
-`valueMissing`. It survives every token add, removal and edit, and a `form.reset()`.
+`valueMissing`. It survives every token add, removal and edit, and a `form.reset()`. While the
+control is disabled or `readonly` it is barred from validation: a retained custom error does not
+set `aria-invalid`, and `reportValidity()` does not count as interaction.
 
 `defaultValue` is the current reset target. A live `value` write marks the token list dirty, so a
 later default/attribute mutation does not overwrite it; `form.reset()` restores the latest default
@@ -164,7 +166,9 @@ editor on that token; ArrowLeft/ArrowRight move between tokens (swapped under RT
 previous/next _visually_), Home/End jump to the first/last. Inside the editor, Enter commits and
 returns focus to the token, Escape cancels (and is consumed rather than left to bubble, so an
 enclosing dialog or popover does not also close), and blurring commits _without_ pulling focus
-back — a blur means the user already aimed focus elsewhere. A changed inline edit commits and emits
+back — a blur means the user already aimed focus elsewhere. Pressing a remove button keeps the
+editor focused so the click lands; the removal closes the editor and discards its draft. Opening a
+second editor commits the first. A changed inline edit commits and emits
 its native/alias input-change sequence before the public native/alias blur sequence. Both the draft
 and inline editor relay one native bubbling/composed host `focus` or `blur` event while their source
 event stays internal.

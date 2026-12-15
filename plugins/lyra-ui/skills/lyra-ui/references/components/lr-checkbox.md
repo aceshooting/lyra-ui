@@ -71,7 +71,8 @@ never flips at all rather than flipping and snapping back, and none of
 itself during the dispatch, which suppresses the built-in write the same way — including when it
 assigns the value the control already held, which a before/after comparison cannot detect. It does
 not fire for a programmatic `.checked` assignment, a form reset, a session-state restore, or while
-the control is disabled. Inside an `<lr-checkbox-group>` this event is consumed at the group
+the control is disabled. A listener that disables, detaches or adopts the checkbox into another
+document cancels the toggle. Inside an `<lr-checkbox-group>` this event is consumed at the group
 boundary and republished as `lr-checkbox-group-toggle-request`, exactly as the group already
 translates the child's `input`/`change`/`lr-change`. A refused toggle also leaves the control
 pristine: it does not count as the interaction that reveals `:state(user-valid)`/`:state(user-invalid)`,

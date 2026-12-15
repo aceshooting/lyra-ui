@@ -66,7 +66,10 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across
   its container and grows the segments to share the spare width, in every `layout`; a `'scroll'` row
   whose segments no longer fit still scrolls.
-- `value: string = ''` — the currently selected item's `value`.
+- `value: string = ''` — the currently selected item's `value`. Removing the attribute, or
+  assigning `null`/`undefined`, clears it to `''`. An `lr-change-request` listener that accepts
+  the proposal by assigning the proposed `value` itself completes the selection: focus moves to
+  that segment and `lr-activate` fires (no `lr-change`, since the listener made the change).
 - `label: string = ''` — field caption and accessible-name fallback. Property-only naming keeps
   its existing `aria-label` value on the internal `role="radiogroup"`.
 - `labelDisplay: LyraLabelDisplay = 'hidden'` (reflected, attribute `label-display`) — shared
@@ -77,14 +80,16 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   unaffected.
 - `labelPlacement: LyraLabelPlacement = 'top'` (reflected, attribute `label-placement`) — with a
   visible caption, `'start'` places it at the logical start of the track and `'top'` stacks it
-  above; see the start-layout tokens at the top of this section.
+  above; see the start-layout tokens at the top of this section. Unsupported values, and removing
+  the attribute, normalize to `'top'`, and an unsupported attribute is rewritten.
 - `omittedItems: number` (readonly) — input positions beyond the 256-position `items` limit on the
   latest assignment.
 - `hint: string = ''` — supporting text below the track; the actual radiogroup references its
   same-shadow hint id while content is present.
 - `disabled: boolean = false` (reflected) — disables the whole control: the `radiogroup` and every
   segment report `aria-disabled="true"` and neither pointer nor keyboard selects. An item's own
-  `disabled` is unaffected.
+  `disabled` is unaffected. Disabling the control, or every item, while a segment has focus
+  releases that focus instead of leaving it on a segment no key can act on.
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'` (reflected) —
   visual size on the library's **shared** ladder, the same `--lr-form-control-*` scale
   `lr-input`/`lr-select`/`lr-combobox`/`lr-button` resolve, so a row of mixed controls set to one
@@ -94,7 +99,7 @@ undefined; lang?: string | undefined; title?: string | undefined }`; `icon` rend
   one; `m` is still the default, but the tiers now resolve to the shared control heights, paddings
   and font sizes rather than to this component's former private values.
 - `layout: 'scroll' | 'wrap' | 'grid' = 'scroll'` (reflected; type `LyraSegmentedLayout`; an unsupported value normalizes to `scroll`) — `scroll`
-  keeps one horizontally scrolling row with edge fades. `wrap` breaks segments onto as many rows as
+  keeps one horizontally scrolling row with edge fades, each label on a single line. `wrap` breaks segments onto as many rows as
   the width needs; `grid` places them in `--lr-segmented-columns` (default `3`) equal columns. Both
   multi-row layouts never scroll, drop the edge fade, let long labels wrap and let the track grow
   past `--lr-segmented-track-height`. Arrow keys follow reading order in every layout:

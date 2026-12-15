@@ -52,7 +52,9 @@ slide itself; they do not change the active slide or move focus away from it.
   carousel or while a dropdown, popover, context menu or picker panel (`lr-select`, `lr-combobox`,
   `lr-color-picker`, `lr-date-input`, `lr-time-input`) inside a slide is open, and remains off
   under `prefers-reduced-motion: reduce`. A multi-page autoplay carousel also displays an
-  `autoplay-button`. Pausing with this button lasts until the reader resumes rotation.
+  `autoplay-button`. Pausing with this button lasts until the reader resumes rotation. Without
+  `loop`, autoplay stops at the final page and resumes once the carousel leaves it by any route
+  (method, property, control, key or scroll).
   Override `carouselPauseRotation` and `carouselResumeRotation` to localize the button text.
   An empty or whitespace-only `autoplay-interval` uses the 3000 ms default.
 - `navigation: boolean = false` (attribute `navigation`, reflected) — renders previous and next
@@ -114,8 +116,8 @@ and reduced-motion alignment are instant. Loop mode adds inert, accessibility-hi
 for side-effect-free plain HTML, so forward/backward wrapping can continue in the requested
 direction before silently resetting to the matching original slide. Those snapshots refresh after
 light-DOM content or attribute changes, and their idrefs/form-identifying attributes are removed. A
-slide containing a custom element, media/resource owner, form state, script/style, `<slot>`, or
-non-HTML descendant is never cloned; wrapping falls back to the original slide instead, avoiding duplicate
+slide containing a custom element or customized built-in (`is`), media/resource owner, form state,
+script/style, `<slot>`, `<dialog>`, `popover`, shadow host, or non-HTML descendant is never cloned; wrapping falls back to the original slide instead, avoiding duplicate
 lifecycle, network/playback, and state owners even when the physical wrap cannot use an endcap in
 the requested direction.
 
@@ -171,7 +173,9 @@ Navigation buttons use independent `--lr-carousel-navigation-hover-bg`,
 `--lr-carousel-pagination-hover-bg`, `--lr-carousel-pagination-hover-border-color`,
 `--lr-carousel-pagination-active-bg`, and `--lr-carousel-pagination-active-border-color` hooks.
 All are inline fallbacks at their state rules, inherit from ancestors, and retain the previous
-brand/active-mix rendering when unset. The scroll-snap viewport's mouse-hover preview has its own
+brand/active-mix rendering when unset. The pagination hooks paint resting dots; the current dot keeps
+its `--lr-carousel-indicator-current-*` paint under hover and deepens from that fill while pressed,
+so it acknowledges a press without reading as deselected. The scroll-snap viewport's mouse-hover preview has its own
 four-longhand outline shape, matching `lr-scroller`'s viewport:
 `--lr-carousel-scroll-container-hover-outline-width` (default `var(--lr-border-width-thin)`),
 `--lr-carousel-scroll-container-hover-outline-style` (default `solid`),

@@ -16,7 +16,7 @@
 
 ## `lr-condition-builder`
 
-Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
+Set `fixedCombinator` (attribute `fixed-combinator`) to `"and"` or `"or"` to omit the combinator control and apply that combinator to every value. Set `maxConditions` (attribute `max-conditions`) to a nonnegative row limit up to 200. Controlled writes keep the leading conditions, and Add becomes disabled when the limit is reached. While the limit is reached a quiet `limit` note (`role="note"`) shows the localized row count; reaching it after mount is announced politely once, and activating Add for the last allowed row moves focus into the new row. Removing a row makes room for another. Changing either attribute forgets the remembered `value` source, so reassigning the same record afterwards is normalized again under the new limit or combinator. With both attributes omitted the combinator is editable and the standard 200-row bound applies.
 
 Set `.strings` on the host to override messages in its composed fields as well as its own controls.
 
@@ -54,6 +54,14 @@ because they disagree with the current field metadata. That preservation also ap
 arrive after `value` or their operator/type definition later changes.
 Returned arrays and records are frozen snapshots, so mutate-and-reuse does not bypass Lit's
 assignment boundary. Create and reassign a new `fields` array or `value` record after changes.
+Arrays are read through their own data entries up to the bound: accessor entries, holes, an
+overridden `slice`/`Symbol.species` and proxy traps cannot run caller code past the bound or widen
+it, and an array whose length cannot be read is treated as absent. A `fields` or `value` write made while an assignment
+is being read wins over the outer one. Every row control keeps its displayed value in sync with the
+model, including after a listener reverts an edit synchronously. When a programmatic change removes
+or disables the focused control (a row removed, a lowered `maxConditions`, a unary operator that
+unmounts the value editor), keyboard focus moves to the same row's operator or field control, else
+the last row's field control, else the enabled Add button.
 
 `validationIssues` is a live frozen list of `{ conditionId, code }` rows, where `code` is
 `field-unavailable`, `operator-not-allowed`, `operator-arity`, or `value-type`.

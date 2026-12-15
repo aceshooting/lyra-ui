@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 16 parts, 52 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 16 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -249,6 +249,12 @@ is nothing to mark and no stray glyph is rendered. Correspondingly, while the pi
 constraint validation — its own `disabled` or `readonly`, or an ancestor `<fieldset disabled>` — it
 reports no violation and publishes neither `:state(invalid)` nor
 `:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing.
+
+**Shared field tokens.** `--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables
+it) floors the font size of the editable text surface under a coarse or hover-less pointer so
+mobile Safari does not zoom on focus. `--lr-form-control-invalid-border-color` (default
+`var(--lr-color-danger)`) paints the resting border while the field matches
+`:state(user-invalid)`, the same shared token every field-shaped control honours.
 
 **CSS parts:** `limit` (input-loss notice), `form-control` (the complete label, control, hint, error, and listbox frame),
 `form-control-label` (the `<label>` element containing the `label` property and slot), `trigger` (closed-dropdown mode's

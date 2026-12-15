@@ -18,7 +18,7 @@
 
 Whitespace-only name overrides use the same fallback as an omitted name.
 
-In `readonly` mode the built-in pickers and prompt queue preserve their values. Queue pagination and attachment previews remain available.
+In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available.
 
 An omitted attachment, attachment capability, source, selected source ID or queue item shows the localized `promptInputCollectionLimit` notice. Moving the caret away from a pending suggestion dismisses the popup without editing the draft. When a suggestion is inserted, the caret moves after it unless an event listener changes the textarea selection.
 
@@ -71,13 +71,15 @@ readonly PromptQueueItem[] = []` (all attribute: false); `model: string = ''`; `
 `accessibleLabel: string | null = null` (attribute `aria-label`) — wins over `label` and the
 localized default. A host `aria-describedby` describes the composed textarea.
 Source roots and queued prompts require unique nonblank `id` values; malformed rows and later
-duplicates are omitted first-wins before section gating and child forwarding. Selected source ids
+duplicates are omitted first-wins before section gating and child forwarding, with queued rows
+validated before deduplication. Selected source ids
 use the same unique nonblank projection. A pick in the built-in model, voice or source picker
 writes `model`, `voice` or `selectedSourceIds` before its change event, so a host rejects it by
 reassigning the previous value.
 
-Every array-valued property above is a clone-owned, bounded, frozen readonly snapshot, including
-nested source children and queued attachments. Mutating a previously assigned collection has no
+Every array-valued property above is a bounded, frozen readonly snapshot, including
+nested source children and queued attachments; `queue` preserves each admitted row's opaque
+`metadata` identity while copying its closed schema once. Mutating a previously assigned collection has no
 effect; create and reassign a new array after changes.
 
 The outer snapshot can omit `modelCatalog`, `voiceCatalog`, `mentionItems`, or `commandItems`
@@ -112,8 +114,8 @@ remainingFiles, remainingTotalSize }`), `lr-attachment-remove` (`{ attachmentId 
 (`{ items, reason, itemId }`), `lr-send-now` (`{ item }`), `lr-camera-request`,
 `lr-audio-request`, `lr-attachment-retry` (`{ attachmentId }`), and cancelable
 `lr-attachment-preview-request` (`{ attachmentId, name, mimeType, src }`). Child events are stopped
-and re-emitted from `lr-prompt-input`; the embedded model and voice pickers' own `lr-input`,
-`lr-change-request` and popup lifecycle events stay inside it; all composed interactions are suppressed while `disabled`,
+and re-emitted from `lr-prompt-input`; the embedded model, voice and source pickers' own `lr-input`,
+`lr-change-request`, `lr-selection-change-request` and popup lifecycle events stay inside it; all composed interactions are suppressed while `disabled`,
 including a child event dispatched in the same turn that disables the host. The one deliberate
 exception is the built-in voice picker's preview pair: its cancelable `lr-preview-request`
 (`{ voiceId, previewUrl? }`) and `lr-preview-change` (`{ voiceId }`) reach the host unchanged, so a

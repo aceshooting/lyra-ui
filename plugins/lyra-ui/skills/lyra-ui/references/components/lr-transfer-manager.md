@@ -42,7 +42,7 @@ updates stay visible without repeatedly interrupting the screen reader. Overall 
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
 Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
-itself disappears. The summary and bulk actions include the whole queue. Throughput and remaining
+itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. Throughput and remaining
 time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
 rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
 unchanged counters) at least that often.

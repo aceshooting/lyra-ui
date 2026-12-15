@@ -35,10 +35,13 @@ slotted content pass through. Programmatic query assignments remain silent.
 
 The normalized `value` present at the first update is the form reset default. Later property writes
 and user edits change only the live query; `form.reset()` restores that initial model, clears
-interaction/touched state and the save-name draft, and retains a caller-set custom validity message
-like a native control. Validation messages follow later `locale`, `.strings` and catalog changes.
-While disabled (directly or through a fieldset) the builder reports `aria-invalid="false"` and its
-fields show no inline error. Committing either hop select reveals an invalid hop range on
+interaction/touched state and the save-name draft, resets the nested fields' own user-invalid
+state, and retains a caller-set custom validity message like a native control. Validation messages
+follow later `locale`, `.strings` and catalog changes. Controlled fields always show the builder's
+model, even when a listener reverts `value` or a save name is cut to 256 characters.
+While disabled (directly or through a fieldset, including the moment before `formDisabledCallback()`
+runs) the builder reports `aria-invalid="false"`, `errors` is empty, its fields show no inline
+error, blurs are not interaction, and edits including the save-name draft are ignored. Committing either hop select reveals an invalid hop range on
 `max-hops`.
 
 Removing a focused relationship/node filter chip moves focus to the adjacent chip, or to that
@@ -53,7 +56,8 @@ move external focus. A saved query with a blank `name` is labelled by its `id`.
 `nodeTypeOptions: readonly GraphQueryTypeOption[]`, `relationshipTypeOptions: readonly
 GraphQueryTypeOption[]`, and `savedQueries: readonly GraphQuerySavedItem[]`; `hopLimit`, frozen
 `errors`, `form`, `validity`, `validationMessage`, and `willValidate`. Type-option values and saved
-query ids are nonblank unique first-wins identities; malformed/hostile records are skipped, nested queries
+query ids are nonblank unique first-wins identities; only own data properties are read (no accessors,
+proxy `get` traps or species constructors), whitespace-only type entries are dropped, malformed/hostile records are skipped, nested queries
 are normalized snapshots, collections are capped at 500 options / 200 saved queries, and strings
 at 256 characters. `value.relationshipTypes` and `value.nodeTypes` are each capped at 500 entries.
 Create and reassign a new value, options array, or saved-query array after changes; mutating a
@@ -77,8 +81,10 @@ the aggregate `valueMissing` constraint. `focus(options?)` and `click()` target 
 field (start/end/hop-limit/direction/save-name, in that order), `blur()` releases whichever nested
 owner contains deep focus, and all entry actions are inert while directly or fieldset disabled.
 
-The group is named by a host `aria-label` when present; otherwise `aria-labelledby` points to the
-visible label element, so slotted/property/localized label text is also the announced name.
+The group is named by a host `aria-label` when present. Otherwise an authored `label` property or
+slot names it through `aria-labelledby` on the visible label element; without one, the group carries
+the localized default as a plain `aria-label`, so an associated external `<label for>` names it
+instead of being shadowed by the fallback.
 
 **Events:** all query/model details are readonly frozen snapshots. `lr-validity-change` publishes
 effective native validity, including custom errors and own/fieldset validation barring.

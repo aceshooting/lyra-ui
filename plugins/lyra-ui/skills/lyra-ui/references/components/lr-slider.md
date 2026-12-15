@@ -103,7 +103,8 @@ single numeric string entry.
   ticks at arbitrary positions, each optionally labelled, for hour or year scales. Positions are
   logical, so the scale mirrors under RTL. Marks outside `min`..`max` or with a non-finite value
   are skipped. Only the first 10 000 entries are read, as own data properties, so an
-  accessor-backed `value` or `label` is ignored. The control reserves room for labels below the track, or beside it when vertical.
+  accessor-backed `value` or `label` is ignored. The projection is reused while the array and the
+  domain stay the same, so replace the array (rather than mutating it in place) to change marks. The control reserves room for labels below the track, or beside it when vertical.
   Horizontal labels shift inward as needed to fit the allocated track row, and labels wider than
   the row use an ellipsis. Thinning uses the fitted label boxes and keeps both domain endpoint
   labels if they fit together, or the lower endpoint if they don't. Vertical thinning starts at
@@ -137,11 +138,13 @@ single numeric string entry.
   between this number and `value`, whichever is lower.
 - `autofocus: boolean = false` — focuses the first/lower thumb after the first client render.
 - `tooltipPlacement: 'top' | 'right' | 'bottom' | 'left' = 'top'` and
-  `tooltipDistance: number = 8` control physical tooltip layout in either orientation and RTL.
+  `tooltipDistance: number = 8` control physical tooltip layout in either orientation and RTL. An
+  unknown placement means `top`.
 - `tooltip: 'top' | 'bottom' | 'none' = 'none'` and `tooltipFormatter?: (value) => string` are
   Shoelace-compatible aliases layered over the richer Lyra/Web Awesome tooltip surface. Lyra's
   default is `none`, while `<sl-range>` defaults to `top`; the bundled migration codemod inserts
   `tooltip="top"`, and a manual tag rename must set it explicitly to retain Shoelace's behavior.
+  An unknown `tooltip` value means `none`.
 - `valueFormatter?: SliderValueFormatter` (attribute: false) —
   `(value: number, handle: 'value' | 'min' | 'max') => string | null | undefined`. Maps the finite,
   clamped `aria-valuenow` number to optional human-readable `aria-valuetext`, and supplies the
@@ -164,7 +167,10 @@ single numeric string entry.
 - `value: number = 0`, `defaultValue: number = 0` (attribute `value`), `valueAsNumber: number`, and
   `valueAsString: string` are synchronized and finite. Values normalize the low/high domain, snap
   to the grid anchored at the low endpoint, then clamp so a non-grid endpoint remains reachable;
-  invalid, nonpositive, or below-resolution steps are unstepped.
+  invalid, nonpositive, or below-resolution steps are unstepped. An unstepped arrow key moves by
+  one hundredth of the domain, even for a domain wider than `Number.MAX_VALUE`. Removing the
+  `value` attribute, or setting `defaultValue = null`, leaves the attribute absent and the default
+  `0`; a blank attribute also means `0` and is left as written.
 - `isRange: boolean` is the read-only normalized range-mode state.
 - `name: string | null = null`, `disabled = false`, `required = false`, reflected `customError`,
   plus read-only `form`, `labels`, `validity`, `validationMessage`, and `willValidate` make up the
@@ -273,7 +279,9 @@ it, so flatten it with `0 0 transparent`, not `none`). The `value` readout takes
 
 Mapped aliases are also live: `--thumb-size`, `--thumb-width`, `--thumb-height`, `--track-height`,
 `--track-size`, `--track-color-active`, `--track-color-inactive`, `--track-active-offset`,
-`--tooltip-offset`, `--marker-width`, and `--marker-height`.
+`--tooltip-offset`, `--marker-width`, and `--marker-height`. `--track-active-offset` shifts the
+indicator along the value axis: toward the inline end (physically left under RTL), or upward when
+vertical.
 
 **Optional peer deps:** none.
 

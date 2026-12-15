@@ -16,12 +16,15 @@
 
 ## `lr-qr-code`
 
-Renders `value` as a QR code using the optional `qrcode` peer dependency. **Properties:** `value`,
-`label`, `size` (clamped to `1`–`2048` CSS px), `radius` (clamped to `0`–`0.5`), and
+Renders `value` as a QR code using the optional `qrcode` peer dependency. **Properties:** `value`
+(a finite number is stringified; `null`, a removed attribute and other non-strings read back as `''`;
+input longer than 7,089 characters, the most any QR symbol holds, renders the generation-failed error
+without reaching the peer), `label` (non-strings read back as `''`), `size` (clamped to `1`–`2048` CSS px), `radius` (clamped to `0`–`0.5`), and
 `errorCorrection` (`error-correction`, `L`/`M`/`Q`/`H`, default `H`). Standard host `color` and
 `background-color` control paint; optional `--lr-qr-code-fill` and
 `--lr-qr-code-bg` aliases override those host styles, while the permanent upstream parity
-properties `fill` and `background` remain the highest-precedence paint inputs. `image` accepts
+properties `fill` and `background` remain the highest-precedence paint inputs (a nullish or
+non-string write to them or to `imageBackground` is treated as unset). `image` accepts
 a safe media URL for a centered overlay, `imageBackground` (`image-background`) paints its coverage
 box, `imageCoverage` (`image-coverage`, default `0.5`) controls that box as a fraction of the canvas
 side, and `imagePadding` (`image-padding`, default `0`) pads the image within it. Image geometry is

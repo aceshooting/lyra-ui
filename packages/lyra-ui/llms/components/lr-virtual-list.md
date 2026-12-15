@@ -63,7 +63,9 @@ messages.renderItem = row => row.subject;
   development warning names the property), and frozen while generic row identities are retained;
   assign a new array after sequence changes. Assigning the same array again, even after mutating it,
   is ignored, so re-committing the same rows never moves any row or cancels a pending
-  `scrollToIndex()` correction.
+  `scrollToIndex()` correction. `null`, `undefined` or any other non-array value renders an empty
+  list rather than throwing. Sequence comparison is position by position, holes included, so a
+  later assignment that fills a position the previous one left empty re-derives that row's key.
 - `source?: LyraVirtualListSource<T>` (attribute: false) — a readonly array or a count/index-backed
   `{ readonly count: number; itemAt(index): T; keyAt?(index): string | number;
 indexOfKey?(key): number }`. When set it takes precedence over `items`. The indexed form performs
@@ -75,7 +77,9 @@ indexOfKey?(key): number }`. When set it takes precedence over `items`. The inde
   and row-identity contract as `items`; an indexed-source object passes through by identity and is
   not capped, so use one beyond 10,000 rows. After changing an indexed count or callback closure,
   call `requestUpdate()` to refresh the source and active-key lookup; this also works when a
-  named property update is pending. `groups` keeps at most 10,000 entries and 50,000 nested values.
+  named property update is pending. A malformed source never throws out of an update: an object
+  without a callable `itemAt`, a throwing or non-numeric `count`, or a revoked proxy renders an empty
+  list, and a non-callable or throwing `keyAt`/`indexOfKey` behaves as if it were absent. `groups` keeps at most 10,000 entries and 50,000 nested values.
 - `renderItem: (item: T, index: number) => unknown = () => nothing` (attribute: false) — renders
   one row's content, typically returning a `lit-html` `TemplateResult`. JS-only. The returned value
   is stamped inside `<lr-virtual-list>`'s own shadow root, not the caller's light DOM, so
@@ -98,8 +102,9 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   contributes to every following offset, so a variable-height or late-resizing marker never covers
   the group's first row. Each semantic row exposes its group label as an accessible description, including when its
   marker scrolls outside the rendered window. Groups are sorted by `startIndex`;
-  a non-object entry or a `startIndex` that's non-integer, out of range, or a duplicate of an earlier
-  group's is silently dropped rather than rendered wrong. An entry whose
+  a non-object entry (including `null` and an array hole) or a `startIndex` that's non-integer, out of
+  range, or a duplicate of an earlier group's is silently dropped rather than rendered wrong, and
+  never throws from the assignment. An entry whose
   `label` is the **empty string** renders no marker at all — it is a pure position anchor, for a host
   that renders its own group header as an ordinary row (and would otherwise end up with two stacked
   headers) but still needs this component to know where each group starts, e.g. to drive
@@ -132,8 +137,9 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
 - `rowHeight: number | 'auto' = 'auto'` (attribute `row-height`) — the default list measures each row's real
   height via `ResizeObserver`. Gallery mode derives the height from its cell width and aspect ratio.
   A numeric markup value such as `row-height="56"` fixes every row at 56 CSS pixels. Property
-  callers assign a number. Anything else (non-numeric, zero, negative, non-finite) safely canonicalizes to
-  `'auto'` rather than throwing.
+  callers assign a number (a numeric string is parsed too). Anything else (non-numeric, zero,
+  negative, non-finite) safely canonicalizes to `'auto'` rather than throwing, and the property
+  reads back the canonical value.
 - `rowProjection: 'shadow' | 'light' = 'shadow'` (attribute `row-projection`) — where
   `renderItem`'s output is instantiated. `'shadow'` (default) stamps it inside this component's own
   shadow root, so only inherited custom properties and the public row parts reach it. `'light'`
@@ -149,7 +155,8 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   `'row'` additionally maps `[part="base"]` to `role="rowgroup"`, `[part="spacer"]` to
   `role="presentation"`, and each row to `role="row"` with `aria-rowindex` instead — for a consumer
   composing its own `role="table"` wrapper and header row around this component (see
-  `lr-dataset-viewer`).
+  `lr-dataset-viewer`). Removing the attribute, or an unsupported attribute value or property write,
+  reads back `'listitem'`; the property is not reflected.
 - `rowIndexOffset: number = 0` (attribute `row-index-offset`) — added to a row's 1-based index to
   compute `aria-rowindex` in `item-role="row"` mode (e.g. `1` when a consumer renders its own header
   row occupying `aria-rowindex="1"` outside this component). Negative and non-finite values become
@@ -159,7 +166,11 @@ list's `base` scroll container exposes horizontal scrolling for that explicit op
   values are floored and clamped to 0–100, while non-finite values and a blank attribute use the
   default 6, so an invalid runtime value cannot disable windowing and render the entire collection.
   The row holding focus stays mounted, and focused, outside this window until focus leaves it, so
-  keyboard scrolling or a long programmatic jump never drops focus to `<body>`.
+  keyboard scrolling or a long programmatic jump never drops focus to `<body>`. With an array
+  source the focused row is followed by its identity, so a prepend, insert, delete of another row
+  or reorder that shifts its index keeps it mounted and focused at its new position; removing the
+  focused row's own item releases it. An indexed source's row identity includes its index, so there
+  only an unshifted row is retained.
 - `activeItemId: string | number | '' = ''` (attribute `active-item-id`) — when set and it matches a row's `keyFunction`
   result (compared with `Object.is` against the typed value — attribute values arrive as strings, so
   assign the property directly for a numeric key), that row is smoothly scrolled into view whenever
@@ -285,7 +296,9 @@ far the list has scrolled past the top of that scroller rather than the scroller
 emitted from the same animation frame that
 already coalesces native `scroll` events, so a fling produces at most one per frame and none at all
 when the position did not change. Unlike `lr-visible-range-change`, which only fires on index-range
-changes, this reports _sub-row_ movement, which is what scroll-linked layout needs)
+changes, this reports _sub-row_ movement, which is what scroll-linked layout needs. Its
+`viewportHeight` is always the scrollport's client height, excluding its borders and a horizontal
+scrollbar, and the frame reads the scroll geometry once)
 
 **Slots:** none — all content comes from `renderItem`.
 
@@ -417,7 +430,8 @@ default estimate with sparse `ResizeObserver` measurements for rows that have ac
   drops the tab stop, because that element does the scrolling.
 - Ordinary row content wraps by default, including long unbroken values. Set `white-space: nowrap`
   only for content that intentionally needs an unbroken horizontal scrollport; it overrides that
-  default without clipping the row.
+  default without clipping the row. The list's own template renders no whitespace, so an inherited
+  `white-space: pre*` adds no blank lines around rows, group markers or the sticky band.
 - `aria-setsize`/`aria-posinset` are computed from a row's real index in the full `items` array, not its
   position among the currently-rendered DOM window, so assistive tech still announces e.g. "item 12 of
   340" correctly even though only a handful of rows exist in the DOM at a time.

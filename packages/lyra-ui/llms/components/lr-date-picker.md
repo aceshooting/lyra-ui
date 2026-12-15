@@ -121,8 +121,8 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   show only that select, with the other part as `[part="month-label"]` text. The previous and next
   buttons stay. Changing a select moves the visible month and emits `lr-view-change` with the new view
   and date. The selected value stays in place. Month names and year
-  numerals follow the effective locale. Years run from `min`'s year to `max`'s year, with each unbounded end extending
-  100 years from the shown year (201 years when unbounded); months and years with no
+  numerals follow the effective locale. Years run from `min`'s year to `max`'s year, listing at most 100 years on
+  each side of the shown year (201 years at most, also between wide bounds); months and years with no
   selectable day are disabled. With `months="2"` only the first month gets the selects. The grid
   keeps its full month-and-year name. `granularity="month"` and `"year"` never show the days view,
   so the layout has no effect there.
@@ -207,8 +207,11 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   here are **native** events, deliberately indistinguishable from a manual selection so existing
   handlers need no special case, and a native `Event` cannot carry a detail without changing type
 - `disabled: boolean = false` (reflected)
-- `disabledDates: string | string[] | Date[] = ''` (attribute `disabled-dates`)
-- `disabledDaysOfWeek: string = ''` (attribute `disabled-days-of-week`)
+- `disabledDates: string | string[] | Date[] = ''` (attribute `disabled-dates`; the first 10,000
+  entries count, and entries that are not days in years 0000–9999 are ignored)
+- `disabledDaysOfWeek: string = ''` (attribute `disabled-days-of-week`; names or digits `0`–`6`,
+  `0` = Sunday; from script a single integer also works, and any other non-string value disables
+  nothing)
 - `disableFuture: boolean = false` and `disablePast: boolean = false` (reflected)
 - `firstDayOfWeek: LyraDatePickerFirstDayOfWeek = 'auto'` (`'auto'|'sun'|'mon'|'tue'|'wed'|
 'thu'|'fri'|'sat'`; attribute
@@ -241,7 +244,9 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
   starts at the first instant of the start day and ends at the final millisecond of the end day.
   A skipped day or unsupported zone yields a null endpoint. Setters read the instant's calendar
-  date in that zone. With no zone, both endpoints retain browser-local midnight.
+  date in that zone. With no zone, both endpoints retain browser-local midnight. A written endpoint
+  outside years 0000–9999 is dropped (a valid start alone becomes a pending range; an invalid start
+  clears), and a range object whose fields throw clears the value.
 - `valueAsLocalDate: Date | null` / `valueAsUTCDate: Date | null` (JS-only) — the
   single-mode value at browser-local midnight or at UTC midnight (the native
   reading); setters read the given Date's local or UTC calendar fields, `null`/invalid clears, and
@@ -249,7 +254,14 @@ Inline month-grid calendar, not form-associated (used standalone or embedded ins
   `lr-date-picker`, so code that moves values between them can pick one convention explicitly
 - `view: 'days'|'months'|'years'|'decades' = 'days'` (reflected)
 - `weekdayFormat: 'narrow'|'short'|'long' = 'short'` (attribute `weekday-format`, reflected)
-- `withOutsideDays: boolean = false` and `withWeekNumbers: boolean = false` (reflected)
+- `withOutsideDays: boolean = false` and `withWeekNumbers: boolean = false` (reflected). Under
+  `week` granularity a week number is a pick target only on a row with an enabled day of an
+  editable picker; readonly and disabled pickers preview no pending range or week
+
+PageUp moves to the same day of the previous month, or the nearest enabled day before it (only
+when none exists does it move forward, never back to the current day); PageDown looks forward.
+Under `forced-colors: active` the keyboard focus ring wins over hover, press, selected, today and
+range outlines.
 
 Lyra retains the additive `previousLabel`/`nextLabel` accessible-label overrides and the `selection`
 range getter. Their initial readback remains `'Previous month'` and `'Next month'`; omitted labels
@@ -301,7 +313,7 @@ accessible name.
 
 **Custom states:** `disabled`, `range`, and `readonly`.
 
-**CSS parts (42):** `date-picker` / permanent compatibility name `base` (tokens on the same
+**CSS parts (43):** `date-picker` / permanent compatibility name `base` (tokens on the same
 visible shell; both names remain supported), `day`, `day-disabled`, `day-label`, `day-outside`,
 `day-placeholder`, `day-range-end`, `day-range-inner`, `day-range-preview`, `day-range-start`,
 `day-selected`, `day-today`, `day-weekend`, `footer`, `grid`, `header`, `month`, `month-label`,
@@ -357,7 +369,11 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   `value` — re-deriving it by string-matching is the mapping table `presets` exists to delete and is
   ambiguous anyway. A property rather than an event detail because `input`/`change` here are
   **native** events that cannot carry one
-- `assumeInteractionOn: string[] = ['input']` (JS only)
+- `assumeInteractionOn: string[] = ['input']` (JS only) — events that mark the field as
+  user-interacted, alongside leaving the field, a clear and a reported validation failure. That
+  one flag drives `aria-invalid`, `data-invalid` and `:state(user-valid)`/`:state(user-invalid)`, so
+  `[]` stops typing from counting anywhere. Only the array's own string entries are read (the
+  first 64).
 - `autocomplete: string = ''`
 - `dayContent?: LyraDatePickerDayContent` (JS only)
 - `dateFormat: LyraDateInputFormat = 'auto'` (attribute `date-format`) controls the text field's
@@ -371,20 +387,22 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   `auto`, or supplying an unsupported value restores locale formatting.
 - `defaultValue: string = ''` (reset value; reflected through the `value` content attribute)
 - `disabled: boolean = false`
-- `disabledDates: string | string[] | Date[] = ''` and `disabledDaysOfWeek: string = ''`
+- `disabledDates: string | string[] | Date[] = ''` and `disabledDaysOfWeek: string = ''` (parsed
+  as on `lr-date-picker`)
 - `disableFuture: boolean = false` and `disablePast: boolean = false` (reflected)
 - `distance: number = 0` (reflected; finite offset from the anchor)
 - `firstDayOfWeek: LyraDateInputFirstDayOfWeek = 'auto'` (reflected)
 - `form: HTMLFormElement | null` (JS-only FACE owner)
 - `granularity: LyraDatePickerGranularity = 'day'` — select one day, a whole week, a month
   (`YYYY-MM`) or a year (`YYYY`). Week granularity submits a day range; month and year select one
-  period in either `mode`
+  period in either `mode`. Changing it keeps the selected period: a month or year becomes its first
+  day (or first month), a day becomes its week, month or year, and a range keeps its first day
 - `hint: string = ''`
 - `isDateDisabled?: (date: Date) => boolean` (JS only)
 - `label: string = ''`
 - `max: string = ''` and `min: string = ''` (reflected ISO bounds)
 - `maxRange: number = 0` and `minRange: number = 0` (reflected; positive values include both
-  endpoints)
+  endpoints; day ranges only, like the nested picker)
 - `mode: 'single'|'range' = 'single'` (reflected)
 - `months: 1|2 = 1` (reflected; finite values are truncated and clamped)
 - `name: string = ''` (reflected)
@@ -401,7 +419,7 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   produced the current value
 - `presetsPlacement: LyraDatePickerPresetsPlacement = 'top'` (attribute `presets-placement`) —
   places the nested range calendar's preset list above the calendar (`top`) or at its inline
-  start (`start`), which widens the popup to fit both
+  start (`start`), which widens the popup to fit both only while at least one preset can render
 - `readonly: boolean = false` and `required: boolean = false` (reflected)
 - `size: LyraSize = 'm'` (reflected; `2xs`–`xl` and aliases)
 - `timeZone: string = ''` (attribute `time-zone`) — IANA reporting zone for the instant
@@ -430,7 +448,9 @@ Text field + calendar popover, **form-associated** via the shared `FormAssociate
   accessors). Set `time-zone="America/New_York"` to read instants in a reporting zone. The range
   starts at the first instant of the start day and ends at the final millisecond of the end day.
   A skipped day or unsupported zone yields a null endpoint. Setters read the instant's calendar
-  date in that zone. With no zone, both endpoints retain browser-local midnight.
+  date in that zone. With no zone, both endpoints retain browser-local midnight. A written endpoint
+  outside years 0000–9999 is dropped (a valid start alone becomes a pending range; an invalid start
+  clears), and a range object whose fields throw clears the value.
 - `valueAsLocalDate: Date | null` / `valueAsUTCDate: Date | null` (JS-only) — the
   single-mode value at browser-local midnight or at UTC midnight (the native
   reading); setters read the given Date's local or UTC calendar fields, `null`/invalid clears, and
@@ -487,6 +507,11 @@ over a control that can no longer be used. `lr-clear` is non-cancelable. `lr-inv
 cancelable: `preventDefault()` on it suppresses the browser's native validation bubble and
 `reportValidity()`'s focus/scroll of this control, without making the control valid — see "The
 validity alias is cancelable in 8.0.0" above.
+
+An outside press closes the calendar through the overlay stack: a press inside a higher stacked
+surface (a dialog, a popover, another field's open popup) closes that surface first and leaves this
+calendar open. A disabled or readonly field leaves Alt+ArrowDown to the platform and ignores the
+nested calendar's commits, and never reports `aria-invalid="true"` from its own validity.
 
 **Slots (10):** `clear-icon`, dynamic `day-YYYY-MM-DD`, `end`, `expand-icon`, `footer`, `hint`,
 `label`, `next-icon`, `previous-icon`, and `start`. Lyra additionally retains `error`, which
@@ -552,14 +577,15 @@ Inherited or direct public values win. `pill` changes the private radius default
 keeps its normal contrast.
 
 Calendar and clear actions fit inside the selected row height while retaining at least 24×24
-CSS-pixel targets. At the default root size, rows measure 30/40/48/56px for s/m/l/xl; 2xs and xs
+CSS-pixel targets. At the default root size, rows measure 32/36/40/56px for s/m/l/xl; 2xs and xs
 grow to 26px to accommodate the 24px action plus the row borders. Custom content or font metrics
 can grow an unconstrained row. A theme setting the small tier to 36px produces a 36px date row.
 `--lr-date-input-control-height` remains undeclared by default and pins an exact row height when
 set. If it forces a row below its target size, the action overflows instead of shrinking.
 
 The mapped `--show-duration` and `--hide-duration` hooks independently retime the popup's enter
-and exit transitions; both default to `var(--lr-transition-fast)`. Clear and calendar action
+and exit transitions; both take a time and default to `var(--lr-duration-fast)`. A closing popup
+ignores presses while its exit plays. Clear and calendar action
 resting colour is `--lr-date-input-action-color` (default `var(--lr-color-text-quiet)`); their
 state hooks are `--lr-date-input-action-hover-color`, `--lr-date-input-action-hover-bg`, and
 `--lr-date-input-action-hover-radius` (defaults: text, transparent, and the input radius), plus

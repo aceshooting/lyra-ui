@@ -99,7 +99,9 @@ value-serialization failure.
   snapshot, capped at 10,000 entries per array/plain record, 50,000 total nodes, and 16 nested
   levels. Unsafe or oversized assignments fail serialization closed. Create and reassign a new
   value after changes; mutating the caller's prior object has no effect. It represents exactly
-  what the consumer last assigned.
+  what the consumer last assigned. A new object that leaves a number field's value unchanged (such
+  as writing `lr-input`'s `detail.value` back) keeps the partial or unparseable text being typed
+  there; a changed value for that field replaces it.
   A field with no entry in `value` but a schema `default` _displays_ (and is _emitted_, via
   `lr-input`) as that default, but the `value` property itself is left alone until the user actually
   edits that field. JSON Schema ordinarily treats `default` as an annotation; this renderer

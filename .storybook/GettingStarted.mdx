@@ -259,7 +259,7 @@ setLyraStyle({ surface: "glass" }); // omitted choices are preserved
 ```
 
 **The order you load it in does not matter.** `theme.css` declares its own cascade layers up front
-(`@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`) and puts its tokens in `lr-theme`. Any
+(`@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`) and puts its tokens in `lr-theme`. Any
 declaration you write _outside_ a layer beats every layered one, whatever its specificity and
 whatever the source order — so the `:root` override above wins even if your stylesheet is bundled
 before `theme.css`, and it needs no `!important`. `lr-utilities` and `lr-overrides` are named so you

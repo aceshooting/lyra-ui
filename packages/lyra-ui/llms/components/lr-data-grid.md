@@ -103,7 +103,10 @@ changing borrowed row content or callback-dependent external state in place.
   or 64 nesting levels; controlled `selectedRowKeys` remain because omitted keys may exist.
 - `filterFromLeafRows: boolean = false` (`filter-from-leaf-rows`) — retains ancestors of matching
   tree descendants.
-- `filters: readonly Array<{ readonly id: string; readonly value: unknown }> = []` (JS-only).
+- `filters: readonly Array<{ readonly id: string; readonly value: unknown }> = []` (JS-only). An
+  array or `Set` filter value is copied as a frozen array of at most its first 10,000 entries (an
+  array without its own iterator is read by own data property, and holes stay holes so a range's
+  `[start, end]` slots never shift).
 - `groupBy: string | readonly string[] | null = null` (`group-by`) — a string accepts comma- or
   whitespace-separated column ids/fields.
 - `label: string | null = null` (`label`).
@@ -135,6 +138,8 @@ changing borrowed row content or callback-dependent external state in place.
   The mirrored `selectedKeys` spelling remains a compatibility alias for this same state.
 - `selectedRows: readonly Row[]` (writable, JS-only) — assigning rows that belong to the current source
   maps them to `selectedRowKeys`; detached rows are ignored and single-selection mode keeps the first.
+  At most the first 100,000 own positions are read; a revoked proxy or throwing element keeps the
+  rows read before it.
 - `selectionMode: 'none' | 'single' | 'multiple'` (`selection-mode`) — `<lr-table>` spelling
   for `selectable`; both names read and write the same state, so they cannot drift. `selectable`
   remains canonical to mirror `wa-data-grid`; its bare `''` value reads as `'multiple'` here. A
@@ -145,7 +150,8 @@ changing borrowed row content or callback-dependent external state in place.
   entry is the primary sort and the only header whose `aria-sort` is not `none`; later entries show
   their priority in `sort-number`. A Shift+click (or Shift+Enter) on a column already in the sort
   reverses or removes it in place, keeping its priority; a new column joins at the end.
-- `sortDescFirst: boolean = false` (`sort-desc-first`).
+- `sortDescFirst: boolean = false` (`sort-desc-first`). `null`, `undefined`, non-finite numbers
+  and invalid `Date`s sort as missing values, placed by the column's `sortUndefined`.
 - `striped: boolean = false` (`striped`, reflected).
 - `total: number = -1` (`total`) — server total; `-1` derives from loaded/matching rows.
 - `undoLimit: number = 100` (`undo-limit`) — undo history depth, 0–1,000; `0` disables history.
@@ -190,10 +196,14 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
 
 - `editor: 'text' | 'number' | 'date' | 'select' | 'checkbox' = 'text'` picks the native control.
   `number` parses locale text with the grid's `effectiveLocale` (`1.234,5` under `de`; blank is
-  `null`); `date` uses `YYYY-MM-DD` (a `Date` value stays a local-midnight `Date`; blank is `null`);
+  `null`), also accepts exponent notation (`1e-7`, `1e21`, and `1,5e3` in comma-decimal locales) so an
+  unmodified exponent value commits unchanged, and stores `-0` as `0`; `date` uses `YYYY-MM-DD` (a `Date` value stays a local-midnight `Date`; blank is `null`);
   `select` lists `editorOptions: readonly { value: string | number | boolean | null; label: string }[]`
   after an empty "no choice" option named by the localized `dataGridEditorNoValue` text ("No value";
-  blank is `null`, never an unknown value); `checkbox` toggles on
+  blank is `null`, never an unknown value). An option whose value is `''` or `null` replaces that
+  generic choice (blank then commits that option's value). A current value missing from the options
+  shows as a disabled, selected entry and commits unchanged, so "No value" stays a real choice. The
+  column snapshot keeps at most 10,000 well-formed options, each copied and frozen. `checkbox` toggles on
   Enter, F2 or double-click without opening an editor and pastes `true/false/1/0/yes/no`.
 - `parseValue(text, row)` replaces that conversion; `valueSetter(row, value) => Row` returns the
   replacement row (default: an immutable `field` dot-path write that copies each object on the path,
@@ -230,17 +240,23 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   commit and move to the next/previous cell (at the row edge they commit and focus stays on the
   edited cell, from where the next Tab leaves the grid), Escape cancels (prevented, so an enclosing
   dialog stays open), and focus leaving the editor within the page commits (an invalid draft is
-  then discarded and reported). Whenever editing ends while the editor holds focus — from a key,
+  then discarded and reported). An `lr-cell-edit-invalid` listener that ends editing (turns
+  `editable` off, disconnects the grid, or opens another editor) keeps it closed, and an
+  `lr-cell-edit` listener that moves focus elsewhere keeps that focus after Enter or Tab. The
+  editor's native `input` events stay inside the grid. Whenever editing ends while the editor holds focus — from a key,
   `stopEditing()`, or a data change that removes the cell — focus returns to the cell.
   Delete/Backspace clears the editable cells of the range; Ctrl/Cmd+Z undoes; Ctrl/Cmd+Y and
   Ctrl/Cmd+Shift+Z redo. Each is left to the page when there is nothing to clear, undo or redo.
 - With `cell-selection`: Shift+Arrow (inline arrows mirror under RTL) and Shift+Home/End extend the
-  range from its anchor while focus follows; Shift+click extends it; a primary-button mouse or pen
+  range from its anchor while focus follows (Shift+ArrowUp/Down step over group rows); a `cellRange`
+  whose anchor or focus no longer resolves (hidden column, filtered, collapsed or off-page row)
+  selects nothing, and the next extension restarts from the active cell; Shift+click extends it; a primary-button mouse or pen
   drag from a data cell selects the cells it crosses (capturing the pointer only once it leaves the
   pressed cell, so plain clicks and double-clicks keep their cell; the click that ends a selecting
   drag is not a cell click and keeps the range, while the next click collapses it; auto-scrolling
   the body
-  when held near or past its edge, and focus moving to the last cell on release; `pointercancel` or
+  when held near or past its edge, and still extending to the cell nearest the edge of the
+  scrollbar-free viewport, and focus moving to the last cell on release; `pointercancel` or
   lost capture ends it in place, and no drag starts while an editor is open). Touch is left to
   scroll the body: on touch, extend a range with Shift+Arrow, `cellRange` or the API; Ctrl/Cmd+A selects every cell of
   the rendered rows (instead of selecting rows); Escape or an unshifted move collapses it.
@@ -293,7 +309,7 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `filename` aliases were **removed in 9.0.0** — rename them to `columnIds` and `fileName` (the
   spellings `wa-data-grid` uses); an unrenamed call silently falls back to every visible column and
   `data.csv`. An empty delimiter uses the default separator. Formula escaping applies to text
-  cells by default. Finite numbers retain numeric text and are quoted if they include the separator.
+  cells and to header labels (or ids) by default; `escapeFormulas: false` turns both off. Finite numbers retain numeric text and are quoted if they include the separator.
   `delimiter: 'auto'` picks `;` when the grid's effective locale writes a decimal comma, else `,`.
   `decimal: '.' | ',' | 'auto'` sets the decimal mark of finite numeric cells (`'auto'`: the
   effective locale's); it defaults to `'auto'` with the auto delimiter, else `'.'`. Numbers are never
@@ -301,7 +317,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   delimiter is quoted.
 - `focus(options?)` focuses the current roving header/cell stop.
 - `getColumnFacets(columnId)` returns `{ uniqueValues: Map, minMax? }`, computed after every other
-  filter but before the named column's own filter. Server mode returns an empty map.
+  filter but before the named column's own filter. Server mode returns an empty map. `minMax`, the
+  numeric aggregations and `number-range` filters count only finite numbers and non-blank numeric
+  strings: `null`, booleans, empty strings, arrays and other objects are not numbers (so an open
+  `[min, null]` range restored from `getState()` stays open).
 - `getColumnPin(columnId)`, `pinColumn(columnId, side: 'left' | 'right' | 'start' | 'end' | false)`, and
   `toggleColumn(columnId, visible)` read or change column state without emitting the corresponding
   user-only events. `left`/`start` mean logical inline-start and `right`/`end` mean logical
@@ -310,7 +329,10 @@ returns `true`). With `editable`, other cells carry `aria-readonly="true"`.
   `getVisibleRows()` returns a frozen readonly snapshot of the current effective page.
 - `getState()`, `setState(state)`, `resetState()`, and `resetColumns()` serialize or restore view
   state. `getState()` is detached, frozen, and JSON-safe (Set filter values become arrays). Unknown
-  column ids are ignored. `resetState()` intentionally preserves selection, page, and page size.
+  column ids are ignored. `setState()` ignores a field of the wrong shape (a non-array key list keeps
+  the current selection or expansion) and reads `widths`/`visibility`/`pinning` only as own
+  enumerable data properties named by known column ids. `resetState()` intentionally preserves
+  selection, page, and page size.
 - `handleColumnsChange()`, `handlePageChange()`, and `handleSearchTermChange()` are public handler
   seams used by the built-in controls.
 - `reload()` forces the current server request.
@@ -325,7 +347,9 @@ waits for `filterDebounce`. Obsolete results and errors cannot update the grid e
 ignores the signal. A rejected current request keeps prior rows and emits `lr-data-error`.
 Request listeners can disconnect the grid, replace its source or query, or call `reload()`;
 the superseded invocation stops before emitting further notifications or starting its loader.
-Filter/search requests use `filterDebounce`; sorting and paging load immediately.
+Filter/search requests use `filterDebounce`; sorting and paging load immediately. A listener-driven
+request still waiting for its debounce when the grid is moved or reattached is re-emitted on
+reconnect.
 For event-driven loading, set `server`, listen to the mirrored `request` event, and assign `data`,
 `total`, and `loading` yourself. The redundant Lyra-only `lr-data-request` event was removed in
 9.0.0; rename that listener to `request`. Each dispatch carries a fresh frozen detail that cannot
@@ -341,10 +365,15 @@ column-menu, and resize controls remain Tab stops. Selection controls are named 
 "Select" plus the first visible cell; selection sets `aria-multiselectable`. Alt+Arrow/Cmd+Arrow
 stay browser history. Separator ArrowLeft/ArrowRight resizes 10px (Shift: 50px); Home/End set min/
 authored max; Enter fits the column to its content (as double-click does). Home/End reach a row's first/last cell; Ctrl+Home/End reach grid ends; PageUp/Down page; Enter
-sorts/activates; Space selects; Shift+Arrow reorders headers; Ctrl+A selects the current page;
-Ctrl+C copies the selected rows (with no row selected, or with a live text selection, the native copy
-runs); Shift+F10 requests a cell context menu. Inline arrows swap under RTL; formatter
-descendants keep their own keys.
+sorts/activates; Space selects (on a row that cannot be selected it stays the page's); Shift+Arrow
+reorders headers, and focus stays on the moved header; Ctrl+A selects the current page; Ctrl+C
+copies the selected rows (with no row selected, or with a live text selection, the native copy
+runs); Ctrl+A/C with Shift or Alt are left to the page; Shift+F10 requests a cell context menu.
+Inline arrows swap under RTL; formatter descendants that are interactive, including controls inside
+their open shadow roots, keep their own keys, while a non-interactive `tabindex="-1"` descendant
+does not block navigation. When the focused column or row disappears, focus moves to the nearest
+surviving cell instead of the page. Events from a grid nested in a formatter or `rowDetail` belong to
+that inner grid only.
 
 **Events:** `lr-request` followed by `request` for a server-data request (each carries sort,
 filters, search, page, page size, and an abort signal); `lr-cell-click` and cancelable `lr-cell-contextmenu` (canonical `rowKey`/
@@ -354,7 +383,8 @@ filters, search, page, page size, and an abort signal); `lr-cell-click` and canc
 same id; `finished` marks commit); cancelable `lr-column-resize-request`
 (`{ columnId, columnKey, width }`)
 proposes committed keyboard/drag-end widths; veto
-keeps the previous width and discards preview. `pointerup` commits; cancel/lost capture restores the
+keeps the previous width and discards preview. Only a primary-button drag resizes; a press or
+double-click without movement emits neither event. `pointerup` commits; cancel/lost capture restores the
 exact pre-gesture width, emits it with `finished: false` after live movement, never canceled
 `finished: true`. `lr-data-error`, `lr-filter-change`, `lr-page-change`;
 `lr-search-change` (`{ searchTerm }` after user edits/clears `with-search`, not programmatic
@@ -432,7 +462,15 @@ native checkbox semantic owner; and, while it is open, `aria-controls` links tri
 column-filter trigger likewise names its open panel). The per-column group, column-filter panel, and
 all-columns visibility menu (the composed `lr-dropdown` of `columns-menu`) are mutually exclusive and use the shared
 topmost overlay router, so Escape closes only the active disclosure and returns focus to its own
-trigger. Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
+trigger. A disclosure whose column is hidden or removed, whose filter is turned off, or whose
+`with-column-menu` is cleared closes for good (showing the column again does not reopen it), and
+focus inside it moves to the roving header cell. An open panel or an active resize keeps its column
+mounted while a wide grid scrolls it out of view. The `columns-menu` dropdown uses
+`positioning-strategy="fixed"`, so the grid frame never clips it. Clicks on non-button space inside
+an open filter panel or column menu do not sort the column, and a drag that starts in a filter
+input, menu or resize handle does not reorder columns. Clearing a filter returns focus to its input
+only when focus has not moved elsewhere, and the search, filter and editor inputs' native `input`
+events stay inside the grid (listen for `lr-search-change` and `lr-filter-change`). Resize separators are focusable and expose finite `aria-valuemin`, `aria-valuemax`, and
 `aria-valuenow`; inverted bounds collapse to the minimum. Revoking resize/reorder capability during
 a gesture rolls it back, and column drops require the current grid's owned drag token plus current
 source/target capability.

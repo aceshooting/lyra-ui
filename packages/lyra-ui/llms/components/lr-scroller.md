@@ -23,7 +23,8 @@ well as full-width layouts.
 
 **Properties:**
 
-- `orientation: 'horizontal' | 'vertical' = 'horizontal'` (reflected)
+- `orientation: 'horizontal' | 'vertical' = 'horizontal'` (reflected) — an unsupported attribute
+  value or property write behaves as `'horizontal'` and the attribute is repaired to match
 - `controls: boolean = false` (reflected) — show previous/next controls; a horizontal scroller
   with controls hides its native scrollbar (touch, wheel, trackpad and keyboard scrolling remain),
   a vertical one keeps it
@@ -35,7 +36,8 @@ well as full-width layouts.
 - `label: string = ''` — accessible region name; a host `aria-label` is used when set
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name of the
   viewport region; wins over `label` and the localized default, and an explicit empty value leaves
-  the region unnamed
+  the region unnamed. A present non-empty host `aria-label` attribute still wins over an empty
+  property value
 
 **Events:** `lr-scroll` has detail `{ scrollStart, scrollEnd, scrollLeft, scrollTop }`.
 Scroll-driven emissions are coalesced through one `requestAnimationFrame` tick, so a fling that
@@ -52,8 +54,11 @@ vertical scroller). A host `aria-describedby` is projected onto the focusable `v
 logical positioning, so both cues and gradients mirror under RTL and rotate to the block axis in a
 vertical scroller. Before the first client measurement, both cues are hidden and both optional
 controls are disabled, so server-rendered markup never advertises a false scroll direction. A control
-that has focus when it reaches its edge and disables hands focus to the viewport rather than
-dropping it to `<body>`.
+that has focus when it reaches its edge and disables, or is removed by turning `controls` off, hands
+focus to the viewport rather than dropping it to `<body>`. The controls scroll with the viewport's
+own `scroll-behavior` (smooth by default, or an author `::part(viewport)` override), and instantly
+under reduced motion, including an inherited `data-lr-motion="reduce"`. Under forced colors a
+hovered or pressed control paints `Highlight`/`HighlightText` and a disabled one `GrayText`.
 
 Set `accessibleLabel` or the host `aria-label` to name the viewport. The viewport and its
 buttons keep unmodified navigation keys within the scroller. The scroller leaves key events from

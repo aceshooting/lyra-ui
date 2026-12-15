@@ -42,7 +42,9 @@ group instead.
 - `values: readonly number[] = []` (property only; range widths)
 - `variants?: readonly LyraVariant[]` (property only; matched by position)
 - `min: number = 0` sets the absolute scale origin. Range widths stay relative to each other.
-- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker)
+- `marker?: number` (attribute `marker`; unset or non-finite draws no single marker; a programmatic
+  blank string, boolean or other non-numeric write is unset too, a numeric string reads as its number,
+  and `-0` reads as `0`)
 - `markers: readonly LyraCategoryBarMarker[] = []` adds named comparison markers alongside
   `marker`. Each entry has a finite absolute `value`, a nonblank `label`, and an optional
   semantic `variant`. The component snapshots the array on assignment. Each valid point appears

@@ -36,6 +36,10 @@ Own or fieldset disablement discards an unfinished native text draft without com
 blocks palette/format actions immediately, including before disabled rendering settles. A valid
 enabled draft still commits on normal blur or Enter. Format changes retain their existing
 programmatic event silence. Pointer and eyedropper cancellation behavior remains unchanged.
+Disablement is read live, so an ancestor `<fieldset disabled>` set earlier in the same task already
+blocks opening, focus, clicks, drags, slider keys and eyedropper results. A typed or rejected draft
+is discarded when a `value` write, a swatch, slider or eyedropper commit, a format change, or
+closing the panel supersedes it, so the first Escape after reopening closes the panel.
 
 **Rewritten in 8.0.0.** It used to wrap a bare native `<input type="color">`; it is now a real
 picker built from the pieces above. Two consequences for existing code:
@@ -57,7 +61,10 @@ that is not a colour at all is **kept verbatim** rather than silently replaced, 
 sentinel survives a round trip. The public `value` and `defaultValue` both default to the empty
 string, matching the mirrored form contract; the uncommitted preview and editable field still begin
 at black (`#000000`). A bare `required` picker is therefore value-missing, and `form.reset()` returns
-to the declarative value or to empty when none was supplied.
+to the declarative value or to empty when none was supplied. Canonicalizing a default, reset or
+assigned value (`red` becomes `#ff0000`) is not an edit: a pristine picker keeps following later
+`value` attribute and `defaultValue` changes. A failed form submission and `readonly` writes update
+the trigger's and value field's `aria-invalid` in the next render.
 
 Colour is never the only channel carrying state: the trigger's `aria-describedby` points at a
 visually-hidden span spelling the current value out in text, the panel shows it in an editable
@@ -78,7 +85,7 @@ follows the same pristine/user-invalid contract.
 
 **Not the same control as `lr-swatch-picker`.** This one is freeform: `swatches` is a shortcut row
 _beside_ a saturation grid, a hue ramp and a text field, and the committed value can be any colour
-the browser parses. `<lr-swatch-picker>` offers exactly its `options` and nothing else, with
+the browser parses. `<lr-swatch-picker>` offers exactly its `items` and nothing else, with
 `radiogroup` semantics rather than a popover. Reach for it when the answer must be one of N
 designer-chosen colours; reach for this when it must not.
 
@@ -214,7 +221,10 @@ keyboard gestures (which preview through `input` as they move) dispatch no reque
 Pointer drags are reversible previews: `pointercancel`, lost pointer capture, mid-gesture
 disablement, disconnection, or document adoption restores the pre-gesture colour and submitted
 form value without emitting another `input` or a commit pair. A direct consumer `value` assignment
-during a drag is authoritative instead: it retires the gesture and remains current.
+during a drag is authoritative instead: it retires the gesture and remains current, including one
+made by an `input` listener during the final move, which then commits no `change`. Arrow keys in
+the palette move focus with the selection it actually holds: a vetoed request leaves focus on the
+starting swatch.
 Also emitted are `lr-show` / `lr-after-show` and `lr-hide` / `lr-after-hide` (the panel opened
 or closed — never emitted for a declaratively-open picker's first render, nor for a close caused by
 disconnection; because this panel has no opening animation, each `lr-after-*` immediately follows

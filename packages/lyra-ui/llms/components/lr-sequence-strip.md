@@ -24,8 +24,8 @@ is a labeled `role="list"` and each cell a named `role="listitem"` (`aria-label`
 `aria-setsize`), so the sequence is walkable item by item rather than collapsed into one summary
 string. Exactly one cell is tabbable at a time (roving `tabindex`); ArrowLeft/ArrowRight and
 Home/End move the stop — direction-aware, so the arrows swap under RTL — and keyboard focus on a
-cell shows the same `[part="tooltip"]` detail that pointer hover does (a click-focused cell keeps no
-tooltip once the pointer leaves). That tooltip is positioned from the
+cell shows the same `[part="tooltip"]` detail that mouse or pen hover does (a click-focused cell keeps no
+tooltip once the pointer leaves; a touch contact opens no hover tooltip). That tooltip is positioned from the
 active cell and stays inside the strip. Escape dismisses it while preserving focus. Enabled cells
 provide the `sequenceStripCellKeyboardHelp` keyboard activation hint. The tooltip is visual only and is not
 wired through `aria-describedby`, because the cell's own `aria-label` already exposes the identical
@@ -45,7 +45,9 @@ identity and connection generation, so a same-turn replacement or disconnect/rec
 focus an unrelated cell that merely inherited the old numeric index.
 
 With `source` unset, high-cardinality strips retain at most the first 10,000 assigned items and categories as detached,
-frozen canonical snapshots; reassign either collection after changing it. At most 200 cells are
+frozen canonical snapshots; reassign either collection after changing it. Each record field is read
+once, and an assignment made from inside a record accessor while an earlier assignment is still
+being read wins over it. At most 200 cells are
 rendered. **At or below that cap each cell is one item. Past it the strip becomes a span-preserving
 overview rather than a window:** the retained items are distributed over exactly 200 contiguous
 ranges, each cell painted by its range's dominant category (a tie goes to the category appearing
@@ -118,7 +120,10 @@ missing/disabled positions; it does not scan for enabled items. Its localized ke
 (`sequenceStripSourceKeyboardHelp`) is its accessible description, a pointer `title`, and shown below
 the button while it has keyboard focus. Enter/Space or click activates only
 the current admitted enabled exact item. Pending/unavailable detail keeps a focusable localized
-inspector fallback. Controlled `selectedIndex` changes resolve exact detail silently. Source-only
+inspector fallback. Controlled `selectedIndex` changes resolve exact detail silently; selecting the
+already-inspected item (an `lr-item-activate` listener writing back the index it received) keeps
+that detail without fetching it again. An unavailable or disabled `source-exact` shows no hover or
+press feedback. Source-only
 parts are `source-status`, `source-retry` and `source-exact`; `base`, `cell`, `marker`, `tooltip`,
 `bucket-summary`, `empty` and existing legend parts remain applicable. Initial errors are quiet;
 later status transitions use localized light-DOM announcements. No completion event is added.

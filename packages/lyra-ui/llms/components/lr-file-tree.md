@@ -104,8 +104,10 @@ children; an empty result ends the busy state without expanding. No placeholder 
 current visible row; missing/invalid/obsolete requests resolve `false`. The provider must return a
 valid `focusIndex` for successful reveal. `expandAll()` and `collapseAll()` forward to the underlying
 `<lr-tree>` only in legacy mode and are no-ops in source mode; `collapseAll()` also collapses
-directories beyond the row budget and supersedes a pending `expandAll()`. `setChildren()` updates the legacy
-`nodes` input; it does not mutate the provider. Source branch toggles use `project(toggle)` rather
+directories beyond the row budget and supersedes a pending `expandAll()`; replacing `nodes` or
+`treeSource`, disconnecting, or moving to another document also abandons it. `setChildren()` updates the legacy
+`nodes` input; it does not mutate the provider. Malformed or over-budget `children` set
+`dataTruncated`. Source branch toggles use `project(toggle)` rather
 than `lr-load-children`.
 
 **Events:** `lr-file-select` (frozen readonly `detail: { filePath, node }`, a row was activated),

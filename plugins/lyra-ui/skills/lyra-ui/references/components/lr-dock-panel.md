@@ -32,7 +32,8 @@ docked case.
 
 - `placement: 'start' | 'end' | 'top' | 'bottom' = 'end'` (reflected) — which edge of the panel's own
   container it's docked to. `start`/`end` are logical-inline (mirror left/right depending on writing
-  direction); `top`/`bottom` are block-direction and unaffected by RTL.
+  direction); `top`/`bottom` are block-direction and unaffected by RTL. An unknown, empty or removed
+  value resolves to `'end'`, and a present attribute is rewritten to that resolved edge.
 - `extent: string = '280px'` — the current docked size along the resize axis, as a CSS length.
 - `minExtent: string = '160px'` (attribute `min-extent`) — minimum resize bound, as a CSS length.
 - `maxExtent: string = ''` (attribute `max-extent`) — maximum resize bound. Empty means "no explicit
@@ -90,8 +91,11 @@ contains this panel and listens for its own `lr-resize-request`) should ignore e
 is not the element it listens on. Keyboard: the arrow keys step by 16px and Home/End jump to the
 minimum/maximum extent, each through `lr-resize-request`; Alt, Ctrl and Meta chords are left to the
 browser. Collapsing while focus is in the content or on the handle moves focus to the collapse toggle,
-else to the first focusable `rail` item, else to the host; expanding while focus is on a rail item
-moves it to the toggle or the host, since the rail hides.
+else to the first focusable `rail` item (or the first focusable control inside a rail wrapper), else
+to the host; expanding while focus is on a rail item moves it to the toggle or the host, since the
+rail hides, and turning `collapsible` off while the toggle has focus moves it the same way. Focus
+lands after the update renders, so several properties changed together resolve against the parts
+that actually render, and focus a listener already moved elsewhere is left alone.
 
 `lr-resize-input` remains available for live layout feedback; `lr-resize` now provides the shared
 resize event name. Use `lr-resize-change` for persistence. Type imports move from `DockPanel*` to
@@ -164,7 +168,9 @@ reconciliation emits neither resize event and preserves an in-range authored rel
 **Known gotchas:**
 
 - `collapsed` doesn't zero the panel's box — it shrinks to the persistent rail size
-  (`--lr-dock-panel-collapsed-size`). With `rail` items it stacks the toggle and those items (a
+  (`--lr-dock-panel-collapsed-size`). Without `rail` items the toggle centers in that rail and the
+  collapsed `base` stops clipping, so neither the toggle nor its focus ring is cut by the rail's
+  border. With `rail` items it stacks the toggle and those items (a
   column on `start`/`end`, a row on `top`/`bottom`) and grows past that size to fit them. `extent` itself is left untouched while collapsed, so
   re-expanding restores what it was unless the current bounds require a valid clamp.
 - Parent or flex allocation shrink, direct out-of-range property writes, and live min/max changes

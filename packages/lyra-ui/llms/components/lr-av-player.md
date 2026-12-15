@@ -380,3 +380,14 @@ or upstream counterpart uses for its caller-facing name: `lr-av-player` `name`, 
 `lr-animated-image` `alt`, and `lr-flag`/`lr-qr-code` `label`. These are one concept under
 different names, so map them by component rather than expecting a shared `label`; each section
 documents how a host `aria-label` combines with it.
+
+`cues`, `rates`, `peaks` and `tracks` are snapshots: mutating the assigned array afterwards changes
+nothing; assign a new array. Timeline markers render for at most 1,000 highlights (the active one
+first) and read only own data `start`/`end` from a `time-range` anchor; a missing, negative or
+non-finite start draws no marker and a jump to it is refused. A time-range jump that is still
+waiting for metadata is cancelled when `src`, `kind` or `mime-type` changes. Invalid
+`playback-rate`, `volume` and `controls-surface` attributes are repaired to the value they read as.
+With a `cueSource`, a `getCue()` reply of `null` marks only that row unavailable, and a later
+healthy page clears an earlier transcript failure; only the newest active-cue reveal scrolls. Under
+reduced transparency or increased contrast the `clear` toolbar keeps its theme with an opaque
+scrim; system colors apply only under forced colors.

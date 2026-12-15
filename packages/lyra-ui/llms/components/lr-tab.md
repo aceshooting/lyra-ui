@@ -34,6 +34,7 @@ reveals; `disabled: boolean = false` (reflected) — removes the tab from keyboa
 prevents activation; `active: boolean = false` (reflected) — SSR selection hint, synchronized by
 the owning group after hydration; `closable: boolean = false` (reflected) — shows the mapped close
 affordance. Set the reflected `href: string = ''` property or `href` attribute to render a link tab.
+Removing the `panel` or `href` attribute restores `''`.
 
 **Methods:** `focus(options?: FocusOptions): void` forwards to the owning group's real tab button,
 exactly as the group's `focusTab(panel)` (under `activation="auto"` that also selects the tab); a

@@ -75,10 +75,20 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   background, 1024 px on the long side at the surface's last measured aspect ratio (3:1 before the
   first layout). It never depends on `devicePixelRatio`, the theme or the rendered size, so the same
   strokes give the same PNG on any screen.
-- `form`, `validity`, `validationMessage` (read-only) — the native form-control readbacks.
+- `form` — the owning form; assign a form element or its `id` (reflected to `form`) to associate
+  the pad with a form elsewhere in the document.
+- `validity`, `validationMessage`, `willValidate`, `labels` (read-only) — the native form-control
+  readbacks.
+- `effectiveDisabled: boolean` (read-only) — own `disabled` or an ancestor `<fieldset disabled>`.
+- `customError: string | null` (attribute `custom-error`, reflected) — the consumer validation
+  message; setting it is `setCustomValidity()`, and `null` or `''` clears it.
 
 **Methods:** `clear()` removes every stroke without firing events. `checkValidity()`,
-`reportValidity()` and `setCustomValidity(message)` follow the native contract. `focus(options?)`
+`reportValidity()` and `setCustomValidity(message)` follow the native contract: a pad barred from
+validation (disabled or inside a disabled fieldset) reports valid, and `reportValidity()` then does
+not count as interaction. `getForm()` returns the resolved form owner. Drawing, clearing, focus and
+the keyboard pen refuse in the same task an ancestor fieldset is disabled, and disabling the pad
+mid-stroke discards the stroke and releases its pointer capture. `focus(options?)`
 and `click()` focus the drawing surface (both do nothing while disabled), and `blur()` blurs it.
 When emptying the pad (the Clear button, `clear()`, a reset or restore, or assigning empty
 `strokes`) or `readonly` disables a

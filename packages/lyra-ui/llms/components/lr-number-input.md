@@ -67,7 +67,10 @@ stepping and programmatic writes re-format immediately, and a locale change re-f
 value, including typed text that parsed; text that did not parse stays as typed and keeps reporting
 `badInput`. The internal input becomes a text field with `role="spinbutton"`, `aria-valuenow`,
 `aria-valuetext` and `aria-valuemin`/`aria-valuemax`, and ArrowUp/ArrowDown step the value with
-the same `input`/`lr-input`/`change`/`lr-change` sequence as a stepper click. The default
+the same `input`/`lr-input`/`change`/`lr-change` sequence as a stepper click (while readonly or
+disabled they keep the text field's own caret movement). A step commits any text typed before it,
+so leaving the field afterwards commits nothing again. A programmatic `value` write or form reset
+replaces typed text even when the value itself is unchanged. The default
 `inputmode="numeric"` is unchanged; set `inputmode="decimal"` when fractions are expected so touch
 keyboards offer the separator. Unset, the field is the native number input, unchanged.
 
@@ -263,4 +266,4 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-input-line-height` (default `inherit`): Line height of the native input text.
 - `--lr-input-number-direction` (default `ltr`): Inline direction of numeric content (`type="number"`), which renders left-to-right by default so digits and signs keep their order. Set `rtl` to start the number at the right edge in a right-to-left layout.
-- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion always disables it.
+- `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's border, fill and focus halo; reduced motion (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it.

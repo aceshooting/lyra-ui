@@ -97,7 +97,10 @@ non-approval entry activation and `lr-tool-render-error` (`detail: { invocationI
 sourceKey?: string; toolName: string; error: unknown }`) for a contained nested renderer failure.
 `lr-tool-approval-open` (`detail: { invocationId: string; sourceKey?: string }`) reports an
 opened approval review. `lr-tool-approval-close` adds `reason: string` to that detail when the
-review closes. The timeline contains the raw child chip-selection, renderer-error, details, and
+review closes: the review dialog's own close reason (`'approve'`, `'deny'`, `'escape'`,
+`'backdrop'`, `'api'`), or `'superseded'` when another pending entry is selected for review,
+`'request-invalidated'` when an `entries` update removes the reviewed entry or settles its
+approval, and `'load-error'` when the approval surface fails to load. The timeline contains the raw child chip-selection, renderer-error, details, and
 dialog events. `lr-tool-approval-decide-request` (`detail: ToolTimelineApprovalDetail` =
 `ToolApprovalEventDetail & { args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }` =
 `{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }`,

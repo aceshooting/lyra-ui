@@ -57,7 +57,9 @@ Alt, Ctrl, and Meta chords, IME composition, and previously handled key events p
 **Properties:**
 
 - `sizes: number[] = []` (attribute: false — percentages per panel, auto-computed equally if
-  omitted/mismatched)
+  omitted/mismatched). The four collection properties (`sizes`, `defaultSizes`, `panelConstraints`,
+  `collapsedPanels`) read any non-array assignment (`null`, `undefined`, a record, a `Set`) as an
+  empty array instead of failing.
 - `defaultSizes: (number | string)[] = []` (attribute: false) — initialization-only fallback: a
   valid restored `storageKey` layout wins first; otherwise a valid `defaultSizes` wins over equal
   distribution. Initialization occurs on the first update so framework property bindings committed
@@ -72,9 +74,12 @@ Alt, Ctrl, and Meta chords, IME composition, and previously handled key events p
   before the same validation applies — so `['200px', '300px']` on a 500px container initializes to
   `[40, 60]`.
 - `disabled: boolean = false` (reflected) — disables pointer and keyboard resizing on every divider.
-- `min: number = 10` (min % per panel)
+- `min: number = 10` (min % per panel) — a non-finite value falls back to `10`; a negative one
+  clamps to `0`.
 - `orientation: 'horizontal'|'vertical' = 'horizontal'` (reflected) — the axis used at/above
-  `orientationBreakpoint` (or always, when that's unset).
+  `orientationBreakpoint` (or always, when that's unset). This and the other reflected closed sets
+  (`narrowOrientation`, `orientationBreakpointBasis`, `collapse`, `collapseBreakpointBasis`) resolve
+  an unsupported attribute value or property write to their default and repair the attribute.
 - `orientationBreakpoint?: number | string` (attribute `orientation-breakpoint`) — opt-in inline-size
   breakpoint measured on `[part='base']`; unset (the default) means no behavior change at all, and
   no `ResizeObserver` is armed. Below it, `narrowOrientation` becomes the effective axis instead of
@@ -132,7 +137,8 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   panel's own slotted content is expected to adapt itself (e.g. via its own `@container` query reading
   the panel's clamped width or `data-collapse-state`, see below).
 - `railWidth: string = '3.5rem'` (attribute `rail-width`) — the fixed CSS length the collapsing panel
-  clamps to in `'rail'` state.
+  clamps to in `'rail'` state. Removing the attribute, or assigning a blank or non-string value,
+  restores `'3.5rem'`.
 - `railBreakpoint: number | string = 640` (attribute `rail-breakpoint`) — below this width, the
   collapsing panel switches from its normal drag-resizable percent width to the fixed `railWidth`.
   Accepts a bare pixel number (`640`, `rail-breakpoint="640"` — the original form) or a CSS length
@@ -181,7 +187,7 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   While `collapseState` is `'floating'` and `open` is `false` (the default), the collapsing panel
   renders nothing (`hidden`, out of the accessibility tree) instead of an always-visible overlay card — not just visually hidden; this holds even
   against an author `display` rule targeting the panel directly. Setting `open = true` reveals it as a
-  focus-trapped floating panel with a `[part="backdrop"]` scrim; Escape or a backdrop click set
+  focus-trapped floating panel with a `[part="backdrop"]` scrim; Escape or a backdrop click
   proposes a cancelable close before changing `open`. While open, the floating panel is the modal root and every sibling pane
   behind it is inert. Leaving `'floating'` while `open` is still `true` also closes it, the same
   way `<lr-app-rail>` closes its mobile overlay when leaving `'mobile'` while open.
@@ -226,8 +232,9 @@ number; maxPx?: number; minPercent?: number; maxPercent?: number }`, index-align
   leaves the last one open). Assigning it is silent, like `sizes`; a `sizes` assignment made
   together with it may already describe the fold (zero entries for the folded panels), otherwise a
   `sizes` value with a non-zero entry for a folded panel is rejected like any invalid layout. A
-  valid `storageKey` layout restores the set when the initial list is empty or omitted. Assigning
-  an empty list after initialization expands every panel using its saved share. The
+  valid `storageKey` layout restores the stored set only while `collapsedPanels` was never
+  assigned: any binding, including an explicit empty list, stays authoritative over the stored set.
+  Assigning an empty list after initialization expands every panel using its saved share. The
   responsive `collapse` pane is independent: while it is `'rail'`/`'floating'` its own state governs
   that panel, and a per-panel fold of the same panel shows again once it is `'wide'`.
 
@@ -390,7 +397,16 @@ minimum and maximum, including per-panel px/percent constraints.
   live layout retains the positional fallback but persistence is deliberately disabled. Every temporary
   inline layout/collapse declaration, `hidden`, and `data-collapse-state` value is
   snapshot/adopt/restore-owned, so late author writes survive removal, disconnect/adoption, reuse,
-  and reconnect without stale multi-split state.
+  and reconnect without stale multi-split state. An unchanged panel is not rewritten on each render
+  or drag frame.
+- Drag deltas and the first measured width are layout pixels, so a split under an ancestor
+  `transform: scale()` or `zoom` follows the pointer and seeds the right collapse band.
+- When the collapsing pane stops presenting its content while focus is inside it, focus moves to a
+  surviving pane (or its first focusable control), then an enabled divider, then the external
+  trigger, and last the disabled divider, never to `<body>`. A disabled divider never takes the
+  hover/focus tint and paints `GrayText` under forced colors.
+- Reparenting an open floating drawer across a native `<dialog>` boundary re-resolves its native
+  modal carrier, so the drawer stays interactive above or inside that dialog.
 - divider `aria-valuemin`/`aria-valuemax` are computed per adjacent pair from the same resolved
   `panelConstraints` bounds used by pointer and keyboard resizing, rather than a blanket
   `100 - min`. They therefore remain accurate for 3+-panel layouts and for px/percent constraints.

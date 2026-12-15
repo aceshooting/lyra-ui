@@ -1,0 +1,12 @@
+---
+'@aceshooting/lyra-ui': patch
+---
+
+Harden `lr-tree` and `lr-tree-item`:
+
+- **Data safety:** refreshing `data` no longer throws when a row's `icon` is a revoked proxy, carries an accessor-backed template marker or is a malformed template. Such icons are compared through own data properties only, unreadable icons are omitted (reported through `dataTruncated`), and the setter records nothing until normalization succeeds.
+- **Focus and keyboard:** `hidden` and `aria-hidden="true"` now exclude an item and its subtree from the roving walk exactly like `inert` and `disabled`, are observed live, and are seen across data rows' shadow roots; exclusions made while a tree was detached are resolved on reconnection. A data refresh that moves the roving row under a collapsed branch hands the tab stop to the first enabled top-level row instead of leaving none. Focus tracking matches rows by element rather than by id, so sibling trees rendering the same ids no longer steal focus from each other on refresh, `collapseAll()` or exclusion changes. A tree nested inside a row's label now owns every key pressed inside it.
+- **Accessibility:** a host `aria-describedby` (or `ariaDescribedByElements`) is carried onto the internal `role="tree"` element, and the node-limit notice joins that description while shown. In forced colors, a focused selected row keeps a visible `HighlightText` focus ring, and its description, icon, disclosure glyph and reorder grip use `HighlightText` on the `Highlight` fill.
+- **Interaction:** row hover and pressed paint, including text tints, apply to enabled rows only. The disclosure toggle paints its pressed state and moves focus only for a primary-button press on an enabled, idle row. Pointer reordering leaves Escape to the page until a drag actually starts, and suppresses the click a finished drag produces within that task only, so a drag released where no click follows never swallows a later click.
+- **Lifecycle:** writing `expanded` directly now ends any expand or collapse motion still in progress, so a collapse interrupted this way no longer leaves its children painted as collapsing or emits a stale after-event. A lazy item whose child items are already present expands directly instead of waiting for a load that never completes.
+- **Performance:** an unchanged row no longer re-renders on every `data` refresh, and multiple-selection normalization walks nested preselected branches once instead of once per branch.

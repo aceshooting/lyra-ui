@@ -136,7 +136,9 @@ deeply-nested node's own shadow root still reaches it).
   Normalization accepts at most `maxNodes` valid nodes (default 1,000) and 64 descendant levels, and lazily
   inspects at most 10,000 root/child array positions globally in depth-first order. It never
   invokes caller accessors and exposes `dataTruncated = true` when malformed or over-budget input
-  was omitted or the inspected-position ceiling was reached. When more than `maxNodes` valid nodes are
+  was omitted or the inspected-position ceiling was reached. An `icon` that cannot be inspected
+  without running caller code (a revoked proxy, or an accessor-backed template marker) is omitted
+  the same way; the row itself still renders. When more than `maxNodes` valid nodes are
   supplied, the localized `limit` part reports the retained-node cap; malformed input alone does
   not show that cap notice. Collapsed branches do not instantiate descendants; disclosure projects only normalized
   children while `aria-setsize` preserves the declared sibling count. `LyraTreeNodeData` is
@@ -173,14 +175,19 @@ from that event to correlate a response with the current request.
   `[part="base"]` element. A host `aria-label` takes precedence by attribute presence, including an
   explicit empty string. Removing it restores the `label` fallback. A whitespace-only name uses
   the localized tree name when no other name is available. External `aria-labelledby`
-  idrefs are not forwarded across the shadow boundary.
+  idrefs are not forwarded across the shadow boundary. A host `aria-describedby` (or
+  `ariaDescribedByElements`) is carried onto the internal `role="tree"` element in every mode, and
+  the `limit` notice joins that description while it is shown.
 - `size: LyraSize | undefined` — optional row density for object data and declarative items.
   Accepts `2xs`, `xs`, `s`, `m`, `l`, `xl` and the `small`, `medium`, `large` aliases.
   `size="s"` gives a 32px single-line row with the standard tokens and a 16px root font.
   Unset and unsupported values use the original density. Provider rows keep their measured layout.
 - `pointerReorderable: boolean = false` (attribute `pointer-reorderable`) enables pointer reorder
   requests for data and declarative rows. Drag the row with a mouse or pen. On touchscreens, drag
-  the grip or scroll from the label. Escape cancels a drag.
+  the grip or scroll from the label. Escape cancels a drag once it has started; before the pointer
+  crosses the drag threshold, Escape stays with the page (an enclosing dialog, for example). The
+  click a finished drag produces is suppressed only within the same task, so a drag released where
+  no click follows never swallows a later click.
 - `allowCrossParentReorder: boolean = false` (attribute `allow-cross-parent-reorder`) permits a
   pointer drop beside a visible row under another parent. The destination remains at that row's depth.
 - `canDrop?: (request: LyraTreePointerReorderDetail) => boolean` supplies a synchronous predicate
@@ -203,7 +210,9 @@ child) or moves into an already-expanded node's first child. ArrowLeft collapses
 moves focus to its parent. Home/End jump to the first/last visible node. Alt-modified keys are left
 to the browser (Alt+Arrow is back/forward on Windows and Linux). Enter/Space activate
 `select()` on the focused node. Interactive content inside an item's label (a button, a link, a
-nested control) keeps its own keys and clicks: they neither navigate nor select the row. The roving
+nested control) keeps its own keys and clicks: they neither navigate nor select the row. A
+`<lr-tree>` nested inside a row's label owns every key pressed inside it, including keys it leaves
+unhandled, so they never drive the outer tree. The roving
 stop follows real focus, including focus a host moves by
 script; a programmatic `expand()`/`expandAll()` leaves it in place, and a collapse that hides it moves
 it to the collapsed row. While `reorderable`, **Ctrl/Cmd**+ArrowUp/ArrowDown moves the focused
@@ -211,21 +220,27 @@ node within its own parent's child list instead of navigating. Ctrl/Cmd rather t
 browser back/forward on Windows and Linux. ArrowUp/ArrowDown are not direction-sensitive, so this
 binding is deliberately **not** RTL-swapped — "down" always means later in the sibling list.
 If a same-id data refresh disables an expanded branch, that reused branch collapses immediately;
-enabled descendants are never left visibly stranded outside this navigation walk.
+enabled descendants are never left visibly stranded outside this navigation walk. A refresh that
+moves the roving row under a collapsed branch (or otherwise stops rendering it) hands the stop to
+the first enabled top-level row, so the tree always keeps a tab stop. Focus tracking matches rows
+by element, never by id alone, so two trees rendering the same ids never move focus between them.
 
-**`inert` excludes an item and its whole subtree from that walk, exactly as `disabled` does.**
-`role="treeitem"` and the roving `tabindex` both live on the `<lr-tree-item>` host itself, so an
-inert item literally refuses `focus()` — stepping the roving index onto one would leave focus behind
-on `<body>` and kill every later arrow press. Marking the focused item inert therefore moves the
-roving stop to the next reachable row instead of stranding it, and the state is observed live
-(`attributeFilter: ['selected', 'disabled', 'inert', 'lazy']`). Two deliberate limits:
+**`inert`, `hidden` and `aria-hidden="true"` exclude an item and its whole subtree from that walk,
+exactly as `disabled` does.** `role="treeitem"` and the roving `tabindex` both live on the
+`<lr-tree-item>` host itself, so an inert or hidden item literally refuses `focus()` — stepping the
+roving index onto one would leave focus behind on `<body>` and kill every later arrow press — and
+an `aria-hidden` one would take focus that assistive technology cannot follow. Marking the focused
+item excluded therefore moves the roving stop (and real focus) to the next reachable row instead of
+stranding it, and the state is observed live (`attributeFilter: ['selected', 'disabled', 'inert',
+'hidden', 'aria-hidden', 'lazy']`). Two deliberate limits:
 
-- **Only inertness _inside_ the tree counts** — the item's own `inert`, or that of an ancestor item
-  between it and the `<lr-tree>`. An inert ancestor _outside_ the tree (the page behind an open
+- **Only exclusion _inside_ the tree counts** — the item's own attribute, or that of any element
+  between it and the `<lr-tree>` in the composed tree, including the internal shadow DOM of a data
+  row's ancestors. An inert ancestor _outside_ the tree (the page behind an open
   modal) inerts every item uniformly, and excluding them all would empty the walk, null out
   `activeId`, and leave the tree with no `tabindex="0"` stop for anything to restore once the dialog
   closes. That case needs no handling: focus cannot be inside the tree at all.
-- **Selection ignores it.** An inert subtree is temporarily non-interactive, not deselected, so
+- **Selection ignores it.** An excluded subtree is temporarily non-interactive, not deselected, so
   `selectedItems` and the multiple-mode cascade are unchanged and a modal that inerts the page can
   never silently wipe a tree's selection.
 
@@ -330,7 +345,8 @@ when assigned):
 - `selected: boolean = false` (reflected) — renders the selected state and is exposed as
   `aria-selected`
 - `lazy: boolean = false` (reflected) — defers expansion, renders the spinner, and emits
-  `lr-lazy-load` until children arrive or `lazy` is cleared
+  `lr-lazy-load` until children arrive or `lazy` is cleared. A lazy item that already has loaded
+  child items (in either model) expands directly without another request
 
 **Properties — data model:**
 
@@ -345,7 +361,9 @@ when assigned):
 
 **Properties — shared:**
 
-- `expanded: boolean = false` (reflected)
+- `expanded: boolean = false` (reflected). A direct write (property or attribute) is a state
+  change, not a toggle: it emits no `lr-expand`/`lr-collapse`, and it ends any expand or collapse
+  motion still in progress, whose pending `lr-after-expand`/`lr-after-collapse` is then not emitted
 - `loading: boolean` (read-only) — a lazy expansion is waiting for children
 - `indeterminate: boolean` (read-only) — an enabled branch has some but not all selectable
   descendants selected
@@ -417,7 +435,12 @@ the declarative model has no icon/description/badge inputs, so a row written as 
 `item` and its four state aliases are real painted row containers: consumer background, border,
 padding, and opacity rules reach the visible row rather than a boxless wrapper.
 The enabled disclosure `toggle` has its own pointer-hover feedback in addition to the row's hover
-treatment; disabled toggles remain visually inert.
+treatment; disabled toggles remain visually inert. Only a primary-button press paints the toggle's
+pressed state or moves focus to the row; a secondary (context-menu) press does neither. Row hover
+and pressed fills and text tints apply to enabled rows only, so a disabled row keeps its resting
+paint under the pointer. In forced colors, a selected row's description, icon, disclosure glyph and
+reorder grip use `HighlightText`, and its keyboard focus ring switches to `HighlightText` so it
+stays visible on the `Highlight` fill.
 In the data model, every recursively rendered child forwards this complete part list under the
 same names, so one selector on the outer item, such as `lr-tree-item::part(row)`, reaches matching
 parts at every rendered depth. Declarative children remain light-DOM hosts and can be matched

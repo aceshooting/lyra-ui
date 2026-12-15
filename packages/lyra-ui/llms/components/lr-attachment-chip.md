@@ -38,7 +38,10 @@ coalesce into one update.
 
 - `file?: File` (attribute `false`, i.e. property-only) — when set, `name`/`bytes`/`mimeType` are
   derived from it, taking precedence over those independent props, and the image thumbnail and
-  preview source default to a temporary blob URL of it unless `thumbnailSrc`/`previewSrc` supply them
+  preview source default to a temporary blob URL of it unless `thumbnailSrc`/`previewSrc` supply them.
+  Metadata is read once per assigned object; a value that is not a genuine `File` (a file-shaped
+  object, a revoked proxy) contributes only readable string/number fields and never gets a blob URL,
+  and a document realm without working object URLs keeps the generic file glyph
 - `name: string = ''` — filename, used only while `file` is unset
 - `bytes?: number` — file size in bytes, used only while `file` is unset. `0` is a known empty file
   and renders `0 B`; omission means unknown. Negative/non-finite writes normalize to omission.
@@ -56,7 +59,8 @@ coalesce into one update.
 - `withoutPreview: boolean = false` (reflected, attribute `without-preview`) — hides the preview
   action, which otherwise renders whenever a `file` or `preview-src` is available.
 - `status: LyraAttachmentUploadStatus = 'pending'` (reflected) — `'pending' | 'uploading' |
-'error' | 'success'`; invalid values normalize to `pending`. Drives the accent tint and which of
+'error' | 'success'`; invalid values, `null` and a removed attribute read back as `pending`
+  immediately, and a foreign reflected token is repaired in place. Drives the accent tint and which of
   `progress`/`spinner`/`retry-button` renders.
 - `progress: number = 0` — upload completion, 0-100; only meaningful while `status="uploading"`, a
   value of `0` or `NaN` falls back to the indeterminate spinner

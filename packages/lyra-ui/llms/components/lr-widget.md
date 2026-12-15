@@ -42,6 +42,8 @@ panel's width and height, then return to their previous size on restore.
   set `1`–`6` to include the visible label in the document outline, including while fullscreen.
   The label keeps its typography and tooltip. A native or ARIA heading in the `label` slot
   keeps its own level. Use `none` or remove the attribute to omit the widget's heading semantics.
+  A label with no accessible text (a blank `label`, or `label`-slot content that is blank or
+  hidden) renders no heading, so the outline never gains an unnamed entry.
 - `sublabel: string = ''` — secondary header copy with the same removal, empty-string and recovery
   behavior.
 - `collapsible: boolean = false` (reflected — shows the collapse/expand chevron button)
@@ -55,7 +57,8 @@ panel's width and height, then return to their previous size on restore.
   `url()` are ignored.
 - `size: LyraSize = 'm'` (reflected) — density on the shared size scale: `s` (and the smaller
   `xs`/`2xs`) tightens header/body padding for constrained spaces; `m` and larger keep the regular
-  padding.
+  padding. Removing the attribute reads back `m`; an unsupported attribute value or property write
+  reads back, and reflects, `m`.
 - `backdropInset: string = ''` (attribute `backdrop-inset`) — overrides the fullscreen backdrop's
   CSS `inset`; when empty or invalid, the backdrop remains viewport-filling (`0`) independently of
   `fullscreenInset`
@@ -66,7 +69,10 @@ unknown; ariaLabel?: string }` (`icon` takes any decorative Lit content). Each e
   `ariaLabel`; if both labels are omitted, the button uses `viewId` as a last-resort accessible name.
   Empty (the default) renders the single unnamed default slot as the sole view.
   Up to 256 valid records are snapshotted; IDs must be unique, nonempty, and whitespace-stable.
-  Malformed/hostile entries are ignored without rejecting the component update.
+  Malformed/hostile entries are ignored without rejecting the component update: a throwing index
+  getter costs only that position, and an unreadable `length` yields no views. `omittedViews`
+  always describes the snapshot `views` currently returns, even after a write made from inside an
+  entry's getter.
 - `activeViewId: string = ''` (attribute: false) — the currently active view's `viewId`; defaults to the
   first entry of `views` (or `''` when `views` is empty). Settable directly to control the active
   view externally; also updated internally when a view toggle is clicked. `activeView`, a
@@ -84,8 +90,16 @@ unknown; ariaLabel?: string }` (`icon` takes any decorative Lit content). Each e
   a `storageKey` there is no persistence and storage is never touched — listen for
   `lr-toggle` and persist the state yourself.
 
-The fullscreen dialog receives the host's `aria-describedby` references. A fullscreen request
-listener can resolve the request by writing `fullscreen` synchronously. The view events carry the
+The fullscreen dialog receives the host's `aria-describedby` references, including a target added
+after the widget went fullscreen; only the element that owns the dialog role (the native carrier
+when one presents the widget, else `[part="base"]`) is described. A fullscreen request
+listener can resolve the request by writing `fullscreen` synchronously. A toggle request listener
+that detaches, reparents or adopts the widget ends that interaction: `collapsed` keeps its value,
+no `lr-toggle` fires and nothing is persisted. Reconnecting a fullscreen widget re-decides its
+native carrier for the new position before presenting it again. Collapsing a fullscreen widget
+moves focus back into its panel only when the collapse hid focus the widget held and the widget is
+the topmost overlay; focus in a stacked overlay above it is left alone, and expanding never moves
+focus. The view events carry the
 widget's own name, so a view switcher inside the panel body never reaches a
 `lr-widget-view-change` listener.
 
@@ -142,7 +156,11 @@ Header items wrap when needed to keep ordinary slotted actions at their intrinsi
 header rows (`actions` and `view-toggles`) scroll horizontally on their own when their content is
 still too wide, and each independently paints a `--lr-scroll-fade-size` edge fade while — and only
 while — it actually overflows, so a clipped row reads as scrollable rather than truncated. The
-overflow is measured, not assumed: a row that fits is left unmasked.
+overflow is measured, not assumed: a row that fits is left unmasked, and adding or removing a
+slotted action re-measures the `actions` row even while it stays populated. Under forced colors the
+pressed view toggle paints `Highlight`/`HighlightText`, at rest and while held. The panel renders
+no template whitespace, so an inherited `white-space: pre*` adds no blank lines to the body or a
+view pane.
 Forced-colors mode disables those decorative masks while retaining the native scroll owners. The
 body is the block-axis scroll owner whenever the widget receives a constrained height, so the
 header remains fixed while deep body content scrolls.

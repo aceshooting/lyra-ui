@@ -50,7 +50,7 @@ when `detail.value.length === 0`.
   any toggle is pressed. An assignment none of whose values names an owned toggle yet (made before
   any toggle exists, or while the toggles still lack their `value`s) is held and applied once a
   toggle carrying one of those values arrives, whether that value is set as an attribute or as a
-  property; a later assignment or press drops it.
+  property; a later assignment or press drops it. Moving the group in the DOM keeps it held.
 - `disabled: boolean` (reflected, default `false`) — disables every owned toggle without changing any
   toggle's own `disabled`, leaving zero tab stops; re-enabling restores each toggle's own state.
 - `orientation: LyraOrientation` (reflected, default `'horizontal'`) — arrow-key axis and layout.
@@ -70,8 +70,8 @@ when `detail.value.length === 0`.
 The request's `detail: { value, previousValue, option }` (`LyraToggleGroupToggleRequestDetail`) is
 the group value that **would** result, the value as it stands, and the toggle the user acted on (kept
 by identity). `preventDefault()` keeps every toggle unchanged and no `lr-change` follows; assigning the
-group's `value` from a listener resolves the request the same way, and a listener that disables the
-group, or moves the option out of it or makes it unavailable, drops the change. `lr-change` carries
+group's `value` from a listener resolves the request the same way, and a listener that disables,
+detaches or adopts the group, or moves the option out of it or makes it unavailable, drops the change. `lr-change` carries
 `{ value, previousValue, option }`. Both details are detached, frozen snapshots. The group **consumes each owned
 toggle's `lr-toggle-toggle-request` and `lr-change`** and republishes them as these two events, so an
 ancestor never receives two differently shaped sequences for one interaction, and a listener on an
@@ -94,7 +94,7 @@ Arrows only move focus — Enter and Space toggle the focused toggle. Disabled, 
 become the tab stop, and ignore activation, a pointer click included. When
 the tab-stop toggle is removed or hidden the stop clamps to the next available toggle, else the
 previous one, and focus lost with a removed or hidden toggle moves to the new stop unless the user had
-already moved it elsewhere.
+already moved it elsewhere; a replacement toggle that has not rendered yet receives focus once it has.
 
 **Methods:** `focus(options?)` focuses the current tab stop; `blur()` releases whichever owned toggle
 holds focus; `click()` toggles the current tab stop through its full activation path, so the request

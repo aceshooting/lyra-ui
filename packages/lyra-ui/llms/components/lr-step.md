@@ -25,7 +25,8 @@ label, optional description and status text. Mirrors `wa-step`. Granular import:
 stepper is `clickable`) — booleans, reflected; `variant: 'neutral' | 'brand' | 'success' | 'warning' |
 'danger' = 'brand'` (cosmetic marker color; an upcoming `brand` step keeps a neutral outline, and
 `neutral` paints from the neutral normal fill and border rather than the brand-tied loud tier; an
-unsupported or removed value falls back to `brand`, as an unsupported `attention` does to `none`);
+unsupported or removed value, from markup or script, falls back to `brand`, as an unsupported
+`attention` does to `none`);
 `attention: 'none' | 'pulse' | 'bounce' = 'none'` (marker animation, off when the application scope or system requests reduced motion);
 `active` (reflected; the stepper keeps it in sync); `with-description`
 (server rendering hint). The stepper sets the step's number, `locked` state (a `linear` stepper) and
@@ -48,7 +49,8 @@ author-defined states: each space-separated CSS identifier is published as `:sta
 `<lr-step custom-states="error">` with `lr-step:state(error)::part(marker) { border-color: var(--lr-color-danger); }`.
 The step's own names (`active`, `completed`, `loading`, `disabled`, `locked`, `clickable`), invalid
 identifiers, duplicates, names over 64 characters and names after the 32nd are ignored. It is a
-styling hook only (status text and stepper behavior are unchanged), so pair it with a visible cue.
+styling hook only (status text and stepper behavior are unchanged), so pair it with a visible cue. Removing the
+`name` or `custom-states` attribute restores `''`.
 **Accessibility:** host `role="listitem"`; `aria-current="step"`
 sits on the focused element (the inner button while clickable, the host otherwise).
 

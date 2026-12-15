@@ -103,6 +103,8 @@ of showing the complete list. An empty or unmatched query never creates a curren
 `autocomplete='off'`, `inputMode=''` (attribute `inputmode`), `enterKeyHint=''`
 (attribute `enterkeyhint`), `spellcheck=false`,
 `autocapitalize=''`, and `autocorrect=true` forward native editing guidance in searchable mode.
+`autocorrect` reads as a boolean; writes also take the string vocabulary, where `'off'`/`'false'`
+(ASCII case-insensitive) mean false. Shared by all four catalog pickers.
 The readonly `input: HTMLInputElement | null` exposes that native filter (null in compact mode).
 After directly changing its DOM value, dispatch a native `input` event to update filtering.
 Mode changes, reset and reconnect clear unfinished filtering without changing the reset default.
@@ -116,7 +118,10 @@ in both modes, following the country picker's event contract.
 (`detail: { value, previousValue }`, the proposed code while `value` still holds the current one).
 `preventDefault()` keeps the current value and suppresses the change sequence and `lr-clear`; a
 listener may instead resolve it by assigning `value` itself, which also suppresses the built-in
-commit. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
+commit. A listener that disables, detaches or adopts the picker, or removes the proposed entry,
+cancels the choice, as does a picker disabled (directly or by its fieldset) or an entry
+unavailable before the request: the visible control's display, including a searchable filter's
+text, is restored to the current value, and it reports no `lr-activate`/`lr-clear` for the choice. This veto is shared by all four catalog pickers. An accepted user choice or clear updates
 `value` synchronously, then emits exactly one `input`, `lr-input`, `change`, `lr-change` sequence. The prefixed details are
 `LyraCurrencyChangeDetail { readonly value: string; readonly previousValue: string }`.
 Re-selecting the current code, programmatic

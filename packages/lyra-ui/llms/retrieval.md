@@ -1416,7 +1416,11 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
 - `withoutSearch: boolean = false` (attribute `without-search`) — omits the built-in source filter.
 - `readonly: boolean = false` (reflected) — locks selection changes while keeping search, folder
   expansion, and keyboard inspection usable; disables the built-in select-all checkbox and
-  suppresses `lr-selection-change-request` and `lr-selection-change` from user toggles.
+  suppresses `lr-selection-change-request` and `lr-selection-change` from user toggles. While set,
+  `[part="tree"]` gets `aria-describedby` pointing at visually hidden text (localized
+  `sourcePickerReadonlyDescription`, English "Read-only. Selection cannot be changed.") so assistive
+  technology announces that the still-checkable rows cannot be changed; the description is absent
+  otherwise.
 - `label?: string` — fallback name for the source tree; omission uses the localized picker label,
   while an empty or whitespace-only string falls back to the localized name too
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — as a JS-only property while

@@ -39,7 +39,7 @@ can put controls in its own trailing corner.
 snap pitch), `gap: number | string = 8` (both axes), `collision: 'reject' | 'push' | 'overlap' =
 'reject'`, `cellsDraggable: boolean = false` (attribute `cells-draggable` — pointer drag plus
 Ctrl/Cmd+Arrow), `cellsResizable: boolean = false` (attribute `cells-resizable` — the resize handle
-plus Ctrl/Cmd+Shift+Arrow; both use the visual arrow direction, so under `dir="rtl"` ArrowLeft widens a cell and ArrowRight narrows it), `readonly: boolean = false` (reflected — disables every gesture
+plus Ctrl/Cmd+Shift+Arrow; both use the visual arrow direction, so under `dir="rtl"` ArrowLeft widens a cell and ArrowRight narrows it; a chord that adds Alt/Option is left to screen readers and the OS), `readonly: boolean = false` (reflected — disables every gesture
 grid-wide), `accessibleLabel: string | null = null` (attribute `aria-label`, falls back to a
 localized grid name, including for whitespace alone; an explicitly empty value leaves the region
 unnamed), `omittedCells: number` (read-only — input positions beyond the 1,000-position `layout`
@@ -108,7 +108,10 @@ attribute restores 12 columns.
   `LyraDashboardPlacementResult` — readonly public authoring/result types.
 - `resolveLyraDashboardPlacement(layout, candidateCellId, requested, columns, policy)` — the only public
   runtime layout utility. It returns an immutable normalized result; collision indexing,
-  clamping, sorting, and push-cascade helpers are intentionally implementation-private.
+  clamping, sorting, and push-cascade helpers are intentionally implementation-private. An
+  unreadable `requested` (null, a throwing accessor, a revoked proxy) returns `accepted: false`
+  instead of throwing, and a `push` whose displaced cells cannot all settle overlap-free within the
+  safe integer range is rejected rather than returning an overlapping layout.
 - `LyraDashboardCellMoveDetail`, `LyraDashboardCellResizeDetail`,
   `LyraDashboardCollisionDetail`, and `LyraDashboardLayoutChangeDetail` — readonly event-detail
   interfaces used by `LyraDashboardGridEventMap`.

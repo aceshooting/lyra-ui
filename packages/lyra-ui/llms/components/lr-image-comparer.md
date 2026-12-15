@@ -75,3 +75,6 @@ cleared on pointer cancellation, blur, or disconnect.
 ```
 
 ---
+
+An out-of-range, blank or non-numeric `position` attribute is repaired to the clamped value it
+reads as (for example `150` becomes `100`), not left disagreeing with the property.

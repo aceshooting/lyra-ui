@@ -41,13 +41,21 @@ The default `europe` layout and the `world` layout use country codes. `us-states
 - `layout: TileMapLayout = 'europe'` — `'europe' | 'world' | 'us-states'`, the built-in schematic
   arrangement; ignored while `tiles` is set
 - `tiles?: Readonly<Record<string, TileMapPosition>>` (attribute: false) — custom positions keyed by
-  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`
+  uppercase code; `TileMapPosition` is `readonly [column: number, row: number]`. Enumeration stops
+  after 4,096 keys (the grid's cell count), and only own data positions are read
 - `label: string = ''` — accessible map name, also the visible figure caption; a host `aria-label`
-  takes precedence for the plot and table names
-- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column
+  takes precedence for the plot and table names. Blank or whitespace-only text never names anything:
+  the localized `"Map"` names the plot and table and the figure caption stays hidden. An
+  authored empty host `aria-label` marks the plot decorative (`aria-hidden`), while the ranked
+  table keeps a real caption
+- `valueLabel: string = ''` (attribute `value-label`) — heading for the legend and value column; a
+  blank value uses the localized `"Value"`
 - `withDataTable: boolean = false` (attribute `with-data-table`) — shows the ranked table visually
 - `valueFormatter?: (value: number) => string` (attribute: false) — formats legend endpoints, square
   titles and table values
+
+`regions` and `tiles` are read by identity: reassign them, or call `requestUpdate()` with no
+arguments after changing them in place, to refresh the projection.
 
 The legend uses the minimum and maximum plotted values, including negative values. `valueLabel` (`value-label`) labels the legend and the table's value column. `valueFormatter` formats values across the plot, legend and table. The ranked native table is available to screen readers by default. Set `withDataTable` (`with-data-table`) to show it visually. Forced-colors mode always displays the numeric alternative.
 

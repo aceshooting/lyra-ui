@@ -25,7 +25,8 @@ its own tab stop would be a poor keyboard experience. Instead, like `lr-heatmap`
 `[part="svg"]` is **one tab stop with roving arrow-key focus**: `ArrowRight`/`ArrowDown` move the
 focus cursor to the next word in **declaration order** (not weight/placement order),
 `ArrowLeft`/`ArrowUp` to the previous, `Home`/`End` to the first/last, and `Enter`/`Space` fires
-`lr-word-activate` for the currently-focused word. Tab focus announces the current word, starting with the first word on initial entry.
+`lr-word-activate` for the currently-focused word (an auto-repeated Enter/Space is consumed so a
+held key never scrolls the page, but it does not activate again). Tab focus announces the current word, starting with the first word on initial entry.
 Enter/Space can activate it immediately. A
 `[part="focus-ring"]` `<rect>` is drawn around the focused word, and a
 shared light-DOM polite sink announces `"${text}, ${weight}"` on every focus move. Mount is silent,
@@ -62,7 +63,10 @@ number, color?: string, group?: string }` snapshots; malformed/hostile records a
   records, bounds each string to 256 characters and all retained word strings to 16,384 characters,
   marking shortened strings with an ellipsis and disclosing omitted input through `[part="limit"]`.
   The returned sequence and records are frozen; assign a new array after changes (re-assigning the
-  same array is ignored).
+  same array is ignored). An assignment made from inside a record getter while an outer array is
+  being read wins over that outer array. A collection whose `length` is not a nonnegative safe
+  integer (for example a proxy reporting a fractional or non-finite length, or one that throws) is
+  treated as empty for `words` and `legend`, and leaves `palette` unset.
 - `minFontSize: number = 12` (attribute `min-font-size`) — px, applied to the lowest-weight word;
   a finite value is clamped to `[1, 512]` (so `0`/a negative value floors at `1px`, and an oversized
   value caps at `512px`); a non-finite value (`NaN`/`Infinity`) falls back to the default `12px`
@@ -124,7 +128,8 @@ selected words; it does not relabel top-K omission or rejected source labels as 
 Invalid input uses `part="error"` and `wordCloudPreparedUnavailable`. Numeric values use the
 effective locale; `.strings` overrides apply to visible messages and announcements. Mount,
 reconnect and adoption are quiet; later changed summaries announce politely and invalid-input
-transitions announce assertively through the shared light-DOM sink.
+transitions announce assertively through the shared light-DOM sink. A locale, `lang` or `.strings`
+change that only rewords an unchanged summary is not announced again.
 
 The component captures a bounded immutable snapshot of host-authored metadata. After changing a
 mutable descriptor or its revision, assign `preparedWords` again (the same identity is accepted)
@@ -149,8 +154,15 @@ of arbitrary raw tokens belongs to the caller's keyed catalog. The result is imm
 
 **Methods:** `refreshTheme(): void` — forces a relayout so the `--lr-font` custom property is
 re-read from computed style (font-family affects the canvas text measurement layout depends on).
-The component's theme watcher calls it automatically when inherited theme typography changes; the
+The component's theme watcher calls it automatically when inherited theme typography changes, and
+the component re-checks typography and palette tokens when it is moved to another parent or
+adopted into another document (where the same font tokens can resolve to different faces); the
 method remains available for a host theme system that needs an explicit synchronous refresh.
+
+**Descriptions:** a host `aria-describedby` or `ariaDescribedByElements` (including a target
+added after render) describes the focusable `[part="svg"]`, followed by the prepared `summary` and
+the `limit` row when they render. Host IDREFs are resolved in the host's tree and never copied
+verbatim into the shadow root.
 
 **Events:** `lr-word-activate` fires from the single SVG pointer surface or Enter/Space on the
 current word. Its frozen readonly detail is typed `{ text: string; weight: number; group?: string;

@@ -54,7 +54,9 @@ while open; changes made while closed remain quiet, and the notice appears on th
   restores reflection and prevents query/active-row opening side effects
 - `query: string = ''` — current search text. Set it before opening to prefill the input or while
   open to update the results. An accepted close clears it. Typing and the clear button emit a
-  bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent.
+  bubbling, composed `lr-query-change` with `detail.query`. Programmatic writes are silent, and
+  the search field always shows the current value, including when an `lr-query-change` listener
+  reverts it. A non-string write is treated as an empty query.
 - `manualFilter: boolean = false` (attribute: `manual-filter`) — display the supplied commands
   in their original order regardless of the query. Listen for `lr-query-change` and assign
   `commands` when ranked results arrive. An empty array shows the empty state.
@@ -65,7 +67,10 @@ href?, target?, rel?, shortcut?, keywords?: readonly string[], disabled?, icon?,
   must be nonempty and unique; invalid rows are omitted and the first duplicate wins. Replacing or
   reordering the array preserves the active command by `commandId`. `icon` is an optional leading glyph (a `TemplateResult`,
   an emoji string, etc. — not restricted to a square icon) rendered in the `icon` part before the
-  label; a command with no `icon` renders no `icon` part at all. A runtime `keywords` value that is
+  label; a command with no `icon` renders no `icon` part at all. Only text, a finite number, an
+  element, or a Lit template/directive result read through own data properties renders; any other
+  icon (a symbol, a proxy or accessor-backed template, a plain object) is ignored and the command
+  renders without it. A runtime `keywords` value that is
   not an array is ignored, as are non-string members, without dropping otherwise-valid commands.
   Filtering is case-insensitive
   substring matching over `label` + `description` + `group` + `keywords` joined together (not
@@ -107,7 +112,8 @@ act only while the search field (or the dialog surface) has focus: Enter or Spac
 clear button clears the query instead of running a command.
 Shift, Alt, Ctrl, and Meta chords, IME composition, and previously handled keys pass through.
 Pointer hover highlights a row visually. Click selects the hovered row. A non-empty query announces its localized result
-count through the shared polite announcement sink; a query matching nothing announces
+count through the shared polite announcement sink, which the palette mounts when it opens so the
+first announcement is not lost; a query matching nothing announces
 `commandPaletteEmpty`. Unchanged results and the initial render are silent.
 
 **Events:** `lr-retry-request` (null detail) requests another attempt at the current manual query. Cancelable `lr-show` (`detail: null`) before opening; cancelable `lr-close-request`

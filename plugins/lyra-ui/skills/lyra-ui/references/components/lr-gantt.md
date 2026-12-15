@@ -123,7 +123,9 @@ gantt.addEventListener('lr-task-move', (event) => {
 
 **Pointer** (`editable`): drag a bar to move it (vertically in the resource view to reassign it),
 its `resize-handle-start`/`resize-handle-end` to change an edge, its `progress-handle` to change
-progress. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
+progress. The progress handle follows the progress along the bar's lower edge but stops short of the
+resize handles, so all three stay reachable at 0% and 100%; an editable chart leaves a little space
+below its last row for it. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
 hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
 finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
 and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
@@ -144,9 +146,11 @@ edge changes only by pointer; a move plus an end change reaches the same placeme
 and dragged rows, are mounted; connectors are drawn for visible dependencies touching the mounted
 row window.
 
-**Responsive:** below a 40rem allocation the table shows only the title column; below 30rem it
-narrows and the splitter hides; below 20rem the table is visually hidden (row headers stay
-available to assistive technology) and the toolbar is icon-only.
+**Responsive:** below a 40rem allocation the table shows only the title column (the keyboard
+skips the hidden columns); below 30rem it narrows and the splitter hides; below 20rem the table
+is visually hidden (row headers stay available to assistive technology) and the toolbar is
+icon-only. The thresholds measure the host's content box (padding, borders and transforms do not
+count) and follow the root font size.
 
 **Forced colors:** bars and milestones keep a border, critical bars a double border, connectors
 use `CanvasText` (violated ones stay dashed), and progress, the today line and the selected row use

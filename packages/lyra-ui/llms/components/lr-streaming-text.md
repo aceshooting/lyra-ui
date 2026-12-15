@@ -49,7 +49,7 @@ left-to-right direction inside mixed-direction content.
   Concrete entries win on duplicate keys; only requested loaders execute. The composed element
   reuses its combined map until either property receives a new map object.
 
-The rest of `<lr-markdown>`'s configuration surface forwards verbatim too, each defaulting to
+The rest of `<lr-markdown>`'s configuration surface (along with `.strings` overrides) forwards verbatim too, each defaulting to
 exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-markdown>`'s defaults:
 
 - `tabSize: number = 4` (attribute `tab-size`) — forwarded to the composed `<lr-markdown>`'s own

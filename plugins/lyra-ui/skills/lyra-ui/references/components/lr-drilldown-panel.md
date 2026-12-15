@@ -25,18 +25,23 @@ source-card, document-preview, and entity-card primitives.
 - `path: readonly LyraDrilldownNode[] = []` (attribute: false) — host-owned breadcrumb trail. Each
   node uses `nodeId` and may carry readonly `evidence`, `documents`, and `entities` collections.
   Evidence records use `evidenceId`, documents use `documentId`, and entities use `entityId`.
-  When a path update removes the focused breadcrumb control, focus moves to the current crumb
-  or to the panel if the path is empty.
+  When any update (a path change, a category switch, a removed `runs` slot, a shrinking page)
+  removes or disables the focused control, focus moves once the composed children have settled: to
+  the current crumb for the breadcrumb, the active tab for the tab strip, else the first focusable
+  control in the content, else the panel itself. Focus a listener already moved outside the panel is
+  left alone. A revoked proxy anywhere in the path reads as an empty collection.
 - `activeCategory: LyraDrilldownCategory | '' = ''` (attribute `active-category`, reflected) —
   controlled category authority. Empty or unavailable values resolve to the first populated
-  category without mutating the property. A tab interaction emits a change request; the host
+  category without mutating the property; an unknown value is stored as `''` and a present attribute
+  is rewritten to `''`. A tab interaction emits a change request; the host
   accepts it by assigning `event.detail.category`.
 - `types: readonly LyraNodeTypeStyle[] = []` (attribute: false) — shared node-type badge styles
   forwarded to composed entity cards. The shape is structurally identical to the graph/entity
   node-style vocabulary.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — names the nested tab group or
   sole category region. `null` leaves a tab strip unnamed and falls back to the sole category
-  label; an explicit empty string is preserved.
+  label; an explicit empty string is preserved. A non-empty host `aria-label` attribute wins over an
+  empty property.
 - `communityLabel: string = ''` (attribute `community-label`) and
   `withoutFocusButton: boolean = false` (attribute `without-focus-button`) — forwarded to active
   entity cards; `without-focus-button` hides each card's built-in focus action.
@@ -45,7 +50,11 @@ Structured inputs cross a realm-neutral schema boundary. The component clones an
 accepted records, nested arrays, and entity property maps; ignores accessors, malformed records,
 whitespace-unstable identities, and later duplicate IDs; and bounds the retained model to 256 path
 nodes, 1,000 records per category, 256 type styles, and 128 entity properties. A localized range
-under `limit` truthfully reports source input omitted by a ceiling.
+under `limit` truthfully reports source input omitted by a ceiling; a path whose bounded tail holds
+no valid node renders the empty state and announces no range.
+
+The host's `strings` overrides are forwarded to the composed breadcrumb, tab group, source cards,
+document previews and entity cards, so one `.strings` assignment reaches their messages too.
 
 Only the effective category's child components are mounted, and each child's module (source card,
 document preview, entity card) loads the first time its category renders, so a drilldown that never
@@ -70,7 +79,8 @@ arrowing across tabs does not request expensive categories until Enter/Space com
   wrapper events carrying the current `nodeId` and the relevant `evidenceId`, `documentId`, or
   `entityId`. The document-highlight wrapper carries `{ nodeId, documentId, highlightId }`,
   preserving the preview event's domain-specific highlight identity. Raw events from owned source
-  cards, previews, entity cards, and tabs are contained;
+  cards, previews, entity cards, and tabs (including the tab group's cancelable
+  `lr-tab-group-select-request`, so an ancestor cannot veto a category request) are contained;
   events from consumer-owned `runs` slot content continue bubbling normally.
 
 `--lr-drilldown-panel-gap` controls spacing between the breadcrumb and content (default `var(--lr-space-m)`).

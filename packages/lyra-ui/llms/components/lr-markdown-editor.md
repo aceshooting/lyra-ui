@@ -32,7 +32,9 @@ component entry registers `lr-markdown` on the first preview, so a write-only ed
 Until it is defined, or if it cannot be registered or its optional `marked`/`dompurify` peers are
 missing, the preview shows the value as plain text with a localized `preview-error` notice,
 announces the failure once, and fires `lr-preview-error`. Events from the internal renderer do not
-leave the editor.
+leave the editor. The renderer receives the editor's message locale and `strings`, and an editor
+adopted into another document keeps an already upgraded renderer. Validity and `aria-invalid`
+follow `readonly`, `minlength` and `maxlength` changes in the same render.
 
 Toolbar actions (`Mod` is Ctrl, or Command on Apple platforms):
 
@@ -109,7 +111,9 @@ toolbar.addEventListener('click', (event) => {
 
 Plus `name`, `required`, `disabled`, `spellcheck`, `autocapitalize`, `autocorrect`, `wrap` and `autofocus`.
 
-**Methods:** `applyFormat(action)` (returns whether an edit was made), `selectionRect()`, `focus()`,
+**Methods:** `applyFormat(action)` (returns whether an edit was made; an action that would leave the
+text unchanged, or one a `beforeinput` listener answers by disabling, locking or previewing the
+editor, makes none; an `input` listener's rewrite of the edit is kept), `selectionRect()`, `focus()`,
 `blur()`, `click()`, `select()`, `setSelectionRange()`, `setRangeText()`, `checkValidity()`,
 `reportValidity()`, `setCustomValidity()`, `resetValidity()`, `getForm()`, and the `input` getter (the
 internal textarea).

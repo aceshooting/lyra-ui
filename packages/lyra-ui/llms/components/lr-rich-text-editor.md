@@ -85,13 +85,14 @@ cancelable `beforeinput` first; `link` without `href` opens the inline link edit
 `getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `caretRect()`,
 `replaceBeforeCaret(length, text)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
 `reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`
-when it failed closed.
+when it failed closed or the editor was disconnected first (reconnecting starts a new promise).
 
 **Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
 `lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
 (`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
 the content yourself with `insertContent()`), `lr-content-filtered` (`detail: { source, removed }`,
-`source` is `'paste'`, `'drop'`, `'value'` or `'insert'`), `lr-editor-error` (`detail: { error }`),
+`source` is `'paste'`, `'drop'`, `'value'` or `'insert'`; for a paste, drop or insertion it fires before
+that edit's `input`), `lr-editor-error` (`detail: { error }`),
 `focus` and `blur`.
 
 **Slots:** `label`, `hint`, `error`, `toolbar-start`, `toolbar-end`.
@@ -125,9 +126,23 @@ the content yourself with `insertContent()`), `lr-content-filtered` (`detail: { 
 `--lr-form-control-required-offset`.
 
 **Composition.** Pair `lr-selection-change`, `selectionRect()` and `applyFormat()` with
-`<lr-selection-toolbar>` for a floating toolbar; `textBeforeCaret()`, `caretRect()` and
-`replaceBeforeCaret()` give mention completion its caret. Server rendering emits the label, hint and
-frame with a busy, non-editable content region; the value renders once the editor mounts.
+`<lr-selection-toolbar>` for a floating toolbar. For mentions, pass the editor itself to
+`attachMentionTrigger()`: it implements `LyraMentionTextSurface` (`textBeforeCaret(max)`, which is
+`''` while a range is selected, `caretRect()` and `replaceBeforeCaret(length, text)`), so
+`<lr-mention-popover>` opens at the caret, ArrowUp/ArrowDown move focus into its list, Enter or Tab
+inserts the chosen label after the trigger as plain text in one undoable edit, and Escape closes it.
+Those keys never reach the editor's own handlers while the popover consumes them. Server rendering
+emits the label, hint and frame with a busy, non-editable content region; the value renders once
+the editor mounts.
+
+```ts
+import { attachMentionTrigger } from '@aceshooting/lyra-ui/components/lr-mention-popover.js';
+
+const dispose = attachMentionTrigger(editor, popover, {
+  trigger: '@',
+  items: [{ suggestionId: 'ada', label: 'Ada' }],
+});
+```
 
 ```html
 <script type="module">

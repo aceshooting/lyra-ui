@@ -77,7 +77,8 @@ thumbnails for jumping between items in every mode; each uses the item's `thumbn
 full image (a bounded 15-position window with `imageSource`). `withoutNavigation` (attribute `without-navigation`, default
 `false`): Hides the previous/next buttons. Swiping and the arrow keys still navigate. `withoutZoom`
 (attribute `without-zoom`, default `false`): Disables zooming and removes the zoom button and the
-embedded zoom controls.
+embedded zoom controls (unmounted, not just hidden; focus on them moves to the close button). The
+embedded frame receives the lightbox's `.strings` overrides.
 
 **Methods:** promise-based `show()`, `hide()`, and `close(reason?)`, plus `next()`, `previous()`, and
 `goTo(index)`. `show()`/`hide()` resolve after the successful rendered transition; a veto resolves
@@ -123,8 +124,10 @@ object. Use
 `lr-close-request` for vetoes and `lr-close` for accepted dismissals.
 `lr-after-hide` follows once the exit animation has finished. Both after-events fire straight after
 the render under `prefers-reduced-motion` or a zero duration, `show()`/`hide()` resolve with them,
-and a transition interrupted by the opposite one emits no after-event. Removal while open cannot be vetoed and reports reason
-`unmount`. `lr-index-change` (`detail: { index }`, fired
+and a transition interrupted by the opposite one emits no after-event. The closing surface keeps its
+top-layer stacking and scroll lock until the exit animation finishes; removal during that animation
+ends it without `lr-after-hide`. Removal while open cannot be vetoed and reports reason
+`unmount`; moving an open lightbox re-presents it, including inside a newly opened native modal. `lr-index-change` (`detail: { index }`, fired
 for internally-driven navigation — a button, a thumbnail, a swipe, a keyboard shortcut, or
 `next()`/`previous()`/`goTo()` — and when a shrinking active collection normalizes the index; **not** when a consumer sets
 `index` directly); `lr-item-change` (`detail: { index, previousIndex, item, previousItem }`, the
@@ -299,7 +302,9 @@ Match them with `[part~="…"]` when querying.
 Motion: `--show-duration`/`--hide-duration` (or `--lr-lightbox-panel-duration`, default
 `--lr-duration-base`) drive the open/close and slide animations, which are flattened under
 `prefers-reduced-motion`; `lr-after-show`/`lr-after-hide` wait for the open/close motion to finish
-(the host stays painted with `data-closing` until the exit motion ends).
+(the host stays painted with `data-closing` until the exit motion ends). With slotted items only the
+viewer surface joins the top layer: the host stays `display: contents`, and the gallery items stay
+in place and inert while the viewer is open.
 `--slide-gap` (`--lr-lightbox-slide-gap`), `--thumbnail-size` (`--lr-lightbox-thumbnail-size`) and
 `--media-border-radius` (`--lr-lightbox-media-radius`) style slides and the strip.
 Upstream-named styling properties: `--backdrop-color` (scrim), `--backdrop-filter` (default `none`,

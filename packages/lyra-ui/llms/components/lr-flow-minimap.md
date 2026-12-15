@@ -110,7 +110,13 @@ viewport-to-content ratio. The token inherits from ancestors; set it to `0` to o
 - On a canvas whose node bounds dwarf the visible viewport — the case the minimap exists for — the
   raw viewport rectangle can collapse to a couple of pixels. The separate transparent hit area is
   floored and grown symmetrically around the exact visible rectangle; keyboard and drag math still
-  read the canvas viewport directly.
+  read the canvas viewport directly. The floor is recomputed when the minimap is resized or
+  revealed from `display: none`.
+- Only a primary-button press drags the viewport rectangle. Its focus ring is drawn inside the
+  rectangle so the map's clipping never hides it. A host `aria-describedby` is projected onto the
+  map region and follows a description element that mounts later. A `for` written before the
+  first update is still resolved. Nodes with a `statusVariant` paint from
+  `--lr-flow-status-<variant>-color`.
 
 **Additional API surface:**
 

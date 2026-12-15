@@ -30,7 +30,12 @@ Mirrors `wa-stepper` (its `wa-step` children are `<lr-step>`) and has two author
 fires a non-cancelable `lr-step-select`, and the host decides whether/how `steps` changes in response.
 
 **Child mode**: with an empty `steps` array and `<lr-step>` children, the stepper owns the current
-step. A non-empty `steps` array always wins.
+step. A non-empty `steps` array always wins. `goTo()`, `next()` and `previous()` read the children as
+they are at the call, so a step appended or un-hidden in the same turn is reachable at once. A focused
+step that `linear` locks hands focus to the current tab stop. The child-mode list never scrolls, so it
+takes no edge fade and no read-only scroll stop. Unsupported script writes of `orientation`,
+`narrowOrientation` and `orientationBreakpointBasis` resolve to their defaults, and removing the
+`active` attribute restores `''`.
 
 ```html
 <button data-stepper="previous flow">Back</button>

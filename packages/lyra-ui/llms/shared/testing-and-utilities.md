@@ -750,7 +750,8 @@ inlineSize: number; blockSize: number }> }`.
   `minute` and `hour` are also supported. Supply the quantity measured per the selected interval.
 
   `formatScaledUnit(value, { unit, locale?, minPrefix?, maxPrefix?, unitSeparator?, ...digits })`
-  from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
+  from `@aceshooting/lyra-ui/utilities/format.js` (or the `@aceshooting/lyra-ui/utilities` barrel)
+  formats custom unit symbols such as Wh and var.
   Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
   scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
   Pass `{ minorUnits: 2 }` to `formatNumber()` to format integer cents as major units. The scale must be a nonnegative safe integer. Invalid scaled inputs produce the locale’s NaN text. Integer strings and integral scaled amounts retain the bigint range. Fractional amounts follow the native `Intl.NumberFormat` decimal-string exponent range and display precision.
@@ -960,11 +961,13 @@ resume(): void; isTopmost(): boolean; isActive(): boolean; dismissBackdrop(): bo
   accepts `AnnounceOptions { force? }`; and `AnnouncerTimerHost` provides `setTimeout(handler,
 timeout)` plus `clearTimeout(handle)`. `AnnouncementSinkOptions` exposes `document`, `source`, and
   `messageTtlMs`; its `AnnouncementSink` handle exposes readonly `element` and `politeness`, mutable
-  `messageTtlMs`, `announce(text)`, and `release()`.
+  `messageTtlMs`, `announce(text)`, and `release()`. `announce()` returns `true` when the message is
+  accepted (appended or queued) and `false` when it is dropped: empty text, a released handle, no
+  mount target, an invisible source, or a source behind an active native modal.
   Exact sink contracts are `acquireAnnouncementSink(politeness: AnnouncementPoliteness, options?:
 AnnouncementSinkOptions): AnnouncementSink`, `AnnouncementSinkOptions { document?: Document;
 source?: Element; messageTtlMs?: number }`, `AnnouncementSink { readonly element: HTMLElement;
-readonly politeness: AnnouncementPoliteness; messageTtlMs: number; announce(text: string): void;
+readonly politeness: AnnouncementPoliteness; messageTtlMs: number; announce(text: string): boolean;
 release(): void }`, and `AnnouncerTimerHost { setTimeout(handler: () => void, timeout: number):
 number; clearTimeout(handle: number): void }`.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and

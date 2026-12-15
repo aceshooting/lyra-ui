@@ -33,8 +33,8 @@ root:
 | --- | --- | --- |
 | `data` | — | `readonly unknown[]`, default `[]`. The records; never mutated. Assign a new array to re-aggregate. |
 | `fields` | — | `readonly LyraPivotField[]`, default `[]`. `accessor` defaults to the record's own property named `id`; `type: 'date'` groups into calendar days in `timeZone` (default `'UTC'`); `type: 'number'` groups and orders numeric strings as numbers. |
-| `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first. |
-| `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first. |
+| `rows` | — | `readonly string[]`, default `[]`. Row field ids, outermost first; at most 32 are nested (later ids are ignored). |
+| `columns` | — | `readonly string[]`, default `[]`. Column field ids, outermost first; at most 32 are nested (later ids are ignored). |
 | `measures` | — | `readonly LyraPivotMeasure[]`, default `[]`. Empty counts records. |
 | `sort` | — | `LyraPivotSort \| null`, default `null`. Orders row members within each parent by that measure's row total. |
 | `collapsedKeys` | — | `readonly string[]`, default `[]`. Keys of collapsed row groups, stable across data changes. |
@@ -42,6 +42,12 @@ root:
 | `withBuilder` | `with-builder` | Shows the field builder. Defaults to `false`; reflects. |
 | `maxRenderedRows` | `max-rendered-rows` | Most row members rendered (the grand-total row is extra). Defaults to `500`; at least 1. |
 | `maxRenderedColumns` | `max-rendered-columns` | Most value columns rendered, counting each measure. The grand-total columns always render. Defaults to `100`; at least 1. |
+
+Arrays (`data`, `fields`, `rows`, `columns`, `measures`, `collapsedKeys`) are read through their own
+data properties only: an accessor-backed entry is skipped, and a revoked proxy or unreadable array
+counts as empty. At most 10,000 entries of each config array are read. Each property of a field,
+measure or sort object is read once, and one that throws reads as missing. A zero aggregate is
+always `0`, never `-0`, so `min` and `max` do not depend on which zero came first.
 
 **Methods:** `exportData(format: 'csv' | 'tsv', options?: LyraCsvTextOptions): string`
 serializes the rendered grid: one header row per column field plus a measure row, one leading column
@@ -132,7 +138,10 @@ of `option` chips, so screen readers pass the keys through; the Values area adds
 aggregation `<select>` per field-backed measure beside its chips. Removing the measure `sort` refers
 to also clears `sort` and fires `lr-pivot-sort-change`. Chips also drag by mouse, pen or touch, so a
 touch that starts on a chip moves it instead of scrolling the page; Escape, a cancelled
-pointer or a lost capture abandons the drag. Each applied change is announced through the shared
+pointer, a lost capture, turning `with-builder` off, or a change that removes the dragged chip
+abandons the drag. When a change removes the focused chip or disclosure button, focus moves to the
+same field's chip (else a neighbour) or to the nearest visible parent group, unless focus has
+already moved to another control. Each applied change is announced through the shared
 polite live region, and a prevented one the host did not apply is announced as not applied.
 
 For a visible copy control, compose `lr-copy-button` and let the table supply the text:

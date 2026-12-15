@@ -160,7 +160,9 @@ the day), Home/End to the month's first/last day; stepping past the rendered gri
 `lr-week-select` (`detail: { start, end }`, from an enabled week-number button),
 `lr-month-change` (`detail: { viewDate }`, from the prev/next buttons and out-of-grid arrow moves),
 `lr-month-select` (the selected month's first local day in `detail.viewDate`), and
-`lr-year-change` (`detail: { year, viewDate }` when navigating years).
+`lr-year-change` (`detail: { year, viewDate }` when navigating years). A month-view event's
+`click` bubbles to host and ancestor listeners; it emits `lr-event-select` and does not select the
+day. Changing `view` or `viewDate` while a day holds focus moves focus to the new view's tab stop.
 
 For example, set `calendar.dayParts = (_date, { date }) => restDates.has(date) ? ['day-rest'] : []`.
 Use a visible shape or border style to distinguish the state when system colors are active:

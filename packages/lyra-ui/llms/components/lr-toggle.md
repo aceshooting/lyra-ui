@@ -47,7 +47,7 @@ row width. Text-bearing adornments remain capped so they leave space for the lab
 - `disabled: boolean = false` (reflected) — an owning group's `disabled` is projected without
   changing it.
 - `value: string = ''` — item identity inside an `lr-toggle-group`, echoed in event details; never
-  submitted.
+  submitted. Removing the `value` attribute or assigning `null`/`undefined` restores `''`.
 - `variant: LyraVariant` (reflected, default `'neutral'`) — the semantic row for the pressed fill and
   indicator. Unsupported values fall back to `neutral`.
 - `appearance: LyraToggleAppearance` (reflected, default `'plain'`) — `plain` (text-only chrome with a
@@ -68,7 +68,7 @@ Both toggle events carry `detail: { pressed, value }` (`LyraToggleChangeDetail`)
 `pressed` is the proposed state while the property still holds the old one; `preventDefault()` keeps
 the current state and no `lr-change` follows, and a listener may instead resolve the request by
 assigning `pressed` itself during the dispatch, which suppresses the built-in commit the same way;
-a listener that disables or removes the toggle also drops the commit. Neither fires for a
+a listener that disables, removes or adopts the toggle into another document also drops the commit. Neither fires for a
 programmatic write or while disabled. The toggle never emits the library's
 disclosure events `lr-toggle` or `lr-toggle-request`; its own request is named by the boolean-control
 family rule (`lr-switch-toggle-request`, `lr-checkbox-toggle-request`). **Inside an

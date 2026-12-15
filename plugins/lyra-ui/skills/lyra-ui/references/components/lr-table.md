@@ -27,7 +27,7 @@ states. Sort requests are cancelable; accepted client requests update `sortKey`/
 rows, while server mode leaves that state controlled. `columns[].heatValue` opts into a shared heat
 scale; `rowTotal`/`grandTotal` position caller-computed totals in a trailing column.
 
-Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid and associate the visible message with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values.
+Numeric `lr-table` editors accept column options `editMin`, `editMax` and `editStep` (including `'any'`). Return a message from `editInvalid(row)` to mark the editor invalid (danger border) and associate the visible message, painted in the danger tone, with that field. Numeric editors display and accept the effective locale’s digits and decimal separator, and emit numeric values; a value that overflows to an infinity is refused like a malformed one, and the editor stays open. A localized persistent (`'always'`) numeric editor keeps a draft in progress across unrelated `rows` updates, commits once per Enter, and keeps its own request, validity and settle events inside the table.
 
 The default entry registers `lr-pagination` and `lr-skeleton` the first time the table pages or
 renders skeleton loading rows.
@@ -120,7 +120,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `priority` hides a column when its `[part='base']` content overflows: `'low'` hides first,
   then `'medium'` if overflow remains. It uses the `ResizeObserver` check from
   `scroll-mode="auto"`, adapts to actual overflow rather than a fixed token threshold, and can be
-  reversed with `[part='reveal-columns-button']`; `sticky` pins headers/cells to the logical start
+  reversed with `[part='reveal-columns-button']`. Nothing is priority-hidden while the table is
+  stacked, and replacing `columns` re-measures rather than reusing the old columns' widths; `sticky` pins headers/cells to the logical start
   or end while scrolling. Sticky columns stack in logical order using
   `--lr-table-sticky-offset` rather than overlap. Open overlays in a sticky cell stay on top. A sticky body cell's
   background always matches its own row's effective fill — striped, selected, hovered, or pressed —
@@ -174,8 +175,11 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `resizable` adds a focusable separator `[part='resize-handle']` and emits `lr-column-resize` with
   the live width in CSS pixels. Drag it, or use logical ArrowLeft/ArrowRight for 10px steps (mirrored
   under RTL), Shift+Arrow for 50px steps, Home for the minimum, End for an explicit pixel
-  `maxWidth`, and Enter (or double-click) to fit the column to its content; explicit pixel `minWidth`/`maxWidth` values bound both input paths. The separator
-  exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes. Only the
+  `maxWidth`; explicit pixel `minWidth`/`maxWidth` values (a single `px` length, any letter case)
+  bound both input paths, and any other value falls back to the themed minimum. Only a primary
+  button press starts a drag. The separator
+  exposes its current/minimum/bounded-maximum pixel width through ARIA value attributes, its current
+  value always clamped into that range. Only the
   _commit_ is vetoable — see `lr-column-resize-request` under Events. A canceled or vetoed drag
   restores the separator's value with the width. Stacked tables hide the handle, since column
   widths do not apply to stacked cards.
@@ -187,6 +191,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the shared domain, so the _other_ tinted columns' scale shifts around a cell that shows no tint at
   all. Define both on one column only when that override is the intent; to tint _and_ style, return
   only non-background declarations (`color`, `fontWeight`, `textAlign`, …) from `cellStyle`.
+  A `cellStyle` that throws, returns a non-object or a record whose keys cannot be read styles that
+  cell with nothing; camelCase vendor names (`webkitTextStroke`) gain their leading dash.
 - `columns[].editTrigger: 'double-click' | 'always'` — `'double-click'` opens one transient editor:
   Enter commits/closes, Escape cancels/closes, and native `change` commits (including blur after
   a text edit). Closing returns focus to the cell only while the editor still held it, so a
@@ -306,7 +312,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   not work under `table-layout: auto`, so `'auto'` can never mean "never fixed". See the gotchas for
   the two consequences of the fixed algorithm worth knowing before opting in
 - `sortKey: string = ''` (attribute `sort-key`)
-- `sortDir: 'asc'|'desc' = 'asc'` (attribute `sort-dir`)
+- `sortDir: 'asc'|'desc' = 'asc'` (attribute `sort-dir`) — a removed or unsupported value reads
+  as `'asc'`
 - `sortIndicators: TableSortIndicators = 'active'` (attribute `sort-indicators`) — `'all'` adds a
   muted bidirectional indicator to each inactive sortable header, reserving the same space as the
   active chevron. The default retains only the active column's indicator. This presentation does
@@ -319,14 +326,16 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (the default) `'client'` is a **no-op** — the
   input order is preserved verbatim — so a table that never sorts renders identically either way.
   Sorting applies to the whole filtered set _before_ client pagination slices the page, so page 1
-  holds the globally-smallest rows rather than a re-sorted slice
+  holds the globally-smallest rows rather than a re-sorted slice. Dates sort by time even when they
+  come from another realm (an iframe). A removed or unsupported value reads as `'client'`
 - `defaultSortDir: 'asc'|'desc' = 'asc'` (attribute `default-sort-dir`) — the direction applied
   whenever header activation switches sorting to a **different** column, including the first column
   ever sorted, for any column that does not declare its own `columns[].defaultSortDir` (that
   column-level value wins first when set — see `columns` above). Re-activating the column that is
   already `sortKey` toggles between `'asc'` and `'desc'` instead, so `defaultSortDir` never
   overrides a direction the user just chose for the column they are still on. Set `'desc'` for a
-  most-recent-first or highest-first table
+  most-recent-first or highest-first table. A removed or unsupported value, here or in a column's
+  `defaultSortDir`, reads as `'asc'`
 - `viewRows: readonly T[]` (readonly; computed, no attribute) — `rows` after filtering and
   (client-mode) sorting, ignoring pagination — the same set `columns[].footer(rows)`/
   `grandTotal(rows)`/the heat-tint domain already compute over. Read this instead of
@@ -336,7 +345,9 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `pageRows: readonly T[]` (readonly; computed, no attribute) — `viewRows` sliced to the page
   currently rendered in `<tbody>`. This frozen projection retains its identity until its row,
   sort, filter or page inputs change
-- `rowsTruncated: boolean` (readonly) — `true` when the assigned rows exceed admission capacity;
+- `rowsTruncated: boolean` (readonly) — `true` when admission stopped at `maxRows` with at least
+  one further row still to come (a source that throws part-way or misreports its `length` is
+  judged by what admission actually read);
   excluded rows are not shown, counted, paged or exported. The localized `row-limit` part reports
   the number actually retained, and post-mount truncation changes are announced politely.
 - `rowKey?: (row: T) => K` (attribute: false) — derives each row's stable identity for
@@ -347,7 +358,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   omitted; the first valid occurrence wins. The element's second type parameter (`K`, default `string | number`) is this callback's return
   type
 - `selectionMode: 'none'|'single'|'multiple' = 'none'` (attribute `selection-mode`, reflected) —
-  opt-in self-managed row selection; the default remains presentational
+  opt-in self-managed row selection; the default remains presentational. A removed or unsupported
+  value reads (and reflects) as `'none'`
 - `maxSelected?: number` (attribute `max-selected`) — caps multiple selection at a nonnegative
   whole count. Adding a key at the cap replaces the oldest key. Bulk assignments keep the newest
   admitted keys in insertion order, including off-page keys. Zero allows no selection. Omission
@@ -355,13 +367,16 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
 - `selectedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false) — the single selection
   store in every mode, bounded to `maxRows` keys. Single mode enforces at most one key; multiple mode
   toggles membership. Malformed and whitespace-only string keys are omitted, while valid
-  unmatched/off-page keys remain controlled state for server pagination. Reads return immutable detached `ReadonlySet`
+  unmatched/off-page keys remain controlled state for server pagination. Reading the assigned
+  iterable stops after a bounded number of entries even when they are all duplicates or invalid,
+  and an assignment made while it is being read (from its own iterator) wins. Reads return immutable detached `ReadonlySet`
   facades; reassign a new set to update
 - `filterable: boolean = false` (attribute `filterable`, reflected) — renders a localized search
   field above the grid
 - `filterText: string = ''` (attribute `filter-text`) — controlled filter text. Removing the
-  attribute clears the effective filter safely while retaining native removal readback; a later
-  supplied value filters normally.
+  attribute clears the effective filter safely while retaining native removal readback (and offers
+  no clear control for it); a later supplied value filters normally. The field re-asserts this
+  value on every render, so a listener that resets it during `lr-filter-change` is reflected.
 - `filter?: (row: T, text: string) => boolean` (attribute: false) — typed predicate used by the
   filter field; when omitted, rows are matched against their JSON representation. Default search
   reuses locale-folded text for primitive and frozen scalar records. Mutable rows, nested containers,
@@ -381,7 +396,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   (attribute `loading-label`) — controls the busy appearance while loading;
   omission localizes `tableLoading`, while a supplied string (including `''`) renders verbatim
 - `loadingAppearance: 'spinner'|'skeleton'|'refresh' = 'spinner'` (attribute `loading-appearance`, reflected) —
-  how `loading` renders. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
+  how `loading` renders (a removed or unsupported value reads as `'spinner'`). Skeleton placeholder
+  rows take no hover, press or pointer cursor. `'refresh'` keeps visible rows dimmed and inert, marks the grid busy,
   and keeps the filter and header available. A refresh with no visible rows uses the spinner.
   `'spinner'` replaces the whole grid with an indeterminate spinner.
   `'skeleton'` instead renders the real table — the same `<colgroup>` (declared _and_ drag-resized
@@ -404,7 +420,7 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   the total from filtered rows
 - `paginationMode: 'client'|'server' = 'client'` (attribute `pagination-mode`, reflected) — client
   mode slices rows and updates `page`; server mode leaves `page` controlled and bounds the supplied
-  page to `pageSize`
+  page to `pageSize`. A removed or unsupported value reads as `'client'`
 - `unknownTotal: boolean = false` (attribute `unknown-total`, reflected) — server pagination with
   no total, only `hasNext`: the pager's indeterminate mode (previous/next around a page-number
   field; no numbered page list, `/ totalPages` readout or item-range summary). Ignored outside
@@ -426,7 +442,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   renders no selector
 - Editable columns emit `lr-cell-edit` on commit and never mutate the supplied row object.
 - `groupBy?: (row: T) => string | number` (attribute: false) — inserts a non-focusable full-width
-  group row wherever this key changes between consecutive rendered rows. Supply `rows` with each
+  group row wherever this key changes between consecutive rendered rows (compared as `Map` keys
+  are, so consecutive `NaN` keys stay one group). Supply `rows` with each
   group already contiguous; the table renders the groups in their first-appearance order in `rows`
   and never reorders them. A client-mode sort is applied **within** each group, so sorting a
   grouped table on a column unrelated to the group key reorders rows inside their groups and
@@ -487,7 +504,8 @@ cell: (row) => unknown }` — `cell` is required for every `editTrigger` except 
   `lr-row-expand-toggle` (`expanded: false`) immediately **before** the accepted one — the one
   exception being a displaced row that is filtered or paged out of view, which has no `row` object
   for the detail to carry and is reported through `expandedRowKeys` alone. An unrecognized attribute
-  value falls back to the controlled behaviour rather than self-managing
+  value reads (and reflects) as `'none'`, the controlled behaviour. A request listener that removes
+  the table, switches `expansionMode` or replaces `expandedContent` cancels that activation
 - `expandedRowKeys: ReadonlySet<string | number> = new Set()` (attribute: false; `ReadonlySet<K>` on a
   parameterized element) — expanded state bounded to `maxRows` keys. Who writes it depends on
   `expansionMode`: under the default `'none'` the table never mutates it and consumers reassign it
@@ -710,7 +728,7 @@ parts. While `error` is set, the built-in failed-load `error` host exports `erro
 the error host and its inner parts render standalone.
 
 - `scrollMode: 'self' | 'page' | 'auto' = 'self'` (attribute `scroll-mode`, reflected) — which element
-  scrolls when the table overflows. `'self'` makes `[part="base"]` the scroll container, which is
+  scrolls when the table overflows (a removed or unsupported value reads as `'self'`). `'self'` makes `[part="base"]` the scroll container, which is
   what pairs with `--lr-table-max-height` and makes the sticky header pin inside the table's own
   viewport. `'page'` hands scrolling back to the document. Needed because a scroll container clips
   **both** axes — CSS offers no way to scroll one and not the other — so an *uncapped* table that is

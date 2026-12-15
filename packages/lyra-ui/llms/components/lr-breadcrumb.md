@@ -63,7 +63,7 @@ ID-reference relationships, form associations, and submission attributes. Source
 and compatible subtrees update live; identity-compatible clone nodes are patched in place instead of
 being disconnected and recreated. An item-level separator takes precedence when added, and the
 shared separator returns when the override is removed. The first visible item in the default
-slot never renders a leading separator. An item's default slot is
+slot never renders a leading separator, including after an item moves between trails. An item's default slot is
 its label; `start`/`prefix` and `end`/`suffix` are the two upstream adornment vocabularies, and
 `separator` overrides the `/` fallback.
 

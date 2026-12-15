@@ -71,7 +71,9 @@ variants `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`, `--lr-icon-b
 
 **Properties:** `src: string = ''`, `name: string = ''`, `alt?: string`,
 `fit: LyraImageFit = 'contain' | 'width' | 'actual'` (reflected; invalid writes normalize to
-`contain`), `zoom: number = 1` (reflected), `minZoom: number = 0.5` (attribute
+`contain`), `zoom: number = 1` (reflected; out-of-range and non-finite writes, and a later
+`minZoom`/`maxZoom` change, clamp it into the active bounds on update so the property and attribute
+read back the scale shown), `minZoom: number = 0.5` (attribute
 `min-zoom`), `maxZoom: number = 4` (attribute `max-zoom`), `zoomStep: number = 0.25` (attribute
 `zoom-step`) — `minZoom`/`maxZoom`/`zoomStep` are pure pass-throughs to the embedded
 `<lr-pan-zoom>` as its own `.minZoom`/`.maxZoom`/`.zoomStep`, which does the actual
@@ -91,7 +93,11 @@ even when they were assigned in the same task; `resetZoom()` keeps the pan posit
 Promise<boolean>` resolves a canonical finite, positive, in-bounds `region` anchor (or unique
 highlight id) after the image loads, scrolls its rendered target into the pan/zoom viewport, and
 reports true only when the target visibly intersects that viewport. Malformed/out-of-range regions
-report false.
+report false. Replacing `src` retires a navigation still retrying against the previous image (it
+resolves false without `lr-anchor-result`); a request made after the new `src` was assigned, or a
+declarative `anchor` assigned in the same update, targets the new image. Embedded zoom controls
+receive this element's `.strings` overrides. An unfinished annotation draft is discarded when the
+panorama renderer takes over the image.
 
 **Events:** `lr-load` (`detail: { naturalWidth, naturalHeight }`), `lr-zoom-change` (`detail: {
 zoom }`), `lr-rotation-change` (`detail: { rotation }`) and `lr-fit-change` (`detail: { fit }`),

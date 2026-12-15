@@ -82,7 +82,8 @@ current state, so the switch never slides at all rather than sliding and snappin
 `input`/`lr-input`/`change`/`lr-change` follow. A listener can instead answer by assigning `checked`
 itself during the dispatch, which suppresses the built-in write the same way. It does not fire for a
 programmatic `.checked` assignment, `form.reset()`, session-state restoration, while the control is
-disabled, or for an arrow key naming the state the switch already holds. A refused toggle also
+disabled, or for an arrow key naming the state the switch already holds. A listener that disables,
+detaches or adopts the switch into another document cancels the toggle. A refused toggle also
 leaves the control pristine: it does not count as the interaction that reveals
 `:state(user-valid)`/`:state(user-invalid)`, so refusing a required switch's first toggle cannot
 flash a validation error for a change that never happened. Blurring the control, or a
@@ -113,6 +114,8 @@ validity fails and the switch is not disabled.
   forwarding-slot assignment and later mutations
   keep the visual wrapper synchronized; element-only and visible `aria-hidden` decorations retain
   it. A host `aria-label` wins by presence, including an explicitly empty value; whitespace-only is ignored.
+  An associated external `<label for>` or wrapping `<label>` with text names the switch in place of
+  this slot, as it does `lr-checkbox`.
 - `hint` — custom hint content.
 - `help-text` — Shoelace alias for the same hint surface.
 - `error` — custom error content.

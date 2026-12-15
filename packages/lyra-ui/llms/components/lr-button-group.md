@@ -27,7 +27,8 @@ use `lr-toggle-group`.
 
 - `orientation: LyraOrientation = 'horizontal'` (reflected; the shared
   `'horizontal' | 'vertical'` layout axis, with no component-local alias; an unsupported attribute
-  value resolves to `'horizontal'`)
+  or property value, or removing the attribute, resolves to `'horizontal'` and the reflected
+  attribute is rewritten to match)
 - `label: string = ''` — accessible group-name fallback; a host `aria-label`, when present, wins
   including an explicitly empty value
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible group name ahead of

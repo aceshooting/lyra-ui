@@ -42,7 +42,8 @@ whose main grows.
 **Properties:**
 
 - `view: 'mobile' | 'desktop' = 'desktop'` (reflected) — current allocation-derived presentation.
-  Unsupported values normalize to `desktop`.
+  Unsupported values normalize to `desktop`, and an unsupported attribute is rewritten to the
+  normalized value.
 - `navOpen: boolean = false` (attribute `nav-open`, reflected) — mobile drawer state. Navigation is
   visible on desktop independently. The state is retained through a desktop crossing, so returning
   to mobile restores the same open drawer rather than replacing its content.
@@ -63,8 +64,8 @@ whose main grows.
   stylesheets, which a `style-src` nonce does not govern).
 - `navigationPlacement: 'start' | 'end' = 'start'` (attribute `navigation-placement`, reflected) —
   a logical placement: `start` is left in LTR and right in RTL; `end` is the reverse. Unsupported
-  values normalize to `start`, and the drawer also uses the start edge while the attribute is
-  absent.
+  values normalize to `start` (an unsupported attribute is rewritten to it), and the drawer also
+  uses the start edge while the attribute is absent.
 - The native `tabIndex` property reflects the host's `tabindex` attribute. The Page sets it to `-1` by default
   and preserves an authored value. The default keeps the host programmatically focusable so a
   skip link or URL fragment can transfer focus into the main content.
@@ -73,7 +74,8 @@ whose main grows.
   a slotted control carrying `data-toggle-nav`, can still own the action. While no toggle is shown,
   its container takes no part in the header layout, so slotted header content spans the header.
 - `strings`/`locale` and host `aria-label` follow the shared localization contract. `aria-label`
-  overrides the localized name of the internal navigation landmark.
+  overrides the localized name of the internal navigation landmark and mobile drawer dialog; an
+  empty, blank or whitespace-only value keeps the localized `navigation` name, since both need one.
 
 **Methods:** `showNavigation(): void`, `hideNavigation(): void`, and
 `toggleNavigation(): void` update `navOpen`. `visiblePixelsInViewport(element: HTMLElement | null):
@@ -95,12 +97,18 @@ The default mobile toggle is a native button. Its localized `toggleNavigation` a
 `aria-expanded` changes between `true` and `false`. The button also has `aria-haspopup="dialog"`
 and `aria-controls` pointing to this Page's unique drawer. Opening
 uses Lyra's shared modal overlay stack for inerting, scroll lock, Escape/backdrop dismissal, focus
-trapping, stacking, reconnect suspension, and focus return. Modal inerting is scoped to the live
+trapping, stacking, reconnect suspension, and focus return. Moving an open Page (a same-instance
+reparent) re-resolves its native modal presentation for the new position, for example out of or
+into an open modal `<dialog>`, and adopting it into another document forgets openers recorded in
+the previous one. Modal inerting is scoped to the live
 drawer root, so header/main/footer siblings inside the Page become inert without inerting the
 drawer itself. Every custom `navigation-toggle` and the composed descendant that actually receives
 focus are wired to the same state with `aria-haspopup="dialog"`, synchronized `aria-expanded`, and
-the localized `toggleNavigation` label when unnamed. Any available assigned control opens the same Page-owned drawer,
-while disabled, `aria-disabled`, hidden, and inert controls remain non-actions. The same holds for
+the localized `toggleNavigation` label when unnamed (a blank or whitespace-only `aria-label` counts
+as unnamed). Any available assigned control opens the same Page-owned drawer, including one
+forwarded through another component's slot, while disabled (natively, or by a custom element's
+`disabled` attribute or property), `aria-disabled`, hidden, and inert controls — or ones inside a
+hidden, inert or `aria-hidden` ancestor — remain non-actions and take no hover or pressed fill. The same holds for
 `data-toggle-nav` controls, and one inside a nested Page toggles only that nested Page. The component
 supplies the real drawer to the shared controls owner; current browsers normalize that inward
 private relationship to the public Page host. Generated whole-value state remains authoritative
@@ -130,7 +138,8 @@ descriptive text, while `navigation-toggle-icon` needs a glyph.
 The focus-visible skip link has a localized `Skip to content` fallback and focuses the unique
 internal `<main>`. Native URL fragments cannot address an id inside a shadow root, so the Page host
 is the unique, programmatically focusable fragment target; activation then focuses and scrolls its
-own main landmark. Multiple Page instances therefore never share a global `#main-content` target.
+own main landmark, instantly under reduced motion (`prefers-reduced-motion` or
+`data-lr-motion="reduce"`) even when the page sets `scroll-behavior: smooth`. Multiple Page instances therefore never share a global `#main-content` target.
 
 **Slots (15):** default (main content), `aside`, `banner`, `footer`, `header`, `main-footer`,
 `main-header`, `menu`, `navigation`, `navigation-footer`, `navigation-header`,

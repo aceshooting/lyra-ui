@@ -130,3 +130,6 @@ variant's quiet tint.
 - the `icon` slot yields to a loadable `image` and becomes the fallback if the image fails.
 
 ---
+
+An image error is attributed to the image that failed: a late error from a replaced `image` no
+longer hides the new one. Image URLs are checked against the avatar's own document.

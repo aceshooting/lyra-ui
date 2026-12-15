@@ -855,7 +855,7 @@ These named interfaces and helper signatures are available to typed integrations
   sharedState: unknown;
   error?: { message: string; code?: string };
 }`
-  `applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[]): unknown`
+  `applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[], limits: LimitOverrides<AgentStreamLimits> = {}): unknown`
   `createAgentStreamState(limits?: LimitOverrides<AgentStreamLimits>): AgentStreamState`
   `parseJsonPatch(value: unknown, limits: LimitOverrides<AgentStreamLimits> = {}): JsonPatchOperation[] | null`
   `reduceAgentStreamEvents(state: AgentStreamState, events: readonly AgentStreamEvent[]): AgentStreamState`

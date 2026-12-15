@@ -1828,6 +1828,12 @@ constraint validation — its own `disabled` or `readonly`, or an ancestor `<fie
 reports no violation and publishes neither `:state(invalid)` nor
 `:state(user-invalid)`, matching native `:invalid`. `required`/`optional` keep publishing.
 
+**Shared field tokens.** `--lr-form-control-touch-font-size-min` (default `16px`; `0px` disables
+it) floors the font size of the editable text surface under a coarse or hover-less pointer so
+mobile Safari does not zoom on focus. `--lr-form-control-invalid-border-color` (default
+`var(--lr-color-danger)`) paints the resting border while the field matches
+`:state(user-invalid)`, the same shared token every field-shaped control honours.
+
 **CSS parts:** `limit` (input-loss notice), `form-control` (the complete label, control, hint, error, and listbox frame),
 `form-control-label` (the `<label>` element containing the `label` property and slot), `trigger` (closed-dropdown mode's
 `<button role="combobox">`, also its positioning anchor), `combobox` (free-text mode's input
@@ -4670,6 +4676,11 @@ outer pair. One bubbling/composed `lr-invalid` alias fires when native validity 
 constraint validation (own `disabled` or `readonly`, or an ancestor `<fieldset disabled>`) it
 reports no violation and publishes neither `:state(invalid)` nor
 `:state(user-invalid)`.
+
+**Shared field tokens.** As on `lr-model-select`: `--lr-form-control-touch-font-size-min` (default
+`16px`; `0px` disables it) floors the editable text surface's font size under a coarse or
+hover-less pointer, and `--lr-form-control-invalid-border-color` (default
+`var(--lr-color-danger)`) paints the resting border while the field matches `:state(user-invalid)`.
 
 **CSS parts:** `limit` (input-loss notice), `form-control` (the complete field frame), `form-control-label`, `trigger` (closed-dropdown mode), `combobox`/`combobox-input`
 (free-text mode), `provider-badge`, `listbox`, `option`, `option-icon` (an object-shaped catalog

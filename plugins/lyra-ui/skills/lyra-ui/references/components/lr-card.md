@@ -158,9 +158,10 @@ for a raised card without a `::part(base)` rule. `--lr-card-interactive-hover-sh
 card given only a resting shadow keeps that exact shadow on hover.
 `--lr-card-interactive-hover-transform` (default `none`) moves an `actionable`/linked card while
 hovered (for example `translateY(-2px)` for a lift) and is suppressed under
-`prefers-reduced-motion: reduce`; `--lr-card-transition` (default `border-color
-var(--lr-transition-fast), box-shadow var(--lr-transition-fast), transform
-var(--lr-transition-fast)`) replaces the hover transition. The `fill-body` attribute
+`prefers-reduced-motion: reduce` and `data-lr-motion="reduce"`; `--lr-card-transition` (default
+`border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast), transform
+var(--lr-transition-fast)`) replaces the hover transition, and is itself suppressed under both
+reduced-motion preferences, so a custom duration never animates there. The `fill-body` attribute
 (`fillBody: boolean = false`, reflected) makes `[part="body"]` a column flex box that fills the
 card's spare height, with `--lr-card-body-gap` (default `0`) between its children, so one child can
 pin itself to the bottom with `margin-block-start: auto` in an equal-height grid.
@@ -247,7 +248,9 @@ pin itself to the bottom with `margin-block-start: auto` in an equal-height grid
   `<lr-button>` retargets to the host, but its composed path still contains the internal native
   `<button>`.
 - a click whose composed path starts on `[part='activation-button']` skips that walk entirely and
-  always activates — it _is_ the whole-card action, so there is nothing to disambiguate.
+  always activates — it _is_ the whole-card action, so there is nothing to disambiguate. A text
+  selection inside the card suppresses only a pointer click on the content (the mouseup that ends a
+  drag-selection); keyboard Enter/Space and `click()` still activate while text is selected.
 - with `href`, `[part='base']` is a stretched real anchor sibling behind the visible content rather
   than an ancestor of it. Clicks from noninteractive slotted content are delegated to that anchor;
   composed-path arbitration leaves native and Lyra buttons, links, and fields independent. The

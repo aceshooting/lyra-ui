@@ -904,7 +904,8 @@ messageTtlMs?: number /* = 5000 */ }`. Library components pass their host as `so
   subtree; bind `source` to a semantic box when that exact distinction matters. A source adopted
   away from the acquired `document` also fails closed until its owner reacquires a sink.
   Returns an `AnnouncementSink` handle: `element`, `politeness`, a writable `messageTtlMs`,
-  `announce(text: string): void` and `release(): void`.
+  `announce(text: string): boolean` (`true` when the message is accepted, `false` when it is
+  dropped) and `release(): void`.
 - One region per `(document, politeness)` pair, shared by every consumer and **ref-counted**: it is
   mounted on the first `acquire()` and removed from the DOM when the last handle `release()`s.
   Mounting happens at acquire time, ahead of any text, because assistive tech has to have been
@@ -1108,7 +1109,7 @@ called. Phase transitions ("Paused.", "Resumed.", "Refreshing now.") are announc
 
 ## `lr-mention-popover`
 
-Connect a native text field, `lr-input`, or `lr-textarea` with
+Connect a native text field, `lr-input`, `lr-textarea`, `lr-markdown-editor` or `lr-rich-text-editor` with
 `attachMentionTrigger(field: LyraMentionField, popover: LyraMentionPopover, options: LyraMentionTriggerOptions): () => void`.
 The binding accepts `LyraMentionTriggerOptions { trigger: string; closing?: string | undefined;
 terminators?: readonly string[] | undefined; items?: readonly LyraMentionItem[] | undefined }`.
@@ -1125,6 +1126,13 @@ const dispose = attachMentionTrigger(field, popover, {
 ```
 
 Typing `[[Meet` filters the popover. Choosing the item inserts `[[Meeting notes]]` and places the caret after the closing token. The binding preserves surrounding text, forwards keyboard navigation and pauses during input composition. While the binding is attached, `lr-mention-select` is cancelable so a listener can veto insertion or supply its own edit. A standalone popover emits a noncancelable selection notification. Assign a new `popover.items` array to change candidates. Call `dispose()` on teardown.
+
+A field without a native text control, such as `lr-rich-text-editor`, connects through
+`LyraMentionTextSurface { textBeforeCaret(max: number): string; caretRect(): DOMRect | null;
+replaceBeforeCaret(length: number, text: string): boolean }`: the binding reads the trigger and query
+from the text before a collapsed caret, the popover positions at `caretRect()`, and the completion is
+inserted as plain text through `replaceBeforeCaret()`. Navigation keys move real focus into the list,
+as for a textarea.
 
 The composing text control owns the insertion range. Recheck the live caret and query before applying a selected
 suggestion if the user can move the caret while the list stays open.
@@ -3096,7 +3104,7 @@ updates stay visible without repeatedly interrupting the screen reader. Overall 
 bytes across the queue, and the overall rate sums the active transfer rates. An unknown total in
 the queue makes the overall progress indeterminate. The expanded list starts with 100 rows and
 Show more reveals the next batch and moves keyboard focus into the revealed rows when the button
-itself disappears. The summary and bulk actions include the whole queue. Throughput and remaining
+itself disappears. The summary and bulk actions include the whole queue, up to the first 10,000 transfers. Throughput and remaining
 time expire after ten seconds without a new snapshot, so a stalled connection reads as unknown
 rather than as its last speed; while transfers are active, assign a fresh snapshot (even with
 unchanged counters) at least that often.

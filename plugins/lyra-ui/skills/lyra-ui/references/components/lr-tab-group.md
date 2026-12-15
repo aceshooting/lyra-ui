@@ -45,7 +45,20 @@ on `hashchange`.
 
 With manual activation, removing the focused unselected tab rehomes actual focus to a valid survivor
 while retaining a valid selected tab and panel. This repair emits no show/hide events and preserves
-focus already held by an outside control.
+focus already held by an outside control. When the active tab leaves while focus rests on another
+surviving tab, that focus stays put; replacing every tab in one update selects the first navigable
+new tab rather than leaving every panel hidden.
+
+The internal overflow drawer's lifecycle events (`lr-show`, `lr-hide`, `lr-close` and the rest)
+stay inside the group, so a `lr-close` listener on the group only sees closable `<lr-tab>`
+descriptors. Selecting an overflow menu item returns focus to More only when a selection listener
+has not moved it elsewhere; a focused close action, More control or menu item whose tab leaves hands
+focus back to the strip, and `<lr-tab>.blur()` also releases More or the menu item standing for a
+collapsed tab. While the drawer module is still loading, focus stays on the visible strip. Disabled
+overflow items and an exhausted `fixed-scroll-controls` control read as unavailable and show no
+pressed state. A panel whose name matches another tab's internal projection slot (`x-tab` beside a
+tab for `x`) still renders in its own panel. Unsupported script writes of `placement`, `activation`
+and `overflow` resolve to their defaults, and removing the `active` attribute restores `''`.
 
 In a host with a definite block size, `fill-body` (`fillBody`) stretches the active panel to the
 body's block size and moves scrolling into the panel content, the same attribute `lr-card` and

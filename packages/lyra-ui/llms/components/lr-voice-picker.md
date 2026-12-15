@@ -9,7 +9,7 @@
 - **Release history** [CHANGELOG.md](../../CHANGELOG.md)
 - **Deprecations** none
 - **Optional peers** none
-- **Themeable via** 19 parts, 52 custom properties — see this component's own `@csspart`/`@cssprop` list below
+- **Themeable via** 19 parts, 54 custom properties — see this component's own `@csspart`/`@cssprop` list below
 - **Tokens by part** (prefer these over a `::part()` rule) `form-control-label`: `--lr-form-control-required-content`; `preview-button`: `--lr-voice-picker-trigger-border-color`
 - **Library-wide behavior** (events, form association, `locale`/`strings`, tokens, TS types): `llms/shared.md`
 
@@ -170,6 +170,11 @@ outer pair. One bubbling/composed `lr-invalid` alias fires when native validity 
 constraint validation (own `disabled` or `readonly`, or an ancestor `<fieldset disabled>`) it
 reports no violation and publishes neither `:state(invalid)` nor
 `:state(user-invalid)`.
+
+**Shared field tokens.** As on `lr-model-select`: `--lr-form-control-touch-font-size-min` (default
+`16px`; `0px` disables it) floors the editable text surface's font size under a coarse or
+hover-less pointer, and `--lr-form-control-invalid-border-color` (default
+`var(--lr-color-danger)`) paints the resting border while the field matches `:state(user-invalid)`.
 
 **CSS parts:** `limit` (input-loss notice), `form-control` (the complete field frame), `form-control-label`, `trigger` (closed-dropdown mode), `combobox`/`combobox-input`
 (free-text mode), `provider-badge`, `listbox`, `option`, `option-icon` (an object-shaped catalog

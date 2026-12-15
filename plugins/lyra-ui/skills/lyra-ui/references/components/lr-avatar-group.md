@@ -106,3 +106,7 @@ tiers still paint an exactly avatar-sized disc instead of an oversized circle.
   only tab stop.
 
 `--lr-avatar-group-badge-hover-ring-color` sets the overflow badge ring color on hover and press.
+
+`size`, `shape` and `variant` normalize when set, so an unsupported value reads back as the
+default straight away and children moved in during the same task receive valid values. Under forced
+colors the pressed overflow badge shows a `Highlight` fill.

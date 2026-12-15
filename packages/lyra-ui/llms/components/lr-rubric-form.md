@@ -30,6 +30,9 @@ and error chrome is linked to that same-shadow role. A host `aria-label` wins by
 (including an explicitly empty value), while each key retains its field-level name.
 Both score branches format visible numeric labels with the effective locale (including non-Latin
 digits); segmented item values and submitted rubric values remain stable raw numbers/strings.
+A multi-point score renders segmented only when its bounds are safe integers; bounds past
+`Number.MAX_SAFE_INTEGER` render the slider, since neighbouring scores would collide. A disabled rubric disables the segmented group itself, so its `role="radiogroup"`
+reports `aria-disabled="true"`.
 
 Host `aria-describedby` references resolve in the host's root and precede local hint/error guidance
 on that aggregate group. Target replacement, removal, reinsertion, reconnection and document
@@ -110,11 +113,17 @@ required keys, and any key with an unsupported `type`, still hold it invalid. It
 state exposed as `errors.base`, rather than being attributed to one rubric key. It survives every
 `value`/`keys` write and a form reset. When
 `errorText` is empty, the current custom-validity message is rendered in the aggregate error region;
-clearing it hides that region unless the `error` slot supplies other content.
+clearing it hides that region unless the `error` slot supplies other content. While the rubric is
+barred from validation (own `disabled` or a disabled ancestor fieldset) it shows no custom-validity
+message or field errors, `errors` is empty, and `reportValidity()` reveals nothing and does not count
+as interaction. `reportValidity()` on a validating rubric always counts as interaction, so
+`:state(user-valid)` and `:state(user-invalid)` follow for a valid rubric and for one held invalid
+only by a custom error; a new `itemId` or a form reset makes it pristine again.
 `click()` forwards to the active field (the same one a submit-and-next transition auto-focuses):
 the first field that renders something focusable, skipping unsupported fields and an option-less
 multiple category, and waiting for a newly rendered or still-registering control before focusing it
-unless focus moved elsewhere meanwhile. The host therefore behaves like a single control under both
+unless focus moved elsewhere, the rubric was disabled, moved or adopted, or a newer focus request
+started meanwhile. The host therefore behaves like a single control under both
 a `<label>`-driven and a programmatic click.
 `focus(options?)` moves focus to that same active field, matching `click()`'s target; this is also
 what lets the native `autofocus` attribute reach the rubric. Call `blur()` to release focus from

@@ -42,7 +42,7 @@ semantics.
   scales the handle, track, and preset buttons via a single `--lr-time-range-size-scale` multiplier
   (not pixel-matched to `lr-input`'s row-height scale — this component's own dimensions aren't on
   that ladder); `small`/`medium`/`large` are exact aliases for `s`/`m`/`l`, and the drag hit-area
-  never shrinks below 24px (WCAG 2.5.8)
+  never shrinks below 24px (WCAG 2.5.8). Removing the attribute restores `m`
 - `disabled: boolean = false` (reflected)
 - `startLabel?: string` (attribute `start-label`) — caller-owned `aria-label` override for the start
   handle. Omitted or whitespace-only labels use localized `rangeStart` (`"Range start"` in English).
@@ -78,7 +78,8 @@ label: string; start: number; end: number; id?: string }`; a bounded frozen arra
 both fired continuously while dragging or on each arrow/Home/End/PageUp/PageDown key press; and a
 native-style composed `change` (no detail) then `lr-change` (`detail: { value: { start, end }, start, end }`), both fired
 on pointer release, keyboard keyup, handle blur while a changed keyboard gesture is still pending,
-or when a preset button is clicked. A blur commit retires the gesture before the later physical
+or when a preset button is clicked. A preset's change reports the preset's range even when
+an `input` listener rewrites it, and is skipped when a listener disabled, removed, adopted or reset the control. A blur commit retires the gesture before the later physical
 keyup, so it cannot emit a duplicate change. The focused handle's native `focus` and `blur` are
 re-dispatched from the host as bubbling, composed events. A failed native validity check emits one bubbling/composed,
 cancelable `lr-invalid` alias; cancelling it cancels the native `invalid` event and suppresses the
@@ -95,7 +96,8 @@ intrinsically legal, so there is no constraint for it to compute. A non-empty me
 clears it. The error survives handle moves, preset picks and a form reset, exactly like a native
 control — so a consumer re-validating a range on every `lr-input` calls this with the new message
 (or `''`) each time rather than expecting the movement itself to clear it. The message is
-caller-supplied and is used verbatim, never localized.
+caller-supplied and is used verbatim, never localized. While the control is barred from validation
+(disabled, or inside a disabled fieldset) the handles never report `aria-invalid="true"`.
 
 Programmatic writes to `start` and `end` are event-silent. When a controlled caller writes both in
 one update, the pair is clamped and ordered atomically (for example `90/10` becomes `10/90` without

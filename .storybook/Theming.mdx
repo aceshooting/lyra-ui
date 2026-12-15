@@ -182,7 +182,7 @@ retains no document or stylesheet after its last consumer disconnects.
 `theme.css` declares its layer order up front:
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 ```
 
 The tokens themselves sit in `lr-theme`; an optional look preset such as
@@ -205,8 +205,8 @@ application wants to opt its own rules into the shared order:
 }
 ```
 
-Every Lyra stylesheet that declares an order repeats the same five names. If your application
-declares Lyra's layers itself, name all five — including `lr-theme-preset` — because a layer missing
+Every Lyra stylesheet that declares an order repeats the same six names. If your application
+declares Lyra's layers itself, name all six — including `lr-theme-preset` — because a layer missing
 from the first statement the browser sees is appended at the end, after `lr-overrides`.
 
 ## The shadcn look

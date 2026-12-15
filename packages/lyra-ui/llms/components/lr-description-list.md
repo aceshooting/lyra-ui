@@ -19,10 +19,11 @@
 A semantic `dl` for label/value facts in a detail panel. Use property-only
 `items: readonly LyraDescriptionListItem[] = []` with
 `LyraDescriptionListItem { readonly label: string; readonly value: string | number; readonly align?: 'start' | 'end'; readonly icon?: string; readonly swatch?: string; readonly hint?: string }`. Number
-values use the effective locale, align at the logical end by default and use tabular figures.
+values use the effective locale (negative zero renders as `0`), align at the logical end by default and use tabular figures.
 Use `align: 'end'` for strings that already contain formatted numbers or amounts.
 Items are read from own data fields when assigned (reassign a new array to change them; an item
-whose fields are getters is skipped), and at most the first 10,000 render.
+whose fields are getters is skipped), and at most the first 10,000 render. An `items` write made
+while an assignment is being read wins over the outer one.
 An item `icon` (an `<lr-icon>` name, from the optional `icon-library` attribute, property `iconLibrary`) or `swatch` (any CSS
 color; an invalid one, or one that could load a resource such as `url()` or `image-set()`, is
 ignored) adds a decorative `aria-hidden` lead before the label, which

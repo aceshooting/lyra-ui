@@ -29,7 +29,8 @@ Large inputs retain at most 500 plotted samples, using the first and last finite
 bucket minima and maxima in source order. The accessible summary reports the full finite count
 and actual final value. Admission scans the current array or numeric string once without keeping
 a second full numeric array; this existing input path still performs synchronous work proportional
-to input length. Invalid samples are omitted, so plotted positions refer to finite-sample order.
+to input length. The generated summary announces a negative-zero final value as `0` and a nonzero
+final value below `1e-18` in scientific notation. Invalid samples are omitted, so plotted positions refer to finite-sample order.
 
 **Properties:**
 
@@ -47,7 +48,11 @@ to input length. Invalid samples are omitted, so plotted positions refer to fini
 **Additive Lyra extensions:**
 
 - `values: readonly number[] = []` (attribute: false) — property-only programmatic data source used
-  while `data` is empty; foreign/non-array assignments render the empty state rather than throwing
+  while `data` is empty; foreign/non-array assignments, including a revoked proxy, render the empty
+  state rather than throwing. Only own numeric data elements are read: holes, accessor-backed
+  elements (never invoked) and inherited prototype values are skipped. An array whose length
+  exceeds 1,000,000 is scanned through its present index keys, at most 1,000,000 of them, so a huge
+  sparse length does no work for its holes
 - `mark: LyraSparklineMark = 'line'`, where `LyraSparklineMark = 'line'|'bar'` (reflected) —
   chooses line/path versus bounded rectangle geometry. Fill treatment remains solely on the
   mirrored `appearance` axis

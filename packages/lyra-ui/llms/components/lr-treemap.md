@@ -33,7 +33,9 @@ available through the tooltip, the tile's accessible name, and the data table.
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` used for displayed and accessible values. Formatting follows the effective locale by default. |
 
-Each `LyraTreemapNode` has an `id`, a `label`, and optional `value` and `children`.
+Each `LyraTreemapNode` has an `id`, a `label`, and optional `value` and `children`. A missing,
+non-string, empty or whitespace-only `label` uses the node's `id` for the tile, legend, table,
+accessible name and `lr-datum-activate` detail.
 Use unique string IDs throughout the tree and positive finite weights for leaves. Branch
 weights are derived from their children. The table identifies descendants by their full path
 and remains available to assistive technology while visually collapsed. The chart displays up to
@@ -56,7 +58,8 @@ Down enters the first child and Up returns to the parent. Home and End move to t
 sibling list. Hover or keyboard focus reveals the tooltip. Escape dismisses it.
 
 **Events:** `lr-datum-activate` fires on click, Enter, or Space. It bubbles, is composed, and
-carries `{ id, label, value }` with the numeric weight.
+carries `{ id, label, value }` with the numeric weight. A chart removed from the document does
+not emit it.
 
 The legend and tiles use the shared `--lr-color-chart-1` through `--lr-color-chart-8` palette.
 A nested tile's accessible name and table row include its level and parent path.

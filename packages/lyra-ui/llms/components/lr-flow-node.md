@@ -41,6 +41,13 @@ owns none of that.
   nonblank node heading is included in its localized accessible name.
 - `statusDetail: string = ''` (attribute `status-detail`) — appended to the status line
 - `durationMs: number | null = null` (attribute `duration-ms`) — formatted into the status line
+- `statusVariant: string = ''` (attribute `status-variant`) — a host-defined state refining
+  `status` (for example `skipped`, `waiting`, `uncertain`), painted from
+  `--lr-flow-status-<variant>-color` with the `status` color as fallback. Only a lowercase key of
+  1–64 characters (`a-z`, `0-9`, `-`, starting with a letter) applies, and only while `status` is
+  set
+- `statusLabel: string = ''` (attribute `status-label`) — localized name replacing the built-in
+  status name in the chip; whitespace-only text keeps the built-in name
 - `selected: boolean = false` (reflected)
 - `size?: LyraSize` (reflected, unset by default) — density on the library's one size ladder,
   `'2xs'|'xs'|'s'|'m'|'l'|'xl'` or `'small'|'medium'|'large'`. `s` and the steps below it select the

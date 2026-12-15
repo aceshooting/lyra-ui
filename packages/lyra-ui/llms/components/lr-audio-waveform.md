@@ -56,7 +56,9 @@ local bytes, such as a recorder `Blob`, and takes precedence over `src`. `preloa
 **Trim.** `trim` (default `false`) shows two slider handles. The range is `trimStart` (`trim-start`,
 default `0`) to `trimEnd` (`trim-end`, default `null`, the end of the clip), in seconds; `trimRange` returns the effective
 `{ start, end }`. Handles move in `trimStep` (`trim-step`) increments (default `0.1`) and stay at least one step
-apart. Dragging reports `lr-trim-input` live and `lr-trim-change` once on release; keyboard changes
+apart; a selection already narrower than one step can only widen, never pushing a handle backwards.
+An inverted pair (`trimStart` after `trimEnd`) shows as the ordered range, and moving either handle
+rewrites the other property to the value it shows, so that handle stays put. Dragging reports `lr-trim-input` live and `lr-trim-change` once on release; keyboard changes
 commit on key release or blur. A cancelled pointer restores the range it started from. Programmatic
 writes are silent. Replacing the active clip resets the range unless the same update also
 writes it. Changing the fallback `src` while local `data` is present preserves the selection and waveform. While trimming, playback starts at the selection start when the playhead is outside it,
@@ -64,11 +66,13 @@ stops at the selection end, and with `loop` (default `false`) repeats the select
 handle never moves it; only dragging does.
 
 **Playback API.** `play()` (returns the native promise), `pause()`, `toggle()`, `seek(seconds)`
-(reports `lr-time-change`), `reload()` (retries a failed clip or decode), and the `currentTime`
+(reports `lr-time-change`), `reload()` (retries a failed clip or decode, stopped at the start; called while detached it waits
+for the next connection), and the `currentTime`
 accessor (silent seek). Read-only `duration` (seconds; 0 while unknown) and `paused`. `muted`
 (default `false`) mutes the audio. `disabled` (default `false`) blocks the play button, seeking and
 trimming. `label` names the player group when the host has no `aria-label`; omitted, it is the
-localized "Audio player". `focus()` moves to the play button and `click()` toggles playback.
+localized "Audio player". `focus()` moves to the play button and `click()` toggles playback. A
+detached host refuses `play()`, `toggle()` and `click()`.
 
 **Time axis and keyboard.** The track is a physical left-to-right time axis in every text direction,
 like native media controls, so ArrowLeft and ArrowRight move earlier and later under `dir="rtl"`

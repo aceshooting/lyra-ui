@@ -58,7 +58,8 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
 - `fullWidth: boolean = false` (attribute `full-width`, reflected) — stretches the control across its
   container, the range taking the spare width; off by default, so it keeps its content width.
 - `hidden: boolean = false` (reflected; re-declared over the native IDL property so Lit's
-  change-tracking sees it and auto-pauses on `hidden = true`)
+  change-tracking sees it and auto-pauses on `hidden = true`). While hidden, standalone `play()` and
+  `toggle()` start nothing.
 - `durationMs: number = 0` (attribute `duration-ms`) — a positive value opts into **time mode**;
   `0` keeps index stepping unchanged. See "Time mode" below.
 - `currentTimeMs: number = 0` (attribute `current-time-ms`) — the time-mode position, clamped to
@@ -71,6 +72,12 @@ keeps its own purpose name. A whitespace-only or empty host label leaves the hos
   `rate`) in either mode.
 - `rates: readonly number[] = [0.5, 1, 1.5, 2]` (property-only) — the offered rates; snapshotted,
   deduplicated, limited to `[0.0625, 16]` and 32 entries. An off-list current rate is inserted in order.
+  Only own data entries are read: holes, accessors and entries a proxy refuses are skipped, and a
+  list whose length cannot be read falls back to the defaults.
+
+The `slider` and `rate` controls always show the held state: when an edit is clamped, refused by a
+bound clock, or reverted by an event listener, the native control returns to the current position or
+rate instead of keeping the rejected value.
 
 **Methods:**
 

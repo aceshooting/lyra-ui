@@ -27,7 +27,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 Style the label with `--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`, and
 `--lr-form-control-label-color`. The control text follows `--lr-form-control-font-size`.
 
-`labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
+`labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`) — `'hidden'` removes the label visually while it stays the accessible name; hint and error are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes). An unsupported `label-display` or `label-placement` value, and a removed attribute, resolve to `'visible'` and `'top'`; likewise `size` resolves to `m`.
 
 Floating form-control panels follow the [shared surface treatment](../shared/styles-and-tokens.md).
 Editing fields and inline color editors retain opaque interiors.
@@ -39,7 +39,12 @@ input: click/Enter/Space/ArrowDown opens it, and there's no typing-to-filter. Op
 `<lr-option value>` children — the same element `<lr-combobox>` uses — reconciled the same way
 combobox does. The popup reuses `internal/positioner.ts` for placement and participates in Lyra's
 shared nonmodal overlay stack. The trigger has an `aria-activedescendant` attribute only while
-an option is active. Type-ahead accepts unaccented input for accented option labels.
+an option is active. Type-ahead accepts unaccented input for accented option labels. A single key
+cycles from just after the current option; further keys typed within the buffer window narrow the
+prefix starting at the current match, so typing "ba" keeps "Banana" ahead of "Bandana". Keys are
+ignored while an ancestor `<fieldset disabled>` already disables the control, and option
+availability (`disabled`, `hidden`, `inert`, `aria-disabled`, `aria-hidden`) is read live on every
+key press.
 Session-history/autofill restoration assigns the stored string through the same synchronous
 value/form/validity path as a programmatic value write and does not emit `input`, `change`, or
 `lr-change`.
@@ -88,7 +93,9 @@ There is no typing-to-filter and no `filter`/`source`/`empty-text` surface — r
 
 The trigger and its overlaid multi-select tag row accept constrained allocation. Long selected
 labels ellipsize; long built-in tags wrap and cap their labels, so single and multiple selections
-stay inside exact-320px LTR and RTL containers alongside start/end adornments.
+stay inside exact-320px LTR and RTL containers alongside start/end adornments. In `multiple` mode
+the tag row is inset past the measured `start`/`end` adornments, so chips never paint over them,
+and the `end` adornment stays at the inline end beside the expand icon.
 
 **Multi-select (`multiple`, new in 8.0.0, default `false`).** Setting it re-shapes `value` from a
 `string` into a `string[]` and renders one chip per selection. The `[part="tags"]` row is a sibling
@@ -157,16 +164,21 @@ the normal combobox trigger continues to expose `aria-required`.
   (reflected) — the library's shared field-surface vocabulary. `outlined` (the default) is a
   bordered surface; `filled` swaps the border for a raised fill; `filled-outlined` keeps both;
   `plain` drops both; `accent` paints the loud brand fill with on-brand text (the placeholder,
-  expand icon, adornments and chips all ride that on-brand color rather than the quiet-text
-  tokens). Every value keeps the same box, border width and radius, and each restates its own
-  `:hover` feedback. `lr-input` and `lr-textarea` use the same mapped `outlined` default.
+  expand icon, adornments, chips, chip remove buttons, the `with-clear` button and the "not in
+  catalog" badge all ride that on-brand color rather than the quiet-text tokens). Every value keeps
+  the same box, border width and radius, and each restates its own `:hover` feedback. Under
+  `forced-colors: active` the transparent-edged treatments (`filled`, `accent`, `plain`) draw a
+  `ButtonText` edge, and chips and option badges draw a `CanvasText` edge, since forced colors erase
+  the fills that otherwise outline them. An unsupported value, and a removed attribute, resolve to
+  `outlined`. `lr-input` and `lr-textarea` use the same mapped `outlined` default.
 - `pill: boolean = false` (reflected) — fully-rounded trigger corners. It changes the private
   radius default to `--lr-radius-pill`, so an inherited or direct `--lr-select-radius` remains
   authoritative
 - `placement: Placement = 'bottom'` (reflected) — preferred listbox placement, from the
   Floating UI vocabulary (`'top'`, `'bottom-end'`, …). `flip`/`shift` may still move the popup to
   keep it in view, and the `left`/`right` component is swapped under RTL. Assignment while open
-  refreshes positioning in place without closing, firing lifecycle events, or changing stack order
+  refreshes positioning in place without closing, firing lifecycle events, or changing stack order.
+  An unsupported value, and a removed attribute, resolve to `'bottom'`
 - `hoist: boolean = false` (reflected) — switches Floating UI from its mapped absolute strategy to
   fixed positioning, escaping clipping containers. It also switches live while open; an effective
   direction change refreshes logical left/right placement by the same path
@@ -194,15 +206,16 @@ the normal combobox trigger continues to expose `aria-required`.
   space the positioner actually measured beside the trigger, which still keeps an over-wide trigger
   from pushing it off-screen; `--lr-popover-viewport-clamp` does **not** apply to a synced listbox,
   and still does with `sync` unset. Assignment while open repositions in place without closing;
-  unsetting it releases the inline width the positioner wrote
+  unsetting it releases the inline width the positioner wrote. An unsupported value, and a removed
+  attribute, leave it unset (`undefined`)
 - `withUnknownOption: boolean = false` (attribute `with-unknown-option`, reflected) — appends every
   committed value that no `<lr-option>` claims to the end of the listbox as a synthetic, badged,
   keyboard-reachable, re-selectable row. Off by default.
 - `getUnknownLabel?: (value: string) => string` (attribute: false) — renders the label for a
   committed value that matches no option, everywhere it appears (trigger, `multiple` tag, synthetic
   row). `getTag` cannot serve this case: it is handed a matched option and there is none. A blank
-  return falls back to the raw value. Not consulted while `loading` suppresses that same value —
-  see below
+  return falls back to the raw value, as does a non-string return, a hook that throws, or a
+  non-function assignment. Not consulted while `loading` suppresses that same value — see below
 - `loading: boolean = false` (reflected) — whether a committed value's real label may still be
   pending because its `<lr-option>` catalog hasn't arrived yet (e.g. an async fetch still in
   flight). While `true`, a committed value that currently matches no option renders the localized
@@ -250,7 +263,9 @@ unknown`, exported under that name from the component's own module, renders one
   `[part="tag"]` element, so re-declare `part="tag"` on your own root node to keep the default
   styling hooks. A returned **string renders as text, never as markup** (it lands in an ordinary
   Lit child position). A custom tag replaces the built-in remove control too, so it owns any custom
-  removal affordance. Overflow past `max-options-visible` still collapses into the built-in "+N" chip
+  removal affordance. Overflow past `max-options-visible` still collapses into the built-in "+N" chip.
+  `index` is the chip's position in `value`. A renderer that throws, or a non-function assignment,
+  falls back to the built-in chip for that option
 - `autoCommitSingleOption: boolean = false` (attribute `auto-commit-single-option`) — opts in to the
   single-option auto-commit behavior described above
 - `value: string | string[]` — a getter/setter: a plain `string` in single mode (empty when nothing
@@ -260,7 +275,11 @@ unknown`, exported under that name from the component's own module, renders one
   `undefined`/`null` to either clears the selection; every string, including `''`, is a candidate
   value resolved against the current `<lr-option>`s instead — an `<lr-option value="">` is a
   legitimate row and round-trips like any other value. A value matching no current option still
-  commits — see "Unknown committed values" below
+  commits — see "Unknown committed values" below. While no `<lr-option value="">` exists, a
+  committed `''` means "nothing" and stays out of everything public: `value`, `selectedData`, the
+  joined label, the chips (and which chip a remove button removes), Backspace/Delete, the
+  `lr-change-request`/`lr-change` details, `with-clear`, and the entry kept when `multiple` turns
+  off
 - `selectedOptions: LyraOption[]` — a writable, fresh snapshot of the live selected occurrences.
   Assigning live child options commits their exact occurrences through the same event-silent path
   as `value`; foreign/detached options are ignored, and single mode keeps only the first. Mutating
@@ -421,10 +440,13 @@ and `--lr-select-tag-font-size` size a `multiple`-mode chip; their private defau
 `size` tier with the same chip ladder `lr-combobox` uses (at `m`, `var(--lr-size-0-1rem)
 var(--lr-size-0-4rem)` and `var(--lr-font-size-sm)`), and inherited or direct public values win.
 `--lr-select-tag-bg` (default `var(--lr-color-brand-quiet)`), `--lr-select-tag-color` (default
-`var(--lr-color-text)`) and `--lr-select-tag-radius` (default `var(--lr-radius)`) paint the chip, with
-the same defaults as `lr-combobox`'s `--lr-combobox-tag-*`.
+`var(--lr-color-text)`, `var(--lr-color-on-brand)` under `appearance="accent"`) and
+`--lr-select-tag-radius` (default `var(--lr-radius)`) paint the chip, with the same defaults as
+`lr-combobox`'s `--lr-combobox-tag-*`.
 Mapped hooks `--tag-max-size` (default `var(--lr-size-12rem)`), `--show-duration`, and
-`--hide-duration` cap one tag and independently retime the two popup directions.
+`--hide-duration` cap one tag and independently retime the two popup directions. A
+`data-lr-motion="reduce"` scope (or `prefers-reduced-motion: reduce`) outranks both, and
+`--lr-form-control-transition`, the same way it outranks the shared transition tokens.
 
 The listbox is a floating surface and paints from the **shared overlay-surface family** (16.0.0):
 `--lr-overlay-surface` (default `var(--lr-color-surface-container-high)`, which falls back to

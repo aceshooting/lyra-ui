@@ -527,4 +527,4 @@ Further custom properties:
 - `--lr-form-control-label-text-transform` (default `inherit`): Text transform of the field label.
 - `--lr-form-control-transition` (default `none`): Opt-in `transition` for the control row's
   border, fill and focus halo (for example `border-color 150ms, box-shadow 150ms`); reduced motion
-  always disables it. `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input` share it.
+  (the operating-system setting or a `data-lr-motion="reduce"` scope) always disables it. `lr-number-input`, `lr-native-time-input` and `lr-recurrence-input` share it.

@@ -78,7 +78,8 @@ reimplemented.
 - `target: Element | null = null` (property only) — the same, with an element reference; takes
   precedence over `for` while it is connected.
 - `readonly dragging: boolean` — `true` during an active drag session. Assignment is ignored, so a framework binding that spreads every property cannot throw.
-- `size: LyraSize = 'm'` (reflected) — density tier for the overlay's padding, icon and
+- `size: LyraSize = 'm'` (reflected; an unsupported value or a removed attribute reads back as `m`,
+  and a foreign token is repaired) — density tier for the overlay's padding, icon and
   instructional text; identical contract and scale to `lr-file-input`'s own `size`, so a drop-zone
   can match a neighboring small-tier `lr-file-input` in the same dense layout.
 

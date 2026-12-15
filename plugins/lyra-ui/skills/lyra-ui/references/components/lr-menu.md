@@ -73,8 +73,10 @@ menu's fallback name; a `label` or `aria-label` on the menu itself takes precede
 
 - `lr-select` — cancelable, with `detail: { item }`. It originates exactly once at the menu that
   owns the activated item, then bubbles unchanged through ancestor menus and a containing dropdown.
-  Preventing it anywhere keeps the current menu/submenu chain open. There are no
-  `lr-menu-select`, `lr-menu-item-select`, or nested-selection aliases.
+  Preventing it anywhere keeps the current menu/submenu chain open. Inside
+  `<lr-dropdown stay-open-on-select>` a submenu selection also keeps the chain open, without
+  cancelling the event, so listeners read `defaultPrevented` as `false` unless one of them vetoed
+  it. There are no `lr-menu-select`, `lr-menu-item-select`, or nested-selection aliases.
 
 **Slots:** default (`<lr-menu-item>`/`<lr-dropdown-item>` rows, `<lr-menu-label>` captions, and
 `<hr>`/`<lr-divider>` separators), `header`, and `footer`. Header and footer are composed controls
@@ -157,11 +159,14 @@ A focusable action row owned by `<lr-menu>`. The host itself carries `role="menu
 
 **Properties:**
 
-- `value: string = ''` — identifier available as `event.detail.item.value` on `lr-select`
+- `value: string = ''` — identifier available as `event.detail.item.value` on `lr-select`;
+  removing the attribute restores `''`
 - `size: '2xs' | 'xs' | 's' | 'm' | 'l' | 'xl' | 'small' | 'medium' | 'large' = 'm'`
 - `disabled: boolean = false`
 - `variant: 'default' | 'danger' = 'default'`
-- `type: 'normal' | 'checkbox' | 'radio' = 'normal'`
+- `type: 'normal' | 'checkbox' | 'radio' = 'normal'` — for `size`, `variant` and `type`, an
+  unsupported value or a removed attribute normalizes to the default, and an unsupported
+  attribute is rewritten to it
 - `checked: boolean = false` — meaningful only for `type="checkbox"`/`type="radio"`
 - `group?: string` — narrows a `type="radio"` item's exclusive-choice scope to only the other
   radio items sharing this same string. Unset, the scope is every `type="radio"` item the same
@@ -332,10 +337,14 @@ Submenus prefer the inline end of their parent and flip to the other side when n
 neither side has enough space, they can open above or below the parent, keeping their labels
 readable within the viewport instead of shrinking to the remaining strip beside a wide menu.
 
-The into-branch and back-out arrow keys swap under RTL. Enter/Space and the into key open and focus
+The into-branch and back-out arrow keys swap under RTL, following the menu's rendered (computed)
+direction, so a CSS `direction` that overrides a `dir` attribute keeps the arrows matched to where
+submenus open. Enter/Space and the into key open and focus
 the first child; the back-out key and Escape close only the innermost branch and return focus to its
 parent row. Pointer hover uses an intent delay, outside pointer dismissal closes the branch, and at
-most one branch per level is open. Selection bubbles as the same single `lr-select`; a non-vetoed
+most one branch per level is open; a branch opened by hovering on past another one still closes
+once the pointer moves on. A loading row's spinner rotates on the ambient duration
+(`--lr-duration-ambient`) with a linear easing and stops under reduced motion. Selection bubbles as the same single `lr-select`; a non-vetoed
 selection closes the full nested chain.
 
 ### `lr-dropdown-item`

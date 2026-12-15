@@ -49,7 +49,9 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
   and `aria-hidden` items are skipped. ArrowDown on an *open* trigger focuses the first control in
   its panel; on a closed trigger, a link or a plain button it does nothing. Inside a panel,
   ArrowDown/ArrowUp/Home/End move between its links and buttons (text fields and composite widgets
-  keep their own keys). Keys with Alt, Ctrl or Meta are never handled.
+  keep their own keys, as do a control outside the sequential focus order, such as one with
+  `tabindex="-1"`, and anything inside an overlay open within the panel). Keys with Alt, Ctrl or
+  Meta are never handled.
 
 **Properties:**
 
@@ -100,6 +102,8 @@ shared region below the bar. It never uses `menu`/`menubar` roles — applicatio
 - `hideDelay: number = 150` (attribute `hide-delay`) — delay before a hover-opened panel closes once
   the pointer leaves the item.
 - `skipDelay: number = 300` (attribute `skip-delay`) — the hover grace window; `0` disables it.
+  Moving the menu to another document resets the window, so the first hover there waits
+  `show-delay`.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-popover>`:
   always shows the open floating panel (a menu-level property that applies to every item panel) in
   the browser top layer, placed `fixed` whatever the positioning strategy resolves to, so it paints

@@ -16,7 +16,7 @@
 
 ## `lr-section-nav`
 
-Import `@aceshooting/lyra-ui/components/lr-section-nav.js` for a sticky section jump bar. Set `for` to a content container's ID in the same document or shadow root. The bar discovers its descendant `section` and `details` elements. Set `selector` to a CSS selector for different markup. An explicit `aria-label`, heading text, or details summary supplies each link's visible name. Unnamed, hidden, and inert sections are omitted. Use stable IDs for shareable destinations. Named sections without an ID receive one.
+Import `@aceshooting/lyra-ui/components/lr-section-nav.js` for a sticky section jump bar. Set `for` to a content container's ID in the same document or shadow root. The bar discovers its descendant `section` and `details` elements. Set `selector` to a CSS selector for different markup; removing the `for`, `selector` or `label` attribute restores its default, and a non-string `selector` matches nothing. An explicit `aria-label`, heading text, or details summary supplies each link's visible name. Unnamed, hidden, and inert sections are omitted. Use stable IDs for shareable destinations. Named sections without an ID receive one.
 
 ```html
 <article id="report">
@@ -26,6 +26,6 @@ Import `@aceshooting/lyra-ui/components/lr-section-nav.js` for a sticky section 
 </article>
 ```
 
-Links follow document order and expose `aria-current="location"` as the visible section changes. Tab to a link and press Enter to move focus to its destination. A plain jump keeps the current URL, opens enclosing native details, and scrolls smoothly unless reduced motion is enabled. Set `.openDetails = false` (or `open-details="false"`) to preserve disclosure state. Modified clicks retain native fragment-link behavior. Set `--lr-section-nav-inset` for a sticky header and use native `scroll-margin-block-start` on your sections to reserve space above the destination. Set `accessibleLabel` through the host’s `aria-label` attribute to name the navigation landmark.
+Links follow document order and expose `aria-current="location"` as the visible section changes. Tab to a link and press Enter to move focus to its destination. A plain jump keeps the current URL, opens enclosing native details, and scrolls smoothly unless reduced motion is enabled. Set `.openDetails = false` (or `open-details="false"`) to preserve disclosure state. Modified clicks retain native fragment-link behavior. Set `--lr-section-nav-inset` for a sticky header; the current section is then read below the stuck bar, while a bar placed beside the container (in a sidebar) never shifts the reading line. Use native `scroll-margin-block-start` on your sections to reserve space above the destination. Set `accessibleLabel` through the host’s `aria-label` attribute to name the navigation landmark.
 
 **CSS parts:** `base` styles the navigation landmark and `link` styles each native fragment link.

@@ -31,7 +31,8 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
 **Properties:**
 
 - `open: boolean = false` (reflected) — in the inline presentation this just means visible/mounted;
-  in the overlay presentation this is the actual modal open/closed state.
+  in the overlay presentation this is the actual modal open/closed state. A non-boolean property
+  write is coerced to a boolean.
 - `mode: LyraResponsivePanelMode = 'auto'` (reflected) — `'auto'` tracks `overlay-breakpoint`
   against the component's allocation; `'inline'`/`'overlay'` force that presentation.
 - `effectiveMode: LyraResponsivePanelEffectiveMode` (readonly) — the currently resolved
@@ -42,24 +43,28 @@ an unsized host hugs the content. First-party invention (no `wa-*`/`sl-*` counte
   matching *logical* inline edge instead, like a docked sidebar's slide-in-from-the-edge overlay
   counterpart — the anchored edge and the panel's rounded free edge both flip automatically under
   `dir="rtl"` (logical `inset-inline-*`/border-radius properties, no `:dir()` selector involved).
-  Has no visual effect while the effective presentation resolves to `'inline'`.
+  Has no visual effect while the effective presentation resolves to `'inline'`. An unsupported
+  value, or removing the attribute, normalizes to `'fullscreen'` (property and reflected attribute
+  alike).
 - `label: string = ''` — accessible name for the overlay presentation's `role="dialog"`, used
   verbatim when set — but a plain `aria-label` attribute on the host wins outright over `label`
   when both are present, the standard ARIA convention for a consumer that wants full control over
   the announced name (matching `lr-dialog`'s `accessibleLabel` pattern). When both the host
   `aria-label` and `label` are empty, this falls back to the `header` slot's content: a heading
   element (`h1`–`h6` or `[role="heading"]`) among the slotted header content wins if present —
-  a slotted header element itself, else the first heading inside one, so a wrapper holding a
-  heading and a close button is named by the heading alone — otherwise the header slot's combined
+  the first in document order that is not hidden from assistive technology (`hidden`,
+  `aria-hidden="true"`, `inert` or `display: none` on it or a header ancestor), so a wrapper holding
+  a heading and a close button is named by the heading alone — otherwise the header slot's combined
   text content is used (mirrors `lr-dialog`'s
   `detectHeading()` fallback, via `aria-label` rather than `aria-labelledby` since the header
   content is light DOM while `[part="panel"]` is in shadow DOM). A panel opened with none of a host
   `aria-label`, `label`, or header content uses the localized `responsivePanel` fallback (`"Panel"`
   in the default locale), so its dialog is never unnamed. Unused in the inline presentation, which
-  has no dialog semantics to name.
+  has no dialog semantics to name. Removing the attribute restores the empty default.
 - `overlayBreakpoint: string = '768px'` (attribute `overlay-breakpoint`) — CSS length compared with
   the component's allocated inline size in `mode="auto"`; at or below it, the effective presentation
-  is `'overlay'`.
+  is `'overlay'`. Removing the attribute restores `'768px'`. A zero-size allocation (the host or an
+  ancestor is `display: none`) is not a measurement and keeps the current presentation.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — host-level name for the overlay
   dialog; wins over `label` and the header fallback, and an explicit empty value leaves the dialog
   unnamed.
@@ -90,7 +95,8 @@ The docked frame accepts `--lr-responsive-panel-bg`, `--lr-responsive-panel-dock
 `--lr-responsive-panel-docked-border-color`. Set `--lr-responsive-panel-padding` to override
 header, body and footer padding, and `--lr-responsive-panel-gap` for the footer action gap.
 The overlay dialog accepts a programmatic `accessibleLabel` and references the host's
-`aria-describedby` targets. Writing `open` in a close-request listener resolves the request.
+`aria-describedby` targets, on the one element that owns the dialog role (the native modal carrier
+when one is presented above another modal dialog), following ids that appear or change later. Writing `open` in a close-request listener resolves the request.
 
 **Themeable custom properties:** `--lr-responsive-panel-overlay-color` (default
 `var(--lr-color-overlay)` — the overlay presentation's backdrop scrim color),

@@ -49,11 +49,14 @@ the tag and its member vocabulary: `<lr-details summary="..." open>` becomes
   `none` omits it, and every other value renders the documented h3 fallback), and
   `appearance: 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'` (reflected). The
   group applies all three to each direct `lr-accordion-item` whenever children or properties
-  change.
+  change. An unsupported `iconPlacement` or `appearance`, or removing either attribute, normalizes
+  to its default (property and reflected attribute alike); removing `heading-level` restores `'3'`.
+  Under forced colors the filled group keeps a `CanvasText` frame.
 
 **Accordion-item properties:** `label: string = ''`, `expanded: boolean = false` (reflected),
 `disabled: boolean = false` (reflected), plus the same `iconPlacement`, `headingLevel`, and
-`appearance` properties listed above. **Removed in 9.0.0:** inherited Details members `open`,
+`appearance` properties listed above, with the same normalization; removing `label` restores the
+empty default. **Removed in 9.0.0:** inherited Details members `open`,
 `summary`, `name`, `size`, `show()`, and `hide()`; use the canonical accordion-item members or use
 `lr-details` when the Details contract is required. Accordion expansion policy likewise has one
 authority: migrate `multiple` to `mode="multiple"`, and `multiple="false"` to the intended
@@ -67,7 +70,11 @@ non-empty name in one document or shadow root are mutually exclusive; when an op
 `lr-hide`, the disclosure that would have joined it open closes instead),
 `appearance: 'filled' | 'outlined' | 'filled-outlined' | 'plain' = 'outlined'` (reflected),
 `iconPlacement: 'start' | 'end' = 'end'` (attribute `icon-placement`, reflected and logical),
-`lazy: boolean = false` (reflected), and `size`.
+`lazy: boolean = false` (reflected), and `size`. An unsupported `appearance`, `iconPlacement` or
+`size`, or removing its attribute, normalizes to its default (property and reflected attribute
+alike); removing `summary` or `name` restores the empty default. A host `aria-describedby` describes
+the native summary and follows ids that appear or change later. A `lr-show`/`lr-hide` listener that
+disconnects or moves the element abandons the transition: nothing commits and no later event fires.
 
 `lazy` defers the panel body: until the panel first opens, the default slot is not rendered, so its
 content is not assigned, laid out, painted or exposed to assistive technology, and components inside
@@ -214,8 +221,13 @@ when the element disconnects.
 **Keyboard:** each direct enabled accordion item contributes one heading button. Exactly one is in
 the tab order; ArrowDown/ArrowUp move cyclically, horizontal arrows provide the same next/previous
 movement and swap under RTL, and Home/End jump to the first/last enabled item. Disabled items are
-skipped; keys with Alt, Ctrl or Meta are left to the browser. Enter and Space use the native button
-activation contract. Focus and key handling stay inside the nearest nested accordion.
+skipped, as are items with `aria-disabled="true"` (any case); keys with Alt, Ctrl or Meta are left
+to the browser. Enter and Space use the native button activation contract. Focus and key handling
+stay inside the nearest nested accordion. Removing the focused item moves focus to its nearest
+remaining enabled neighbour. Items that upgrade after the accordion (a lazily loaded item module)
+are reconciled on upgrade: `single` mode keeps one expanded item and one tab stop. A listener that
+removes an item during `expandAll()`/`collapseAll()` or a sibling auto-collapse leaves that item
+untouched.
 
 **Slots:** accordion has a default slot for direct items. Accordion item has default panel content,
 `label`, and `icon`; `label` slot → `label` property → localized `"Details"` is the precedence
@@ -323,8 +335,9 @@ and `--lr-accordion-filled-outlined-bg` (default `var(--lr-color-surface-raised)
 surfaces have matching `--lr-accordion-item-outlined-bg`, `--lr-accordion-item-filled-bg`, and
 `--lr-accordion-item-filled-outlined-bg` hooks with the same surface fallbacks. Item trigger paint
 uses `--lr-accordion-item-button-hover-bg` (default `var(--lr-color-brand-quiet)`) and
-`--lr-accordion-item-button-active-bg` (default the existing active `color-mix(...)`). These hooks
-are read as inline fallbacks rather than declared on the host, so an ancestor theme can set them.
+`--lr-accordion-item-button-active-bg` (default an active `color-mix(...)` of the hover fill, so a
+retinted hover presses from that colour). Under forced colors a hovered or pressed trigger shows a
+`Highlight` outline. These hooks are read as inline fallbacks rather than declared on the host, so an ancestor theme can set them.
 
 Details exposes `--lr-details-font-size` (default
 `var(--lr-form-control-font-size)`) — the text size of both the summary and the panel.

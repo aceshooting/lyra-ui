@@ -1088,8 +1088,10 @@ renders at the start of the action row, before Deny/Edit/Approve.
   `disabled` (Approve is also still `disabled` while an in-progress edit is invalid JSON,
   independent of `pendingAction`). Escape and an enabled backdrop dismissal are suppressed while
   `pendingAction` is set. Finalize by calling `close('approve'|'deny')`, or clear `.pendingAction`
-  back to `null` to bounce back to the undecided state; `pendingAction` also resets to `null` every
-  time the dialog re-opens. If that same listener resolves the decision itself synchronously
+  back to `null` to bounce back to the undecided state; `pendingAction`, `editing` and any draft
+  also reset whenever the dialog opens or closes (`close()`/`hide()` reset them before emitting
+  `lr-close`; setting `open = false` directly resets them in that update) or its open proposal
+  changes. If that same listener resolves the decision itself synchronously
   (calling `close('approve'|'deny')` or setting `.pendingAction` directly before returning), that
   wins outright: the component's own built-in `pendingAction` bookkeeping only applies when the
   listener left both `.pendingAction` and `.open` untouched.
@@ -1174,8 +1176,8 @@ malformed edit can never be silently approved as either the broken text or a sta
 original args. The same button relabels to "Cancel" while editing; clicking it discards the draft
 entirely and returns to the read-only view of the _original_ `args` — there is no separate "save"
 step independent of Approve itself. Both `editing` and any in-progress draft reset back to the
-read-only view whenever the dialog opens or `proposalKey`/`toolName`/`args` identifies a replacement
-proposal, so a reused instance never leaks one proposal's half-finished edit into the next.
+read-only view whenever the dialog opens or closes, or `proposalKey`/`toolName`/`args` identifies a
+replacement proposal, so a reused instance never leaks one proposal's half-finished edit into the next.
 
 The raw-JSON editor deliberately fixes native `resize` to `vertical`, so a user can make a long
 draft taller without changing the dialog's constrained inline size. This focused approval flow has
@@ -1316,7 +1318,9 @@ value-serialization failure.
   snapshot, capped at 10,000 entries per array/plain record, 50,000 total nodes, and 16 nested
   levels. Unsafe or oversized assignments fail serialization closed. Create and reassign a new
   value after changes; mutating the caller's prior object has no effect. It represents exactly
-  what the consumer last assigned.
+  what the consumer last assigned. A new object that leaves a number field's value unchanged (such
+  as writing `lr-input`'s `detail.value` back) keeps the partial or unparseable text being typed
+  there; a changed value for that field replaces it.
   A field with no entry in `value` but a schema `default` _displays_ (and is _emitted_, via
   `lr-input`) as that default, but the `value` property itself is left alone until the user actually
   edits that field. JSON Schema ordinarily treats `default` as an annotation; this renderer
@@ -3861,7 +3865,10 @@ non-approval entry activation and `lr-tool-render-error` (`detail: { invocationI
 sourceKey?: string; toolName: string; error: unknown }`) for a contained nested renderer failure.
 `lr-tool-approval-open` (`detail: { invocationId: string; sourceKey?: string }`) reports an
 opened approval review. `lr-tool-approval-close` adds `reason: string` to that detail when the
-review closes. The timeline contains the raw child chip-selection, renderer-error, details, and
+review closes: the review dialog's own close reason (`'approve'`, `'deny'`, `'escape'`,
+`'backdrop'`, `'api'`), or `'superseded'` when another pending entry is selected for review,
+`'request-invalidated'` when an `entries` update removes the reviewed entry or settles its
+approval, and `'load-error'` when the approval surface fails to load. The timeline contains the raw child chip-selection, renderer-error, details, and
 dialog events. `lr-tool-approval-decide-request` (`detail: ToolTimelineApprovalDetail` =
 `ToolApprovalEventDetail & { args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }` =
 `{ invocationId: string; approved: boolean; args?: unknown; sourceKey?: string; waitUntil?: ApprovalWaitUntil }`,

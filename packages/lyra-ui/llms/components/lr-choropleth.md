@@ -37,6 +37,10 @@ geographic orientation in right-to-left layouts.
 | `dataTableToggle` | `data-table-toggle` | Adds a button to show or hide the table. Defaults to `false`. |
 | `valueFormatter` | — | Optional `(value: number) => string` for displayed and accessible numeric values. Formatting follows the effective locale by default. |
 
+Removing the `field`, `label-field`, `object`, `projection` or `palette` attribute restores that
+property's default, and an unsupported `projection` or `palette` attribute reads as the default.
+A `-0` region value reads as `0` in labels, the table, the legend and `lr-datum-activate`.
+
 Set `geography` to a GeoJSON Polygon, MultiPolygon, GeometryCollection, Feature, or
 FeatureCollection, or to a TopoJSON Topology with named polygon or collection objects.
 Use longitude in [−180°, 180°] and latitude in [−90°, 90°]. Projected coordinates, such as a

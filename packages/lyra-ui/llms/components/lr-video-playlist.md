@@ -129,3 +129,8 @@ records the stopped state but never changes selection; recovery and retry remain
   </lr-video>
 </lr-video-playlist>
 ```
+
+`items` is copied into a frozen snapshot of at most 10,000 entries holding only own data
+`title`, `poster`, `duration` and `unavailable` fields; an accessor or revoked proxy reads as absent,
+and later mutation of the assigned array changes nothing. With `repeat="one"`, a playlist removed
+while restarting does not resume playback.

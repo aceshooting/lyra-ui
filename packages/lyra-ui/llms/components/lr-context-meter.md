@@ -28,7 +28,8 @@ boolean }[]`. `value` is an absolute quantity. In capacity mode it is measured a
   `color`, when supplied, is a sanitized arbitrary CSS color that takes precedence over `tone`.
   `disabled`, when set, marks that band non-actionable while `interactive` is set: its control
   renders genuinely disabled (no tab stop, no hover/press affordance) and activating it emits no
-  `lr-segment-activate-request`.
+  `lr-segment-activate-request`. An optional field present with the value `undefined` counts as
+  omitted; any other wrong-typed value skips that segment.
 - `total: number = 0` — the full capacity segments are measured against (e.g. a model's context
   window size).
 - `mode: ContextMeterMode = 'capacity'` (`'capacity' | 'proportion'`, reflected) — capacity mode
@@ -141,7 +142,8 @@ color hook as `segment`) and `legend-label`, plus `legend-value` and `legend-per
 matching `legendDisplay` settings. While `interactive` is set, `segment` and `legend-item` are
 `<button>`s (a `role="button"` arc under `shape="ring"`) and a selected one carries a second part
 token — `segment-selected` / `legend-item-selected` — because nothing but a pseudo-class may follow
-`::part()`, so the state has to live in the part name. Two further state tokens join them, and they
+`::part()`, so the state has to live in the part name. In forced-colors mode a selected legend row
+is painted in the system highlight colors and keeps the keyboard focus outline. Two further state tokens join them, and they
 compose: `segment-empty` / `legend-item-empty` on a band whose `value` is 0, and
 `segment-disabled` / `legend-item-disabled` on a band whose `segments` entry sets `disabled`. The
 empty pair is DERIVED and carries no built-in treatment — it is the hook for your own "nothing in

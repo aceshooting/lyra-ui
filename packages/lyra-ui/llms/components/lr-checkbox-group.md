@@ -73,7 +73,10 @@ the group value that **would** result, the value as it stands, and the checkbox 
 `preventDefault()` keeps the current state, so the option never flips at all rather than flipping
 and snapping back — which is what lets a host refuse "uncheck the last remaining option"
 (`detail.value.length === 0`) with no flicker — and no `input`/`change`/`lr-change` follows.
-Assigning the group's `value` from a listener resolves the request the same way. The owned
+Assigning the group's `value` from a listener resolves the request the same way, and a listener
+that disables, detaches or adopts the group, or moves, disables or removes the option, cancels it.
+A form reset of the group also returns every owned option to its pristine, un-interacted state,
+even one owned by another form. The owned
 checkbox's own `lr-checkbox-toggle-request` is consumed at the group boundary and republished under
 this name, so an ancestor never receives two veto points for one interaction. The detail is a
 detached, frozen snapshot; `option` is kept by identity. `LyraCheckboxGroupToggleRequestDetail` is

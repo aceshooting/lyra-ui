@@ -83,7 +83,7 @@ Explicit saved choices remain independent and win over missing or invalid fields
 mode; `accent: null` explicitly clears the accent, while `resetLyraStyle()` restores Emerald.
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 @import "@aceshooting/lyra-ui/theme.css";
 ```
@@ -488,7 +488,7 @@ attribute change on `<html>` (an inline input, a mode or look attribute, a class
 
 **Layer order.** On a page with no Lyra stylesheet, the adopted sheet's layer statement is the last
 the browser sees, so Lyra's layers sort after yours. Declare Lyra's order first (import `theme.css`,
-or repeat `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;` before your own
+or repeat `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;` before your own
 layers), or leave application overrides of `--lr-*` outputs unlayered.
 
 **Finding unscoped inputs.** `findUnscopedThemeInputs(root?)` (from
@@ -723,7 +723,7 @@ That combination is larger than `theme.css`, so keep `theme.css` for the built-i
 `theme-core.css` when the page adopts the Lyra look or another single look:
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 @import "@aceshooting/lyra-ui/theme-core.css";
 ```
@@ -811,9 +811,11 @@ nine gemstones that `data-lr-accent` accepts (`emerald`, `peridot`, `topaz`, `ru
 rules in the `lr-theme-preset` sublayers:
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 ```
 
+- **`lr-reservations`** — the lowest layer; holds the `:not(:defined)` footprint rules only when
+  the optional `reservations.css` asset is imported, so any utility or override outranks them.
 - **`lr-base`** — contains the explicitly scoped native-element rules only when the optional
   `native.css` asset is imported.
 - **`lr-theme`** — contains the base theme inputs and token resolvers.
@@ -845,20 +847,20 @@ To place your overrides deliberately rather than relying on being unlayered:
 }
 ```
 
-Lyra's styles use five named cascade layers. Layer order is fixed by the first order statement the
+Lyra's styles use six named cascade layers. Layer order is fixed by the first order statement the
 browser sees, so an application layer declared before Lyra's names can lose even when it appears
 later in the stylesheet. Either leave overrides unlayered, which outranks the named layers, or
 declare the complete Lyra order before your application layer:
 
 ```css
-/* 1. Unlayer them — an unlayered rule outranks all five Lyra layers unconditionally,
+/* 1. Unlayer them — an unlayered rule outranks all six Lyra layers unconditionally,
       whatever the load order. This is the one that cannot be broken by an import move. */
 :root {
   --lr-theme-color-brand-fill-loud: #7c3aed;
 }
 
 /* 2. Or keep your layer and pin it after Lyra's, once, before anything else loads. */
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides, app-theme;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides, app-theme;
 @layer app-theme {
   :root {
     --lr-theme-color-brand-fill-loud: #7c3aed;
@@ -868,16 +870,16 @@ declare the complete Lyra order before your application layer:
 
 The second form is the one to reach for when the application already has a layer architecture:
 re-declaring the order is additive, and the first occurrence of each name is what fixes its
-position — so stating all six names yourself pins `app-theme` last no matter when `theme.css`
+position — so stating all seven names yourself pins `app-theme` last no matter when `theme.css`
 loads. Name **every** Lyra layer when you do, `lr-theme-preset` included: a name missing from the
 first statement the browser sees is appended at the end, so an older four-name statement (without
-`lr-theme-preset`) would rank an imported look preset above `lr-overrides` and your own layer. Every Lyra stylesheet that declares an order repeats the same five names for exactly this
+`lr-theme-preset`) would rank an imported look preset above `lr-overrides` and your own layer. Every Lyra stylesheet that declares an order repeats the same six names for exactly this
 reason.
 
 The same rule decides application **fallback fills**. A page that keeps plain `background` rules
 for dialogs or panels (so it also renders without the component bundle) and uses an unlayered rule
 on an `.lr-surface-chrome` element overrides the Glass fill; declare a low-priority layer before
-Lyra's names (`@layer app-base, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`)
+Lyra's names (`@layer app-base, lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`)
 for those fallbacks, or set `--lr-surface-background`. See
 [Application fallback fills and cascade layers](native-styles-and-utilities.md#application-fallback-fills-and-cascade-layers).
 
@@ -1529,7 +1531,8 @@ somewhere other than the component:
 
 Canvas pixels do not participate in the CSS cascade after they are drawn. Lyra automatically
 redraws its canvas renderers when theme attributes, style/link nodes, CSSOM rules, adopted style
-sheets, or relevant media-query results change. If an application theme engine changes computed
+sheets, or relevant media-query results change, including the media list of a constructed sheet and
+one changed through `sheet.media`. If an application theme engine changes computed
 tokens through another mechanism, call the explicit realm-level invalidation hook afterwards:
 
 ```ts

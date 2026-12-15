@@ -48,7 +48,9 @@ Composing keyboard events (`isComposing` or legacy key code 229) remain with fil
 not navigate, select/create a value, or dismiss the popup.
 
 The popup marks options with `disabled`, `aria-disabled="true"`, `hidden`, or inherited or explicit
-`inert` as unavailable. Changing an option's availability updates its open row. Text, insertion, replacement, removal, slot
+`inert` or `aria-hidden="true"` as unavailable. Changing an option's availability, including
+`aria-hidden` on the option or an ancestor, updates its open row. Removing an option's `value`,
+`search-text`, `title`, `group`, `sub` or `dot-color` attribute restores `''`. Text, insertion, replacement, removal, slot
 reassignment/removal, and relevant attributes of `start`/`end`/`prefix`/`suffix` adornments refresh
 the corresponding cloned presentation; unchanged presentation retains its clone identity while
 filtering.
@@ -125,6 +127,8 @@ it rather than being moved into a shadow root as a side effect of opening a drop
 An async `source` row can carry the same two fields (`start`, `end`) alongside its existing `icon`.
 `icon`/`start`/`end` accept text, a DOM node, a Lit template result or a flat list of those; any
 other value (a plain object, a function) is dropped from the row instead of reaching the renderer.
+Text over 4,096 UTF-16 code units and lists over 64 items are dropped the same way, and adornment
+text counts toward the row's share of the 250,000-unit text ceiling.
 
 ### `lr-combobox`
 
@@ -152,7 +156,9 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `disabled: boolean = false` (reflected)
 - `readonly: boolean = false` (reflected) — the committed value stays fixed and still submits; the
   control stays focusable, selectable and copyable, but no popup opens and no typed text, pick,
-  tag removal or clear can change it. Bars constraint validation like `disabled`.
+  tag removal or clear can change it. Bars constraint validation like `disabled`: a
+  `setCustomValidity()` error is kept but not enforced until `readonly` is cleared, and
+  `reportValidity()` while barred does not mark the control interacted.
 - `required: boolean = false` (reflected — enforced via `internals.setValidity()`; also reflected as
   `aria-required` on `<input part="combobox-input">` immediately. That semantic input exposes
   `aria-invalid="true"` whenever visible error chrome is present, or after interaction while
@@ -200,7 +206,7 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `getUnknownLabel?: (value: string) => string` (attribute: false) — renders the label for a
   committed value that matches no option or async row, everywhere it appears (trigger, `multiple`
   tag, synthetic row). `getTag` cannot serve this case: it is handed a matched option and there is
-  none. A blank return falls back to the raw value. Not consulted while an async `source` fetch has
+  none. A blank or non-string return, or a throw, falls back to the raw value. Not consulted while an async `source` fetch has
   never yet resolved for this element — see "Unknown committed values" below; `loadingText` covers
   that window instead, since the value is not yet known to be unmatched at all
 - `loading: boolean = false` (reflected) — mirrors `lr-select`'s own `loading`: whether a
@@ -219,7 +225,10 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   on-brand text (the placeholder, expand icon, adornments and `multiple` tags all ride that
   on-brand color rather than the quiet-text tokens). An unsupported value, including a raw
   attribute/property write outside this type, clamps to the `'outlined'` default
-- `placement: 'top' | 'bottom' = 'bottom'` (reflected; flip/shift can still keep the listbox in view)
+- `placement: 'top' | 'bottom' = 'bottom'` (reflected; flip/shift can still keep the listbox in view;
+  an unsupported value or attribute removal restores `bottom`). Removing the `size`,
+  `label-display`, `label-placement` or `stale-results` attribute likewise restores `m`, `visible`,
+  `top` or `keep`
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — same contract as `<lr-popover>`:
   always shows the open listbox in the browser top layer, placed `fixed` whatever the positioning
   strategy resolves to, so it paints above a sibling surface stacked higher than a `z-index`ed fixed
@@ -251,7 +260,8 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
   pushing it off-screen. `--lr-popover-viewport-clamp` does **not** apply to a synced listbox — its
   92vw default used to shorten the listbox against its own trigger in exactly the full-width case
   `sync` exists for, and `lr-popup` never applied it either. It still applies with `sync` unset.
-  Like `placement`, a change takes effect the next time the listbox opens
+  A change applies live while the listbox is open: setting it sizes the open listbox, and unsetting
+  it releases the copied width
 - `clearable: boolean = false` (reflected) — displays the clear button while there is something to
   clear on **either** axis this control owns: a committed selection, or _visible_ filter text. See
   "the clear button covers two axes" below
@@ -298,7 +308,8 @@ zoom on focus; see [Touch font floor](../shared/forms-and-accessibility.md#touch
 - `visibleOptions?: number` (attribute `visible-options`, new in 11.0.0) — bounds the popup to about
   this many suggestion rows, leaving the rest reachable by scrolling. Purely presentational: every
   row is still rendered. Measured from where row N actually starts rather than computed from a
-  token, because a row's height varies with `sub` lines, adornments and group labels. Unset imposes
+  token, because a row's height varies with `sub` lines, adornments and group labels; re-measured
+  when async rows are revealed and when late rich `html` markup arrives. Unset imposes
   no bound of its own and the listbox keeps exactly its previous max-height behavior; zero,
   negative, and non-finite values normalize to unset rather than collapsing the popup
 
@@ -331,8 +342,10 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   `options.signal`; honor `options.limit` when practical and return `{ rows, total }` to report the
   provider-side match count. The component independently clone-normalizes the result, retains at
   most 2,000 rows/250,000 aggregate text units, skips malformed or hostile rows, and never trusts a
-  provider to enforce the ceiling. A current rejection clears stale rows and renders a localized disabled
-  listbox row; that visible row is not a shadow live region. The same localized message is appended
+  provider to enforce the ceiling. A current rejection clears stale rows and renders a localized
+  failed-source dialog with a retry control in place of the listbox; Tab from the input reaches the
+  retry control without closing the popup, focus leaving the popup closes it, and a keyboard retry
+  returns focus to the input. That visible state is not a shadow live region. The same localized message is appended
   to `[data-lr-live-region="assertive"]` in the document for each fresh post-mount rejection,
   including an identical retry, while raw caught error text stays out of the UI.)
 - `sourceDelay: number = 200` (attribute `source-delay` — debounce in ms between the last keystroke
@@ -353,7 +366,9 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   `{ rows, total }` envelope, or a string of option markup, directly or as a promise. Elements and
   markup contribute only their `value` attribute, label text and `disabled` state; markup is parsed
   into an inert document and never inserted, so nothing in it runs; only its top-level `<option>` or
-  `*-option` elements become rows. It drives the same pipeline as
+  `*-option` elements become rows. Only the first 2,000 elements or markup options are read
+  (the reported total still counts them all), and one element that throws drops only its own row.
+  It drives the same pipeline as
   `source` (debounce, `lr-options-request`, cancellation, loading and failed states, row ceilings).
   An option object may carry `html` (rich row content, see `ComboboxSourceRow.html` below).
   Assigning either provider replaces the other, and `dataSource` reads `null` once `source` is
@@ -391,7 +406,8 @@ AbortSignal; limit: number }) => Promise<readonly ComboboxSourceRow[] | { rows, 
   row or a light-DOM `<lr-option data>`, reached by reference and never deep-cloned.
   Reads return detached row snapshots. Writes select stable row values resolved against the
   current or deferred source, dropping duplicate and detached values without emitting selection
-  events. Selected async rows remain available after the query changes or a later source result
+  events. A write still waiting for its rows is dropped by a later `value` write, a user commit or a
+  form reset. Selected async rows remain available after the query changes or a later source result
   no longer contains them
 - `selectionStart`, `selectionEnd`, and `selectionDirection` — selection getters/setters forwarded
   to the internal input
@@ -479,15 +495,21 @@ label. If the peer is missing, unusable or throws, rows stay on their plain labe
 rendered), the listbox shows the localized `comboboxRichContentUnavailable` message as
 `option-html-fallback` (plain text, not a live region), and the same message is announced once to
 `[data-lr-live-region="polite"]`. Markup longer than 4,096 UTF-16 code units, or markup that sanitizes
-to nothing, leaves the plain label. Style the content through `::part(option-html)` and inherited properties; class names in the
-markup do not match the component's shadow styles.
+to nothing, leaves the plain label. Style the content through `::part(option-html)` and inherited properties.
+Because the markup renders inside the component's shadow root, `id`, `class`, `slot`, `name` and
+id-reference attributes (`for`, `headers`, `aria-labelledby`, `aria-describedby`, `aria-controls`,
+`aria-owns` and the like) are removed too, so row markup can never retarget the field's own
+descriptions or match its shadow styles.
 The light-DOM `<lr-option>` path normalizes its supported label/sub/dot/group/data fields to the
 same internal row model — `<lr-option data>` is the light-DOM counterpart of an async row's own
 `data` field, reached by reference through `selectedRows` exactly the same way.
 
 ArrowDown/ArrowUp on a closed combobox opens it with the committed row (the first committed row in
-`multiple`) keyboard-active and scrolled into view; opening by focus or typing leaves no row active,
-so Enter still submits the form. The active row is revealed by scrolling only the listbox, never the
+`multiple`; with `commit="text"`, the row whose label equals the committed text) keyboard-active and
+scrolled into view; opening by focus or typing leaves no row active, so Enter still submits the form.
+Shift with ArrowDown/ArrowUp/Home/End is left to the filter input's text selection, and a
+non-primary mouse button on the trigger neither opens the listbox nor cancels the press. Removing
+the last tag returns focus to the input without opening a closed listbox. The active row is revealed by scrolling only the listbox, never the
 page.
 
 When a local option is removed or becomes disabled, or an async response shrinks, an existing
@@ -682,7 +704,8 @@ spinner is hidden) to `blank`, `disabled` and the shared validity states.
 
 The `help-text` attribute, `helpText` property and `help-text` slot supply supporting text.
 The hint container also exposes the `form-control-help-text` part.
-The selection getters return `null` before the input renders.
+`selectionStart` and `selectionEnd` return `null` before the input renders; `selectionDirection`
+returns `undefined` until then.
 
 A pristine combobox follows its `defaultValue` property or `default-value` attribute. Form reset restores
 that default after a user or programmatic edit. Assign an array for multiple selections.
@@ -786,7 +809,8 @@ height of the field label.
 **CSS custom states:** `blank`, `disabled`, `loading`, `showing-loading-row`, `required`,
 `optional`, `valid`, `invalid`, `user-valid`, and `user-invalid`.
 
-**Optional peer deps:** none.
+**Optional peer deps:** `dompurify` — sanitizes async-row `html` before it renders; without it the
+row shows its plain `label`.
 
 ### `lr-option`
 

@@ -381,7 +381,26 @@ four above. Set it to `transparent` to opt out of the hover treatment.
   they share one exported constant.
 - Pan/drag/zoom track the pointer's physical direction; under an RTL ancestor the pan and node-drag
   deltas are mirrored so content still visually follows the cursor, matching every other
-  RTL-mirrored surface in this library.
+  RTL-mirrored surface in this library. Node cards sit in the same physical coordinate plane as
+  edges, `fit()`, drop points and `toContentPoint()` in both directions and orientations.
+- Only a primary-button press (and only the first touch) starts a pan, node drag or connection;
+  the click a browser synthesizes after a moved node drag is not an activation. An unreleased
+  connection ends on Escape or when the window loses focus. On a canvas that is both
+  `nodes-draggable` and `connectable`, a press on an output handle starts a connection.
+- The dotted `background` part always covers the viewport, whatever the pan and zoom; it follows
+  them by background offset and size rather than being a fixed-size layer inside the world.
+- `toContentPoint()` and emitted positions are always finite and never `-0`. Unpositioned node ids
+  such as `__proto__` appear as own keys in `lr-layout-change` positions, and decorations are read
+  only from the record's own keys.
+- A whitespace-only `data.label` names a node by its id; a whitespace-only edge `label` draws no
+  caption. A host `aria-describedby` reaches the focusable viewport, and `strings` overrides reach
+  the default node cards.
+- Focus on a node, edge or navigator control that an update removes or disables moves to the
+  next available item (or the viewport) instead of the document. Keyboard connect mode ends when
+  focus moves to another item or leaves the canvas, and Ctrl/Cmd+Arrow does not move nodes while
+  it is active. Escape inside a node's card content returns focus to that node.
+- A drag passing over a node keeps the drop highlight; under forced colors the focused drop
+  target keeps a system-colored focus indicator.
 
 **Additional API surface:**
 

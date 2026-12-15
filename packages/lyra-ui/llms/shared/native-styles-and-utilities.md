@@ -27,7 +27,7 @@ stay in light DOM: they do not pierce a component's shadow root.
 
 `utilities.css` places exact, zero-specificity `:where(.lr-*)` classes in `lr-utilities`. It never
 uses a substring class selector, so a class such as `app-lr-flex-preview` does not opt in. Both
-assets repeat `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`; an ordinary unlayered
+assets repeat `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`; an ordinary unlayered
 application rule therefore beats them regardless of load order. A third opt-in asset,
 [`tokens-root.css`](./styles-and-tokens.md#reading-the-resolved-tokens-from-your-own-components--tokens-rootcss), is not a
 style sheet in the same sense — it declares custom properties only: the document token layer that
@@ -385,7 +385,7 @@ tiny `layers.css` imported before `tailwindcss` and before any Lyra CSS:
 
 ```css
 /* layers.css — load first */
-@layer theme, base, lr-base, lr-theme, lr-theme-preset, components, lr-utilities, utilities, lr-overrides;
+@layer theme, base, lr-reservations, lr-base, lr-theme, lr-theme-preset, components, lr-utilities, utilities, lr-overrides;
 ```
 
 The reset then sorts before Lyra's layers, and Tailwind's own utilities after `lr-utilities`. List
@@ -524,7 +524,7 @@ application's fallback where it ranks below Lyra:
 ```css
 /* 1. A low-priority application layer named before Lyra's. This order statement must be the first
       the browser sees: put it at the top of the entry stylesheet, before the theme.css import. */
-@layer app-base, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer app-base, lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @import "@aceshooting/lyra-ui/theme.css";
 
 @layer app-base {

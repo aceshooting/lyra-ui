@@ -142,8 +142,9 @@ coordinates make no provider call; absent, failed, noninteractive or revoked tar
 `false`. Revealing outside an explicit viewport silently pans a same-size clamped rectangle by
 updating `matrixViewport`; a null/full viewport stays full. Focus restoration respects intervening
 user movement. Arrow keys move exact coordinates using physical left/right even under RTL;
-Home/End reach row endpoints, Ctrl+Home/Ctrl+End source endpoints, and PageUp/PageDown move up to
-20 rows. Each action examines at most 32 excluded candidates. With `accessibleCells: true`,
+Home/End reach the nearest interactive cell from the row's endpoints, Ctrl+Home/Ctrl+End (or
+Meta+Home/Meta+End) from the source's endpoints, and PageUp/PageDown move up to 20 rows. Each
+action examines at most 32 excluded candidates. With `accessibleCells: true`,
 `source-exact-window` is a separate at-most-20×20 exact grid below the overview, with full logical
 ARIA counts and absolute one-based row/column indices; the overview canvas is hidden from assistive
 technology. Without it, the named canvas owns the exact cursor.
@@ -156,6 +157,9 @@ aggregate means. Multi-cell tile pointer activation or Shift+Enter emits noncanc
 `{ revision, rowStart, rowEnd, columnStart, columnEnd, count, validCount, min, max, sum }`.
 It proposes an aggregate without expanding `selectedCells` or synthesizing exact activation.
 `selectedCell`/bounded `selectedCells` stay controlled and programmatic assignments are silent;
+with `multiple`, the overview rings every in-viewport `selectedCells` entry and the exact window
+reports `aria-multiselectable="true"`. A failed or unchanged request keeps its state across
+resizes and reveals, and a reconnected source reloads (busy until it settles);
 row/column, drag and Shift-range expansion remain legacy-only. Source geometry is proportional:
 `matrixGeometry` is `undefined` and source paints emit no `lr-matrix-geometry-change`.
 
@@ -414,12 +418,12 @@ weekdayLabelWidth?: number|'auto'; weekdayLabelText?: (jsWeekday:number)=>string
   same `sqrtStep()` magnitude compression as matrix mode, so one heavy day doesn't wash out the rest
 - `domain?: [number, number]` (attribute: false) — pins the color ramp's input domain instead of
   deriving it from the data's own extremes, so two heatmaps of comparable data can share a scale
-  rather than each normalizing to its own min/max. A reversed pair is normalized; a degenerate or
-  non-finite one falls back to the derived range
+  rather than each normalizing to its own min/max. A reversed pair is normalized; a degenerate,
+  non-finite or malformed one falls back to the derived range and does not opt into signed data
 - `midpoint?: number` — anchors a diverging ramp's neutral color on this value rather than at the
   middle of the domain, scaling the two halves independently (`lo`→0, `midpoint`→0.5, `hi`→1). A
   midpoint outside the resolved domain degrades to plain normalization rather than distorting the
-  ramp
+  ramp; a non-finite midpoint is ignored
 - **Signed data.** Setting either `domain` or `midpoint` opts the component into signed data, where
   only a **non-finite** value is no-data. With neither set (the default), a negative value is
   no-data — matching the long-documented `-1` sentinel, since a matrix of counts has no meaningful
@@ -442,7 +446,9 @@ col?: number; date?: string; label?: string }`: matrix mode matches by `row`/`co
   While a label names the chart, that summary moves to the `[part="description"]` accessible
   description. The selected-cell and projection-limit wording stay appended to the name.
 - `description: string | null = null` — accessible chart description wired through
-  `aria-describedby` to the canvas (or the `accessibleCells` grid, or the `matrixSource` canvas).
+  `aria-describedby` to the canvas (or the `accessibleCells` grid, or the `matrixSource` canvas or
+  exact window). A host `aria-describedby` (IDREFs or `ariaDescribedByElements`) is projected onto
+  the same element alongside the internal descriptions, never replacing them.
   It REPLACES the generated summary as the description rather than adding to it; without a `label`
   the summary still names the chart. Blank text is ignored.
 - `selectedCell: HeatmapSelectedCell | null = null` (attribute: false) — `HeatmapSelectedCell {
@@ -456,8 +462,9 @@ row?: number; col?: number; date?: string }`, matched the same way as `annotatio
   The existing `selectedCell` is ignored while enabled and resumes when disabled. Single-cell
   behavior is unchanged when omitted.
 - `selectedCells: readonly HeatmapSelectedCell[] = []` (attribute: false) — clone-owned selection
-  input, inspected up to `MAX_HEATMAP_CELLS` (10,000) entries. Duplicates, non-integer/out-of-grid
-  coordinates and non-interactive cells are ignored. Matrix records use `{ row, col }`; calendar
+  input, inspected up to `MAX_HEATMAP_CELLS` (10,000) entries. Duplicates, non-object entries,
+  non-integer/out-of-grid coordinates and non-interactive cells are ignored; a non-array value
+  selects nothing. Matrix records use `{ row, col }`; calendar
   records use `{ date }`, including interactive calendar gaps. The component never assigns this
   property in response to user input. It draws selected rings and, with `accessibleCells`, exposes
   per-cell `aria-selected` plus grid `aria-multiselectable="true"`. The localized accessible summary
@@ -546,7 +553,8 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   overrides the weekday-axis label text; receives the real JS weekday index (`0` Sunday ..
   `6` Saturday) for a row that would otherwise render a label and, when it returns a string, uses it
   instead of the built-in `Intl.DateTimeFormat`-derived short weekday name. Unset (the default)
-  uses the locale-derived name.
+  uses the locale-derived name. A callback that throws or returns a non-string keeps the built-in
+  label (the same holds for `monthLabelText`), and an empty calendar still labels Mon/Wed/Fri.
 - `data.monthLabelText?: (jsMonth: number, year: number) => string | undefined` (calendar branch
   only) — the month-axis analogue of `weekdayLabelText`: receives the real JS month
   index (`0` January .. `11` December) and full year for a month boundary that would otherwise
@@ -561,7 +569,9 @@ weekday * (cellSize + CAL_GAP)`), consulted consistently by drawing, hit-testing
   exact ramp steps instead of linearly interpolating between `--lr-heatmap-scale-lo`/`-hi`;
   governs both `mode`s and both `scale` values, discretizing whichever scale would otherwise
   interpolate continuously into `colorSteps.length` buckets instead. Unset (the default, or fewer
-  than 2 entries) keeps the 2-endpoint interpolation. Invalid colors use the canvas
+  than 2 entries) keeps the 2-endpoint interpolation. Scope-dependent colors (`currentColor`,
+  `inherit`, `var()`, `light-dark()`), here and in the `--lr-heatmap-*` color tokens, resolve in
+  the heatmap's own theme scope and repaint when it changes. Invalid colors use the canvas
   fallback color and prevent the custom legend gradient from being assigned.
 - `legendStops?: readonly HeatmapLegendStop[]` (attribute: false) — clone-owned, bounded, frozen `HeatmapLegendStop { value: number;
 color?: string; label?: string; partOfRamp?: boolean }` (a nullish entry, or one with neither a
@@ -598,7 +608,8 @@ underlying matrix/calendar values (`options.delimiter` defaults to `,`, `'auto'`
 The CSV form reads `data` directly (not any bounded render cache) and omits no-data cells — one
 `row,column,value` row per real matrix cell, or `date,value` per real calendar day, where the first
 numeric record for a date owns it and a later duplicate is not exported again. Malformed records
-(a `null` day, a non-array row) are skipped rather than failing the export. Finite numeric
+(a `null` day, a non-array row) are skipped rather than failing the export, and the work is bounded
+by the populated entries, so a sparse array or an oversized `length` adds no rows or time. Finite numeric
 values retain their precision without display rounding or locale formatting; text cells remain
 guarded against spreadsheet formulas. The PNG form
 includes the painted axes, cells, focus/selection/annotation overlays, and frozen

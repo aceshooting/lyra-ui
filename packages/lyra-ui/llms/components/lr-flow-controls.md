@@ -85,5 +85,8 @@ on the built-in controls; plus shared tokens —
   goes together (same as `lr-flow-run-status`'s `plain`).
 - Under a narrow allocation the group wraps without overflowing, while each button retains the
   shared hit-area floor.
+- A `for` written before the first update is still resolved. Zoom and fit buttons re-check the
+  canvas lock when pressed, so a canvas made `readonly` before its next snapshot is never moved. A
+  host `aria-describedby` reaches the button group.
 
 ---

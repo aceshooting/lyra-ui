@@ -64,14 +64,14 @@ for the page.
 | `papaparse` | `^5.7.0` | `lr-csv-viewer`, `lr-dataset-viewer` |
 | `pdfjs-dist` | `^6.3.289` | `lr-pdf-viewer` |
 | `postal-mime` | `^3.0.1 \|\| ^4.0.0` | `lr-email-viewer` |
-| `prosemirror-commands` | `^1.7.0` | `lr-rich-text-editor` |
-| `prosemirror-history` | `^1.4.0` | `lr-rich-text-editor` |
-| `prosemirror-inputrules` | `^1.4.0` | `lr-rich-text-editor` |
-| `prosemirror-keymap` | `^1.2.0` | `lr-rich-text-editor` |
-| `prosemirror-model` | `^1.25.0` | `lr-rich-text-editor` |
-| `prosemirror-schema-list` | `^1.4.0` | `lr-rich-text-editor` |
-| `prosemirror-state` | `^1.4.0` | `lr-rich-text-editor` |
-| `prosemirror-view` | `^1.41.0` | `lr-rich-text-editor` |
+| `prosemirror-commands` | `^1.7.2` | `lr-rich-text-editor` |
+| `prosemirror-history` | `^1.5.3` | `lr-rich-text-editor` |
+| `prosemirror-inputrules` | `^1.7.0` | `lr-rich-text-editor` |
+| `prosemirror-keymap` | `^1.2.3` | `lr-rich-text-editor` |
+| `prosemirror-model` | `^1.25.13` | `lr-rich-text-editor` |
+| `prosemirror-schema-list` | `^1.6.1` | `lr-rich-text-editor` |
+| `prosemirror-state` | `^1.4.4` | `lr-rich-text-editor` |
+| `prosemirror-view` | `^1.44.0` | `lr-rich-text-editor` |
 | `qrcode` | `^1.5.4` | `lr-qr-code` |
 | `react` | `>=19 <20` | type-only `@aceshooting/lyra-ui/custom-elements-jsx` entry (no runtime import) |
 | `saxes` | `^6.0.0` | `lr-spreadsheet-viewer` (or `xlsx`) |

@@ -111,13 +111,17 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   fallback. A host-level `aria-label` attribute (including an explicit empty
   value) takes precedence.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — the host `aria-label` as a
-  property; overrides `label` and the localized default on the landmark and the mobile dialog.
+  property; overrides `label` and the localized default on the landmark and the mobile dialog. An
+  empty property leaves the rail unnamed only while no non-empty host `aria-label` is set; a
+  non-empty host attribute always wins.
 - `preferredMode?: 'full' | 'icon-only' | null` (attribute `preferred-mode`) — manually prefers
   `'full'` or `'icon-only'` for the non-mobile breakpoint axis, while `mobile-breakpoint` continues to
   be tracked automatically regardless — e.g. a user's manual collapse toggle that should still yield
   to a genuinely too-narrow-for-any-inline-rail viewport. Only consulted while `forceMode` is
   `'auto'` or unset (see above); an explicit `forceMode` value takes full priority.
-  Unset (the default, `null`) reproduces the original breakpoint-only behavior exactly.
+  Unset (the default, `null`) reproduces the original breakpoint-only behavior exactly. Any other
+  value, including an empty string or `'mobile'` (written directly or restored from storage), is
+  treated as unset.
 - `topLayer: boolean = false` (attribute `top-layer`, reflected) — forwards `top-layer` to every
   descendant `<lr-app-rail-item>` (its icon-only label flyout; see the `<lr-popover>` `topLayer`
   documentation in `llms/components/lr-popover.md`) so one attribute covers the rail. An item's
@@ -276,7 +280,8 @@ letting a consumer that syncs app chrome to the rail's mode pick up the restored
   drag/keyboard resize can reach, resolved the same way.
 - `placement: 'start' | 'end' = 'start'` (reflected) — the inline edge the rail belongs to,
   mirrored under RTL; `end` docks it after the content (see the `placement="end"` notes below). An
-  unrecognized value behaves as `start`.
+  unrecognized value, or removing the attribute, normalizes to `start` (property and reflected
+  attribute alike).
 - `contentOnly: boolean = false` (attribute `content-only`, reflected) — the default slot holds
   inspector or filter controls rather than navigation (see the content-only section below).
 - `publishFootprint: boolean = false` (attribute `publish-footprint`) — publishes the docked host's
@@ -428,7 +433,9 @@ open only), `--lr-shadow-s` (the `frame="card"` default elevation), `--lr-icon-b
 control the header block-end, footer block-start, and docked rail inline-end borders respectively.
 Set a shorthand to `none` to hide its border. The default uses `--lr-color-border-subtle`.
 The docked resizable rail uses `--lr-color-border` for the visible separator in its default frame.
-The plain frame omits the edge by default and keeps a system-colored boundary in forced colors. `resizable`'s width is driven entirely by
+The plain frame omits the edge by default and keeps a system-colored boundary in forced colors.
+Forced colors also paint the pressed pin button and an engaged resizer track with `Highlight`, and
+draw a `CanvasText` edge on the open mobile panel's free side. `resizable`'s width is driven entirely by
 `railWidth`'s inline `inline-size` style rather than a new custom property.
 The mobile toggle's hover/pressed background and foreground are independently inheritable through
 `--lr-app-rail-toggle-hover-bg`, `--lr-app-rail-toggle-hover-color`,
@@ -496,7 +503,8 @@ boolean, preferredMode?: 'full' | 'icon-only' | null): LyraAppRailMode` resolver
 logic the element's internal `matchMedia` listeners call, exposed standalone so a
 consumer can compute or unit-test the same resolution without a real browser window. `mobileMatches`
 wins over everything else when true (the viewport is narrower than both breakpoints at once);
-otherwise `preferredMode` (when set) wins over `iconOnlyMatches`.
+otherwise `preferredMode` (when set to `'full'` or `'icon-only'`) wins over `iconOnlyMatches`; any
+other value is ignored.
 
 The mobile state keeps its own panel template rather than nesting `<lr-dialog>`, while its modal
 behavior participates in the shared overlay stack. It is a plain `<div>` with an explicit
@@ -575,7 +583,8 @@ parent, or the shadow host for a direct shadow child. Use a flex or grid shell t
 the rail its intended sidebar width. Siblings inherit the value during resize and collapse.
 Mobile mode publishes `0px` even while its overlay is open. If two publishers share a parent,
 the latest takes precedence until removed. Removing the last publisher or clearing the option
-restores the parent’s previous declaration.
+restores the parent’s previous declaration. The measurement is in layout pixels, so a transformed
+ancestor (for example `scale()`) does not distort the published value.
 
 ```html
 <section style="display:flex">
@@ -766,9 +775,14 @@ equivalent text the same way. Use the utility stylesheet for `lr-visually-hidden
   `children` disclosure sits: `end` after `[part="end"]`, or `start` before `[part="base"]` (the
   leading chevron of a folder tree). Logical, so `start` is the right edge under RTL. The
   disclosure stays a sibling of the link/button; at `start` it is also first in the focus order.
+  An unrecognized value, or removing the attribute, normalizes to `end`.
 - `highlight: 'base' | 'row' = 'base'` (reflected) — which element paints the hover, press and
   current fills. `row` paints `[part="row"]`, so one continuous fill covers `base`, `meta`, `end`
-  and the disclosure, while each keeps its own activation, focus order and focus ring.
+  and the disclosure, while each keeps its own activation, focus order and focus ring. An
+  unrecognized value, or removing the attribute, normalizes to `base`. Under forced colors the
+  current row (and its hovered or pressed state) paints `Highlight`/`HighlightText`; the pressed
+  fill of a current item mixes from its own current fill, and a disabled row paints no hover fill
+  on its disclosure.
 
 A host `aria-label` is copied to the rendered native link or button by attribute presence,
 including an explicitly empty value; without it, the default slot supplies the native name. The
@@ -787,7 +801,11 @@ event name and detail shape). Call `preventDefault()` to keep the current state,
 `expanded` from the listener to resolve it yourself; a write during the dispatch suppresses the
 default commit even when it assigns the value the property already held. Not emitted for a direct
 `expanded` write. `lr-toggle` — non-cancelable, emitted after `expanded` is written, never for a
-vetoed or listener-resolved request (`detail: { expanded }`).
+vetoed or listener-resolved request (`detail: { expanded }`). `lr-activate` — bubbles, emitted when
+the item's own enabled base link or button is activated (`detail: { item }`).
+
+Disabling a focused item, or removing the children of an item whose disclosure held focus, moves
+focus to the item's base control or the rail instead of dropping it to the document.
 
 **Methods:** `focus(options?: FocusOptions): void` moves focus to the internal native link or
 button; a call before the first render is applied once it renders. `blur(): void` removes focus
@@ -836,7 +854,9 @@ Both wrappers (`[part="meta"]`, `[part="end"]`) are hidden while empty, so an it
 renders no extra wrappers. While the mobile overlay is open, a click on `meta` or `end` content does
 not close it. Put `data-lr-rail-keep-open` on any default-slot subtree (for example a search form,
 a confirmation bar, or a “show more” button) to keep the overlay open through clicks inside it.
-Other default-slot clicks retain their usual close behavior.
+A click that reaches no enabled link or button (a group heading's text outside its collapse
+control, an `aria-disabled="true"` control, or anywhere on a disabled item) navigates nowhere and
+also keeps the overlay open. Other default-slot clicks retain their usual close behavior.
 
 **CSS parts:** `row` (the wrapper around `base`, `meta`, `end` and `toggle`; paints the fills with
 `highlight="row"`), `base`, `icon` (hidden while `start` is empty, so an icon-less item reserves no
@@ -977,11 +997,12 @@ never disagree with what is rendered inside it.
 - `highlight: 'toggle' | 'header' = 'toggle'` (reflected) — with `collapsible`, which element paints
   the hover, focus and press fills. `header` paints `[part="header"]` while it is hovered or holds
   focus, so one fill covers the collapse control and `header-actions`; the actions stay outside
-  the collapse button.
+  the collapse button. An unrecognized value, or removing the attribute, normalizes to `toggle`.
 - `headerActionsReveal: 'always' | 'hover' = 'always'` (attribute `header-actions-reveal`,
   reflected) — `hover` fades `[part="header-actions"]` in only while the header is hovered or holds
   focus. It keeps its space and its place in the focus order, so tabbing to an action reveals it;
-  devices without a hovering pointer always show it.
+  devices without a hovering pointer always show it. An unrecognized value, or removing the
+  attribute, normalizes to `always`.
 
 **Methods:**
 

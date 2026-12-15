@@ -43,6 +43,12 @@ and `LyraKanbanCardRenderer = (card: LyraKanbanCard, context: LyraKanbanCardCont
 the target cell without the moved card. `lr-card-move` — the same detail, fired after the board
 assigned the new `cards` array.
 
+A moving card returns to where it started when the host disables it or the board, or truncates
+`cards`, mid-move. Its preview index follows a target cell that shrinks, and a move into a column or
+lane the host removed is never committed. A disabled card never paints the hover fill. A move keeps
+repeated references to the same card object and any skipped records that share the moved card's
+id, so the moved card stays the one admitted.
+
 **CSS parts:** `base`, `board`, `column`, `column-over-limit`, `column-header`, `column-label`,
 `column-count`, `limit-status`, `cell`, `lane-label`, `cards`, `card`, `card-grabbed`,
 `card-disabled`, `content`, `card-label`, `card-description`, `empty`, `limit`. An over-limit column

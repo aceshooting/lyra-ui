@@ -90,3 +90,8 @@ button), and `--lr-animated-image-play-button-hover-bg` / `--lr-animated-image-p
 **Additional API surface:**
 
 - `click()` — Activate the play/pause control.
+
+Every `src` assignment restarts loading, including the same URL re-assigned or padded with
+whitespace; the previous frame is cleared at once instead of lingering, and a late load or error
+from the old image is ignored. An image that finished loading before its listener attached is still
+settled. A non-string `src` reads as no source.

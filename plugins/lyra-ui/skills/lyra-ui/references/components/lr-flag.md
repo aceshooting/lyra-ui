@@ -279,3 +279,8 @@ import "@aceshooting/lyra-ui/components/media/flag/flag-peer.js";
   unavailable or fails; the fresh transition is announced by the shared light-DOM assertive sink.
 
 ---
+
+`country` and `language` take strings; any other runtime value names no flag. Registering a
+resolver supersedes any resolution still in flight through the previous one, so a slow outgoing
+resolver can neither win nor report a missing resolver. A same-task DOM move keeps a pending
+load's error announcement region mounted.

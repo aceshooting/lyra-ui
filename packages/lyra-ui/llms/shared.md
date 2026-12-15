@@ -900,7 +900,7 @@ labels are inserted, removed, retargeted, or edited. A host `aria-label` always 
 controls such as `lr-tool-param-form`, `lr-rubric-form`, and `lr-time-range` put that aggregate name
 on an internal `role="group"` while retaining the more specific names of their fields/handles.
 Disabled controls, including controls disabled by an ancestor `<fieldset disabled>`, ignore label
-activation. A label already associated when a control connects is applied in its first update. The
+activation but keep the label as their name; a button slotted into one keeps its own. A label already associated when a control connects is applied in its first update. The
 indexed observer that tracks later association changes is a separate chunk under code splitting,
 loaded only once some control has a label or a mutation could give it one; changes made before it
 first arrives are replayed when it does, so pages that never use external labels never load it.
@@ -1362,7 +1362,7 @@ Explicit saved choices remain independent and win over missing or invalid fields
 mode; `accent: null` explicitly clears the accent, while `resetLyraStyle()` restores Emerald.
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 @import "@aceshooting/lyra-ui/theme.css";
 ```
@@ -1767,7 +1767,7 @@ attribute change on `<html>` (an inline input, a mode or look attribute, a class
 
 **Layer order.** On a page with no Lyra stylesheet, the adopted sheet's layer statement is the last
 the browser sees, so Lyra's layers sort after yours. Declare Lyra's order first (import `theme.css`,
-or repeat `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;` before your own
+or repeat `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;` before your own
 layers), or leave application overrides of `--lr-*` outputs unlayered.
 
 **Finding unscoped inputs.** `findUnscopedThemeInputs(root?)` (from
@@ -2002,7 +2002,7 @@ That combination is larger than `theme.css`, so keep `theme.css` for the built-i
 `theme-core.css` when the page adopts the Lyra look or another single look:
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 @import "@aceshooting/lyra-ui/theme-core.css";
 ```
@@ -2090,9 +2090,11 @@ nine gemstones that `data-lr-accent` accepts (`emerald`, `peridot`, `topaz`, `ru
 rules in the `lr-theme-preset` sublayers:
 
 ```css
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 ```
 
+- **`lr-reservations`** — the lowest layer; holds the `:not(:defined)` footprint rules only when
+  the optional `reservations.css` asset is imported, so any utility or override outranks them.
 - **`lr-base`** — contains the explicitly scoped native-element rules only when the optional
   `native.css` asset is imported.
 - **`lr-theme`** — contains the base theme inputs and token resolvers.
@@ -2124,20 +2126,20 @@ To place your overrides deliberately rather than relying on being unlayered:
 }
 ```
 
-Lyra's styles use five named cascade layers. Layer order is fixed by the first order statement the
+Lyra's styles use six named cascade layers. Layer order is fixed by the first order statement the
 browser sees, so an application layer declared before Lyra's names can lose even when it appears
 later in the stylesheet. Either leave overrides unlayered, which outranks the named layers, or
 declare the complete Lyra order before your application layer:
 
 ```css
-/* 1. Unlayer them — an unlayered rule outranks all five Lyra layers unconditionally,
+/* 1. Unlayer them — an unlayered rule outranks all six Lyra layers unconditionally,
       whatever the load order. This is the one that cannot be broken by an import move. */
 :root {
   --lr-theme-color-brand-fill-loud: #7c3aed;
 }
 
 /* 2. Or keep your layer and pin it after Lyra's, once, before anything else loads. */
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides, app-theme;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides, app-theme;
 @layer app-theme {
   :root {
     --lr-theme-color-brand-fill-loud: #7c3aed;
@@ -2147,16 +2149,16 @@ declare the complete Lyra order before your application layer:
 
 The second form is the one to reach for when the application already has a layer architecture:
 re-declaring the order is additive, and the first occurrence of each name is what fixes its
-position — so stating all six names yourself pins `app-theme` last no matter when `theme.css`
+position — so stating all seven names yourself pins `app-theme` last no matter when `theme.css`
 loads. Name **every** Lyra layer when you do, `lr-theme-preset` included: a name missing from the
 first statement the browser sees is appended at the end, so an older four-name statement (without
-`lr-theme-preset`) would rank an imported look preset above `lr-overrides` and your own layer. Every Lyra stylesheet that declares an order repeats the same five names for exactly this
+`lr-theme-preset`) would rank an imported look preset above `lr-overrides` and your own layer. Every Lyra stylesheet that declares an order repeats the same six names for exactly this
 reason.
 
 The same rule decides application **fallback fills**. A page that keeps plain `background` rules
 for dialogs or panels (so it also renders without the component bundle) and uses an unlayered rule
 on an `.lr-surface-chrome` element overrides the Glass fill; declare a low-priority layer before
-Lyra's names (`@layer app-base, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`)
+Lyra's names (`@layer app-base, lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;`)
 for those fallbacks, or set `--lr-surface-background`. See
 [Application fallback fills and cascade layers](./shared/native-styles-and-utilities.md#application-fallback-fills-and-cascade-layers).
 
@@ -2808,7 +2810,8 @@ somewhere other than the component:
 
 Canvas pixels do not participate in the CSS cascade after they are drawn. Lyra automatically
 redraws its canvas renderers when theme attributes, style/link nodes, CSSOM rules, adopted style
-sheets, or relevant media-query results change. If an application theme engine changes computed
+sheets, or relevant media-query results change, including the media list of a constructed sheet and
+one changed through `sheet.media`. If an application theme engine changes computed
 tokens through another mechanism, call the explicit realm-level invalidation hook afterwards:
 
 ```ts
@@ -2972,7 +2975,7 @@ stay in light DOM: they do not pierce a component's shadow root.
 
 `utilities.css` places exact, zero-specificity `:where(.lr-*)` classes in `lr-utilities`. It never
 uses a substring class selector, so a class such as `app-lr-flex-preview` does not opt in. Both
-assets repeat `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`; an ordinary unlayered
+assets repeat `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`; an ordinary unlayered
 application rule therefore beats them regardless of load order. A third opt-in asset,
 [`tokens-root.css`](#reading-the-resolved-tokens-from-your-own-components--tokens-rootcss), is not a
 style sheet in the same sense — it declares custom properties only: the document token layer that
@@ -3330,7 +3333,7 @@ tiny `layers.css` imported before `tailwindcss` and before any Lyra CSS:
 
 ```css
 /* layers.css — load first */
-@layer theme, base, lr-base, lr-theme, lr-theme-preset, components, lr-utilities, utilities, lr-overrides;
+@layer theme, base, lr-reservations, lr-base, lr-theme, lr-theme-preset, components, lr-utilities, utilities, lr-overrides;
 ```
 
 The reset then sorts before Lyra's layers, and Tailwind's own utilities after `lr-utilities`. List
@@ -3468,7 +3471,7 @@ application's fallback where it ranks below Lyra:
 ```css
 /* 1. A low-priority application layer named before Lyra's. This order statement must be the first
       the browser sees: put it at the top of the entry stylesheet, before the theme.css import. */
-@layer app-base, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer app-base, lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @import "@aceshooting/lyra-ui/theme.css";
 
 @layer app-base {
@@ -5352,7 +5355,8 @@ inlineSize: number; blockSize: number }> }`.
   `minute` and `hour` are also supported. Supply the quantity measured per the selected interval.
 
   `formatScaledUnit(value, { unit, locale?, minPrefix?, maxPrefix?, unitSeparator?, ...digits })`
-  from `@aceshooting/lyra-ui/utilities/format.js` formats custom unit symbols such as Wh and var.
+  from `@aceshooting/lyra-ui/utilities/format.js` (or the `@aceshooting/lyra-ui/utilities` barrel)
+  formats custom unit symbols such as Wh and var.
   Inputs accept a number, bigint, or decimal string. The helper keeps exact decimal digits during
   scaling and returns `undefined` for invalid input, blank units, or invalid prefix bounds.
   Pass `{ minorUnits: 2 }` to `formatNumber()` to format integer cents as major units. The scale must be a nonnegative safe integer. Invalid scaled inputs produce the locale’s NaN text. Integer strings and integral scaled amounts retain the bigint range. Fractional amounts follow the native `Intl.NumberFormat` decimal-string exponent range and display precision.
@@ -5562,11 +5566,13 @@ resume(): void; isTopmost(): boolean; isActive(): boolean; dismissBackdrop(): bo
   accepts `AnnounceOptions { force? }`; and `AnnouncerTimerHost` provides `setTimeout(handler,
 timeout)` plus `clearTimeout(handle)`. `AnnouncementSinkOptions` exposes `document`, `source`, and
   `messageTtlMs`; its `AnnouncementSink` handle exposes readonly `element` and `politeness`, mutable
-  `messageTtlMs`, `announce(text)`, and `release()`.
+  `messageTtlMs`, `announce(text)`, and `release()`. `announce()` returns `true` when the message is
+  accepted (appended or queued) and `false` when it is dropped: empty text, a released handle, no
+  mount target, an invisible source, or a source behind an active native modal.
   Exact sink contracts are `acquireAnnouncementSink(politeness: AnnouncementPoliteness, options?:
 AnnouncementSinkOptions): AnnouncementSink`, `AnnouncementSinkOptions { document?: Document;
 source?: Element; messageTtlMs?: number }`, `AnnouncementSink { readonly element: HTMLElement;
-readonly politeness: AnnouncementPoliteness; messageTtlMs: number; announce(text: string): void;
+readonly politeness: AnnouncementPoliteness; messageTtlMs: number; announce(text: string): boolean;
 release(): void }`, and `AnnouncerTimerHost { setTimeout(handler: () => void, timeout: number):
 number; clearTimeout(handle: number): void }`.
 - **`localization` → `subscribeLyraLocale(listener): () => void` and
@@ -6478,7 +6484,7 @@ These named interfaces and helper signatures are available to typed integrations
   sharedState: unknown;
   error?: { message: string; code?: string };
 }`
-  `applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[]): unknown`
+  `applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[], limits: LimitOverrides<AgentStreamLimits> = {}): unknown`
   `createAgentStreamState(limits?: LimitOverrides<AgentStreamLimits>): AgentStreamState`
   `parseJsonPatch(value: unknown, limits: LimitOverrides<AgentStreamLimits> = {}): JsonPatchOperation[] | null`
   `reduceAgentStreamEvents(state: AgentStreamState, events: readonly AgentStreamEvent[]): AgentStreamState`

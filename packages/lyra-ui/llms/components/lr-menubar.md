@@ -68,9 +68,15 @@ The chip's decorative `details` subtree is hidden from assistive technology.
   above a sibling surface stacked higher than a `z-index`ed fixed or sticky header it sits in. Placed
   `fixed` while set; no DOM node moves; applies the next time a menu opens. Same contract as
   `<lr-navigation-menu>`'s `top-layer`.
-- `size: LyraSize = 'm'` — shared control ladder, inherited by the titles.
+- `size: LyraSize = 'm'` — shared control ladder, inherited by the titles. Unsupported values,
+  and removing the attribute, normalize to `'m'`; an unsupported attribute is rewritten.
 - `frame: LyraFrame = 'card'` — surface, subtle border and shadow; `'plain'` makes the same
-  geometry transparent. Other values use the card appearance.
+  geometry transparent. Other values, and removing the attribute, normalize to `'card'`; an
+  unsupported attribute is rewritten.
+
+ArrowLeft and ArrowRight move between titles in the bar's rendered (computed) direction, so they
+mirror under RTL and stay matched to the layout when a CSS `direction` overrides a `dir`
+attribute.
 
 **Events:** `lr-select`, cancelable `CustomEvent<MenuItemSelectDetail>`, bubbles once from the
 owning menu with `detail.item`. Prevent default to keep the menu open. Checkbox/radio
@@ -104,8 +110,10 @@ disabled, otherwise dispatches a native host click.
 The host owns `role="menuitem"`, literal `aria-disabled`, and, only with a menu,
 `aria-haspopup="menu"` plus literal `aria-expanded`. Its accessible name comes from the default
 slot, so open menu contents never leak into it; author `aria-label` or `aria-labelledby` wins.
-Menus inherit the title's name unless given their own `aria-label`, `aria-labelledby` or `label`, and
-follow an authored rename. An empty title
+Menus inherit the title's name — the text its `aria-labelledby` references, else a non-blank
+`aria-label`, else the visible label — unless given their own `aria-label`, `aria-labelledby` or
+`label`, and follow an authored rename. A dangling `aria-labelledby` reference falls back the same
+way and never names the menu from its own open items. An empty title
 leaves the menu's localized `menuLabel` fallback intact.
 
 **Themeable custom properties:**
@@ -120,7 +128,7 @@ leaves the menu's localized `menuLabel` fallback intact.
 
 All four hooks inherit from the item, menubar or any ancestor. A disabled title is dimmed with the
 shared `not-allowed` cursor and takes no hover, focus or pressed fill. Open titles receive an outline in
-forced colors. Reduced motion removes menu transitions and minimizes title transitions.
+forced colors; a focused open title keeps its focus ring instead. Reduced motion removes menu transitions and minimizes title transitions.
 
 ### Keyboard and pointer behavior
 

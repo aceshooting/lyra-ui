@@ -31,6 +31,8 @@ secret entry's reveal toggle and re-masks any revealed entry), `withoutCopyButto
 `label?: string`. An omitted label uses localized `envListLabel`; an explicit empty string remains
 empty. A host `aria-label` wins by attribute presence, including when empty.
 
+An entry's `secret` defaults to `true` and is honored only as a boolean: a missing or non-boolean value (`null`, `0`, `''`, `NaN`) keeps the entry masked; only `secret: false` shows the value. Reveal and copy act only on a current entry of a connected list: a reveal is ignored while `withoutReveal` is set or once the row stops being secret, and a copy is ignored, or abandoned before the clipboard write starts, while `withoutCopyButton` is set or once that name/value pair is gone; turning `withoutCopyButton` on clears copy feedback. A reentrant `entries` write made while an assignment is being read wins over the outer one.
+
 Names and values are bidi-isolated (`dir="auto"`). A whitespace-only `label` falls back to the localized default. Entries or `withoutReveal` changes that re-mask a revealed row emit `lr-reveal-change` with `revealed: false` for it. After a copy the button shows the localized copied or failed text for a moment (`data-copy-state`). The text buttons keep the minimum 24px target.
 
 **Events:** `lr-reveal-change` (frozen readonly `detail: { envName, revealed }`); `lr-copy` (frozen

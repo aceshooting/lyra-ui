@@ -58,7 +58,9 @@ The shared file-intake event detail and rejection types are available as type-on
   `lr-drop-zone` and `lr-attachment-trigger`; bare `multiple` opts into batches
 - `disabled: boolean = false` (reflected)
 - `files: File[] = []` — selected files; programmatic writes are event-silent and immediately
-  synchronize rendering, validity, and form submission
+  synchronize rendering, validity, and form submission. Only genuine `File` entries among the first
+  10,000 are kept; a non-array, or one whose entries cannot be read, selects no files. A picker,
+  drop or paste selection runs `validators` once, against the files it leaves behind
 - `readonly fileCount: number` and `readonly dragging: boolean` — derived state. Assigning `files`
   updates the selected-file count. Drag events update `dragging`.
 - `name: string | null = null`, `required: boolean = false`, `form`, `labels`, `validity`,
@@ -115,7 +117,8 @@ The shared file-intake event detail and rejection types are available as type-on
   Omitted, `''` and whitespace-only values render identically: no visible label, and the button is
   named by the localized instruction. `hint: string | null = ''`
   remains empty when omitted and can be supplied through the named slot as well
-- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `start` puts the
+- `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected; an unsupported
+  value or a removed attribute reads back as `top`) — `start` puts the
   label in an inline-start column beside the field, with the hint and error aligned under it, and
   collapses back above the field below `--lr-form-control-label-collapse-inline-size`; see the
   [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement). The selected-file list wraps under the field like the hint
@@ -127,7 +130,8 @@ The shared file-intake event detail and rejection types are available as type-on
   (attributes `with-label`, `with-hint`, and `with-error`) — SSR slot-presence hints. Use
   `with-error` when the rich `error` slot is populated in initial declarative-shadow-DOM output,
   before hydration can observe the assigned light-DOM content.
-- `size: LyraSize = 'm'` (reflected) — tier for the whole dropzone (see the custom properties
+- `size: LyraSize = 'm'` (reflected; an unsupported value or a removed attribute reads back as `m`,
+  and a foreign token is repaired) — tier for the whole dropzone (see the custom properties
   below); `s` and the steps below it give a denser dropzone for constrained spaces (a toolbar, a
   table cell).
 - `validators: LyraFileInputValidator[] = []` (attribute: false) — additional JavaScript

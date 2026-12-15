@@ -41,19 +41,26 @@ Both events describe one proposal. Canceling either preserves both prior values.
   as a percentage from 0–100. With no `primary`, the logical `start` pane is the reference.
 - `positionInPixels: number` (attribute `position-in-pixels`) — the same position in pixels.
   Assigning either position updates the other after the component has a layout box; both remain
-  synchronized after pointer/keyboard changes and host resizes.
+  synchronized after pointer/keyboard changes and host resizes. Pixel values, snap points and
+  `--min`/`--max` are layout pixels, also under an ancestor `transform: scale()` or `zoom`, where a
+  drag still follows the pointer.
 - `orientation: 'horizontal'|'vertical' = 'horizontal'` (reflected) — side-by-side panes or stacked
   panes. `vertical: boolean = false` (reflected) is the synchronized Shoelace spelling: setting
   either API updates the other. If both attributes occur in initial markup, the canonical
-  `orientation` attribute wins.
+  `orientation` attribute wins; a property write, including one made while detached, is never
+  undone by that tie-break. An unsupported value behaves as `'horizontal'` and the attribute is
+  repaired.
 - `storageKey?: string` (attribute `storage-key`) — persists committed user resizes under this key
   and restores them on the next mount; explicit position bindings win over saved state.
 - `defaultPosition?: number` (attribute `default-position`) — initial percentage when neither an
   explicit nor a saved position exists; a finite value also enables the double-click/Enter reset.
 - `disabled: boolean = false` (reflected) — makes the divider pointer/keyboard-inert and removes it
-  from the tab order. Host resizing can still update synchronized position values.
-- `primary?: 'start'|'end'` — when unset, the panes resize proportionally and `position` stays fixed
-  as the host changes size. When set, that pane keeps its pixel size and the other pane absorbs the
+  from the tab order. Host resizing can still update synchronized position values. A disabled
+  divider never takes the hover/drag fill, even while focused, and paints `GrayText` under forced
+  colors.
+- `primary?: 'start'|'end'` (reflected) — when unset, the panes resize proportionally and `position`
+  stays fixed as the host changes size. An unsupported value behaves as unset and removes the
+  attribute. When set, that pane keeps its pixel size and the other pane absorbs the
   resize. Position values are always measured from the selected primary edge.
 - `snap: string | LyraSplitPanelSnapFunction = ''` — pointer-drag snap behavior. A string accepts space-separated
   pixels, percentages, and repeat expressions (`'160px 50% repeat(100px)'`) and reflects to the
@@ -73,7 +80,8 @@ Both events describe one proposal. Canceling either preserves both prior values.
 - `stackBreakpointBasis: 'container' | 'viewport' = 'container'` (attribute
   `stack-breakpoint-basis`) — `container` compares the component's own inline size strictly `<`
   (`rem` resolves against the root font size, like a container query); `viewport` evaluates
-  `(max-width: <breakpoint>)`, inclusive, so it flips with a sibling `@media` rule.
+  `(max-width: <breakpoint>)`, inclusive, so it flips with a sibling `@media` rule. Any other
+  value behaves as `container`.
 - `stacked: boolean` (read-only, reflected as the `stacked` attribute and `:state(stacked)`) —
   whether the panes are currently stacked; always `false` while `stackBreakpoint` is unset.
 

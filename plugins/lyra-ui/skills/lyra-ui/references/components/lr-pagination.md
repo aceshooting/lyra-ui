@@ -66,7 +66,7 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   non-negative number it derives `page` as `floor(offset / pageSize) + 1` whenever it changes, and
   again on a `pageSize` change (a non-multiple floors to the page that contains it); `page` wins when
   both are set in the same update, a `page` written on its own leaves the stale `offset` inert until
-  `offset` is written again, and negative or non-finite values normalize to unset. Pair it
+  `offset` is written again (even with the same value), and negative or non-finite values normalize to unset. Pair it
   with `detail.offset` on the change events and no call site converts page numbers by hand:
 
   ```js
@@ -103,7 +103,9 @@ The pager revalidates the requested page after `lr-before-page-change` returns. 
   no total to derive a page count from)
 - `hasNext: boolean = true` (attribute `has-next`, reflected) — whether at least one more page
   exists past the current one. Consulted only in indeterminate mode; previous availability is always
-  derivable from `page` alone
+  derivable from `page` alone. Once it is `false` in indeterminate mode, typing a page past the
+  current one marks the page field `aria-invalid="true"` and announces the correction, like an
+  out-of-range page with a known total
 - `disabled: boolean = false` (reflected)
 - `loading: boolean = false` (reflected) — disables all controls and sets `aria-busy="true"` on the
   internal navigation landmark
@@ -208,7 +210,11 @@ by the usual applied-page announcement when `page` changes too. Focus stays on t
 `focus` and `blur` are re-dispatched as exactly one bubbling, composed native `FocusEvent` from
 whichever internal control the user reached — a page button or link, previous/next, first/last,
 the page input, or the page-size selector. The shadow-origin event is stopped, and the host event preserves its native focus
-payload, including `relatedTarget`.
+payload, including `relatedTarget`. The page field's own editing events (`beforeinput`, `input`,
+`change`, and the localized field's `lr-input`/`lr-change`/`lr-change-request`/`lr-invalid`) stay
+inside the pager, so an ancestor can neither observe nor veto a typed draft; text the field cannot
+parse marks it `aria-invalid="true"` while typed. A disabled or loading current page keeps its
+resting paint under the pointer.
 
 **Methods:** `focus(options?)`, `blur()` and `click()` resolve the primary control for the active
 format at call time: the applied `[part="page-current"]` button/link in `standard`, or the

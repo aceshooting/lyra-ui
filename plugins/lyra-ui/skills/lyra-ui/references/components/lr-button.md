@@ -20,8 +20,11 @@
 Renders a native `<button>` or, with a safe `href`, a native `<a>`. Submit/reset use the
 browser-resolved form owner, including an external `form` owner, and run as default actions of the
 composed `click`; `preventDefault()` vetoes them, while `stopPropagation()` alone does not. The
-form's later `submit`/`reset` event can be canceled separately. Link mode navigates instead, and a
-disabled link has `aria-disabled="true"` with no `href`, focus, or navigation.
+form's later `submit`/`reset` event can be canceled separately. A click listener that disables the
+button or its fieldset, detaches it, or gives it an `href` cancels the pending submit/reset; `type`
+and the form owner are read when the action runs, as a native button reads them. Link mode
+navigates instead, and a disabled or loading link has `aria-disabled="true"` with no `href`, no
+`tabindex` and no navigation: it cannot take focus, and its clicks do not reach host listeners.
 
 Host `aria-keyshortcuts` and `aria-describedby` follow the internal button or link reactively.
 Description IDs resolve in the host root, preserving order, unresolved IDs, and duplicates; source
@@ -126,11 +129,14 @@ A prerendered link or native button can take this look without hydration: the `u
 - `loading: boolean = false` (reflected) — shows an internal spinner and disables the button without
   clearing `disabled`. A button that holds keyboard focus when `loading` turns on keeps it on the
   host (through a temporary `tabindex="-1"`) and gets it back when `loading` clears, so an
-  async-submit flow does not lose the user's place
+  async-submit flow does not lose the user's place. A button disabled meanwhile does not take it
+  back
 - `disabled: boolean = false` (reflected)
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name forwarded
   reactively to the internal native button or anchor; changing or removing the attribute after
-  mount updates the actual focused control
+  mount updates the actual focused control. An explicitly empty value is forwarded; a
+  whitespace-only one counts as absent, so slotted text or an associated external `<label>` names
+  the button
 - `pressed: boolean | 'mixed' | null = null` (property only) — toggle state on the internal native
   button. `true`, `false`, and `'mixed'` render the matching `aria-pressed` value; `null` omits it
   unless a valid host `aria-pressed` attribute supplies the compatibility fallback. An explicit

@@ -47,7 +47,9 @@ host, and its calendar and time editor render when the browser upgrades the elem
 - `step: number | 'any' = 60` — allowed interval in seconds from `min`, the default value, or
   the epoch. Use `'any'` to allow any supported time.
 - `name`, `required`, `disabled`, `readonly`, `label`, `hint`, and `errorText` follow the
-  form control conventions. `locale` and `strings` support localized editing and validation.
+  form control conventions; validity follows a `readonly` write at once. `locale` and `strings`
+  support localized editing and validation, and a registered custom message locale reaches both
+  editors.
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — accessible name for the
   editor group.
 
@@ -58,7 +60,8 @@ and `lr-change` with `{ value, previousValue }`; `lr-invalid` reports invalid fo
 submission. Use the field validity API (`validity`, `validationMessage`, `checkValidity()`,
 `reportValidity()`, and `setCustomValidity()`) for constraint feedback. The browser's validation
 bubble anchors to the date editor. The editors' own popup, clear and validity events
-(`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field.
+(`lr-show`, `lr-hide`, `lr-clear`, …) stay inside the field. A `value` written from an `lr-input`
+listener reaches both editors at once, so the same gesture's `lr-change` keeps it.
 
 A host `aria-describedby` or `ariaDescribedByElements` describes the editor group ahead of its
 hint and error (see External descriptions in the forms guide). While the field matches

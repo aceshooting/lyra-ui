@@ -213,3 +213,8 @@ the cue images it names load as `<img>` and need `img-src`.
   />
 </lr-video>
 ```
+
+The picture-in-picture control stays available while a session is active, so it can always be
+left even after entry is withdrawn. Thumbnail track timestamps follow the WebVTT grammar
+(`mm:ss.ttt` or `hh:mm:ss.ttt`, minutes and seconds below 60); any other timing line skips its cue.
+Thumbnail image URLs are checked against the video's own document.

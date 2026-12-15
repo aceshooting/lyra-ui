@@ -60,7 +60,9 @@ gemstone?: GemstoneKey | undefined; readonly disabled?: boolean | undefined }`; 
   like a disabled picker, while the rest of the row stays selectable. Assignments are bounded to the
   first 512 items and copied
   into a frozen owned snapshot; mutate a new array/item and reassign it to update the palette.
-  Fresh items with unchanged fields retain their radio nodes and keyboard focus without a blur.
+  Every assignment re-reads each item's fields, so an item object mutated in place and passed
+  again inside a new array updates too. An assignment made from inside an item getter during
+  another assignment wins. Fresh items with unchanged fields retain their radio nodes and keyboard focus without a blur.
   Custom icons match by identity. Duplicate values remain distinct occurrences; surviving original
   item identities take precedence when a palette mixes original and equivalent fresh items.
 - `value: string | null = null` — the currently selected option's `value` (controlled); `null`
@@ -96,7 +98,8 @@ dispatched before a click or Arrow/Home/End key selects a swatch other than the 
 `value` still holds the current selection. `preventDefault()` keeps the selection and suppresses
 `lr-change`; a listener may instead resolve the request by assigning `value` itself, which also
 suppresses the built-in commit. A refused or redirected request emits no `lr-activate`, and an
-arrow key it refused leaves focus on the swatch it started from.
+arrow key it refused leaves focus on the swatch it started from. No `lr-activate` follows either
+when the listener disables the picker or removes the proposed swatch from `items`.
 `lr-change` (`detail: { value, previousValue }`) — fired only when the selected value actually
 changes via click or keyboard (re-selecting the current swatch is a no-op).
 `lr-activate` (`detail: { value }`) — fired on **every** activation of a swatch (a click, or an

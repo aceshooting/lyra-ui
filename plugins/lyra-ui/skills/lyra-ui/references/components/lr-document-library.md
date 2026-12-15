@@ -50,6 +50,11 @@ changes), public controlled `searchTerm: string = ''`
 (`search-term`), `sortKey: LibraryDocumentSortKey = 'name'` (`sort-key`), canonical
 `sortDir: 'asc'|'desc' = 'asc'` (`sort-dir`), and clone-owned frozen
 `tagFilter: readonly string[] = []` (at most 10,000 unique tags; reassign after changes).
+`selectedDocumentIds` and `tagFilter` read an assigned array through its own data entries only
+(accessor entries, holes and iterators are skipped, never invoked), and a write made while an
+assignment is being read wins over the outer one. The search field, the selection checkboxes and
+the tag picker stay in sync with these properties when a listener reverts or rejects an edit; the
+search field's `lr-change-request` stays inside the library, so an ancestor cannot veto it.
 `size?: LyraSize` (reflected) — opt-in density tier forwarded to BOTH composed toolbar controls, the
 search `lr-input` and the tag-filter `lr-combobox`, on the library's one six-step ladder
 (`2xs`/`xs`/`s`/`m`/`l`/`xl`, or `small`/`medium`/`large`). Forwarding is the only way to reach them:
@@ -142,7 +147,10 @@ The nested table renders only the current batch. `sourcePageSize` supplies the r
 `sourceTotal` remains `null`, including at the end. No match count, facet catalogue or total is
 inferred from visited batches. The built-in tag picker and omitted-facet count are absent;
 document tags still render, and a host may bind `tagFilter` from an external control. Partial
-batches never prune that filter.
+batches never prune that filter. Clearing `cursorSource` prunes the selection and tag filter
+against the local documents again and clears a rejected cursor selection or tag filter, and
+reassigning a previously accepted array recovers from a rejected one. The cursor navigation region
+shows the focus ring when it receives keyboard focus.
 
 Readonly frozen `cursorNavigation: LyraCursorNavigationState` contains `status` (`'idle' |
 'loading' | 'ready' | 'error'`), `canGoBack`, `canGoForward`, `atEnd`, and `historyTruncated` only:

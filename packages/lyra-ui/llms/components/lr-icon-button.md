@@ -81,7 +81,8 @@ unreachable sanitizer chunk. To use `icon`, `path` or `src` with the lean entry,
   `http:`/`https:`/`blob:`/`mailto:`/`tel:`/`sms:`/relative allowlist as `<lr-button>`) renders a native anchor;
   `target` force-adds the non-removable `noopener noreferrer` guard, and download presence (including `download=""`)
   selects the stricter downloadable-URL allowlist. A disabled link keeps the anchor but removes
-  `href`
+  `href`; it takes no `tabindex`, so it cannot take focus, and its clicks do not reach host
+  listeners
 - `rel?: string` — author relationship tokens for the anchor (no default), e.g. `nofollow me`.
   `opener` is always stripped; with `target` set the `noopener noreferrer` guard is merged in
 
@@ -111,7 +112,8 @@ control; an empty or unsupported token is omitted — mirroring `lr-button`'s ow
 `aria-pressed`/`aria-current` forwarding. A disabled link icon-button drops `href` and renders an
 explicit `role="link"` in place of the implicit role that goes with it, keeping its forwarded
 accessible name legal. Host `aria-describedby` targets in the host's own root are resolved through
-`ariaDescribedByElements`. Host `aria-controls` targets use the corresponding
+`ariaDescribedByElements`; the raw IDs are never copied onto the internal control, so a dangling or
+removed target leaves no unresolvable reference behind. Host `aria-controls` targets use the corresponding
 `ariaControlsElements` API, so using `<lr-icon-button slot="trigger">` inside `<lr-menu>` exposes
 the menu relationship and expanded state on the element that actually receives focus. Supporting
 browsers intentionally clear each serialized internal IDREF attribute after its explicit element

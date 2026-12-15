@@ -79,7 +79,9 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
 - `labelDisplay: 'visible' | 'hidden' = 'visible'` (attribute `label-display`, reflected) — `'hidden'` removes the label visually while it stays the accessible name; hint, error and required semantics are unaffected (see "Hiding the label visually: `label-display`" in the shared forms notes).
 - `labelPlacement: 'top' | 'start' = 'top'` (attribute `label-placement`, reflected) — `'start'` puts the label in an inline-start column with hint and error under the field (see [Label beside the field](../shared/forms-and-accessibility.md#label-beside-the-field-label-placement)).
 - `language: string = ''` — reflected on the host and projected onto the `editor` part as
-  `data-language`; a styling/metadata hook, and the grammar id while `syntax-highlighting` is set
+  `data-language`; a styling/metadata hook, and the grammar id while `syntax-highlighting` is set.
+  A `null`/`undefined` write means no language and renders plain text. Moving the editor into a
+  differently themed subtree re-resolves the highlight palette
 - `syntaxHighlighting: boolean = false` (attribute `syntax-highlighting`, reflected) — paints
   `language` tokens through the optional `shiki` peer behind the native textarea; unset renders
   and loads nothing extra
@@ -98,7 +100,9 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   Tab indents the selected lines and preserves the selection within `maxlength`. Native Undo and Redo treat the indentation as one edit.
 - `label: string = ''`, `hint: string = ''`, `errorText: string = ''` (attribute `error-text`),
   `placeholder: string = ''`
-- `readonly: boolean = false` (reflected) — also disables Tab indentation
+- `readonly: boolean = false` (reflected) — also disables Tab indentation. The attribute,
+  validity and the textarea's `aria-invalid` follow the write itself, like `minlength`/`maxlength`
+  writes, whose `tooShort`/`tooLong` validity updates synchronously
 - `rows: number = 4`, `cols: number = 20`, `minlength?: number`, `maxlength?: number` — native
   textarea geometry and code-unit length constraints. `rows` and `cols` are sanitized to finite
   integers of at least `1`; a `cols` change re-serializes a `wrap="hard"` submission immediately. Programmatic/restored values receive the
@@ -118,12 +122,13 @@ property and the attribute are equivalent: `el.appearance = 'filled'` repaints t
   allocation changes; the editor frame owns scrolling. `hard` uses the owner realm's native
   textarea serializer, so FormData receives platform-equivalent `cols` wrapping while the live
   `value` remains unwrapped.
-- `spellcheck: boolean = false` — off by default for code, and parsed with a string-aware converter
-  so `spellcheck="false"` really is `false`
+- `spellcheck: boolean = false` — off by default for code, and parsed ASCII case-insensitively
+  so `spellcheck="false"` really is `false` and `spellcheck="TRUE"` is `true`
 - `autofocus: boolean = false`, `title: string = ''`, `autocomplete: string = ''`,
   `inputMode`/`inputmode: string = ''`, `enterKeyHint`/`enterkeyhint: string = ''`,
   `autocapitalize: string = 'off'`, and `autocorrect: boolean = false` (attribute vocabulary
-  `on`/`off`; boolean and string writes normalize through the shared native converter)
+  `on`/`off`; boolean and string writes normalize through the shared native converter; removing
+  the attribute or writing `null` restores the `false` default)
 - `accessibleLabel: string = ''` (attribute `aria-label`) — an explicitly empty attribute clears the name. Whitespace alone falls back to the visible label or localized
   `codeEditorLabel` fallback on the internal textarea
 - The shared form surface adds `value`, `defaultValue`, `customError` (`custom-error`), `name`,

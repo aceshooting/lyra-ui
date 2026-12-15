@@ -75,6 +75,8 @@ available. Its open height counts toward `legendClearance` for its corner or row
 Escape closes the current disclosure and returns focus to its summary. A press outside the open
 control closes it without moving focus. The `::part(layers-control)`,
 `::part(layers-trigger)` and `::part(layers-panel)` selectors expose the corner surface, summary and scrollable choices.
+While the map is `disabled` the control is inert and its trigger shows the disabled affordance
+(reduced opacity, `not-allowed` cursor) without hover or press feedback.
 
 The base reports the engine's loading state through `aria-busy`. An application can set
 `aria-busy` on the host independently. Removing that attribute resumes the loading-state mirror.
@@ -87,7 +89,8 @@ Temporary drawing layers accept unitless `--lr-map-drawing-fill-opacity` (defaul
 `--lr-map-drawing-stroke-width` (2), `--lr-map-drawing-vertex-radius` (5), and
 `--lr-map-drawing-preview-dash` (two positive lengths, default `2 2`).
 `--lr-map-drawing-vertex-hover-bg` and `--lr-map-drawing-vertex-active-bg` theme edit handles.
-Scene, pick and drawing buttons and the anchor close action accept `--lr-map-action-hover-bg` and `--lr-map-action-active-bg`; the native zoom, compass, geolocate and scene controls and the compact attribution button take `--lr-map-control-hover-bg` and `--lr-map-control-active-bg` instead. The open attribution button rests transparent like the other native controls unless `--lr-map-attribution-toggle-open-bg` sets a fill. A pressed or mixed scene control paints `--lr-map-control-pressed-bg` (default `var(--lr-color-brand-quiet)`), with the scene glyph in `--lr-map-control-pressed-color` (default `var(--lr-color-brand)`); a hovered or pressed interactive marker shows a `--lr-map-marker-hover-halo-color` halo (default `var(--lr-color-brand)`). Under forced colors, pressed controls and the open attribution button take the system highlight.
+Scene, pick and drawing buttons and the anchor close action accept `--lr-map-action-hover-bg` and `--lr-map-action-active-bg`; the native zoom, compass, geolocate and scene controls and the compact attribution button take `--lr-map-control-hover-bg` and `--lr-map-control-active-bg` instead. The open attribution button rests transparent like the other native controls unless `--lr-map-attribution-toggle-open-bg` sets a fill. A pressed or mixed scene control paints `--lr-map-control-pressed-bg` (default `var(--lr-color-brand-quiet)`), with the scene glyph in `--lr-map-control-pressed-color` (default `var(--lr-color-brand)`), also
+while hovered or pressed; a hovered or pressed interactive marker shows a `--lr-map-marker-hover-halo-color` halo (default `var(--lr-color-brand)`). Under forced colors, pressed controls and the open attribution button take the system highlight.
 
 **Control chrome tokens:** one host token set restyles every native control (zoom, compass,
 geolocate, scene controls, the attribution toggle) and the initialization outlines, with parts kept
@@ -394,7 +397,11 @@ only that module's resources. Groups are appended after `overlays`, `images` and
 in ascending `order` (default 0), then in first-registration order, so later groups paint above.
 IDs stay unique across the property and every group. All writes in one task apply in one update,
 and `whenIdle()` resolves after the latest merged state without rejecting for superseded writes.
-Replace a group object to change it; never mutate it.
+Replace a group object to change it; never mutate it. `setOverlayGroup()` returns `false` for a
+group that is not a plain object. Groups and the merged properties are read as own data: an
+accessor, an unknown key, a sparse list or a field that is not an array (and a `null` `overlays`)
+fails the merged input closed, exactly as the same mistake in `overlays` alone does, rather than
+being skipped.
 
 ```ts
 map.setOverlayGroup('roads', { sources: roadSources, layers: roadLayers }, { order: 20 });
@@ -695,7 +702,9 @@ This local-source budget is separate from the atlas-image budget used by `images
 Keep an input blob URL available until preparation finishes. The owned URL survives style replay
 and is released after its native use retires or the map disconnects. Tile and remote image URLs
 are HTTP(S), or on the page's own custom-scheme origin (`app://host/...`); credentials and other
-custom-scheme origins are refused.
+custom-scheme origins are refused. The vouching origin is the map's own window (after adoption into
+another window, that window's); an opaque-origin document, such as a sandboxed frame, admits only
+HTTP(S) sources.
 
 Paint-only data-layer and choropleth changes request one repaint per synchronous mutation batch.
 Equal paint produces no repaint; camera movement is not needed to show a metric or theme change.
@@ -722,6 +731,8 @@ shows the point. The default English text, `Copy latitude, longitude`, does not 
 Set `mapsUrlTemplate` (attribute `maps-url-template`, default empty) to add a web link, for example
 `https://www.openstreetmap.org/?mlat={lat}&mlon={lng}`. The menu inherits direction and can be
 styled through `::part(coordinate-menu-popup)`. Prevent `lr-map-contextmenu` to veto opening.
+The menu's own `lr-show`/`lr-hide`/`lr-select` lifecycle stays inside the map, it uses the map's
+`strings`, and a menu that cannot open is dismissed instead of staying pending.
 Escape returns focus to the canvas. Moving the map or clicking elsewhere dismisses the menu.
 
 Open a custom menu at the pointer without touching the engine:
@@ -890,6 +901,10 @@ for the `anchor` slot and every `lr-map-anchor` child without its own `safeArea`
 removing an element or disconnecting the map releases the observers. `anchorAvoidGap` (attribute
 `anchor-avoid-gap`, CSS pixels, default `0`) keeps that much extra room beyond each edge an
 obstacle reserves, so a panel never sits flush against it; edges no obstacle reserves stay zero.
+Overlaps are measured in the map's own CSS pixels, so a map inside a `transform: scale()` or CSS
+`zoom` ancestor reserves the same insets as an unscaled one. When `anchorAvoid` overlaps the map,
+an invalid `anchorSafeArea` (an explicitly `undefined` edge, an unknown key or a non-plain object)
+still hides the anchor rather than being repaired by the merge.
 Obstacles that are not rendered reserve nothing: detached, zero-size, `display: none` or
 `visibility: hidden` (also inherited). A change to the `style`, `class` or `hidden` attribute of an
 obstacle or of any ancestor it inherits visibility from re-measures it.
@@ -932,7 +947,9 @@ Static `LyraMap.preload(engine)` loads the engine without constructing a map.
 `exportImage(options?: LyraMapImageExportOptions): Promise<Blob>` captures the current native
 frame with `type` of `image/png` (default), `image/jpeg`, or `image/webp`. Attribution is included
 by default, including admitted source credits and custom attribution, in the control's
-`attributionOrder` (custom credits first when `'declared'`); preserve required credits
+`attributionOrder` (custom credits first when `'declared'`); every credit is sanitized before
+credits are compared by text, so a source credit that sanitizes to nothing fails the export with
+`attribution-failed` in either order; preserve required credits
 when sharing an export. DOM markers, popups and slotted overlays are excluded. Export waits for
 current-frame readiness; handle rejection as `LyraMapImageExportError` with a sanitized `code`.
 `lr-map-export-error` carries `LyraMapImageExportErrorDetail`, never raw renderer errors. The first
@@ -1078,7 +1095,8 @@ split), and is drawn right-to-left, aligned to the right edge, inside an RTL map
   legend); an explicit `stepBaseColor` becomes its own `< first` band, otherwise the first band
   absorbs the values below the first threshold exactly as the fill does, and a lone stop without a
   base colour describes nothing so it adds no band. A `'linear'` or `'logarithmic'` ramp renders the
-  gradient bar from `choropleth.stops` (a logarithmic one sampled as the fill is) with the interior
+  gradient bar from `choropleth.stops` (a logarithmic one sampled as the fill is; stop colors pass
+  the same CSS color admission as `legendGradient`, and fewer than two usable colors draw no bar) with the interior
   stop values as ticks, because a continuous ramp has no bands to list. When `choropleth.noData`
   is set, a hatched swatch (`data-pattern="diagonal"`, the non-colour cue) captioned with its
   `label`, or the localized "No data", ends the derived rows. Authored input wins where it overlaps:
@@ -1361,7 +1379,8 @@ countHaloColor?: string; countHaloWidth?: number; zoomOnClick?: boolean }` turns
   `countFont` names the font stack when your style's glyph source lacks MapLibre's spec default.
   Without `countColor`, each count takes a readable foreground for its own circle fill: the
   on-tone color when it reaches 4.5:1 contrast with that fill, otherwise white or black, so a
-  light `colorSteps` or `color` fill keeps a legible count. `countColor` sets one foreground for
+  light `colorSteps` or `color` fill keeps a legible count. A translucent on-tone color is scored as
+  it looks over the fill. `countColor` sets one foreground for
   every circle instead. `countHaloColor` adds an outline for contrast; `countHaloWidth` defaults to 1
   CSS pixel with a halo color and is bounded to 0–3 (one quarter of the 12px label size). An
   explicit width of 0 disables the outline. Both count colors accept CSS colors or `var(--lr-…)`
@@ -1427,7 +1446,8 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   supplies a constant width. An unusable or unset width defaults to 2 CSS pixels. Point colors and
   polygon fills are unaffected. Cluster and heatmap entries ignore `line`.
 
-  For a string-valued field, `line.colors` pairs each category with a CSS color.
+  For a string-valued field, `line.colors` pairs each category with a CSS color. Any category
+  string works as a key, including names such as `constructor` or `toString`.
   For example, `line: { field: 'mode', colors: [['rail', 'green'], ['air', 'blue']], dash: [['air', [3, 2]]], opacities: [['air', 0.7]], widthStops: [[9, 2], [14, 8]] }`
   draws solid green rail routes and dashed blue flights at 70% opacity. Unmatched categories use the flat stroke
   color and a solid line. Usable categorical colors take precedence over numeric stops. A constant
@@ -1466,7 +1486,9 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   Set `point.image: { field: 'thumbnail', size: 40, shape: 'circle', border: 'white' }` to
   show a thumbnail from a string URL property on visible unclustered points. The map center-crops
   each image. The default size is 32 CSS pixels (range 1–96), the shape is `'circle'` or
-  `'square'`, and an optional CSS color adds a one-pixel border. The point circle remains visible
+  `'square'`, and an optional CSS color adds a one-CSS-pixel border at every display density.
+  A thumbnail whose transfer was interrupted (the map briefly left the document, or its image ID
+  was taken meanwhile) is retried on the next settle; a failed request is not. The point circle remains visible
   while loading or after a failed request. Clusters retain their count, click and expansion behavior.
   After the map settles, up to 128 visible thumbnails across layers are retained, with
   four concurrent transfers. Panning away releases their atlas entries. Relative URLs resolve
@@ -1556,7 +1578,9 @@ intensity?: LyraMapHeatmapZoomValue; opacity?: number }`, where `LyraMapHeatmapZ
   unconstrained map plus a dev-mode warning. The defensive camera snapshots are inside the same
   failure boundary, so a peer whose damaged transform already throws from `getZoom()` or
   `getCenter()` is also reduced to an unconstrained map instead of leaking through Lit's update.
-  A malformed box is rejected rather than clamped
+  A malformed box is rejected rather than clamped: exactly two corners of two coordinates each,
+  read as own data, every coordinate a number or numeric string (never a coerced `null` or
+  boolean).
 - `controls?: Readonly<LyraMapControls>` (attribute: false) — `LyraMapControls { navigation?: boolean |
   LyraMapNavigationControlOptions; scale?: boolean | LyraMapScaleControlOptions;
   geolocate?: boolean | LyraMapGeolocateControlOptions;
@@ -1762,6 +1786,8 @@ settles, the element writes it into `center`/`zoom` and emits `lr-map-view-chang
   the fit runs; a non-finite value sets no ceiling beyond `maxZoom`.
 - `options.animate` — defaults to `true`. The camera never animates under
   `prefers-reduced-motion: reduce`.
+- The box and options are read as own data properties, without invoking getters or iterators; a
+  coordinate must be a number.
 - Latitudes lie in `[-90, 90]`, with `south <= north`, and longitudes in `[-180, 180]`. A box
   crossing the antimeridian takes either of MapLibre's forms: `west > east`, or `east` unwrapped
   past 180, up to one full turn east of `west` (`[[170, -10], [190, 10]]`, the form MapLibre's
@@ -1787,15 +1813,18 @@ admitted (not from your raw values), so you no longer compute a box yourself. It
 the union of their extents, with the same options, queueing, `cameraPadding`, write-back and
 `source: 'fit'`. `maxZoom` defaults to `16`, so one marker does not zoom to the street; pass it
 (a non-finite value for no ceiling) to change that. The extent is a plain west-to-east span, so data
-on both sides of the antimeridian frames the long way round. Returns `false`, doing nothing, when
-nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
+on both sides of the antimeridian frames the long way round. Self-referencing or cyclic GeoJSON
+and unreadable nodes (throwing getters, revoked proxies) are skipped rather than walked forever.
+Returns `false`, doing nothing, when nothing with geometry is drawn. Assignments to `markers`/`dataLayers`/`choropleth` made in the same
 tick are already counted.
 
 `fitBounds()`, `fitToData()` and the camera commands below are not interrupted by a `center` or
 `zoom` assignment made in the same tick: they run after the update that pushes that assignment, so
 the order you wrote them in is the order they take effect (`el.center = x; el.fitBounds(box)` no
 longer needs an `await el.updateComplete` in between). Their return value is `true` once accepted
-or deferred.
+or deferred. A deferred call is dropped when a different `center` or `zoom` is assigned after it in
+the same tick (the newer intent wins, as for a call queued before construction) or when the element
+is removed; a removed element whose engine is still being torn down returns `false`.
 
 `flyTo(options)`, `easeTo(options)` and `jumpTo(options)` (`LyraMapCameraOptions { center?, zoom?,
 bearing?, pitch?, duration? }`; each returns `boolean`) move the camera with the engine's own
@@ -2018,7 +2047,8 @@ with `lngLat`, container `point` and an optional admitted `hit`. Format `hit.pro
 data layer or choropleth value. Use `lngLat` to sample application-owned raster or grid data even
 without a hit. Return plain text to show, or return `null` or `undefined` to hide the readout.
 It stays inside the map in either direction and clears on leave, blur, hidden layout, and
-disconnect. Keyboard focus on the map canvas inspects the camera center and associates
+disconnect; a sample whose container point is not finite shows nothing. Under forced colors the
+readout keeps a system-colored border. Keyboard focus on the map canvas inspects the camera center and associates
 the result with the canvas description. Escape dismisses the readout.
 `lr-map-contextmenu` (interaction detail) reports a secondary click and preserves the native
 context menu by default; `lr-map-pick` (frozen `LyraMapPickDetail { lngLat, hit?, trigger }`, `trigger` being
@@ -2309,7 +2339,8 @@ geometry and foreground overrides remain available through the existing public p
 - `--lr-map-height` (default `var(--lr-size-24rem)`) — host block size, shared with the optional
   pre-upgrade reservation stylesheet. An explicit outer `block-size` still wins.
 - `--lr-map-choropleth-fill-opacity` (default `0.75`) — fill opacity for the declarative
-  `choropleth` layer and polygon fills in every `dataLayers` entry. It intentionally inherits from
+  `choropleth` layer and polygon fills in every `dataLayers` entry, a number or percentage clamped
+  into `[0, 1]`. It intentionally inherits from
   an ancestor, so one scoped declaration rethemes every nested map without setting each host.
 - `--lr-map-hidden-category-opacity` (default `0.15`) — opacity a category listed in
   `hiddenCategories` is muted to in the rendered MapLibre paint: `circle-opacity` and
@@ -2692,9 +2723,9 @@ separate APIs.
 Path `interpolation: 'great-circle'` follows the shortest route on the globe, sampled at most one
 degree apart; `'linear'` joins vertices straight in longitude/latitude. Both cross the antimeridian
 the shorter way. An arc follows the great circle from `start` to `end`; its altitude interpolates
-linearly between the endpoint altitudes and adds a parabolic rise of `height` meters,
-`height * 4t(1 - t)`, peaking at the midpoint. Generated vertices carry that altitude as the third
-GeoJSON coordinate.
+linearly between the endpoint altitudes and adds a parabolic rise of `height` meters (`0` to
+`100,000,000`, like position altitude), `height * 4t(1 - t)`, peaking at the midpoint. Generated
+vertices carry that altitude as the third GeoJSON coordinate.
 
 A path or arc at zero altitude against the displayed surface (`sea-level` without terrain, or
 `terrain`) drapes on the flat line layer. Any other altitude, a nonzero arc `height`, or `sea-level`
@@ -2705,8 +2736,14 @@ globe horizons hide the far side. `terrain` altitude adds displayed terrain heig
 elevation query; a segment between a `terrain` and a `sea-level` endpoint blends the two references
 linearly. When the bridge is not installed, fails to load or fails to render, those lines are drawn
 as ground tracks and the scene reports `partial` with code `altitude`. Changing terrain re-evaluates
-this. A style replacement reinstalls scene lines after the new style loads; clearing the scene,
-removing every path and arc, or disconnecting the map removes them.
+this. A style replacement reinstalls scene lines after the new style loads, and a 3D renderer that
+failed against the previous style is retried; WebGL context loss reports `context-lost` and
+reinstalls the lines once the restored style loads. Clearing the scene, removing every path and arc,
+or disconnecting the map removes them. 3D lines are drawn in runs that each stay within a few tiles
+of their own origin, so lines spanning many tiles at higher zooms keep their shape; a segment with
+one endpoint behind the camera draws its visible part. Marker colors that cannot be resolved, and
+marker renderer `limit`/`engine` errors before installation, report `unavailable` rather than
+staying `loading`.
 
 A connected assignment snapshots and admits input synchronously before returning. A detached
 assignment is accepted on connection in that document's realm. Assign a new scene object to

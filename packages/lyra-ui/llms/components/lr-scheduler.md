@@ -55,8 +55,9 @@ segment per day.
   current-time line; empty or unknown uses the runtime's zone. Day columns are civil days, so
   daylight-saving days keep one column. A wall time skipped by a forward change resolves to the
   change itself and a repeated one to its earlier instant, so later wall times never map to earlier
-  instants; skipped slots are `aria-disabled` and the keyboard steps over them, and every request
-  ends at least one slot after it starts.
+  instants; skipped slots are `aria-disabled`, show no hover or press feedback, and the keyboard
+  steps over them (the slot grid's tab stop rests on the nearest slot that was not skipped), and
+  every request ends at least one slot after it starts.
 - `slotDuration: number = 30` (attribute `slot-duration`) — minutes per slot, normalized to the
   nearest of 5, 10, 15, 20, 30 or 60. Drags and picked-up events snap to it; the keyboard slot grid's
   rows are never shorter than 15 minutes (96 rows a day).
@@ -69,7 +70,7 @@ segment per day.
 - `withoutHeader`, `withoutNavigation`, `withoutNowIndicator: boolean = false` (attributes
   `without-header`, `without-navigation`, `without-now-indicator`).
 - `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
-  localized "Scheduler".
+  localized "Scheduler" (also for a blank value).
 
 **Methods:** `refreshTheme()` re-derives readable text colours of coloured events after an inline
 token change (theme attribute and colour-scheme changes are picked up automatically).
@@ -90,7 +91,10 @@ is midnight in `timeZone`) so the record stays all-day on the same days. Unless 
 and is announced as requested until `events`, `view`, `viewDate` or `timeZone` next changes or the
 element leaves the document; a prevented request restores the original placement and announces the
 cancellation. New `events` during a drag or keyboard pick-up keep following the same event (by
-identity, then `id`) or abandon the gesture when it is gone.
+identity, then `id`) or abandon the gesture when it is gone. A requested new event still drawn as
+pending is not a record yet and cannot be picked up. A picked-up event's arrow moves stop at the
+visible hours and days; a timed move across midnight carries focus to the next day, which the
+collapsed layout then shows.
 
 ```js
 scheduler.addEventListener('lr-event-move', (event) => {
