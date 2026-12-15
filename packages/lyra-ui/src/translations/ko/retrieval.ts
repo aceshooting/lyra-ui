@@ -267,6 +267,7 @@ const strings: LyraLocaleStrings = {
     other: '{count}개의 소스가 일치합니다.',
   },
   sourcePickerLimit: '목록이 너무 크거나 잘못된 항목이 있어 일부 소스가 표시되지 않습니다.',
+  sourcePickerReadonlyDescription: '읽기 전용입니다. 선택을 변경할 수 없습니다.',
   provenancePanelLimit: '처음 {count}개 항목만 표시됩니다.',
   retrievalResultsInputLimit: '전체 {total}개 검색 결과 중 처음 {count}개만 유지됩니다.',
   ingestionQueueInputLimit: '전체 {total}개 대기열 항목 중 처음 {count}개만 유지됩니다.',

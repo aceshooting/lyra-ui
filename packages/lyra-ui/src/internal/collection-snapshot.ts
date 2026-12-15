@@ -798,11 +798,14 @@ function snapshotDetachedMap(
   allowPrefixTruncation: boolean
 ): ReadonlyMap<unknown, unknown> | typeof EXHAUSTED_COLLECTION_VALUE {
   const backing = new budget.realm.Map<unknown, unknown>();
+  let visited = 0;
   const facade = readonlyMapFacade(backing, budget.realm);
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlyMap<unknown, unknown> => {
     if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'map', backing.size);
-    else if (backing.size < (nativeCollectionSize(source, 'map') ?? 0)) budget.truncated = true;
+    // Like an array, an entry omitted as invalid is `invalid` only; `truncated` is a real cut (the
+    // entry limit, or an iterator that stopped early) leaving entries never visited.
+    else if (visited < (nativeCollectionSize(source, 'map') ?? 0)) budget.truncated = true;
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -832,6 +835,7 @@ function snapshotDetachedMap(
         ? settle()
         : EXHAUSTED_COLLECTION_VALUE;
     }
+    visited += 1;
     if (pair === OMIT_COLLECTION_VALUE) budget.invalid = true;
     else backing.set(pair[0], pair[1]);
   }
@@ -846,11 +850,14 @@ function snapshotDetachedSet(
   allowPrefixTruncation: boolean
 ): ReadonlySet<unknown> | typeof EXHAUSTED_COLLECTION_VALUE {
   const backing = new budget.realm.Set<unknown>();
+  let visited = 0;
   const facade = readonlySetFacade(backing, budget.realm);
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlySet<unknown> => {
     if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'set', backing.size);
-    else if (backing.size < (nativeCollectionSize(source, 'set') ?? 0)) budget.truncated = true;
+    // Like an array, an entry omitted as invalid is `invalid` only; `truncated` is a real cut (the
+    // entry limit, or an iterator that stopped early) leaving entries never visited.
+    else if (visited < (nativeCollectionSize(source, 'set') ?? 0)) budget.truncated = true;
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -875,6 +882,7 @@ function snapshotDetachedSet(
         ? settle()
         : EXHAUSTED_COLLECTION_VALUE;
     }
+    visited += 1;
     if (entry === OMIT_COLLECTION_VALUE) budget.invalid = true;
     else backing.add(entry);
   }
@@ -1165,6 +1173,18 @@ interface OwnershipBoundarySetter {
   readonly originalSet: (this: LyraElement, value: unknown) => void;
 }
 
+/** The source an enrolled property last took, and the snapshot its getter answers with. */
+interface OwnedCollectionAssignment {
+  readonly source: WeakRef<object> | { readonly primitive: unknown };
+  readonly retained: unknown;
+  /** While the reactive setter runs: the assignment being replaced and what that one had lost, so
+   *  a setter that rejects the new value can put the old one back with its provenance. */
+  readonly superseded?: {
+    readonly assignment: OwnedCollectionAssignment;
+    readonly truncation: CollectionTruncation | undefined;
+  } | undefined;
+}
+
 /** Setters installed below, keyed by the boundary each one already applies. */
 const ownershipBoundarySetters = new WeakMap<object, OwnershipBoundarySetter>();
 
@@ -1223,10 +1243,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
     const installed = ownershipBoundarySetters.get(inheritedSet);
     if (installed && samePolicy(installed.policy, policy)) continue;
     const originalSet = installed?.originalSet ?? inheritedSet;
-    const lastAssignments = new WeakMap<
-      LyraElement,
-      { readonly source: WeakRef<object> | { readonly primitive: unknown }; readonly retained: unknown }
-    >();
+    const lastAssignments = new WeakMap<LyraElement, OwnedCollectionAssignment>();
     const set = function (this: LyraElement, value: unknown): void {
       const previous = lastAssignments.get(this);
       // Declarative renderers commonly rebind stable inputs on every parent render. Once the
@@ -1246,9 +1263,17 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
       ) {
         return;
       }
-      const retainedLoss = previous && !policy.preservesObjectIdentity && Object.is(value, previous.retained)
-        ? publicCollectionTruncation(this, name)
-        : undefined;
+      const previousTruncation = publicCollectionTruncation(this, name);
+      // A setter that rejects the value being assigned can roll back to the snapshot it replaced.
+      let restored = previous?.superseded;
+      while (restored && !Object.is(value, restored.assignment.retained)) {
+        restored = restored.assignment.superseded;
+      }
+      const retainedLoss = !previous || policy.preservesObjectIdentity
+        ? undefined
+        : Object.is(value, previous.retained)
+          ? previousTruncation
+          : restored?.truncation;
       const ownerView = (this as unknown as { ownerDocument?: Document })
         .ownerDocument?.defaultView;
       let truncation: CollectionTruncation | undefined;
@@ -1289,13 +1314,32 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
       // Keep that newer assignment, including its source identity and truncation report.
       if (lastAssignments.get(this) !== previous) return;
       recordCollectionTruncation(this, name, truncation, policy.limits);
-      originalSet.call(this, snapshot);
-      if (lastAssignments.get(this) !== previous) return;
       const source = normalizedCollectionWrites.get(this)?.has(name) && previous
         ? previous.source
-        : ((typeof value === 'object' && value !== null) || typeof value === 'function')
-          ? new WeakRef(value as object)
-          : { primitive: value };
+        : restored
+          ? restored.assignment.source
+          : ((typeof value === 'object' && value !== null) || typeof value === 'function')
+            ? new WeakRef(value as object)
+            : { primitive: value };
+      // Recorded before the setter runs, so an assignment it makes re-entrantly is compared with
+      // this one: putting the previous value back is then a change, not an unchanged rebind.
+      const pending: OwnedCollectionAssignment = {
+        source,
+        retained: snapshot,
+        superseded: previous && { assignment: previous, truncation: previousTruncation },
+      };
+      lastAssignments.set(this, pending);
+      try {
+        originalSet.call(this, snapshot);
+      } catch (error) {
+        if (lastAssignments.get(this) === pending) {
+          if (previous) lastAssignments.set(this, previous);
+          else lastAssignments.delete(this);
+          recordCollectionTruncation(this, name, previousTruncation, policy.limits);
+        }
+        throw error;
+      }
+      if (lastAssignments.get(this) !== pending) return;
       lastAssignments.set(this, {
         source,
         // The getter's own answer, even `null`/`undefined`, is what a round-trip assigns back.

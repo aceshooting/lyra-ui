@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} imithombo iyafana',
   },
   sourcePickerLimit: 'Eminye imithombo ayiboniswa ngoba uhlu lukhulu kakhulu noma luqukethe okufakiwe okungavumelekile.',
+  sourcePickerReadonlyDescription: 'Okokufunda kuphela. Ukukhetha akukwazi ukushintshwa.',
   provenancePanelLimit: 'Kuboniswa kuphela izinto zokuqala ezingu-{count}.',
   retrievalResultsInputLimit: 'Kugcinwa kuphela imiphumela yokuqala yosesho engu-{count} kwengu-{total}.',
   ingestionQueueInputLimit: 'Kugcinwa kuphela izinto zokuqala ezisemgqeni ezingu-{count} kwezingu-{total}.',

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Inani lokuguquguqukayo {index}',
   schemaViewerLimit: 'Kuboniswa amafindo e-schema okuqala angu-{count} kuphela.',
   subagentPanelLimit: 'Kuboniswa ukuqaliswa kwama-subagent angu-{count} kokuqala kuphela.',
+  subagentPanelLimitAllOmitted: 'Ukuqaliswa kwama-subagent kushiywe ngoba umkhawulo wokubonisa ufinyelelwe.',
   evaluationDashboardLabel: 'Ideshibhodi yokuhlola',
   evaluationDashboardRunsLabel: 'Ukuqalisa kokuhlola',
   evaluationDashboardNoRuns: 'Akukho kuqalisa kokuhlola okwamanje',

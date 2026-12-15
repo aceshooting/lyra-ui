@@ -41,6 +41,24 @@ class ReentrantSetterHost extends LyraElement {
 }
 customElements.define(tag('reentrant-setter-host-test'), ReentrantSetterHost);
 
+class RollbackSetterHost extends LyraElement {
+  protected static override collectionSupport = collectionSupport;
+  protected static override ownedCollectionProperties = ['rows'];
+  protected static readonly ownedCollectionLimits = { rows: { entries: 2 } };
+  static override properties = { rows: { attribute: false } };
+  private _rows: readonly string[] = Object.freeze([]);
+  writes = 0;
+  onTrigger: () => void = () => {};
+  get rows(): readonly string[] { return this._rows; }
+  set rows(value: readonly string[]) {
+    this.writes += 1;
+    if (value[0] === 'throw') throw new Error('rejected');
+    this._rows = value;
+    if (value[0] === 'trigger') this.onTrigger();
+  }
+}
+customElements.define(tag('rollback-setter-host-test'), RollbackSetterHost);
+
 class PrototypeEventNameHost extends LyraElement {
   protected static override collectionSupport = collectionSupport;
   protected static override immutableEventDetails = ['toString', 'constructor', 'lr-custom'];
@@ -49,6 +67,7 @@ class PrototypeEventNameHost extends LyraElement {
 }
 customElements.define(tag('prototype-event-name-host-test'), PrototypeEventNameHost);
 const warnings = (globalThis as typeof globalThis & { litIssuedWarnings?: Set<string> }).litIssuedWarnings;
+warnings?.add(collectionTruncationWarningKey(tag('rollback-setter-host-test'), 'rows'));
 for (const element of ['bounded-collections-test', 'smaller-collections-test'])
   for (const name of ['rows', 'items', 'registry'])
     warnings?.add(collectionTruncationWarningKey(tag(element), name));
@@ -191,7 +210,60 @@ it('keeps the newer assignment record when an owned property setter re-entrantly
   expect(el.rows).to.deep.equal(['replaced-again']);
 });
 
-it('marks budget.truncated when a nested Map or Set loses entries to omission or an interrupted iterator', () => {
+it('applies a re-entrant rollback to the source the property held before', () => {
+  const el = new RollbackSetterHost();
+  const valid = ['valid'];
+  const trigger = ['trigger'];
+  el.onTrigger = () => { el.rows = valid; };
+  el.rows = valid;
+  el.rows = trigger;
+  expect(el.rows).to.deep.equal(['valid']);
+  expect(el.writes).to.equal(3);
+
+  el.rows = valid;
+  expect(el.writes, 'rebinding the rolled-back source is a no-op').to.equal(3);
+  el.rows = trigger;
+  expect(el.writes, 'the rejected source runs again').to.equal(5);
+  expect(el.rows).to.deep.equal(['valid']);
+});
+
+it('keeps the source and truncation report of a snapshot restored by a re-entrant rollback', () => {
+  const el = new RollbackSetterHost();
+  const source = ['one', 'two', 'three'];
+  el.rows = source;
+  const retained = el.rows;
+  const loss = { kept: 'oldest', retained: 2, source: 3 };
+  expect(publicCollectionTruncation(el, 'rows')).to.deep.equal(loss);
+  el.onTrigger = () => { el.rows = retained; };
+  el.rows = ['trigger'];
+  expect(el.rows).to.deep.equal(['one', 'two']);
+  expect(publicCollectionTruncation(el, 'rows')).to.deep.equal(loss);
+
+  const { writes } = el;
+  el.rows = source;
+  expect(el.writes, 'rebinding the original source is a no-op').to.equal(writes);
+});
+
+it('restores the previous assignment record and truncation report when an owned property setter throws', () => {
+  const el = new RollbackSetterHost();
+  const source = ['one', 'two', 'three'];
+  el.rows = source;
+  const rejected = ['throw'];
+  expect(() => { el.rows = rejected; }).to.throw('rejected');
+  expect(el.rows).to.deep.equal(['one', 'two']);
+  expect(publicCollectionTruncation(el, 'rows')).to.deep.equal({ kept: 'oldest', retained: 2, source: 3 });
+
+  const { writes } = el;
+  el.rows = source;
+  expect(el.writes, 'the held source stays a no-op').to.equal(writes);
+  expect(() => { el.rows = rejected; }, 'the rejected source is tried again').to.throw('rejected');
+
+  const fresh = new RollbackSetterHost();
+  expect(() => { fresh.rows = rejected; }).to.throw('rejected');
+  expect(() => { fresh.rows = rejected; }, 'a rejected first assignment leaves no record').to.throw('rejected');
+});
+
+it('marks a nested Map or Set omission invalid only, like an array, and truncated only for a real cut', () => {
   const rejected = new Uint8Array([1]);
   for (const nested of [
     new Map<unknown, unknown>([[rejected, 'bad'], ['ok', 1]]),
@@ -202,7 +274,53 @@ it('marks budget.truncated when a nested Map or Set loses entries to omission or
       onResult: (result) => results.push(result),
     }) as { nested: ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> };
     expect(snapshot.nested.size).to.equal(1);
+    expect(results).to.deep.equal([{ invalid: true, truncated: false }]);
+  }
+  for (const nested of [
+    new Map<unknown, unknown>([[rejected, 'bad'], ['ok', 1], ['cut', 2]]),
+    new Set<unknown>([rejected, 'ok', 'cut']),
+  ]) {
+    const results: Array<{ invalid: boolean; truncated: boolean }> = [];
+    const snapshot = snapshotPublicCollection({ nested }, undefined, {
+      limits: { entries: 2 },
+      onResult: (result) => results.push(result),
+    }) as { nested: ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> };
+    expect(snapshot.nested.size).to.equal(1);
     expect(results).to.deep.equal([{ invalid: true, truncated: true }]);
+  }
+});
+
+it('marks a nested Map or Set truncated when its iterator stops early below the entry limit', () => {
+  for (const [nested, method] of [
+    [new Map<unknown, unknown>([['kept', 1], ['lost', 2]]), 'entries'],
+    [new Set<unknown>(['kept', 'lost']), 'values'],
+  ] as const) {
+    const prototype = (method === 'entries' ? Map.prototype : Set.prototype) as unknown as Record<string, unknown>;
+    const native = prototype[method] as () => IterableIterator<unknown>;
+    const results: Array<{ invalid: boolean; truncated: boolean }> = [];
+    let snapshot: { nested: ReadonlyMap<unknown, unknown> | ReadonlySet<unknown> };
+    prototype[method] = function (this: unknown) {
+      const iterator = native.call(this);
+      if (this !== nested) return iterator;
+      let reads = 0;
+      return {
+        next: () => {
+          reads += 1;
+          if (reads > 1) throw new Error('interrupted');
+          return iterator.next();
+        },
+        [Symbol.iterator]() { return this; },
+      };
+    };
+    try {
+      snapshot = snapshotPublicCollection({ nested }, undefined, {
+        onResult: (result) => results.push(result),
+      }) as typeof snapshot;
+    } finally {
+      prototype[method] = native;
+    }
+    expect(snapshot.nested.size, method).to.equal(1);
+    expect(results, method).to.deep.equal([{ invalid: false, truncated: true }]);
   }
 });
 

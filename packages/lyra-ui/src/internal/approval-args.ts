@@ -12,7 +12,8 @@ const MAX_APPROVAL_ARG_DEPTH = 256;
 export function sameApprovalArgs(previous: unknown, next: unknown): boolean {
   let remaining = MAX_APPROVAL_ARG_NODES;
   function equal(left: unknown, right: unknown, depth: number): boolean {
-    if (left === right) return true;
+    // JSON-equal leaves: NaN matches NaN (unlike `===`) while +0 and -0 stay equal (unlike `Object.is`).
+    if (left === right || (Number.isNaN(left) && Number.isNaN(right))) return true;
     if (depth > MAX_APPROVAL_ARG_DEPTH || !left || !right || typeof left !== 'object' || typeof right !== 'object') {
       return false;
     }

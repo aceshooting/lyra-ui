@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '第{index}个变量的值',
   schemaViewerLimit: '仅显示前{count}个 schema 节点。',
   subagentPanelLimit: '仅显示前{count}次子智能体运行。',
+  subagentPanelLimitAllOmitted: '已达到显示上限，因此省略了子智能体运行。',
   evaluationDashboardLabel: '评估仪表板',
   evaluationDashboardRunsLabel: '评估运行',
   evaluationDashboardNoRuns: '暂无评估运行',

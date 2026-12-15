@@ -365,12 +365,15 @@ describe('peer-neutral helpers', () => {
     expect(await first).to.equal(true);
     expect(loads).to.equal(1);
 
-    const directFrozen = await loadShikiHighlighterCore(Object.freeze({}));
+    // A seed of its own: an empty map equals one an earlier test used, and the recent-core cache could
+    // still return that test's disposed core until garbage collection clears it.
+    const seed = deepFrozen(uniqueGrammar());
+    const directFrozen = await loadShikiHighlighterCore(Object.freeze({ seed }));
     let afterCrossCopyMutation: ShikiHighlighterCore | null = null;
     try {
       expect(directFrozen).to.not.equal(null);
       expect(await other.ensureShikiLanguageLoaded(directFrozen!, 'lazy', () => Promise.resolve(grammar))).to.equal(true);
-      afterCrossCopyMutation = await loadShikiHighlighterCore(Object.freeze({}));
+      afterCrossCopyMutation = await loadShikiHighlighterCore(Object.freeze({ seed }));
       expect(afterCrossCopyMutation !== null && afterCrossCopyMutation !== directFrozen).to.equal(true);
     } finally {
       dispose(directFrozen);

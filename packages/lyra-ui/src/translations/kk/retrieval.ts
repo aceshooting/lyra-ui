@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} дереккөз сәйкес келеді',
   },
   sourcePickerLimit: 'Тізім тым үлкен немесе жарамсыз жазбалар бар болғандықтан, кейбір дереккөздер көрсетілмейді.',
+  sourcePickerReadonlyDescription: 'Тек оқуға арналған. Таңдауды өзгерту мүмкін емес.',
   provenancePanelLimit: 'Тек бірінші {count} элемент көрсетіледі.',
   retrievalResultsInputLimit: '{total} іздеу нәтижесінің алғашқы {count} нәтижесі ғана сақталады.',
   ingestionQueueInputLimit: '{total} кезек элементінің алғашқы {count} элементі ғана сақталады.',

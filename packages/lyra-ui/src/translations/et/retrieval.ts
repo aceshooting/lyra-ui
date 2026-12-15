@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} sobivat allikat',
   },
   sourcePickerLimit: 'Mõnda allikat ei kuvata, kuna loend on liiga suur või sisaldab kehtetuid kirjeid.',
+  sourcePickerReadonlyDescription: 'Kirjutuskaitstud. Valikut ei saa muuta.',
   provenancePanelLimit: 'Kuvatakse ainult esimesed {count} üksust.',
   retrievalResultsInputLimit: 'Säilitatakse ainult esimesed {count} hanketulemust {total}-st.',
   ingestionQueueInputLimit: 'Säilitatakse ainult esimesed {count} järjekorraüksust {total}-st.',

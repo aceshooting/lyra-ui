@@ -265,6 +265,7 @@ const strings: LyraLocaleStrings = {
     other: 'แหล่งที่มาของ {count} ตรงกัน',
   },
   sourcePickerLimit: 'ไม่แสดงบางแหล่งที่มา เนื่องจากรายการใหญ่เกินไปหรือมีรายการที่ไม่ถูกต้อง',
+  sourcePickerReadonlyDescription: 'อ่านอย่างเดียว ไม่สามารถเปลี่ยนการเลือกได้',
   provenancePanelLimit: 'แสดงเฉพาะ {count} รายการแรกเท่านั้น',
   retrievalResultsInputLimit: 'เก็บเฉพาะผลการค้นหา {count} รายการแรกจากทั้งหมด {total} รายการ',
   ingestionQueueInputLimit: 'เก็บเฉพาะรายการในคิว {count} รายการแรกจากทั้งหมด {total} รายการ',

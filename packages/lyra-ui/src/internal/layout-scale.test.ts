@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { layoutScale, toLayoutRect } from './layout-scale.js';
+import { layoutAxisExtent, layoutScale, toLayoutRect } from './layout-scale.js';
 
 describe('layout scale', () => {
   it('divides a scaled ancestor out of visual geometry', async () => {
@@ -25,5 +25,24 @@ describe('layout scale', () => {
     document.body.append(svg);
     expect(layoutScale(svg)).to.deep.equal({ x: 1, y: 1 });
     svg.remove();
+  });
+
+  it('reports a scaled element\'s layout extent and scale from one rect read', async () => {
+    const wrap = await fixture<HTMLDivElement>(html`
+      <div style="transform: scale(0.5); transform-origin: 0 0">
+        <div id="box" style="width: 300px; height: 80px"></div>
+      </div>`);
+    const box = wrap.querySelector('#box') as HTMLElement;
+    const width = layoutAxisExtent(box, 'width');
+    expect(width.size).to.equal(300);
+    expect(width.scale).to.be.closeTo(0.5, 0.001);
+    expect(layoutAxisExtent(box, 'height').size).to.equal(80);
+  });
+
+  it('keeps the fractional visual extent of an unscaled element', async () => {
+    const box = await fixture<HTMLDivElement>(html`<div style="width: 100.5px; height: 10px"></div>`);
+    expect(layoutAxisExtent(box, 'width')).to.deep.equal({ size: 100.5, scale: 1 });
+    const detached = document.createElement('div');
+    expect(layoutAxisExtent(detached, 'width')).to.deep.equal({ size: 0, scale: 1 });
   });
 });

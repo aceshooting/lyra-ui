@@ -152,7 +152,7 @@ describe('renderNativeSearch', () => {
     expect(seen).to.deep.equal(['host-focus', 'host-blur', 'host-focus', 'host-blur']);
   });
 
-  it('clears shadow-internal relatedTarget so DOM retargeting never suppresses host focus or blur', async () => {
+  it('relays no host focus or blur while focus moves between a shadow sibling and the search pair', async () => {
     const shadowHost = container.appendChild(document.createElement('div'));
     const root = shadowHost.attachShadow({ mode: 'open' });
     const shadowSibling = root.appendChild(document.createElement('button'));
@@ -180,28 +180,19 @@ describe('renderNativeSearch', () => {
 
     await sendKeys({ press: 'Tab' });
     expect(root.activeElement === searchInput, 'Tab moves from shadow sibling into search input').to.equal(true);
-    expect(events, 'shadow-internal focus entry relays with null relatedTarget').to.deep.equal([
-      { type: 'focus', relatedId: null },
-    ]);
+    expect(events, 'shadow sibling -> search input stays inside the host').to.deep.equal([]);
 
     await sendKeys({ press: 'Tab' });
     expect(root.activeElement === clearButton, 'Tab moves from search input to clear button').to.equal(true);
-    expect(events, 'input to clear transition stays suppressed inside shadow root').to.deep.equal([
-      { type: 'focus', relatedId: null },
-    ]);
+    expect(events, 'input to clear transition stays suppressed inside shadow root').to.deep.equal([]);
 
     await sendKeys({ press: 'Shift+Tab' });
     expect(root.activeElement === searchInput, 'Shift+Tab moves from clear button back to search input').to.equal(true);
-    expect(events, 'clear to input transition stays suppressed inside shadow root').to.deep.equal([
-      { type: 'focus', relatedId: null },
-    ]);
+    expect(events, 'clear to input transition stays suppressed inside shadow root').to.deep.equal([]);
 
     await sendKeys({ press: 'Shift+Tab' });
     expect(root.activeElement === shadowSibling, 'Shift+Tab moves back to shadow sibling').to.equal(true);
-    expect(events, 'blur from search input to another shadow control relays with null relatedTarget').to.deep.equal([
-      { type: 'focus', relatedId: null },
-      { type: 'blur', relatedId: null },
-    ]);
+    expect(events, 'search input -> shadow sibling stays inside the host').to.deep.equal([]);
 
     await focusByKeyboard(lightSibling);
     events.length = 0;

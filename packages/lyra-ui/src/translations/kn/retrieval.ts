@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ಮೂಲಗಳು ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತವೆ',
   },
   sourcePickerLimit: 'ಪಟ್ಟಿ ತುಂಬಾ ದೊಡ್ಡದಾಗಿರುವುದರಿಂದ ಅಥವಾ ಅಮಾನ್ಯ ನಮೂದುಗಳಿರುವುದರಿಂದ ಕೆಲವು ಮೂಲಗಳನ್ನು ತೋರಿಸಲಾಗಿಲ್ಲ.',
+  sourcePickerReadonlyDescription: 'ಓದಲು ಮಾತ್ರ. ಆಯ್ಕೆಯನ್ನು ಬದಲಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
   provenancePanelLimit: 'ಮೊದಲ {count} ಐಟಂಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',
   retrievalResultsInputLimit: 'ಒಟ್ಟು {total} ಹುಡುಕಾಟ ಫಲಿತಾಂಶಗಳಲ್ಲಿ ಮೊದಲ {count} ಮಾತ್ರ ಉಳಿಸಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',
   ingestionQueueInputLimit: 'ಸರದಿಯ ಒಟ್ಟು {total} ಐಟಂಗಳಲ್ಲಿ ಮೊದಲ {count} ಮಾತ್ರ ಉಳಿಸಿಕೊಳ್ಳಲಾಗುತ್ತದೆ.',

@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { acquireAriaDescription } from './aria-controls.js';
+import { subscribeInheritedAttributes } from './inherited-attribute-hub.js';
 import { acquireNativeControlDescription } from './native-control-description.js';
 import type { LyraElement } from './lyra-element.js';
 import '../components/lr-button.js';
@@ -155,5 +156,95 @@ it('multiplexes root observation across instances and ignores unrelated DOM muta
     for (const lease of leases) lease.release();
     if (original) Object.defineProperty(view, 'MutationObserver', original);
     else Reflect.deleteProperty(view, 'MutationObserver');
+  }
+});
+
+for (const reentry of ['release', 'update'] as const) {
+  it(`leaves no root observer behind when another subscriber calls ${reentry}() during a root change`, async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow!;
+    const doc = frame.contentDocument!;
+    const original = Object.getOwnPropertyDescriptor(view, 'MutationObserver');
+    const NativeObserver = Reflect.get(view, 'MutationObserver') as typeof MutationObserver;
+    const live = new Map<MutationObserver, Set<Node>>();
+    class TrackingObserver extends NativeObserver {
+      override observe(target: Node, options?: MutationObserverInit): void {
+        live.set(this, (live.get(this) ?? new Set<Node>()).add(target));
+        super.observe(target, options);
+      }
+      override disconnect(): void {
+        live.delete(this);
+        super.disconnect();
+      }
+    }
+    const observes = (node: Node) => [...live.values()].some((targets) => targets.has(node));
+    Object.defineProperty(view, 'MutationObserver', { configurable: true, value: TrackingObserver });
+    const [rootA, rootB] = [0, 1].map(() => {
+      const root = doc.body.appendChild(doc.createElement('div')).attachShadow({ mode: 'open' });
+      root.innerHTML = '<p id="described">Hint</p><span></span>';
+      return root;
+    }) as [ShadowRoot, ShadowRoot];
+    const host = doc.createElement('div');
+    host.setAttribute('aria-describedby', 'described');
+    const target = doc.createElement('button');
+    host.append(target);
+    rootA.append(host);
+    const lease = acquireNativeControlDescription(host, target, () => '');
+    let reentries = 0;
+    const stopSibling = subscribeInheritedAttributes(rootA, TrackingObserver, {
+      attributes: ['id'],
+      changed: () => {
+        reentries += 1;
+        if (reentry === 'release') lease.release();
+        else lease.update(target);
+      },
+    });
+    try {
+      rootA.querySelector('span')!.id = 'pending-record';
+      rootB.append(host);
+      lease.update(target);
+      expect(reentries, 'the pending record reached the other subscriber').to.equal(1);
+      expect(observes(rootB)).to.equal(reentry === 'update');
+      if (reentry === 'update') {
+        rootB.querySelector('p')!.id = 'renamed';
+        await waitUntil(() => (target.ariaDescribedByElements ?? []).length === 0, 'the new root is observed');
+      }
+      lease.release();
+      expect(observes(rootB), 'released with the lease').to.equal(false);
+    } finally {
+      lease.release();
+      stopSibling?.();
+      if (original) Object.defineProperty(view, 'MutationObserver', original);
+      else Reflect.deleteProperty(view, 'MutationObserver');
+    }
+  });
+}
+
+it('bounds the id scan over a whole mutation batch instead of per added node', async () => {
+  const root = await fixture<HTMLElement>(html`<div><p id="batch-hint">Hint</p></div>`);
+  const host = document.createElement('div');
+  host.setAttribute('aria-describedby', 'batch-hint');
+  const target = document.createElement('button');
+  root.append(host, target);
+  let reads = 0;
+  const lease = acquireNativeControlDescription(host, target, () => { reads += 1; return ''; });
+  const subtree = (size: number) => {
+    const wrapper = document.createElement('div');
+    for (let index = 0; index < size; index += 1) wrapper.append(document.createElement('span'));
+    return wrapper;
+  };
+  try {
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    const baseline = reads;
+    root.append(subtree(20), subtree(20));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(reads, 'a small unrelated batch is ruled out by scanning it').to.equal(baseline);
+    // Every subtree is small, but together they exceed the scan limit: resolving the few
+    // referenced ids once is cheaper than reading the rest.
+    root.append(...Array.from({ length: 12 }, () => subtree(100)));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(reads, 'a large batch refreshes once instead of scanning every subtree').to.equal(baseline + 1);
+  } finally {
+    lease.release();
   }
 });

@@ -53,6 +53,13 @@ it('matches parameterized MIME types by normalized essence in matchesAccept', ()
   expect(matchesAccept({ name: 'a.bin', type: '' } as File, ';charset=utf-8')).to.be.false;
 });
 
+it('reads a file type once per match so a changing getter cannot split the decision', () => {
+  let reads = 0;
+  const shifting = { name: 'a.png', get type() { return ++reads === 1 ? 'image/png' : 'application/pdf'; } } as unknown as File;
+  expect(matchesAccept(shifting, 'image/*')).to.be.true;
+  expect(reads).to.equal(1);
+});
+
 it('enforces forbiddenMimeTypes and allowedMimeTypes across MIME parameters and casing', () => {
   const blockDangerous = mimeTypeFilter([], ['image/svg+xml', 'text/html']);
   expect(blockDangerous(file('icon.svg', 'image/svg+xml'))).to.equal(false);

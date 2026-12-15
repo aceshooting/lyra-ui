@@ -239,6 +239,7 @@ export const LYRA_DEFAULT_subagentPanelCancelRun: LyraMessage = 'Cancel {name}';
 export const LYRA_DEFAULT_subagentPanelEmpty: LyraMessage = 'No subagent runs';
 export const LYRA_DEFAULT_subagentPanelLabel: LyraMessage = 'Subagents';
 export const LYRA_DEFAULT_subagentPanelLimit: LyraMessage = 'Only the first {count} subagent runs are shown.';
+export const LYRA_DEFAULT_subagentPanelLimitAllOmitted: LyraMessage = 'Subagent runs were omitted because a display limit was reached.';
 export const LYRA_DEFAULT_subagentPanelRetry: LyraMessage = 'Retry subagent';
 export const LYRA_DEFAULT_subagentPanelRetryRun: LyraMessage = 'Retry {name}';
 export const LYRA_DEFAULT_taskListCompletedOfTotal: LyraMessage = '{completed} of {total} completed';

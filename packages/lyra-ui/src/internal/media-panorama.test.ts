@@ -2,7 +2,7 @@ import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { captureDevWarnings } from '../../test/expected-dev-warnings.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { hoverUntilMatched } from '../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../test/wtr-mouse.js';
 import { LyraElement } from './lyra-element.js';
 import {
   PANORAMA_DEFAULT_CAMERA,
@@ -139,8 +139,7 @@ describe('media-panorama', () => {
     await el.updateComplete;
 
     const viewport = el.shadowRoot!.querySelector<HTMLElement>('[part="panorama"]')!;
-    const transition = getComputedStyle(viewport).transitionDuration;
-    expect(transition).to.not.equal('');
+    expect(getComputedStyle(viewport).transitionProperty).to.equal('background-color, color, border-color');
 
     const [previousButton, nextButton] = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="panorama-page"]')];
     expect(previousButton!.disabled).to.equal(true);
@@ -150,6 +149,29 @@ describe('media-panorama', () => {
     expect(getComputedStyle(nextButton!).textDecorationLine).to.contain('underline');
     await hoverUntilMatched(previousButton!, ':hover');
     expect(getComputedStyle(previousButton!).textDecorationLine).to.not.contain('underline');
+  });
+
+  it('shows the pressed border on an enabled page button only', async () => {
+    const el = await fixture<PanoramaTestHost>(document.createElement(tag('panorama-test-host')));
+    const hotspots = Array.from({ length: 205 }, (_, index) => ({ id: `spot-${index}`, yaw: 0, pitch: 0 }));
+    el.controller.update(true, null, 0, hotspots, PANORAMA_DEFAULT_CAMERA, null);
+    await el.updateComplete;
+    const [previousButton, nextButton] = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="panorama-page"]')];
+    for (const button of [previousButton!, nextButton!]) button.style.transition = 'none';
+    const border = (button: HTMLElement) => getComputedStyle(button).borderTopColor;
+    const resting = border(nextButton!);
+    expect(border(previousButton!)).to.equal(resting);
+    try {
+      await hoverUntilMatched(previousButton!, 'the disabled page button is hovered');
+      await sendMouse({ type: 'down' });
+      await settlePointer();
+      expect(border(previousButton!), 'a disabled button does not look pressed').to.equal(resting);
+      await hoverUntilMatched(nextButton!, 'the enabled page button is hovered');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => border(nextButton!) !== resting, 'an enabled button shows the press');
+    } finally {
+      await resetMouse();
+    }
   });
 
   it('reports the requesting host tag in panoramaLoader dev warnings rather than hardcoding image-viewer', async () => {

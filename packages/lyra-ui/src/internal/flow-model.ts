@@ -145,6 +145,31 @@ function snapshotFlowData(value: Record<string, unknown>, budget: FlowDataBudget
   return root;
 }
 
+const FLOW_STATUS_VARIANT = /^[a-z][a-z0-9-]{0,63}$/;
+/** Longest accepted host status label, in UTF-16 code units. */
+const MAX_FLOW_STATUS_LABEL_LENGTH = 256;
+
+/** A host-defined status variant key, or `undefined` when it is not a lowercase CSS-ident-safe
+ *  key of 1-64 characters. The key is interpolated into a custom-property name, so nothing else
+ *  may pass. */
+export function normalizeFlowStatusVariant(value: unknown): string | undefined {
+  return typeof value === 'string' && FLOW_STATUS_VARIANT.test(value) ? value : undefined;
+}
+
+/** A trimmed, non-blank host status label of bounded length, else `undefined`. */
+export function normalizeFlowStatusLabel(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const label = value.trim();
+  return label && label.length <= MAX_FLOW_STATUS_LABEL_LENGTH ? label : undefined;
+}
+
+/** Inline paint for a host-defined variant: `--lr-flow-status-<variant>-color`, which falls back
+ *  to the built-in status paint while the consumer leaves it unset. */
+export function flowStatusVariantPaint(variant: string | undefined): Record<string, string> {
+  const key = normalizeFlowStatusVariant(variant);
+  return key ? { '--_lr-flow-status-variant-paint': `var(--lr-flow-status-${key}-color)` } : {};
+}
+
 export function normalizeFlowStatus(value: unknown): LyraToolStatus | null {
   return typeof value === 'string' && FLOW_STATUSES.has(value as LyraToolStatus)
     ? (value as LyraToolStatus)
@@ -274,6 +299,8 @@ export function snapshotFlowDecorations(value: unknown): FlowRunDecorations {
       const progress = candidate['progress'];
       const durationMs = candidate['durationMs'];
       const detail = candidate['detail'];
+      const statusVariant = normalizeFlowStatusVariant(candidate['statusVariant']);
+      const statusLabel = normalizeFlowStatusLabel(candidate['statusLabel']);
       entries.push([
         id,
         Object.freeze({
@@ -281,6 +308,8 @@ export function snapshotFlowDecorations(value: unknown): FlowRunDecorations {
           ...(typeof progress === 'number' ? { progress } : {}),
           ...(typeof durationMs === 'number' ? { durationMs } : {}),
           ...(typeof detail === 'string' ? { detail } : {}),
+          ...(statusVariant ? { statusVariant } : {}),
+          ...(statusLabel ? { statusLabel } : {}),
         }),
       ]);
     } catch {

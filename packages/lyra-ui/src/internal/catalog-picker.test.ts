@@ -658,7 +658,4 @@ it('reconcileRows skips disabled remapped rows and clamps to the nearest enabled
   controller.setActiveIndex(0);
   controller.reconcileRows('a', false, true);
   expect(controller.activeIndex).to.equal(-1);
-
-  // Legacy unused emitValueEvents helper is removed from the controller prototype.
-  expect('emitValueEvents' in CatalogPickerController.prototype).to.equal(false);
 });

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Hodnota proměnné {index}',
   schemaViewerLimit: 'Zobrazeno je pouze prvních {count} uzlů schématu.',
   subagentPanelLimit: 'Zobrazeno je pouze prvních {count} běhů podagentů.',
+  subagentPanelLimitAllOmitted: 'Běhy podagentů byly vynechány, protože byl dosažen limit zobrazení.',
   evaluationDashboardLabel: 'Přehled hodnocení',
   evaluationDashboardRunsLabel: 'Běhy hodnocení',
   evaluationDashboardNoRuns: 'Zatím žádné běhy hodnocení',

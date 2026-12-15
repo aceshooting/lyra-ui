@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Halaga ng variable {index}',
   schemaViewerLimit: 'Ang unang {count} node ng schema lang ang ipinapakita.',
   subagentPanelLimit: 'Ang unang {count} run ng subagent lang ang ipinapakita.',
+  subagentPanelLimitAllOmitted: 'Nilaktawan ang mga run ng subagent dahil naabot ang limitasyon sa pagpapakita.',
   evaluationDashboardLabel: 'Dashboard ng pagsusuri',
   evaluationDashboardRunsLabel: 'Mga run ng pagsusuri',
   evaluationDashboardNoRuns: 'Wala pang run ng pagsusuri',

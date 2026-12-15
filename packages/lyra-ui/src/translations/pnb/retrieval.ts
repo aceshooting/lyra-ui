@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ماخذ میل کھاندے نیں',
   },
   sourcePickerLimit: 'کجھ ذرائع نہیں وکھائے جا رہے کیوں جے لسٹ بہت وڈی اے یا اوہدے وچ غلط اندراجات نیں۔',
+  sourcePickerReadonlyDescription: 'صرف پڑھن لئی۔ چوݨ بدلی نہیں جا سکدی۔',
   provenancePanelLimit: 'صرف پہلاں {count} چیزاں وکھائیاں جاندیاں نیں۔',
   retrievalResultsInputLimit: '{total} تلاش دے نتیجیاں وچوں صرف پہلے {count} رکھے جاندے نیں۔',
   ingestionQueueInputLimit: '{total} قطار دیاں آئٹماں وچوں صرف پہلیاں {count} رکھیاں جاندیاں نیں۔',

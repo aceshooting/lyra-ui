@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} स्रोत मेल खाते हैं',
   },
   sourcePickerLimit: 'कुछ स्रोत नहीं दिखाए गए हैं क्योंकि सूची बहुत बड़ी है या उसमें अमान्य प्रविष्टियाँ हैं।',
+  sourcePickerReadonlyDescription: 'केवल पढ़ने के लिए। चयन बदला नहीं जा सकता।',
   provenancePanelLimit: 'केवल प्रथम {count} आइटम दिखाए गए हैं।',
   retrievalResultsInputLimit: 'कुल {total} खोज परिणामों में से केवल पहले {count} रखे जाते हैं।',
   ingestionQueueInputLimit: 'कतार के कुल {total} आइटम में से केवल पहले {count} रखे जाते हैं।',

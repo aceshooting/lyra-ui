@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} forrás egyezik',
   },
   sourcePickerLimit: 'Egyes források nem jelennek meg, mert a lista túl nagy, vagy érvénytelen bejegyzéseket tartalmaz.',
+  sourcePickerReadonlyDescription: 'Csak olvasható. A kijelölés nem módosítható.',
   provenancePanelLimit: 'Csak az első {count} elem látható.',
   retrievalResultsInputLimit: 'Csak az első {count} keresési találat marad meg az összesen {total} találatból.',
   ingestionQueueInputLimit: 'Csak a várólista első {count} eleme marad meg az összesen {total} elemből.',

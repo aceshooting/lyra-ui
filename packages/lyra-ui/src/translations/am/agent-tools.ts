@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'የተለዋዋጭ {index} ዋጋ',
   schemaViewerLimit: 'የመጀመሪያዎቹ {count} የስኪማ ኖዶች ብቻ ይታያሉ።',
   subagentPanelLimit: 'የመጀመሪያዎቹ {count} የንዑስ-ወኪል አሂዶች ብቻ ይታያሉ።',
+  subagentPanelLimitAllOmitted: 'የማሳያ ገደብ ስለደረሰ የንዑስ-ወኪል አሂዶች ተትተዋል።',
   evaluationDashboardLabel: 'የግምገማ ዳሽቦርድ',
   evaluationDashboardRunsLabel: 'የግምገማ አሂዶች',
   evaluationDashboardNoRuns: 'እስካሁን የግምገማ አሂድ የለም',

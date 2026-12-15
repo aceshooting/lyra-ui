@@ -27,3 +27,23 @@ export function toLayoutRect(el: Element, r: DOMRect): DOMRect {
   const { x, y } = layoutScale(el);
   return new DOMRect(r.x / x, r.y / y, r.width / x, r.height / y);
 }
+
+/**
+ * An element's layout extent along one physical axis, from a single `getBoundingClientRect()`
+ * read: the fractional visual size while it agrees with the integer `offsetWidth`/`offsetHeight`
+ * layout size to within one pixel, otherwise -- under an ancestor `transform: scale()` or CSS
+ * `zoom` -- the layout size. `scale` is the visual-per-layout factor that converts other visual
+ * lengths measured in the same subtree (pointer deltas, child rects) back to layout pixels; it is
+ * 1 whenever the two sizes agree or either is unusable (unrendered, detached, non-HTML).
+ */
+export function layoutAxisExtent(el: Element, axis: 'width' | 'height'): { size: number; scale: number } {
+  const rect = el.getBoundingClientRect();
+  const visual = axis === 'width' ? rect.width : rect.height;
+  const safeVisual = Number.isFinite(visual) && visual > 0 ? visual : 0;
+  const layoutElement = el as Partial<HTMLElement>;
+  const layout = (axis === 'width' ? layoutElement.offsetWidth : layoutElement.offsetHeight) ?? 0;
+  if (!(layout > 0) || safeVisual === 0 || Math.abs(safeVisual - layout) < 1) {
+    return { size: safeVisual, scale: 1 };
+  }
+  return { size: layout, scale: safeVisual / layout };
+}

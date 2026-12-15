@@ -416,6 +416,29 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
     }
   });
 
+  it('clearFlash() unwraps a pending flash now and the flash timer reports its own unwrap', async () => {
+    const root = makeContent('<p>Hello world</p>');
+    let unwraps = 0;
+    const handle = acquireHighlightHandle({}, document, { onFallbackUnwrap: () => { unwraps += 1; } });
+    try {
+      expect(handle.clearFlash()).to.equal(false);
+      handle.flash(rangeOverText(root, 'world'), 10_000);
+      expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-flash"]')?.textContent).to.equal('world');
+      expect(handle.clearFlash()).to.equal(true);
+      expect(root.querySelector('mark')).to.not.exist;
+      expect(root.querySelector('p')!.childNodes).to.have.length(1);
+      expect(unwraps, 'an explicit clear is reported by its return value').to.equal(0);
+
+      handle.flash(rangeOverText(root, 'Hello'), 0);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(root.querySelector('mark')).to.not.exist;
+      expect(unwraps, 'the timer unwrap is reported once').to.equal(1);
+    } finally {
+      handle.release();
+      root.remove();
+    }
+  });
+
   it('splits and wraps a range spanning multiple text nodes across an element boundary', () => {
     const root = makeContent('<p>Hello <b>brave new</b> world today</p>');
     try {
@@ -889,6 +912,7 @@ function recordingHandle(): { handle: HighlightHandle; tones: Array<[LyraHighlig
       active = range;
     },
     flash: () => undefined,
+    clearFlash: () => false,
     prepareRepaint: () => false,
     release: () => undefined,
   };

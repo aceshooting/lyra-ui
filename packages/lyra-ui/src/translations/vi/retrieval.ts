@@ -265,6 +265,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} nguồn phù hợp',
   },
   sourcePickerLimit: 'Một số nguồn không được hiển thị vì danh sách quá lớn hoặc chứa mục không hợp lệ.',
+  sourcePickerReadonlyDescription: 'Chỉ đọc. Không thể thay đổi lựa chọn.',
   provenancePanelLimit: 'Chỉ có {count} mục đầu tiên được hiển thị.',
   retrievalResultsInputLimit: 'Chỉ giữ lại {count} kết quả truy xuất đầu tiên trong tổng số {total} kết quả.',
   ingestionQueueInputLimit: 'Chỉ giữ lại {count} mục đầu tiên trong tổng số {total} mục trong hàng đợi.',

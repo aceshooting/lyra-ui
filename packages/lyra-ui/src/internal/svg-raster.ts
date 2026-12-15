@@ -1,7 +1,7 @@
 import { resolveBoundedCanvasAllocation } from './canvas.js';
 import { readCanvasRgba, toRgbaString } from './canvas-color.js';
 import { firstStrongDirection } from './first-strong-direction.js';
-import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS } from './png-snapshot.js';
+import { encodeSnapshotPng, PNG_SNAPSHOT_MAX_DIMENSION, PNG_SNAPSHOT_MAX_PIXELS, releaseCanvas } from './png-snapshot.js';
 
 /**
  * Paints a rendered inline `<svg>` onto a 2D canvas from its live DOM and computed styles.
@@ -355,10 +355,14 @@ export function rasterizeSvgPng(svg: SVGSVGElement, pixelRatio: number): string 
     maxDimension: PNG_SNAPSHOT_MAX_DIMENSION, maxPixels: PNG_SNAPSHOT_MAX_PIXELS,
   });
   const canvas = svg.ownerDocument.createElement('canvas');
-  canvas.width = size.pixelWidth;
-  canvas.height = size.pixelHeight;
-  const context = canvas.getContext('2d');
-  if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
-  paintSvgToCanvas(svg, context, canvas.width, canvas.height);
-  return encodeSnapshotPng(canvas);
+  try {
+    canvas.width = size.pixelWidth;
+    canvas.height = size.pixelHeight;
+    const context = canvas.getContext('2d');
+    if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
+    paintSvgToCanvas(svg, context, canvas.width, canvas.height);
+    return encodeSnapshotPng(canvas);
+  } finally {
+    releaseCanvas(canvas);
+  }
 }

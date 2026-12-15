@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} kaynak eşleşiyor',
   },
   sourcePickerLimit: 'Liste çok büyük olduğu veya geçersiz girdiler içerdiği için bazı kaynaklar gösterilmiyor.',
+  sourcePickerReadonlyDescription: 'Salt okunur. Seçim değiştirilemez.',
   provenancePanelLimit: 'Yalnızca ilk {count} öğe gösteriliyor.',
   retrievalResultsInputLimit: 'Toplam {total} arama sonucunun yalnızca ilk {count} tanesi tutulur.',
   ingestionQueueInputLimit: 'Toplam {total} kuyruk öğesinin yalnızca ilk {count} tanesi tutulur.',

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'قيمة المتغيّر {index}',
   schemaViewerLimit: 'يتم عرض أول {count} عقدة من المخطط فقط.',
   subagentPanelLimit: 'يتم عرض أول {count} عملية تشغيل للوكلاء الفرعيين فقط.',
+  subagentPanelLimitAllOmitted: 'تم حذف عمليات تشغيل الوكلاء الفرعيين لأنه تم بلوغ حد العرض.',
   evaluationDashboardLabel: 'لوحة معلومات التقييم',
   evaluationDashboardRunsLabel: 'عمليات التقييم',
   evaluationDashboardNoRuns: 'لا توجد عمليات تقييم بعد',

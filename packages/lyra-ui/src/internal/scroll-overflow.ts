@@ -236,6 +236,27 @@ export class ScrollOverflowController implements ReactiveController {
     }
   }
 
+  /**
+   * Replaces the extra elements with exactly `elements`: an element no longer listed is
+   * unobserved and released even while it stays connected elsewhere (for example after moving to
+   * another container), and an empty iterable releases them all. Disconnected elements are never
+   * retained.
+   */
+  replaceExtras(elements: Iterable<Element>, box: ResizeObserverBoxOptions = 'content-box'): void {
+    const next = new Set<Element>();
+    for (const element of elements) if (element.isConnected) next.add(element);
+    for (const extra of this.#extras.keys()) {
+      if (next.has(extra)) continue;
+      this.#extras.delete(extra);
+      this.#observer?.unobserve(extra);
+    }
+    for (const element of next) {
+      if (this.#extras.get(element) === box) continue;
+      this.#extras.set(element, box);
+      this.#observer?.observe(element, { box });
+    }
+  }
+
   private pruneExtras(): void {
     for (const extra of this.#extras.keys()) {
       if (extra.isConnected) continue;

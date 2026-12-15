@@ -55,8 +55,8 @@ it('rejects a wrong detail shape, an event name the tag does not document, and a
 });
 
 it('ignores inherited Object.prototype keys when resolving cancelable flags', () => {
-  const inheritedTag = createLyraEvent('toString' as never, 'lr-unknown' as never);
+  const inheritedTag: Event = createLyraEvent('toString' as never, 'lr-unknown' as never);
   expect(inheritedTag.cancelable).to.equal(false);
-  const inheritedEvent = createLyraEvent('lr-confirm-bar', 'constructor' as never);
+  const inheritedEvent: Event = createLyraEvent('lr-confirm-bar', 'constructor' as never);
   expect(inheritedEvent.cancelable).to.equal(false);
 });

@@ -2,7 +2,7 @@
    only to native descendants of an explicit `.lr-native` scope marker. The marker itself is never
    reset or restyled, so it can sit on an existing application region without changing that box. */
 
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 
 @layer lr-base {
   :where(.lr-native) :where(h1, h2, h3, h4, h5, h6, p, li, dt, dd, blockquote, label, button, input, select, textarea) {

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Gatii jijjiiramaa {index}',
   schemaViewerLimit: 'Nodiiwwan iskimaa jalqabaa {count} qofa agarsiifameera.',
   subagentPanelLimit: 'Raawwiiwwan subagent jalqabaa {count} qofa agarsiifameera.',
+  subagentPanelLimitAllOmitted: 'Daangaan agarsiisaa waan ga’ameef raawwiiwwan subagent hambifamaniiru.',
   evaluationDashboardLabel: 'Daashboordii madaallii',
   evaluationDashboardRunsLabel: 'Raawwiiwwan madaallii',
   evaluationDashboardNoRuns: 'Hanga ammaatti raawwiin madaallii hin jiru',

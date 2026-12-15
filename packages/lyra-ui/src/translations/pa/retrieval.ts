@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ਸਰੋਤ ਮੇਲ ਖਾਂਦੇ ਹਨ',
   },
   sourcePickerLimit: 'ਕੁਝ ਸਰੋਤ ਨਹੀਂ ਦਿਖਾਏ ਗਏ ਕਿਉਂਕਿ ਸੂਚੀ ਬਹੁਤ ਵੱਡੀ ਹੈ ਜਾਂ ਉਸ ਵਿੱਚ ਅਵੈਧ ਇੰਦਰਾਜ਼ ਹਨ।',
+  sourcePickerReadonlyDescription: 'ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ। ਚੋਣ ਬਦਲੀ ਨਹੀਂ ਜਾ ਸਕਦੀ।',
   provenancePanelLimit: 'ਸਿਰਫ਼ ਪਹਿਲੀਆਂ {count} ਆਈਟਮਾਂ ਹੀ ਦਿਖਾਈਆਂ ਗਈਆਂ ਹਨ।',
   retrievalResultsInputLimit: '{total} ਖੋਜ ਨਤੀਜਿਆਂ ਵਿੱਚੋਂ ਸਿਰਫ਼ ਪਹਿਲੇ {count} ਰੱਖੇ ਜਾਂਦੇ ਹਨ।',
   ingestionQueueInputLimit: '{total} ਕਤਾਰ ਆਈਟਮਾਂ ਵਿੱਚੋਂ ਸਿਰਫ਼ ਪਹਿਲੀਆਂ {count} ਰੱਖੀਆਂ ਜਾਂਦੀਆਂ ਹਨ।',

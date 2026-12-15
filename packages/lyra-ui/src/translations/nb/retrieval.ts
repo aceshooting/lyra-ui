@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} kilder samsvarer',
   },
   sourcePickerLimit: 'Noen kilder vises ikke fordi listen er for stor eller inneholder ugyldige oppføringer.',
+  sourcePickerReadonlyDescription: 'Skrivebeskyttet. Utvalget kan ikke endres.',
   provenancePanelLimit: 'Bare de første {count} elementene vises.',
   retrievalResultsInputLimit: 'Bare de første {count} av {total} søkeresultater beholdes.',
   ingestionQueueInputLimit: 'Bare de første {count} av {total} køelementer beholdes.',

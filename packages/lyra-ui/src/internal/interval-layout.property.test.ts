@@ -94,6 +94,64 @@ function connected(items: readonly TimeInterval[], a: number, b: number): boolea
   return false;
 }
 
+/** The same zero-length widening the implementation applies, so degenerate inputs compare. */
+function naiveExtent(item: TimeInterval): TimeInterval {
+  return item.end > item.start ? item : { start: item.start, end: item.start + Math.max(1e-9, Math.abs(item.start) * 1e-9) };
+}
+
+/**
+ * Quadratic reference for `layoutOverlaps`: clusters are connected components of the overlap
+ * graph, each interval in chronological order takes the first column holding no overlapping
+ * cluster member, and widens column by column while no overlapping cluster member occupies the
+ * next one. No sweep, no column-end bookkeeping and no binary search.
+ */
+function naiveLayout(input: readonly TimeInterval[]): { column: number; span: number; columns: number }[] {
+  const items = input.map(naiveExtent);
+  const cluster = items.map(() => -1);
+  items.forEach((_, seed) => {
+    if (cluster[seed] !== -1) return;
+    cluster[seed] = seed;
+    const stack = [seed];
+    while (stack.length) {
+      const current = stack.pop()!;
+      items.forEach((item, other) => {
+        if (cluster[other] === -1 && overlaps(item, items[current]!)) { cluster[other] = seed; stack.push(other); }
+      });
+    }
+  });
+  const order = items.map((_, index) => index).sort((a, b) =>
+    items[a]!.start - items[b]!.start || items[b]!.end - items[a]!.end || a - b);
+  const column = items.map(() => -1);
+  for (const index of order) {
+    const taken = (candidate: number) => items.some((other, otherIndex) => column[otherIndex] === candidate &&
+      cluster[otherIndex] === cluster[index] && overlaps(other, items[index]!));
+    let candidate = 0;
+    while (taken(candidate)) candidate += 1;
+    column[index] = candidate;
+  }
+  return items.map((item, index) => {
+    const columns = Math.max(...items.map((_, other) => cluster[other] === cluster[index] ? column[other]! + 1 : 0));
+    let span = 1;
+    while (column[index]! + span < columns && !items.some((other, otherIndex) => otherIndex !== index &&
+      cluster[otherIndex] === cluster[index] && column[otherIndex] === column[index]! + span && overlaps(other, item))) {
+      span += 1;
+    }
+    return { column: column[index]!, span, columns };
+  });
+}
+
+describe('interval layout oracle', () => {
+  // Small coordinates force dense clusters, shared starts/ends and zero-length or reversed items.
+  const dense = fc.array(fc.tuple(fc.integer({ min: 0, max: 40 }), fc.integer({ min: -2, max: 12 }))
+    .map(([start, length]): TimeInterval => ({ start, end: start + length })), { maxLength: 60 });
+
+  it('matches the quadratic reference column, span and columns for every interval', () => {
+    fc.assert(fc.property(fc.oneof(intervals, dense), (items) => {
+      expect(layoutOverlaps(items)).to.deep.equal(naiveLayout(items));
+    }), propertyRuns());
+  });
+});
+
 describe('interval layout examples', () => {
   it('places three mutually overlapping intervals in three columns and reuses a freed column', () => {
     const placed = layoutOverlaps([

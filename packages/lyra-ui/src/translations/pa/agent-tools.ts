@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'ਵੇਰੀਏਬਲ {index} ਦਾ ਮੁੱਲ',
   schemaViewerLimit: 'ਸਿਰਫ਼ ਪਹਿਲੇ {count} ਸਕੀਮਾ ਨੋਡ ਦਿਖਾਏ ਗਏ ਹਨ।',
   subagentPanelLimit: 'ਸਿਰਫ਼ ਪਹਿਲੀਆਂ {count} ਸਬ-ਏਜੰਟ ਰਨ ਦਿਖਾਈਆਂ ਗਈਆਂ ਹਨ।',
+  subagentPanelLimitAllOmitted: 'ਡਿਸਪਲੇ ਸੀਮਾ ਪੂਰੀ ਹੋਣ ਕਰਕੇ ਸਬ-ਏਜੰਟ ਰਨ ਛੱਡ ਦਿੱਤੀਆਂ ਗਈਆਂ।',
   evaluationDashboardLabel: 'ਮੁਲਾਂਕਣ ਡੈਸ਼ਬੋਰਡ',
   evaluationDashboardRunsLabel: 'ਮੁਲਾਂਕਣ ਰਨ',
   evaluationDashboardNoRuns: 'ਹਾਲੇ ਕੋਈ ਮੁਲਾਂਕਣ ਰਨ ਨਹੀਂ',

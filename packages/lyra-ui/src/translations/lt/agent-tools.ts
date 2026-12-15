@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '{index} kintamojo reikšmė',
   schemaViewerLimit: 'Rodomi tik pirmieji schemos mazgai: {count}.',
   subagentPanelLimit: 'Rodomi tik pirmieji subagentų paleidimai: {count}.',
+  subagentPanelLimitAllOmitted: 'Subagentų paleidimai praleisti, nes pasiekta rodymo riba.',
   evaluationDashboardLabel: 'Vertinimo skydelis',
   evaluationDashboardRunsLabel: 'Vertinimo paleidimai',
   evaluationDashboardNoRuns: 'Vertinimo paleidimų dar nėra',

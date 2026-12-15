@@ -1891,3 +1891,123 @@ describe('ThemeWatcher shared observation edges', () => {
     }
   });
 });
+
+describe('ThemeWatcher top-level stylesheet media', () => {
+  async function mediaFrame() {
+    const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
+    const view = iframe.contentWindow as Window & typeof globalThis;
+    const listeners = new Map<string, Set<() => void>>();
+    view.matchMedia = ((query: string) => {
+      const callbacks = listeners.get(query) ?? new Set<() => void>();
+      listeners.set(query, callbacks);
+      return {
+        media: query,
+        matches: false,
+        addEventListener: (_type: string, listener: () => void) => { callbacks.add(listener); },
+        removeEventListener: (_type: string, listener: () => void) => { callbacks.delete(listener); },
+      } as unknown as MediaQueryList;
+    }) as typeof matchMedia;
+    /** Subscribed queries naming this width, so list serialization differences do not matter. */
+    const subscribed = (width: number) =>
+      [...listeners].filter(([query, callbacks]) => query.includes(`${width}px`) && callbacks.size > 0).map(([query]) => query);
+    const change = (width: number) => {
+      for (const query of subscribed(width)) for (const callback of listeners.get(query)!) callback();
+    };
+    return { view, doc: iframe.contentDocument!, subscribed, change };
+  }
+
+  for (const scope of ['document', 'shadow root'] as const) {
+    it(`tracks the media of a constructed sheet adopted by a ${scope}`, async () => {
+      const { view, doc, subscribed, change } = await mediaFrame();
+      const { host, connect, disconnect } = await makeHost(doc);
+      let root: Document | ShadowRoot = doc;
+      if (scope === 'shadow root') {
+        root = doc.body.appendChild(doc.createElement('div')).attachShadow({ mode: 'open' });
+        root.append(host);
+      }
+      const sheet = new view.CSSStyleSheet({ media: '(min-width: 901px)' });
+      root.adoptedStyleSheets = [sheet];
+      let calls = 0;
+      new ThemeWatcher(host, () => { calls += 1; });
+      connect();
+      try {
+        expect(subscribed(901)).to.have.length(1);
+        change(901);
+        await aTimeout(0);
+        expect(calls).to.equal(1);
+
+        sheet.media.appendMedium('(min-width: 902px)');
+        await aTimeout(0);
+        expect(calls).to.equal(2);
+        expect(subscribed(902), 'an appended medium is subscribed').to.have.length(1);
+        expect(subscribed(901), 'the previous list is released').to.deep.equal(subscribed(902));
+
+        sheet.media.mediaText = '(min-width: 903px)';
+        await aTimeout(0);
+        expect([901, 902, 903].map((width) => subscribed(width).length)).to.deep.equal([0, 0, 1]);
+        root.adoptedStyleSheets = [];
+        await aTimeout(0);
+        expect(subscribed(903)).to.have.length(0);
+      } finally {
+        disconnect();
+      }
+    });
+  }
+
+  it('follows a style element\'s live media list over its media attribute', async () => {
+    const { doc, subscribed, change } = await mediaFrame();
+    const { host, connect, disconnect } = await makeHost(doc);
+    const style = doc.createElement('style');
+    style.media = '(min-width: 911px)';
+    style.textContent = ':root { --lr-theme-test: 1; }';
+    doc.head.append(style);
+    let calls = 0;
+    new ThemeWatcher(host, () => { calls += 1; });
+    connect();
+    try {
+      expect(subscribed(911)).to.have.length(1);
+      style.sheet!.media.mediaText = '(min-width: 912px)';
+      await aTimeout(0);
+      expect([911, 912].map((width) => subscribed(width).length)).to.deep.equal([0, 1]);
+      calls = 0;
+      change(912);
+      await aTimeout(0);
+      expect(calls).to.equal(1);
+
+      style.sheet!.media.mediaText = '';
+      await aTimeout(0);
+      expect([911, 912].map((width) => subscribed(width).length), 'an emptied list applies unconditionally').to.deep.equal([0, 0]);
+
+      style.media = '(min-width: 913px)';
+      await aTimeout(0);
+      expect(subscribed(913), 'a later attribute change applies again').to.have.length(1);
+    } finally {
+      disconnect();
+    }
+  });
+
+  it('falls back to the media attribute when a sheet\'s media list cannot be read', async () => {
+    const { doc, subscribed } = await mediaFrame();
+    const { host, connect, disconnect } = await makeHost(doc);
+    const [opaque, readable] = [921, 922].map((width) => {
+      const style = doc.createElement('style');
+      style.media = `(min-width: ${width}px)`;
+      style.textContent = ':root {}';
+      doc.head.append(style);
+      return style;
+    });
+    const opaqueSheet = opaque!.sheet!;
+    const { sheet } = readable!;
+    Object.defineProperty(opaqueSheet, 'media', { configurable: true, get() { throw new DOMException('Opaque', 'SecurityError'); } });
+    new ThemeWatcher(host, () => undefined);
+    connect();
+    try {
+      expect([921, 922].map((width) => subscribed(width).length)).to.deep.equal([1, 1]);
+      sheet!.media.mediaText = '(min-width: 923px)';
+      await aTimeout(0);
+      expect([921, 922, 923].map((width) => subscribed(width).length)).to.deep.equal([1, 0, 1]);
+    } finally {
+      disconnect();
+    }
+  });
+});

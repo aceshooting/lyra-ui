@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} maddoonni walsimsiisu',
   },
   sourcePickerLimit: 'Tarreeffamni guddaa waan taheef yookaan galmeewwan hin sirrofne waan qabuuf madda tokko tokko hin agarsiifamne.',
+  sourcePickerReadonlyDescription: 'Dubbisa qofaaf. Filannoo jijjiiruun hin danda’amu.',
   provenancePanelLimit: 'Wantoota jalqabaa {count} qofatu agarsiifama.',
   retrievalResultsInputLimit: 'Bu’aawwan barbaacha {total} keessaa {count} jalqabaa qofa qabamu.',
   ingestionQueueInputLimit: 'Wantoota tarree eegumsaa {total} keessaa {count} jalqabaa qofa qabamu.',

@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} съответстващи източника',
   },
   sourcePickerLimit: 'Някои източници не се показват, защото списъкът е твърде голям или съдържа невалидни записи.',
+  sourcePickerReadonlyDescription: 'Само за четене. Изборът не може да бъде променен.',
   provenancePanelLimit: 'Показват се само първите {count} елемента.',
   retrievalResultsInputLimit: 'Запазват се само първите {count} от {total} резултата от извличането.',
   ingestionQueueInputLimit: 'Запазват се само първите {count} от {total} елемента в опашката.',

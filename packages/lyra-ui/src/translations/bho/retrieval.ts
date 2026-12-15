@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} स्रोत मेल खाला',
   },
   sourcePickerLimit: 'कुछ स्रोत ना देखावल जात बा काहे कि सूची बहुत बड़ बा भा ओकरा में अमान्य प्रविष्टि बा।',
+  sourcePickerReadonlyDescription: 'खाली पढ़े खातिर। चयन बदलल ना जा सकेला।',
   provenancePanelLimit: 'खाली पहिला {count} आइटम देखावल गइल बा।',
   retrievalResultsInputLimit: 'कुल {total} खोज परिणाम में से खाली पहिला {count} गो रखल जात बा।',
   ingestionQueueInputLimit: 'कतार के कुल {total} आइटम में से खाली पहिला {count} गो रखल जात बा।',

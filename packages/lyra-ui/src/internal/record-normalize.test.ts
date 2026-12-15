@@ -43,4 +43,61 @@ describe('normalizeLabeledOptions', () => {
     expect(options).to.deep.equal([{ value: 'kept' }]);
     expect(reads).to.equal(0);
   });
+
+  it('avoids index getters, throwing proxies, overridden slice/species, and prototype holes', () => {
+    let reads = 0;
+    const withIndexGetter: unknown[] = [{ value: 'kept' }];
+    Object.defineProperty(withIndexGetter, 1, {
+      enumerable: true,
+      get() {
+        reads += 1;
+        return { value: 'getter' };
+      },
+    });
+    expect(normalizeLabeledOptions(withIndexGetter, 5, 10)).to.deep.equal([{ value: 'kept' }]);
+    expect(reads).to.equal(0);
+
+    const throwingProxy = new Proxy([{ value: 'a' }], {
+      get() { throw new Error('proxy get trap'); },
+      getOwnPropertyDescriptor() { throw new Error('proxy descriptor trap'); },
+    });
+    expect(normalizeLabeledOptions(throwingProxy, 5, 10)).to.deep.equal([]);
+
+    let sliceCalls = 0;
+    const customSlice = [{ value: 'one' }, { value: 'two' }, { value: 'three' }];
+    Object.defineProperty(customSlice, 'slice', {
+      value: () => {
+        sliceCalls += 1;
+        return [{ value: 'bypass-1' }, { value: 'bypass-2' }, { value: 'bypass-3' }];
+      },
+    });
+    expect(normalizeLabeledOptions(customSlice, 2, 10)).to.deep.equal([{ value: 'one' }, { value: 'two' }]);
+    expect(sliceCalls).to.equal(0);
+
+    let speciesCalls = 0;
+    class SpeciesArray extends Array<unknown> {
+      static override get [Symbol.species]() {
+        speciesCalls += 1;
+        return Array;
+      }
+    }
+    const speciesInput = new SpeciesArray({ value: 'first' }, { value: 'second' }, { value: 'third' });
+    expect(normalizeLabeledOptions(speciesInput, 2, 10)).to.deep.equal([{ value: 'first' }, { value: 'second' }]);
+    expect(speciesCalls).to.equal(0);
+
+    const sparse = new Array<unknown>(2);
+    sparse[1] = { value: 'own' };
+    const previousHole = Object.getOwnPropertyDescriptor(Array.prototype, 0);
+    Object.defineProperty(Array.prototype, 0, {
+      configurable: true,
+      writable: true,
+      value: { value: 'inherited-hole' },
+    });
+    try {
+      expect(normalizeLabeledOptions(sparse, 5, 10)).to.deep.equal([{ value: 'own' }]);
+    } finally {
+      if (previousHole) Object.defineProperty(Array.prototype, 0, previousHole);
+      else Reflect.deleteProperty(Array.prototype, 0);
+    }
+  });
 });

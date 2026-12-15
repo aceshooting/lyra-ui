@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Τιμή μεταβλητής {index}',
   schemaViewerLimit: 'Εμφανίζονται μόνο οι πρώτοι {count} κόμβοι σχήματος.',
   subagentPanelLimit: 'Εμφανίζονται μόνο οι πρώτες {count} εκτελέσεις υποπρακτόρων.',
+  subagentPanelLimitAllOmitted: 'Οι εκτελέσεις υποπρακτόρων παραλείφθηκαν επειδή συμπληρώθηκε ένα όριο εμφάνισης.',
   evaluationDashboardLabel: 'Πίνακας αξιολόγησης',
   evaluationDashboardRunsLabel: 'Εκτελέσεις αξιολόγησης',
   evaluationDashboardNoRuns: 'Δεν υπάρχουν ακόμη εκτελέσεις αξιολόγησης',

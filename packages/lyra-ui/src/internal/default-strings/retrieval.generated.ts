@@ -252,6 +252,7 @@ export const LYRA_DEFAULT_showMore: LyraMessage = 'Show more';
 export const LYRA_DEFAULT_sourcePageSuffix: LyraMessage = '{base} — p. {page}';
 export const LYRA_DEFAULT_sourcePickerLimit: LyraMessage = 'Some sources are not shown because the list is too large or contains invalid entries.';
 export const LYRA_DEFAULT_sourcePickerMatches: LyraMessage = { one: '{count} source match', other: '{count} sources match' };
+export const LYRA_DEFAULT_sourcePickerReadonlyDescription: LyraMessage = 'Read-only. Selection cannot be changed.';
 export const LYRA_DEFAULT_sourcePickerSelection: LyraMessage = '{selected} of {total} selected';
 export const LYRA_DEFAULT_untitledCommunity: LyraMessage = 'Untitled community';
 export const LYRA_DEFAULT_untitledEntity: LyraMessage = 'Untitled entity';

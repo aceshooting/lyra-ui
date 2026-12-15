@@ -497,10 +497,9 @@ export function installHappyDomShims(): void {
 }
 
 /**
- * Test-only: returns a fresh stub `ElementInternals`-shaped object, independent of whether
- * `attachInternals` already exists natively -- exists purely so this module's own test can
- * verify the stub's call-shape coverage without needing to run under happy-dom itself.
- * @internal
+ * Returns a fresh stub `ElementInternals`-shaped object for `host`, independent of whether
+ * `attachInternals` already exists natively, so a test can check form-associated code against the
+ * same stub {@link installHappyDomFormAssociatedShims} installs without running under happy-dom.
  */
 export function installStubInternalsForTest(host: Element): StubElementInternals {
   return createStubInternals(host);

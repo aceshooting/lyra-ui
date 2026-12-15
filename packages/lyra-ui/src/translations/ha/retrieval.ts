@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} tushen sun dace',
   },
   sourcePickerLimit: 'Ba a nuna wasu tushe ba saboda jerin ya yi girma da yawa ko yana ɗauke da shigarwa marasa inganci.',
+  sourcePickerReadonlyDescription: 'Karatu kaɗai. Ba za a iya canza zaɓin ba.',
   provenancePanelLimit: 'Abubuwan {count} na farko ne kawai ake nunawa.',
   retrievalResultsInputLimit: 'Sakamakon bincike {count} na farko kawai ake riƙewa daga cikin {total}.',
   ingestionQueueInputLimit: 'Abubuwa {count} na farko kawai ake riƙewa daga cikin {total} da ke jerin jira.',

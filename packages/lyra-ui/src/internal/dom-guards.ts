@@ -1,6 +1,7 @@
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
-const DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES = 10_000;
+/** Node ceiling for one image-map association lookup (the scan for the `<img usemap>`). */
+export const DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES = 10_000;
 
 /**
  * The `Element` interface object for a brand probe: the candidate's own realm, else this one. Web-IDL

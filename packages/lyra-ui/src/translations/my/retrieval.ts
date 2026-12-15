@@ -267,6 +267,7 @@ const strings: LyraLocaleStrings = {
     other: 'အရင်းအမြစ် {count} ခု ကိုက်ညီပါသည်။',
   },
   sourcePickerLimit: 'စာရင်း ကြီးလွန်းခြင်း သို့မဟုတ် မမှန်ကန်သော ထည့်သွင်းမှုများ ပါဝင်ခြင်းကြောင့် အချို့သော အရင်းအမြစ်များကို မပြသပါ။',
+  sourcePickerReadonlyDescription: 'ဖတ်ရန်သာ။ ရွေးချယ်မှုကို ပြောင်းလဲ၍ မရပါ။',
   provenancePanelLimit: 'ပထမအချက် {count} ခုကိုသာ ပြသထားသည်။',
   retrievalResultsInputLimit: 'ရှာဖွေမှုရလဒ် {total} ခုအနက် ပထမဆုံး {count} ခုကိုသာ ထိန်းသိမ်းထားသည်။',
   ingestionQueueInputLimit: 'တန်းစီစာရင်းရှိ အိုင်တမ် {total} ခုအနက် ပထမဆုံး {count} ခုကိုသာ ထိန်းသိမ်းထားသည်။',

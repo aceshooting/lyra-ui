@@ -4,7 +4,7 @@
    and illustrations. UI chrome reads the semantic --lr-color-<variant>-* grid instead, which
    resolves per mode. Steps 05 to 95 run from near-black to near-white. */
 
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 
 @layer lr-base {
   :where(:root, [data-lr-theme-scope]) {

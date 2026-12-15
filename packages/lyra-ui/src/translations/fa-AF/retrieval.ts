@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} منابع مطابقت دارند',
   },
   sourcePickerLimit: 'بعضی منابع نمایش داده نمی‌شوند، زیرا فهرست بسیار بزرگ است یا ورودی‌های نامعتبر دارد.',
+  sourcePickerReadonlyDescription: 'فقط خواندنی. انتخاب را نمی‌توان تغییر داد.',
   provenancePanelLimit: 'فقط موارد اول {count} نشان داده شده است.',
   retrievalResultsInputLimit: 'از {total} نتیجهٔ جستجو، تنها {count} مورد نخست نگهداری می‌شود.',
   ingestionQueueInputLimit: 'از {total} مورد در صف، تنها {count} مورد نخست نگهداری می‌شود.',

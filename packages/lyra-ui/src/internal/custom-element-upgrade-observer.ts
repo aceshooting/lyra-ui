@@ -6,6 +6,7 @@ export class CustomElementUpgradeObserver {
   private generation = 0;
   private pending = new WeakMap<CustomElementRegistry, Set<string>>();
 
+  // oxlint-disable-next-line no-unused-private-class-members -- called on the WeakRef-held instance once a pending definition lands.
   constructor(private readonly onUpgrade: () => void) {}
 
   disconnect(): void {

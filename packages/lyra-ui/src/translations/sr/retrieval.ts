@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     other: 'Одговара {count} извора',
   },
   sourcePickerLimit: 'Неки извори нису приказани јер је списак превелик или садржи неважеће уносе.',
+  sourcePickerReadonlyDescription: 'Само за читање. Избор не може да се промени.',
   provenancePanelLimit: 'Приказује се само првих {count} ставки.',
   retrievalResultsInputLimit: 'Задржава се само првих {count} од {total} резултата проналажења.',
   ingestionQueueInputLimit: 'Задржава се само првих {count} од {total} ставки реда.',

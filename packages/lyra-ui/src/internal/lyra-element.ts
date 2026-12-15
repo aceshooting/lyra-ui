@@ -227,6 +227,14 @@ const REACTIVE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
   'dir',
 ]);
 const DIRECTION_HOST_ATTRIBUTES: ReadonlySet<string> = new Set(['class', 'style', 'slot']);
+/** Relationship attributes whose element-reflection form (`ariaDescribedByElements`, ...) leaves an
+ *  empty attribute: assigning a different element array re-sets `''` to `''`, which no reactive
+ *  property sees as a change. */
+const ELEMENT_REFERENCE_HOST_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'aria-describedby',
+  'aria-controls',
+  'aria-labelledby',
+]);
 /** A change to one of these on the host can make it a theme scope inside an application root. */
 const SCOPE_HOST_ATTRIBUTES: readonly string[] = [...DOCUMENT_TOKEN_SCOPE_ATTRIBUTES, 'class'];
 const SCOPE_HOST_ATTRIBUTE_SET: ReadonlySet<string> = new Set(DOCUMENT_TOKEN_SCOPE_ATTRIBUTES);
@@ -624,6 +632,7 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       this.pendingLoadInterrupted = false;
       this.resumeInterruptedLoad();
     }
+    if (this.hasUpdated && this.hydratingServerShadow === true) this.scheduleHydrationDrain();
   }
 
   /**
@@ -641,7 +650,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     // A focus queued before the first render belongs to this connection only.
     this.cancelDeferredFocus();
     this.cancelHydrationDrain();
-    if (this.hasUpdated) this.hydratingServerShadow = false;
+    // Seeds still queued after the hydrating update survive a move (a disconnect and reconnect in
+    // one task): the reconnect reschedules their drain and the corrective render. With nothing
+    // queued, a hydrated element has nothing left to correct.
+    if (this.hasUpdated && !this.deferredFirstRenderSeeds) this.hydratingServerShadow = false;
     const previous = this.pendingLoadController;
     this.pendingLoadController = undefined;
     if (previous) {
@@ -694,13 +706,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   protected override firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
     if (typeof Node === 'undefined') return; // pure SSR string generation: no browser focus concept
-    if (this.hydratingServerShadow === true && !this.hydrationDrainScheduled) {
-      if (this.isConnected) this.scheduleHydrationDrain();
-      else {
-        this.hydratingServerShadow = false;
-        this.deferredFirstRenderSeeds = undefined;
-      }
-    }
+    // A detached first update keeps its queued seeds; the next connect schedules their drain.
+    if (this.hydratingServerShadow === true && !this.hydrationDrainScheduled && this.isConnected)
+      this.scheduleHydrationDrain();
     if (!this.autofocus) return;
     if (hasOwnAutofocusAccessor(this)) return;
     if (this.focus === HTMLElement.prototype.focus) return; // no component-owned forwarding target
@@ -896,7 +904,11 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const finishAliasWarning = oldValue !== value ? deprecatedAliasAttributeHook?.(this, name) : undefined;
     super.attributeChangedCallback(name, oldValue, value);
     finishAliasWarning?.();
-    if (oldValue !== value && REACTIVE_HOST_ATTRIBUTES.has(name)) {
+    if (
+      oldValue !== value
+        ? REACTIVE_HOST_ATTRIBUTES.has(name)
+        : value === '' && ELEMENT_REFERENCE_HOST_ATTRIBUTES.has(name)
+    ) {
       requestContextUpdate(this);
     } else if (directionHostAttribute) {
       // Capture happened before invalidation, so a same-task getter cannot replace the rendered
@@ -949,7 +961,6 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     this.hydrationDrainScheduled = false;
     this.cancelHydrationTimer?.();
     this.cancelHydrationTimer = undefined;
-    this.deferredFirstRenderSeeds = undefined;
   }
 
   private scheduleHydrationDrain(): void {
@@ -958,12 +969,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     const generation = this.hydrationDrainGeneration;
     void this.updateComplete.then(
       () => {
-        if (generation !== this.hydrationDrainGeneration || !this.isConnected) {
-          if (generation === this.hydrationDrainGeneration) {
-            this.hydrationDrainScheduled = false;
-            this.hydratingServerShadow = false;
-            this.deferredFirstRenderSeeds = undefined;
-          }
+        if (generation !== this.hydrationDrainGeneration) return;
+        if (!this.isConnected) {
+          // Scheduled while detached: hold the seeds for the connect that reschedules the drain.
+          this.hydrationDrainScheduled = false;
           return;
         }
         // Let every observer of the completed hydration update inspect the server-equivalent
@@ -1044,10 +1053,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   /** Starts a component-owned cancellable load and aborts the previous one. */
   protected beginAbortableLoad(): AbortSignal | undefined {
-    const previous = this.pendingLoadController;
-    this.pendingLoadController = undefined;
     this.pendingLoadInterrupted = false;
-    previous?.abort();
+    // An abort listener may start a load reentrantly; this call supersedes that one too, so abort
+    // until no controller is left rather than orphaning a live one behind the new assignment.
+    for (let previous = this.pendingLoadController; previous; previous = this.pendingLoadController) {
+      this.pendingLoadController = undefined;
+      previous.abort();
+    }
     const AbortControllerCtor = this.ownerDocument?.defaultView?.AbortController;
     if (!AbortControllerCtor) return undefined;
     this.pendingLoadController = new AbortControllerCtor();

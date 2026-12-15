@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Värde för variabel {index}',
   schemaViewerLimit: 'Endast de första {count} schemanoderna visas.',
   subagentPanelLimit: 'Endast de första {count} underagentkörningarna visas.',
+  subagentPanelLimitAllOmitted: 'Underagentkörningar utelämnades eftersom en visningsgräns nåddes.',
   evaluationDashboardLabel: 'Instrumentpanel för utvärdering',
   evaluationDashboardRunsLabel: 'Utvärderingskörningar',
   evaluationDashboardNoRuns: 'Inga utvärderingskörningar ännu',

@@ -206,6 +206,20 @@ describe('theme pre-paint bootstrap token handling (module functions, called dir
     expect(root().style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.not.contain('--_lr-ad-color-brand-fill-loud');
   });
 
+  it('resolves a brand-following status token to a public brand override on the same element', () => {
+    const override = 'rgb(18, 52, 86)';
+    bootWith({ mode: 'dark', overrides: {
+      '--lr-theme-color-danger-fill-loud': 'var(--lr-theme-color-brand-fill-loud)',
+    } });
+    root().style.setProperty('--lr-theme-color-brand-fill-loud', override);
+    expect(resolvedColorToken(root(), '--lr-theme-color-danger-fill-loud'), 'bootstrap').to.equal(override);
+
+    root().style.removeProperty('--lr-theme-color-brand-fill-loud');
+    setLyraStyle({ mode: 'dark', accent: null, overrides: { '--lr-theme-color-danger-fill-loud': 'var(--lr-theme-color-brand-fill-loud)' } });
+    root().style.setProperty('--lr-theme-color-brand-fill-loud', override);
+    expect(resolvedColorToken(root(), '--lr-theme-color-danger-fill-loud'), 'runtime').to.equal(override);
+  });
+
   it('writes plain token values directly while the mode is left unset', () => {
     const style = bootWith({ mode: 'unset', overrides: {
       '--lr-theme-font-sans': 'serif',

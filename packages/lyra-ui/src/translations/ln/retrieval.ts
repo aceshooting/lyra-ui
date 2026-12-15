@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} maziba ekokani',
   },
   sourcePickerLimit: 'Bisika mosusu emonisami te mpo ete lisalisi ezali monene mingi to ezali na bikomami oyo ezali malamu te.',
+  sourcePickerReadonlyDescription: 'Kaka mpo na kotanga. Okoki kobongola eponami te.',
   provenancePanelLimit: 'Kaka biloko ya liboso {count} nde elakisami.',
   retrievalResultsInputLimit: 'Tobombaka kaka mbano {count} ya liboso ya boluki na kati ya {total}.',
   ingestionQueueInputLimit: 'Tobombaka kaka biloko {count} ya liboso na molongo ya kozela, na kati ya {total}.',

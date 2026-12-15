@@ -564,6 +564,23 @@ describe("reservations.css", () => {
     expect(getComputedStyle(shadow.querySelector('.lr-hidden')!).display).to.equal('none');
     expect(getComputedStyle(shadow.querySelector('.lr-flex')!).display).to.equal('flex');
   });
+
+  it('orders lr-reservations below lr-utilities when utilities.css loads first', async () => {
+    const [utilitiesText, reservationsText] = await Promise.all([
+      fetch(new URL('./utilities.css', import.meta.url)).then((response) => response.text()),
+      fetch(new URL('./reservations.css', import.meta.url)).then((response) => response.text()),
+    ]);
+    const utilitiesSheet = new CSSStyleSheet();
+    utilitiesSheet.replaceSync(utilitiesText);
+    const reservationsSheet = new CSSStyleSheet();
+    reservationsSheet.replaceSync(reservationsText);
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.adoptedStyleSheets = [utilitiesSheet, reservationsSheet];
+    shadow.innerHTML = '<lr-chart class="lr-hidden"></lr-chart><lr-chart class="lr-flex"></lr-chart>';
+    expect(getComputedStyle(shadow.querySelector('.lr-hidden')!).display).to.equal('none');
+    expect(getComputedStyle(shadow.querySelector('.lr-flex')!).display).to.equal('flex');
+  });
 });
 
 it("spans the static 12-column grid and collapses it to 6 and 1 columns by container width", async () => {

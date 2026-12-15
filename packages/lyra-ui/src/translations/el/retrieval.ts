@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} πηγές αντιστοιχούν',
   },
   sourcePickerLimit: 'Ορισμένες πηγές δεν εμφανίζονται, επειδή η λίστα είναι πολύ μεγάλη ή περιέχει μη έγκυρες καταχωρίσεις.',
+  sourcePickerReadonlyDescription: 'Μόνο για ανάγνωση. Η επιλογή δεν μπορεί να αλλάξει.',
   provenancePanelLimit: 'Εμφανίζονται μόνο τα πρώτα {count} στοιχεία.',
   retrievalResultsInputLimit: 'Διατηρούνται μόνο τα πρώτα {count} από τα {total} αποτελέσματα αναζήτησης.',
   ingestionQueueInputLimit: 'Διατηρούνται μόνο τα πρώτα {count} από τα {total} στοιχεία της ουράς.',

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Wartość zmiennej {index}',
   schemaViewerLimit: 'Limit wyświetlanych węzłów schematu: {count}.',
   subagentPanelLimit: 'Limit wyświetlanych uruchomień podagentów: {count}.',
+  subagentPanelLimitAllOmitted: 'Pominięto uruchomienia podagentów, ponieważ osiągnięto limit wyświetlania.',
   evaluationDashboardLabel: 'Pulpit ewaluacji',
   evaluationDashboardRunsLabel: 'Przebiegi ewaluacji',
   evaluationDashboardNoRuns: 'Nie ma jeszcze przebiegów ewaluacji',

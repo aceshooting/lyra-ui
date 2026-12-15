@@ -32,6 +32,7 @@ export interface SnapshotPropertyHost {
 export class SnapshotProperty<T> {
   private value: T;
   private source: TrackedSource | undefined;
+  private generation = 0;
 
   constructor(initial: T, private readonly normalize: (input: unknown) => T) {
     this.value = initial;
@@ -42,10 +43,18 @@ export class SnapshotProperty<T> {
     return this.value;
   }
 
+  /** Drops the remembered caller source so the next assignment normalizes it again. */
+  forgetSource(): void {
+    this.source = undefined;
+    this.generation += 1;
+  }
+
   /** Normalizes and publishes `input` unless it is a rebind; returns whether it published. */
   assign(host: SnapshotPropertyHost, name: PropertyKey, input: unknown): boolean {
+    const generation = ++this.generation;
     if (Object.is(input, this.value) || this.isSameSource(input)) return false;
     const next = this.normalize(input);
+    if (this.generation !== generation) return false;
     this.source = (typeof input === 'object' && input !== null) || typeof input === 'function'
       ? { objects: new WeakSet([input]) }
       : { primitive: input };

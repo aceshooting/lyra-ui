@@ -301,6 +301,7 @@ const strings: LyraLocaleStrings = {
     two: '{count} sorsi jaqblu',
   },
   sourcePickerLimit: 'Xi sorsi ma jintwerewx għax il-lista hija kbira wisq jew fiha entrati invalidi.',
+  sourcePickerReadonlyDescription: 'Jista’ jinqara biss. L-għażla ma tistax tinbidel.',
   provenancePanelLimit: 'Qed jintwerew biss l-ewwel {count} elementi.',
   retrievalResultsInputLimit: 'Jinżammu biss l-ewwel {count} minn {total} riżultati tal-irkupru.',
   ingestionQueueInputLimit: 'Jinżammu biss l-ewwel {count} minn {total} elementi tal-kju.',

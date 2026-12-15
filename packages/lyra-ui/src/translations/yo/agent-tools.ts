@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Iye oníyípadà {index}',
   schemaViewerLimit: 'Àwọn nóòdù schema àkọ́kọ́ {count} nìkan ni a fi hàn.',
   subagentPanelLimit: 'Àwọn ìṣiṣẹ́ aṣojú-abẹ́ àkọ́kọ́ {count} nìkan ni a fi hàn.',
+  subagentPanelLimitAllOmitted: 'A fo àwọn ìṣiṣẹ́ aṣojú-abẹ́ sílẹ̀ nítorí pé a ti dé òpin ìfihàn.',
   evaluationDashboardLabel: 'Pánẹ́ẹ̀lì ìṣàyẹ̀wò',
   evaluationDashboardRunsLabel: 'Àwọn ìṣiṣẹ́ ìṣàyẹ̀wò',
   evaluationDashboardNoRuns: 'Kò tíì sí ìṣiṣẹ́ ìṣàyẹ̀wò',

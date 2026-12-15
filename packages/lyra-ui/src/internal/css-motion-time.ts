@@ -41,8 +41,20 @@ export function waitForTransitionSettle(
   const finished = new Promise<void>(resolve => {
     let settled = false;
     let timeout: number | undefined;
+    // An end/cancel event is dispatched a frame after its transition stopped, so one from a
+    // transition this wait superseded (a quick reopen then re-close) can arrive after it began.
+    // Settle only once none of the surface's own finite transitions (or animations, when
+    // included) is still running; the safety timeout bounds the wait either way.
+    const stillRunning = (): boolean =>
+      typeof surface.getAnimations === 'function' &&
+      surface.getAnimations().some(animation =>
+        animation.playState === 'running' &&
+        ('transitionProperty' in animation ||
+          (options.includeAnimation === true &&
+            'animationName' in animation &&
+            animation.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY)));
     const onEnd = (event: Event): void => {
-      if (event.target === surface) finish();
+      if (event.target === surface && !stillRunning()) finish();
     };
     finish = (): void => {
       if (settled) return;

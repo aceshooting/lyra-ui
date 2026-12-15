@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} మూలాధారాలు సరిపోలాయి',
   },
   sourcePickerLimit: 'జాబితా చాలా పెద్దదిగా ఉండటం లేదా చెల్లని ఎంట్రీలు ఉండటం వల్ల కొన్ని మూలాలు చూపబడలేదు.',
+  sourcePickerReadonlyDescription: 'చదవడానికి మాత్రమే. ఎంపికను మార్చలేరు.',
   provenancePanelLimit: 'మొదటి {count} అంశాలు మాత్రమే చూపబడతాయి.',
   retrievalResultsInputLimit: 'మొత్తం {total} శోధన ఫలితాలలో మొదటి {count} మాత్రమే ఉంచబడతాయి.',
   ingestionQueueInputLimit: 'మొత్తం {total} క్యూ అంశాలలో మొదటి {count} మాత్రమే ఉంచబడతాయి.',

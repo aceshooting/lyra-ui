@@ -88,7 +88,7 @@ export const reservationStyles: CSSResult = css`
       align-items: center;
       box-sizing: border-box;
       max-inline-size: 100%;
-      min-block-size: calc(var(--lr-badge-min-height, var(--lr-size-1-25rem, 1.25rem)) + 2 * var(--lr-border-width-thin, 1px));
+      min-block-size: calc(var(--lr-badge-min-height, var(--lr-size-1-25rem, 1.25rem)) + var(--lr-border-width-thin, 1px));
       padding-inline: var(--lr-badge-padding-inline, var(--lr-space-s, 0.5rem));
       border: var(--lr-border-width-thin, 1px) solid transparent;
       font-family: var(--lr-font);

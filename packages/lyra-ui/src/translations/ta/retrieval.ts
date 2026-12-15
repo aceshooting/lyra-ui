@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ஆதாரங்கள் பொருந்துகின்றன',
   },
   sourcePickerLimit: 'பட்டியல் மிகப் பெரியதாக இருப்பதால் அல்லது தவறான உள்ளீடுகள் இருப்பதால் சில மூலங்கள் காட்டப்படவில்லை.',
+  sourcePickerReadonlyDescription: 'படிக்க மட்டும். தேர்வை மாற்ற முடியாது.',
   provenancePanelLimit: 'முதல் {count} உருப்படிகள் மட்டுமே காட்டப்படுகின்றன.',
   retrievalResultsInputLimit: 'மொத்தம் {total} தேடல் முடிவுகளில் முதல் {count} மட்டுமே தக்கவைக்கப்படுகின்றன.',
   ingestionQueueInputLimit: 'மொத்தம் {total} வரிசை உருப்படிகளில் முதல் {count} மட்டுமே தக்கவைக்கப்படுகின்றன.',

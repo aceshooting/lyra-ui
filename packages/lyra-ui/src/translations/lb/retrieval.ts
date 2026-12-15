@@ -280,6 +280,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} Quelle passen',
   },
   sourcePickerLimit: 'Verschidde Quelle ginn net ugewisen, well d’Lëscht ze grouss ass oder ongëlteg Agrag enthält.',
+  sourcePickerReadonlyDescription: 'Nëmme liesbar. D’Auswiel kann net geännert ginn.',
   provenancePanelLimit: 'Nëmmen déi éischt {count} Elementer ginn ugewisen.',
   retrievalResultsInputLimit: 'Nëmmen déi éischt {count} vun {total} Sichresultater gi bäibehalen.',
   ingestionQueueInputLimit: 'Nëmmen déi éischt {count} vun {total} Elementer aus der Waardeschlaang gi bäibehalen.',

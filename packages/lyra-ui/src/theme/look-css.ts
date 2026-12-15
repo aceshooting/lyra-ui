@@ -35,7 +35,7 @@ export function lyraLookCss(input: LyraLook, options: LyraLookCssOptions = {}): 
       }
     }
   }
-  let css = `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;\n@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;\n@layer lr-theme-preset.look {\n  [data-lr-look='${look.id}'] {\n${lines.join('\n')}\n  }\n}\n`;
+  let css = `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;\n@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;\n@layer lr-theme-preset.look {\n  [data-lr-look='${look.id}'] {\n${lines.join('\n')}\n  }\n}\n`;
   if (options.modeAliases) {
     const explicit = ':not(:where([data-lr-mode], [data-lr-theme], .lr-light, .lr-dark))';
     const selector = (mode: 'light' | 'dark'): string => `:where([data-lr-look='${look.id}']).${mode}${explicit}, :where([data-lr-look='${look.id}']) .${mode}${explicit}`;

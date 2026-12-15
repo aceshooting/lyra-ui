@@ -279,6 +279,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} de surse potrivite',
   },
   sourcePickerLimit: 'Unele surse nu sunt afișate deoarece lista este prea mare sau conține intrări nevalide.',
+  sourcePickerReadonlyDescription: 'Doar citire. Selecția nu poate fi modificată.',
   provenancePanelLimit: 'Sunt afișate doar primele {count} elemente.',
   retrievalResultsInputLimit: 'Sunt păstrate doar primele rezultate ale căutării: {count} din {total}.',
   ingestionQueueInputLimit: 'Sunt păstrate doar primele elemente din coadă: {count} din {total}.',

@@ -269,7 +269,7 @@ function inferredDirection(element: Element): 'ltr' | 'rtl' {
   let steps = 0;
   while (current && steps < 512) {
     steps += 1;
-    const nearest = typeof current.closest === 'function' ? current.closest('[dir]') : current;
+    const nearest: Element | null = typeof current.closest === 'function' ? current.closest('[dir]') : current;
     if (nearest) {
       const dir = nearest.getAttribute?.('dir')?.trim().toLowerCase();
       if (dir === 'rtl' || dir === 'ltr') return dir;

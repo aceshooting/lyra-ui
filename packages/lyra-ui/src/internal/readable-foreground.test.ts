@@ -95,3 +95,21 @@ it('bounds the per-fill resolution memo so unbounded dynamic fills cannot grow m
     scope.remove();
   }
 });
+
+it('composites a translucent surface over white before painting a translucent fill on it', () => {
+  const scope = document.createElement('div');
+  document.body.append(scope);
+  const resolver = new ReadableForegroundResolver(scope, ['#ffffff', '#000000']);
+  const pick = (surface: string, fill: string) => {
+    scope.style.setProperty('--lr-color-surface', surface);
+    resolver.clear();
+    return resolver.resolve(fill);
+  };
+  try {
+    for (const fill of ['transparent', 'rgba(255, 255, 255, 0.2)']) {
+      expect(pick('transparent', fill), `${fill} on a transparent surface`).to.equal('#000000');
+      expect(pick('rgba(0, 0, 0, 0.1)', fill), `${fill} on a faint surface`).to.equal('#000000');
+    }
+    expect(pick('rgba(0, 0, 0, 0.9)', 'transparent'), 'a nearly opaque dark surface stays dark').to.equal('#ffffff');
+  } finally { scope.remove(); }
+});

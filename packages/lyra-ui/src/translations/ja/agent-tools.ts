@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '変数 {index} の値',
   schemaViewerLimit: 'スキーマノードは先頭 {count} 個のみ表示しています。',
   subagentPanelLimit: 'サブエージェントの実行は先頭 {count} 件のみ表示しています。',
+  subagentPanelLimitAllOmitted: '表示上限に達したため、サブエージェントの実行は省略されました。',
   evaluationDashboardLabel: '評価ダッシュボード',
   evaluationDashboardRunsLabel: '評価の実行',
   evaluationDashboardNoRuns: 'まだ評価の実行がありません',

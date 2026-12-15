@@ -341,6 +341,9 @@ export function TextViewerTarget(
         return true;
       }
       if (anchor.kind !== 'text-quote') return false;
+      // Unwrap a previous fallback flash first: its unwrap merges the text nodes a Range resolved
+      // now would point into, so flashing that Range afterwards would lose it.
+      if (this.searchHandle?.clearFlash()) this.discardFallbackNodeCache(root);
       const index = this.cachedTextIndex(root);
       const match = index.resolve(anchor, index.createWorkBudget());
       const range = match ? rangeFromTextQuoteMatch(index.scope, match) : null;
@@ -577,7 +580,12 @@ export function TextViewerTarget(
         this.searchHandle = undefined;
         return;
       }
-      this.searchHandle ??= acquireHighlightHandle(this, this.ownerDocument, { part: highlightPart });
+      this.searchHandle ??= acquireHighlightHandle(this, this.ownerDocument, {
+        part: highlightPart,
+        onFallbackUnwrap: () => {
+          if (this.isConnected) this.discardFallbackNodeCache();
+        },
+      });
       if (
         this.lastPaintRoot === root &&
         this.lastPaintMappingGeneration === this.observedNodeMappingGeneration &&

@@ -118,17 +118,25 @@ describe('SeparatorDragController', () => {
     try {
       expect(controller.start(pointer('pointerdown', { pointerId: 7 }), handle)).to.equal(true);
       const originalError = window.onerror;
+      const originalConsoleError = console.error;
       const errors: unknown[] = [];
       window.onerror = (_msg, _src, _line, _col, err) => {
         errors.push(err);
         return true;
       };
+      // The runner logs every uncaught listener error. Keep only this injected one out of the strict
+      // console, and forward everything else.
+      console.error = (...args: unknown[]) => {
+        if (args[0] instanceof Error && args[0].message === 'consumer settle failed') return;
+        originalConsoleError(...args);
+      };
       try {
         window.dispatchEvent(pointer('pointerup', { pointerId: 7 }));
       } finally {
         window.onerror = originalError;
+        console.error = originalConsoleError;
       }
-      expect(errors.length).to.equal(1);
+      expect(errors.map((error) => (error as Error).message)).to.deep.equal(['consumer settle failed']);
       expect(released, 'capture must be released even when onEnd throws').to.equal(1);
       // Window listeners were removed, so further moves do not fire and the pointerId can start again.
       window.dispatchEvent(pointer('pointermove', { pointerId: 7, clientX: 42 }));

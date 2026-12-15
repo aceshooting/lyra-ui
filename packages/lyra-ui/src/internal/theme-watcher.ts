@@ -603,23 +603,32 @@ function queueRootRebind(registry: ThemeRegistry, observation: RootObservation):
   });
 }
 
+/** A top-level sheet's live media list, or its owner element's attribute when that is unreadable. */
+function sheetMediaText(sheet: CSSStyleSheet): string | undefined {
+  try {
+    const text: string | undefined = sheet.media?.mediaText;
+    if (text !== undefined) return text.trim();
+  } catch {
+    // Fall through to the attribute.
+  }
+  const owner = sheet.ownerNode;
+  return owner?.nodeType === ELEMENT_NODE ? (owner as Element).getAttribute('media')?.trim() : undefined;
+}
+
 function rootMediaQueries(observation: RootObservation): ReadonlySet<string> {
   if (observation.mediaQueries) return observation.mediaQueries;
   const queries = new Set<string>();
   const visited = new Set<CSSStyleSheet>();
   for (const sheet of sheetsForRoot(observation.root)) {
-    const owner = sheet.ownerNode;
-    if (owner?.nodeType === ELEMENT_NODE) {
-      const media = (owner as Element).getAttribute('media')?.trim();
-      if (media) queries.add(media);
-    }
+    const media = sheetMediaText(sheet);
+    if (media) queries.add(media);
     if (visited.has(sheet)) continue;
     visited.add(sheet);
     try {
       collectMediaQueries(sheet.cssRules, queries, visited);
     } catch {
-      // A cross-origin sheet can affect tokens but cannot expose its rule list. Its owner
-      // element's media attribute and load event remain observable.
+      // A cross-origin sheet can affect tokens but cannot expose its rule list. Its own
+      // media list and its owner element's load event remain observable.
     }
   }
   observation.mediaQueries = queries;
@@ -694,15 +703,16 @@ function mediaListChanged(registry: ThemeRegistry, list: MediaList): void {
   for (const observation of registry.roots.values()) {
     const visited = new Set<CSSStyleSheet>();
     for (const sheet of sheetsForRoot(observation.root)) {
-      let found = sheet.media === list;
-      if (!found && !visited.has(sheet)) {
-        visited.add(sheet);
-        try {
+      let found = false;
+      try {
+        found = sheet.media === list;
+        if (!found && !visited.has(sheet)) {
+          visited.add(sheet);
           found = rulesContainMediaList(sheet.cssRules, list, visited);
-        } catch {
-          // A relevant cross-origin sheet is intentionally treated as opaque. Its DOM load/media
-          // signals and invalidateLyraTheme() remain the conservative invalidation paths.
         }
+      } catch {
+        // A relevant cross-origin sheet is intentionally treated as opaque. Its DOM load/media
+        // signals and invalidateLyraTheme() remain the conservative invalidation paths.
       }
       if (found) {
         invalidateRootStyles(observation);

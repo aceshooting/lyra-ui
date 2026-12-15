@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { normalizeLabel } from './accessible-name.js';
 import { resolveValidityAnchor } from './anchored-validity.js';
 import { isAriaTrue } from './aria-values.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
@@ -694,6 +695,9 @@ export class ExternalLabelController implements ReactiveController {
     //    target — a nested component's host, or a slotted child. Naming that element keeps the
     //    write inside a boundary this control owns, where no other component's render can clear it.
     const owned = focusTarget ? this.outermostOwnedAncestor(focusTarget) : null;
+    // While this control is disabled its own surface takes no focus, so the search can land on
+    // application content slotted into it (a toolbar button), which never owns the control's role.
+    if (owned && owned.parentNode === this.host && this.barred) return this.resolveNameTarget(null);
     if (owned) return owned;
 
     // 4. Nothing focusable is reachable yet (for example while disabled); prefer a live semantic
@@ -770,11 +774,11 @@ export class ExternalLabelController implements ReactiveController {
     if (!hostOwner && this.host.hasAttribute('aria-label')) {
       // Host `aria-label` wins over any computed internal name; the component's own forwarding
       // already puts it on the target, so the bridge must not compete with it. When the target
-      // already holds the host's authored label, forget the applied record instead of reverting it.
-      if (
-        this.applied &&
-        this.applied.target.getAttribute('aria-label') === this.host.getAttribute('aria-label')
-      ) {
+      // already holds the host's authored label, as written or trimmed the way controls forward it,
+      // forget the applied record instead of reverting it.
+      const authored = this.host.getAttribute('aria-label');
+      const current = this.applied?.target.getAttribute('aria-label');
+      if (this.applied && (current === authored || current === normalizeLabel(authored))) {
         this.applied = undefined;
       } else {
         this.release();

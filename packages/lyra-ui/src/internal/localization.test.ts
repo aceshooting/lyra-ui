@@ -1096,3 +1096,43 @@ it('freezes LYRA_DEFAULT_STRINGS and nested plural messages while keeping Object
   expect(resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 1 })).to.equal('1 source');
   expect(resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 3 })).to.equal('3 sources');
 });
+
+it('reads the default catalog without probing descriptors or freezing plural copies per lookup', async () => {
+  const host = await localeHost('en');
+  const lookups = () => [
+    resolveLyraString(host, 'close'),
+    resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 1 }),
+    resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 3 }),
+  ];
+  const expected = ['Close', '1 source', '3 sources'];
+  expect(lookups()).to.deep.equal(expected);
+
+  // The text is identical either way; only the repeated per-key work tells the two apart.
+  const objectDescriptor = Object.getOwnPropertyDescriptor;
+  const reflectDescriptor = Reflect.getOwnPropertyDescriptor;
+  const freeze = Object.freeze;
+  let probes = 0;
+  let freezes = 0;
+  let resolved: string[];
+  try {
+    Object.getOwnPropertyDescriptor = (target: unknown, key: PropertyKey) => {
+      if (target === LYRA_DEFAULT_STRINGS) probes += 1;
+      return objectDescriptor(target, key);
+    };
+    Reflect.getOwnPropertyDescriptor = ((target: object, key: PropertyKey) => {
+      if (target === LYRA_DEFAULT_STRINGS) probes += 1;
+      return reflectDescriptor(target, key);
+    }) as typeof Reflect.getOwnPropertyDescriptor;
+    Object.freeze = ((value: unknown) => {
+      freezes += 1;
+      return freeze(value);
+    }) as typeof Object.freeze;
+    resolved = lookups();
+  } finally {
+    Object.getOwnPropertyDescriptor = objectDescriptor;
+    Reflect.getOwnPropertyDescriptor = reflectDescriptor;
+    Object.freeze = freeze;
+  }
+  expect(resolved).to.deep.equal(expected);
+  expect({ probes, freezes }).to.deep.equal({ probes: 0, freezes: 0 });
+});

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Nilai variabel {index}',
   schemaViewerLimit: 'Mung simpul skema {count} kapisan sing ditampilake.',
   subagentPanelLimit: 'Mung proses subagen {count} kapisan sing ditampilake.',
+  subagentPanelLimitAllOmitted: 'Proses subagen diliwati amarga watesan tampilan wis kagayuh.',
   evaluationDashboardLabel: 'Dashboard evaluasi',
   evaluationDashboardRunsLabel: 'Proses evaluasi',
   evaluationDashboardNoRuns: 'Durung ana proses evaluasi',

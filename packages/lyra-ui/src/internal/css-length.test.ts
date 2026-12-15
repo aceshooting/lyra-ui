@@ -222,3 +222,9 @@ it('fails closed when ownerDocument.documentElement is missing', async () => {
   expect(resolveCssLength('2rem', { host })).to.be.undefined;
   expect(resolveCssLength('2em', { host })).to.be.undefined;
 });
+
+it('treats a non-string, non-number value as unparseable instead of throwing', () => {
+  for (const value of [true, {}, [], Symbol.iterator] as unknown[]) {
+    expect(resolveCssLength(value as string)).to.equal(undefined);
+  }
+});

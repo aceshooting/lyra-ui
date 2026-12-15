@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} källor matchar',
   },
   sourcePickerLimit: 'Vissa källor visas inte eftersom listan är för stor eller innehåller ogiltiga poster.',
+  sourcePickerReadonlyDescription: 'Skrivskyddad. Markeringen kan inte ändras.',
   provenancePanelLimit: 'Endast de första {count} objekten visas.',
   retrievalResultsInputLimit: 'Endast de första {count} av {total} sökresultat behålls.',
   ingestionQueueInputLimit: 'Endast de första {count} av {total} köobjekt behålls.',

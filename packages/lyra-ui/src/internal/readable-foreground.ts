@@ -58,8 +58,8 @@ export function pickReadableForeground<T>(
 /**
  * Picks a readable foreground for a caller-supplied fill in the host's live theme: the first
  * candidate (CSS color strings, theme tokens allowed) reaching 4.5:1, else the highest-contrast
- * one. A translucent fill is composited over `--lr-color-surface` first, and translucent candidates
- * are composited over that resolved fill. Resolutions are memoized per fill string (bounded) until
+ * one. A translucent fill is composited over `--lr-color-surface` first (itself over white when
+ * translucent), and translucent candidates are composited over that resolved fill. Resolutions are memoized per fill string (bounded) until
  * `clear()` (call it on theme changes), since every resolution forces a style recalculation.
  * Returns `undefined` when the fill cannot be resolved (detached host, no canvas), leaving the
  * caller's default in charge.
@@ -106,7 +106,7 @@ export class ReadableForegroundResolver {
     if (fill[3] < 1) {
       if (!this.surface) {
         const surface = resolveRgba(this.scope, 'var(--lr-color-surface)');
-        this.surface = surface ? [surface[0], surface[1], surface[2]] : [255, 255, 255];
+        this.surface = surface ? compositeOver(surface, [255, 255, 255]) : [255, 255, 255];
       }
       rgb = compositeOver(fill, this.surface);
     }

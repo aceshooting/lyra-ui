@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count}টি সূত্র মিলে',
   },
   sourcePickerLimit: 'তালিকাটি খুব বড় বা অবৈধ এন্ট্রি থাকায় কিছু উৎস দেখানো হচ্ছে না।',
+  sourcePickerReadonlyDescription: 'শুধু পড়ার জন্য। নির্বাচন পরিবর্তন করা যাবে না।',
   provenancePanelLimit: 'শুধুমাত্র প্রথম {count}টি আইটেম দেখানো হয়েছে৷',
   retrievalResultsInputLimit: 'মোট {total}টি অনুসন্ধানের ফলাফলের মধ্যে শুধু প্রথম {count}টি রাখা হয়।',
   ingestionQueueInputLimit: 'সারির মোট {total}টি আইটেমের মধ্যে শুধু প্রথম {count}টি রাখা হয়।',

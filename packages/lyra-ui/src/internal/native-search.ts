@@ -54,13 +54,11 @@ export function renderNativeSearch(options: NativeSearchOptions): TemplateResult
       event.stopPropagation();
       return;
     }
-    const shadowRoot = options.host.shadowRoot;
-    const relatedInsideShadow =
-      shadowRoot !== null &&
-      related !== null &&
-      typeof (related as Partial<Node>).nodeType === 'number' &&
-      shadowRoot.contains(related as Node);
-    relayNativeEvent(options.host, event, relatedInsideShadow ? { relatedTarget: null } : {});
+    // Keep the native `relatedTarget`: when it lies inside the host's shadow root, DOM dispatch
+    // retargets it to the host itself and drops the relayed event, exactly as for a native focus
+    // move between two shadow controls, so the host never reports focus or blur while focus stays
+    // inside it.
+    relayNativeEvent(options.host, event);
   };
   return html`<input class="native-search-input" part=${options.part} type="search"
     .value=${options.value} aria-label=${options.label} aria-controls=${options.controls ?? nothing}

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'ค่าตัวแปร {index}',
   schemaViewerLimit: 'แสดงเฉพาะโหนดสคีมา {count} รายการแรก',
   subagentPanelLimit: 'แสดงเฉพาะการทำงานของซับเอเจนต์ {count} รายการแรก',
+  subagentPanelLimitAllOmitted: 'ละเว้นการทำงานของซับเอเจนต์เนื่องจากถึงขีดจำกัดการแสดงผลแล้ว',
   evaluationDashboardLabel: 'แดชบอร์ดการประเมิน',
   evaluationDashboardRunsLabel: 'รอบการประเมิน',
   evaluationDashboardNoRuns: 'ยังไม่มีการประเมิน',

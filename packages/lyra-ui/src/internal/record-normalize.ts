@@ -1,5 +1,11 @@
 import { isRuntimeArray, isSafeNonArrayObject } from './object-guards.js';
-import { readOwnDataValue } from './data-descriptors.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+  readOwnDataValue,
+} from './data-descriptors.js';
 
 export interface LyraLabeledOption {
   readonly value: string;
@@ -13,9 +19,15 @@ export function boundedRecordString(value: unknown, maxLength: number): string {
 /** Normalize a bounded, first-value-wins option list without reading provider accessors. */
 export function normalizeLabeledOptions(value: unknown, maxCount: number, maxText: number): readonly LyraLabeledOption[] {
   if (!isRuntimeArray(value)) return Object.freeze([]);
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return Object.freeze([]);
   const seen = new Set<string>();
   const result: LyraLabeledOption[] = [];
-  for (const candidate of value.slice(0, maxCount)) {
+  const limit = Math.min(length, maxCount);
+  for (let index = 0; index < limit; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const candidate = descriptor.value;
     if (!isSafeNonArrayObject(candidate)) continue;
     const optionValue = boundedRecordString(readOwnDataValue(candidate, 'value'), maxText);
     if (!optionValue.trim() || seen.has(optionValue)) continue;

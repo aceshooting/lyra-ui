@@ -136,6 +136,10 @@ export interface HighlightHandle {
    *  caller) falls back to the 1800ms default rather than firing immediately or never, and a
    *  negative value clamps to 0 -- the clear still runs on a fresh async timer, never inline. */
   flash(range: Range, durationMs?: number): void;
+  /** Cancels a pending flash and removes its range now. Returns whether fallback `<mark>` nodes
+   *  were unwrapped (always `false` on the CSS Custom Highlight API and inert handles), in which
+   *  case a caller must rebind any cached text-node mapping before materializing a new `Range`. */
+  clearFlash(): boolean;
   /** Unwraps any previously painted fallback `<mark>` nodes before a caller rebinds its text
    *  scope and materializes the next pass's `Range`s, so newly materialized ranges target live
    *  unwrapped text nodes instead of nodes detached by a later unwrap. Returns whether the DOM
@@ -247,7 +251,11 @@ export function unwrapTextMark(mark: HTMLElement): void {
   }
 }
 
-function acquireFallbackHandle(doc: Document, part: string | undefined): HighlightHandle {
+function acquireFallbackHandle(
+  doc: Document,
+  part: string | undefined,
+  onFallbackUnwrap: (() => void) | undefined,
+): HighlightHandle {
   const marksByName = new Map<string, HTMLElement[]>();
   const view = doc.defaultView;
 
@@ -304,9 +312,13 @@ function acquireFallbackHandle(doc: Document, part: string | undefined): Highlig
       handle = view.setTimeout(() => {
         if (generation !== flashGeneration || flashTimer !== handle) return;
         flashTimer = undefined;
-        clear('lr-highlight-flash');
+        if (clear('lr-highlight-flash')) onFallbackUnwrap?.();
       }, finiteDuration(durationMs, DEFAULT_FLASH_MS));
       flashTimer = handle;
+    },
+    clearFlash() {
+      cancelFlashTimer();
+      return clear('lr-highlight-flash');
     },
     prepareRepaint() {
       let unwrapped = clear('lr-highlight-active');
@@ -353,6 +365,11 @@ function acquireCssHandle(
       }, finiteDuration(durationMs, DEFAULT_FLASH_MS));
       flashTimer = handle;
     },
+    clearFlash() {
+      cancelFlashTimer();
+      replaceCssOwned(state, 'lr-highlight-flash', owner, []);
+      return false;
+    },
     prepareRepaint() {
       return false;
     },
@@ -368,6 +385,7 @@ function inertHighlightHandle(): HighlightHandle {
     setRanges: () => undefined,
     setActive: () => undefined,
     flash: () => undefined,
+    clearFlash: () => false,
     prepareRepaint: () => false,
     release: () => undefined,
   };
@@ -376,6 +394,9 @@ function inertHighlightHandle(): HighlightHandle {
 export interface HighlightHandleOptions {
   /** A public part name every `<mark>` the fallback paints carries (the API path creates no element). */
   readonly part?: string;
+  /** Called after the fallback's flash timer unwrapped its `<mark>` nodes, which merges text nodes
+   *  a caller may have cached (the API path never mutates the DOM and never calls it). */
+  readonly onFallbackUnwrap?: () => void;
 }
 
 /** Acquires a paint handle for one owner. Transparently uses the CSS Custom Highlight API when
@@ -400,7 +421,7 @@ export function acquireHighlightHandle(
       // another document's globals.
     }
   }
-  return acquireFallbackHandle(doc, options.part);
+  return acquireFallbackHandle(doc, options.part, options.onFallbackUnwrap);
 }
 
 // -- resolved text-quote highlights ------------------------------------------------------------

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '第{index}個變數的值',
   schemaViewerLimit: '僅顯示前{count}個 schema 節點。',
   subagentPanelLimit: '僅顯示前{count}次子智慧體執行。',
+  subagentPanelLimitAllOmitted: '已達到顯示上限，因此省略了子智慧體執行。',
   evaluationDashboardLabel: '評估儀表板',
   evaluationDashboardRunsLabel: '評估執行',
   evaluationDashboardNoRuns: '暫無評估執行',

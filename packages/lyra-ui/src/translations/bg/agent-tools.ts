@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Стойност на променлива {index}',
   schemaViewerLimit: 'Показани са само първите {count} възела на схемата.',
   subagentPanelLimit: 'Показани са само първите {count} изпълнения на подагенти.',
+  subagentPanelLimitAllOmitted: 'Изпълненията на подагенти бяха пропуснати, защото е достигнат лимит за показване.',
   evaluationDashboardLabel: 'Табло за оценяване',
   evaluationDashboardRunsLabel: 'Изпълнения на оценяване',
   evaluationDashboardNoRuns: 'Все още няма изпълнения на оценяване',

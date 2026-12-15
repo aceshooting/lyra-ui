@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Valor de la variable {index}',
   schemaViewerLimit: 'Només es mostren els primers {count} nodes de l’esquema.',
   subagentPanelLimit: 'Només es mostren les primeres {count} execucions de subagents.',
+  subagentPanelLimitAllOmitted: 'S’han omès execucions de subagents perquè s’ha arribat a un límit de visualització.',
   evaluationDashboardLabel: 'Tauler d’avaluació',
   evaluationDashboardRunsLabel: 'Execucions d’avaluació',
   evaluationDashboardNoRuns: 'Encara no hi ha execucions d’avaluació',

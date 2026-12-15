@@ -275,6 +275,36 @@ describe('ScrollOverflowController', () => {
     }
   });
 
+  it('replaceExtras releases a still-connected element that is no longer listed', async () => {
+    const track = await makeTrack('400px');
+    const kept = document.createElement('span');
+    const moved = document.createElement('span');
+    track.append(kept, moved);
+    const elsewhere = document.createElement('div');
+    document.body.append(elsewhere);
+    const host = makeHost();
+    const resize = installResizeObserverStub(window);
+    try {
+      const controller = new ScrollOverflowController(host, () => track);
+      host.connect();
+      controller.replaceExtras([kept, moved]);
+      elsewhere.append(moved);
+      controller.replaceExtras([kept]);
+      host.disconnect();
+      host.connect();
+      expect(resize.records[1]!.observed.includes(kept)).to.equal(true);
+      expect(resize.records[1]!.observed.includes(moved)).to.equal(false);
+      controller.replaceExtras([]);
+      host.disconnect();
+      host.connect();
+      expect(resize.records[2]!.observed.includes(kept)).to.equal(false);
+    } finally {
+      host.disconnect();
+      resize.restore();
+      elsewhere.remove();
+    }
+  });
+
   it('uses the observed element owner constructor and replaces it across adoption with stale callbacks inert', async () => {
     const frame = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
     const frameDocument = frame.contentDocument;

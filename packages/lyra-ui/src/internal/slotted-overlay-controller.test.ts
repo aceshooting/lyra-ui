@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as litHtml } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from './lyra-element.js';
@@ -8,6 +8,8 @@ import '../components/lr-color-picker.js';
 import '../components/lr-date-input.js';
 import '../components/lr-select.js';
 import '../components/lr-option.js';
+import '../components/lr-dropdown.js';
+import '../components/lr-dropdown-item.js';
 
 class SlottedOverlayProbe extends LyraElement {
   @property({ type: Boolean }) renderSlot = true;
@@ -186,3 +188,132 @@ for (const name of ['locale-picker', 'model-select', 'voice-picker'] as const) {
     await waitUntil(() => host.overlay.open, `${name} is recognized during slot reconciliation`);
   });
 }
+
+for (const removeDirectChild of [true, false]) {
+  const removed = removeDirectChild ? 'the slotted wrapper' : 'a wrapper nested inside the slotted wrapper';
+  it(`releases an open nested lr-dropdown when ${removed} is removed`, async () => {
+    const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe
+      ><div><section><lr-dropdown
+        ><button slot="trigger">Menu</button><lr-dropdown-item>One</lr-dropdown-item></lr-dropdown
+      ></section></div></lr-slotted-overlay-probe>`);
+    const wrapper = host.querySelector('div')!;
+    const dropdown = host.querySelector('lr-dropdown') as unknown as OpenableSurface & LyraElement;
+    await dropdown.updateComplete;
+    await dropdown.show();
+    await waitUntil(() => host.overlay.open, 'the open nested dropdown is tracked');
+    try {
+      (removeDirectChild ? wrapper : wrapper.querySelector('section')!).remove();
+      await waitUntil(() => !host.overlay.open, `removing ${removed} releases open state`);
+    } finally {
+      await dropdown.hide();
+    }
+  });
+}
+
+it('keeps a tracked open overlay beyond the reconcile scan cap', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const wrapper = document.createElement('div');
+  for (let index = 0; index < 4_200; index++) wrapper.append(document.createElement('span'));
+  const overlay = document.createElement(tag('export-button'));
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  wrapper.append(overlay);
+  host.append(wrapper);
+  overlay.dispatchEvent(new Event('lr-show', { bubbles: true, composed: true }));
+  await waitUntil(() => host.overlay.open, 'the lifecycle event tracks the overlay past the cap');
+  // Another slotted node fires slotchange and reconciles; the bounded scan never reaches the overlay.
+  host.append(document.createElement('p'));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  await host.updateComplete;
+  expect(host.overlay.open, 'a still-assigned open overlay survives a capped reconcile').to.equal(true);
+  overlay.remove();
+  await waitUntil(() => !host.overlay.open);
+});
+
+function openOverlayElement(): HTMLElement {
+  const overlay = document.createElement(tag('export-button'));
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  return overlay;
+}
+
+it('does not bind its slot listener when a pending update flushes after disconnect', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const parent = host.parentNode!;
+  const slot = host.renderRoot.querySelector('slot:not([name])')!;
+  const add = slot.addEventListener;
+  const remove = slot.removeEventListener;
+  let balance = 0;
+  slot.addEventListener = function (this: Element, ...args: Parameters<typeof add>) {
+    if (args[0] === 'slotchange') balance += 1;
+    Reflect.apply(add, this, args);
+  } as typeof add;
+  slot.removeEventListener = function (this: Element, ...args: Parameters<typeof remove>) {
+    if (args[0] === 'slotchange') balance -= 1;
+    Reflect.apply(remove, this, args);
+  } as typeof remove;
+  host.requestUpdate();
+  host.remove();
+  expect(balance, 'disconnecting drops the listener bound by the fixture').to.equal(-1);
+  await host.updateComplete;
+  expect(balance, 'the detached update binds nothing').to.equal(-1);
+  parent.append(host);
+  await host.updateComplete;
+  expect(balance, 'reconnecting binds it once').to.equal(0);
+  const overlay = openOverlayElement();
+  host.append(overlay);
+  await waitUntil(() => host.overlay.open, 'the reconnected slot is observed');
+  overlay.remove();
+  await waitUntil(() => !host.overlay.open);
+});
+
+it('still notices a nested removal after its host leaves a frame that is then discarded', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const parent = host.parentNode!;
+  const wrapper = document.createElement('div');
+  const section = document.createElement('section');
+  section.append(openOverlayElement());
+  wrapper.append(section);
+  host.append(wrapper);
+  frame.contentDocument!.body.append(host);
+  await waitUntil(() => host.overlay.open, 'tracked inside the frame');
+  await host.updateComplete;
+  parent.append(host);
+  frame.remove();
+  await host.updateComplete;
+  await aTimeout(0);
+  expect(host.overlay.open, 'still tracked in the main document').to.equal(true);
+  section.remove();
+  await waitUntil(() => !host.overlay.open, 'the nested removal releases open state');
+});
+
+it('keeps its observation across unrelated mutations while an overlay stays open', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const wrapper = document.createElement('div');
+  wrapper.append(openOverlayElement());
+  host.append(wrapper);
+  await waitUntil(() => host.overlay.open);
+  await host.updateComplete;
+  await aTimeout(0);
+  // Re-observing an unchanged root has no visible result, so the calls are counted.
+  const observe = MutationObserver.prototype.observe;
+  let observed = 0;
+  MutationObserver.prototype.observe = function (target, options) {
+    if (target === document) observed += 1;
+    observe.call(this, target, options);
+  };
+  try {
+    for (let index = 0; index < 5; index += 1) {
+      const noise = document.createElement('i');
+      host.after(noise);
+      await aTimeout(0);
+      noise.remove();
+      await aTimeout(0);
+    }
+  } finally {
+    MutationObserver.prototype.observe = observe;
+  }
+  expect(observed).to.equal(0);
+  expect(host.overlay.open).to.equal(true);
+  wrapper.firstElementChild!.remove();
+  await waitUntil(() => !host.overlay.open, 'the retained observation still reports a nested removal');
+});

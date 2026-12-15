@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing';
+import { aTimeout, expect, waitUntil } from '@open-wc/testing';
 import { setOptionalNamespaceImporter } from '../../test/map-feature-loader-fixtures.js';
 import {
   registerMapCustomLayers,
@@ -184,12 +184,12 @@ describe('createMapCustomLayerController', () => {
     }
   });
 
-  it('guards synchronous pick() throws and re-checks visibility after async pick resolves', async () => {
+  it('keeps engine pick failures and hidden picks out of the click handler while explicit pick() keeps its contract', async () => {
     const element = document.body.appendChild(document.createElement('div'));
     const map = createFakeMap();
     const harness = createHostHarness(element, map);
     let resolvePick: ((hit: LyraMapCustomLayerPick | null) => void) | undefined;
-    let mode: 'sync-throw' | 'async' = 'sync-throw';
+    let mode: 'sync-throw' | 'reject' | 'async' = 'sync-throw';
     let created = false;
     setOptionalNamespaceImporter(loadMapSceneLayerRuntime, resolveMapSceneLayerRuntime, async () => ({
       createSceneLayer: () => {
@@ -197,20 +197,31 @@ describe('createMapCustomLayerController', () => {
         return createLayerHandle({
           pick() {
             if (mode === 'sync-throw') throw new Error('sync pick failure');
+            if (mode === 'reject') return Promise.reject(new Error('async pick failure'));
             return new Promise<LyraMapCustomLayerPick | null>((resolve) => { resolvePick = resolve; });
           },
         });
       },
     }));
+    const failure = (pending: Promise<unknown>): Promise<string | undefined> =>
+      pending.then(() => undefined, (error: unknown) => (error instanceof Error ? error.message : String(error)));
     try {
       const handle = createMapCustomLayerController(element, sampleLayer());
       await waitUntil(() => created);
 
-      // Synchronous throw during map click and explicit pick must not escape.
+      // A synchronous engine throw never escapes the map click; an explicit pick() still rejects.
       expect(() => map.fire('click', { point: { x: 10, y: 20 } })).to.not.throw();
-      expect(await handle.pick([10, 20])).to.equal(null);
+      expect(await failure(handle.pick([10, 20]))).to.equal('sync pick failure');
 
-      // Becoming hidden while pick is in flight suppresses activation and resolves null.
+      // An async engine rejection is swallowed by the click handler; an explicit pick() still rejects.
+      mode = 'reject';
+      map.fire('click', { point: { x: 10, y: 20 } });
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(harness.activations).to.have.length(0);
+      expect(await failure(handle.pick([10, 20]))).to.equal('async pick failure');
+
+      // Becoming hidden while a click's pick is in flight suppresses activation.
       mode = 'async';
       map.fire('click', { point: { x: 1, y: 2 } });
       await waitUntil(() => resolvePick !== undefined);
@@ -220,15 +231,16 @@ describe('createMapCustomLayerController', () => {
       await Promise.resolve();
       expect(harness.activations).to.have.length(0);
 
-      // Explicit pick while hidden returns null; hiding mid-pick also resolves null.
+      // A hidden layer ignores clicks without asking the engine.
       resolvePick = undefined;
-      expect(await handle.pick([1, 2])).to.equal(null);
-      handle.setVisible(true);
+      map.fire('click', { point: { x: 1, y: 2 } });
+      expect(resolvePick).to.equal(undefined);
+
+      // Explicit pick() is unchanged by visibility: it asks the installed instance.
       const pending = handle.pick([3, 4]);
       await waitUntil(() => resolvePick !== undefined);
-      handle.setVisible(false);
-      resolvePick!({ id: 'stale-hidden' });
-      expect(await pending).to.equal(null);
+      resolvePick!({ id: 'explicit-hidden' });
+      expect(await pending).to.deep.equal({ id: 'explicit-hidden' });
       handle.remove();
     } finally {
       harness.unregister();
@@ -370,5 +382,77 @@ describe('createMapCustomLayerController', () => {
       harness.unregister();
       element.remove();
     }
+  });
+
+  for (const via of ['dispose()', 'the abort signal'] as const) {
+    for (const reentry of ['remove', 'styleReady'] as const) {
+      it(`removes once and stays removed when ${via} reenters ${reentry}()`, async () => {
+        const element = document.body.appendChild(document.createElement('div'));
+        const map = createFakeMap();
+        const otherMap = createFakeMap();
+        const harness = createHostHarness(element, map);
+        const states: string[] = [];
+        let creates = 0;
+        let reentries = 0;
+        const reenter = () => {
+          reentries += 1;
+          if (reentry === 'remove') handle.remove();
+          else harness.callbacks.styleReady(otherMap);
+        };
+        setOptionalNamespaceImporter(loadMapSceneLayerRuntime, resolveMapSceneLayerRuntime, async (): Promise<MapSceneLayerRuntime> => ({
+          createSceneLayer: (_map, _layer, host) => {
+            creates += 1;
+            if (via !== 'dispose()') host.signal.addEventListener('abort', reenter);
+            host.onState?.('ready');
+            return createLayerHandle(via === 'dispose()' ? { dispose: reenter } : {});
+          },
+        }));
+        const handle = createMapCustomLayerController(element, sampleLayer(), {
+          onStateChange: (status) => { states.push(status.state); },
+        });
+        try {
+          await waitUntil(() => handle.status.state === 'ready');
+          await aTimeout(0);
+          handle.remove();
+          await aTimeout(0);
+          expect(reentries).to.equal(1);
+          expect(states).to.deep.equal(['ready', 'removed']);
+          expect(creates, 'a removed layer is not created again').to.equal(1);
+          expect([map, otherMap].map((each) => each.listeners.get('click')?.size ?? 0)).to.deep.equal([0, 0]);
+          expect(harness.released).to.equal(true);
+        } finally {
+          harness.unregister();
+          element.remove();
+        }
+      });
+    }
+  }
+
+  it('keeps only the newest map when dispose() reenters styleReady() during a map change', async () => {
+    const element = document.body.appendChild(document.createElement('div'));
+    const [first, second, third] = [createFakeMap(), createFakeMap(), createFakeMap()];
+    const harness = createHostHarness(element, first);
+    const created: object[] = [];
+    setOptionalNamespaceImporter(loadMapSceneLayerRuntime, resolveMapSceneLayerRuntime, async (): Promise<MapSceneLayerRuntime> => ({
+      createSceneLayer: (map, _layer, host) => {
+        created.push(map);
+        host.onState?.('ready');
+        return createLayerHandle(map === first ? { dispose: () => harness.callbacks.styleReady(third) } : {});
+      },
+    }));
+    const handle = createMapCustomLayerController(element, sampleLayer());
+    try {
+      await waitUntil(() => handle.status.state === 'ready');
+      await aTimeout(0);
+      harness.callbacks.styleReady(second);
+      await aTimeout(0);
+      expect(created.map((map) => [first, second, third].indexOf(map as FakeMap))).to.deep.equal([0, 2]);
+      expect([first, second, third].map((map) => map.listeners.get('click')?.size ?? 0)).to.deep.equal([0, 0, 1]);
+    } finally {
+      handle.remove();
+      harness.unregister();
+      element.remove();
+    }
+    expect(third.listeners.get('click')?.size).to.equal(0);
   });
 });

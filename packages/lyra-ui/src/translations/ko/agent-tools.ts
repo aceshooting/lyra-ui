@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '변수 {index} 값',
   schemaViewerLimit: '처음 {count}개의 스키마 노드만 표시됩니다.',
   subagentPanelLimit: '처음 {count}개의 하위 에이전트 실행만 표시됩니다.',
+  subagentPanelLimitAllOmitted: '표시 한도에 도달하여 하위 에이전트 실행이 생략되었습니다.',
   evaluationDashboardLabel: '평가 대시보드',
   evaluationDashboardRunsLabel: '평가 실행',
   evaluationDashboardNoRuns: '아직 평가 실행 없음',

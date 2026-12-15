@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'ವೇರಿಯೇಬಲ್ {index} ಮೌಲ್ಯ',
   schemaViewerLimit: 'ಮೊದಲ {count} ಸ್ಕೀಮಾ ನೋಡ್‌ಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',
   subagentPanelLimit: 'ಮೊದಲ {count} ಸಬ್‌ಏಜೆಂಟ್ ರನ್‌ಗಳನ್ನು ಮಾತ್ರ ತೋರಿಸಲಾಗಿದೆ.',
+  subagentPanelLimitAllOmitted: 'ಪ್ರದರ್ಶನ ಮಿತಿ ತಲುಪಿದ್ದರಿಂದ ಸಬ್‌ಏಜೆಂಟ್ ರನ್‌ಗಳನ್ನು ಬಿಡಲಾಗಿದೆ.',
   evaluationDashboardLabel: 'ಮೌಲ್ಯಮಾಪನ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್',
   evaluationDashboardRunsLabel: 'ಮೌಲ್ಯಮಾಪನ ರನ್‌ಗಳು',
   evaluationDashboardNoRuns: 'ಇನ್ನೂ ಮೌಲ್ಯಮಾಪನ ರನ್‌ಗಳಿಲ್ಲ',

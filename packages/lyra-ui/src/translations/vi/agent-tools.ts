@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Giá trị biến {index}',
   schemaViewerLimit: 'Chỉ hiển thị {count} nút lược đồ đầu tiên.',
   subagentPanelLimit: 'Chỉ hiển thị {count} lượt chạy tác tử phụ đầu tiên.',
+  subagentPanelLimitAllOmitted: 'Các lượt chạy tác tử phụ đã bị bỏ qua vì đã đạt giới hạn hiển thị.',
   evaluationDashboardLabel: 'Bảng điều khiển đánh giá',
   evaluationDashboardRunsLabel: 'Lượt đánh giá',
   evaluationDashboardNoRuns: 'Chưa có lượt đánh giá nào',

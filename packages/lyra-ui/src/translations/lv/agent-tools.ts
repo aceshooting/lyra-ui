@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Mainīgā {index} vērtība',
   schemaViewerLimit: 'Tiek rādīti tikai pirmie {count} shēmas mezgli.',
   subagentPanelLimit: 'Tiek rādītas tikai pirmās {count} apakšaģentu izpildes.',
+  subagentPanelLimitAllOmitted: 'Apakšaģentu izpildes tika izlaistas, jo sasniegts attēlošanas ierobežojums.',
   evaluationDashboardLabel: 'Novērtēšanas informācijas panelis',
   evaluationDashboardRunsLabel: 'Novērtēšanas izpildes',
   evaluationDashboardNoRuns: 'Vēl nav novērtēšanas izpilžu',

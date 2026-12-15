@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'הערך של משתנה {index}',
   schemaViewerLimit: 'מוצגים רק {count} צומתי הסכימה הראשונים.',
   subagentPanelLimit: 'מוצגות רק {count} הרצות סוכני המשנה הראשונות.',
+  subagentPanelLimitAllOmitted: 'הרצות של סוכני משנה הושמטו כי הושגה מגבלת תצוגה.',
   evaluationDashboardLabel: 'לוח מחוונים להערכה',
   evaluationDashboardRunsLabel: 'ריצות הערכה',
   evaluationDashboardNoRuns: 'עדיין אין הרצות הערכה',

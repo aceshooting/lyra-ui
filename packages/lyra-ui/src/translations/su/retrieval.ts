@@ -265,6 +265,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} sumber cocog',
   },
   sourcePickerLimit: 'Sababaraha sumber teu dipidangkeun sabab daptarna gede teuing atawa ngandung éntri teu valid.',
+  sourcePickerReadonlyDescription: 'Ngan tiasa dibaca. Pilihan teu tiasa dirobih.',
   provenancePanelLimit: 'Ngan {count} item munggaran nu ditémbongkeun.',
   retrievalResultsInputLimit: 'Ngan {count} hasil pilarian munggaran tina {total} nu disimpen.',
   ingestionQueueInputLimit: 'Ngan {count} item antrian munggaran tina {total} nu disimpen.',

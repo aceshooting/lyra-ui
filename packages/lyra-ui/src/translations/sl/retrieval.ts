@@ -284,6 +284,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ujemajočih se virov',
   },
   sourcePickerLimit: 'Nekateri viri niso prikazani, ker je seznam prevelik ali vsebuje neveljavne vnose.',
+  sourcePickerReadonlyDescription: 'Samo za branje. Izbire ni mogoče spremeniti.',
   provenancePanelLimit: 'Prikazanih je le prvih {count} elementov.',
   retrievalResultsInputLimit: 'Ohranjeni so samo prvi rezultati iskanja: {count} od {total}.',
   ingestionQueueInputLimit: 'Ohranjeni so samo prvi elementi čakalne vrste: {count} od {total}.',

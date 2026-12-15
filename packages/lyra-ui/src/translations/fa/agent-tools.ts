@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'مقدار متغیر {index}',
   schemaViewerLimit: 'فقط {count} گرهٔ نخست طرح‌واره نمایش داده می‌شود.',
   subagentPanelLimit: 'فقط {count} اجرای نخستِ عامل‌های فرعی نمایش داده می‌شود.',
+  subagentPanelLimitAllOmitted: 'اجراهای عامل‌های فرعی حذف شدند، زیرا به حد نمایش رسیده است.',
   evaluationDashboardLabel: 'داشبورد ارزیابی',
   evaluationDashboardRunsLabel: 'اجراهای ارزیابی',
   evaluationDashboardNoRuns: 'هنوز ارزیابی انجام نشده است',

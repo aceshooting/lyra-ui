@@ -192,14 +192,17 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
         if (!current()) return false;
         const raw = await Reflect.apply(queryPage, source, [{ ...context, page: acceptedPage, pageSize, query }]);
         if (!current()) return false;
-        const result = this.projectPage(raw, query, acceptedPage, pageSize, current);
-        if (!current()) return false;
-        const last = result.total === 0 ? 0 : Math.floor((result.total - 1) / pageSize);
+        // Range-check before projecting: a provider may answer an out-of-range page with its last
+        // page's rows and metadata, which is discarded and re-requested rather than validated.
+        const total = sourceCount(field(raw, 'total'));
+        const last = total === 0 ? 0 : Math.floor((total - 1) / pageSize);
         if (acceptedPage > last) {
           if (attempt === 1) throw new RangeError('Inconsistent source page total');
           acceptedPage = last;
           continue;
         }
+        const result = this.projectPage(raw, total, query, acceptedPage, pageSize, current);
+        if (!current()) return false;
         this.lastPage = { query, page: acceptedPage, pageSize };
         this.patch({ page: acceptedPage, pageSize, pending: false, result, error: undefined });
         return true;
@@ -235,8 +238,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     return Object.freeze({ key, order, value: field(result, 'value') as T });
   }
 
-  private projectPage(raw: unknown, query: Q, page: number, pageSize: number, current: Current): LyraPageResult<T, S> {
-    const total = sourceCount(field(raw, 'total'));
+  private projectPage(raw: unknown, total: number, query: Q, page: number, pageSize: number, current: Current): LyraPageResult<T, S> {
     const values = list(field(raw, 'rows'), pageSize);
     const start = page * pageSize;
     const expected = Math.min(pageSize, Math.max(0, total - start));

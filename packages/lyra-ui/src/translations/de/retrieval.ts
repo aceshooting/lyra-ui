@@ -277,6 +277,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} Quellen stimmen überein',
   },
   sourcePickerLimit: 'Einige Quellen werden nicht angezeigt, weil die Liste zu groß ist oder ungültige Einträge enthält.',
+  sourcePickerReadonlyDescription: 'Schreibgeschützt. Die Auswahl kann nicht geändert werden.',
   provenancePanelLimit: 'Es werden nur die ersten {count} Elemente angezeigt.',
   retrievalResultsInputLimit: 'Nur die ersten {count} von {total} Suchergebnissen werden beibehalten.',
   ingestionQueueInputLimit: 'Nur die ersten {count} von {total} Warteschlangeneinträgen werden beibehalten.',

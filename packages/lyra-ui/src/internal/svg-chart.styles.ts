@@ -84,6 +84,14 @@ export const svgChartStyles = css`
   @media (forced-colors: active) {
     g[role='button'] :where(rect, path, polygon) { stroke: CanvasText; }
     g[role='button']:focus-visible { outline-color: Highlight; }
+    [part='data-table-toggle']:hover:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-thin) solid Highlight;
+    }
+    [part='data-table-toggle']:active:not(:focus-visible) {
+      border-color: Highlight;
+      outline: var(--lr-border-width-medium) solid Highlight;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     [part='data-table-toggle'] { transition: none; }

@@ -343,6 +343,12 @@ export declare class FormAssociatedSubclassInterface<TValue = string> {
   protected get hasInteracted(): boolean;
   protected setInteracted(next: boolean): void;
   protected interactionChanged(): void;
+  /** Recomputes intrinsic validity; a control with constraints of its own overrides it. */
+  protected updateValidity(): void;
+  /** Publishes the shared validity custom states from the current validity. */
+  protected syncValidityStates(): void;
+  /** Whether a host-level `input`, `change` or `focusout` counts as the user acting on the control. */
+  protected countsAsInteraction(event: Event): boolean;
   /** Custom states published after every validity sync; a subclass overriding it calls `super`. */
   protected publishCustomStates(): void;
 }
@@ -1186,7 +1192,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
       this.requestUpdate();
     }
 
-    protected countsAsInteraction(): boolean {
+    protected override countsAsInteraction(): boolean {
       return false;
     }
 

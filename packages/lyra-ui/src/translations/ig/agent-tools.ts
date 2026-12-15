@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Uru mgbanwe {index}',
   schemaViewerLimit: 'A na-egosi naanị ọnụ atụmatụ {count} mbụ.',
   subagentPanelLimit: 'A na-egosi naanị ọrụ ndị enyemaka {count} mbụ.',
+  subagentPanelLimitAllOmitted: 'Ewepụrụ ọrụ ndị enyemaka n’ihi na eruola oke ngosi.',
   evaluationDashboardLabel: 'Dashboard nyocha',
   evaluationDashboardRunsLabel: 'Ọrụ nyocha',
   evaluationDashboardNoRuns: 'Enwebeghị ọrụ nyocha',

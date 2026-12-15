@@ -265,6 +265,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} 个来源匹配',
   },
   sourcePickerLimit: '由于列表过大或包含无效条目，部分来源未显示。',
+  sourcePickerReadonlyDescription: '只读。无法更改所选内容。',
   provenancePanelLimit: '仅显示前 {count} 项。',
   retrievalResultsInputLimit: '仅保留 {total} 条检索结果中的前 {count} 条。',
   ingestionQueueInputLimit: '仅保留 {total} 个队列项目中的前 {count} 个。',

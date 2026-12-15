@@ -22,6 +22,7 @@ import '../components/lr-unit-picker.js';
 import '../components/lr-model-select.js';
 import '../components/lr-voice-picker.js';
 import '../components/lr-color-picker.js';
+import '../components/lr-slider.js';
 
 const NAMES = [
   'input', 'textarea', 'select', 'combobox', 'date-input', 'time-input', 'phone-input', 'token-input',
@@ -220,5 +221,23 @@ it('keeps label-display="hidden" visually collapsed when combined with label-pla
     expect(style.paddingBlockStart, `${width}px hidden label keeps zero block-start padding`).to.equal('0px');
     expect(label.width, `${width}px hidden label width stays 1px`).to.be.at.most(1);
     expect(label.height, `${width}px hidden label height stays 1px`).to.be.at.most(1);
+  }
+});
+
+it('keeps a hidden slider label visually collapsed with label-placement="start" at wide and narrow widths', async () => {
+  for (const width of [640, 280] as const) {
+    // A positioned ancestor makes the absolutely positioned hidden label resolve percentages against it.
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="position: relative; inline-size: ${width}px"></div>`);
+    const el = document.createElement(tag('slider')) as Placed;
+    el.setAttribute('label', 'Shipping weight');
+    el.setAttribute('label-placement', 'start');
+    el.setAttribute('label-display', 'hidden');
+    wrapper.append(el);
+    await el.updateComplete;
+    const labelEl = el.shadowRoot!.querySelector<HTMLElement>('[part~="label"]')!;
+    expect(getComputedStyle(labelEl).marginBlockEnd, `${width}px hidden slider label keeps zero margin`).to.equal('0px');
+    const label = labelEl.getBoundingClientRect();
+    expect(label.width, `${width}px hidden slider label width stays 1px`).to.be.at.most(1);
+    expect(label.height, `${width}px hidden slider label height stays 1px`).to.be.at.most(1);
   }
 });

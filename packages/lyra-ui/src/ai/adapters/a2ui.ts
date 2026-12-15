@@ -1,3 +1,4 @@
+import { cloneOwnedValue } from '../../internal/owned-value-clone.js';
 import type { LimitOverrides } from '../snapshot.js';
 import type {
   LyraWidgetDocument,
@@ -7,7 +8,6 @@ import { positiveInteger } from '../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
   DEFAULT_PROVIDER_SNAPSHOT_LIMITS,
-  cloneOwnedValue,
   createProviderSnapshotBudget,
   resolveProviderSnapshotLimits,
   snapshotProviderValue,

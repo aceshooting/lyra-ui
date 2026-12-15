@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ምንጮች ይዛመዳሉ',
   },
   sourcePickerLimit: 'ዝርዝሩ በጣም ትልቅ ስለሆነ ወይም ልክ ያልሆኑ ግቤቶችን ስለያዘ አንዳንድ ምንጮች አይታዩም።',
+  sourcePickerReadonlyDescription: 'ለንባብ ብቻ። ምርጫውን መቀየር አይቻልም።',
   provenancePanelLimit: 'የመጀመሪያዎቹ {count} ንጥሎች ብቻ ናቸው የሚታዩት።',
   retrievalResultsInputLimit: 'ከ{total} የፍለጋ ውጤቶች ውስጥ የመጀመሪያዎቹ {count} ብቻ ይቀመጣሉ።',
   ingestionQueueInputLimit: 'ከ{total} የወረፋ ንጥሎች ውስጥ የመጀመሪያዎቹ {count} ብቻ ይቀመጣሉ።',

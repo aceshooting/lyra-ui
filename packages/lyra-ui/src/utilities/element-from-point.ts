@@ -99,6 +99,31 @@ function deepestWithin(
   return undefined;
 }
 
+/**
+ * Whether the topmost non-excluded element painted at `(x, y)` in the tree that contains
+ * `scopeHost` is the host or part of it, checked outward up to the document. A shadow root's own
+ * hit list cannot answer this: engines disagree on whether it includes the occluding elements of
+ * the outer trees, so an overlay painted above the host is checked where it lives.
+ */
+function scopeUncovered(
+  scopeHost: Element,
+  x: number,
+  y: number,
+  excluded: (element: Element) => boolean,
+  depth: number,
+): boolean {
+  if (depth >= MAX_SHADOW_DEPTH) return false;
+  const outer = scopeHost.getRootNode() as Node & Partial<DocumentOrShadowRoot>;
+  if (outer === scopeHost || typeof outer.elementFromPoint !== 'function') return true;
+  const outerHost = (outer as { host?: Element }).host;
+  if (outerHost && !scopeUncovered(outerHost, x, y, excluded, depth + 1)) return false;
+  for (const hit of hitsIn(outer as DocumentOrShadowRoot, x, y)) {
+    if (excluded(hit)) continue;
+    return hit === scopeHost || insideHost(scopeHost, hit);
+  }
+  return false;
+}
+
 function deepest(
   element: Element,
   x: number,
@@ -137,6 +162,7 @@ export function deepElementFromPoint(
   const memo = new Map<Element, boolean>();
   const excluded = (element: Element): boolean => excludedBy(element, test, memo);
   const scopeHost = (root as { host?: Element }).host;
+  if (scopeHost && !scopeUncovered(scopeHost, x, y, excluded, 0)) return null;
   for (const hit of hitsIn(root, x, y)) {
     if (excluded(hit)) continue;
     if (scopeHost && (hit === scopeHost || !insideHost(scopeHost, hit))) break;

@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} fonti corrispondono',
   },
   sourcePickerLimit: 'Alcune fonti non vengono mostrate perché l\'elenco è troppo grande o contiene voci non valide.',
+  sourcePickerReadonlyDescription: 'Sola lettura. La selezione non può essere modificata.',
   provenancePanelLimit: 'Vengono visualizzati solo i primi {count} elementi.',
   retrievalResultsInputLimit: 'Vengono conservati solo i primi {count} risultati di ricerca su {total}.',
   ingestionQueueInputLimit: 'Vengono conservati solo i primi {count} elementi della coda su {total}.',

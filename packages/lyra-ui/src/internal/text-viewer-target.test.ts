@@ -507,6 +507,28 @@ describe('TextViewerTarget mixin', () => {
       }
     });
 
+    it('keeps the fallback flash mark when the same quote is navigated to twice', async () => {
+      const originalHighlight = Object.getOwnPropertyDescriptor(window, 'Highlight');
+      let el: StubTextViewer | undefined;
+      try {
+        Object.defineProperty(window, 'Highlight', { configurable: true, value: undefined });
+        el = await stubFixture();
+        const flashText = (): string[] => [...el!.shadowRoot!.querySelectorAll('mark[data-lr-highlight-name="lr-highlight-flash"]')]
+          .map((mark) => mark.textContent ?? '');
+        expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'quick brown' })).to.equal(true);
+        expect(flashText(), 'first navigation').to.deep.equal(['quick brown']);
+        expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'quick brown' })).to.equal(true);
+        expect(flashText(), 'repeated navigation').to.deep.equal(['quick brown']);
+        expect(await el.scrollToAnchor({ kind: 'text-quote', quote: 'lazy dog' })).to.equal(true);
+        expect(flashText(), 'navigation to a neighbouring quote').to.deep.equal(['lazy dog']);
+        expect(el.shadowRoot!.querySelector('#section-one')!.textContent).to.equal(PARAGRAPH_ONE);
+      } finally {
+        el?.remove();
+        if (originalHighlight) Object.defineProperty(window, 'Highlight', originalHighlight);
+        else Reflect.deleteProperty(window, 'Highlight');
+      }
+    });
+
     it('text-quote: resolves false when the quote cannot be found', async () => {
       const el = await stubFixture();
       shrinkAnchorTimeouts(el);
@@ -1002,22 +1024,40 @@ describe('TextViewerTarget mixin', () => {
 
     it('returns 0 without emitting when disconnect runs after updateComplete wins the search wait', async () => {
       const el = await stubFixture();
+      const parent = el.parentElement!;
       await el.updateComplete;
-      // Start search while updateComplete is already resolved, then detach in a microtask
-      // scheduled immediately before the race continuation settles.
-      const originalUpdateComplete = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(el))), 'updateComplete');
+      const originalUpdateComplete = Object.getOwnPropertyDescriptor(el, 'updateComplete');
       let events = 0;
       el.addEventListener('lr-search-change', () => { events += 1; });
-      const resolved = Promise.resolve(true);
+      let armed = false;
+      // The wait races `updateComplete.then(() => true)` against a disconnect signal. To make the
+      // update side win and only then detach, the removal is three microtasks deep: the `.then`
+      // reaction settles first, then the race settles, and the removal lands just before the
+      // awaiting continuation reads the outcome. A shallower removal lets the disconnect win the
+      // race instead, which never reaches the post-race connectivity check.
       Object.defineProperty(el, 'updateComplete', {
         configurable: true,
         get() {
-          queueMicrotask(() => el.remove());
-          return resolved;
+          if (armed) {
+            armed = false;
+            queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => el.remove())));
+          }
+          return Promise.resolve(true);
         },
       });
+      const wait = (): Promise<boolean> =>
+        (el as unknown as { waitForUpdateOrDisconnect(): Promise<boolean> }).waitForUpdateOrDisconnect();
       try {
+        // The wait itself reports the detach even though updateComplete won the race.
+        armed = true;
+        expect(await wait()).to.equal(false);
+        expect(el.isConnected).to.equal(false);
+
+        // And search() publishes nothing in the same window.
+        parent.append(el);
+        armed = true;
         expect(await el.search('fox')).to.equal(0);
+        expect(el.isConnected).to.equal(false);
         expect(events).to.equal(0);
         expect(internals(el).searchHandle).to.be.undefined;
       } finally {

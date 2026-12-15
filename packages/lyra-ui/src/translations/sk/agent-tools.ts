@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Hodnota premennej {index}',
   schemaViewerLimit: 'Zobrazuje sa len prvých {count} uzlov schémy.',
   subagentPanelLimit: 'Zobrazuje sa len prvých {count} behov subagentov.',
+  subagentPanelLimitAllOmitted: 'Behy subagentov boli vynechané, pretože sa dosiahol limit zobrazenia.',
   evaluationDashboardLabel: 'Prehľad vyhodnotení',
   evaluationDashboardRunsLabel: 'Behy vyhodnotenia',
   evaluationDashboardNoRuns: 'Zatiaľ žiadne behy vyhodnotenia',

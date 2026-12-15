@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} lähdettä vastaa',
   },
   sourcePickerLimit: 'Joitakin lähteitä ei näytetä, koska luettelo on liian suuri tai sisältää virheellisiä kohteita.',
+  sourcePickerReadonlyDescription: 'Vain luku. Valintaa ei voi muuttaa.',
   provenancePanelLimit: 'Vain ensimmäiset {count} kohdetta näytetään.',
   retrievalResultsInputLimit: 'Säilytetään vain ensimmäiset hakutulokset: {count}/{total}.',
   ingestionQueueInputLimit: 'Säilytetään vain ensimmäiset jonokohteet: {count}/{total}.',

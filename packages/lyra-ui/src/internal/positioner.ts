@@ -19,7 +19,9 @@ import { isElementNode, isHtmlElement } from './dom-guards.js';
 import {
   establishesFixedContainingBlock,
   findFixedContainingBlockAncestor,
+  fixedContainingBlockParentNode,
   isNativeTopLayerElement,
+  isNonAtomicInlineDisplay,
 } from './fixed-containing-block.js';
 import {
   applyReferenceHidden,
@@ -467,6 +469,35 @@ function fixedInlineCoordinates(containingBlock: HTMLElement): {
   }
 }
 
+/**
+ * Coordinates of an inline containing block for an absolute popup. The browser resolves its insets
+ * from the inline's own top-left corner, but a ratio of its client rect to its rounded
+ * `offsetHeight` is not a scale: a fractional font box reads as one. A non-atomic inline cannot be
+ * transformed itself, so the nearest block ancestor, which has definite dimensions, supplies the
+ * scale. Nothing is inserted: positioned inline wrappers are common author markup. An inline with
+ * its own `zoom` keeps the platform's measurement.
+ */
+async function absoluteInlineCoordinates(containingBlock: HTMLElement): Promise<{
+  origin: { left: number; top: number };
+  scale: { x: number; y: number };
+} | undefined> {
+  const view = containingBlock.ownerDocument.defaultView;
+  let node: Node = containingBlock;
+  while (view && isHtmlElement(node)) {
+    const css = view.getComputedStyle(node);
+    if (css.display !== 'contents' && !isNonAtomicInlineDisplay(css.display)) {
+      const origin = validatedClientRect(containingBlock.getBoundingClientRect(), 'place() inline origin');
+      const scale = await platform.getScale!(node);
+      return scale.x > 0 && scale.y > 0 ? { origin, scale } : undefined;
+    }
+    if (!['', 'normal', '1'].includes(css.zoom || '')) return undefined;
+    const parent = fixedContainingBlockParentNode(node);
+    if (parent === node) return undefined;
+    node = parent;
+  }
+  return undefined;
+}
+
 async function popupRectAtPosition(
   anchor: Element | VirtualAnchor,
   popup: HTMLElement,
@@ -824,14 +855,15 @@ function placeImpl(
         const rects = await platform.getElementRects.call(this, data);
         const parent = resolvedOffsetParent;
         // Inline font-box metrics can invent scale, including under ancestor zoom. Measure
-        // their actual fixed origin and scale before dimension-dependent middleware.
+        // their actual origin and scale before dimension-dependent middleware.
         const view = popup.ownerDocument.defaultView;
-        const calibrate = strategy === 'fixed' && view !== null && isHtmlElement(parent) &&
+        const calibrate = view !== null && isHtmlElement(parent) &&
           parent.localName !== 'slot' &&
           view.getComputedStyle(parent).display === 'inline' &&
           // A popup's own zoom also scales its insets; it is outside this parent-coordinate fix.
           ['', 'normal', '1'].includes(view.getComputedStyle(popup).zoom || '');
-        inlineCoordinates = calibrate ? fixedInlineCoordinates(parent) : undefined;
+        inlineCoordinates = !calibrate ? undefined
+          : strategy === 'fixed' ? fixedInlineCoordinates(parent) : await absoluteInlineCoordinates(parent);
         inlineOffsetParent = inlineCoordinates ? parent as HTMLElement : undefined;
         if (!inlineCoordinates || !inlineOffsetParent) return rects;
         const viewport = await platform.convertOffsetParentRelativeRectToViewportRelativeRect({
@@ -851,7 +883,7 @@ function placeImpl(
           ? inlineCoordinates.scale : platform.getScale!(element);
       },
       convertOffsetParentRelativeRectToViewportRelativeRect(data) {
-        if (inlineCoordinates && data.offsetParent === inlineOffsetParent && data.strategy === 'fixed') {
+        if (inlineCoordinates && data.offsetParent === inlineOffsetParent && data.strategy === strategy) {
           const { origin, scale } = inlineCoordinates;
           return {
             x: origin.left + data.rect.x * scale.x, y: origin.top + data.rect.y * scale.y,

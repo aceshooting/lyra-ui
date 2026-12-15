@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Айнымалы {index} мәні',
   schemaViewerLimit: 'Тек алғашқы {count} схема түйіні көрсетіледі.',
   subagentPanelLimit: 'Тек алғашқы {count} қосалқы агент іске қосылымы көрсетіледі.',
+  subagentPanelLimitAllOmitted: 'Көрсету шегіне жеткендіктен, қосалқы агент іске қосылымдары өткізіліп жіберілді.',
   evaluationDashboardLabel: 'Бағалау тақтасы',
   evaluationDashboardRunsLabel: 'Бағалау іске қосылымдары',
   evaluationDashboardNoRuns: 'Бағалау іске қосылымдары әлі жоқ',

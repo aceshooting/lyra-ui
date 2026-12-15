@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Thamani ya kigezo {index}',
   schemaViewerLimit: 'Nodi {count} za kwanza za schema pekee ndizo zinazoonyeshwa.',
   subagentPanelLimit: 'Uendeshaji {count} wa kwanza wa wakala mdogo pekee ndio unaoonyeshwa.',
+  subagentPanelLimitAllOmitted: 'Uendeshaji wa wakala mdogo umeachwa kwa sababu kikomo cha kuonyesha kimefikiwa.',
   evaluationDashboardLabel: 'Dashibodi ya tathmini',
   evaluationDashboardRunsLabel: 'Uendeshaji wa tathmini',
   evaluationDashboardNoRuns: 'Bado hakuna uendeshaji wa tathmini',

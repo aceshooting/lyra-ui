@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { styleMap } from './style-map.js';
+import { nextId } from './a11y.js';
 import type { LyraHierarchyRow } from '../data-sources.js';
 import type { LyraVirtualList } from '../components/layout/virtual-list/virtual-list.class.js';
 import type { HierarchySourceController } from './hierarchy-source-controller.js';
@@ -18,7 +19,10 @@ export interface HierarchySourceViewOptions<T> {
   readonly collapse: string;
   readonly summary: string;
   readonly content: (value: T) => unknown;
-  readonly name: (value: T) => string;
+  /** Row accessible name. Omit it to name each row by its rendered `source-label` content
+   *  (status, label, detail and slotted nodes) through `aria-labelledby`, which leaves the
+   *  expand/collapse toggle out of the name. */
+  readonly name?: ((value: T) => string) | undefined;
   readonly select: (row: LyraHierarchyRow<T>) => void;
   readonly currentKey?: string | null | undefined;
 }
@@ -40,6 +44,7 @@ function demandCallback<T>(control: HierarchySourceController<T>): (demand: Read
 
 interface HierarchyViewState<T> {
   options: HierarchySourceViewOptions<T>;
+  readonly labelIdPrefix: string;
   tree?: Element;
   owner?: Document;
   readonly treeRef: (element?: Element) => void;
@@ -62,6 +67,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
     const listProfile = { maxRows: 301, beforeRender: demandCallback(control) };
     const created: HierarchyViewState<T> = {
       options,
+      labelIdPrefix: nextId('hierarchy-row-label'),
       treeRef: (element?: Element) => {
         created.tree = element;
         created.owner = element?.ownerDocument;
@@ -96,10 +102,11 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
     };
     const currentKey = options.currentKey;
     const isCurrent = currentKey !== undefined && row.key === currentKey;
+    const labelId = options.name ? undefined : `${state.labelIdPrefix}-${index}`;
     return html`<div part="source-row" role="treeitem" data-source-key=${row.key}
       ?data-active=${isCurrent}
       style=${styleMap({ '--source-depth': `${Math.min(32, row.level - 1)}` })}
-      aria-label=${options.name(row.value)} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize}
+      aria-label=${options.name ? options.name(row.value) : nothing} aria-labelledby=${labelId ?? nothing} aria-level=${row.level} aria-posinset=${row.position} aria-setsize=${row.setSize}
       aria-expanded=${row.childCount ? String(row.expanded) : nothing} aria-selected=${String(row.selected)}
       aria-current=${currentKey !== undefined ? (isCurrent ? 'true' : 'false') : nothing}
       aria-checked=${row.selectionState === 'partial' ? 'mixed' : nothing} aria-disabled=${String(Boolean(row.disabled || control.error))}
@@ -111,7 +118,7 @@ export function hierarchySourceView<T>(control: HierarchySourceController<T>, op
         aria-label=${row.expanded ? options.collapse : options.expand} ?disabled=${row.disabled || control.loading || control.error}
         @click=${(event: Event) => { event.stopPropagation(); if (currentRow(event)) void control.project({ type: 'toggle', key: row.key, expanded: !row.expanded }, true, row); }}
       ><span aria-hidden="true">${row.expanded ? '−' : '+'}</span></button>` : html`<span class="source-toggle-space" aria-hidden="true"></span>`}
-      <span part="source-label">${options.content(row.value)}</span>
+      <span part="source-label" id=${labelId ?? nothing}>${options.content(row.value)}</span>
     </div>`;
   };
   return html`<div ${ref(state.treeRef)} part="base tree" class="source-tree" role="tree" aria-label=${options.label}

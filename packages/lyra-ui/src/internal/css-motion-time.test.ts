@@ -51,6 +51,34 @@ it('settles on transition cancellation and ignores descendants', async () => {
   }
 });
 
+it('ignores a stale transition event while the exit transition is still running', async () => {
+  const surface = document.createElement('div');
+  surface.style.transition = 'opacity 1s linear';
+  surface.style.opacity = '1';
+  document.body.append(surface);
+  try {
+    getComputedStyle(surface).opacity;
+    surface.style.opacity = '0';
+    getComputedStyle(surface).opacity;
+    expect(surface.getAnimations().map(animation => animation.playState)).to.deep.equal(['running']);
+    const watch = waitForTransitionSettle(surface, surface);
+    let settled = false;
+    void watch.finished.then(() => { settled = true; });
+    // A superseded transition's cancel event is dispatched a frame late, after the new wait began.
+    surface.dispatchEvent(new Event('transitioncancel'));
+    surface.dispatchEvent(new Event('transitionend'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(settled).to.equal(false);
+    // The running exit transition's own cancellation still settles well before the fallback.
+    const started = performance.now();
+    surface.style.transition = 'none';
+    await watch.finished;
+    expect(performance.now() - started).to.be.below(500);
+  } finally {
+    surface.remove();
+  }
+});
+
 it('settles animation cancellation and explicit teardown', async () => {
   const surface = document.createElement('div');
   surface.style.animationDuration = '1s';

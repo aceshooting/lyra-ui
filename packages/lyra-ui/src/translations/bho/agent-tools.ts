@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'चर {index} के मान',
   schemaViewerLimit: 'सिर्फ पहिला {count} स्कीमा नोड देखावल गइल बा।',
   subagentPanelLimit: 'सिर्फ पहिला {count} सबएजेंट रन देखावल गइल बा।',
+  subagentPanelLimitAllOmitted: 'देखावे के सीमा पहुँच गइल, एही से सबएजेंट रन छोड़ दिहल गइल।',
   evaluationDashboardLabel: 'मूल्यांकन डैशबोर्ड',
   evaluationDashboardRunsLabel: 'मूल्यांकन रन',
   evaluationDashboardNoRuns: 'अभी ले कवनो मूल्यांकन रन नइखे',

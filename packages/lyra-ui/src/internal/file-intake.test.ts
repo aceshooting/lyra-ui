@@ -90,4 +90,39 @@ describe('file-intake handleDrop', () => {
     expect(emittedFiles.map((file) => file.name)).to.deep.equal(['README']);
     expect(emittedRejected).to.deep.equal([]);
   });
+
+  it('reads each folder name a fixed number of times however many files are dropped', () => {
+    const session = new DropSessionController(controllerHost(), {
+      isDisabled: () => false,
+      previewRejects: () => false,
+      onStateChange: () => {},
+    });
+    const folderCount = 20;
+    const fileCount = 50;
+    let nameReads = 0;
+    const items = Array.from({ length: folderCount }, (_unused, index) => {
+      const entry = emptyDirectory(`folder-${index}`);
+      Object.defineProperty(entry, 'name', {
+        get: () => {
+          nameReads += 1;
+          return `folder-${index}`;
+        },
+      });
+      return { kind: 'file', webkitGetAsEntry: () => entry };
+    });
+    const files = Array.from({ length: fileCount }, (_unused, index) => new File(['x'], `loose-${index}`, { type: '' }));
+    const event = {
+      preventDefault: () => {},
+      dataTransfer: { files: files as unknown as FileList, items },
+    } as unknown as DragEvent;
+
+    let emitted = 0;
+    handleDrop(document.createElement('div'), session, event, false, (kept, rejected) => {
+      emitted = kept.length + rejected.length;
+    });
+
+    expect(emitted).to.equal(fileCount + folderCount);
+    // One read for the lookup and one for the rejection; a per-file scan reads over a thousand.
+    expect(nameReads).to.be.at.most(folderCount * 2);
+  });
 });

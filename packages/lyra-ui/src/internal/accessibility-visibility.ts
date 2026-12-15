@@ -6,6 +6,7 @@ import { isAriaTrue } from './aria-values.js';
 import {
   cachedImageMapImageFor,
   consumeBoundedNodeWork as consumeNodeWork,
+  DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES,
   imageMapImageFor,
   isClosedDetailsBranchBounded,
   isShadowRoot,
@@ -558,8 +559,22 @@ function cachedElementState(
   return state;
 }
 
+/** The image-map association scan walks the map's whole root, not the content being projected, so
+ *  it charges the shared text budget one unit per scan (cached per map, so a map and its areas scan
+ *  once) and bounds its own document walk separately. Charging every node of that root would let
+ *  an unrelated large document exhaust the content walk before it reaches the map's areas. */
 function cachedImageMapImage(context: AccessibilityTextContext, element: Element): HTMLImageElement | null {
-  return cachedImageMapImageFor(context.imageMapImages, element, () => consumeNodeWork(context));
+  let charged = false;
+  let localWork = 0;
+  return cachedImageMapImageFor(context.imageMapImages, element, () => {
+    if (!charged) {
+      charged = true;
+      if (!consumeNodeWork(context)) return false;
+    }
+    if (localWork >= DEFAULT_IMAGE_MAP_LOOKUP_MAX_NODES) return false;
+    localWork += 1;
+    return true;
+  });
 }
 
 function cachedSubtreeExcluded(context: AccessibilityTextContext, element: Element): boolean {

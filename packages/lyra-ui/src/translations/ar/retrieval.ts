@@ -308,6 +308,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} مصدر مطابق',
   },
   sourcePickerLimit: 'لا تظهر بعض المصادر لأن القائمة كبيرة جدًا أو تحتوي على إدخالات غير صالحة.',
+  sourcePickerReadonlyDescription: 'للقراءة فقط. لا يمكن تغيير التحديد.',
   provenancePanelLimit: 'يتم عرض العناصر الـ {count} الأولى فقط.',
   retrievalResultsInputLimit: 'يُحتفظ فقط بنتائج البحث الأولى: {count} من أصل {total}.',
   ingestionQueueInputLimit: 'يُحتفظ فقط بالعناصر الأولى في قائمة الانتظار: {count} من أصل {total}.',

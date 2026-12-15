@@ -30,6 +30,8 @@ export class ModalSurfaceController {
   private reconcileQueued = false;
   private highestModal?: HTMLElement;
   private presentedSurface?: HTMLElement;
+  /** Whether {@link presentedSurface} holds a top-layer lease rather than the host's own popover. */
+  private presentedByLease = false;
   private previousHostPopover?: string | null;
   private presentationDocument?: Document;
   private activationOrder?: number;
@@ -42,7 +44,12 @@ export class ModalSurfaceController {
       requestUpdate(): void;
     },
     private readonly carrier: NativeModalCarrier,
-    private readonly surface?: () => HTMLElement | null,
+    /**
+     * Resolves the element to lease into the top layer instead of the host's own popover. `null`
+     * defers presentation; `undefined` (or omitting the resolver) presents the host itself, so a
+     * host can switch per render between a shadow surface and its own presentation.
+     */
+    private readonly surface?: () => HTMLElement | null | undefined,
   ) {}
 
   prepare(): void {
@@ -57,9 +64,19 @@ export class ModalSurfaceController {
     activate();
   }
 
-  /** Returns focus after the owner's synchronous overlay deactivation if its opener reappears. */
-  close(hadOverlay: boolean, deactivate: () => void, isCurrent: () => boolean): void {
-    this.hide();
+  /**
+   * Returns focus after the owner's synchronous overlay deactivation if its opener reappears.
+   * `keepPresentation` leaves the surface in the top layer for an exit animation; the owner then
+   * calls {@linkcode hide} once that animation settles (or {@linkcode disconnect} on removal).
+   */
+  close(
+    hadOverlay: boolean,
+    deactivate: () => void,
+    isCurrent: () => boolean,
+    options: { readonly keepPresentation?: boolean } = {},
+  ): void {
+    if (options.keepPresentation) this.beginClose();
+    else this.hide();
     deactivate();
     const opener = this.opener;
     this.opener = null;
@@ -170,12 +187,14 @@ export class ModalSurfaceController {
     // Native presentation is attempted only by the owner's explicit show call. A stack update
     // must not reopen a carrier that native close handling is currently dismissing.
     if (this.carrier.requested) return;
-    const surface = this.surface ? this.surface() : this.host;
-    if (this.presentedSurface !== surface) this.releaseSurface();
+    const requested = this.surface?.();
+    const leased = requested !== undefined;
+    const surface = leased ? requested : this.host;
+    if (this.presentedSurface !== surface || (surface && this.presentedByLease !== leased)) this.releaseSurface();
     if (!surface) return;
     // Leave an existing promotion in place: a newer modal promotes above it, preserving the
     // native order of any retained author-owned nonmodal popovers inside this surface.
-    if (this.surface ? isLibraryPromotedAndShowing(surface) : this.hostIsShowing()) return;
+    if (leased ? isLibraryPromotedAndShowing(surface) : this.hostIsShowing()) return;
     // A reconnect loses native membership but retains logical activation order. Wait until
     // exposed instead of inserting this older surface above a newer modal and its children.
     if (this.highestModal !== this.host) return;
@@ -183,8 +202,11 @@ export class ModalSurfaceController {
     for (const other of presentations.get(this.host.ownerDocument) ?? []) {
       if (other.closing && other.activationOrder !== undefined && other.activationOrder > this.activationOrder) return;
     }
-    if (this.surface) {
-      if (promoteToTopLayer(surface)) this.presentedSurface = surface;
+    if (leased) {
+      if (promoteToTopLayer(surface)) {
+        this.presentedSurface = surface;
+        this.presentedByLease = true;
+      }
       return;
     }
     // A selector-patching polyfill emulates the popover with z-index and has no real top layer.
@@ -199,6 +221,7 @@ export class ModalSurfaceController {
     try {
       this.host.showPopover();
       this.presentedSurface = this.host;
+      this.presentedByLease = false;
     } catch {
       this.restoreHostPopover();
     } finally {
@@ -217,7 +240,7 @@ export class ModalSurfaceController {
 
   private surfaceIsShowing(): boolean {
     const surface = this.presentedSurface;
-    return surface !== undefined && (this.surface ? isLibraryPromotedAndShowing(surface) : this.hostIsShowing());
+    return surface !== undefined && (this.presentedByLease ? isLibraryPromotedAndShowing(surface) : this.hostIsShowing());
   }
 
   private releasePresentation(): void {
@@ -251,9 +274,11 @@ export class ModalSurfaceController {
 
   private releaseSurface(): void {
     const surface = this.presentedSurface;
+    const leased = this.presentedByLease;
     this.presentedSurface = undefined;
+    this.presentedByLease = false;
     if (!surface) return;
-    if (this.surface) {
+    if (leased) {
       releaseTopLayer(surface);
       return;
     }

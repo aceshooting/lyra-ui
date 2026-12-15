@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Значення змінної {index}',
   schemaViewerLimit: 'Показано лише перші {count} вузлів схеми.',
   subagentPanelLimit: 'Показано лише перші {count} запусків субагентів.',
+  subagentPanelLimitAllOmitted: 'Запуски субагентів пропущено, бо досягнуто ліміту відображення.',
   evaluationDashboardLabel: 'Панель оцінювання',
   evaluationDashboardRunsLabel: 'Запуски оцінювання',
   evaluationDashboardNoRuns: 'Запусків оцінювання поки немає',

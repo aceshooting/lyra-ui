@@ -269,6 +269,7 @@ const strings: LyraLocaleStrings = {
     other: 'Isi mmalite {count} dakọtara',
   },
   sourcePickerLimit: 'Egosighị ụfọdụ isi iyi n’ihi na ndepụta ahụ buru ibu ma ọ bụ nwere ntinye ezighi ezi.',
+  sourcePickerReadonlyDescription: 'Naanị maka ịgụ. Enweghị ike ịgbanwe nhọrọ ahụ.',
   provenancePanelLimit: 'Naanị ihe {count} mbụ ka egosiri.',
   retrievalResultsInputLimit: 'Ọ bụ naanị nsonaazụ ọchụchọ {count} mbụ n’ime {total} ka a na-edobe.',
   ingestionQueueInputLimit: 'Ọ bụ naanị ihe {count} mbụ n’ime ihe {total} nọ n’ahịrị nchere ka a na-edobe.',

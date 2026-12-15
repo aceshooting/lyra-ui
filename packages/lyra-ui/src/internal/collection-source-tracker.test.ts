@@ -74,4 +74,57 @@ describe('SnapshotProperty', () => {
     expect(property.assign(host, 'items', 'x')).to.equal(false);
     expect(normalized).to.equal(5);
   });
+
+  it('keeps the latest snapshot when normalization reentrantly replaces the property', () => {
+    const updates: Array<readonly string[]> = [];
+    const replacement = ['newer'];
+    const property = new SnapshotProperty<readonly string[]>([], (input) => {
+      if (!Array.isArray(input)) return Object.freeze([]);
+      const items: string[] = [];
+      for (let index = 0; index < input.length; index += 1) {
+        const descriptor = Object.getOwnPropertyDescriptor(input, String(index));
+        if (descriptor && 'value' in descriptor && typeof descriptor.value === 'string') {
+          items.push(descriptor.value);
+        }
+      }
+      return Object.freeze(items);
+    });
+    const host = { requestUpdate: () => updates.push(property.read()) };
+    const reentrant = new Proxy(['stale'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') property.assign(host, 'items', replacement);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+
+    expect(property.assign(host, 'items', reentrant)).to.equal(false);
+    expect(property.read()).to.deep.equal(['newer']);
+    expect(updates).to.deep.equal([['newer']]);
+    expect(property.assign(host, 'items', replacement)).to.equal(false);
+
+    const revert = new Proxy(['dropped'], {
+      getOwnPropertyDescriptor(target, key) {
+        if (key === '0') property.assign(host, 'items', replacement);
+        return Reflect.getOwnPropertyDescriptor(target, key);
+      },
+    });
+    expect(property.assign(host, 'items', revert)).to.equal(false);
+    expect(property.read()).to.deep.equal(['newer']);
+  });
+
+  it('re-normalizes a previously tracked source after forgetSource()', () => {
+    let limit = 1;
+    const property = new SnapshotProperty<readonly string[]>([], (input) =>
+      Object.freeze(Array.isArray(input) ? input.slice(0, limit).filter((v): v is string => typeof v === 'string') : []),
+    );
+    const host = { requestUpdate: () => undefined };
+    const source = ['a', 'b'];
+    expect(property.assign(host, 'items', source)).to.equal(true);
+    expect(property.read()).to.deep.equal(['a']);
+    limit = 2;
+    expect(property.assign(host, 'items', source)).to.equal(false);
+    property.forgetSource();
+    expect(property.assign(host, 'items', source)).to.equal(true);
+    expect(property.read()).to.deep.equal(['a', 'b']);
+  });
 });

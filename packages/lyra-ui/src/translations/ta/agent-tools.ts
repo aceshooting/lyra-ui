@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'மாறி {index} மதிப்பு',
   schemaViewerLimit: 'முதல் {count} ஸ்கீமா முனைகள் மட்டுமே காட்டப்படுகின்றன.',
   subagentPanelLimit: 'முதல் {count} துணைமுகவர் இயக்கங்கள் மட்டுமே காட்டப்படுகின்றன.',
+  subagentPanelLimitAllOmitted: 'காட்சி வரம்பை எட்டியதால் துணைமுகவர் இயக்கங்கள் தவிர்க்கப்பட்டன.',
   evaluationDashboardLabel: 'மதிப்பீட்டுப் பலகம்',
   evaluationDashboardRunsLabel: 'மதிப்பீட்டு இயக்கங்கள்',
   evaluationDashboardNoRuns: 'இன்னும் மதிப்பீட்டு இயக்கங்கள் இல்லை',

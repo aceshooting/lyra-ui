@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'متغير {index} جو قدر',
   schemaViewerLimit: 'رڳو پهريان {count} اسڪيمه نوڊ ڏيکاريل آهن.',
   subagentPanelLimit: 'رڳو پهريان {count} ذيلي ايجنٽ جا عمل ڏيکاريل آهن.',
+  subagentPanelLimitAllOmitted: 'ڏيکارڻ جي حد پوري ٿيڻ ڪري ذيلي ايجنٽ جا عمل ڇڏيا ويا.',
   evaluationDashboardLabel: 'جائزي جو ڊيش بورڊ',
   evaluationDashboardRunsLabel: 'جائزي جا عمل',
   evaluationDashboardNoRuns: 'اڃا جائزي جو ڪو عمل ناهي',

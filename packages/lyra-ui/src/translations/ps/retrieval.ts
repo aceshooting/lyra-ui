@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} سرچینې سره سمون لري',
   },
   sourcePickerLimit: 'ځینې سرچینې نه ښودل کیږي ځکه چې لیست ډیر لوی دی یا ناسم ننوتنې لري.',
+  sourcePickerReadonlyDescription: 'یوازې د لوستلو لپاره. ټاکنه نشي بدلېدای.',
   provenancePanelLimit: 'یوازې لومړی {count} توکي ښودل شوي.',
   retrievalResultsInputLimit: 'د لټون له {total} پایلو څخه یوازې لومړۍ {count} ساتل کېږي.',
   ingestionQueueInputLimit: 'د کتار له {total} توکو څخه یوازې لومړي {count} ساتل کېږي.',

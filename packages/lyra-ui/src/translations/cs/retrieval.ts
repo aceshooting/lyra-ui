@@ -289,6 +289,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} odpovídajících zdrojů',
   },
   sourcePickerLimit: 'Některé zdroje se nezobrazují, protože seznam je příliš velký nebo obsahuje neplatné položky.',
+  sourcePickerReadonlyDescription: 'Jen pro čtení. Výběr nelze změnit.',
   provenancePanelLimit: 'Je zobrazeno pouze prvních {count} položek.',
   retrievalResultsInputLimit: 'Zachovány jsou pouze první výsledky vyhledávání: {count} z {total}.',
   ingestionQueueInputLimit: 'Zachovány jsou pouze první položky fronty: {count} z {total}.',

@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} sources correspondent',
   },
   sourcePickerLimit: 'Certaines sources ne sont pas affichées, car la liste est trop volumineuse ou contient des entrées non valides.',
+  sourcePickerReadonlyDescription: 'Lecture seule. La sélection ne peut pas être modifiée.',
   provenancePanelLimit: 'Seuls les {count} premiers éléments sont affichés.',
   retrievalResultsInputLimit: 'Seuls les {count} premiers résultats de recherche sur {total} sont conservés.',
   ingestionQueueInputLimit: 'Seuls les {count} premiers éléments de la file sur {total} sont conservés.',

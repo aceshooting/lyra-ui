@@ -7,6 +7,8 @@ export type TimeScaleUnit = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'yea
 export const TIME_SCALE_UNITS: readonly TimeScaleUnit[] = Object.freeze(['hour', 'day', 'week', 'month', 'quarter', 'year']);
 
 const HOUR_MS = 3_600_000;
+/** The latest (and, negated, the earliest) time a `Date` can hold. */
+const MAX_DATE_MS = 8_640_000_000_000_000;
 const MONTH_DAYS = 365.2425 / 12;
 const NOMINAL: Record<TimeScaleUnit, number> = {
   hour: HOUR_MS,
@@ -26,16 +28,21 @@ function monthsOf(unit: TimeScaleUnit): number {
   return unit === 'month' ? 1 : unit === 'quarter' ? 3 : 12;
 }
 
-/** The start of the unit containing a wall time; weeks start on `firstDay` (0 = Sunday). */
+/** The first day of the calendar unit (month or coarser) `count` units after the one containing a wall time. */
+function calendarBoundary(wall: number, unit: TimeScaleUnit, count: number): number {
+  const date = new Date(Math.floor(wall / DAY_MS) * DAY_MS);
+  const step = monthsOf(unit);
+  return new Date(0).setUTCFullYear(date.getUTCFullYear(), (Math.floor(date.getUTCMonth() / step) + count) * step, 1);
+}
+
+/** The start of the unit containing a wall time; weeks start on `firstDay` (0 = Sunday). `NaN` for
+ *  a month or coarser unit that starts before the earliest date. */
 export function floorWall(wall: number, unit: TimeScaleUnit, firstDay: number): number {
   if (unit === 'hour') return Math.floor(wall / HOUR_MS) * HOUR_MS;
   const day = Math.floor(wall / DAY_MS);
   if (unit === 'day') return day * DAY_MS;
   if (unit === 'week') return (day - ((dayOfWeek(day) - firstDay + 7) % 7)) * DAY_MS;
-  const date = new Date(day * DAY_MS);
-  const step = monthsOf(unit);
-  const month = Math.floor(date.getUTCMonth() / step) * step;
-  return new Date(0).setUTCFullYear(date.getUTCFullYear(), month, 1);
+  return calendarBoundary(wall, unit, 0);
 }
 
 /** A unit boundary moved by whole units (calendar units keep the first of the month). */
@@ -57,16 +64,22 @@ export function scaleTiers(scale: TimeScaleUnit): { readonly major: TimeScaleUni
   }
 }
 
-/** Contiguous unit ticks `[start, end)` covering `[from, to)`, at most `max` of them. */
+/** Contiguous unit ticks `[start, end)` covering `[from, to)`, at most `max` of them. A unit
+ *  reaching past the earliest or latest date is cut there, so every tick has valid bounds. */
 export function wallTicks(from: number, to: number, unit: TimeScaleUnit, firstDay: number, max = 2_000): { start: number; end: number }[] {
   const ticks: { start: number; end: number }[] = [];
   if (!Number.isFinite(from) || !Number.isFinite(to)) return ticks;
-  let start = floorWall(from, unit, firstDay);
+  const floor = floorWall(from, unit, firstDay);
+  let start = floor >= -MAX_DATE_MS ? floor : -MAX_DATE_MS;
+  // Counted from the unit itself: a cut first tick is shorter than one unit.
+  let next = Number.isNaN(floor) ? calendarBoundary(from, unit, 1) : addWall(floor, unit, 1);
   while (ticks.length < max) {
-    const end = addWall(start, unit, 1);
+    const end = next <= MAX_DATE_MS ? next : MAX_DATE_MS;
+    if (!(end > start)) break;
     ticks.push({ start, end });
-    if (end >= to || !(end > start)) break;
+    if (end >= to) break;
     start = end;
+    next = addWall(start, unit, 1);
   }
   return ticks;
 }

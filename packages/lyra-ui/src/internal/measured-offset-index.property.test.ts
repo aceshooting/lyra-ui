@@ -157,4 +157,49 @@ describe('measured offset index properties', () => {
     expect(index.total).to.equal(1 + 2 + 5 + 6 + 7 + 8);
     expect(index.offsetOf(4)).to.equal(1 + 2 + 5 + 6);
   });
+
+  it('skips the rebuild on a same-length resize and grows or appends without whole-index work', () => {
+    // These paths differ from a full rebuild only in cost, so the internal passes are counted.
+    interface IndexInternals {
+      rebuild(heights: number[]): void;
+      rawOffset(count: number): number;
+    }
+    const internals = MeasuredOffsetIndex.prototype as unknown as IndexInternals;
+    const { rebuild, rawOffset } = internals;
+    const arrayFrom = Array.from;
+    let rebuilds = 0;
+    let walks = 0;
+    let copies = 0;
+    const counted = (run: () => void): { rebuilds: number; walks: number; copies: number } => {
+      rebuilds = walks = copies = 0;
+      internals.rebuild = function (heights) { rebuilds += 1; rebuild.call(this, heights); };
+      internals.rawOffset = function (count) { walks += 1; return rawOffset.call(this, count); };
+      Array.from = ((...args: Parameters<typeof arrayFrom>) => {
+        copies += 1;
+        return arrayFrom.apply(Array, args);
+      }) as typeof Array.from;
+      try {
+        run();
+      } finally {
+        internals.rebuild = rebuild;
+        internals.rawOffset = rawOffset;
+        Array.from = arrayFrom;
+      }
+      return { rebuilds, walks, copies };
+    };
+    const none = { rebuilds: 0, walks: 0, copies: 0 };
+
+    const index = new MeasuredOffsetIndex(12, 33);
+    expect(counted(() => index.resize(33)), 'same length').to.deep.equal(none);
+    expect(counted(() => index.resize(64)), 'growth').to.deep.equal(none);
+    expect(index.total).to.equal(64 * 12);
+    expect(counted(() => index.resize(10)).rebuilds, 'shrinking does rebuild').to.equal(1);
+
+    const huge = new MeasuredOffsetIndex(10, 0, { maximumTotal: Number.MAX_VALUE });
+    huge.append([Number.MAX_VALUE, Number.MAX_VALUE, 1, 1]);
+    expect(counted(() => huge.append([5, 6])), 'append behind an overflowing prefix').to.deep.equal(none);
+    huge.set(0, 1);
+    huge.set(1, 1);
+    expect(huge.total).to.equal(15);
+  });
 });

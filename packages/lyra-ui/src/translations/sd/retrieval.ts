@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ذريعا ملن ٿا',
   },
   sourcePickerLimit: 'ڪجھ ذريعا نه ڏيکاريا ويا آهن ڇاڪاڻ ته فهرست تمام وڏي آهي يا ان ۾ غلط داخلائون آهن.',
+  sourcePickerReadonlyDescription: 'رڳو پڙهڻ لاءِ. چونڊ تبديل نٿي ڪري سگهجي.',
   provenancePanelLimit: 'صرف پھريون {count} شيون ڏيکاريل آھن.',
   retrievalResultsInputLimit: '{total} ڳولا جي نتيجن مان رڳو پهريان {count} رکيا وڃن ٿا.',
   ingestionQueueInputLimit: 'قطار جي {total} شين مان رڳو شروعاتي {count} شيون رکيون وڃن ٿيون.',

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '{index}-oʻzgaruvchi qiymati',
   schemaViewerLimit: 'Faqat dastlabki {count} ta sxema tuguni koʻrsatilmoqda.',
   subagentPanelLimit: 'Faqat dastlabki {count} ta yordamchi agent ishi koʻrsatilmoqda.',
+  subagentPanelLimitAllOmitted: 'Koʻrsatish chegarasiga yetilgani sababli yordamchi agent ishlari tushirib qoldirildi.',
   evaluationDashboardLabel: 'Baholash boshqaruv paneli',
   evaluationDashboardRunsLabel: 'Baholash ishlari',
   evaluationDashboardNoRuns: 'Hali baholash ishlari yoʻq',

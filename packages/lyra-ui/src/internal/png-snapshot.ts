@@ -39,7 +39,8 @@ function resolveSnapshotBackground(host: Element, background: unknown): string |
   return toRgbaString(rgba);
 }
 
-function releaseCanvas(canvas: HTMLCanvasElement): void {
+/** Frees a temporary canvas's backing store without waiting for garbage collection. */
+export function releaseCanvas(canvas: HTMLCanvasElement): void {
   canvas.width = 0;
   canvas.height = 0;
 }

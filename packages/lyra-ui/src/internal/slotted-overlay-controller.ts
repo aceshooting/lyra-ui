@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { assignedSlotOf } from './composed-tree.js';
+import { assignedSlotOf, sameNodes } from './composed-tree.js';
+import { OwnedMutationObserver } from './owned-observer.js';
 import { tag } from './prefix.js';
 import { isSlotElement } from './slot-content.js';
 
@@ -89,10 +90,15 @@ export class SlottedOverlayController implements ReactiveController {
   #connected = false;
   #generation = 0;
   #reconcilePending = false;
+  readonly #removalObserver: OwnedMutationObserver;
+  #observedRoots: readonly Node[] = [];
 
   constructor(host: SlottedOverlayHost, slot: () => HTMLSlotElement | null | undefined) {
     this.#host = host;
     this.#slot = slot;
+    this.#removalObserver = new OwnedMutationObserver(host, () => {
+      if (this.#connected) this.#sync();
+    });
     host.addController(this);
   }
 
@@ -115,8 +121,21 @@ export class SlottedOverlayController implements ReactiveController {
   }
 
   hostUpdated(): void {
+    // An update pending at disconnect still flushes; reconnecting binds and reconciles afresh.
+    if (!this.#connected) return;
     const slotChanged = this.#bindSlot();
-    if (!this.#reconcilePending && !slotChanged) return;
+    if (!this.#reconcilePending && !slotChanged) {
+      // A tracked overlay can leave the slot without a slotchange or lifecycle event (an ancestor
+      // inside the slotted content removed), so re-verify on every host update as well, deferred
+      // so a changed answer schedules the next host update outside this one.
+      if (this.#tracked.size > 0) {
+        const generation = this.#generation;
+        queueMicrotask(() => {
+          if (this.#connected && generation === this.#generation) this.#sync();
+        });
+      }
+      return;
+    }
     this.#reconcilePending = false;
     const generation = this.#generation;
     queueMicrotask(() => {
@@ -180,6 +199,7 @@ export class SlottedOverlayController implements ReactiveController {
   };
 
   #reconcile(): void {
+    const previous = [...this.#tracked];
     this.#tracked.clear();
     const slot = this.#slot();
     if (slot) {
@@ -202,8 +222,34 @@ export class SlottedOverlayController implements ReactiveController {
           }
         }
       }
+      // The bounded scan stopped early: an overlay it never reached but tracked from its own
+      // lifecycle event stays tracked while it is still open and assigned (#sync re-verifies).
+      if (pending.length > 0) for (const overlay of previous) this.#tracked.add(overlay);
     }
     this.#sync();
+  }
+
+  /**
+   * Watches the root of every tree between a tracked overlay and the document while anything is
+   * tracked, because removing an ancestor of an open overlay inside slotted content changes no
+   * slot assignment and the disconnected overlay emits nothing.
+   */
+  #watchTracked(): void {
+    const roots = new Set<Node>();
+    for (const overlay of this.#connected ? this.#tracked : []) {
+      let root: Node = overlay.getRootNode();
+      while (!roots.has(root)) {
+        roots.add(root);
+        const host = root.nodeType === 11 ? (root as ShadowRoot).host : null;
+        if (!host) break;
+        root = host.getRootNode();
+      }
+    }
+    const next = [...roots];
+    if (sameNodes(next, this.#observedRoots)) return;
+    this.#observedRoots = next;
+    this.#removalObserver.clear();
+    for (const root of next) this.#removalObserver.observe(root, { childList: true, subtree: true });
   }
 
   #sync(): void {
@@ -215,6 +261,7 @@ export class SlottedOverlayController implements ReactiveController {
         this.#tracked.delete(overlay);
       }
     }
+    this.#watchTracked();
     const next = this.#tracked.size > 0;
     if (next === this.#open) return;
     this.#open = next;

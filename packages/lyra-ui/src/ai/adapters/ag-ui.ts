@@ -1,3 +1,5 @@
+import { cloneOwnedValue } from '../../internal/owned-value-clone.js';
+import { utf8ByteLength } from '../../internal/utf8.js';
 import type { LimitOverrides } from '../snapshot.js';
 import {
   DEFAULT_AGENT_STREAM_LIMITS,
@@ -10,11 +12,9 @@ import type { ChatMessage, ChatMessageRole, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
-  cloneOwnedValue,
   createProviderSnapshotBudget,
   resolveProviderSnapshotLimits,
   snapshotProviderValue,
-  utf8ByteLength,
   type ProviderSnapshotLimits,
 } from '../snapshot.js';
 

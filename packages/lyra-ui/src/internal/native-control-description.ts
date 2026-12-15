@@ -8,27 +8,26 @@ export interface NativeControlDescriptionLease {
   release(): void;
 }
 
+/** Nodes read per mutation batch before refreshing instead: re-resolving a few ids is cheaper. */
+const MAX_SCANNED_NODES = 512;
+
 function descriptionRecordsMatter(
   records: readonly MutationRecord[],
   ids: ReadonlySet<string>,
   referenced: ReadonlySet<Element>,
   root: Node | undefined,
 ): boolean {
+  let visited = 0;
   const affects = (node: Node): boolean => {
     if (node.nodeType !== 1) return false;
+    if (++visited > MAX_SCANNED_NODES) return true;
     const element = node as Element;
     if (referenced.has(element) || ids.has(element.id)) return true;
     for (const reference of referenced) if (element.contains(reference)) return true;
-    const pending: Element[] = [element];
-    let visited = 0;
-    while (pending.length) {
-      if (++visited > 4096) return true;
-      const descendant = pending.pop()!;
-      if (ids.has(descendant.id)) return true;
-      for (const child of descendant.children) {
-        if (pending.length > 4096) return true;
-        pending.push(child);
-      }
+    if (element.childElementCount === 0) return false;
+    const descendants = element.ownerDocument.createTreeWalker(element, 1);
+    while (descendants.nextNode()) {
+      if (++visited > MAX_SCANNED_NODES || ids.has((descendants.currentNode as Element).id)) return true;
     }
     return false;
   };
@@ -65,6 +64,7 @@ export function acquireNativeControlDescription(
   let target: HTMLElement | null = null;
   let localIds = '';
   let active = true;
+  let refreshGeneration = 0;
   let hostObserver: MutationObserver | undefined;
   let hostObserverDocument: Document | undefined;
   let stopRootObservation: InheritedAttributeRelease | undefined;
@@ -130,6 +130,7 @@ export function acquireNativeControlDescription(
 
   const refresh = (): void => {
     if (!active) return;
+    const generation = ++refreshGeneration;
     const nextRoot = host.getRootNode();
     const describedBy = host.getAttribute('aria-describedby');
     const nextIds = new Set(asciiWhitespaceTokens(describedBy));
@@ -192,6 +193,9 @@ export function acquireNativeControlDescription(
     }
     if (stopRootObservation && rootObserverDocument === nextDocument && observedRoot === nextRoot) return;
     disconnectRoot();
+    // Releasing the old root delivers its pending records to other subscribers, which can release
+    // or refresh this lease; that newer state already owns the observation.
+    if (!active || generation !== refreshGeneration) return;
     const release = subscribeInheritedAttributes(nextRoot, Observer, {
       attributes: ['id'],
       childList: true,

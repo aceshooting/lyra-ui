@@ -1,3 +1,4 @@
+import { utf8ByteLength } from './utf8.js';
 import type { PapaParseApi } from './papaparse-loader.js';
 import { requireOwnDataValue } from './data-descriptors.js';
 import {
@@ -652,20 +653,6 @@ export async function parseDelimitedRecordsYielding(parser: PapaParseApi, text: 
 export function ownTableValue(value: unknown, key: PropertyKey): unknown {
   if (typeof value !== 'object' || value === null) throw new TypeError('Invalid table input.');
   return requireOwnDataValue(value, key, 'Table input must use data properties.');
-}
-
-/** UTF-8 byte count without encoding: a lone surrogate counts 3, like `TextEncoder`'s U+FFFD. */
-function utf8ByteLength(text: string): number {
-  let bytes = text.length;
-  for (let index = 0; index < text.length; index++) {
-    const code = text.charCodeAt(index);
-    if (code < 0x80) continue;
-    if (code < 0x800) bytes += 1;
-    else if (code >= 0xd800 && code <= 0xdbff && index + 1 < text.length &&
-      text.charCodeAt(index + 1) >= 0xdc00 && text.charCodeAt(index + 1) <= 0xdfff) { bytes += 2; index++; }
-    else bytes += 2;
-  }
-  return bytes;
 }
 
 /** Owns a bounded grid of scalar cells without walking arbitrary consumer object graphs. */

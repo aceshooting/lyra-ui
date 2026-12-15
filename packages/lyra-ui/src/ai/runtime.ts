@@ -1,3 +1,4 @@
+import { utf8ByteLength } from '../internal/utf8.js';
 import type { LimitOverrides } from './snapshot.js';
 import type {
   AgentStatus,
@@ -14,7 +15,6 @@ import { positiveInteger } from '../internal/numbers.js';
 import {
   createProviderSnapshotBudget,
   snapshotProviderValue,
-  utf8ByteLength,
   type ProviderSnapshotLimits,
 } from './snapshot.js';
 

@@ -1,17 +1,24 @@
 import { finiteCount, positiveInteger } from './numbers.js';
 
+/** How many leading entries of a page-size option list are inspected; a selector never offers
+ *  more choices than this, and a huge sparse array cannot stall the caller. */
+export const MAX_PAGE_SIZE_OPTION_ENTRIES = 1000;
+
 /**
  * The choices a page-size selector renders: the configured sizes that are finite positive
  * integers, de-duplicated and sorted ascending, with the applied `current` size merged in when it
  * is itself a positive integer, so the selector can always display the size actually in effect.
- * A non-array input yields only the applied size.
+ * A non-array input yields only the applied size. Entries are read by index (an array's own
+ * iterator is never consulted) and only the first {@link MAX_PAGE_SIZE_OPTION_ENTRIES} count.
  */
 export function pageSizeChoices(options: unknown, current: number): number[] {
   const sizes = new Set<number>();
   try {
     if (Array.isArray(options)) {
-      for (const value of options as readonly unknown[]) {
-        const size = positiveInteger(value, 0);
+      const list = options as readonly unknown[];
+      const length = Math.min(list.length, MAX_PAGE_SIZE_OPTION_ENTRIES);
+      for (let index = 0; index < length; index += 1) {
+        const size = positiveInteger(list[index], 0);
         if (size > 0) sizes.add(size);
       }
     }

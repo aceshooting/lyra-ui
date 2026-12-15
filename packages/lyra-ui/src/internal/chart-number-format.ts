@@ -1,4 +1,5 @@
 import { getNumberFormat } from './intl-cache.js';
+import { finiteNumber } from './numbers.js';
 import {
   callerFormatterCell,
   callerFormatterResult,
@@ -42,14 +43,15 @@ export function formatChartValue(
   format?: Intl.NumberFormat,
   base = 3,
 ): string {
-  const magnitude = Math.abs(value);
+  const safe = finiteNumber(value, 0) + 0;
+  const magnitude = Math.abs(safe);
   if (magnitude > 0 && magnitude < 1e-18) {
-    return getNumberFormat(locale, { notation: 'scientific', maximumSignificantDigits: 3 }).format(value);
+    return getNumberFormat(locale, { notation: 'scientific', maximumSignificantDigits: 3 }).format(safe);
   }
-  const digits = chartValueFractionDigits(value, base);
+  const digits = chartValueFractionDigits(safe, base);
   return digits > base
-    ? getNumberFormat(locale, { maximumFractionDigits: digits }).format(value)
-    : (format ?? getNumberFormat(locale, base === 3 ? undefined : { maximumFractionDigits: base })).format(value);
+    ? getNumberFormat(locale, { maximumFractionDigits: digits }).format(safe)
+    : (format ?? getNumberFormat(locale, base === 3 ? undefined : { maximumFractionDigits: base })).format(safe);
 }
 
 /** Categorical chart palette token cycling over the 8-slot `--lr-color-chart-*` ramp. */

@@ -3079,7 +3079,52 @@ describe('LyraElement shared host contracts', () => {
     }
   });
 
-  it('cancels the post-hydration timer and clears deferred seeds on disconnect using owner realm timers', async () => {
+  it('runs deferred hydration seeds and the correction after a same-task move of a hydrated element', async () => {
+    const el = hydratingDemo();
+    let seeds = 0;
+    el[SEED_FIRST_RENDER_STATE](() => { seeds += 1; });
+    const first = document.createElement('div');
+    const second = document.createElement('div');
+    document.body.append(first, second);
+    first.append(el);
+    try {
+      await el.updateComplete;
+      expect(el.updates).to.equal(1);
+      // Disconnect and reconnect in one task, before the post-hydration timer fires.
+      second.append(el);
+      await settleHydration(el);
+      expect(seeds, 'the deferred seed survives the move').to.equal(1);
+      expect(el.updates, 'the corrective update still runs after the move').to.equal(2);
+      let ranSynchronously = false;
+      el[SEED_FIRST_RENDER_STATE](() => { ranSynchronously = true; });
+      expect(ranSynchronously, 'hydration is released after the moved drain').to.equal(true);
+    } finally {
+      first.remove();
+      second.remove();
+    }
+  });
+
+  it('runs deferred hydration seeds once a hydrated element removed before the drain reconnects', async () => {
+    const el = hydratingDemo();
+    let seeds = 0;
+    el[SEED_FIRST_RENDER_STATE](() => { seeds += 1; });
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      el.remove();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(seeds, 'nothing runs while detached').to.equal(0);
+      document.body.append(el);
+      await settleHydration(el);
+      expect(seeds).to.equal(1);
+      expect(el.updates).to.equal(2);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('cancels the post-hydration timer and holds deferred seeds on disconnect using owner realm timers', async () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);
     const frameDoc = iframe.contentDocument!;
@@ -3147,15 +3192,24 @@ describe('LyraElement shared host contracts', () => {
     // Reentrant beginAbortableLoad() inside beginAbortableLoad()'s abort must not recurse on the old signal.
     let abortCount = 0;
     let reentered = false;
+    let reentrant: AbortSignal | undefined;
     third.addEventListener('abort', () => {
       abortCount += 1;
       if (!reentered) {
         reentered = true;
         el.startLoad();
+        reentrant = el.signal;
       }
     });
     el.startLoad();
+    const fourth = el.signal!;
     expect(abortCount).to.equal(1);
+    // The controller created reentrantly is superseded by this call, so it must not be orphaned live.
+    expect(reentrant !== undefined && reentrant !== third && reentrant !== fourth).to.equal(true);
+    expect(reentrant!.aborted).to.equal(true);
+    expect(fourth.aborted).to.equal(false);
+    el.startLoad();
+    expect(fourth.aborted, 'the surviving controller is the tracked one').to.equal(true);
   });
 
   it('defers remaining scheduleAfterUpdate callbacks when an earlier callback disconnects the host mid-drain', async () => {

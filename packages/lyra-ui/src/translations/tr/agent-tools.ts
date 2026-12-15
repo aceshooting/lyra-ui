@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '{index}. değişkenin değeri',
   schemaViewerLimit: 'Yalnızca ilk {count} şema düğümü gösteriliyor.',
   subagentPanelLimit: 'Yalnızca ilk {count} alt aracı çalıştırması gösteriliyor.',
+  subagentPanelLimitAllOmitted: 'Bir görüntüleme sınırına ulaşıldığı için alt aracı çalıştırmaları atlandı.',
   evaluationDashboardLabel: 'Değerlendirme kontrol paneli',
   evaluationDashboardRunsLabel: 'Değerlendirme çalıştırmaları',
   evaluationDashboardNoRuns: 'Henüz değerlendirme çalıştırması yok',

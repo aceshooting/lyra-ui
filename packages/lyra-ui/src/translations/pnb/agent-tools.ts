@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'متغیر {index} دی قدر',
   schemaViewerLimit: 'صرف پہلے {count} سکیمہ نوڈ وکھائے گئے نیں۔',
   subagentPanelLimit: 'صرف پہلے {count} ذیلی ایجنٹ رن وکھائے گئے نیں۔',
+  subagentPanelLimitAllOmitted: 'ڈسپلے دی حد پوری ہون پاروں ذیلی ایجنٹ رن چھڈ دتے گئے نیں۔',
   evaluationDashboardLabel: 'جانچ ڈیش بورڈ',
   evaluationDashboardRunsLabel: 'جانچ رن',
   evaluationDashboardNoRuns: 'ہن تک کوئی جانچ رن نئیں',

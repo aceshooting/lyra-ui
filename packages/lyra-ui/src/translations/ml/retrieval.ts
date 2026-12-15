@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ഉറവിടങ്ങൾ പൊരുത്തപ്പെടുന്നു',
   },
   sourcePickerLimit: 'ലിസ്റ്റ് വളരെ വലുതായതിനാലോ അസാധുവായ എൻട്രികൾ ഉള്ളതിനാലോ ചില ഉറവിടങ്ങൾ കാണിക്കുന്നില്ല.',
+  sourcePickerReadonlyDescription: 'വായിക്കാൻ മാത്രം. തിരഞ്ഞെടുപ്പ് മാറ്റാൻ കഴിയില്ല.',
   provenancePanelLimit: 'ആദ്യത്തെ {count} ഇനങ്ങൾ മാത്രം കാണിക്കുന്നു.',
   retrievalResultsInputLimit: 'ആകെ {total} തിരയൽ ഫലങ്ങളിൽ ആദ്യത്തെ {count} എണ്ണം മാത്രം നിലനിർത്തുന്നു.',
   ingestionQueueInputLimit: 'ക്യൂവിലെ ആകെ {total} ഇനങ്ങളിൽ ആദ്യത്തെ {count} എണ്ണം മാത്രം നിലനിർത്തുന്നു.',

@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'د متغیر {index} ارزښت',
   schemaViewerLimit: 'یوازې لومړۍ {count} د سکیمې غوټې ښودل کېږي.',
   subagentPanelLimit: 'یوازې لومړۍ {count} د فرعي ایجنټ بهیرونه ښودل کېږي.',
+  subagentPanelLimitAllOmitted: 'د ښودلو حد ته د رسېدو له امله د فرعي ایجنټ بهیرونه پرېښودل شوي دي.',
   evaluationDashboardLabel: 'د ارزونې ډشبورډ',
   evaluationDashboardRunsLabel: 'د ارزونې بهیرونه',
   evaluationDashboardNoRuns: 'تر اوسه د ارزونې بهیر نشته',

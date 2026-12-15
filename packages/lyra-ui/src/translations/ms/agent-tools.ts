@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Nilai pemboleh ubah {index}',
   schemaViewerLimit: 'Hanya {count} nod skema pertama dipaparkan.',
   subagentPanelLimit: 'Hanya {count} larian subejen pertama dipaparkan.',
+  subagentPanelLimitAllOmitted: 'Larian subejen ditinggalkan kerana had paparan telah dicapai.',
   evaluationDashboardLabel: 'Papan pemuka penilaian',
   evaluationDashboardRunsLabel: 'Larian penilaian',
   evaluationDashboardNoRuns: 'Belum ada larian penilaian',

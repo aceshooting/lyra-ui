@@ -71,15 +71,18 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
   function stop(): void {
     attempt++;
     styleInvalidated = false;
-    const previousAbort = abort; abort = undefined;
-    previousAbort?.abort();
-    const previous = engine; engine = undefined;
-    try { previous?.dispose(); } catch { /* Optional cleanup cannot keep the layer. */ }
-    const previousMap = engineMap; engineMap = undefined;
+    // Retire all state first: the abort and dispose callbacks can start a newer attempt.
+    const previousAbort = abort, previous = engine, previousMap = engineMap;
+    abort = undefined; engine = undefined; engineMap = undefined;
     if (previousMap) { try { nativeCall(previousMap, 'off', 'click', onClick); } catch { /* The native map may be gone. */ } }
+    previousAbort?.abort();
+    try { previous?.dispose(); } catch { /* Optional cleanup cannot keep the layer. */ }
   }
   function start(map: object): void {
+    const expected = attempt + 1;
     stop();
+    // The retired engine's callbacks can remove the layer or move it to another map.
+    if (removed || attempt !== expected) return;
     const AbortControllerCtor = element.ownerDocument?.defaultView?.AbortController ?? AbortController;
     const ticket = attempt, controller = abort = new AbortControllerCtor();
     engineMap = map;
@@ -127,7 +130,8 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
   }
   function remove(): void {
     if (removed) return;
-    stop(); removed = true;
+    removed = true; // Before stop(): its dispose and abort callbacks can reenter.
+    stop();
     const owned = lease; lease = undefined; owned?.release();
     status = Object.freeze({ state: 'removed' });
     try { onStateChange?.(status); } catch { /* Observers cannot resurrect the layer. */ }
@@ -161,14 +165,9 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
     setVisible(value: boolean) { visible = Boolean(value); if (!removed) engine?.setVisible(visible); },
     async pick(point: readonly [number, number]) {
       const target = engine;
-      if (!target || !visible || removed) return null;
-      let hit: LyraMapCustomLayerPick | null;
-      try {
-        hit = await target.pick(point);
-      } catch {
-        return null;
-      }
-      return target === engine && visible && !removed ? hit : null;
+      if (!target || removed) return null;
+      const hit = await target.pick(point);
+      return target === engine && !removed ? hit : null;
     },
     remove,
   });

@@ -26,6 +26,7 @@ import '../components/lr-code-editor.js';
 import '../components/lr-color-picker.js';
 import '../components/lr-combobox.js';
 import '../components/lr-date-input.js';
+import '../components/lr-duration-input.js';
 import '../components/lr-emoji-picker.js';
 import '../components/lr-icon-button.js';
 import '../components/lr-input.js';
@@ -1419,6 +1420,62 @@ describe('external FACE label contract', () => {
       expect(semantic?.getAttribute('aria-label') ?? null, 'external label resumes once host attribute is removed').to.equal('External updated');
     } finally {
       container.remove();
+    }
+  });
+
+  it('keeps a padded host aria-label that trims to the external label text', async () => {
+    for (const name of ['input', 'textarea', 'markdown-editor', 'duration-input']) {
+      const { container, control, label } = mountFace({ name });
+      try {
+        label.textContent = 'Save';
+        await settle(control);
+        const named = (): string[] => composedElements(control)
+          .filter((element) => element !== control && element.matches('input, textarea') && element.getAttribute('aria-label') === 'Save')
+          .map((element) => element.localName);
+        const before = named();
+        expect(before.length, name).to.equal(1);
+
+        control.setAttribute('aria-label', ' Save ');
+        await settle(control);
+        expect(named(), name).to.deep.equal(before);
+
+        label.textContent = 'External updated';
+        await settle(control);
+        expect(named(), `${name} keeps the host name`).to.deep.equal(before);
+      } finally {
+        container.remove();
+      }
+    }
+  });
+
+  it('names a disabled control instead of an enabled button slotted into it', async () => {
+    for (const [name, slot, surface] of [
+      ['input', 'start', 'input'],
+      ['rich-text-editor', 'toolbar-end', '[part="content"]'],
+    ] as const) {
+      for (const buttonName of ['button', tag('button')]) {
+        const button = document.createElement(buttonName);
+        button.slot = slot;
+        button.textContent = 'Help';
+        const { container, control, label } = mountFace({
+          name,
+          setup: (target) => {
+            target.disabled = true;
+            target.append(button);
+          },
+        });
+        try {
+          label.textContent = 'Release notes';
+          const ready = (control as TestControl & { editorReady?: Promise<boolean> }).editorReady;
+          if (ready) expect(await ready).to.equal(true);
+          await settle(control);
+          const message = `${name} / ${buttonName}`;
+          expect(control.shadowRoot!.querySelector(surface)?.getAttribute('aria-label'), message).to.equal('Release notes');
+          expect(button.getAttribute('aria-label'), message).to.equal(null);
+        } finally {
+          container.remove();
+        }
+      }
     }
   });
 

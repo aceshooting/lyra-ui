@@ -138,4 +138,43 @@ describe('aria-reflection: description baseline updater coordination', () => {
       if (previousUpdater) registerDescriptionBaselineUpdater(previousUpdater);
     }
   });
+
+  it('finds the updater on the top window from a child frame for a defaultView-less document', async () => {
+    const sharedHost = highestReachableWindow(window) as Window & Record<symbol, unknown>;
+    const previousDescriptor = Object.getOwnPropertyDescriptor(sharedHost, UPDATER_KEY);
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const view = iframe.contentWindow! as Window & Record<string, unknown>;
+    const calls: string[] = [];
+    const ready = new Promise<void>((resolve, reject) => {
+      view['reflectionReady'] = resolve;
+      view['reflectionFailed'] = () => reject(new Error('could not load aria-reflection in the child frame'));
+    });
+    try {
+      sharedHost[UPDATER_KEY] = (target: HTMLElement, update: () => void): void => {
+        calls.push(target.localName);
+        update();
+      };
+      const script = iframe.contentDocument!.createElement('script');
+      script.type = 'module';
+      script.textContent = `
+        import(${JSON.stringify(new URL('./aria-reflection.ts', import.meta.url).href)}).then((reflection) => {
+          const inert = document.implementation.createHTMLDocument('detached-updater');
+          const target = inert.createElement('button');
+          inert.body.append(target);
+          reflection.updateDescriptionBaseline(target, () => { window.updateRan = true; });
+          window.reflectionReady();
+        }, window.reflectionFailed);
+      `;
+      iframe.contentDocument!.head.append(script);
+      await ready;
+      expect(Object.hasOwn(view, UPDATER_KEY), 'the child frame has no updater of its own').to.equal(false);
+      expect(view['updateRan']).to.equal(true);
+      expect(calls).to.deep.equal(['button']);
+    } finally {
+      iframe.remove();
+      if (previousDescriptor) Object.defineProperty(sharedHost, UPDATER_KEY, previousDescriptor);
+      else Reflect.deleteProperty(sharedHost, UPDATER_KEY);
+    }
+  });
 });

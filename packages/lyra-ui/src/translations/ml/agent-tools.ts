@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'വേരിയബിൾ {index}ന്റെ മൂല്യം',
   schemaViewerLimit: 'ആദ്യത്തെ {count} സ്കീമ നോഡുകൾ മാത്രമാണ് കാണിക്കുന്നത്.',
   subagentPanelLimit: 'ആദ്യത്തെ {count} സബ്-ഏജന്റ് റണ്ണുകൾ മാത്രമാണ് കാണിക്കുന്നത്.',
+  subagentPanelLimitAllOmitted: 'പ്രദർശന പരിധി എത്തിയതിനാൽ സബ്-ഏജന്റ് റണ്ണുകൾ ഒഴിവാക്കി.',
   evaluationDashboardLabel: 'മൂല്യനിർണ്ണയ ഡാഷ്ബോർഡ്',
   evaluationDashboardRunsLabel: 'മൂല്യനിർണ്ണയ റണ്ണുകൾ',
   evaluationDashboardNoRuns: 'ഇതുവരെ മൂല്യനിർണ്ണയ റണ്ണുകളില്ല',

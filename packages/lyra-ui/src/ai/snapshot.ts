@@ -1,4 +1,5 @@
 import { positiveInteger } from '../internal/numbers.js';
+import { utf8ByteLength } from '../internal/utf8.js';
 import { isCrossRealmPlainRecord } from '../internal/object-guards.js';
 
 /** Overrides for resource ceilings. An omitted or undefined value selects its default. */
@@ -57,50 +58,6 @@ export function createProviderSnapshotBudget(
 
 const dateGetTime = Date.prototype.getTime;
 const dateToIsoString = Date.prototype.toISOString;
-
-/**
- * Computes the exact UTF-8 byte length matching `TextEncoder.encode(value).byteLength` without
- * allocating a buffer. Valid surrogate pairs encode to 4 bytes; lone surrogates encode as U+FFFD
- * (3 bytes).
- * @internal
- */
-export function utf8ByteLength(value: string): number {
-  let bytes = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    const code = value.charCodeAt(index);
-    if (code < 0x80) {
-      bytes += 1;
-    } else if (code < 0x800) {
-      bytes += 2;
-    } else if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length) {
-      const next = value.charCodeAt(index + 1);
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        bytes += 4;
-        index += 1;
-      } else {
-        bytes += 3;
-      }
-    } else {
-      bytes += 3;
-    }
-  }
-  return bytes;
-}
-
-/**
- * Deeply clones a value already produced by {@link snapshotProviderValue} into independent
- * arrays and null-prototype records.
- * @internal
- */
-export function cloneOwnedValue<T>(value: T): T {
-  if (value === null || typeof value !== 'object') return value;
-  if (Array.isArray(value)) return value.map((item) => cloneOwnedValue(item)) as unknown as T;
-  const copy: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-  for (const [key, entry] of Object.entries(value)) {
-    copy[key] = cloneOwnedValue(entry);
-  }
-  return copy as T;
-}
 
 function fail(failure: ProviderSnapshotFailure, reason: string): ProviderSnapshotResult<never> {
   return { ok: false, failure, reason };

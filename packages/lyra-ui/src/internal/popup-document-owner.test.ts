@@ -438,7 +438,10 @@ it('creates adopted voice previews in the owner document and resolves relative m
   frameDocument.head.append(base);
   const element = document.createElement('lr-voice-picker') as HTMLElement & {
     updateComplete: Promise<unknown>;
+    value: string;
   };
+  // A preview only plays for a voice the picker can still represent; the committed value is one.
+  element.value = 'owner-voice';
   document.body.append(element);
   await element.updateComplete;
   frameDocument.adoptNode(element);

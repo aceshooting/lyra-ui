@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} bronnen komen overeen',
   },
   sourcePickerLimit: 'Sommige bronnen worden niet getoond omdat de lijst te groot is of ongeldige items bevat.',
+  sourcePickerReadonlyDescription: 'Alleen-lezen. De selectie kan niet worden gewijzigd.',
   provenancePanelLimit: 'Alleen de eerste {count} items worden getoond.',
   retrievalResultsInputLimit: 'Alleen de eerste {count} van {total} zoekresultaten worden behouden.',
   ingestionQueueInputLimit: 'Alleen de eerste {count} van {total} wachtrij-items worden behouden.',

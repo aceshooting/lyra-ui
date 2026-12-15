@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Luach athróige {index}',
   schemaViewerLimit: 'Ní thaispeántar ach an chéad {count} nód scéimre.',
   subagentPanelLimit: 'Ní thaispeántar ach an chéad {count} rith fo-ghníomhaire.',
+  subagentPanelLimitAllOmitted: 'Fágadh rití fo-ghníomhaire ar lár mar gur sroicheadh teorainn taispeána.',
   evaluationDashboardLabel: 'Deais meastóireachta',
   evaluationDashboardRunsLabel: 'Rití meastóireachta',
   evaluationDashboardNoRuns: 'Níl aon rití meastóireachta fós',

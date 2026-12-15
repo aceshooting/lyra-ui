@@ -43,6 +43,11 @@ const FIXED_CONTAINING_BLOCK_CONTAIN_RE = /paint|layout|strict|content/;
 const INLINE_REPLACED_ELEMENTS = /^(audio|canvas|embed|iframe|img|input|object|video)$/;
 const NON_ATOMIC_INLINE_DISPLAYS = /^(inline|inline list-item|ruby|inline ruby)$/;
 
+/** Whether a computed `display` generates a non-atomic inline box, which cannot be transformed. */
+export function isNonAtomicInlineDisplay(display: string): boolean {
+  return NON_ATOMIC_INLINE_DISPLAYS.test(display);
+}
+
 function isNonNoneCssValue(value: string | undefined): boolean {
   return Boolean(value) && value !== 'none';
 }
@@ -60,7 +65,7 @@ export function establishesFixedContainingBlock(element: Element): boolean {
   // Non-replaced inline boxes are not transformable and do not apply layout/paint containment.
   // Computed style retains those declarations, but they cannot establish a containing block.
   const nonAtomicInline =
-    isHtmlElement(element) && NON_ATOMIC_INLINE_DISPLAYS.test(css.display) &&
+    isHtmlElement(element) && isNonAtomicInlineDisplay(css.display) &&
     !INLINE_REPLACED_ELEMENTS.test(element.localName);
   // Internal table boxes other than cells do not apply layout/paint containment. Their valid
   // transforms and filters still establish containing blocks independently of containment.

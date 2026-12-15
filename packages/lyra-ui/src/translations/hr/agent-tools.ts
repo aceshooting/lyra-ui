@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Vrijednost varijable {index}',
   schemaViewerLimit: 'Prikazuje se samo prvih {count} čvorova sheme.',
   subagentPanelLimit: 'Prikazuje se samo prvih {count} izvođenja podagenata.',
+  subagentPanelLimitAllOmitted: 'Izvođenja podagenata izostavljena su jer je dosegnuto ograničenje prikaza.',
   evaluationDashboardLabel: 'Nadzorna ploča evaluacije',
   evaluationDashboardRunsLabel: 'Evaluacijska izvođenja',
   evaluationDashboardNoRuns: 'Još nema evaluacijskih izvođenja',

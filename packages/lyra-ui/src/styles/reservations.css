@@ -109,15 +109,16 @@
     margin-block: calc((var(--_lr-reserved-checkbox-target) - var(--_lr-reserved-checkbox-box)) / 2);
   }
 
-  /* Badge. Matches badge.styles.ts's default 'm' size: a thin-bordered inline box at least
-     --lr-badge-min-height tall, padded and set in the badge's own font size. The border is
-     transparent here; the reservation paints nothing. */
+  /* Badge. Matches badge.styles.ts's default 'm' size: a thin-bordered inline box padded and set in
+     the badge's own font size. --lr-badge-min-height already includes both borders; the upgraded
+     host is one border width taller than it, because its inline box sits on a line of the
+     surrounding text. The border is transparent here; the reservation paints nothing. */
   lr-badge:not(:defined) {
     display: inline-flex;
     align-items: center;
     box-sizing: border-box;
     max-inline-size: 100%;
-    min-block-size: calc(var(--lr-badge-min-height, var(--lr-size-1-25rem, 1.25rem)) + 2 * var(--lr-border-width-thin, 1px));
+    min-block-size: calc(var(--lr-badge-min-height, var(--lr-size-1-25rem, 1.25rem)) + var(--lr-border-width-thin, 1px));
     padding-inline: var(--lr-badge-padding-inline, var(--lr-space-s, 0.5rem));
     border: var(--lr-border-width-thin, 1px) solid transparent;
     font-family: var(--lr-font);

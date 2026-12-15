@@ -72,4 +72,49 @@ describe('SvgChartInteraction disconnect guards', () => {
     expect(el.shadowRoot!.querySelector('[part="tooltip"]')).to.equal(null);
     expect(internals.observedPlot !== undefined).to.equal(true);
   });
+
+  it('ignores touch pointerenter and guards pointerleave to the currently hovered mark', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement(tag('svg-chart-interaction-test-stub')) as StubSvgChart;
+    parent.append(el);
+    await el.updateComplete;
+
+    const firstMark = el.shadowRoot!.querySelector<SVGGElement>('g[data-index="0"]')!;
+    const secondMark = el.shadowRoot!.querySelector<SVGGElement>('g[data-index="1"]')!;
+    const baselineRequests = el.updateRequests;
+
+    // Touch entry must not open hover details or schedule an update.
+    firstMark.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'touch' }));
+    await el.updateComplete;
+    expect(el.interaction.detailId).to.equal(undefined);
+    expect(el.shadowRoot!.querySelector('[part="tooltip"]') === null).to.equal(true);
+    expect(el.updateRequests).to.equal(baselineRequests);
+
+    // Leaving an unhovered mark must not schedule an update.
+    firstMark.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+    expect(el.updateRequests).to.equal(baselineRequests);
+
+    // Mouse entry sets hoverId; repeating pointerenter on the same mark does not re-request update.
+    firstMark.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+    await el.updateComplete;
+    expect(el.interaction.detailId).to.equal('a');
+    const afterFirstEnter = el.updateRequests;
+    firstMark.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+    expect(el.updateRequests).to.equal(afterFirstEnter);
+
+    // Moving to a second mark then receiving a stale leave from the first preserves the second mark.
+    secondMark.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true, pointerType: 'mouse' }));
+    await el.updateComplete;
+    expect(el.interaction.detailId).to.equal('b');
+    const afterSecondEnter = el.updateRequests;
+    firstMark.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+    expect(el.interaction.detailId).to.equal('b');
+    expect(el.updateRequests).to.equal(afterSecondEnter);
+
+    // Leaving the active hovered mark clears hoverId.
+    secondMark.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerType: 'mouse' }));
+    await el.updateComplete;
+    expect(el.interaction.detailId).to.equal(undefined);
+    expect(el.shadowRoot!.querySelector('[part="tooltip"]') === null).to.equal(true);
+  });
 });

@@ -267,6 +267,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} sumber sepadan',
   },
   sourcePickerLimit: 'Sesetengah sumber tidak dipaparkan kerana senarai terlalu besar atau mengandungi entri tidak sah.',
+  sourcePickerReadonlyDescription: 'Baca sahaja. Pilihan tidak boleh diubah.',
   provenancePanelLimit: 'Hanya {count} item pertama dipaparkan.',
   retrievalResultsInputLimit: 'Hanya {count} hasil carian pertama daripada {total} dikekalkan.',
   ingestionQueueInputLimit: 'Hanya {count} item baris gilir pertama daripada {total} dikekalkan.',

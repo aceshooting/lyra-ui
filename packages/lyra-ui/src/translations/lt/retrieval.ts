@@ -289,6 +289,7 @@ const strings: LyraLocaleStrings = {
     other: 'Atitinka {count} šaltinių',
   },
   sourcePickerLimit: 'Kai kurie šaltiniai nerodomi, nes sąrašas per didelis arba jame yra netinkamų įrašų.',
+  sourcePickerReadonlyDescription: 'Tik skaityti. Pasirinkimo pakeisti negalima.',
   provenancePanelLimit: 'Rodomi tik pirmieji elementai: {count}.',
   retrievalResultsInputLimit: 'Išsaugoma tik pirmųjų gavimo rezultatų: {count} iš {total}.',
   ingestionQueueInputLimit: 'Išsaugoma tik pirmųjų eilės elementų: {count} iš {total}.',

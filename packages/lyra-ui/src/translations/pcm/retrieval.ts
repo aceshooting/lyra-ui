@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} source dem wey match',
   },
   sourcePickerLimit: 'Some sources no dey show because di list too big or e get invalid entries.',
+  sourcePickerReadonlyDescription: 'Na read-only. You no fit change di selection.',
   provenancePanelLimit: 'Na only di first {count} items dem show.',
   retrievalResultsInputLimit: 'Na only di first {count} out of {total} search results we dey keep.',
   ingestionQueueInputLimit: 'Na only di first {count} out of {total} items for queue we dey keep.',

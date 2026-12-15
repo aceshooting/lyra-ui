@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Wäert vun der Variabel {index}',
   schemaViewerLimit: 'Nëmmen déi éischt {count} Schema-Kniet ginn ugewisen.',
   subagentPanelLimit: 'Nëmmen déi éischt {count} Subagent-Leef ginn ugewisen.',
+  subagentPanelLimitAllOmitted: 'Subagent-Leef goufen ausgelooss, well eng Uweisungslimit erreecht gouf.',
   evaluationDashboardLabel: 'Evaluatiouns-Dashboard',
   evaluationDashboardRunsLabel: 'Evaluatiounsleef',
   evaluationDashboardNoRuns: 'Nach keng Evaluatiounsleef',

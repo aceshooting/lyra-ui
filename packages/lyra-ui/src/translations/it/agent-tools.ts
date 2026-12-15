@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Valore della variabile {index}',
   schemaViewerLimit: 'Vengono mostrati solo i primi {count} nodi dello schema.',
   subagentPanelLimit: 'Vengono mostrate solo le prime {count} esecuzioni di sottoagenti.',
+  subagentPanelLimitAllOmitted: 'Le esecuzioni di sottoagenti sono state omesse perché è stato raggiunto un limite di visualizzazione.',
   evaluationDashboardLabel: 'Dashboard di valutazione',
   evaluationDashboardRunsLabel: 'Esecuzioni di valutazione',
   evaluationDashboardNoRuns: 'Ancora nessuna esecuzione di valutazione',

@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} מקורות תואמים',
   },
   sourcePickerLimit: 'חלק מהמקורות אינם מוצגים כי הרשימה גדולה מדי או מכילה רשומות לא חוקיות.',
+  sourcePickerReadonlyDescription: 'לקריאה בלבד. לא ניתן לשנות את הבחירה.',
   provenancePanelLimit: 'רק {count} הפריטים הראשונים מוצגים.',
   retrievalResultsInputLimit: 'נשמרות רק {count} תוצאות החיפוש הראשונות מתוך {total}.',
   ingestionQueueInputLimit: 'נשמרים רק {count} הפריטים הראשונים בתור מתוך {total}.',

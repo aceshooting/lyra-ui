@@ -11,9 +11,11 @@ import '../components/lr-select.js';
 import '../components/lr-combobox.js';
 import '../components/lr-option.js';
 import '../components/lr-lite-chart.js';
+import '../components/lr-rich-text-editor.js';
 import type { LyraSelect } from '../components/lr-select.js';
 import type { LyraCombobox } from '../components/lr-combobox.js';
 import type { LyraLiteChart } from '../components/lr-lite-chart.js';
+import type { LyraRichTextEditor } from '../components/lr-rich-text-editor.js';
 import type { LyraDialog } from '../components/lr-dialog.js';
 
 // This page enforces the policy a strict consumer ships: styles only from same-origin sheets, so
@@ -168,6 +170,44 @@ describe('style-src CSP without unsafe-inline', () => {
     const point = el.shadowRoot!.querySelector<SVGElement>('[data-mark-hit-target="point"]')!;
     expect(getComputedStyle(point).pointerEvents).to.equal('all');
     expect(await settledViolations()).to.deep.equal([]);
+  });
+
+  it('lr-rich-text-editor mounts, edits and opens its link editor without inline styles', async () => {
+    let el!: LyraRichTextEditor;
+    const writes = await recordInlineStyleWrites(async () => {
+      el = await fixture<LyraRichTextEditor>(html`<lr-rich-text-editor label="Notes" rows="3"
+        value="<h2>Title</h2><p>Hello <strong>world</strong> <a href='https://example.com/'>link</a></p><ul><li><p>one</p></li></ul>"
+      ></lr-rich-text-editor>`);
+      expect(await el.editorReady).to.equal(true);
+      el.focus();
+      el.select();
+      expect(el.applyFormat('bold')).to.equal(true);
+      expect(el.insertContent('<p>More <em>text</em></p>', { as: 'html' })).to.equal(true);
+      el.select();
+      el.applyFormat('link');
+      await el.updateComplete;
+    });
+    expect(writes).to.deep.equal([]);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(getComputedStyle(base).getPropertyValue('--_lr-rich-text-editor-rows').trim()).to.equal('3');
+    expect(el.shadowRoot!.querySelector('[part="link-editor"]')).to.not.equal(null);
+    expect(el.shadowRoot!.querySelectorAll('style').length).to.equal(0);
+    expect(el.value).to.not.include('style');
+    expect(await settledViolations()).to.deep.equal([]);
+  });
+
+  it('lr-rich-text-editor drops style attributes from its value and never applies them', async () => {
+    const el = await fixture<LyraRichTextEditor>(html`<lr-rich-text-editor label="Notes"></lr-rich-text-editor>`);
+    expect(await el.editorReady).to.equal(true);
+    el.value = '<p style="color: red">Plain <span style="font-weight: 900">text</span></p><style>p { color: red; }</style>';
+    await el.updateComplete;
+    expect(el.value).to.equal('<p>Plain text</p>');
+    const content = el.shadowRoot!.querySelector<HTMLElement>('[part="content"]')!;
+    expect(content.querySelector('[style], style') === null).to.equal(true);
+    expect(getComputedStyle(content.querySelector('p')!).color).to.not.equal('rgb(255, 0, 0)');
+    // WebKit reports (without applying) the style attributes DOMPurify meets while parsing the
+    // untrusted input; nothing styled ever reaches the editor or its value.
+    expect((await settledViolations()).filter((entry) => !entry.startsWith('style-src-attr'))).to.deep.equal([]);
   });
 
   it('confirm() styles its description without a <style> element', async () => {

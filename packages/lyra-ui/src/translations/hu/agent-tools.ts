@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: '{index}. változó értéke',
   schemaViewerLimit: 'Csak az első {count} sémacsomópont látható.',
   subagentPanelLimit: 'Csak az első {count} alügynök-futtatás látható.',
+  subagentPanelLimitAllOmitted: 'Az alügynök-futtatások kimaradtak, mert elérték a megjelenítési korlátot.',
   evaluationDashboardLabel: 'Kiértékelési irányítópult',
   evaluationDashboardRunsLabel: 'Kiértékelési futtatások',
   evaluationDashboardNoRuns: 'Még nincs kiértékelési futtatás',

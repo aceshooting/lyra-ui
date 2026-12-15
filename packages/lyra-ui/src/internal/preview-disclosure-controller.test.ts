@@ -1,6 +1,7 @@
 import { expect, fixture, html as fixtureHtml } from '@open-wc/testing';
 import { LitElement, html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { createPreviewDisclosure } from './preview-disclosure-controller.js';
 
 class PreviewHost extends LitElement {
@@ -19,6 +20,7 @@ class PreviewHost extends LitElement {
 
   protected override render() {
     return html`<button part="base" @pointerenter=${() => this.preview.pointerEnter()} @pointerleave=${() => this.preview.pointerLeave()}
+      @focusin=${(event: FocusEvent) => this.preview.focusIn(event)} @focusout=${() => this.preview.focusOut()}
       >Cite</button><div part="popover" ?hidden=${!this.popoverOpen}>Preview</div>`;
   }
 }
@@ -102,5 +104,55 @@ describe('createPreviewDisclosure Escape routing', () => {
     document.dispatchEvent(esc);
     expect(esc.defaultPrevented, 'disconnected syncOpen must not register on the document overlay stack').to.equal(false);
     expect(el.popoverOpen).to.equal(true);
+  });
+});
+
+describe('createPreviewDisclosure across a detached interval', () => {
+  it('does not keep hover ownership taken while detached', async () => {
+    const el = await fixture<PreviewHost>(fixtureHtml`<h3c-preview-host></h3c-preview-host>`);
+    const parent = el.parentElement!;
+    const button = el.renderRoot.querySelector('button')!;
+    el.remove();
+    el.preview.pointerEnter();
+    parent.append(el);
+    await el.updateComplete;
+    await focusByKeyboard(button);
+    expect(el.popoverOpen, 'keyboard focus opens the preview').to.equal(true);
+    button.blur();
+    expect(el.popoverOpen, 'nothing holds the preview open after blur').to.equal(false);
+  });
+
+  it('does not keep focus ownership taken while detached', async () => {
+    const el = await fixture<PreviewHost>(fixtureHtml`<h3c-preview-host></h3c-preview-host>`);
+    const parent = el.parentElement!;
+    const outside = document.createElement('button');
+    parent.append(outside);
+    el.remove();
+    // Focus inside a detached host never counts as keyboard focus, so a focused connected element
+    // supplies the event.
+    outside.addEventListener('focusin', (event) => el.preview.focusIn(event), { once: true });
+    await focusByKeyboard(outside);
+    outside.blur();
+    parent.append(el);
+    await el.updateComplete;
+    el.preview.pointerEnter();
+    expect(el.popoverOpen).to.equal(true);
+    el.preview.pointerLeave();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(el.popoverOpen, 'nothing holds the preview open after the pointer leaves').to.equal(false);
+  });
+
+  it('registers the overlay on reconnect when the open state rendered while detached', async () => {
+    const el = await fixture<PreviewHost>(fixtureHtml`<h3c-preview-host></h3c-preview-host>`);
+    const parent = el.parentElement!;
+    el.remove();
+    await el.updateComplete;
+    el.popoverOpen = true;
+    await el.updateComplete;
+    parent.append(el);
+    await el.updateComplete;
+    expect(el.popoverOpen).to.equal(true);
+    escape();
+    expect(el.popoverOpen, 'Escape reached the overlay').to.equal(false);
   });
 });

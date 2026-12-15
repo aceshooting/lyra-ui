@@ -61,7 +61,7 @@ function fontSizePx(element: Element, view: Window): number {
  *
  * Negative and zero lengths are resolved faithfully rather than rejected (`-2rem` at a 16px root is
  * `-32`); this reports what a value means in pixels and leaves range policy to the caller. `NaN`,
- * `Infinity`, `''`, `null` and `undefined` all resolve to `undefined`.
+ * `Infinity`, `''`, `null`, `undefined` and any other non-string value all resolve to `undefined`.
  *
  * @returns pixels, or `undefined` for an unparseable value.
  */
@@ -73,6 +73,9 @@ export function resolveCssLength(
   // attribute was removed.
   if (value == null) return undefined;
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  // Untyped callers (a mixed array, a framework binding) can pass any other value; it has no
+  // length to parse.
+  if (typeof value !== 'string') return undefined;
 
   const match = CSS_LENGTH_RE.exec(value.trim());
   if (match === null) return undefined;

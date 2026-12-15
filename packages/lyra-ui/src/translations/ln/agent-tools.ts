@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Valeur ya variable {index}',
   schemaViewerLimit: 'Ba nœud ya schéma {count} ya liboso nde emonisami.',
   subagentPanelLimit: 'Ba exécution ya sous-agent {count} ya liboso nde emonisami.',
+  subagentPanelLimitAllOmitted: 'Ba exécution ya sous-agent elongolami mpo ndelo ya komonisa ekoki.',
   evaluationDashboardLabel: 'Dashboard ya évaluation',
   evaluationDashboardRunsLabel: 'Ba exécution ya évaluation',
   evaluationDashboardNoRuns: 'Ba exécution ya évaluation ezali naino te',

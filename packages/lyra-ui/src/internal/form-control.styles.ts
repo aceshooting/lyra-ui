@@ -1,6 +1,19 @@
 import { css, type CSSResult } from 'lit';
 import { visuallyHidden } from './a11y.js';
 
+/**
+ * Raises every listbox option row to the touch-target minimum under a touch or coarse pointer.
+ * An option rule reads it as `var(--_lr-sized-option-min-height, <its own resting height>)`, so an
+ * authored option min-height token still wins.
+ */
+export const listboxOptionTouchFloor = css`
+  @media (hover: none), (pointer: coarse) {
+    [part="listbox"] {
+      --_lr-sized-option-min-height: max(var(--lr-size-24px), var(--_lr-touch-target-min));
+    }
+  }
+`;
+
 /** Shares option geometry across select and combobox, including their explicit size tiers. */
 export const formControlListboxOptionSizes = css`
   [part="listbox"] {
@@ -19,11 +32,7 @@ export const formControlListboxOptionSizes = css`
     padding: var(--lr-select-option-padding, var(--lr-form-control-padding-block) var(--lr-form-control-padding-inline));
     font-size: var(--lr-form-control-font-size);
   }
-  @media (hover: none), (pointer: coarse) {
-    [part="listbox"] {
-      --_lr-sized-option-min-height: max(var(--lr-size-24px), var(--_lr-touch-target-min));
-    }
-  }
+  ${listboxOptionTouchFloor}
 `;
 
 /**
@@ -123,10 +132,12 @@ export const formControlFocusHalo = css`
  * `border-color 150ms, box-shadow 150ms`); unset, the field has no transition, exactly as before.
  * Same two-step adoption as {@link formControlFocusHalo}: the adopting sheet resolves
  * `--_lr-form-control-transition: var(--lr-form-control-transition, none);` on `:host` (and `none`
- * again under `prefers-reduced-motion: reduce`), then interpolates this on the field surface.
+ * again under `prefers-reduced-motion: reduce`), then interpolates this on the field surface. A
+ * `data-lr-motion="reduce"` scope resolves `--_lr-motion-animation` to `none`, which wins here too,
+ * so the attribute stops the transition even while the operating system allows motion.
  */
 export const formControlFieldTransition = css`
-  transition: var(--_lr-form-control-transition, none);
+  transition: var(--_lr-motion-animation, var(--_lr-form-control-transition, none));
 `;
 
 /**

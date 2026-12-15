@@ -271,6 +271,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ଉତ୍ସଗୁଡିକ ମେଳ |',
   },
   sourcePickerLimit: 'ତାଲିକା ଅତ୍ୟଧିକ ବଡ଼ ହୋଇଥିବାରୁ କିମ୍ବା ଅବୈଧ ଏଣ୍ଟ୍ରି ଥିବାରୁ କିଛି ଉତ୍ସ ଦେଖାଯାଉନାହିଁ।',
+  sourcePickerReadonlyDescription: 'କେବଳ ପଠନ ପାଇଁ। ଚୟନ ବଦଳାଯାଇପାରିବ ନାହିଁ।',
   provenancePanelLimit: 'କେବଳ ପ୍ରଥମ {count} ଆଇଟମ୍ ଗୁଡିକ ପ୍ରଦର୍ଶିତ ହୋଇଛି |',
   retrievalResultsInputLimit: 'ମୋଟ {total} ସନ୍ଧାନ ଫଳାଫଳରୁ କେବଳ ପ୍ରଥମ {count} ରଖାଯାଏ।',
   ingestionQueueInputLimit: 'ଅପେକ୍ଷା ଧାଡ଼ିର ମୋଟ {total} ଆଇଟମ୍‌ରୁ କେବଳ ପ୍ରଥମ {count} ରଖାଯାଏ।',

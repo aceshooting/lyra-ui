@@ -48,7 +48,7 @@ class NativeCtl extends FormAssociated(LyraElement) {
   override render() {
     return html`<input pattern=${this.pattern || nothing} .value=${this.value} />`;
   }
-  protected updateValidity(): void {
+  protected override updateValidity(): void {
     const native = this.renderRoot?.querySelector('input');
     if (!native) return;
     native.value = this.value;

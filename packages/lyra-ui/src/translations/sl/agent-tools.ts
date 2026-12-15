@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Vrednost spremenljivke {index}',
   schemaViewerLimit: 'Prikazana so samo prva vozlišča sheme (največ {count}).',
   subagentPanelLimit: 'Prikazani so samo prvi zagoni podagentov (največ {count}).',
+  subagentPanelLimitAllOmitted: 'Zagoni podagentov so bili izpuščeni, ker je bila dosežena omejitev prikaza.',
   evaluationDashboardLabel: 'Nadzorna plošča vrednotenja',
   evaluationDashboardRunsLabel: 'Zagoni vrednotenja',
   evaluationDashboardNoRuns: 'Zagonov vrednotenja še ni',

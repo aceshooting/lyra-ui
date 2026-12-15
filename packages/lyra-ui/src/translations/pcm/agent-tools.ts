@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Value for variable {index}',
   schemaViewerLimit: 'Na only di first {count} schema nodes dem show.',
   subagentPanelLimit: 'Na only di first {count} subagent runs dem show.',
+  subagentPanelLimitAllOmitted: 'Dem comot subagent runs because display limit don reach.',
   evaluationDashboardLabel: 'Dashboard for evaluation',
   evaluationDashboardRunsLabel: 'Runs for evaluation',
   evaluationDashboardNoRuns: 'No evaluation run yet',

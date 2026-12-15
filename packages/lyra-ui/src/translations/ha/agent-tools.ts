@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Ƙimar canji {index}',
   schemaViewerLimit: 'Ana nuna nodes na tsari {count} na farko kawai.',
   subagentPanelLimit: 'Ana nuna gudanarwar mataimaka {count} na farko kawai.',
+  subagentPanelLimitAllOmitted: 'An tsallake gudanarwar mataimaka saboda an kai iyakar nunawa.',
   evaluationDashboardLabel: 'Allon kimantawa',
   evaluationDashboardRunsLabel: 'Gudanarwar kimantawa',
   evaluationDashboardNoRuns: 'Ba a fara gudanar da kimantawa ba tukuna',

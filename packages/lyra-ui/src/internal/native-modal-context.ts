@@ -86,8 +86,10 @@ function modalAncestor(element: Element | null): HTMLDialogElement | null {
 }
 
 /** Avoid geometry reads (and forced layout) when no reachable root contains a native modal. */
-function mayHaveNativeModal(doc: Document): boolean {
-  const roots: Array<Document | ShadowRoot> = [doc];
+function mayHaveNativeModal(doc: Document, documentElement: Element): boolean {
+  // Walk from the document element rather than the document: every dialog lives under it, and a
+  // wrapped owner document (an embedding shell's proxy) is not itself a native `Node` root.
+  const roots: Array<Element | ShadowRoot> = [documentElement];
   let budget = 4_096;
   while (roots.length > 0) {
     const root = roots.pop()!;
@@ -176,7 +178,7 @@ function probeActiveNativeModal(doc: Document): HTMLDialogElement | null {
   const focused = modalAncestor(deepActiveElementIn(doc));
   if (typeof doc.elementFromPoint !== 'function') return focused;
   const root = doc.documentElement;
-  if (!root || (!focused && !mayHaveNativeModal(doc))) return focused;
+  if (!root || (!focused && !mayHaveNativeModal(doc, root))) return focused;
   const width = root.clientWidth;
   const height = root.clientHeight;
   const points: Array<[number, number]> = [

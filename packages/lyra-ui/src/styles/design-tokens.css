@@ -4,7 +4,7 @@
 /* The same cascade-layer order statement theme.css declares. Layer order is fixed by the first
    statement the browser sees and a name missing from it is appended at the end, so were this file
    to load first naming only lr-theme, every other Lyra layer would be ordered after it. */
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 
 @layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;
 

@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { expectDevWarning } from '../../test/expected-dev-warnings.js';
 import {
   defineLyraLook,
   getLyraStyle,
@@ -217,6 +218,9 @@ describe('startup style fallbacks', () => {
       expect(fallbacks).to.deep.equal([]);
       window.removeEventListener('lr-style-fallback', onFallback as EventListener);
 
+      // These looks stand for stylesheets that failed to load, so none is adopted here.
+      expectDevWarning('lyra-style:--_lr-look-installed:material-1');
+      expectDevWarning('lyra-style:--_lr-look-installed:terminal-1');
       setLyraStyle({ look: 'material' });
       const lookLoader = install([['look', 'material']], true, { failedLook: 'material' });
       lookLoader['ensureField'] = () => new Promise<boolean>((resolve) => { release = resolve; });

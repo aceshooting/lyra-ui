@@ -180,8 +180,19 @@ export class StructuredFormValidityController {
       /** Reveals every outstanding error and republishes the form state before reporting. */
       reveal(): void;
       emit(snapshot: StructuredValiditySnapshot): void;
+      /**
+       * Whether constraint validation is barred (own or fieldset disablement, readonly). When
+       * supplied it replaces the `willValidate` reading: a barred control publishes no field or
+       * `base` error, and an unbarred one reports its real validity even where a degraded
+       * `ElementInternals` stand-in answers `willValidate: false`.
+       */
+      barred?(): boolean;
     },
   ) {}
+
+  private isBarred(): boolean {
+    return this.options.barred ? this.options.barred() : !this.host.willValidate;
+  }
 
   /** The host's effective validity. */
   get validity(): ValidityState {
@@ -190,15 +201,16 @@ export class StructuredFormValidityController {
 
   /** The current effective validation errors, `base` for a whole-control error. */
   get errors(): Readonly<Record<string, string>> {
+    if (this.options.barred?.()) return Object.freeze({});
     const errors: Record<string, string> = { ...this.options.fieldErrors() };
-    if (this.host.willValidate && this.options.baseErrorMessage()) errors['base'] = this.host.validationMessage;
+    if (!this.isBarred() && this.options.baseErrorMessage()) errors['base'] = this.host.validationMessage;
     return Object.freeze(errors);
   }
 
   /** Emits the snapshot only when it differs from the last one emitted. */
   publish(): void {
     if (!this.host.isConnected) return;
-    const valid = !this.host.willValidate || this.host.validity.valid;
+    const valid = this.isBarred() || this.host.validity.valid;
     const errors = valid ? Object.freeze({}) : this.errors;
     const key = JSON.stringify({ valid, errors });
     if (key === this.lastKey) return;

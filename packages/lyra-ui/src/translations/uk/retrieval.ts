@@ -284,6 +284,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} відповідного джерела',
   },
   sourcePickerLimit: 'Деякі джерела не показано, бо список завеликий або містить недійсні записи.',
+  sourcePickerReadonlyDescription: 'Лише для читання. Вибір не можна змінити.',
   provenancePanelLimit: 'Показано лише перші {count} елементів.',
   retrievalResultsInputLimit: 'Збережено лише перші результати пошуку: {count} із {total}.',
   ingestionQueueInputLimit: 'Збережено лише перші елементи черги: {count} із {total}.',

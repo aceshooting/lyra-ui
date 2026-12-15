@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ذرائع مماثل ہیں۔',
   },
   sourcePickerLimit: 'کچھ ماخذ ظاہر نہیں کیے جا رہے کیونکہ فہرست بہت بڑی ہے یا اس میں غلط اندراجات شامل ہیں۔',
+  sourcePickerReadonlyDescription: 'صرف پڑھنے کے لیے۔ انتخاب تبدیل نہیں کیا جا سکتا۔',
   provenancePanelLimit: 'صرف پہلے {count} آئٹمز دکھائے گئے ہیں۔',
   retrievalResultsInputLimit: '{total} تلاش کے نتائج میں سے صرف پہلے {count} رکھے جاتے ہیں۔',
   ingestionQueueInputLimit: '{total} قطار کی اشیا میں سے صرف پہلی {count} رکھی جاتی ہیں۔',

@@ -284,6 +284,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} pasującego źródła',
   },
   sourcePickerLimit: 'Niektóre źródła nie są wyświetlane, ponieważ lista jest zbyt duża lub zawiera nieprawidłowe wpisy.',
+  sourcePickerReadonlyDescription: 'Tylko do odczytu. Nie można zmienić zaznaczenia.',
   provenancePanelLimit: 'Wyświetlane są tylko pierwsze elementy ({count}).',
   retrievalResultsInputLimit: 'Zachowano tylko pierwsze wyniki wyszukiwania: {count} z {total}.',
   ingestionQueueInputLimit: 'Zachowano tylko pierwsze elementy kolejki: {count} z {total}.',

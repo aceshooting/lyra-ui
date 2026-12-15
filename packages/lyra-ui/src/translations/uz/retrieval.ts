@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} ta manba mos keladi',
   },
   sourcePickerLimit: 'Ro‘yxat juda katta yoki yaroqsiz yozuvlar mavjud bo‘lgani uchun ba’zi manbalar ko‘rsatilmayapti.',
+  sourcePickerReadonlyDescription: 'Faqat oʻqish uchun. Tanlovni oʻzgartirib boʻlmaydi.',
   provenancePanelLimit: 'Faqat birinchi {count} ta element koʻrsatiladi.',
   retrievalResultsInputLimit: '{total} ta qidiruv natijasidan faqat dastlabki {count} tasi saqlanadi.',
   ingestionQueueInputLimit: '{total} ta navbat elementidan faqat dastlabki {count} tasi saqlanadi.',

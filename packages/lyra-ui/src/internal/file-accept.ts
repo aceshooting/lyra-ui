@@ -44,7 +44,9 @@ export function matchesAccept(file: File, accept: string, assumeExtensionMatch =
   if (parts.length === 0) return true;
 
   const name = file.name?.toLowerCase();
-  const rawType = typeof file.type === 'string' ? file.type : '';
+  // Read the type once: a getter may report a different value on every access.
+  const reportedType: unknown = file.type;
+  const rawType = typeof reportedType === 'string' ? reportedType : '';
   const fullType = normalizeMimeType(rawType);
   const essence = mimeEssence(rawType);
 

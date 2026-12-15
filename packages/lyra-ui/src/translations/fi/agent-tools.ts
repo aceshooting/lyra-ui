@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Muuttujan {index} arvo',
   schemaViewerLimit: 'Vain ensimmäiset {count} skeeman solmua näytetään.',
   subagentPanelLimit: 'Vain ensimmäiset {count} aliagentin ajoa näytetään.',
+  subagentPanelLimitAllOmitted: 'Aliagenttien ajoja jätettiin pois, koska näyttöraja saavutettiin.',
   evaluationDashboardLabel: 'Arvioinnin koontinäyttö',
   evaluationDashboardRunsLabel: 'Arviointiajot',
   evaluationDashboardNoRuns: 'Ei vielä arviointiajoja',

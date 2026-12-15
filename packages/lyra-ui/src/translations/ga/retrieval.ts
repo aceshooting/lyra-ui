@@ -295,6 +295,7 @@ const strings: LyraLocaleStrings = {
     two: 'Foinsí comhoiriúnacha: {count}',
   },
   sourcePickerLimit: 'Níl roinnt foinsí á dtaispeáint toisc go bhfuil an liosta rómhór nó go bhfuil iontrálacha neamhbhailí ann.',
+  sourcePickerReadonlyDescription: 'Inléite amháin. Ní féidir an roghnúchán a athrú.',
   provenancePanelLimit: 'Ní thaispeántar ach an chéad {count} mír.',
   retrievalResultsInputLimit: 'Ní choinnítear ach an chéad {count} as {total} toradh aisghabhála.',
   ingestionQueueInputLimit: 'Ní choinnítear ach an chéad {count} as {total} mír scuaine.',

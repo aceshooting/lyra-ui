@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} mga mapagkukunan ang tumutugma',
   },
   sourcePickerLimit: 'Hindi ipinapakita ang ilang source dahil masyadong malaki ang listahan o may mga di-wastong entry.',
+  sourcePickerReadonlyDescription: 'Para sa pagbabasa lamang. Hindi mababago ang pinili.',
   provenancePanelLimit: 'Tanging ang unang {count} (na) item ang ipinapakita.',
   retrievalResultsInputLimit: 'Ang unang {count} lang sa {total} resulta ng paghahanap ang pinapanatili.',
   ingestionQueueInputLimit: 'Ang unang {count} lang sa {total} item sa pila ang pinapanatili.',

@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} fonts coincidents',
   },
   sourcePickerLimit: 'Algunes fonts no es mostren perquè la llista és massa gran o conté entrades no vàlides.',
+  sourcePickerReadonlyDescription: 'Només lectura. La selecció no es pot canviar.',
   provenancePanelLimit: 'Només es mostren els primers {count} elements.',
   retrievalResultsInputLimit: 'Només es conserven els primers {count} de {total} resultats de recuperació.',
   ingestionQueueInputLimit: 'Només es conserven els primers {count} de {total} elements de la cua.',

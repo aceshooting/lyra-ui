@@ -193,7 +193,7 @@ describe('.lr-button', () => {
 
   it('honors the composite --lr-focus-ring token on keyboard focus', async () => {
     const scope = await fixture<HTMLElement>(html`
-      <div style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
+      <div data-lr-theme-scope style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
         <a class="lr-button lr-brand" href="#go">Go</a>
       </div>
     `);
@@ -390,7 +390,7 @@ describe('.lr-card', () => {
 
   it('honors the composite --lr-focus-ring token on a linked card', async () => {
     const scope = await fixture<HTMLElement>(html`
-      <div style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
+      <div data-lr-theme-scope style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
         <a class="lr-card" href="#card">Body</a>
       </div>
     `);

@@ -110,6 +110,14 @@ export class SvgChartInteraction implements ReactiveController {
   constructor(private readonly host: ChartHost, private readonly config: SvgChartConfig) {
     host.addController(this);
     this.size = config.measure;
+    // Lit records no key for a bare requestUpdate() (a plot resize, a label remeasure, a locale
+    // catalog change, or a caller refreshing in-place data), so an update that also carries the
+    // interaction marker would otherwise reuse a projection that request asked to recompute.
+    const request = host.requestUpdate;
+    host.requestUpdate = (...args: unknown[]): void => {
+      if (args[0] === undefined) this.projection = undefined;
+      Reflect.apply(request, host, args);
+    };
     this.plotObserver = new OwnedResizeObserver(host, entries => {
       for (const entry of entries) {
         if (entry.target !== this.observedPlot) continue;
@@ -177,6 +185,7 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.projection = undefined;
     this.plotObserver.clear();
     this.observedPlot = undefined;
     this.overlay?.deactivate({ restoreFocus: false });
@@ -215,7 +224,7 @@ export class SvgChartInteraction implements ReactiveController {
 
   private keyDown(event: KeyboardEvent, index: number): void {
     const options = this.options;
-    if (!options || shouldIgnoreNavigationKey(event)) return;
+    if (!options || !this.host.isConnected || shouldIgnoreNavigationKey(event)) return;
     if (event.key === ' ' || event.key === 'Enter') {
       event.preventDefault();
       if (!event.repeat) options.activate(index);
@@ -246,10 +255,26 @@ export class SvgChartInteraction implements ReactiveController {
           this.requestInteractionUpdate();
         }
       }}
-      @pointerenter=${() => { this.hoverId = mark.id; this.requestInteractionUpdate(); }}
-      @pointerleave=${() => { this.hoverId = undefined; this.requestInteractionUpdate(); }}
+      @pointerenter=${(event: PointerEvent) => {
+        if (event.pointerType !== 'touch' && this.hoverId !== mark.id) {
+          this.hoverId = mark.id;
+          this.requestInteractionUpdate();
+        }
+      }}
+      @pointerleave=${() => {
+        if (this.hoverId === mark.id) {
+          this.hoverId = undefined;
+          this.requestInteractionUpdate();
+        }
+      }}
       @keydown=${(event: KeyboardEvent) => this.keyDown(event, index)}
-      @click=${() => { this.focusedId = mark.id; this.requestInteractionUpdate(); this.options?.activate(index); }}
+      @click=${() => {
+        // A detached chart's retained marks are not a live control and must not emit activation.
+        if (!this.host.isConnected) return;
+        this.focusedId = mark.id;
+        this.requestInteractionUpdate();
+        this.options?.activate(index);
+      }}
     >${mark.shape}</g>`;
   }
 

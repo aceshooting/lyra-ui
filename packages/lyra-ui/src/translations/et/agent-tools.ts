@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Muutuja {index} väärtus',
   schemaViewerLimit: 'Kuvatakse ainult esimesed {count} skeemi sõlme.',
   subagentPanelLimit: 'Kuvatakse ainult esimesed {count} alamagendi käivitust.',
+  subagentPanelLimitAllOmitted: 'Alamagendi käivitused jäeti välja, sest kuvamispiirang saavutati.',
   evaluationDashboardLabel: 'Hindamise juhtpaneel',
   evaluationDashboardRunsLabel: 'Hindamiskäivitused',
   evaluationDashboardNoRuns: 'Hindamiskäivitusi veel pole',

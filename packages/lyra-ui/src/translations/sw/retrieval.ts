@@ -274,6 +274,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} vyanzo vinalingana',
   },
   sourcePickerLimit: 'Baadhi ya vyanzo havionyeshwi kwa sababu orodha ni kubwa mno au ina maingizo yasiyo sahihi.',
+  sourcePickerReadonlyDescription: 'Ya kusoma tu. Uteuzi hauwezi kubadilishwa.',
   provenancePanelLimit: 'Vipengee {count} vya kwanza pekee ndivyo vinavyoonyeshwa.',
   retrievalResultsInputLimit: 'Ni matokeo {count} ya kwanza pekee kati ya matokeo {total} ya utafutaji yanayohifadhiwa.',
   ingestionQueueInputLimit: 'Ni vipengee {count} vya kwanza pekee kati ya vipengee {total} vya foleni vinavyohifadhiwa.',

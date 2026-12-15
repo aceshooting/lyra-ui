@@ -8,6 +8,8 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
   private observer?: OwnedMutationObserver;
   private generation = 0;
   private _target: T | null = null;
+  /** The `for` value the last connect/retarget resolved against; null while disconnected. */
+  private resolvedFor: string | null = null;
 
   constructor(
     private readonly host: HTMLElement & { for: string },
@@ -21,6 +23,7 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
 
   connect(): void {
     this.generation += 1;
+    this.resolvedFor = this.host.for;
     this.watchRoot();
     this.reconcile();
   }
@@ -29,6 +32,7 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
     this.generation += 1;
     this.observer?.disconnect();
     this.observer = undefined;
+    this.resolvedFor = null;
     this.setTarget(null);
   }
 
@@ -42,8 +46,16 @@ export class FlowCanvasCompanionController<T extends HTMLElement> {
 
   targetIdChanged(): void {
     if (!this.host.isConnected) return;
+    this.resolvedFor = this.host.for;
     this.watchRoot();
     this.reconcile();
+  }
+
+  /** Re-resolves only when `for` differs from the value the controller last resolved. Call it
+   *  from every `willUpdate()`, including the first: a `for` written after connection but before
+   *  the first update (or before upgrade) is a real change even though `hasUpdated` is false. */
+  syncTargetId(): void {
+    if (this.host.isConnected && this.host.for !== this.resolvedFor) this.targetIdChanged();
   }
 
   private root(): RootWithIds {

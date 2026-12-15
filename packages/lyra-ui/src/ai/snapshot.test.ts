@@ -1,8 +1,8 @@
+import { utf8ByteLength } from '../internal/utf8.js';
 import { expect } from '@open-wc/testing';
 import {
   createProviderSnapshotBudget,
   snapshotProviderValue,
-  utf8ByteLength,
 } from './snapshot.js';
 
 it('recursively owns provider data without retaining caller aliases', () => {

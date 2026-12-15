@@ -95,7 +95,7 @@
    again, on every component host, so an application override cannot defeat them inside a
    component. */
 
-@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
 @layer lr-base{:where(:root),[data-lr-mode='light'],[data-lr-mode='system'],.lr-light,[data-lr-theme='light']{--_lr-dark-on:initial;--_lr-light-on: }@media (prefers-color-scheme:dark){:where(:root),[data-lr-mode='system']{--_lr-dark-on: ;--_lr-light-on:initial}}[data-lr-mode='dark'],.lr-dark:not([data-lr-theme='light']),[data-lr-theme='dark']{--_lr-dark-on: ;--_lr-light-on:initial}}
 @layer lr-theme{
 :root{--_lr-document-tokens:lrc9c5d8c65496}

@@ -743,9 +743,29 @@ it('passes the queried page index into validateMetadata across an out-of-range r
   test.bind(source);
   try {
     expect(await test.control.request({ search: '' }, 5, 2)).to.equal(true);
-    expect(validatedPages).to.deep.equal([5, 1]);
+    // The out-of-range answer is discarded before projection, so only the retried page is validated.
+    expect(validatedPages).to.deep.equal([1]);
     expect(test.control.state.page).to.equal(1);
     expect(test.control.state.result?.rows.map(item => item.key)).to.deep.equal(['key-2', 'key-3']);
+  } finally { test.disconnect(); }
+});
+
+it('corrects an out-of-range page answered with the last page instead of rejecting its rows', async () => {
+  const validatedPages: number[] = [];
+  const test = setup({ validateMetadata: (_result, _query, page) => { validatedPages.push(page); } });
+  const source = provider();
+  const requested: number[] = [];
+  source.query = async request => {
+    requested.push(request.page);
+    const start = Math.min(request.page, 2) * request.pageSize;
+    return { total: 5, rows: Array.from({ length: Math.min(request.pageSize, 5 - start) }, (_, i) => record(start + i)) };
+  };
+  test.bind(source);
+  try {
+    expect(await test.control.request({ search: '' }, 40, 2)).to.equal(true);
+    expect([requested, validatedPages, test.control.state.page]).to.deep.equal([[40, 2], [2], 2]);
+    expect(test.control.state.result?.rows.map(item => item.key)).to.deep.equal(['key-4']);
+    expect(test.control.state.error).to.equal(undefined);
   } finally { test.disconnect(); }
 });
 

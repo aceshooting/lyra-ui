@@ -1684,6 +1684,38 @@ describe('containing blocks across shadow boundaries', () => {
     }
   }
 
+  // An inline box as tall as its font makes `offsetHeight` round to another size than its client
+  // rect. That difference is not a scale, whatever fonts the machine resolves.
+  for (const inlineStyle of ['position: relative', 'filter: blur(0px)']) {
+    for (const ancestorScale of [1, 1.5]) {
+      it(`ignores a fractional font box in a ${inlineStyle} inline under scale(${ancestorScale})`, async () => {
+        for (const padding of ['0.25px', '0.45px', '0.65px']) {
+          const container = await fixture<HTMLElement>(html`
+            <div style="position: relative; margin: 70px; padding: 40px; width: 300px; transform: scale(${ancestorScale}); transform-origin: 0 0;">
+              <i><span style="font: 4px serif; padding-block-start: ${padding}; ${inlineStyle}">
+                <button id="anchor" style="font: 16px serif; height: 40px;">Anchor</button>
+                <div id="popup" style="position: absolute; width: 100px; height: 40px;"></div>
+              </span></i>
+            </div>
+          `);
+          const anchor = container.querySelector<HTMLElement>('#anchor')!;
+          const popup = container.querySelector<HTMLElement>('#popup')!;
+          let placed = false;
+          const stop = place(anchor, popup, { strategy: 'absolute', flip: false, shift: false, onPlaced: () => placed = true });
+          try {
+            await waitFor(() => placed, Boolean);
+            const target = anchor.getBoundingClientRect();
+            const rect = popup.getBoundingClientRect();
+            expect(rect.left, `left with ${padding}`).to.be.closeTo(target.left, 0.5);
+            expect(rect.top, `top with ${padding}`).to.be.closeTo(target.bottom + 4 * ancestorScale, 0.5);
+          } finally {
+            stop();
+          }
+        }
+      });
+    }
+  }
+
   for (const tablePosition of ['static', 'relative']) {
     it(`preserves a ${tablePosition} table inside a positioned scrolling ancestor`, async () => {
       const container = await fixture<HTMLElement>(html`

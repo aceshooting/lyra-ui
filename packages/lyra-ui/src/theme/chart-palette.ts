@@ -65,6 +65,6 @@ export function sampleLyraChartScale(scope: Element | null, scale: LyraChartScal
   const from = rgbChannels(low);
   const to = rgbChannels(high);
   if (from && to) return `rgb(${from.map((start, channel) => Math.round(start + (to[channel]! - start) * fraction)).join(', ')})`;
-  const nearest = fraction < 0.5 ? low : high;
+  const nearest = fraction <= 0.5 ? low : high;
   return scope ? resolveCanvasColor(scope, `color-mix(in srgb, ${low} ${(1 - fraction) * 100}%, ${high})`, nearest) : nearest;
 }

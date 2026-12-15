@@ -175,3 +175,48 @@ describe('chart annotation exports', () => {
   });
 
 });
+
+describe('rasterizeSvgPng temporary canvas', () => {
+  for (const outcome of ['success', 'a failed encode', 'a missing 2D context'] as const) {
+    it(`releases its backing store after ${outcome}`, async () => {
+      const host = await fixture<HTMLElement>(html`<div><svg style="display:block;width:40px;height:30px">
+        <rect width="40" height="30" fill="#f00"></rect></svg></div>`);
+      const svg = host.querySelector('svg')!;
+      // Creates the shared color-parsing canvas first, so only the temporary one is recorded.
+      rasterizeSvgPng(svg, 1);
+      const created: HTMLCanvasElement[] = [];
+      const sizes: number[][] = [];
+      const createElement = document.createElement;
+      document.createElement = function (this: Document, ...args: Parameters<typeof createElement>) {
+        const element = Reflect.apply(createElement, this, args) as HTMLElement;
+        if (element.localName === 'canvas') {
+          const canvas = element as HTMLCanvasElement;
+          created.push(canvas);
+          if (outcome === 'a missing 2D context') canvas.getContext = () => { sizes.push([canvas.width, canvas.height]); return null; };
+          else {
+            const toDataURL = canvas.toDataURL.bind(canvas);
+            canvas.toDataURL = (...encode) => {
+              sizes.push([canvas.width, canvas.height]);
+              if (outcome === 'a failed encode') throw new DOMException('Tainted', 'SecurityError');
+              return toDataURL(...encode);
+            };
+          }
+        }
+        return element;
+      } as typeof createElement;
+      let result = '';
+      let failure = '';
+      try {
+        result = rasterizeSvgPng(svg, 1);
+      } catch (error) {
+        failure = (error as DOMException).name;
+      } finally {
+        Reflect.deleteProperty(document, 'createElement');
+      }
+      expect(failure).to.equal({ success: '', 'a failed encode': 'SecurityError', 'a missing 2D context': 'OperationError' }[outcome]);
+      expect(result.startsWith('data:image/png;base64,')).to.equal(outcome === 'success');
+      expect(sizes, 'the canvas was allocated while it was in use').to.deep.equal([[40, 30]]);
+      expect(created.map((canvas) => [canvas.width, canvas.height])).to.deep.equal([[0, 0]]);
+    });
+  }
+});

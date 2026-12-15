@@ -283,6 +283,7 @@ const strings: LyraLocaleStrings = {
     zero: 'Atbilst {count} avoti',
   },
   sourcePickerLimit: 'Daži avoti netiek rādīti, jo saraksts ir pārāk liels vai satur nederīgus ierakstus.',
+  sourcePickerReadonlyDescription: 'Tikai lasāms. Atlasi nevar mainīt.',
   provenancePanelLimit: 'Tiek rādīti tikai pirmie {count} vienumi.',
   retrievalResultsInputLimit: 'Tiek saglabāti tikai pirmie {count} no {total} izguves rezultātiem.',
   ingestionQueueInputLimit: 'Tiek saglabāti tikai pirmie {count} no {total} rindas vienumiem.',

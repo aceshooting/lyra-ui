@@ -80,6 +80,12 @@ describe('chart number format properties', () => {
       expect(Number(formatChartValue(value, 'en').replace(/,/g, '')), 'not rounded to zero').to.not.equal(0);
     }), propertyRuns());
   });
+
+  it('normalizes negative zero and non-finite inputs to positive zero', () => {
+    for (const value of [-0, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      expect(formatChartValue(value, 'en')).to.equal('0');
+    }
+  });
 });
 
 it('returns a caller formatter as text and falls back when it throws or returns nothing', () => {

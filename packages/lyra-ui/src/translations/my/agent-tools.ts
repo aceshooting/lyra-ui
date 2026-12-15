@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'ကိန်းရှင် {index} တန်ဖိုး',
   schemaViewerLimit: 'ပထမဆုံး schema နိုဒ် {count} ခုကိုသာ ပြထားသည်။',
   subagentPanelLimit: 'ပထမဆုံး အောက်ခံအေးဂျင့် လုပ်ဆောင်မှု {count} ခုကိုသာ ပြထားသည်။',
+  subagentPanelLimitAllOmitted: 'ပြသမှု ကန့်သတ်ချက်သို့ ရောက်သွားသောကြောင့် အောက်ခံအေးဂျင့် လုပ်ဆောင်မှုများကို ချန်လှပ်ထားသည်။',
   evaluationDashboardLabel: 'အကဲဖြတ်မှု ဒက်ရှ်ဘုတ်',
   evaluationDashboardRunsLabel: 'အကဲဖြတ်မှု လုပ်ဆောင်ချက်များ',
   evaluationDashboardNoRuns: 'အကဲဖြတ်မှု လုပ်ဆောင်ချက် မရှိသေးပါ',

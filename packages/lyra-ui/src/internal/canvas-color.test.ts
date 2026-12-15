@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import { readCanvasRgba, resolveCanvasColor, resolveCanvasColors, toRgbaString } from './canvas-color.js';
+import { setForcedColors } from '../../test/wtr-media.js';
 
 /** Counts probe insertions, which is what makes a resolution expensive: each one forces a
  *  synchronous style recalculation. */
@@ -122,6 +123,30 @@ it('disambiguates true transparent colors from IACVT custom properties without f
     expect(resolveCanvasColor(scope, 'var(--custom-current-color)', '#ff0000')).to.equal('rgba(0, 0, 0, 0)');
   } finally {
     dispose();
+  }
+});
+
+it('resolves a token color to its authored value while forced colors are active', async function () {
+  await setForcedColors('active');
+  const scope = document.createElement('div');
+  scope.style.setProperty('--canvas-color-test-token', 'rgb(40, 50, 60)');
+  document.body.append(scope);
+  try {
+    // Engines that only match the media query without forcing any color cannot exercise the
+    // probe's opt-out; an independent background probe tells the two apart.
+    const control = document.createElement('span');
+    control.style.backgroundColor = 'rgb(40, 50, 60)';
+    scope.append(control);
+    const forced = getComputedStyle(control).backgroundColor !== 'rgb(40, 50, 60)';
+    control.remove();
+    if (!forced) this.skip();
+
+    expect(resolveCanvasColor(scope, 'var(--canvas-color-test-token)', 'rgb(1, 1, 1)')).to.equal('rgb(40, 50, 60)');
+    expect(resolveCanvasColor(scope, 'rgb(200, 10, 20)', 'rgb(1, 1, 1)')).to.equal('rgb(200, 10, 20)');
+    expect(resolveCanvasColor(scope, 'var(--canvas-color-test-missing)', 'rgb(1, 1, 1)')).to.equal('rgb(1, 1, 1)');
+  } finally {
+    scope.remove();
+    await setForcedColors('none');
   }
 });
 

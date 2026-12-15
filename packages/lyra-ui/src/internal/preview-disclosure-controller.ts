@@ -57,6 +57,8 @@ export class PreviewDisclosureController {
   }
 
   pointerEnter(): void {
+    // A detached host gets no matching leave, so it must not take hover ownership.
+    if (!this.options.host.isConnected) return;
     this.hovering = true;
     this.show();
   }
@@ -67,7 +69,7 @@ export class PreviewDisclosureController {
   }
 
   focusIn(event: FocusEvent): void {
-    if (!isKeyboardFocusEvent(event)) return;
+    if (!this.options.host.isConnected || !isKeyboardFocusEvent(event)) return;
     this.focused = true;
     this.show();
   }
@@ -106,7 +108,6 @@ export class PreviewDisclosureController {
   }
 
   private show(): void {
-    if (!this.options.host.isConnected) return;
     if (!this.options.hasContent()) return;
     this.clearHideTimer();
     if (!this.options.isOpen()) this.options.setOpen(true);
@@ -135,7 +136,8 @@ export class PreviewDisclosureController {
 /**
  * A {@linkcode PreviewDisclosureController} wired into `host`'s update cycle: an open preview whose
  * content emptied closes before render, the anchored overlay follows each rendered open-state
- * change, and disconnecting releases it and resets hover and focus ownership.
+ * change, and disconnecting releases it and resets hover and focus ownership. An open state that
+ * rendered while detached is anchored on reconnect.
  */
 export function createPreviewDisclosure(
   host: ReactiveControllerHost & HTMLElement,
@@ -144,11 +146,15 @@ export function createPreviewDisclosure(
   const preview = new PreviewDisclosureController({ ...options, host });
   let renderedOpen = false;
   host.addController({
+    hostConnected: () => {
+      if (options.isOpen()) host.requestUpdate();
+    },
     hostUpdate: () => {
       if (options.isDisabled?.()) preview.releaseFocus();
       preview.ensureContent();
     },
     hostUpdated: () => {
+      if (!host.isConnected) return;
       const open = options.isOpen();
       if (open === renderedOpen) return;
       renderedOpen = open;

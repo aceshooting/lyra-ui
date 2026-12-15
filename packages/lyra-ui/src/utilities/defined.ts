@@ -46,8 +46,9 @@ function whenDefined(
   try {
     const method = registry.whenDefined;
     if (typeof method !== 'function') return undefined;
-    const pending = method.call(registry, tagName);
-    return pending && typeof pending.then === 'function'
+    // A host-supplied registry may return no promise at all.
+    const pending = method.call(registry, tagName) as Promise<CustomElementConstructor> | undefined;
+    return typeof pending?.then === 'function'
       ? pending.catch(() => undefined)
       : undefined;
   } catch {

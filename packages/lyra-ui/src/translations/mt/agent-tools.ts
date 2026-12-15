@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'Valur tal-varjabbli {index}',
   schemaViewerLimit: 'Qed jintwerew biss l-ewwel {count} nodi tal-iskema.',
   subagentPanelLimit: 'Qed jintwerew biss l-ewwel {count} eżekuzzjonijiet tas-sottoaġenti.',
+  subagentPanelLimitAllOmitted: 'L-eżekuzzjonijiet tas-sottoaġenti tħallew barra għax intlaħaq limitu tal-wiri.',
   evaluationDashboardLabel: 'Pannell tal-evalwazzjoni',
   evaluationDashboardRunsLabel: 'Eżekuzzjonijiet tal-evalwazzjoni',
   evaluationDashboardNoRuns: 'Għad m’hemm l-ebda eżekuzzjoni tal-evalwazzjoni',

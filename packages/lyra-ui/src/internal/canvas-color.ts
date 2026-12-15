@@ -23,6 +23,10 @@ export function resolveCanvasColor(scope: Element, color: string, fallback: stri
   probe.hidden = true;
   probe.setAttribute('aria-hidden', 'true');
   probe.style.color = 'inherit';
+  // Forced colors replace a computed `background-color` with a system color, which would hand
+  // every canvas consumer `Canvas` instead of the token it asked for; the probe opts out so the
+  // read reports the authored value (consumers apply their own forced-color palette).
+  probe.style.setProperty('forced-color-adjust', 'none');
   probe.style.backgroundColor = color;
   if (!probe.style.backgroundColor) return fallback;
   (scope.shadowRoot ?? scope).append(probe);

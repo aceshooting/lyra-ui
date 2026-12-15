@@ -93,6 +93,7 @@ const strings: LyraLocaleStrings = {
   promptStudioVariableValue: 'ચલ {index}નું મૂલ્ય',
   schemaViewerLimit: 'ફક્ત પ્રથમ {count} સ્કીમા નોડ બતાવવામાં આવે છે.',
   subagentPanelLimit: 'ફક્ત પ્રથમ {count} સબએજન્ટ રન બતાવવામાં આવે છે.',
+  subagentPanelLimitAllOmitted: 'પ્રદર્શન મર્યાદા પહોંચી ગઈ હોવાથી સબએજન્ટ રન છોડી દેવામાં આવ્યા.',
   evaluationDashboardLabel: 'મૂલ્યાંકન ડૅશબોર્ડ',
   evaluationDashboardRunsLabel: 'મૂલ્યાંકન રન',
   evaluationDashboardNoRuns: 'હજી કોઈ મૂલ્યાંકન રન નથી',

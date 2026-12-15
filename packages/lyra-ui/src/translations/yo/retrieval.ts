@@ -265,6 +265,7 @@ const strings: LyraLocaleStrings = {
     other: '{count} orisun ibaamu',
   },
   sourcePickerLimit: 'A ko fi diẹ ninu awọn orisun han nitori atokọ naa tobi ju tabi o ni awọn titẹ sii ti ko tọ.',
+  sourcePickerReadonlyDescription: 'Kíkà nìkan. A kò lè yí àṣàyàn padà.',
   provenancePanelLimit: 'Awọn nkan {count} akọkọ nikan ni o han.',
   retrievalResultsInputLimit: 'Àwọn àbájáde ìwá kiri {count} àkọ́kọ́ nínú {total} nìkan ni a ń pa mọ́.',
   ingestionQueueInputLimit: 'Àwọn ohun {count} àkọ́kọ́ nínú {total} tó wà ní ìlà nìkan ni a ń pa mọ́.',

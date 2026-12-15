@@ -35,10 +35,11 @@ describe('time scale properties', () => {
       const ticks = wallTicks(from, to, scale, first);
       expect(ticks[0]!.start <= from).to.equal(true);
       expect(ticks[ticks.length - 1]!.end >= to).to.equal(true);
-      ticks.forEach((tick, index) => {
-        expect(tick.end > tick.start).to.equal(true);
-        if (index) expect(tick.start).to.equal(ticks[index - 1]!.end);
-      });
+      // One assertion per run: an hourly scale yields thousands of ticks, too many to assert one by one.
+      const broken = ticks.findIndex((tick, index) =>
+        Number.isNaN(new Date(tick.start).getTime()) || Number.isNaN(new Date(tick.end).getTime()) ||
+        tick.end <= tick.start || (index > 0 && tick.start !== ticks[index - 1]!.end));
+      expect(broken).to.equal(-1);
     }), propertyRuns());
   });
 
@@ -64,5 +65,24 @@ describe('time scale properties', () => {
     expect(floorWall(wallOfDate(2026, 4, 17, 13), 'year', 0)).to.equal(wallOfDate(2026, 0, 1));
     expect(floorWall(wallOfDate(2026, 4, 17, 13), 'hour', 0)).to.equal(wallOfDate(2026, 4, 17, 13));
     expect(addWall(wallOfDate(2026, 0, 1), 'month', 13)).to.equal(wallOfDate(2027, 1, 1));
+  });
+
+  it('keeps ticks valid, contiguous and covering at both ends of the date range', () => {
+    const max = 8_640_000_000_000_000;
+    const span = fc.tuple(fc.boolean(), fc.integer({ min: 0, max: 800 * DAY_MS }), fc.integer({ min: 1, max: 800 * DAY_MS }));
+    fc.assert(fc.property(span, unit, firstDay, ([early, inset, length], scale, first) => {
+      const from = early ? -max + inset : Math.max(max - inset - length, -max);
+      const to = from + length;
+      const ticks = wallTicks(from, to, scale, first, 100_000);
+      expect(ticks[0]!.start <= from).to.equal(true);
+      expect(ticks[ticks.length - 1]!.end >= to).to.equal(true);
+      ticks.forEach((tick, index) => {
+        expect(Number.isNaN(new Date(tick.start).getTime()) || Number.isNaN(new Date(tick.end).getTime())).to.equal(false);
+        expect(tick.end > tick.start).to.equal(true);
+        if (index) expect(tick.start).to.equal(ticks[index - 1]!.end);
+      });
+    }), propertyRuns());
+    // The first month is cut short by the earliest date, the next one starts on its first day.
+    expect(wallTicks(-max, -max + 20 * DAY_MS, 'month', 0)[0]!.end).to.equal(-max + 11 * DAY_MS);
   });
 });
