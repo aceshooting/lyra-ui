@@ -55,6 +55,12 @@ export interface SsrFixtureOptions {
    * template only reaches the browser; this is how the server learns the page's language.
    */
   readonly serverLocale?: string;
+  /**
+   * Runs right after `hydrate()`, before the fixture settles and compares, with the fixture
+   * container. Use it to act inside the hydration window, for example to move a host after its
+   * hydrating update but before its post-hydration corrections run.
+   */
+  readonly afterHydrate?: (container: HTMLElement) => void | Promise<void>;
 }
 
 /** What a server render needs besides the template; shared by {@link ssrFixture} and {@link ssrStaticDocument}. */
@@ -382,6 +388,7 @@ export async function ssrFixture<T extends Element = HTMLElement>(
     // before any element's first (hydrating) update runs.
     container.append(...parsed.body.childNodes);
     hydrate(template, container);
+    await options.afterHydrate?.(container);
     await settle(container, updateErrors);
 
     replaced = replacedServerNodes(serverNodes, container);

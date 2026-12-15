@@ -150,7 +150,6 @@ export const APP_OWNED_ARRAY_PROPERTY_CASES: readonly CollectionPropertyCase[] =
   { tag: 'lr-prompt-input', property: 'voiceCatalog' },
   { tag: 'lr-prompt-input', property: 'sources' },
   { tag: 'lr-prompt-input', property: 'selectedSourceIds' },
-  { tag: 'lr-prompt-input', property: 'queue' },
   { tag: 'lr-realtime-session', property: 'entries' },
   { tag: 'lr-selection-toolbar', property: 'actions' },
   { tag: 'lr-suggestion-chips', property: 'suggestions' },
@@ -222,6 +221,8 @@ export const APP_ADDITIONAL_IDENTITY_ARRAY_PROPERTY_CASES: readonly CollectionPr
   { tag: 'lr-memory-panel', property: 'longTerm' },
   { tag: 'lr-node-palette', property: 'items' },
   { tag: 'lr-retrieval-results', property: 'chunks' },
+  // Queue rows may carry opaque host metadata, so the composer retains each row's identity.
+  { tag: 'lr-prompt-input', property: 'queue' },
 ]);
 
 /** Accessor-backed collection properties with their component/domain-specific synchronous caps. */

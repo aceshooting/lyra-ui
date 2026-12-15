@@ -12,7 +12,7 @@ test('aggregate theme declares layer order once while standalone assets retain t
   const model = readStyleModel(packageDir);
   const glass = JSON.parse(readFileSync(new URL('../tokens/surfaces/glass.json', import.meta.url), 'utf8'));
   const density = JSON.parse(readFileSync(new URL('../tokens/density.json', import.meta.url), 'utf8'));
-  const order = '@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;';
+  const order = '@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;';
   const suborder = '@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;';
   const standalone = [
     ...model.looks.map(look => renderLook(model, look)),

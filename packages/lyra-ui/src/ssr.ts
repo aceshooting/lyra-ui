@@ -306,6 +306,9 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
   [tag('kanban')]: {
     layoutMeasurement: 'after-hydration', // windowed columns measure their visible card range from the scrolling list
   },
+  [tag('rich-text-editor')]: {
+    remoteContent: 'client-only', // the editable document exists only once the client-loaded editor engine mounts; the server renders a read-only fallback
+  },
   [tag('markdown-editor')]: {
     layoutMeasurement: 'after-hydration', // automatic textarea height follows the measured source content
   },
@@ -737,6 +740,64 @@ export function getLyraSsrMode(tagName: string): LyraSsrMode | undefined {
   return allTagSet.has(tagName) ? 'render-and-hydrate' : undefined;
 }
 
+/** The event-path protocol `@lit-labs/ssr-dom-shim`'s `EventTarget` walks while dispatching. */
+interface SsrShimEventTarget {
+  __eventTargetParent?: unknown;
+  __host?: { __shadowRoot?: unknown };
+  __resolveFullEventPath(): unknown[];
+}
+
+function isSsrShimEventTarget(value: unknown): value is SsrShimEventTarget {
+  return value !== null && typeof value === 'object' &&
+    typeof (value as Partial<SsrShimEventTarget>).__resolveFullEventPath === 'function';
+}
+
+function constructSsrShimElement(ctor: unknown): HTMLElement | undefined {
+  if (typeof ctor !== 'function') return undefined;
+  try {
+    const element: unknown = new (ctor as new () => unknown)();
+    return isSsrShimEventTarget(element) ? element as unknown as HTMLElement : undefined;
+  } catch {
+    // A browser `HTMLElement` is not directly constructible.
+    return undefined;
+  }
+}
+
+/**
+ * Creates the placeholder `LyraSsrFallbackRenderer` exposes as its `element`: an instance of the
+ * server DOM shim's `HTMLElement` (global, or the class of the shim's `litServerRoot`), so the
+ * event path of a nested element runs through it exactly as through any other server element.
+ * Without a shim, a minimal object that implements the same event-parent protocol and delegates
+ * the rest of the path to its parent.
+ */
+function createSsrPlaceholderElement(): HTMLElement {
+  const globals = globalThis as typeof globalThis & { litServerRoot?: unknown };
+  const fromShim = constructSsrShimElement(globals.HTMLElement) ??
+    (isSsrShimEventTarget(globals.litServerRoot)
+      ? constructSsrShimElement((globals.litServerRoot as { constructor?: unknown }).constructor)
+      : undefined);
+  if (fromShim) return fromShim;
+  const placeholder = {
+    __eventListeners: new Map<string, unknown>(),
+    __captureEventListeners: new Map<string, unknown>(),
+    __eventTargetParent: undefined as unknown,
+    __host: undefined as SsrShimEventTarget['__host'],
+    addEventListener(): void {},
+    removeEventListener(): void {},
+    dispatchEvent(): boolean {
+      return true;
+    },
+    getRootNode(): unknown {
+      return placeholder.__host?.__shadowRoot;
+    },
+    __resolveFullEventPath(): unknown[] {
+      const parent = placeholder.__eventTargetParent;
+      return isSsrShimEventTarget(parent) ? [placeholder, ...parent.__resolveFullEventPath()] : [placeholder];
+    },
+  };
+  return placeholder as unknown as HTMLElement;
+}
+
 /**
  * An `@lit-labs/ssr`-compatible renderer for the explicit client-render tier.
  * Put it before Lit's renderer so browser-dependent constructors are not invoked on the server.
@@ -751,11 +812,11 @@ export class LyraSsrFallbackRenderer {
   }
 
   readonly tagName: string;
-  // Inert element placeholder so `@lit-labs/ssr` balances `eventTargetStack` pushes and pops
-  // without instantiating browser-dependent custom elements.
-  readonly element: HTMLElement = {
-    getRootNode: () => undefined,
-  } as unknown as HTMLElement;
+  // Inert element placeholder: `@lit-labs/ssr` pushes it on `eventTargetStack`, makes it the event
+  // parent of the light-DOM children rendered inside it, and walks it while dispatching their
+  // server-side events (a `@lit/context` request, for one). It must therefore be a real server DOM
+  // event target, without instantiating the browser-dependent custom element itself.
+  readonly element: HTMLElement = createSsrPlaceholderElement();
   private readonly attributes = new Map<string, string>();
 
   constructor(tagName: string) {

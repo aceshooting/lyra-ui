@@ -102,6 +102,8 @@ peer_manifest_before="$(mktemp "${TMPDIR:-/tmp}/lyra-ui-peer-manifest.XXXXXX")"
 trap 'rm -f "$peer_manifest_before"' EXIT
 cp packages/lyra-ui/package.json "$peer_manifest_before"
 
+# prosemirror-view stays on the version the pinned DOCX engine graph resolves (pnpm-workspace.yaml
+# overrides), so lyra-ui's editor types and the DOCX engine share one copy; bump them together.
 # The verified SheetJS development archive and its optional peer floor are maintained together,
 # outside registry-driven upgrades; the dependency-security gate verifies their exact identity.
 echo "==> Upgrading dependencies in the workspace root and all workspace packages"
@@ -110,7 +112,7 @@ pnpm dlx npm-check-updates@latest \
   --workspaces \
   --root \
   --dep prod,dev,optional,packageManager \
-  --reject @types/node,@docx-editor.dev/core,maplibre-gl,xlsx \
+  --reject @types/node,@docx-editor.dev/core,maplibre-gl,prosemirror-view,xlsx \
   --target latest \
   --install never \
   --upgrade
@@ -144,7 +146,7 @@ pnpm dlx npm-check-updates@latest \
   --workspaces \
   --root \
   --dep peer \
-  --reject @sgratzl/chartjs-chart-boxplot,chart.js,chartjs-plugin-annotation,chartjs-plugin-datalabels,chartjs-plugin-zoom,dompurify,katex,mammoth,marked,pdfjs-dist,libphonenumber-js,maplibre-gl,papaparse,postal-mime,shiki,vite,xlsx \
+  --reject @sgratzl/chartjs-chart-boxplot,chart.js,chartjs-plugin-annotation,chartjs-plugin-datalabels,chartjs-plugin-zoom,dompurify,katex,mammoth,marked,pdfjs-dist,libphonenumber-js,maplibre-gl,papaparse,postal-mime,prosemirror-view,shiki,vite,xlsx \
   --target latest \
   --install never \
   --upgrade

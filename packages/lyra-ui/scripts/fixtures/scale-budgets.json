@@ -249,7 +249,7 @@
         "maxRetainedRows": 2200,
         "maxSelectedRowCache": 2,
         "offeredRows": 8804,
-        "responseReads": 26410,
+        "responseReads": 8003,
         "selectedIdentities": 4,
         "sourceCalls": 8
       }

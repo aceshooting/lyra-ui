@@ -152,11 +152,18 @@ function soleGlyph(button: HTMLElement): Element | null {
   return glyphs.length === 1 && glyph && (glyph instanceof SVGSVGElement || glyph.localName.endsWith('-icon')) ? glyph : null;
 }
 
-/** Whether an author-set `translate` (an optical nudge token) moves the glyph on purpose. */
+/** Whether an author-set translation (an optical nudge token) moves the glyph on purpose: the
+ *  `translate` property, or, for an RTL-mirrored glyph, a translation inside its `scaleX(-1)`
+ *  `transform` (so the offset stays logical). A pure mirror carries no translation, and an
+ *  unmirrored `transform` translation is still measured. */
 function opticallyNudged(glyph: Element, button: Element): boolean {
   for (let node: Element | null = glyph; node && node !== button; node = node.parentElement ?? (node.parentNode as ShadowRoot | null)?.host ?? null) {
-    const translate = getComputedStyle(node).translate;
+    const { translate, transform } = getComputedStyle(node);
     if (translate && translate !== 'none' && !/^0px(?: 0px)?$/.test(translate)) return true;
+    if (transform && transform !== 'none') {
+      const matrix = new DOMMatrixReadOnly(transform);
+      if (matrix.a < 0 && (matrix.m41 !== 0 || matrix.m42 !== 0)) return true;
+    }
   }
   return false;
 }

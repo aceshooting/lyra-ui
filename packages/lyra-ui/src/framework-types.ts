@@ -7193,6 +7193,8 @@ export interface LyraComponentTypeMap {
       | 'size'
       | 'status'
       | 'statusDetail'
+      | 'statusLabel'
+      | 'statusVariant'
       | 'strings',
       {}
     >;
@@ -7219,6 +7221,8 @@ export interface LyraComponentTypeMap {
       'heading-level'?: LyraFlowNode['headingLevel'];
       'node-id'?: LyraFlowNode['nodeId'];
       'status-detail'?: LyraFlowNode['statusDetail'];
+      'status-label'?: LyraFlowNode['statusLabel'];
+      'status-variant'?: LyraFlowNode['statusVariant'];
     };
   };
   'lr-flow-run-status': {
@@ -9086,6 +9090,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-color'
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
       | '--lr-known-date-day-field-width'
       | '--lr-known-date-field-font-size'
       | '--lr-known-date-field-gap'
@@ -10813,6 +10818,7 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-form-control-focus-shadow'
       | '--lr-form-control-font-size'
       | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
       | '--lr-form-control-label-collapse-inline-size'
       | '--lr-form-control-label-color'
       | '--lr-form-control-label-font-size'
@@ -10828,6 +10834,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-color'
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
       | '--lr-model-select-expand-size'
       | '--lr-model-select-font-size'
       | '--lr-model-select-gap'
@@ -14962,8 +14969,10 @@ export interface LyraComponentTypeMap {
     properties: LyraElementProperties<
       LyraSignaturePad,
       | 'appearance'
+      | 'customError'
       | 'disabled'
       | 'errorText'
+      | 'form'
       | 'hint'
       | 'label'
       | 'labelDisplay'
@@ -14974,7 +14983,9 @@ export interface LyraComponentTypeMap {
       | 'required'
       | 'strings'
       | 'strokes',
-      {}
+      {
+        form: HTMLFormElement | string | null;
+      }
     >;
     events: LyraSignaturePadEventMap;
     eventNames:       | 'change'
@@ -15006,8 +15017,8 @@ export interface LyraComponentTypeMap {
       | '--lr-signature-pad-radius'
       | '--lr-signature-pad-stroke-width';
     attributeAliases: {
+      'custom-error'?: LyraSignaturePad['customError'];
       'error-text'?: LyraSignaturePad['errorText'];
-      'form'?: LyraSignaturePad['form'];
       'label-display'?: LyraSignaturePad['labelDisplay'];
       'label-placement'?: LyraSignaturePad['labelPlacement'];
     };
@@ -15221,6 +15232,7 @@ export interface LyraComponentTypeMap {
       | 'accessibleLabel'
       | 'label'
       | 'locale'
+      | 'readonly'
       | 'selectedSourceIds'
       | 'size'
       | 'sources'
@@ -18549,6 +18561,7 @@ export interface LyraComponentTypeMap {
     cssNames:       | '--lr-form-control-focus-shadow'
       | '--lr-form-control-font-size'
       | '--lr-form-control-height'
+      | '--lr-form-control-invalid-border-color'
       | '--lr-form-control-label-collapse-inline-size'
       | '--lr-form-control-label-color'
       | '--lr-form-control-label-font-size'
@@ -18564,6 +18577,7 @@ export interface LyraComponentTypeMap {
       | '--lr-form-control-required-color'
       | '--lr-form-control-required-content'
       | '--lr-form-control-required-offset'
+      | '--lr-form-control-touch-font-size-min'
       | '--lr-overlay-border'
       | '--lr-overlay-radius'
       | '--lr-overlay-shadow-anchored'

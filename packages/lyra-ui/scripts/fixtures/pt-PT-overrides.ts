@@ -426,6 +426,7 @@ const strings: LyraLocaleStrings = {
   },
   retrievalTraceEmpty: 'Sem fases de recuperação',
   retrievalTraceLabel: 'Rastreio da recuperação',
+  sourcePickerReadonlyDescription: 'Só de leitura. A seleção não pode ser alterada.',
   provenancePanelLimit: 'Apenas os primeiros {count} itens são mostrados.',
   commitCardFilesLimit: 'Apenas os primeiros {count} ficheiros são mostrados.',
   taskListLimit: 'Apenas as primeiras {count} tarefas são mostradas.',

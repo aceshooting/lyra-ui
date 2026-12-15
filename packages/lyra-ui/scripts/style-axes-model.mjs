@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isLyraThemeTokenName, unsafeValueReason } from './theme-token-grammar.mjs';
 
-const LAYERS = '@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;\n@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;\n';
+const LAYERS = '@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;\n@layer lr-theme-preset.look, lr-theme-preset.density, lr-theme-preset.surface, lr-theme-preset.accent, lr-theme-preset.mode;\n';
 // Standalone styles establish the order; aggregate composition retains its own prelude.
 function layerBody(css) {
   if (!css.startsWith(LAYERS)) throw new Error('Missing generated layer prelude');

@@ -3299,7 +3299,14 @@ const REVIEWED_TARGET_CSS_DEFAULT_ADDITION_GROUPS = [
     ],
   ],
   [
-    ['wa-date-input', 'wa-dropdown'],
+    ['wa-date-input'],
+    [
+      ['--hide-duration', 'var(--lr-duration-fast)'],
+      ['--show-duration', 'var(--lr-duration-fast)'],
+    ],
+  ],
+  [
+    ['wa-dropdown'],
     [
       ['--hide-duration', 'var(--lr-transition-fast)'],
       ['--show-duration', 'var(--lr-transition-fast)'],

@@ -426,8 +426,8 @@ declared once per document and re-derived only at **theme scopes** (`.lr-light`/
 boundaries, or any element marked `data-lr-theme-scope`), so retheme through the `--lr-theme-*` inputs on `:root` or a
 theme scope, for example `:root { --lr-theme-color-brand-fill-loud: #60a5fa; }`; an input on a plain wrapper no longer
 re-derives components below it ([theme scopes](./llms/shared.md#theme-scopes), `lyra-ui-migrate --rule=theme-scopes`) ([where an override reaches](./llms/shared.md#where-an-override-actually-reaches),
-[tokens](./llms/tokens.md)). `theme.css` declares `@layer lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`,
-so an unlayered rule wins (name all five if you declare the order). Canvas components repaint on observable theme
+[tokens](./llms/tokens.md)). `theme.css` declares `@layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides`,
+so an unlayered rule wins (name all six if you declare the order). Canvas components repaint on observable theme
 changes; otherwise call `invalidateLyraTheme(root?)` from `@aceshooting/lyra-ui/utilities/theme.js`. Optional
 `native.css` and `utilities.css` bring the tokens to light DOM ([details](./llms/shared.md#optional-native-styles-and-css-utilities));
 `design-tokens.json` is the DTCG export for tooling.

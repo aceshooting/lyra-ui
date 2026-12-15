@@ -66,7 +66,6 @@ export class LyraGenDevtoolsElement extends LyraElement {
   @state() private expanded = new Set<string>();
   @state() private focusedNodeId?: string;
   @state() private highlight?: Highlight;
-  @state() private revisionTick = 0;
 
   private log = new DevtoolsEventLog(DEVTOOLS_EVENT_CAPACITY);
   private lastReady?: LyraGenReady;
@@ -88,7 +87,7 @@ export class LyraGenDevtoolsElement extends LyraElement {
     if (type === 'lr-gen-state-change') this.lastState = { change: detail as LyraGenStateChange, bindingState: target.bindingState };
     const state = type === 'lr-gen-state-change' ? (detail as LyraGenStateChange).values : this.currentState();
     this.log.push({ type, time: Date.now(), summary: summarizeDetail(detail, state, this.pointers(), this.localize('genDevtoolsRedacted')) });
-    this.revisionTick++;
+    this.requestUpdate('revisionTick', null);
     if (type === 'lr-gen-ready') this.applyHighlight();
   };
   private readonly onViewportChange = (): void => { this.scheduleHighlight(); };
@@ -136,14 +135,14 @@ export class LyraGenDevtoolsElement extends LyraElement {
 
   /** Re-read the target, for values such as `liveData` that change without an event. */
   refresh(): void {
-    this.revisionTick++;
+    this.requestUpdate('revisionTick', null);
     this.applyHighlight();
   }
 
   /** Remove every recorded event. */
   clearLog(): void {
     this.log.clear();
-    this.revisionTick++;
+    this.requestUpdate('revisionTick', null);
   }
 
   private observe(target: LyraGenViewElement | undefined): void {

@@ -467,8 +467,8 @@ it('does not leak subscriptions or refcounts when initial attribute reads or cle
     expect(() => bridgeLyraLocale({ target: dirBlocked, direction: true })).to.throw('dir read blocked');
     stopLangOnly();
     expect(dirBlocked.getAttribute('lang')).to.equal('en');
-    expect(dirBlocked.getAttribute('dir')).to.equal('rtl');
     blockDir = false;
+    expect(dirBlocked.getAttribute('dir')).to.equal('rtl');
     setLyraLocale('es');
     expect(dirBlocked.getAttribute('lang')).to.equal('en');
 

@@ -1238,7 +1238,7 @@ export type {
   LyraResponsivePanelModeChangeDetail,
   LyraResponsivePanelCloseDetail,
 } from './components/layout/responsive-panel/responsive-panel.class.js';
-export { attachMentionTrigger, type LyraMentionField, type LyraMentionTriggerOptions } from './components/utility/mention-popover/mention-trigger.js';
+export { attachMentionTrigger, type LyraMentionField, type LyraMentionTextSurface, type LyraMentionTriggerOptions } from './components/utility/mention-popover/mention-trigger.js';
 export type {
   LyraMentionFocusOptions,
   LyraMentionItem,

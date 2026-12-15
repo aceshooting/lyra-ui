@@ -2,24 +2,24 @@
   "locale": "lb",
   "direction": "ltr",
   "source": {
-    "keyCount": 2137,
-    "sha256": "sha256:449d60b613b103695dfe67b77b4ec4b36db170e860a7e7d9a98a473ca86df288"
+    "keyCount": 2139,
+    "sha256": "sha256:346f32ab7edebf7556369096c39fd16dab4021958e54477f051c64176a340b94"
   },
   "catalog": {
-    "keyCount": 2137,
-    "sha256": "sha256:9d5fa363f4b429925dc209e6ad3a07e0cc1bd10643fc1baab32d06f892fff05f"
+    "keyCount": 2139,
+    "sha256": "sha256:2891556c9b25f7d247060c538ea66b30813b9c1ac54935191eb74247a4bd1180"
   },
   "translator": {
     "status": "complete-original",
     "role": "project localization contributor",
     "completedAt": "2026-12-12",
-    "evidence": "Original Luxembourgish catalog drafted with AI assistance from DEFAULT_STRINGS in source order across all 2,087 messages, in the current official orthography (2019 reform) including the n-rule, with a neutral formal register: infinitives for commands and the formal Dir imperative for instructions. Terminology was kept consistent across families through a shared glossary, and the exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other) were preserved. No upstream translated text was copied. This is AI-assisted project localization; no human or native-speaker translator claim is made."
+    "evidence": "Original Luxembourgish catalog drafted with AI assistance from DEFAULT_STRINGS in source order across all 2,087 messages, in the current official orthography (2019 reform) including the n-rule, with a neutral formal register: infinitives for commands and the formal Dir imperative for instructions. Terminology was kept consistent across families through a shared glossary, and the exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other) were preserved. No upstream translated text was copied. This is AI-assisted project localization; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the subagent panel note shown when a display limit omitted every run (subagentPanelLimitAllOmitted) using AI-assisted localization, reusing this catalog’s existing subagent-run and display-limit terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made.\n\n2026-12-15: Added the source picker read-only description (sourcePickerReadonlyDescription) using AI-assisted localization, reusing this catalog’s existing read-only wording and source-picker selection terminology. Regional catalogs resolve the corresponding parent values. No upstream translated text was copied; no human or native-speaker translator claim is made."
   },
   "reviewer": {
     "status": "approved",
     "role": "independent localization reviewer",
     "reviewedAt": "2026-12-12",
-    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review.\n\n2026-12-15: Checked all 17 rich-text editor messages (formatting actions, link dialog, filtered content, unavailable fallback, and state announcements) in the resolved catalog, including placeholders and regional inheritance. Linguistic review is pending; this remains AI-assisted and claims no human or native-speaker review."
+    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review.\n\n2026-12-15: Checked all 17 rich-text editor messages (formatting actions, link dialog, filtered content, unavailable fallback, and state announcements) in the resolved catalog, including placeholders and regional inheritance. Linguistic review is pending; this remains AI-assisted and claims no human or native-speaker review.\n\n2026-12-15: Bounded independent AI-assisted review of the new subagentPanelLimitAllOmitted message against the English meaning “Subagent runs were omitted because a display limit was reached.” Checked meaning (runs omitted because a display limit was reached), neutral UI register, consistency with this catalog’s subagentPanelLimit and subagentPanelEmpty terminology for subagent runs, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed.\n\n2026-12-15: Bounded independent AI-assisted review of the new sourcePickerReadonlyDescription message against the English meaning “Read-only. Selection cannot be changed.” Checked meaning (the picker is read-only and its selected rows cannot be checked or unchecked), neutral UI register, consistency with this catalog’s docxEditorReasonReadOnly read-only wording and its sourcePickerSelection and selectAllSources selection terminology, script, direction and punctuation; the message has no placeholders or plural branches and differs from the English source. Approved without correction. This covers only this addition and remains AI-assisted; no human or native-speaker review is claimed."
   },
   "englishIdenticalAllowlist": [
     {

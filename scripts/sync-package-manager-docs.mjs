@@ -60,13 +60,14 @@ export function derivePackageManagerVersions({
   };
 }
 
-function replaceExactlyOne(source, pattern, label, replacement) {
+function replaceExactlyOne(source, pattern, label, replacement, { optional = false } = {}) {
   if (typeof source !== 'string') {
     throw new TypeError(`${label} document must be text`);
   }
   const matches = [...source.matchAll(pattern)];
+  if (matches.length === 0 && optional) return source;
   if (matches.length !== 1) {
-    throw new Error(`expected exactly one ${label} claim, found ${matches.length}`);
+    throw new Error(`expected ${optional ? 'at most' : 'exactly'} one ${label} claim, found ${matches.length}`);
   }
   return source.replace(pattern, replacement);
 }
@@ -113,6 +114,8 @@ export function synchronizePackageManagerDocumentTexts(
       agentsPattern,
       'AGENTS package-manager',
       `$1${node22Pnpm}$2`,
+      // AGENTS.md may defer to package.json instead of restating the version; a restated one is synced.
+      { optional: true },
     ),
     contributingMd: replaceExactlyOne(
       replaceExactlyOne(

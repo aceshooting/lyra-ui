@@ -23,17 +23,17 @@
     "dompurify": "3.5.1",
     "katex": "0.19.1",
     "mammoth": "1.13.1",
-    "marked": "18.4.1",
+    "marked": "18.4.2",
     "pdfjs-dist": "6.5.438"
   },
   "toolchain": {
     "@types/node": "22.20.8",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "playwright": "1.66.0",
     "react": "19.3.1",
-    "svelte": "5.60.2",
+    "svelte": "5.61.0",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.3",
     "vue": "3.5.47"
   },
   "packageManagers": {

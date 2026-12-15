@@ -98,7 +98,7 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
     const staticSafeCount = values.filter((value) => value === 'static-safe').length;
     const hydrationRequiredCount = values.filter((value) => value === 'hydration-required').length;
     expect(staticSafeCount).to.equal(263);
-    expect(hydrationRequiredCount).to.equal(64);
+    expect(hydrationRequiredCount).to.equal(66);
     expect(staticSafeCount + hydrationRequiredCount).to.equal(LYRA_SSR_RENDER_AND_HYDRATE_TAGS.length);
   });
 
@@ -617,6 +617,23 @@ describe('LyraSsrFallbackRenderer', () => {
     expect(typeof first.element.getRootNode).to.equal('function');
     expect(first.element.getRootNode()).to.equal(undefined);
     expect(first.element === second.element).to.equal(false);
+  });
+
+  it('delegates the server event path through its placeholder when no DOM shim is installed', () => {
+    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const placeholder = renderer.element as unknown as {
+      __eventTargetParent?: unknown;
+      __captureEventListeners: Map<string, unknown>;
+      __eventListeners: Map<string, unknown>;
+      __resolveFullEventPath(): unknown[];
+    };
+    const parent = { __resolveFullEventPath: (): unknown[] => [parent, 'root'] };
+    expect(placeholder.__resolveFullEventPath().length).to.equal(1);
+    placeholder.__eventTargetParent = parent;
+    const path = placeholder.__resolveFullEventPath();
+    expect(path.length).to.equal(3);
+    expect(path[0] === placeholder && path[1] === parent && path[2] === 'root').to.equal(true);
+    expect(placeholder.__eventListeners.size + placeholder.__captureEventListeners.size).to.equal(0);
   });
 
   it('pops itself from customElementHostStack in renderShadow without disturbing unrelated hosts', () => {

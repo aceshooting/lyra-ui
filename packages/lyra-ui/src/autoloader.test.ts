@@ -1986,7 +1986,8 @@ describe('autoloader integration failures', () => {
     const doc = frame.contentDocument!;
     const win = doc.defaultView!;
     let resolveCard!: (ctor: CustomElementConstructor) => void;
-    override('lr-card', () => new Promise<CustomElementConstructor>((resolve) => { resolveCard = resolve; }));
+    let cardLoadStarted = false;
+    override('lr-card', () => new Promise<CustomElementConstructor>((resolve) => { resolveCard = resolve; cardLoadStarted = true; }));
 
     const first = doc.createElement('lr-card');
     const second = doc.createElement('lr-card');
@@ -2007,6 +2008,9 @@ describe('autoloader integration failures', () => {
     expect(first.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(true);
     expect(second.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(true);
     expect(third.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)).to.equal(true);
+    // Loaders run on a microtask (a synchronous throw becomes a rejection), so the card load is
+    // only in flight once the override has been called.
+    await waitUntil(() => cardLoadStarted, 'the lr-card loader starts');
 
     let stopError: unknown;
     try {

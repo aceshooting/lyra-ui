@@ -18,7 +18,8 @@ export interface RenderBridgeHost {
   captureRenderInput(): SceneRenderInput;
   subscribeRenderInput(listener: () => void): () => void;
   onState(value: { state: 'pending' | 'installed' | 'empty' | 'unavailable'; acceptedSceneRevision: number;
-    presentationRevision: number; allocationRevision: number | undefined; markerInstallationRevision: number }): void;
+    presentationRevision: number; allocationRevision: number | undefined; markerInstallationRevision: number;
+    code?: 'engine' | 'limit' | 'context-lost' }): void;
   onError(code: 'engine' | 'limit' | 'render' | 'context-lost'): void;
 }
 export interface BridgeRecord {

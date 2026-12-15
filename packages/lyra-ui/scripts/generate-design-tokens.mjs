@@ -523,9 +523,10 @@ export function validateRootTokenSubset(source) {
 export function readLayerOrderStatement(packageDir = defaultPackageDir) {
   const theme = readFileSync(path.join(packageDir, 'src', 'theme.css'), 'utf8');
   const code = theme.replace(/\/\*[\s\S]*?\*\//g, '');
-  const statement = /@layer\s+lr-base\b[^;{]*;/.exec(code)?.[0];
+  // The optional reservations layer leads the order, below every other Lyra layer.
+  const statement = /@layer\s+(?:lr-reservations\s*,\s*)?lr-base\b[^;{]*;/.exec(code)?.[0];
   if (!statement) {
-    throw new Error('theme.css no longer declares the Lyra cascade-layer order statement (@layer lr-base, ...;)');
+    throw new Error('theme.css no longer declares the Lyra cascade-layer order statement (@layer lr-reservations, lr-base, ...;)');
   }
   return statement.replace(/\s+/g, ' ').replace(/\s*,\s*/g, ', ');
 }

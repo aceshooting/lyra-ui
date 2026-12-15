@@ -53410,7 +53410,7 @@
             "name": "--hide-duration",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-transition-fast)"
+            "default": "var(--lr-duration-fast)"
           },
           {
             "name": "--lr-date-input-action-active-bg",
@@ -53651,7 +53651,7 @@
             "name": "--show-duration",
             "deprecated": null,
             "hasDefault": true,
-            "default": "var(--lr-transition-fast)"
+            "default": "var(--lr-duration-fast)"
           }
         ],
         "cssStates": [
@@ -77082,6 +77082,26 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "status-label",
+            "property": "statusLabel",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "status-variant",
+            "property": "statusVariant",
+            "type": "string",
+            "reflects": false,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
           }
         ],
         "properties": [
@@ -77215,6 +77235,26 @@
           {
             "name": "statusDetail",
             "attribute": "status-detail",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "statusLabel",
+            "attribute": "status-label",
+            "type": "string",
+            "readonly": false,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": ""
+          },
+          {
+            "name": "statusVariant",
+            "attribute": "status-variant",
             "type": "string",
             "readonly": false,
             "reflects": false,
@@ -97644,6 +97684,12 @@
             "default": 0
           },
           {
+            "name": "--lr-form-control-touch-font-size-min",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "16px"
+          },
+          {
             "name": "--lr-known-date-day-field-width",
             "deprecated": null,
             "hasDefault": true,
@@ -116080,6 +116126,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
             "name": "--lr-form-control-label-collapse-inline-size",
             "deprecated": null,
             "hasDefault": true,
@@ -116164,6 +116216,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "--lr-form-control-touch-font-size-min",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "16px"
           },
           {
             "name": "--lr-model-select-expand-size",
@@ -116427,31 +116485,6 @@
                     "hasDefault": false
                   }
                 ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formDisabledCallback",
-            "overloads": [
-              {
-                "parameters": [
-                  {
-                    "name": "disabled",
-                    "type": "boolean",
-                    "optional": false,
-                    "hasDefault": false
-                  }
-                ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formResetCallback",
-            "overloads": [
-              {
-                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -145704,8 +145737,7 @@
             "reflects": false,
             "inferred": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": ""
+            "hasDefault": false
           },
           {
             "name": "disabled",
@@ -163252,6 +163284,15 @@
             "default": "outlined"
           },
           {
+            "name": "custom-error",
+            "property": "customError",
+            "type": "string | null",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "disabled",
             "property": "disabled",
             "type": "boolean",
@@ -163371,11 +163412,29 @@
             "default": "outlined"
           },
           {
+            "name": "customError",
+            "attribute": "custom-error",
+            "type": "string | null",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
             "name": "disabled",
             "attribute": "disabled",
             "type": "boolean",
             "readonly": false,
             "reflects": true,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "effectiveDisabled",
+            "attribute": null,
+            "type": "boolean",
+            "readonly": true,
+            "reflects": false,
             "deprecated": null,
             "hasDefault": false
           },
@@ -163393,7 +163452,7 @@
             "name": "form",
             "attribute": "form",
             "type": "HTMLFormElement | string | null",
-            "readonly": true,
+            "readonly": false,
             "reflects": true,
             "deprecated": null,
             "hasDefault": true,
@@ -163438,6 +163497,15 @@
             "deprecated": null,
             "hasDefault": true,
             "default": "top"
+          },
+          {
+            "name": "labels",
+            "attribute": null,
+            "type": "NodeList",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -163508,6 +163576,15 @@
             "name": "value",
             "attribute": null,
             "type": "string",
+            "readonly": true,
+            "reflects": false,
+            "deprecated": null,
+            "hasDefault": false
+          },
+          {
+            "name": "willValidate",
+            "attribute": null,
+            "type": "boolean",
             "readonly": true,
             "reflects": false,
             "deprecated": null,
@@ -163847,6 +163924,15 @@
             ]
           },
           {
+            "name": "getForm",
+            "overloads": [
+              {
+                "parameters": [],
+                "returnType": "HTMLFormElement | null"
+              }
+            ]
+          },
+          {
             "name": "reportValidity",
             "overloads": [
               {
@@ -163897,14 +163983,17 @@
           "properties": [
             "disabled",
             "form",
+            "labels",
             "name",
             "required",
             "validationMessage",
             "validity",
-            "value"
+            "value",
+            "willValidate"
           ],
           "methods": [
             "checkValidity",
+            "getForm",
             "reportValidity",
             "setCustomValidity"
           ]
@@ -166386,6 +166475,16 @@
             "default": ""
           },
           {
+            "name": "readonly",
+            "property": "readonly",
+            "type": "boolean",
+            "reflects": true,
+            "inferred": false,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
+          },
+          {
             "name": "size",
             "property": "size",
             "type": "LyraSize | undefined",
@@ -166444,6 +166543,16 @@
             "deprecated": null,
             "hasDefault": true,
             "default": ""
+          },
+          {
+            "name": "readonly",
+            "attribute": "readonly",
+            "type": "boolean",
+            "readonly": false,
+            "reflects": true,
+            "deprecated": null,
+            "hasDefault": true,
+            "default": false
           },
           {
             "name": "selectedSourceIds",
@@ -169382,8 +169491,7 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": "[]"
+            "hasDefault": false
           },
           {
             "name": "size",
@@ -172703,8 +172811,7 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": "LYRA_LOOKS"
+            "hasDefault": false
           },
           {
             "name": "withoutLanguage",
@@ -201965,8 +202072,7 @@
             "readonly": false,
             "reflects": false,
             "deprecated": null,
-            "hasDefault": true,
-            "default": "[]"
+            "hasDefault": false
           },
           {
             "name": "locale",
@@ -203690,6 +203796,12 @@
             "hasDefault": false
           },
           {
+            "name": "--lr-form-control-invalid-border-color",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "var(--lr-color-danger)"
+          },
+          {
             "name": "--lr-form-control-label-collapse-inline-size",
             "deprecated": null,
             "hasDefault": true,
@@ -203774,6 +203886,12 @@
             "deprecated": null,
             "hasDefault": true,
             "default": 0
+          },
+          {
+            "name": "--lr-form-control-touch-font-size-min",
+            "deprecated": null,
+            "hasDefault": true,
+            "default": "16px"
           },
           {
             "name": "--lr-overlay-border",
@@ -204037,31 +204155,6 @@
                     "hasDefault": false
                   }
                 ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formDisabledCallback",
-            "overloads": [
-              {
-                "parameters": [
-                  {
-                    "name": "disabled",
-                    "type": "boolean",
-                    "optional": false,
-                    "hasDefault": false
-                  }
-                ],
-                "returnType": "void"
-              }
-            ]
-          },
-          {
-            "name": "formResetCallback",
-            "overloads": [
-              {
-                "parameters": [],
                 "returnType": "void"
               }
             ]
@@ -269533,13 +269626,13 @@
             "member": "--hide-duration",
             "upstreamHasDefault": false,
             "targetHasDefault": true,
-            "target": "var(--lr-transition-fast)"
+            "target": "var(--lr-duration-fast)"
           },
           {
             "member": "--show-duration",
             "upstreamHasDefault": false,
             "targetHasDefault": true,
-            "target": "var(--lr-transition-fast)"
+            "target": "var(--lr-duration-fast)"
           }
         ],
         "deprecationEquivalences": [

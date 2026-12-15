@@ -166,7 +166,7 @@ assert.equal(
 // tokens-root.css repeats theme.css's cascade-layer order statement verbatim. Layer order is fixed
 // by FIRST appearance, so if tokens-root.css loaded first with a shorter list, every layer only
 // theme.css names would be appended AFTER lr-overrides instead of in its declared slot.
-const themeLayerOrder = /^@layer lr-base\b[^;{]*;/m.exec(
+const themeLayerOrder = /^@layer (?:lr-reservations, )?lr-base\b[^;{]*;/m.exec(
   readFileSync(path.join(packageDir, 'src', 'theme.css'), 'utf8'),
 )?.[0];
 assert.ok(themeLayerOrder, 'theme.css must declare the Lyra cascade-layer order');
@@ -209,6 +209,7 @@ const layeredAssets = [
   path.join('src', 'preferences.css'),
   path.join('src', 'styles', 'native.css'),
   path.join('src', 'styles', 'palette.css'),
+  path.join('src', 'styles', 'reservations.css'),
   path.join('src', 'styles', 'utilities.css'),
   path.join('src', 'styles', 'tokens-root.css'),
   path.join('src', 'styles', 'design-tokens.css'),

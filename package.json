@@ -72,8 +72,8 @@
     "@aceshooting/lyra-flags": "workspace:*",
     "@aceshooting/lyra-map": "workspace:*",
     "@aceshooting/lyra-ui": "workspace:*",
-    "@arethetypeswrong/cli": "^0.18.5",
-    "@changesets/cli": "^3.1.0",
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@changesets/cli": "^3.2.0",
     "@codecov/vite-plugin": "^2.0.1",
     "@sgratzl/chartjs-chart-boxplot": "^4.4.5",
     "@storybook/addon-a11y": "11.0.5",
@@ -94,10 +94,10 @@
     "istanbul-lib-coverage": "^3.2.2",
     "istanbul-lib-report": "^3.0.1",
     "istanbul-reports": "^3.2.0",
-    "knip": "^6.55.0",
+    "knip": "^6.56.0",
     "lit": "^3.3.3",
     "maplibre-gl": "^6.22.0",
-    "oxlint": "1.97.0",
+    "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "pdfjs-dist": "^6.5.438",
     "playwright": "^1.66.0",
@@ -110,7 +110,7 @@
     "storybook": "11.0.5",
     "tailwindcss": "^4.3.5",
     "v8-to-istanbul": "^9.3.0",
-    "vite": "^8.4.2"
+    "vite": "^8.4.3"
   },
   "sherif": {
     "//": "maplibre-gl is pinned exactly in lyra-map on purpose: that package is built from the pinned upstream release, so its devDependency must not follow the caret range used by the root and lyra-ui.",

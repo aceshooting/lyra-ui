@@ -144,19 +144,27 @@ test('updates all five anchored documentation claims from the authorities', () =
   assert.doesNotMatch(synchronized.ciAndGatesMd, /11\.24\.0|10\.34\.4/u);
 });
 
+test('leaves an AGENTS.md that defers to package.json unchanged', () => {
+  const deferring = 'Use the pnpm version pinned in [`package.json`](package.json).\n';
+  const synchronized = synchronizePackageManagerDocumentTexts(
+    { ...fixtureDocuments(), agentsMd: deferring },
+    derivePackageManagerVersions(fixtureManifests()),
+  );
+  assert.equal(synchronized.agentsMd, deferring);
+});
+
 test('fails closed when any documentation anchor is missing or ambiguous', () => {
   const versions = derivePackageManagerVersions(fixtureManifests());
   const documents = fixtureDocuments();
 
+  assert.throws(
+    () => synchronizePackageManagerDocumentTexts({ ...documents, contributingMd: 'anchor removed\n' }, versions),
+    /expected exactly one .* claim, found 0/iu,
+  );
   for (const key of ['agentsMd', 'contributingMd']) {
     assert.throws(
-      () => synchronizePackageManagerDocumentTexts({ ...documents, [key]: 'anchor removed\n' }, versions),
-      /expected exactly one .* claim, found 0/iu,
-      key,
-    );
-    assert.throws(
       () => synchronizePackageManagerDocumentTexts({ ...documents, [key]: documents[key].repeat(2) }, versions),
-      /expected exactly one .* claim, found 2/iu,
+      /expected (?:exactly|at most) one .* claim, found 2/iu,
       key,
     );
   }

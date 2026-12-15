@@ -262,7 +262,7 @@
       "module": "src/ai/runtime.ts",
       "exportName": "applySharedStatePatch",
       "kind": "function",
-      "fingerprint": "2933369d514e1ede6179",
+      "fingerprint": "058ae646ff3118f23c52",
       "routes": [
         "src/ai/index.ts"
       ],
@@ -7079,7 +7079,7 @@
       "module": "src/components/data/flow-canvas/flow-types.ts",
       "exportName": "FlowRunDecoration",
       "kind": "interface",
-      "fingerprint": "af81af480f39c665f211",
+      "fingerprint": "420d35a6c54b3f2c4a27",
       "routes": [
         "src/all.ts",
         "src/components/data/flow-canvas/flow-canvas.class.ts",
@@ -7123,7 +7123,7 @@
       "module": "src/components/data/flow-canvas/flow-types.ts",
       "exportName": "FlowStructureNodeSnapshot",
       "kind": "interface",
-      "fingerprint": "7b5b696c72c3494ba32f",
+      "fingerprint": "87b767803cad06707c70",
       "routes": [
         "src/all.ts",
         "src/components/data/flow-canvas/flow-canvas.class.ts",
@@ -7145,7 +7145,7 @@
       "module": "src/components/data/flow-canvas/flow-types.ts",
       "exportName": "FlowStructureSnapshot",
       "kind": "interface",
-      "fingerprint": "34979edf4539834c3043",
+      "fingerprint": "5dceddf3ecca23795e3b",
       "routes": [
         "src/all.ts",
         "src/components/data/flow-canvas/flow-canvas.class.ts",
@@ -9098,7 +9098,7 @@
       }
     },
     {
-      "module": "src/components/forms/date-picker/date-picker.class.ts",
+      "module": "src/components/forms/date-picker/date-range-presets.ts",
       "exportName": "LyraDateRangePresetBounds",
       "kind": "interface",
       "fingerprint": "190dc593996258edf429",
@@ -9119,10 +9119,10 @@
       }
     },
     {
-      "module": "src/components/forms/date-picker/date-picker.class.ts",
+      "module": "src/components/forms/date-picker/date-range-presets.ts",
       "exportName": "LyraDateRangePreset",
       "kind": "interface",
-      "fingerprint": "336df0a46a989e14a763",
+      "fingerprint": "6c35a07a1ef69bce98e2",
       "routes": [
         "src/all.ts",
         "src/components/forms/date-picker/date-picker.class.ts",
@@ -10635,7 +10635,7 @@
       "module": "src/components/layout/filter-bar/filter-bar.class.ts",
       "exportName": "LyraFilterBarDateRangeDefinition",
       "kind": "interface",
-      "fingerprint": "cc5108a5952eeda12383",
+      "fingerprint": "684991e41797ad31aa5b",
       "routes": [
         "src/all.ts",
         "src/components/layout/filter-bar/filter-bar-register.ts",
@@ -10657,7 +10657,7 @@
       "module": "src/components/layout/filter-bar/filter-bar.class.ts",
       "exportName": "LyraFilterBarInputDetail",
       "kind": "interface",
-      "fingerprint": "74ea524b330f495d0fb2",
+      "fingerprint": "a7a39ae56a41b8120b88",
       "routes": [
         "src/all.ts",
         "src/components/layout/filter-bar/filter-bar-register.ts",
@@ -10701,7 +10701,7 @@
       "module": "src/components/layout/filter-bar/filter-bar.class.ts",
       "exportName": "LyraFilterBarResetDetail",
       "kind": "interface",
-      "fingerprint": "65c4271f26e45b013d09",
+      "fingerprint": "1ae080ea07cd63fd5f00",
       "routes": [
         "src/all.ts",
         "src/components/layout/filter-bar/filter-bar-register.ts",
@@ -17085,7 +17085,7 @@
       "module": "src/components/utility/mention-popover/mention-trigger.ts",
       "exportName": "attachMentionTrigger",
       "kind": "function",
-      "fingerprint": "6fdd5de8a6f317b6df7f",
+      "fingerprint": "72bacd8bc59629d6f828",
       "routes": [
         "src/all.ts",
         "src/components/lr-mention-popover.ts",
@@ -17099,6 +17099,26 @@
         "kind": "component",
         "tag": "lr-mention-popover",
         "declaration": "attachMentionTrigger"
+      }
+    },
+    {
+      "module": "src/components/utility/mention-popover/mention-trigger.ts",
+      "exportName": "LyraMentionTextSurface",
+      "kind": "interface",
+      "fingerprint": "a64d5ee02599f84da022",
+      "routes": [
+        "src/all.ts",
+        "src/components/lr-mention-popover.ts",
+        "src/components/utility/index.ts",
+        "src/lyra.ts",
+        "src/ssr/all.ts"
+      ],
+      "document": "llms/utility.md",
+      "family": "utility",
+      "locator": {
+        "kind": "component",
+        "tag": "lr-mention-popover",
+        "declaration": "LyraMentionTextSurface"
       }
     },
     {
@@ -18688,7 +18708,7 @@
       "module": "src/custom-elements-jsx.ts",
       "exportName": "LyraReactIntrinsicElements",
       "kind": "interface",
-      "fingerprint": "02d4d0fff4564308eb2a",
+      "fingerprint": "238deab5f316fe86420a",
       "routes": [
         "src/custom-elements-jsx.ts"
       ],
@@ -19407,7 +19427,7 @@
       "module": "src/framework-types.ts",
       "exportName": "LyraComponentTypeMap",
       "kind": "interface",
-      "fingerprint": "8492dd01c6ba5863255e",
+      "fingerprint": "122b5d8adb9509f655a1",
       "routes": [
         "src/framework-types.ts"
       ],
@@ -19503,7 +19523,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "acquireAnnouncementSink",
       "kind": "function",
-      "fingerprint": "e0bd864337ef3e075985",
+      "fingerprint": "ae208db43a7bdde6c14d",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -19523,7 +19543,7 @@
       "module": "src/internal/announcer.ts",
       "exportName": "AnnouncementSink",
       "kind": "interface",
-      "fingerprint": "e6c5eaeef97bc07244a8",
+      "fingerprint": "9c666b07046943a8719f",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -21584,7 +21604,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocaleDelta",
       "kind": "function",
-      "fingerprint": "dc33f13975524481b0c1",
+      "fingerprint": "85b29910f8c3dab88755",
       "routes": [
         "src/localization.ts"
       ],
@@ -21600,7 +21620,7 @@
       "module": "src/internal/localization-runtime.ts",
       "exportName": "registerLyraLocale",
       "kind": "function",
-      "fingerprint": "845104d26d20604e5d28",
+      "fingerprint": "ebaff6b25cf253001142",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -21734,7 +21754,7 @@
       "module": "src/internal/localization.ts",
       "exportName": "resolveLyraString",
       "kind": "function",
-      "fingerprint": "fd36c67535e2a7e80ef8",
+      "fingerprint": "f10b0097ba6008153756",
       "routes": [
         "src/all.ts",
         "src/localization.ts",
@@ -23366,7 +23386,7 @@
       "module": "src/localization.ts",
       "exportName": "localizedGemstoneName",
       "kind": "function",
-      "fingerprint": "17aff384153f15777739",
+      "fingerprint": "7d66e599ae43e86d54c9",
       "routes": [
         "src/localization.ts"
       ],
@@ -23402,7 +23422,7 @@
       "module": "src/localization.ts",
       "exportName": "resolveLyraScopedString",
       "kind": "function",
-      "fingerprint": "09bd3b4297c4c7fc5025",
+      "fingerprint": "bc6c979a664d403357bb",
       "routes": [
         "src/localization.ts",
         "src/utilities/index.ts"
@@ -23776,7 +23796,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraElementTagNameMap",
       "kind": "interface",
-      "fingerprint": "dcb4607b694889ed88f0",
+      "fingerprint": "f76b914d0c9233bee118",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23792,7 +23812,7 @@
       "module": "src/svelte.ts",
       "exportName": "LyraSvelteElements",
       "kind": "interface",
-      "fingerprint": "ce168b198cd7595afbf1",
+      "fingerprint": "434c766133ab3a511e01",
       "routes": [
         "src/svelte.ts"
       ],
@@ -23808,7 +23828,7 @@
       "module": "src/testing/event-factory.ts",
       "exportName": "createLyraEvent",
       "kind": "function",
-      "fingerprint": "35f0c39687b993c6058c",
+      "fingerprint": "8de3ed6667719a9a8ed2",
       "routes": [
         "src/testing/index.ts"
       ],
@@ -24807,7 +24827,7 @@
       "module": "src/theme/theme.ts",
       "exportName": "LyraLookEntry",
       "kind": "interface",
-      "fingerprint": "d5d56c3fadcdb9a5bd4d",
+      "fingerprint": "fcfcbfcac3ed8fa76719",
       "routes": [
         "src/all.ts",
         "src/lyra.ts",
@@ -26391,7 +26411,8 @@
       "kind": "function",
       "fingerprint": "bf196ab927821acbed06",
       "routes": [
-        "src/utilities/format.ts"
+        "src/utilities/format.ts",
+        "src/utilities/index.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -26458,7 +26479,8 @@
       "kind": "interface",
       "fingerprint": "f2b44c4d85d75d8a5f9b",
       "routes": [
-        "src/utilities/format.ts"
+        "src/utilities/format.ts",
+        "src/utilities/index.ts"
       ],
       "document": "llms/shared.md",
       "family": "shared",
@@ -26569,7 +26591,7 @@
       "module": "src/vue.ts",
       "exportName": "LyraVueGlobalComponents",
       "kind": "interface",
-      "fingerprint": "3201e349c84cb34d3e66",
+      "fingerprint": "64204eb5f63e2db1251b",
       "routes": [
         "src/vue.ts"
       ],

@@ -317,3 +317,52 @@ test('public SSR states include boolean unions, explicit false, enums, and no du
     { tag: 'lr-covered', attribute: 'mode', value: 'loud' },
   ]);
 });
+
+test('client-render fallback placeholder is a working event target for nested server connectedCallback dispatches', async () => {
+  const { LitElement } = await import('lit');
+  const { lyraSsrElementRenderers } = await import('@aceshooting/lyra-ui/ssr.js');
+  await import('@aceshooting/lyra-ui/components/lr-progress-bar.js');
+  const requestType = 'lyra-ssr-probe-request';
+  class ProbeProvider extends LitElement {
+    received = [];
+    constructor() {
+      super();
+      this.addEventListener(requestType, (event) => this.received.push(event.detail));
+    }
+    render() { return html`<slot></slot>`; }
+  }
+  class ProbeConsumer extends LitElement {
+    connectedCallback() {
+      super.connectedCallback();
+      this.dispatchEvent(new CustomEvent(requestType, {
+        bubbles: true, composed: true, detail: this.getAttribute('data-probe'),
+      }));
+    }
+  }
+  customElements.define('lyra-ssr-probe-provider', ProbeProvider);
+  customElements.define('lyra-ssr-probe-consumer', ProbeConsumer);
+  const providers = [];
+  const options = (element) => {
+    if (element instanceof ProbeProvider) providers.push(element);
+    return element instanceof ProbeConsumer || element instanceof ProbeProvider ? { connectedCallback: true } : undefined;
+  };
+  LitElementRenderer.renderOptions.push(options);
+  try {
+    const customElementHostStack = [];
+    const markup = await collectResult(render(html`<lyra-ssr-probe-provider
+      ><lr-progress-bar value="40"><lyra-ssr-probe-consumer data-probe="nested"></lyra-ssr-probe-consumer></lr-progress-bar
+      ><lyra-ssr-probe-consumer data-probe="sibling"></lyra-ssr-probe-consumer
+    ></lyra-ssr-probe-provider>`, {
+      elementRenderers: lyraSsrElementRenderers(LitElementRenderer),
+      customElementHostStack,
+    }));
+    assert.equal(providers.length, 1);
+    assert.deepEqual(providers[0].received, ['nested', 'sibling'], 'both requests reach the outer provider');
+    assert.deepEqual(customElementHostStack, [], 'no renderer is left on the host stack');
+    assert.match(markup, /<lr-progress-bar[^>]*value="40"/);
+    assert.doesNotMatch(markup, /<lyra-ssr-probe-consumer data-probe="sibling"[^>]*defer-hydration/,
+      'a following sibling does not inherit a leaked host context');
+  } finally {
+    LitElementRenderer.renderOptions.splice(LitElementRenderer.renderOptions.indexOf(options), 1);
+  }
+});

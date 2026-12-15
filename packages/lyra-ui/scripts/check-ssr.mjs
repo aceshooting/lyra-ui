@@ -280,7 +280,7 @@ assertIsolatedNodeImport(
       const flushed = [];
       const announcer = new Announcer({
         throttleMs: 10,
-        onFlush(text) { flushed.push(text); sink.announce(text); },
+        onFlush(text) { flushed.push(text); assert.equal(sink.announce(text), false); },
       });
       try {
         announcer.announce('Partial result');
@@ -294,7 +294,7 @@ assertIsolatedNodeImport(
         assert.equal(announcer.isPending, false);
         assert.deepEqual(flushed, ['Complete result']);
         sink.release(); sink.release();
-        assert.equal(sink.announce('Released result'), undefined);
+        assert.equal(sink.announce('Released result'), false);
       } finally { announcer.cancel(); sink.release(); }
     }
     ${noBrowserGlobals}

@@ -1,7 +1,7 @@
 {
-  "$comment": "Host defaults and six optional profile axes share validated prepaint resolution and selective restore. Option token maps stay in CSS. Measured on the exact shipped bootstrap with gzip level 9. Maxima allow 2% headroom rounded up.",
-  "reviewedRawBytes": 19125,
-  "reviewedGzipBytes": 7025,
-  "maxRawBytes": 19508,
-  "maxGzipBytes": 7166
+  "$comment": "Host defaults and six optional profile axes share validated prepaint resolution and selective restore; the cascade layer order now leads with the reservations layer. Option token maps stay in CSS. Measured on the exact shipped bootstrap with gzip level 9. Maxima allow 2% headroom rounded up.",
+  "reviewedRawBytes": 19512,
+  "reviewedGzipBytes": 7185,
+  "maxRawBytes": 19903,
+  "maxGzipBytes": 7329
 }
