@@ -579,6 +579,26 @@
         "rendered": 2
       }
     },
+    "lr-gantt": {
+      "dependencies@20000": {
+        "connectors": 77,
+        "touching": 77
+      },
+      "mount@10000": {
+        "domNodes": 345,
+        "intlConstructions": 7,
+        "mountedRows": 21
+      },
+      "scroll@10000": {
+        "layoutReads": 3,
+        "mountedRows": 29,
+        "normalizations": 0
+      },
+      "zoom@10000": {
+        "mountedRows": 21,
+        "normalizations": 0
+      }
+    },
     "lr-geojson-viewer": {
       "n=1000 oversized response preparse": {
         "parses": 0

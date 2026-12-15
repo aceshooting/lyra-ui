@@ -176,4 +176,75 @@ describe('resolveEngineStyle', () => {
       Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', getContext);
     }
   });
+
+  it('combines inherited data-lr-motion with OS reduced-motion preferences', () => {
+    const ancestor = document.createElement('section');
+    const host = document.createElement('div');
+    host.attachShadow({ mode: 'open' });
+    host.setAttribute('style', TOKENS);
+    ancestor.append(host);
+    document.body.append(ancestor);
+    created.push(ancestor);
+
+    const noOsReduce = (query: string): MediaQueryList =>
+      ({ matches: false, media: query } as MediaQueryList);
+    const osReduce = (query: string): MediaQueryList =>
+      ({ matches: query === '(prefers-reduced-motion: reduce)', media: query } as MediaQueryList);
+
+    withProperty(window, 'matchMedia', noOsReduce, () => {
+      const initial = resolveEngineStyle(host);
+      expect(initial.reducedMotion).to.equal(false);
+
+      ancestor.setAttribute('data-lr-motion', 'reduce');
+      const inherited = resolveEngineStyle(host);
+      expect(inherited === initial).to.equal(false);
+      expect(inherited.reducedMotion).to.equal(true);
+
+      host.setAttribute('data-lr-motion', 'system');
+      const resumed = resolveEngineStyle(host);
+      expect(resumed.reducedMotion).to.equal(false);
+
+      host.setAttribute('data-lr-motion', 'reduce');
+      expect(resolveEngineStyle(host).reducedMotion).to.equal(true);
+    });
+
+    // A local `system` scope resumes following the OS and never disables OS-level reduction.
+    host.setAttribute('data-lr-motion', 'system');
+    withProperty(window, 'matchMedia', osReduce, () => {
+      expect(resolveEngineStyle(host).reducedMotion).to.equal(true);
+    });
+  });
+
+  it('survives a window without matchMedia or getComputedStyle and a document without defaultView', async () => {
+    const host = engineHost();
+    host.setAttribute('data-lr-motion', 'reduce');
+    withProperty(window, 'matchMedia', undefined, () => {
+      const style = resolveEngineStyle(host);
+      expect(style.reducedMotion).to.equal(true);
+      expect(style.forcedColors).to.equal(false);
+    });
+
+    const detachedDoc = document.implementation.createHTMLDocument('detached');
+    const detachedHost = detachedDoc.createElement('div');
+    detachedHost.setAttribute('data-lr-motion', 'reduce');
+    detachedDoc.body.append(detachedHost);
+    const fallback = resolveEngineStyle(detachedHost, { palette: ['--a', '--b'], pointSize: 12, lineWidth: 2 });
+    expect(Object.isFrozen(fallback) && Object.isFrozen(fallback.palette)).to.equal(true);
+    expect(fallback.palette.length).to.equal(2);
+    expect([fallback.pointSize, fallback.lineWidth, fallback.devicePixelRatio]).to.deep.equal([12, 2, 1]);
+    expect([fallback.reducedMotion, fallback.forcedColors]).to.deep.equal([true, false]);
+
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    created.push(frame);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete');
+    const frameHost = engineHost(TOKENS, frame.contentDocument!);
+    const live = resolveEngineStyle(frameHost);
+    withProperty(frame.contentWindow!, 'getComputedStyle', undefined, () => {
+      expect(resolveEngineStyle(frameHost) === live).to.equal(true);
+    });
+    frame.remove();
+    expect(frameHost.ownerDocument.defaultView).to.equal(null);
+    expect(resolveEngineStyle(frameHost) === live).to.equal(true);
+  });
 });

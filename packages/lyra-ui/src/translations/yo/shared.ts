@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Dúró díẹ̀',
   kbdBackspaceWord: 'Bọ́tìnì ìpadàsẹ́yìn',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Yípadà',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'A fo sí apá tí a ṣe àfihàn rẹ̀.',

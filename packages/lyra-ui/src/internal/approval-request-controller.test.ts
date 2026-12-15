@@ -143,13 +143,72 @@ describe('ApprovalRequestController', () => {
     expect(host.decided).to.deep.equal(['approve:sync']);
   });
 
-  it('a disconnect clears the dispatch flag so the next connection can request', async () => {
+  it('keeps the reentry guard active across disconnect and reparent inside a request listener', async () => {
     const host = await make();
-    host.approval.decisionDispatching = true;
     const parent = host.parentNode!;
-    host.remove();
+    const targetParent = document.createElement('div');
+    document.body.append(targetParent);
+    let dispatchingAfterDisconnect: boolean | undefined;
+    let nestedAfterDisconnect: boolean | undefined;
+    let dispatchingAfterReparent: boolean | undefined;
+    let nestedAfterReparent: boolean | undefined;
+    try {
+      const committed = host.fire('approve', () => {
+        host.remove();
+        dispatchingAfterDisconnect = host.approval.decisionDispatching;
+        nestedAfterDisconnect = host.fire('deny');
+        targetParent.append(host);
+        dispatchingAfterReparent = host.approval.decisionDispatching;
+        nestedAfterReparent = host.fire('deny');
+      });
+      expect(committed).to.equal(true);
+      expect(dispatchingAfterDisconnect).to.equal(true);
+      expect(nestedAfterDisconnect).to.equal(false);
+      expect(dispatchingAfterReparent).to.equal(true);
+      expect(nestedAfterReparent).to.equal(false);
+      expect(host.approval.decisionDispatching).to.equal(false);
+      expect(host.decided).to.deep.equal(['approve:sync']);
+
+      // After the outer dispatch finishes, re-enabling another request succeeds.
+      host.decision = null;
+      parent.append(host);
+      expect(host.fire('deny')).to.equal(true);
+      expect(host.decided).to.deep.equal(['approve:sync', 'deny:sync']);
+    } finally {
+      targetParent.remove();
+    }
+  });
+
+  it('seals waitUntil and resets the dispatch flag when emit throws', async () => {
+    const host = await make();
+    let capturedWaitUntil: ApprovalWaitUntil | undefined;
+    expect(() =>
+      host.approval.request('approve', (waitUntil) => {
+        capturedWaitUntil = waitUntil;
+        throw new Error('emit failed');
+      }),
+    ).to.throw('emit failed');
     expect(host.approval.decisionDispatching).to.equal(false);
-    parent.append(host);
+
+    let thenInvoked = false;
+    const lateThenable = {
+      then() {
+        thenInvoked = true;
+      },
+    } as unknown as Promise<unknown>;
+    const warn = console.warn;
+    console.warn = () => undefined;
+    try {
+      capturedWaitUntil!(lateThenable);
+    } finally {
+      console.warn = warn;
+    }
+    await tick();
+    expect(thenInvoked).to.equal(false);
+    expect(host.pendingAction).to.equal(null);
+    expect(host.decided).to.deep.equal([]);
+
     expect(host.fire('approve')).to.equal(true);
+    expect(host.decided).to.deep.equal(['approve:sync']);
   });
 });

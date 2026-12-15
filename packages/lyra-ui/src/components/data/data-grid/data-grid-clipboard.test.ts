@@ -27,8 +27,8 @@ describe('data-grid clipboard helpers', () => {
 
   it('serializes TSV and an escaped HTML table', () => {
     expect(serializeTsv([['a', 'b\tc'], ['"q"', '']])).to.equal('a\t"b\tc"\r\n"""q"""\t');
-    expect(serializeHtmlTable([['<b>&', 'x\ny']])).to.equal(
-      '<table><tbody><tr><td>&lt;b&gt;&amp;</td><td>x<br>y</td></tr></tbody></table>',
+    expect(serializeHtmlTable([['<b>&"\'', 'x\ny']])).to.equal(
+      '<table><tbody><tr><td>&lt;b&gt;&amp;&quot;&#39;</td><td>x<br>y</td></tr></tbody></table>',
     );
   });
 

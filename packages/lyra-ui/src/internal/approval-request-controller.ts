@@ -32,8 +32,7 @@ export interface ApprovalRequestOptions<A extends string> {
  * pending decision.
  */
 export class ApprovalRequestController<A extends string> implements ReactiveController {
-  /** True while a request event is being dispatched; nested requests are ignored. */
-  decisionDispatching = false;
+  private _decisionDispatching = false;
   private readonly guard = new VetoWriteGuard();
   private generation = 0;
 
@@ -41,10 +40,13 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
     host.addController(this);
   }
 
-  /** A disconnect releases the dispatch flag; in-flight settlements stay valid across a move. */
-  hostDisconnected(): void {
-    this.decisionDispatching = false;
+  /** True while a request event is being dispatched; nested requests are ignored. */
+  get decisionDispatching(): boolean {
+    return this._decisionDispatching;
   }
+
+  /** In-flight settlements stay valid across a move; dispatch resets solely in `request()`. */
+  hostDisconnected(): void {}
 
   /** Call from every guarded setter (`decision`, `open`, `pendingAction`), unconditionally. */
   markWrite(): void {
@@ -64,14 +66,18 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
    */
   request(action: A, emit: (waitUntil: ApprovalWaitUntil) => Event, precheck: () => boolean = () => true): boolean {
     const { options } = this;
-    if (this.decisionDispatching) return false;
-    this.decisionDispatching = true;
+    if (this._decisionDispatching) return false;
+    this._decisionDispatching = true;
     try {
       if (options.pending() != null || options.canRequest?.() === false || !precheck()) return false;
       const { waitUntil, deferrals, seal } = createWaitUntil(options.tag);
       this.guard.open();
-      const event = emit(waitUntil);
-      seal();
+      let event: Event;
+      try {
+        event = emit(waitUntil);
+      } finally {
+        seal();
+      }
       const listenerResolvedItself = this.guard.touched;
       if (deferrals.length > 0 || event.defaultPrevented) {
         options.onVeto?.(action);
@@ -88,7 +94,7 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
       options.onDecide(action, true);
       return true;
     } finally {
-      this.decisionDispatching = false;
+      this._decisionDispatching = false;
     }
   }
 

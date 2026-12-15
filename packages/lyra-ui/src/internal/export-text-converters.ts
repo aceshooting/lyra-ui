@@ -11,8 +11,10 @@ type ExportLineEnding = '\n' | '\r\n';
  *  anything else `,` -- the same reading `<lr-export-button delimiter>` applies. */
 export const exportDelimiterConverter: ComplexAttributeConverter<ExportDelimiter> = {
   fromAttribute: (value) => {
-    const v = (value ?? '').trim().toLowerCase();
-    if (v === 'tab' || v === '\t') return '\t';
+    const raw = value ?? '';
+    if (raw === '\t') return '\t';
+    const v = raw.trim().toLowerCase();
+    if (v === 'tab') return '\t';
     return v === ';' || v === 'auto' ? v : ',';
   },
 };

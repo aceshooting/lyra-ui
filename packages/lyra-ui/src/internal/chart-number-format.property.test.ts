@@ -1,7 +1,14 @@
 import { expect } from '@open-wc/testing';
 import fc from 'fast-check';
 import { propertyRuns } from '../../test/property-options.js';
-import { chartValueFractionDigits, formatCallerChartValue, formatChartValue, significantFractionDigits } from './chart-number-format.js';
+import {
+  callerFormatterCell,
+  callerFormatterText,
+  chartValueFractionDigits,
+  formatCallerChartValue,
+  formatChartValue,
+  significantFractionDigits,
+} from './chart-number-format.js';
 
 const magnitudes = fc.double({ min: 1e-30, max: 1e30, noNaN: true });
 
@@ -86,4 +93,15 @@ it('returns a caller formatter as text and falls back when it throws or returns 
     expect(text).to.equal(outcome === 'throw' || outcome === null || outcome === undefined
       ? formatChartValue(value, 'en') : String(outcome));
   }), propertyRuns());
+});
+
+it('falls back when a chart formatter returns a value that throws during String() coercion', () => {
+  const nullProto = Object.create(null) as object;
+  const throwingToString = { toString(): string { throw new Error('bad toString'); } };
+  for (const hostile of [nullProto, throwingToString]) {
+    const formatter = () => hostile;
+    expect(callerFormatterText(formatter)).to.equal(undefined);
+    expect(callerFormatterCell(formatter)).to.equal(undefined);
+    expect(formatCallerChartValue(formatter, 42, 'en')).to.equal(formatChartValue(42, 'en'));
+  }
 });

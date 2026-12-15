@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Duraklat',
   kbdBackspaceWord: 'Geri sil',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Vurgulanan bölüme gidildi.',

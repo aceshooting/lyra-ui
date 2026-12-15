@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   pause: '暂停',
   kbdBackspaceWord: '退格',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: '已跳转到高亮段落。',

@@ -61,12 +61,29 @@ describe('resolveBoundedCanvasAllocation', () => {
       scaleY: 1,
     });
   });
+
+  it('enforces pixelWidth * pixelHeight <= maxPixels after clamping extreme aspect ratios to >= 1', () => {
+    for (const input of [
+      { cssWidth: 100_000, cssHeight: 1, desiredScale: 2, maxDimension: 16_384, maxPixels: 100 },
+      { cssWidth: 1, cssHeight: 100_000, desiredScale: 2, maxDimension: 16_384, maxPixels: 100 },
+      { cssWidth: 1e-307, cssHeight: 1e-307, desiredScale: Number.MAX_VALUE, maxDimension: 4096, maxPixels: 100 },
+    ]) {
+      const allocation = resolveBoundedCanvasAllocation(input);
+      expect(allocation.pixelWidth >= 1 && allocation.pixelWidth <= input.maxDimension).to.equal(true);
+      expect(allocation.pixelHeight >= 1 && allocation.pixelHeight <= input.maxDimension).to.equal(true);
+      expect(allocation.pixelWidth * allocation.pixelHeight <= input.maxPixels).to.equal(true);
+      expect(allocation.scaleX).to.equal(allocation.pixelWidth / input.cssWidth);
+      expect(allocation.scaleY).to.equal(allocation.pixelHeight / input.cssHeight);
+    }
+  });
 });
 
-it('returns a usable 2D canvas rendering context', () => {
+it('returns a usable 1x1 2D canvas rendering context', () => {
   const ctx = getScratchCtx();
   expect(ctx !== null).to.equal(true);
   expect(ctx instanceof CanvasRenderingContext2D).to.equal(true);
+  expect(ctx?.canvas.width).to.equal(1);
+  expect(ctx?.canvas.height).to.equal(1);
 });
 
 it('memoizes the context across calls instead of allocating a new canvas each time', () => {

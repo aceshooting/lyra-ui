@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Umyalo',
   kbdControlWord: 'Lawula',
   kbdOptionWord: 'Inketho',
-  kbdAltWord: 'Enye indlela',
   kbdShortcutSeparator: '+',
 };
 

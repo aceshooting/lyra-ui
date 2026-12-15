@@ -34,12 +34,42 @@ export function isSvgElement(value: unknown): value is SVGElement {
   return hasElementBrand(value, SVG_NAMESPACE);
 }
 
+function enclosingHtmlMap(element: Element, consume: () => boolean): HTMLMapElement | null {
+  let map: Element | null = element;
+  while (map && map.localName !== 'map') {
+    if (!consume()) return null;
+    map = map.parentElement;
+  }
+  return map && isHtmlElement(map) ? map as HTMLMapElement : null;
+}
+
+function imageForHtmlMap(map: HTMLMapElement, consume: () => boolean): HTMLImageElement | null {
+  if (!consume()) return null;
+  const name = map.name;
+  if (name === '') return null;
+  const root = map.getRootNode();
+  const walker = map.ownerDocument.createTreeWalker(root, 0x1);
+  let candidate = root.nodeType === 1 ? root as Element : walker.nextNode() as Element | null;
+  while (candidate) {
+    if (!consume()) return null;
+    if (
+      candidate.localName === 'img' &&
+      isHtmlElement(candidate) &&
+      (candidate as HTMLImageElement).useMap === `#${name}`
+    ) {
+      return candidate as HTMLImageElement;
+    }
+    candidate = walker.nextNode() as Element | null;
+  }
+  return null;
+}
+
 /** Returns the rendered image that activates an HTML image-map container or area. */
 export function imageMapImageFor(
   element: Element,
   options: { consume?: () => boolean; maxNodes?: number } = {},
 ): HTMLImageElement | null {
-  if (!isHtmlElement(element) || (element.localName !== 'area' && element.localName !== 'map')) {
+  if ((element.localName !== 'area' && element.localName !== 'map') || !isHtmlElement(element)) {
     return null;
   }
   let localWork = 0;
@@ -51,30 +81,10 @@ export function imageMapImageFor(
     localWork += 1;
     return true;
   });
-  let map: HTMLElement | null = element;
-  while (map && map.localName !== 'map') {
-    if (!consume()) return null;
-    map = map.parentElement;
-  }
-  if (!map || !isHtmlElement(map)) return null;
-  if (!consume()) return null;
-  const name = (map as HTMLMapElement).name;
-  if (name === '') return null;
-  const root = map.getRootNode();
-  const walker = map.ownerDocument.createTreeWalker(root, 0x1);
-  let candidate = root.nodeType === 1 ? root as Element : walker.nextNode() as Element | null;
-  while (candidate) {
-    if (!consume()) return null;
-    if (
-      isHtmlElement(candidate) &&
-      candidate.localName === 'img' &&
-      (candidate as HTMLImageElement).useMap === `#${name}`
-    ) {
-      return candidate as HTMLImageElement;
-    }
-    candidate = walker.nextNode() as Element | null;
-  }
-  return null;
+  const map = element.localName === 'map'
+    ? element as HTMLMapElement
+    : enclosingHtmlMap(element, consume);
+  return map ? imageForHtmlMap(map, consume) : null;
 }
 
 /** Realm-neutral native Date brand check. Invalid Dates are still Dates; callers validate time. */
@@ -161,9 +171,21 @@ export function cachedImageMapImageFor(
   element: Element,
   consume: () => boolean,
 ): HTMLImageElement | null {
+  if (element.localName !== 'area' && element.localName !== 'map') return null;
   if (cache.has(element)) return cache.get(element)!;
-  const image = imageMapImageFor(element, { consume });
-  cache.set(element, image);
+  if (!isHtmlElement(element)) return null;
+  const map = element.localName === 'map'
+    ? element as HTMLMapElement
+    : enclosingHtmlMap(element, consume);
+  if (!map) return null;
+  if (cache.has(map)) {
+    const image = cache.get(map)!;
+    cache.set(element, image);
+    return image;
+  }
+  const image = imageForHtmlMap(map, consume);
+  cache.set(map, image);
+  if (element !== map) cache.set(element, image);
   return image;
 }
 
@@ -171,38 +193,6 @@ export function cachedImageMapImageFor(
  * `getRootNode()` result); use {@link isShadowRoot} for untrusted values. */
 export function isShadowRootNode(node: Node | ParentNode | null | undefined): node is ShadowRoot {
   return node?.nodeType === 11 && 'host' in node;
-}
-
-const DEFAULT_SOME_NODE_MAX_NODES = 100_000;
-
-/**
- * True when `predicate` accepts `root` or any light-DOM descendant (document order, iterative so
- * depth cannot overflow the stack, bounded by `maxNodes`). A throwing predicate counts as no match.
- */
-export function someNode(
-  root: Node,
-  predicate: (node: Node) => boolean,
-  maxNodes = DEFAULT_SOME_NODE_MAX_NODES,
-): boolean {
-  const stack: Node[] = [root];
-  let visited = 0;
-  while (stack.length > 0 && visited < maxNodes) {
-    const node = stack.pop()!;
-    visited += 1;
-    try {
-      if (predicate(node)) return true;
-      const children = node.childNodes;
-      for (let index = children.length - 1; index >= 0; index -= 1) stack.push(children[index]!);
-    } catch {
-      // A hostile node cannot be inspected; keep scanning its siblings.
-    }
-  }
-  return false;
-}
-
-/** True when `element` or a light-DOM descendant is a `<slot>`; see {@link nodeContainsSlot}. */
-export function containsSlot(element: Element): boolean {
-  return nodeContainsSlot(element);
 }
 
 /** True when `node` is a `<slot>` or an element whose light-DOM subtree contains one. */

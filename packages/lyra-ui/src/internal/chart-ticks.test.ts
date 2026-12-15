@@ -26,4 +26,27 @@ describe('chart-ticks', () => {
     expect(boundedTicks(0, Number.MAX_VALUE, Number.MAX_VALUE / 4).length).to.be.at.most(64);
     expect(boundedTicks(NaN, 1, 1)).to.deep.equal([]);
   });
+  it('never returns -0 from boundedTicks', () => {
+    for (const ticks of [
+      boundedTicks(-1, 1, 0.3),
+      boundedTicks(-0.5, 0.5, 1),
+      boundedTicks(-0, 10, 0),
+      boundedTicks(-0, -0, 1),
+    ]) {
+      expect(ticks.some((tick) => Object.is(tick, -0))).to.equal(false);
+    }
+  });
+  it('falls back cleanly in niceStep when multiplication overflows or underflows', () => {
+    for (const [range, target] of [
+      [Number.MAX_VALUE, 1],
+      [1.5e308, 1],
+      [Number.MIN_VALUE, 1],
+      [Number.MIN_VALUE, 10],
+      [1e-323, 1],
+      [1e-320, 1e10],
+    ] as const) {
+      const step = niceStep(range, target);
+      expect(Number.isFinite(step) && step > 0, `niceStep(${range}, ${target}) = ${step}`).to.equal(true);
+    }
+  });
 });

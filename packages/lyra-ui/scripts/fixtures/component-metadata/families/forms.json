@@ -6,7 +6,8 @@
       "lr-duration-input",
       "lr-markdown-editor",
       "lr-period-picker",
-      "lr-recurrence-input"
+      "lr-recurrence-input",
+      "lr-rich-text-editor"
     ],
     "published-stable": [
       "lr-button",

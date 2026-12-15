@@ -802,7 +802,7 @@ function snapshotDetachedMap(
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlyMap<unknown, unknown> => {
     if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'map', backing.size);
-    else if ((nativeCollectionSize(source, 'map') ?? 0) > budget.entryLimit) budget.truncated = true;
+    else if (backing.size < (nativeCollectionSize(source, 'map') ?? 0)) budget.truncated = true;
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -850,7 +850,7 @@ function snapshotDetachedSet(
   rememberSnapshot(budget, source, facade);
   const settle = (): ReadonlySet<unknown> => {
     if (allowPrefixTruncation) recordNativeCollectionLoss(budget, source, 'set', backing.size);
-    else if ((nativeCollectionSize(source, 'set') ?? 0) > budget.entryLimit) budget.truncated = true;
+    else if (backing.size < (nativeCollectionSize(source, 'set') ?? 0)) budget.truncated = true;
     return facade;
   };
   for (let count = 0; count < budget.entryLimit; count += 1) {
@@ -1290,6 +1290,7 @@ function installOwnedCollectionAccessors(ctor: typeof LyraElement): void {
       if (lastAssignments.get(this) !== previous) return;
       recordCollectionTruncation(this, name, truncation, policy.limits);
       originalSet.call(this, snapshot);
+      if (lastAssignments.get(this) !== previous) return;
       const source = normalizedCollectionWrites.get(this)?.has(name) && previous
         ? previous.source
         : ((typeof value === 'object' && value !== null) || typeof value === 'function')
@@ -1377,18 +1378,16 @@ function snapshotEnrolledEventDetail(host: LyraElement<any>, name: string, detai
     )
       snapshotsDetail = true;
     if (
-      Object.prototype.hasOwnProperty.call(
-        constructor,
-        'identityEventDetailProperties'
-      )
+      Object.hasOwn(constructor, 'identityEventDetailProperties') &&
+      constructor.identityEventDetailProperties &&
+      Object.hasOwn(constructor.identityEventDetailProperties, name)
     )
       for (const key of constructor.identityEventDetailProperties[name] ?? [])
         identityDetailKeys.add(key);
     if (
-      Object.prototype.hasOwnProperty.call(
-        constructor,
-        'identityEventDetailCollectionItems'
-      )
+      Object.hasOwn(constructor, 'identityEventDetailCollectionItems') &&
+      constructor.identityEventDetailCollectionItems &&
+      Object.hasOwn(constructor.identityEventDetailCollectionItems, name)
     )
       for (const key of
         constructor.identityEventDetailCollectionItems[name] ?? [])

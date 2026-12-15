@@ -31,8 +31,9 @@ export function restoreComposedFocus(
     if (!composedContains(host, active)) return;
     if (isComposedFocusAvailable(active)) return;
   }
+  if (fallback && fallback.ownerDocument === doc && focusFirstAvailable(fallback)) return;
   const inside = collectComposedFocusTargets(host, { includeRoot: false, mode: 'programmatic' }).elements;
-  focusFirstAvailable([fallback, ...inside, host]);
+  focusFirstAvailable([...inside, host]);
 }
 
 /** Runs `mutate` (disable, hide or remove a control) and, when focus was inside `host` beforehand

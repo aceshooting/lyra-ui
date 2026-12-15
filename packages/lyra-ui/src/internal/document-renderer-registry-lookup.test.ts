@@ -1,11 +1,14 @@
 import { expect } from '@open-wc/testing';
 import {
+  adaptDocumentRenderer,
+  createDocumentRendererAdapter,
   createDocumentRendererRegistry,
   findDocumentRenderer,
   loadDocumentRenderer,
   snapshotLyraDocumentRendererPayload,
   type LyraDocumentFile,
 } from './document-renderer-registry.js';
+import { documentRendererRegistrySource } from './document-renderer-registry-ownership.js';
 
 describe('document renderer lookup keys', () => {
   const definition = {
@@ -52,5 +55,78 @@ describe('document renderer payload and lazy-load boundaries', () => {
     expect(message).to.equal('sync');
     expect((await loadDocumentRenderer(definition as never)).render({} as never)).to.equal('ok');
     expect(calls).to.equal(2);
+  });
+});
+
+describe('document renderer shared browser registries', () => {
+  it('shares factoryAdapters and factorySources across duplicate module copies in one browsing context', async () => {
+    const adapter = createDocumentRendererAdapter({
+      kind: 'document',
+      adapt: (file) => ({ kind: 'document', file }),
+      capabilities: () => ({ search: true }),
+      render: (payload) => payload.file.name,
+    });
+    const registry = createDocumentRendererRegistry([['application/x-shared-copy-demo', { adapter }]]);
+
+    const registryCopyUrl = new URL('./document-renderer-registry.ts?shared-copy-test=1', import.meta.url).href;
+    const ownershipCopyUrl = new URL('./document-renderer-registry-ownership.ts?shared-copy-test=1', import.meta.url).href;
+    const registryCopy = await import(/* @vite-ignore */ registryCopyUrl) as typeof import('./document-renderer-registry.js');
+    const ownershipCopy = await import(/* @vite-ignore */ ownershipCopyUrl) as typeof import('./document-renderer-registry-ownership.js');
+
+    const file: LyraDocumentFile = { name: 'report.demo', mimeType: 'application/x-shared-copy-demo', src: 'report.demo' };
+    const crossCopyRegistry = registryCopy.createDocumentRendererRegistry([['application/x-shared-copy-demo', { adapter }]]);
+    const definition = crossCopyRegistry.get('application/x-shared-copy-demo');
+    expect(definition).to.not.equal(undefined);
+    const bound = registryCopy.adaptDocumentRenderer(definition as never, file);
+    expect(bound.render()).to.equal('report.demo');
+    expect(adaptDocumentRenderer(definition as never, file).capabilities?.search).to.equal(true);
+
+    const unwrapped = ownershipCopy.documentRendererRegistrySource(registry);
+    expect(unwrapped instanceof Map).to.equal(true);
+    expect(unwrapped === documentRendererRegistrySource(registry)).to.equal(true);
+  });
+
+  it('initializes factoryAdapters lazily when an earlier shared registry state omitted it', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    try {
+      const view = frame.contentWindow!;
+      const doc = frame.contentDocument!;
+      const moduleUrl = new URL('./document-renderer-registry.ts', import.meta.url).href;
+      const result = new Promise<{ hasWeakMap: boolean; rendered: unknown }>((resolve, reject) => {
+        view.addEventListener('message', (event) => resolve(event.data), { once: true });
+        setTimeout(() => reject(new Error('iframe shared registry test timed out')), 5000);
+      });
+      const script = doc.createElement('script');
+      script.type = 'module';
+      script.textContent = `
+        const key = Symbol.for('@aceshooting/lyra-ui.document-renderer-registry.v1');
+        window[key] = {
+          builtInDefinitions: new Map(),
+          loadCache: new WeakMap(),
+          validatedDefinitionCache: new WeakMap(),
+        };
+        const mod = await import(${JSON.stringify(moduleUrl)});
+        const adapter = mod.createDocumentRendererAdapter({
+          kind: 'document',
+          adapt: (file) => ({ kind: 'document', file }),
+          capabilities: () => undefined,
+          render: (payload) => payload.file.name,
+        });
+        const registry = mod.createDocumentRendererRegistry([['application/x-legacy-state', { adapter }]]);
+        const bound = mod.adaptDocumentRenderer(
+          registry.get('application/x-legacy-state'),
+          { name: 'ok.txt', mimeType: 'application/x-legacy-state', src: 'ok.txt' },
+        );
+        window.postMessage({
+          hasWeakMap: window[key].factoryAdapters instanceof WeakMap,
+          rendered: bound.render(),
+        });
+      `;
+      doc.head.append(script);
+      expect(await result).to.deep.equal({ hasWeakMap: true, rendered: 'ok.txt' });
+    } finally {
+      frame.remove();
+    }
   });
 });

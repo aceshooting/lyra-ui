@@ -4,7 +4,6 @@ import type { LyraMessage } from '../localization.js';
 export const LYRA_DEFAULT_calloutAnnouncementWithContext: LyraMessage = '{context}: {content}';
 export const LYRA_DEFAULT_closeWithContext: LyraMessage = 'Close: {snippet}';
 export const LYRA_DEFAULT_closeWithTruncatedContext: LyraMessage = 'Close: {snippet}…';
-export const LYRA_DEFAULT_kbdAltWord: LyraMessage = 'Alt';
 export const LYRA_DEFAULT_kbdArrowDownWord: LyraMessage = 'Arrow Down';
 export const LYRA_DEFAULT_kbdArrowLeftWord: LyraMessage = 'Arrow Left';
 export const LYRA_DEFAULT_kbdArrowRightWord: LyraMessage = 'Arrow Right';

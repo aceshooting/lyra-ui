@@ -354,3 +354,91 @@ it('reads only the named slots from light DOM before a shadow root renders', () 
     host.remove();
   }
 });
+
+for (const retirement of ['disconnect', 'disable', 'detach'] as const) {
+  it(`does not double-notify in changed() when bind() retires the controller via ${retirement}`, async () => {
+    const wrapper = document.createElement('div');
+    const host = controllerHost(() => undefined);
+    const label = document.createElement('span');
+    label.textContent = 'Initial';
+    host.append(label);
+    wrapper.append(host);
+    document.body.append(wrapper);
+    let changes = 0;
+    const controller = new AccessibleTextController(host, [], () => {
+      changes += 1;
+      if (retirement === 'disconnect') controller.hostDisconnected();
+      if (retirement === 'disable') controller.setEnabled(false);
+      if (retirement === 'detach') host.remove();
+    });
+    try {
+      controller.hostConnected();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      changes = 0;
+      // Mutate both the host content (delivering to the host observer first) and an ancestor
+      // (queued in the shared ancestor hub, drained synchronously during `this.bind()`).
+      label.textContent = 'Updated';
+      wrapper.hidden = true;
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(changes, 'retiring during bind() must abort the trailing notify() in changed()').to.equal(1);
+    } finally {
+      controller.hostDisconnected();
+      wrapper.remove();
+    }
+  });
+
+  it(`does not schedule a deferred visibility refresh when onChange retires the controller via ${retirement}`, async () => {
+    const host = controllerHost(() => undefined);
+    const label = document.createElement('span');
+    label.textContent = 'Visible';
+    host.append(label);
+    document.body.append(host);
+    const originalRaf = window.requestAnimationFrame;
+    let rafCalls = 0;
+    let changes = 0;
+    let retireOnChange = false;
+    const controller = new AccessibleTextController(host, [], () => {
+      changes += 1;
+      if (!retireOnChange) return;
+      if (retirement === 'disconnect') controller.hostDisconnected();
+      if (retirement === 'disable') controller.setEnabled(false);
+      if (retirement === 'detach') host.remove();
+    });
+    try {
+      controller.hostConnected();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      window.requestAnimationFrame = ((callback: FrameRequestCallback) => {
+        rafCalls += 1;
+        return originalRaf.call(window, callback);
+      }) as typeof window.requestAnimationFrame;
+
+      // Control: a hidden attribute mutation schedules the deferred visibility refresh while active.
+      changes = 0;
+      rafCalls = 0;
+      label.hidden = true;
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(rafCalls, 'active attribute mutation schedules a visibility frame').to.be.greaterThan(0);
+      await nextFrame();
+      await nextFrame();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+      // Regression: retiring inside onChange must prevent notify() from scheduling a refresh.
+      changes = 0;
+      rafCalls = 0;
+      retireOnChange = true;
+      label.hidden = false;
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(changes).to.equal(1);
+      expect(rafCalls, 'retired controller must not schedule a visibility frame').to.equal(0);
+      await nextFrame();
+      await nextFrame();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      expect(changes).to.equal(1);
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      controller.hostDisconnected();
+      host.remove();
+    }
+  });
+}

@@ -180,3 +180,45 @@ it('leaves viewport units unresolved without a window or basis, and rejects a no
   expect(resolveCssLength('10vh', { viewportBasis: { inlineSize: 500, blockSize: Number.POSITIVE_INFINITY } })).to.be.undefined;
   expect(resolveCssLength('10vh', { viewportBasis: { inlineSize: 500, blockSize: 100 } })).to.equal(10);
 });
+
+it('returns undefined when unit scaling overflows a finite number to Infinity or -Infinity', async () => {
+  document.documentElement.style.fontSize = '16px';
+  const host = await fixture<HTMLElement>(html`<div style="font-size: 16px">host</div>`);
+  const huge = `1${'0'.repeat(308)}`;
+  expect(Number.isFinite(Number.parseFloat(huge))).to.equal(true);
+  expect(resolveCssLength(`${huge}rem`)).to.be.undefined;
+  expect(resolveCssLength(`-${huge}rem`)).to.be.undefined;
+  expect(resolveCssLength(`${huge}em`, { host })).to.be.undefined;
+  expect(resolveCssLength(`-${huge}em`, { host })).to.be.undefined;
+  expect(resolveCssLength(`${huge}%`, { percentBase: 1_000 })).to.be.undefined;
+  expect(resolveCssLength(`-${huge}%`, { percentBase: 1_000 })).to.be.undefined;
+  expect(resolveCssLength(`${huge}vw`, { viewportBasis: { inlineSize: 1_000, blockSize: 1_000 } })).to.be.undefined;
+  expect(resolveCssLength(`-${huge}vh`, { viewportBasis: { inlineSize: 1_000, blockSize: 1_000 } })).to.be.undefined;
+});
+
+it('reads host computed style only once when resolving em', async () => {
+  const host = await fixture<HTMLElement>(html`<div style="font-size: 10px">host</div>`);
+  const original = window.getComputedStyle;
+  let hostReads = 0;
+  window.getComputedStyle = function (element: Element, pseudoElt?: string | null): CSSStyleDeclaration {
+    if (element === host) hostReads += 1;
+    return original.call(window, element, pseudoElt);
+  };
+  try {
+    expect(resolveCssLength('3em', { host })).to.equal(30);
+    expect(hostReads).to.equal(1);
+  } finally {
+    window.getComputedStyle = original;
+  }
+});
+
+it('fails closed when ownerDocument.documentElement is missing', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameDoc = frame.contentDocument!;
+  const host = frameDoc.createElement('div');
+  frameDoc.documentElement.remove();
+  expect(frameDoc.documentElement === null).to.equal(true);
+  expect(frameDoc.defaultView !== null).to.equal(true);
+  expect(resolveCssLength('2rem', { host })).to.be.undefined;
+  expect(resolveCssLength('2em', { host })).to.be.undefined;
+});

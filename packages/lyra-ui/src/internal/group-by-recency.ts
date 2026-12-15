@@ -36,7 +36,7 @@ export interface RecencyBucket<T> {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const DEFAULT_LABELS: Required<RecencyLabels> = {
+const DEFAULT_LABELS: Record<keyof RecencyLabels, string> = {
   today: 'Today',
   yesterday: 'Yesterday',
   previousWeek: 'Previous 7 Days',
@@ -77,7 +77,12 @@ export function calendarDaysAgo(todayStart: number, date: Date): number {
 export function groupByRecency<T>(items: T[], options: GroupByRecencyOptions<T> = {}): RecencyBucket<T>[] {
   const getTimestamp = options.getTimestamp ?? ((item: T) => item as unknown as Date);
   const now = options.now ?? new Date();
-  const labels = { ...DEFAULT_LABELS, ...options.labels };
+  const labels = {
+    today: options.labels?.today ?? DEFAULT_LABELS.today,
+    yesterday: options.labels?.yesterday ?? DEFAULT_LABELS.yesterday,
+    previousWeek: options.labels?.previousWeek ?? DEFAULT_LABELS.previousWeek,
+    older: options.labels?.older ?? DEFAULT_LABELS.older,
+  };
   const todayStart = startOfLocalDay(now);
 
   const today: T[] = [];

@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Telemisa',
   kbdBackspaceWord: 'Touche Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Touche Alt',
   kbdShiftWord: 'Touche Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Akendaki na eteni oyo emonisami.',

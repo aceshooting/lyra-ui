@@ -60,6 +60,7 @@ export function firstFormControlFocusTarget(host: HTMLElement): HTMLElement | nu
         candidate = element;
       }
     }
+    if (element.shadowRoot && element.hasAttribute('tabindex') && element.tabIndex < 0) continue;
     const children = composedChildren(element);
     for (let index = children.length - 1; index >= 0; index--) pending.push(children[index]!);
   }

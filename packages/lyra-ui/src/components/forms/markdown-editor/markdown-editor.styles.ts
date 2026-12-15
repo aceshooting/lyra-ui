@@ -9,7 +9,7 @@ import {
   formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
 import { formControlChrome } from '../../../internal/form-control/chrome.styles.js';
-import { iconActionStyles } from '../../../internal/icon-action.styles.js';
+import { formatToolbarButtonStyles } from '../../../internal/format-toolbar.styles.js';
 import {
   activeFill,
   disabledControl,
@@ -93,7 +93,7 @@ export const styles = css`
   [part='mode-switch'] {
     margin-inline-start: auto;
   }
-  ${iconActionStyles("[part~='toolbar-button']")}
+  ${formatToolbarButtonStyles}
   [part~='mode-button'] {
     ${iconHitTarget}
     padding: 0 var(--lr-space-s);

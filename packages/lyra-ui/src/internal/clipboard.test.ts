@@ -4,6 +4,7 @@ import {
   clipboardWriteFailure,
   clipboardWriteSuccess,
   writeAcceptedClipboardText,
+  writeAcceptedClipboardValue,
   writeClipboardText,
 } from './clipboard.js';
 
@@ -89,5 +90,77 @@ describe('accepted clipboard write', () => {
     expect(clipboardWriteFailure('x', new Error('no'), 'unsupported').reason).to.equal('unsupported');
     const success = clipboardWriteSuccess('y');
     expect(Object.isFrozen(success) && success.ok && success.text).to.equal('y');
+  });
+});
+
+describe('accepted async clipboard value', () => {
+  class StubClipboardItem {
+    readonly items: Record<string, Promise<Blob>>;
+    constructor(items: Record<string, Promise<Blob>>) {
+      this.items = items;
+    }
+  }
+
+  it('returns undefined when superseded before the ClipboardItem content promise settles', async () => {
+    let resolveValue!: (text: string) => void;
+    const value = new Promise<string>((resolve) => { resolveValue = resolve; });
+    let accepted = true;
+    const owner = {
+      ClipboardItem: StubClipboardItem,
+      Blob,
+      navigator: {
+        clipboard: {
+          write: async (items: StubClipboardItem[]) => {
+            await items[0]!.items['text/plain'];
+          },
+        },
+      },
+    } as unknown as Window;
+
+    const pending = writeAcceptedClipboardValue(owner, value, () => accepted);
+    accepted = false;
+    resolveValue('late-secret');
+    expect(await pending).to.equal(undefined);
+  });
+
+  it('returns undefined when superseded while clipboard.write() is in flight', async () => {
+    let resolveWrite!: () => void;
+    let accepted = true;
+    const owner = {
+      ClipboardItem: StubClipboardItem,
+      Blob,
+      navigator: {
+        clipboard: {
+          write: (items: StubClipboardItem[]) =>
+            items[0]!.items['text/plain']!.then(() => new Promise<void>((resolve) => { resolveWrite = resolve; })),
+        },
+      },
+    } as unknown as Window;
+
+    const pending = writeAcceptedClipboardValue(owner, Promise.resolve('value'), () => accepted);
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    accepted = false;
+    resolveWrite();
+    expect(await pending).to.equal(undefined);
+  });
+
+  it('falls back to writeText when owner.Blob is unavailable', async () => {
+    const written: string[] = [];
+    const owner = {
+      ClipboardItem: StubClipboardItem,
+      Blob: undefined,
+      navigator: {
+        clipboard: {
+          write: async () => { throw new Error('should not use ClipboardItem without Blob'); },
+          writeText: async (text: string) => { written.push(text); },
+        },
+      },
+    } as unknown as Window;
+
+    const outcome = await writeAcceptedClipboardValue(owner, Promise.resolve('fallback-text'), () => true);
+    expect(outcome).to.deep.equal({ ok: true, text: 'fallback-text' });
+    expect(written).to.deep.equal(['fallback-text']);
   });
 });

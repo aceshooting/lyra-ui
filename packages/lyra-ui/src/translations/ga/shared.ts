@@ -164,6 +164,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Cuir ar sos',
   kbdBackspaceWord: 'Cúlspás',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Iomlaoid',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Léimeadh go dtí an sliocht aibhsithe.',

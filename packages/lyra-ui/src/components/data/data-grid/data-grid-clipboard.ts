@@ -1,3 +1,5 @@
+import { escapeHtml } from '../../../internal/escape-html.js';
+
 /** Pasted text beyond this many characters is ignored past the limit. */
 const DATA_GRID_PASTE_TEXT_LIMIT = 1_000_000;
 /** At most this many pasted cells are read. */
@@ -74,14 +76,6 @@ export function serializeTsv(rows: readonly (readonly string[])[]): string {
     .map((row) =>
       row.map((field) => (NEEDS_TSV_QUOTING.test(field) ? `"${field.replace(/"/g, '""')}"` : field)).join('\t'))
     .join('\r\n');
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 /** Serializes a matrix as the `text/html` table spreadsheets read on paste. */

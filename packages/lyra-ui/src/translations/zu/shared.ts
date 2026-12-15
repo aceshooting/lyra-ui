@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Misa isikhashana',
   kbdBackspaceWord: 'Susa uhlamvu lwangaphambili',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Enye indlela',
   kbdShiftWord: 'Shintsha',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Kuyeqiwe kwaya endimeni egqanyisiwe.',

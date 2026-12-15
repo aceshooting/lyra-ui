@@ -617,3 +617,90 @@ it('restores authored ARIA values and releases attribute observation when an own
     expect(target.hasAttribute('aria-describedby')).to.equal(false);
   } finally { lease.release(); peer.release(); }
 });
+
+it('disconnects the prior realm observer when adopted into a defaultView-less document', async () => {
+  const target = await fixture<HTMLButtonElement>(html`<button aria-expanded="false">Expand</button>`);
+  const lease = acquireAriaOwnership(target, { attributes: { 'aria-expanded': 'true' } });
+  const ownerless = document.implementation.createHTMLDocument('ownerless');
+  try {
+    expect(target.getAttribute('aria-expanded')).to.equal('true');
+    ownerless.body.append(target);
+    lease.update(target, { attributes: { 'aria-expanded': 'true' } });
+
+    // Without disconnecting the old document's observer before returning early for `!Observer`,
+    // this mutation in the ownerless document would fire the old observer asynchronously and
+    // overwrite `aria-expanded` back to `'true'`.
+    target.setAttribute('aria-expanded', 'false');
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(target.getAttribute('aria-expanded')).to.equal('false');
+
+    lease.release();
+    expect(target.getAttribute('aria-expanded')).to.equal('false');
+  } finally {
+    lease.release();
+  }
+});
+
+it('ignores stale attribute observer callbacks and tolerates observer method failures', async () => {
+  const OriginalObserver = window.MutationObserver;
+  const callbacks: Array<{ callback: MutationCallback; observer: MutationObserver }> = [];
+  let failObserve = false;
+  let failTakeRecords = false;
+  let failDisconnect = false;
+  class StubObserver extends OriginalObserver {
+    constructor(callback: MutationCallback) {
+      super(callback);
+      callbacks.push({ callback, observer: this });
+    }
+    override observe(target: Node, options?: MutationObserverInit): void {
+      if (failObserve) throw new Error('observe failed');
+      super.observe(target, options);
+    }
+    override takeRecords(): MutationRecord[] {
+      if (failTakeRecords) throw new Error('takeRecords failed');
+      return super.takeRecords();
+    }
+    override disconnect(): void {
+      if (failDisconnect) throw new Error('disconnect failed');
+      super.disconnect();
+    }
+  }
+  window.MutationObserver = StubObserver;
+  const target = await fixture<HTMLButtonElement>(html`<button aria-haspopup="menu">Open</button>`);
+  let lease: ReturnType<typeof acquireAriaOwnership> | undefined;
+  try {
+    lease = acquireAriaOwnership(target, { attributes: { 'aria-haspopup': 'listbox' } });
+    expect(callbacks.length).to.equal(1);
+    const stale = callbacks[0]!;
+    lease.release();
+    expect(target.getAttribute('aria-haspopup')).to.equal('menu');
+
+    // A late callback from the released observer must not clobber the restored attribute.
+    target.setAttribute('aria-haspopup', 'dialog');
+    stale.callback(
+      [{ target, attributeName: 'aria-haspopup', type: 'attributes' } as unknown as MutationRecord],
+      stale.observer,
+    );
+    expect(target.getAttribute('aria-haspopup')).to.equal('dialog');
+
+    // Throwing observe/takeRecords/disconnect must not prevent attribute ownership updates or release.
+    failObserve = true;
+    lease = acquireAriaOwnership(target, { attributes: { 'aria-expanded': 'true' } });
+    expect(target.getAttribute('aria-expanded')).to.equal('true');
+    failObserve = false;
+    lease.update(target, { attributes: { 'aria-expanded': 'false' } });
+    expect(target.getAttribute('aria-expanded')).to.equal('false');
+
+    failTakeRecords = true;
+    failDisconnect = true;
+    expect(() => lease!.update(target, { attributes: { 'aria-expanded': 'true' } })).to.not.throw();
+    expect(() => lease!.release()).to.not.throw();
+    expect(target.hasAttribute('aria-expanded')).to.equal(false);
+  } finally {
+    failObserve = false;
+    failTakeRecords = false;
+    failDisconnect = false;
+    lease?.release();
+    window.MutationObserver = OriginalObserver;
+  }
+});

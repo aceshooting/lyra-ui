@@ -16,10 +16,15 @@ export interface ResolveCssLengthOptions {
     | Readonly<{ inlineSize: number; blockSize: number }> | undefined;
 }
 
+/** Parses a computed `font-size` string into pixels, or falls back to CSS's initial size. */
+function parseFontSizePx(fontSize: string): number {
+  const size = Number.parseFloat(fontSize);
+  return Number.isFinite(size) && size >= 0 ? size : FALLBACK_FONT_SIZE_PX;
+}
+
 /** The element's computed `font-size` in px, or the CSS initial size if it has no computed style. */
 function fontSizePx(element: Element, view: Window): number {
-  const size = Number.parseFloat(view.getComputedStyle(element).fontSize);
-  return Number.isFinite(size) && size >= 0 ? size : FALLBACK_FONT_SIZE_PX;
+  return parseFontSizePx(view.getComputedStyle(element).fontSize);
 }
 
 /**
@@ -80,26 +85,33 @@ export function resolveCssLength(
   const ownerDocument = host?.ownerDocument ?? (typeof document === 'undefined' ? undefined : document);
   const ownerWindow = ownerDocument?.defaultView;
 
+  let result: number | undefined;
+
   switch (match[2]?.toLowerCase()) {
-    case 'rem':
+    case 'rem': {
+      const root = ownerDocument?.documentElement;
+      if (!root || !ownerWindow) return undefined;
+      result = length * fontSizePx(root, ownerWindow);
+      break;
+    }
+    case 'em': {
       if (!ownerDocument || !ownerWindow) return undefined;
-      return length * fontSizePx(ownerDocument.documentElement, ownerWindow);
-    case 'em':
-      if (!ownerDocument || !ownerWindow) return undefined;
-      return (
-        length *
-        fontSizePx(
-          host && ownerWindow.getComputedStyle(host).fontSize
-            ? host
-            : ownerDocument.documentElement,
-          ownerWindow,
-        )
-      );
+      const hostFontSize = host ? ownerWindow.getComputedStyle(host).fontSize : '';
+      if (hostFontSize) {
+        result = length * parseFontSizePx(hostFontSize);
+      } else {
+        const root = ownerDocument.documentElement;
+        if (!root) return undefined;
+        result = length * fontSizePx(root, ownerWindow);
+      }
+      break;
+    }
     case '%': {
       const base = options?.percentBase;
-      return typeof base === 'number' && Number.isFinite(base)
+      result = typeof base === 'number' && Number.isFinite(base)
         ? (length / 100) * base
         : undefined;
+      break;
     }
     case 'vw':
     case 'vh': {
@@ -113,9 +125,13 @@ export function resolveCssLength(
           : 'innerHeight' in basis
             ? basis.innerHeight
             : basis.blockSize;
-      return Number.isFinite(dimension) ? (length / 100) * dimension : undefined;
+      result = Number.isFinite(dimension) ? (length / 100) * dimension : undefined;
+      break;
     }
     default:
-      return length;
+      result = length;
+      break;
   }
+
+  return typeof result === 'number' && Number.isFinite(result) ? result : undefined;
 }

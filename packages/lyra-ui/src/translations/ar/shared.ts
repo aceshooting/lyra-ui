@@ -170,6 +170,7 @@ const strings: LyraLocaleStrings = {
   pause: 'إيقاف مؤقت',
   kbdBackspaceWord: 'مسافة للخلف',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'تم الانتقال إلى المقطع المميّز.',

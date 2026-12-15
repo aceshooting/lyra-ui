@@ -58,6 +58,7 @@ export const AUTOLOADER_OPTIONAL_PEERS: Readonly<Partial<Record<AutoloadableTagN
   'lr-qr-code': ['qrcode'],
   'lr-radar-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-rag-answer': ['dompurify', 'katex', 'marked', 'shiki'],
+  'lr-rich-text-editor': ['dompurify', 'prosemirror-commands', 'prosemirror-history', 'prosemirror-inputrules', 'prosemirror-keymap', 'prosemirror-model', 'prosemirror-schema-list', 'prosemirror-state', 'prosemirror-view'],
   'lr-scatter-chart': ['chart.js', 'chartjs-plugin-annotation', 'chartjs-plugin-datalabels', 'chartjs-plugin-zoom'],
   'lr-spreadsheet-viewer': ['fflate', 'saxes', 'xlsx'],
   'lr-streaming-text': ['dompurify', 'katex', 'marked', 'shiki'],

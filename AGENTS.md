@@ -23,19 +23,20 @@ components plus original extras. Non-negotiable:
 
 ## Workspace hygiene
 
+Work in the primary checkout by default. Keep private coordination, repository names, local
+workspace paths, customer information and host details out of tracked files, generated public
+artifacts and publication metadata.
+
 - Create temporary Git worktrees only under `../lyra-ui_worktrees/<name>` (for example,
   `git worktree add --detach ../lyra-ui_worktrees/<name>`) — never inside this checkout, as any
-  other sibling of it, or under `/tmp/`. `/tmp` is RAM-backed on the author's workstation, and a
-  worktree's `node_modules`, `dist` and browser runs have exhausted memory there and lost
-  uncommitted work on the forced reboot. Keep the primary checkout cleanly identifiable and remove
-  each worktree as soon as its work has been integrated.
+  other sibling of it, or under `/tmp/`. Keep dependency trees, builds and browser artifacts
+  off RAM-backed temporary storage. Remove each task-owned worktree after integrating its work.
 
 ## Monorepo layout
 
-pnpm workspace (`pnpm-workspace.yaml`: `packages/*`), Node ≥ 22, `pnpm@12.29.0`.
-The published package supports Node ≥ 22; contributor generation, measured-quality, release, and
-primary CI work use the exact Node `22.23.5` recorded in [`.nvmrc`](.nvmrc). Run `nvm use` before
-those commands rather than relying on an arbitrary Node 22 patch.
+Use the pnpm version pinned in [`package.json`](package.json). The published package supports
+Node ≥ 22. Contributor generation, measured-quality, release and primary CI work use the exact
+Node pinned in [`.nvmrc`](.nvmrc). Run `nvm use` first.
 
 ```
 packages/lyra-ui/                 @aceshooting/lyra-ui, the library

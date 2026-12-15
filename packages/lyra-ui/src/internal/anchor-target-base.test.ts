@@ -25,9 +25,14 @@ interface RegionTargetBase {
 class RegionTarget extends DocumentAnchorTargetBase(RegionTargetBase) {
   override readonly anchorKinds: readonly LyraAnchorKind[] = ['region'];
   applied: LyraAnchor[] = [];
+  allowRegion = true;
+  setTiming(intervalMs: number, timeoutMs: number): void {
+    this.anchorRetryIntervalMs = intervalMs;
+    this.anchorTimeoutMs = timeoutMs;
+  }
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
     this.applied.push(anchor);
-    return anchor.kind === 'region';
+    return anchor.kind === 'region' && this.allowRegion;
   }
   bind(): void {
     this.bindTextSelection(this.renderRoot.querySelector('[part="content"]')!);
@@ -105,6 +110,54 @@ describe('DocumentAnchorTargetBase', () => {
       } finally {
         restore();
       }
+    }
+  });
+
+  it('cancels in-flight declarative anchor retries when anchor is cleared to null', async () => {
+    const el = await fixture<RegionTarget>(html`<lr-anchor-target-base-test-region></lr-anchor-target-base-test-region>`);
+    el.setTiming(20, 400);
+    el.allowRegion = false;
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { results.push(event.detail.found); });
+
+    el.anchor = { kind: 'region', page: 1, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } };
+    await el.updateComplete;
+    await new Promise<void>((resolve) => setTimeout(resolve, 35));
+    const attemptsBeforeCancel = el.applied.length;
+    expect(attemptsBeforeCancel).to.be.greaterThan(0);
+
+    el.anchor = null;
+    await el.updateComplete;
+    el.allowRegion = true;
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+
+    expect(el.applied.length).to.equal(attemptsBeforeCancel);
+    expect(results).to.deep.equal([]);
+  });
+
+  it('does not trigger scrollToAnchor or lr-anchor-result when anchor is assigned undefined', async () => {
+    const el = await fixture<RegionTarget>(html`<lr-anchor-target-base-test-region></lr-anchor-target-base-test-region>`);
+    const results: boolean[] = [];
+    el.addEventListener('lr-anchor-result', (event) => { results.push(event.detail.found); });
+
+    (el as unknown as { anchor: LyraAnchor | string | null | undefined }).anchor = undefined;
+    await el.updateComplete;
+    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+
+    expect(el.applied.length).to.equal(0);
+    expect(results).to.deep.equal([]);
+  });
+
+  it('does not cancel an imperative scrollToAnchor called before the initial update', async () => {
+    const el = document.createElement('lr-anchor-target-base-test-region') as RegionTarget;
+    document.body.append(el);
+    try {
+      const result = oneEvent(el, 'lr-anchor-result');
+      const ok = await el.scrollToAnchor({ kind: 'region', page: 1, rect: { x: 0, y: 0, width: 0.5, height: 0.5 } });
+      expect(ok).to.equal(true);
+      expect((await result).detail.found).to.equal(true);
+    } finally {
+      el.remove();
     }
   });
 });

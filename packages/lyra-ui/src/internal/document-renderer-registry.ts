@@ -136,7 +136,6 @@ export function snapshotLyraDocumentRendererPayload(
 }
 
 const DOCUMENT_RENDERER_ADAPTER = Symbol('document-renderer-adapter');
-const factoryAdapters = new WeakMap<object, LyraDocumentRendererAdapter>();
 
 /** Type-erased adapter created by `createDocumentRendererAdapter()`. */
 export interface LyraDocumentRendererAdapter {
@@ -236,6 +235,7 @@ interface DocumentRendererRegistryState {
   readonly builtInDefinitions: Map<string, LyraDocumentRendererDefinition>;
   loadCache: WeakMap<LyraDocumentRendererDefinition, Promise<LyraResolvedDocumentRendererDefinition>>;
   validatedDefinitionCache: WeakMap<object, LyraDocumentRendererDefinition>;
+  factoryAdapters?: WeakMap<object, LyraDocumentRendererAdapter>;
 }
 const documentRendererState = sharedBrowserRegistry<DocumentRendererRegistryState>(
   documentRendererRegistryKey,
@@ -243,9 +243,11 @@ const documentRendererState = sharedBrowserRegistry<DocumentRendererRegistryStat
     builtInDefinitions: new Map<string, LyraDocumentRendererDefinition>(),
     loadCache: new WeakMap<LyraDocumentRendererDefinition, Promise<LyraResolvedDocumentRendererDefinition>>(),
     validatedDefinitionCache: new WeakMap<object, LyraDocumentRendererDefinition>(),
+    factoryAdapters: new WeakMap<object, LyraDocumentRendererAdapter>(),
   }),
 );
 const builtInDefinitions = documentRendererState.builtInDefinitions;
+const factoryAdapters = (documentRendererState.factoryAdapters ??= new WeakMap<object, LyraDocumentRendererAdapter>());
 
 function registryKeyEssence(normalized: string): string {
   return normalized.includes('/') ? normalized.split(';', 1)[0]!.trim() : normalized;

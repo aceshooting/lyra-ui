@@ -4,7 +4,6 @@ import {
   hasRealContent,
   highestReachableWindow,
   hostAriaLabel,
-  isAccessibilityExcluded,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,
@@ -206,30 +205,36 @@ describe('resolveAccessibleTrigger', () => {
 describe('shared accessibility visibility', () => {
   it('recognizes authored and rendered accessibility exclusions', async () => {
     const el = await fixture<HTMLElement>(html`<div>Content</div>`);
-    expect(isAccessibilityExcluded(el)).to.be.false;
+    expect(isAccessibilitySubtreeExcluded(el)).to.be.false;
+    expect(isAccessibilityVisibilityHidden(el)).to.be.false;
 
     for (const value of ['true', ' TRUE ']) {
       el.setAttribute('aria-hidden', value);
-      expect(isAccessibilityExcluded(el), `aria-hidden=${JSON.stringify(value)}`).to.be.true;
+      expect(isAccessibilitySubtreeExcluded(el), `aria-hidden=${JSON.stringify(value)}`).to.be.true;
     }
     el.removeAttribute('aria-hidden');
 
     el.hidden = true;
-    expect(isAccessibilityExcluded(el), 'hidden').to.be.true;
+    expect(isAccessibilitySubtreeExcluded(el), 'hidden').to.be.true;
     el.hidden = false;
 
     el.setAttribute('inert', '');
-    expect(isAccessibilityExcluded(el), 'inert').to.be.true;
+    expect(isAccessibilitySubtreeExcluded(el), 'inert').to.be.true;
     el.removeAttribute('inert');
 
-    for (const declaration of [
-      'display: none',
-      'visibility: hidden',
-      'visibility: collapse',
-      'content-visibility: hidden',
-    ]) {
-      el.setAttribute('style', declaration);
-      expect(isAccessibilityExcluded(el), declaration).to.be.true;
+    for (const [property, value] of [
+      ['display', 'none'],
+      ['content-visibility', 'hidden'],
+    ] as const) {
+      el.style.setProperty(property, value);
+      expect(isAccessibilitySubtreeExcluded(el), `${property}: ${value}`).to.be.true;
+      el.style.removeProperty(property);
+    }
+
+    for (const value of ['hidden', 'collapse'] as const) {
+      el.style.visibility = value;
+      expect(isAccessibilityVisibilityHidden(el), `visibility: ${value}`).to.be.true;
+      el.style.removeProperty('visibility');
     }
   });
 
@@ -312,7 +317,6 @@ describe('shared accessibility visibility', () => {
     const child = ancestor.querySelector('span')!;
     expect(isAccessibilitySubtreeExcluded(ancestor)).to.be.false;
     expect(isAccessibilityVisibilityHidden(ancestor)).to.be.true;
-    expect(isAccessibilityExcluded(ancestor)).to.be.true;
     expect(isAccessibilityVisible(child)).to.be.true;
 
     child.style.removeProperty('visibility');

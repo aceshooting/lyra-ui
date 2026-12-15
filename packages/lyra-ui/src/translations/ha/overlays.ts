@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Umarni',
   kbdControlWord: 'Sarrafa',
   kbdOptionWord: 'Zaɓi',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

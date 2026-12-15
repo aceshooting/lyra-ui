@@ -166,14 +166,18 @@ export function DocumentAnchorTargetBase(
 
     protected override willUpdate(changed: PropertyValues): void {
       super.willUpdate(changed);
-      if (changed.has('anchor') && this.anchor !== null) {
-        // A per-viewer applyAnchor() may reject (a superseded page-text read, a rendition
-        // failure). A caller of the public method can observe that, but this declarative path
-        // has nobody to hand it to, so an unhandled rejection would escape to the page. Swallow
-        // it HERE only, never inside scrollToAnchor() itself -- a subclass that overrides
-        // scrollToAnchor() to surface its own localized error (lr-ebook-viewer) still needs the
-        // throw to reach its own catch.
-        void this.scrollToAnchor(this.anchor).catch(() => undefined);
+      if (changed.has('anchor')) {
+        if (this.anchor != null) {
+          // A per-viewer applyAnchor() may reject (a superseded page-text read, a rendition
+          // failure). A caller of the public method can observe that, but this declarative path
+          // has nobody to hand it to, so an unhandled rejection would escape to the page. Swallow
+          // it HERE only, never inside scrollToAnchor() itself -- a subclass that overrides
+          // scrollToAnchor() to surface its own localized error (lr-ebook-viewer) still needs the
+          // throw to reach its own catch.
+          void this.scrollToAnchor(this.anchor).catch(() => undefined);
+        } else if (changed.get('anchor') != null) {
+          this.cancelPendingAnchor();
+        }
       }
     }
 

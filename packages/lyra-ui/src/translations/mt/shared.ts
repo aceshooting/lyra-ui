@@ -164,6 +164,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Waqqaf temporanjament',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Inqbeż għas-silta enfasizzata.',

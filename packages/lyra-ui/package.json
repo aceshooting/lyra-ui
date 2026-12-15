@@ -265,6 +265,7 @@
     "./components/data/flow-node/flow-node.class.js": "./dist/components/data/flow-node/flow-node.class.js",
     "./components/data/flow-run-status/flow-run-status.class.js": "./dist/components/data/flow-run-status/flow-run-status.class.js",
     "./components/data/funnel/funnel.class.js": "./dist/components/data/funnel/funnel.class.js",
+    "./components/data/gantt/gantt.class.js": "./dist/components/data/gantt/gantt.class.js",
     "./components/data/gauge/gauge.class.js": "./dist/components/data/gauge/gauge.class.js",
     "./components/data/graph-query-builder/graph-query-builder.class.js": "./dist/components/data/graph-query-builder/graph-query-builder.class.js",
     "./components/data/heatmap/heatmap.class.js": "./dist/components/data/heatmap/heatmap.class.js",
@@ -319,6 +320,7 @@
     "./components/forms/radio/radio-button.class.js": "./dist/components/forms/radio/radio-button.class.js",
     "./components/forms/radio/radio-group.class.js": "./dist/components/forms/radio/radio-group.class.js",
     "./components/forms/radio/radio.class.js": "./dist/components/forms/radio/radio.class.js",
+    "./components/forms/rich-text-editor/rich-text-editor.class.js": "./dist/components/forms/rich-text-editor/rich-text-editor.class.js",
     "./components/forms/rubric-form/rubric-form.class.js": "./dist/components/forms/rubric-form/rubric-form.class.js",
     "./components/forms/select/select.class.js": "./dist/components/forms/select/select.class.js",
     "./components/forms/signature-pad/signature-pad.class.js": "./dist/components/forms/signature-pad/signature-pad.class.js",
@@ -927,6 +929,10 @@
       "types": "./dist/components/lr-funnel.d.ts",
       "default": "./dist/components/lr-funnel.js"
     },
+    "./components/lr-gantt.js": {
+      "types": "./dist/components/lr-gantt.d.ts",
+      "default": "./dist/components/lr-gantt.js"
+    },
     "./components/lr-gauge.js": {
       "types": "./dist/components/lr-gauge.d.ts",
       "default": "./dist/components/lr-gauge.js"
@@ -1411,6 +1417,10 @@
     "./components/lr-retrieval-trace.js": {
       "types": "./dist/components/lr-retrieval-trace.d.ts",
       "default": "./dist/components/lr-retrieval-trace.js"
+    },
+    "./components/lr-rich-text-editor.js": {
+      "types": "./dist/components/lr-rich-text-editor.d.ts",
+      "default": "./dist/components/lr-rich-text-editor.js"
     },
     "./components/lr-rubric-form.js": {
       "types": "./dist/components/lr-rubric-form.d.ts",
@@ -2497,6 +2507,14 @@
     "papaparse": "^5.7.0",
     "pdfjs-dist": "^6.3.289",
     "postal-mime": "^3.0.1 || ^4.0.0",
+    "prosemirror-commands": "^1.7.0",
+    "prosemirror-history": "^1.4.0",
+    "prosemirror-inputrules": "^1.4.0",
+    "prosemirror-keymap": "^1.2.0",
+    "prosemirror-model": "^1.25.0",
+    "prosemirror-schema-list": "^1.4.0",
+    "prosemirror-state": "^1.4.0",
+    "prosemirror-view": "^1.41.0",
     "qrcode": "^1.5.4",
     "react": ">=19 <20",
     "saxes": "^6.0.0",
@@ -2579,6 +2597,30 @@
       "optional": true
     },
     "postal-mime": {
+      "optional": true
+    },
+    "prosemirror-commands": {
+      "optional": true
+    },
+    "prosemirror-history": {
+      "optional": true
+    },
+    "prosemirror-inputrules": {
+      "optional": true
+    },
+    "prosemirror-keymap": {
+      "optional": true
+    },
+    "prosemirror-model": {
+      "optional": true
+    },
+    "prosemirror-schema-list": {
+      "optional": true
+    },
+    "prosemirror-state": {
+      "optional": true
+    },
+    "prosemirror-view": {
       "optional": true
     },
     "qrcode": {
@@ -2669,6 +2711,14 @@
     "playwright": "^1.66.0",
     "pngjs": "^7.0.0",
     "postal-mime": "^4.2.1",
+    "prosemirror-commands": "1.7.2",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-inputrules": "1.7.0",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.25.13",
+    "prosemirror-schema-list": "1.6.1",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.44.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "saxes": "^6.0.0",

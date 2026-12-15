@@ -33,7 +33,9 @@ export class GraphEngineAdapter {
   async open(request: GraphEngineRequest): Promise<GraphComponentEngine | null> {
     this.close(); const generation = this.generation;
     if (request.preference !== 'webgl' || !request.eligible || !request.visible) return null;
-    const available = (this.services.available ?? webgl2Available)();
+    const available = this.services.available
+      ? this.services.available()
+      : webgl2Available(() => request.container.ownerDocument.createElement('canvas'));
     if (generation !== this.generation) return null;
     if (!available) { request.failure('unsupported'); return null; }
     let engine: Engine3dInstance | null;

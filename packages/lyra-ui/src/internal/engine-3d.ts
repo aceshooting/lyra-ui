@@ -101,7 +101,7 @@ export function webgl2Available(createCanvas: () => HTMLCanvasElement = () => do
   try {
     const context = createCanvas().getContext('webgl2');
     context?.getExtension('WEBGL_lose_context')?.loseContext();
-    return context !== null;
+    return context != null;
   } catch {
     return false;
   }

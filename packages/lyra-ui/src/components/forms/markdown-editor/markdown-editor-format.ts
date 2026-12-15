@@ -1,3 +1,5 @@
+import { FORMAT_BASE_ACTIONS, isFormatAction, parseFormatActions } from '../../../internal/format-actions.js';
+
 /** A formatting action `<lr-markdown-editor>` can apply to its current selection. */
 export type LyraMarkdownEditorAction =
   | 'heading'
@@ -10,16 +12,7 @@ export type LyraMarkdownEditorAction =
   | 'numbered-list';
 
 /** Every action, in the default toolbar order. */
-export const MARKDOWN_EDITOR_ACTIONS: readonly LyraMarkdownEditorAction[] = [
-  'heading',
-  'bold',
-  'italic',
-  'code',
-  'link',
-  'quote',
-  'bulleted-list',
-  'numbered-list',
-];
+export const MARKDOWN_EDITOR_ACTIONS: readonly LyraMarkdownEditorAction[] = FORMAT_BASE_ACTIONS;
 
 /** One replacement of `value.slice(from, to)` by `text`, and the selection to restore after it. */
 export interface MarkdownEdit {
@@ -40,17 +33,12 @@ const URL_LIKE = /^(?:https?:\/\/|mailto:)\S+$/i;
 
 /** Whether `action` names a known formatting action. */
 export function isMarkdownEditorAction(action: unknown): action is LyraMarkdownEditorAction {
-  return typeof action === 'string' && (MARKDOWN_EDITOR_ACTIONS as readonly string[]).includes(action);
+  return isFormatAction(action, MARKDOWN_EDITOR_ACTIONS);
 }
 
 /** Parses a space-separated action list: unknown tokens are dropped and duplicates keep the first. */
 export function parseMarkdownEditorActions(source: unknown): LyraMarkdownEditorAction[] {
-  if (typeof source !== 'string') return [];
-  const result: LyraMarkdownEditorAction[] = [];
-  for (const token of source.split(/\s+/)) {
-    if (isMarkdownEditorAction(token) && !result.includes(token)) result.push(token);
-  }
-  return result;
+  return parseFormatActions(source, MARKDOWN_EDITOR_ACTIONS);
 }
 
 function clampRange(value: string, start: number, end: number): [number, number] {

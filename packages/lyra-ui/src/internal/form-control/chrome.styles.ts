@@ -43,7 +43,7 @@ export const formControlLabelPlacement = css`
     flex: 1 1 0;
     min-inline-size: 0;
   }
-  :host([label-placement='start']) [part~='form-control'] > [part~='form-control-label'] {
+  :host([label-placement='start']:not([label-display='hidden'])) [part~='form-control'] > [part~='form-control-label'] {
     flex: 0 0 var(--_lr-label-column);
     box-sizing: border-box;
     min-inline-size: clamp(0px, (var(--_lr-label-collapse) - 100%) * 9999, 100%);

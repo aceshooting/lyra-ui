@@ -44,8 +44,9 @@ export function handleDrop(
   if (!drop) return;
   claimedDrops.add(e);
   const { token, folders, overLimit } = drop;
+  const folderNames = folders.length ? new Set(folders.map((folder) => folder.name)) : undefined;
   // A dropped folder also appears in `dataTransfer.files` as an empty, typeless pseudo-file.
-  const files = drop.files.filter((file) => file.type || !folders.some((folder) => folder.name === file.name));
+  const files = drop.files.filter((file) => file.type || !folderNames?.has(file.name));
   const FileCtor = host.ownerDocument.defaultView?.File ?? globalThis.File;
   const failure = (name: string, reason: 'directory' | 'read' | 'limit'): FileIntakeRejected =>
     Object.freeze({ file: new FileCtor([], name), reason });

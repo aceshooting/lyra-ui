@@ -312,6 +312,8 @@ export type LyraFormatNumberReactProps = LyraReactElementProps<'lr-format-number
 
 export type LyraFunnelReactProps = LyraReactElementProps<'lr-funnel'>;
 
+export type LyraGanttReactProps = LyraReactElementProps<'lr-gantt'>;
+
 export type LyraGaugeReactProps = LyraReactElementProps<'lr-gauge'>;
 
 export type LyraGenerationMetricsReactProps = LyraReactElementProps<'lr-generation-metrics'>;
@@ -553,6 +555,8 @@ export type LyraRetrievalResultsReactProps = LyraReactElementProps<'lr-retrieval
 export type LyraRetrievalSearchReactProps = LyraReactElementProps<'lr-retrieval-search'>;
 
 export type LyraRetrievalTraceReactProps = LyraReactElementProps<'lr-retrieval-trace'>;
+
+export type LyraRichTextEditorReactProps = LyraReactElementProps<'lr-rich-text-editor'>;
 
 export type LyraRubricFormReactProps = LyraReactElementProps<'lr-rubric-form'>;
 
@@ -868,6 +872,7 @@ export interface LyraReactIntrinsicElements {
   'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
+  'lr-gantt': LyraGanttReactProps;
   'lr-gauge': LyraGaugeReactProps;
   'lr-generation-metrics': LyraGenerationMetricsReactProps;
   'lr-geojson-viewer': LyraGeoJsonViewerReactProps;
@@ -989,6 +994,7 @@ export interface LyraReactIntrinsicElements {
   'lr-retrieval-results': LyraRetrievalResultsReactProps;
   'lr-retrieval-search': LyraRetrievalSearchReactProps;
   'lr-retrieval-trace': LyraRetrievalTraceReactProps;
+  'lr-rich-text-editor': LyraRichTextEditorReactProps;
   'lr-rubric-form': LyraRubricFormReactProps;
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;

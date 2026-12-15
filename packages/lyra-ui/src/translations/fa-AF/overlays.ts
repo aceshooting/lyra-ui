@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'فرمان',
   kbdControlWord: 'کنترول',
   kbdOptionWord: 'گزینه',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

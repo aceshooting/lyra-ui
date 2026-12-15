@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Παύση',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Μετάβαση στο επισημασμένο απόσπασμα.',

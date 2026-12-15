@@ -1,13 +1,20 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { resolveValidityAnchor } from './anchored-validity.js';
 import { isAriaTrue } from './aria-values.js';
+import { asciiWhitespaceTokens } from './ascii-whitespace.js';
 import { deepActiveElementIn } from './active-element.js';
-import { hasFocusExcludingAttributes, styleExcludesFocusSubtree } from './focus-candidates.js';
+import {
+  hasFocusExcludingAttributes,
+  isNativeAction,
+  rendersAsFocusTarget,
+  styleExcludesFocusSubtree,
+} from './focus-candidates.js';
 import { firstFormControlFocusTarget } from './form-control-focus-target.js';
 import {
   registerFormControlLabelSupport,
   type LyraElement,
 } from './lyra-element.js';
-import { isShadowRootNode } from './dom-guards.js';
+import { isShadowRootNode, isSvgElement } from './dom-guards.js';
 
 /**
  * How an external `<label>` activation reaches a control.
@@ -21,25 +28,6 @@ import { isShadowRootNode } from './dom-guards.js';
  * the string form, and it would ship a runtime object against the tree-shaking budget.
  */
 export type ExternalLabelActivation = 'focus' | 'activate';
-
-/**
- * Opt-in hook a control implements when its label activation is *not* inferable from the role its
- * own shadow root exposes.
- *
- * Roles carry the answer for every toggle (`checkbox`/`switch`/`radio` all activate), but a plain
- * `<button>` does not: `<lr-button>` must run its submit/reset behaviour on a label click, while
- * `<lr-color-picker>`'s and `<lr-select>`'s triggers are also `<button>`s and must merely take focus
- * — opening a popup from a label click is not what any native control does. Guessing from the tag
- * name would encode the component list in the bridge; the symbol lets controls whose role is
- * ambiguous declare the right behavior themselves.
- */
-const EXTERNAL_LABEL_ACTIVATION = Symbol('lr-external-label-activation');
-
-/** A control that declares its own {@linkcode ExternalLabelActivation}. */
-interface ExternalLabelActivationHost {
-  /** @internal */
-  [EXTERNAL_LABEL_ACTIVATION](): ExternalLabelActivation;
-}
 
 /** Internal transactions used when the form control host itself owns the role and focus.
  *
@@ -122,6 +110,37 @@ const SEMANTIC_TARGET_SELECTOR = [
 /** Roles whose native counterpart activates (not merely focuses) when its label is clicked. */
 const ACTIVATING_ROLES = new Set(['checkbox', 'switch', 'radio', 'menuitemcheckbox', 'menuitemradio']);
 
+/** ARIA interactive widget roles whose clicks inside a `<label>` belong to that widget. */
+const INTERACTIVE_WIDGET_ROLES = new Set([
+  'button',
+  'checkbox',
+  'combobox',
+  'grid',
+  'gridcell',
+  'link',
+  'listbox',
+  'menu',
+  'menubar',
+  'menuitem',
+  'menuitemcheckbox',
+  'menuitemradio',
+  'option',
+  'radio',
+  'radiogroup',
+  'scrollbar',
+  'searchbox',
+  'separator',
+  'slider',
+  'spinbutton',
+  'switch',
+  'tab',
+  'tablist',
+  'textbox',
+  'tree',
+  'treegrid',
+  'treeitem',
+]);
+
 /** One control's membership in its root's association observer. */
 interface AssociationRootSubscription {
   update(labels: readonly HTMLLabelElement[]): void;
@@ -142,6 +161,25 @@ function isLabelElement(node: EventTarget | null): node is HTMLLabelElement {
 
 function isHtmlElement(node: Node): node is HTMLElement {
   return node.nodeType === 1 && 'focus' in node && 'style' in node;
+}
+
+function hasInteractiveWidgetRole(element: Element): boolean {
+  const raw = element.getAttribute('role');
+  if (!raw) return false;
+  for (const token of asciiWhitespaceTokens(raw)) {
+    if (INTERACTIVE_WIDGET_ROLES.has(token.toLowerCase())) return true;
+  }
+  return false;
+}
+
+/** Whether `target` is an interactive descendant inside a `<label>` that owns its own click. */
+function isInteractiveLabelDescendant(target: EventTarget): boolean {
+  if (!target || typeof target !== 'object' || (target as Partial<Node>).nodeType !== 1) return false;
+  const element = target as Element;
+  if (!isHtmlElement(element) && !isSvgElement(element)) return false;
+  if (isNativeAction(element as HTMLElement | SVGElement)) return true;
+  if (element.hasAttribute('tabindex') && (element as HTMLElement | SVGElement).tabIndex >= 0) return true;
+  return hasInteractiveWidgetRole(element);
 }
 
 /** Whether `label` names `host` in the DOM tree *right now*.
@@ -530,6 +568,8 @@ export class ExternalLabelController implements ReactiveController {
   private applied?: { target: HTMLElement; name: string; had: boolean; previous: string | null };
   /** Guards the synthetic activation click against an implicit (ancestor) label re-entering. */
   private activating = false;
+  /** Coalesces the post-update re-apply that runs after a component's own `updated()` hook. */
+  private pendingPostUpdateApply = false;
 
   constructor(private readonly host: ExternalLabelHost & ReactiveControllerHost) {}
 
@@ -541,6 +581,16 @@ export class ExternalLabelController implements ReactiveController {
 
   hostUpdated(): void {
     this.refresh();
+    // Lit delivers `hostUpdated()` before the host's own `updated()`, so a component whose `updated()`
+    // syncs an imperative engine (e.g. a rich-text surface) can overwrite `aria-label` right after
+    // `refresh()`. Re-check once after `updated()` completes; normal components hit the O(1) guard.
+    if (this.labels.length > 0 && !this.pendingPostUpdateApply) {
+      this.pendingPostUpdateApply = true;
+      queueMicrotask(() => {
+        this.pendingPostUpdateApply = false;
+        if (this.host.isConnected && this.labels.length > 0) this.apply();
+      });
+    }
   }
 
   hostDisconnected(): void {
@@ -574,6 +624,57 @@ export class ExternalLabelController implements ReactiveController {
     return Boolean(this.host.effectiveDisabled ?? this.host.disabled);
   }
 
+  private compositeOwnerFor(node: HTMLElement, root: ShadowRoot): HTMLElement | null {
+    for (const composite of root.querySelectorAll(COMPOSITE_ROLE_SELECTOR)) {
+      if (isHtmlElement(composite) && isComposedDescendant(composite, node)) {
+        return composite;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Resolves a host-declared validity anchor inside this control's own shadow root when it is a
+   * live control surface (for example an editor's content/fallback or textarea after a toolbar).
+   */
+  private resolveAnchoredTarget(requireFocusable: boolean): HTMLElement | null {
+    const root = this.ownRoot;
+    if (!root) return null;
+    const anchor = resolveValidityAnchor(this.host);
+    if (!anchor || !isHtmlElement(anchor) || !anchor.isConnected || anchor.getRootNode() !== root) {
+      return null;
+    }
+    for (
+      let current: Element | null = anchor;
+      current && current.getRootNode() === root;
+      current = current.parentElement
+    ) {
+      if (requireFocusable) {
+        if (hasFocusExcludingAttributes(current)) return null;
+      } else if (
+        hasFocusExcludingAttributes(current, true) ||
+        isAriaTrue(current.getAttribute('aria-hidden'))
+      ) {
+        return null;
+      }
+      const style = current.ownerDocument.defaultView?.getComputedStyle(current);
+      if (styleExcludesFocusSubtree(style)) return null;
+    }
+    if (anchor.hasAttribute('tabindex') && anchor.tabIndex < 0) return null;
+    if (requireFocusable) {
+      if (typeof anchor.matches === 'function' && anchor.matches(':disabled')) return null;
+      const style = anchor.ownerDocument.defaultView?.getComputedStyle(anchor);
+      if (!rendersAsFocusTarget(anchor, style?.visibility)) return null;
+      const focusable = anchor.hasAttribute('tabindex') ? anchor.tabIndex >= 0 : isNativeAction(anchor);
+      return focusable ? anchor : null;
+    }
+    const isControl =
+      isNativeAction(anchor) ||
+      (anchor.hasAttribute('tabindex') && anchor.tabIndex >= 0) ||
+      anchor.hasAttribute('role');
+    return isControl ? anchor : null;
+  }
+
   /** The element that owns the control's role — where the external name belongs. */
   private resolveNameTarget(focusTarget: HTMLElement | null): HTMLElement | null {
     if (this.hostSemanticOwner) return this.host;
@@ -582,11 +683,8 @@ export class ExternalLabelController implements ReactiveController {
 
     // 1. A composite that contains the focus target owns the name for all of its parts.
     if (focusTarget) {
-      for (const composite of root.querySelectorAll(COMPOSITE_ROLE_SELECTOR)) {
-        if (isHtmlElement(composite) && isComposedDescendant(composite, focusTarget)) {
-          return composite;
-        }
-      }
+      const composite = this.compositeOwnerFor(focusTarget, root);
+      if (composite) return composite;
     }
 
     // 2. The node the user's focus lands on, when this control renders it itself.
@@ -598,8 +696,12 @@ export class ExternalLabelController implements ReactiveController {
     const owned = focusTarget ? this.outermostOwnedAncestor(focusTarget) : null;
     if (owned) return owned;
 
-    // 4. Nothing focusable is reachable yet; fall back to whatever semantic node this control
-    //    renders first, then to the focus target itself.
+    // 4. Nothing focusable is reachable yet (for example while disabled); prefer a live semantic
+    //    validity anchor in this shadow root over an earlier toolbar button or group.
+    const anchored = this.resolveAnchoredTarget(false);
+    if (anchored) return this.compositeOwnerFor(anchored, root) ?? anchored;
+
+    // 5. Fall back to whatever semantic node this control renders first, then to the focus target.
     const semantic = root.querySelector(SEMANTIC_TARGET_SELECTOR);
     return semantic && isHtmlElement(semantic) ? semantic : focusTarget;
   }
@@ -631,7 +733,7 @@ export class ExternalLabelController implements ReactiveController {
 
   private resolveFocusTarget(): HTMLElement | null {
     if (this.hostSemanticOwner) return this.host;
-    return firstFormControlFocusTarget(this.host);
+    return this.resolveAnchoredTarget(true) ?? firstFormControlFocusTarget(this.host);
   }
 
   /** Host-owned semantic controls opt in with a symbol so the protocol cannot accidentally become
@@ -649,8 +751,6 @@ export class ExternalLabelController implements ReactiveController {
 
   /** How a label click reaches this control. */
   private resolveActivation(focusTarget: HTMLElement | null): ExternalLabelActivation {
-    const declared = (this.host as Partial<ExternalLabelActivationHost>)[EXTERNAL_LABEL_ACTIVATION];
-    if (typeof declared === 'function') return declared.call(this.host);
     // Role-inferred activation is deliberately restricted to a target this control renders itself.
     // A group's focus target belongs to a *member* (`<lr-radio-group>` lands on its first radio),
     // and selecting that member because the group's label was clicked would be a destructive
@@ -663,13 +763,22 @@ export class ExternalLabelController implements ReactiveController {
   /** Applies (or withdraws) the external name on the current role owner. */
   private apply(): void {
     const hostOwner = this.hostSemanticOwner;
-    if (
-      (hostOwner && this.hostHasAuthoredName(hostOwner)) ||
-      (!hostOwner && this.host.hasAttribute('aria-label'))
-    ) {
-      // Host `aria-label` wins over any computed internal name; the component's own forwarding
-      // already puts it on the target, so the bridge must not compete with it.
+    if (hostOwner && this.hostHasAuthoredName(hostOwner)) {
       this.release();
+      return;
+    }
+    if (!hostOwner && this.host.hasAttribute('aria-label')) {
+      // Host `aria-label` wins over any computed internal name; the component's own forwarding
+      // already puts it on the target, so the bridge must not compete with it. When the target
+      // already holds the host's authored label, forget the applied record instead of reverting it.
+      if (
+        this.applied &&
+        this.applied.target.getAttribute('aria-label') === this.host.getAttribute('aria-label')
+      ) {
+        this.applied = undefined;
+      } else {
+        this.release();
+      }
       return;
     }
     const name = resolveExternalLabelText(this.labels, this.host);
@@ -688,7 +797,14 @@ export class ExternalLabelController implements ReactiveController {
       settled.target.isConnected &&
       settled.target.getAttribute('aria-label') === name
     ) {
-      return;
+      const rawAnchor = resolveValidityAnchor(this.host);
+      if (
+        !rawAnchor ||
+        rawAnchor === settled.target ||
+        isComposedDescendant(settled.target, rawAnchor)
+      ) {
+        return;
+      }
     }
     const target = this.resolveNameTarget(this.resolveFocusTarget());
     if (!target) return;
@@ -751,10 +867,17 @@ export class ExternalLabelController implements ReactiveController {
       this.refresh();
       return;
     }
+    const path = event.composedPath();
     // The native rule: a label whose own click originated inside its labeled control does not
     // re-activate it. Without this an implicit `<label><lr-checkbox>…</label>` would toggle twice —
     // once from the user's click and once from the forwarded one — and recurse besides.
-    if (event.composedPath().includes(this.host)) return;
+    if (path.includes(this.host)) return;
+    // Likewise, a click on interactive content inside the label (a link, a nested control, or a
+    // focusable/ARIA widget) belongs to that content and must not activate the labelled control.
+    for (const target of path) {
+      if (target === source) break;
+      if (isInteractiveLabelDescendant(target)) return;
+    }
 
     // Label activation is a default action: a listener anywhere later in this click's propagation
     // may cancel it. A microtask observes the event's final `defaultPrevented` state instead of

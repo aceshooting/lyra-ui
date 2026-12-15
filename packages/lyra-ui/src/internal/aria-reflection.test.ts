@@ -34,4 +34,34 @@ describe('aria-reflection: clearing aria-controls', () => {
     syncAriaControlsElements(root, target, 'controlled-missing');
     expect([neverSet, reflected, target.hasAttribute('aria-controls')]).to.deep.equal([false, ['controlled-one'], false]);
   });
+
+  it('forwards deduplicated host ariaControlsElements when the host attribute is empty', async function () {
+    if (!('ariaControlsElements' in HTMLElement.prototype)) this.skip();
+    const root = await fixture<HTMLElement>(html`
+      <div>
+        <div id="host"></div>
+        <section id="panel-a"></section>
+        <section id="panel-b"></section>
+      </div>
+    `);
+    const host = root.querySelector<Reflected>('#host')!;
+    const control = document.createElement('button') as Reflected;
+    host.attachShadow({ mode: 'open' }).append(control);
+    const panelA = root.querySelector<HTMLElement>('#panel-a')!;
+    const panelB = root.querySelector<HTMLElement>('#panel-b')!;
+
+    host.ariaControlsElements = [panelA, panelB, panelA];
+    expect(host.getAttribute('aria-controls')).to.equal('');
+
+    syncAriaControlsElements(host, control, host.getAttribute('aria-controls'));
+    expect((control.ariaControlsElements ?? []).map((element) => element.id)).to.deep.equal([
+      'panel-a',
+      'panel-b',
+    ]);
+
+    host.ariaControlsElements = [];
+    syncAriaControlsElements(host, control, host.getAttribute('aria-controls'));
+    expect(control.hasAttribute('aria-controls')).to.equal(false);
+    expect(control.ariaControlsElements).to.equal(null);
+  });
 });

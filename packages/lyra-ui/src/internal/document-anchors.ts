@@ -60,6 +60,131 @@ export const TEXT_QUOTE_CONTEXT_CHARS = 32;
 
 const foldQuoteContext = (value: string): string => value.replace(/\s+/g, ' ').trim().toLowerCase();
 
+const NON_ASCII_WHITESPACE = /\s/;
+const GREEK_CAPITAL_SIGMA = '\u03a3';
+
+function isQuoteWhitespace(text: string, index: number): boolean {
+  const code = text.charCodeAt(index);
+  if (code <= 0x7f) return code === 0x20 || (code >= 0x09 && code <= 0x0d);
+  return code === 0xa0 || (code >= 0x1680 && NON_ASCII_WHITESPACE.test(text[index]!));
+}
+
+function isHighSurrogate(code: number): boolean {
+  return code >= 0xd800 && code <= 0xdbff;
+}
+
+function isLowSurrogate(code: number): boolean {
+  return code >= 0xdc00 && code <= 0xdfff;
+}
+
+function clampSliceIndex(length: number, index: number): number {
+  const value = Number.isNaN(index) ? 0 : Math.trunc(index);
+  return value < 0 ? Math.max(length + value, 0) : Math.min(value, length);
+}
+
+function matchesFoldedTail(text: string, limit: number, before: string): boolean {
+  let index = limit - 1;
+  while (index >= 0 && isQuoteWhitespace(text, index)) index -= 1;
+  if (index < 0) return false;
+
+  const targetLength = before.length;
+  const parts: string[] = [];
+  let foldedLength = 0;
+
+  while (index >= 0 && foldedLength < targetLength) {
+    if (isQuoteWhitespace(text, index)) {
+      while (index >= 0 && isQuoteWhitespace(text, index)) index -= 1;
+      if (index < 0) break;
+      parts.push(' ');
+      foldedLength += 1;
+      continue;
+    }
+    const segEnd = index + 1;
+    const minStart = Math.max(0, segEnd - (targetLength - foldedLength));
+    while (index >= minStart && !isQuoteWhitespace(text, index)) index -= 1;
+    let segStart = index + 1;
+    if (
+      segStart > 0 &&
+      segStart < segEnd &&
+      isLowSurrogate(text.charCodeAt(segStart)) &&
+      isHighSurrogate(text.charCodeAt(segStart - 1))
+    ) {
+      segStart -= 1;
+      index -= 1;
+    }
+    let raw = text.slice(segStart, segEnd);
+    if (segStart > 0 && !isQuoteWhitespace(text, segStart - 1) && raw.includes(GREEK_CAPITAL_SIGMA)) {
+      const contextFloor = Math.max(0, segStart - TEXT_QUOTE_CONTEXT_CHARS);
+      while (index >= contextFloor && !isQuoteWhitespace(text, index)) index -= 1;
+      segStart = index + 1;
+      if (
+        segStart > 0 &&
+        isLowSurrogate(text.charCodeAt(segStart)) &&
+        isHighSurrogate(text.charCodeAt(segStart - 1))
+      ) {
+        segStart -= 1;
+        index -= 1;
+      }
+      raw = text.slice(segStart, segEnd);
+    }
+    const folded = raw.toLowerCase();
+    parts.push(folded);
+    foldedLength += folded.length;
+  }
+
+  return parts.reverse().join('').endsWith(before);
+}
+
+function matchesFoldedHead(text: string, offset: number, after: string): boolean {
+  const length = text.length;
+  let index = offset;
+  while (index < length && isQuoteWhitespace(text, index)) index += 1;
+  if (index >= length) return false;
+
+  const targetLength = after.length;
+  const parts: string[] = [];
+  let foldedLength = 0;
+
+  while (index < length && foldedLength < targetLength) {
+    if (isQuoteWhitespace(text, index)) {
+      while (index < length && isQuoteWhitespace(text, index)) index += 1;
+      if (index >= length) break;
+      parts.push(' ');
+      foldedLength += 1;
+      continue;
+    }
+    const segStart = index;
+    const maxEnd = Math.min(length, segStart + (targetLength - foldedLength));
+    while (index < maxEnd && !isQuoteWhitespace(text, index)) index += 1;
+    if (
+      index < length &&
+      index > segStart &&
+      isHighSurrogate(text.charCodeAt(index - 1)) &&
+      isLowSurrogate(text.charCodeAt(index))
+    ) {
+      index += 1;
+    }
+    let raw = text.slice(segStart, index);
+    if (index < length && !isQuoteWhitespace(text, index) && raw.includes(GREEK_CAPITAL_SIGMA)) {
+      const contextCeil = Math.min(length, index + TEXT_QUOTE_CONTEXT_CHARS);
+      while (index < contextCeil && !isQuoteWhitespace(text, index)) index += 1;
+      if (
+        index < length &&
+        isHighSurrogate(text.charCodeAt(index - 1)) &&
+        isLowSurrogate(text.charCodeAt(index))
+      ) {
+        index += 1;
+      }
+      raw = text.slice(segStart, index);
+    }
+    const folded = raw.toLowerCase();
+    parts.push(folded);
+    foldedLength += folded.length;
+  }
+
+  return parts.join('').startsWith(after);
+}
+
 /**
  * How many provided `prefix`/`suffix` sides (0-2) surround `text.slice(start, end)`.
  * @internal
@@ -67,8 +192,10 @@ const foldQuoteContext = (value: string): string => value.replace(/\s+/g, ' ').t
 export function textQuoteContextScore(text: string, start: number, end: number, prefix = '', suffix = ''): number {
   const before = foldQuoteContext(prefix).slice(-TEXT_QUOTE_CONTEXT_CHARS).trim();
   const after = foldQuoteContext(suffix).slice(0, TEXT_QUOTE_CONTEXT_CHARS).trim();
-  return (before && foldQuoteContext(text.slice(0, start)).endsWith(before) ? 1 : 0)
-    + (after && foldQuoteContext(text.slice(end)).startsWith(after) ? 1 : 0);
+  const startIndex = before ? clampSliceIndex(text.length, start) : 0;
+  const endIndex = after ? clampSliceIndex(text.length, end) : 0;
+  return (before && matchesFoldedTail(text, startIndex, before) ? 1 : 0)
+    + (after && matchesFoldedHead(text, endIndex, after) ? 1 : 0);
 }
 
 /** A renderer's/viewer's anchor-related capability declaration, so a host can feature-detect before

@@ -1,5 +1,6 @@
 import { readCanvasRgba, resolveCanvasColor, toRgbaString } from './canvas-color.js';
 import { finiteRange } from './numbers.js';
+import { inheritedPreference, preferenceMediaMatches } from './preferences.js';
 import { watchThemeChanges } from './theme-watcher.js';
 
 /** The media features an engine style reads; a change to any of them must re-resolve it. */
@@ -79,17 +80,40 @@ const resolvedStyles = new WeakMap<Element, ResolvedEngineStyle>();
  * not probed again.
  */
 export function resolveEngineStyle(host: Element, options: EngineStyleOptions = {}): EngineStyle {
-  const view = host.ownerDocument.defaultView!;
+  const previous = resolvedStyles.get(host);
+  const view = host.ownerDocument?.defaultView;
+  const pointFallback = finiteRange(options.pointSize ?? 8, 8, 1, 1024);
+  const lineFallback = finiteRange(options.lineWidth ?? 1, 1, 0, 64);
+  const motionReduced = inheritedPreference(host, 'data-lr-motion', 'reduce') === 'reduce';
+  if (!view || typeof view.getComputedStyle !== 'function') {
+    if (previous) return previous.style;
+    const paletteTokens = options.palette ?? ENGINE_CHART_PALETTE;
+    return Object.freeze({
+      background: 'rgb(255, 255, 255)',
+      foreground: 'rgb(0, 0, 0)',
+      muted: 'rgb(0, 0, 0)',
+      accent: 'rgb(0, 0, 0)',
+      focus: 'rgb(0, 0, 0)',
+      palette: Object.freeze(paletteTokens.map(() => 'rgb(0, 0, 0)')),
+      fontFamily: 'sans-serif',
+      fontSize: 14,
+      pointSize: pointFallback,
+      lineWidth: lineFallback,
+      devicePixelRatio: 1,
+      reducedMotion: motionReduced,
+      forcedColors: false,
+    });
+  }
   const computed = view.getComputedStyle(host);
   const measured = options.probe ? view.getComputedStyle(options.probe) : undefined;
-  const [reducedMotion = false, forcedColors = false, dark = false] =
-    ENGINE_STYLE_MEDIA_QUERIES.map((query) => view.matchMedia(query).matches);
+  const [osReducedMotion = false, forcedColors = false, dark = false] =
+    ENGINE_STYLE_MEDIA_QUERIES.map((query) => preferenceMediaMatches(view, query));
+  const reducedMotion = osReducedMotion || motionReduced;
   const tokens = [...ENGINE_COLOR_TOKENS, ...options.palette ?? ENGINE_CHART_PALETTE];
   const values = tokens.map((token) => computed.getPropertyValue(token).trim());
   const context = JSON.stringify([computed.color, computed.colorScheme, dark, forcedColors]);
   const key = JSON.stringify([context, tokens, values, computed.fontFamily, computed.fontSize, measured?.inlineSize,
     measured?.borderBlockStartWidth, view.devicePixelRatio, reducedMotion, options.pointSize, options.lineWidth]);
-  const previous = resolvedStyles.get(host);
   if (previous?.key === key) return previous.style;
 
   const colors = new Map<string, string>();
@@ -104,8 +128,6 @@ export function resolveEngineStyle(host: Element, options: EngineStyleOptions = 
     colors.set(memo, value);
     return value;
   }) as [string, string, string, string, string, ...string[]];
-  const pointFallback = finiteRange(options.pointSize ?? 8, 8, 1, 1024);
-  const lineFallback = finiteRange(options.lineWidth ?? 1, 1, 0, 64);
   const style: EngineStyle = Object.freeze({
     background, foreground, muted, accent, focus,
     palette: Object.freeze(palette),

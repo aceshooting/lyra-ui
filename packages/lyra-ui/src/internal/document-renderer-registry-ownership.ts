@@ -1,5 +1,10 @@
+import { sharedBrowserRegistry } from './browser-registry.js';
+
 // Factory ownership is kept outside the public registry module so its export surface stays fixed.
-const factorySources = new WeakMap<object, ReadonlyMap<string, unknown>>();
+const factorySources = sharedBrowserRegistry(
+  Symbol.for('@aceshooting/lyra-ui.document-renderer-registry-ownership.v1'),
+  () => new WeakMap<object, ReadonlyMap<string, unknown>>(),
+);
 
 /** @internal Registers only the immutable factory wrapper's inaccessible native backing. */
 export function rememberDocumentRendererRegistry(

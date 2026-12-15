@@ -1,6 +1,23 @@
 import { AggregateFileLimitTracker } from './aggregate-file-limits.js';
 import { finiteCount, finiteRange } from './numbers.js';
 
+function normalizeMimeType(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+function mimeEssence(raw: string): string {
+  return raw.split(';', 1)[0]!.trim().toLowerCase();
+}
+
+function toNormalizedMimeSet(entries: readonly string[]): ReadonlySet<string> {
+  const set = new Set<string>();
+  for (const entry of entries) {
+    const full = normalizeMimeType(entry);
+    if (full !== '' || entry === '') set.add(full);
+  }
+  return set;
+}
+
 /**
  * Parses a native-`accept`-style string (`".csv,.xlsx"`, `"text/csv"`,
  * `"image/*"`, or any mix, comma-separated) and reports whether `file`
@@ -27,13 +44,15 @@ export function matchesAccept(file: File, accept: string, assumeExtensionMatch =
   if (parts.length === 0) return true;
 
   const name = file.name?.toLowerCase();
-  const type = (file.type || '').toLowerCase();
+  const rawType = typeof file.type === 'string' ? file.type : '';
+  const fullType = normalizeMimeType(rawType);
+  const essence = mimeEssence(rawType);
 
   return parts.some((p) => {
     if (p.startsWith('.')) return name === undefined ? assumeExtensionMatch : name.endsWith(p);
     if (p === '*/*') return true;
-    if (p.endsWith('/*')) return type.startsWith(p.slice(0, -1));
-    return type === p;
+    if (p.endsWith('/*')) return essence.startsWith(p.slice(0, -1));
+    return fullType === p || (essence !== '' && essence === p);
   });
 }
 
@@ -134,8 +153,21 @@ export function snapshotMimeTypes(value: unknown): readonly string[] {
   }
 }
 
-/** Exact-MIME gate: the denylist is evaluated first, an empty allowlist allows everything else. */
-export const mimeTypeFilter =
-  (allowed: readonly string[], forbidden: readonly string[]) =>
-  ({ type }: File): boolean =>
-    !forbidden.includes(type) && (allowed.length === 0 || allowed.includes(type));
+/** MIME-type gate (case-insensitive; bare entries match regardless of parameters): the denylist
+ *  is evaluated first, an empty allowlist allows everything else. */
+export function mimeTypeFilter(
+  allowed: readonly string[],
+  forbidden: readonly string[],
+): (file: File) => boolean {
+  const forbiddenSet = toNormalizedMimeSet(forbidden);
+  const allowedSet = toNormalizedMimeSet(allowed);
+  const hasAllowlist = allowed.length > 0;
+  return ({ type }: File): boolean => {
+    const raw = typeof type === 'string' ? type : '';
+    const full = normalizeMimeType(raw);
+    const essence = mimeEssence(raw);
+    if (forbiddenSet.has(full) || (essence !== '' && forbiddenSet.has(essence))) return false;
+    if (!hasAllowlist) return true;
+    return allowedSet.has(full) || (essence !== '' && allowedSet.has(essence));
+  };
+}

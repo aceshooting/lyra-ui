@@ -1,4 +1,17 @@
 import { getNumberFormat } from './intl-cache.js';
+import {
+  callerFormatterCell,
+  callerFormatterResult,
+  callerFormatterString,
+  callerFormatterText,
+} from './caller-format.js';
+
+export {
+  callerFormatterCell,
+  callerFormatterResult,
+  callerFormatterString,
+  callerFormatterText,
+};
 
 /**
  * Fraction digits (0-20) that show `significant` significant digits of a positive `magnitude`:
@@ -37,63 +50,6 @@ export function formatChartValue(
   return digits > base
     ? getNumberFormat(locale, { maximumFractionDigits: digits }).format(value)
     : (format ?? getNumberFormat(locale, base === 3 ? undefined : { maximumFractionDigits: base })).format(value);
-}
-
-/**
- * What a caller-supplied formatter returns, unchanged, or `undefined` when it is absent or throws.
- * For a call site that branches on the raw result (a value returned as is, a number) before
- * converting it; {@link callerFormatterText} is the plain-text form.
- */
-export function callerFormatterResult<A extends readonly unknown[]>(
-  formatter: ((...args: A) => unknown) | undefined,
-  ...args: A
-): unknown {
-  if (typeof formatter !== 'function') return undefined;
-  try {
-    return formatter(...args);
-  } catch {
-    // A failing formatter falls back to the caller's next choice.
-    return undefined;
-  }
-}
-
-/**
- * A caller formatter's CSV cell: a returned number stays a numeric cell (so a negative number is
- * not text-guarded as a formula), anything else non-nullish becomes text; `undefined` when the
- * formatter is absent, throws, or returns `null`/`undefined`.
- */
-export function callerFormatterCell<A extends readonly unknown[]>(
-  formatter: ((...args: A) => unknown) | undefined,
-  ...args: A
-): string | number | undefined {
-  const result = callerFormatterResult(formatter, ...args);
-  if (result === undefined || result === null) return undefined;
-  return typeof result === 'number' ? result : String(result);
-}
-
-/**
- * The text a caller-supplied formatter returns, or `undefined` when it is absent, throws, or
- * returns nothing (`null`/`undefined`); a non-string result is converted to a string. A chained
- * caller formatter falls through to the next one (or the default) instead of breaking the render.
- */
-export function callerFormatterText<A extends readonly unknown[]>(
-  formatter: ((...args: A) => unknown) | undefined,
-  ...args: A
-): string | undefined {
-  const text = callerFormatterResult(formatter, ...args);
-  return text === undefined || text === null ? undefined : String(text);
-}
-
-/**
- * The string a caller-supplied formatter returns, or `undefined` when it is absent, throws, or
- * returns a non-string value (for callers that fall back to locale formatting on non-strings).
- */
-export function callerFormatterString<A extends readonly unknown[]>(
-  formatter: ((...args: A) => unknown) | undefined,
-  ...args: A
-): string | undefined {
-  const result = callerFormatterResult(formatter, ...args);
-  return typeof result === 'string' ? result : undefined;
 }
 
 /** Categorical chart palette token cycling over the 8-slot `--lr-color-chart-*` ramp. */

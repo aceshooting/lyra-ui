@@ -8,7 +8,7 @@ import {
 } from '../../../internal/native-text-control.js';
 import { installInteractionOnInvalid } from '../../../internal/invalid-event-alias.js';
 import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
-import { html, nothing, svg, type PropertyValues, type SVGTemplateResult, type TemplateResult } from 'lit';
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { styleMap } from '../../../internal/style-map.js';
@@ -25,13 +25,12 @@ import { autocorrectConverter, blankNumberConverter, spellcheckConverter } from 
 import { sanitizeCssResize, type LyraTextResize } from '../../../internal/safe-css.js';
 import { relayNativeEvent, dispatchNativeInputEvent } from '../../../internal/native-event-relay.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
-import { hotkeyAriaKeyShortcuts, matchesHotkey, parseHotkey, type ParsedHotkey } from '../../../internal/hotkey.js';
+import { formatShortcutAction, renderFormatButton, type FormatShortcutWords } from '../../../internal/format-toolbar.js';
 import { detectPlatform } from '../../../internal/platform.js';
 import { resolveListMove, isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { loadLazyChildren, trackLazyChildLoad, awaitLazyChildren } from '../../../internal/lazy-children.js';
 import { caretClientRect } from '../../../internal/text-caret-rect.js';
 import { tag } from '../../../internal/prefix.js';
-import { iconFrame } from '../../../internal/icons.js';
 import { currentValidityValidator, type LyraFormValidator } from '../form-validator.js';
 import {
   formatMarkdown,
@@ -85,35 +84,11 @@ const ACTION_LABELS = {
   'numbered-list': 'markdownEditorNumberedList',
 } as const satisfies Record<LyraMarkdownEditorAction, string>;
 
-interface ActionSpec {
-  /** Letter chords match the typed key (layout-aware); shifted symbol chords match `code`. */
-  readonly hotkey?: string;
-  readonly shiftCode?: string;
-  readonly glyph: SVGTemplateResult;
-}
-
-const ACTION_SPECS: Readonly<Record<LyraMarkdownEditorAction, ActionSpec>> = {
-  heading: { glyph: svg`<path d="M6 5v14M18 5v14M6 12h12"></path>` },
-  bold: { hotkey: 'mod+b', glyph: svg`<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"></path>` },
-  italic: { hotkey: 'mod+i', glyph: svg`<path d="M10 5h8M6 19h8M14 5l-4 14"></path>` },
-  code: { hotkey: 'mod+e', glyph: svg`<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"></path>` },
-  link: { hotkey: 'mod+k', glyph: svg`<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"></path>` },
-  quote: { shiftCode: 'Period', glyph: svg`<path d="M5 6v12M9 8h10M9 12h10M9 16h7"></path>` },
-  'bulleted-list': { shiftCode: 'Digit8', glyph: svg`<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"></path>` },
-  'numbered-list': { shiftCode: 'Digit7', glyph: svg`<path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.5 14.5a1.5 1.5 0 0 1 3 .5L3.5 19h3"></path>` },
-};
-
 const MODE_LABELS = {
   write: 'markdownEditorWrite',
   preview: 'markdownEditorPreview',
   split: 'markdownEditorSplit',
 } as const;
-
-const PARSED_HOTKEYS = new Map<string, ParsedHotkey | null>();
-function parsedHotkey(source: string): ParsedHotkey | null {
-  if (!PARSED_HOTKEYS.has(source)) PARSED_HOTKEYS.set(source, parseHotkey(source));
-  return PARSED_HOTKEYS.get(source) as ParsedHotkey | null;
-}
 
 function isMode(value: unknown): value is LyraMarkdownEditorMode {
   return typeof value === 'string' && (MODES as readonly string[]).includes(value);
@@ -758,39 +733,14 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
   };
 
   private shortcutAction(event: KeyboardEvent): LyraMarkdownEditorAction | undefined {
-    const mod = this.shortcutIsMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
-    if (!mod || event.altKey) return undefined;
-    for (const action of parseMarkdownEditorActions(this.actions)) {
-      const spec = ACTION_SPECS[action];
-      if (spec.hotkey && matchesHotkey(parsedHotkey(spec.hotkey), event, this.shortcutIsMac)) return action;
-      if (spec.shiftCode && event.shiftKey && event.code === spec.shiftCode) return action;
-    }
-    return undefined;
+    return formatShortcutAction(event, parseMarkdownEditorActions(this.actions), this.shortcutIsMac);
   }
 
-  /** The chord as `aria-keyshortcuts` names it. */
-  private shortcutKeys(action: LyraMarkdownEditorAction): string | null | undefined {
-    const spec = ACTION_SPECS[action];
-    if (spec.hotkey) return hotkeyAriaKeyShortcuts(parsedHotkey(spec.hotkey), this.shortcutIsMac);
-    const key = this.shiftedKey(action);
-    return key ? `${this.shortcutIsMac ? 'Meta' : 'Control'}+Shift+${key}` : undefined;
-  }
-
-  private shiftedKey(action: LyraMarkdownEditorAction): string | undefined {
-    const code = ACTION_SPECS[action].shiftCode;
-    if (!code) return undefined;
-    return code === 'Period' ? '.' : code.replace('Digit', '');
-  }
-
-  /** The chord as shown to sighted users: platform glyphs on Apple platforms, localized names elsewhere. */
-  private shortcutLabel(action: LyraMarkdownEditorAction): string | undefined {
-    const spec = ACTION_SPECS[action];
-    const shifted = this.shiftedKey(action);
-    const key = spec.hotkey ? spec.hotkey.split('+').pop()!.toUpperCase() : shifted;
-    if (!key) return undefined;
-    if (this.shortcutIsMac) return `${shifted ? '⇧' : ''}⌘${key}`;
-    return [this.localize('kbdControlVisual'), shifted ? this.localize('kbdShiftWord') : '', key].filter(Boolean).join('+');
-  }
+  private shortcutWords = (): FormatShortcutWords => ({
+    control: this.localize('kbdControlVisual'),
+    shift: this.localize('kbdShiftWord'),
+    alt: '',
+  });
 
   private toolButtons(): HTMLButtonElement[] {
     return [...this.renderRoot.querySelectorAll<HTMLButtonElement>('[data-tool]')];
@@ -854,23 +804,16 @@ export class LyraMarkdownEditor extends FormAssociated(LyraMarkdownEditorBase) {
           ? html`<div part="formatting" role="group" aria-label=${this.localize('markdownEditorFormatting')}>
               ${actions.map((action) => {
                 index++;
-                const spec = ACTION_SPECS[action];
-                const label = this.localize(ACTION_LABELS[action]);
-                const shortcut = this.shortcutKeys(action);
-                const shortcutLabel = this.shortcutLabel(action);
-                return html`<button
-                  type="button"
-                  part=${`toolbar-button toolbar-button-${action}`}
-                  data-tool
-                  data-action=${action}
-                  tabindex=${index === stop ? '0' : '-1'}
-                  aria-label=${label}
-                  aria-keyshortcuts=${shortcut ?? nothing}
-                  title=${shortcutLabel ?? nothing}
-                  ?disabled=${disabled}
-                  @mousedown=${this.keepSourceFocus}
-                  @click=${this.onActionClick}
-                >${iconFrame(spec.glyph)}</button>`;
+                return renderFormatButton({
+                  action,
+                  label: this.localize(ACTION_LABELS[action]),
+                  tabStop: index === stop,
+                  disabled,
+                  isMac: this.shortcutIsMac,
+                  words: this.shortcutWords,
+                  onMouseDown: this.keepSourceFocus,
+                  onClick: this.onActionClick,
+                });
               })}
             </div>`
           : nothing}

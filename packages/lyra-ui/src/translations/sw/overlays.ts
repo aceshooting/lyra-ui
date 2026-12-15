@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Amri',
   kbdControlWord: 'Dhibiti',
   kbdOptionWord: 'Chaguo',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

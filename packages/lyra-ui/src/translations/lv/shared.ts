@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Pauzēt',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Pāriets uz iezīmēto fragmentu.',

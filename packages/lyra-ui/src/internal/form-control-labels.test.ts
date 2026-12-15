@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
 import type { ReactiveControllerHost } from 'lit';
+import { VALIDITY_ANCHOR } from './anchored-validity.js';
 import {
   captureFormInternals,
   EXTERNAL_LABEL_HOST_SEMANTICS,
@@ -45,7 +46,9 @@ import '../components/lr-textarea.js';
 import '../components/lr-time-range.js';
 import '../components/lr-token-input.js';
 import '../components/lr-file-input.js';
+import '../components/lr-markdown-editor.js';
 import '../components/lr-rating.js';
+import '../components/lr-rich-text-editor.js';
 import '../components/lr-known-date.js';
 
 function reactiveHost<T extends HTMLElement>(host: T): T & ReactiveControllerHost {
@@ -1347,6 +1350,198 @@ describe('external FACE label contract', () => {
 
       expect(resolveExternalLabels(host as ExternalLabelHost).length).to.equal(0);
     } finally {
+      label.remove();
+      host.remove();
+    }
+  });
+
+  it('ignores clicks on interactive descendants inside an associated label while still activating plain content', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'checkbox')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      label.innerHTML = [
+        'Accept ',
+        '<a id="link" href="#terms"><span>terms</span></a> ',
+        '<button id="btn" type="button">help</button> ',
+        '<input id="inp" type="text"> ',
+        '<select id="sel"><option>A</option></select> ',
+        '<textarea id="ta"></textarea> ',
+        '<details open><summary id="sum">More</summary></details> ',
+        '<span id="focusable" tabindex="0">info</span> ',
+        '<span id="widget" role="button">action</span> ',
+        `<${tag('button')} id="custom-btn" type="button">Custom</${tag('button')}> `,
+        '<span id="plain" tabindex="-1">plain</span> ',
+        '<a id="anchor-no-href">no-href</a>',
+      ].join('');
+      const link = label.querySelector<HTMLAnchorElement>('#link')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      await settle(control);
+
+      for (const selector of ['#link span', '#btn', '#inp', '#sel', '#ta', '#sum', '#focusable', '#widget', '#custom-btn']) {
+        label.querySelector<HTMLElement>(selector)!.click();
+        await settle(control);
+        expect(Boolean(control.checked), `clicking ${selector} must not toggle the checkbox`).to.be.false;
+      }
+
+      label.querySelector<HTMLElement>('#plain')!.click();
+      await settle(control);
+      expect(Boolean(control.checked), 'clicking tabindex=-1 non-widget text toggles the checkbox').to.be.true;
+
+      label.querySelector<HTMLElement>('#anchor-no-href')!.click();
+      await settle(control);
+      expect(Boolean(control.checked), 'clicking an anchor without href toggles the checkbox').to.be.false;
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('preserves an authored host aria-label that matches the external label text on shadow-owned controls', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'input')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      label.textContent = 'Save';
+      await settle(control);
+      const semantic = composedElements(control).find(
+        (element) => element !== control && element.tagName === 'INPUT',
+      );
+      expect(semantic?.getAttribute('aria-label') ?? null).to.equal('Save');
+
+      control.setAttribute('aria-label', 'Save');
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null, 'author aria-label survives yielding').to.equal('Save');
+
+      label.textContent = 'External updated';
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null, 'author aria-label stays authoritative').to.equal('Save');
+
+      control.removeAttribute('aria-label');
+      await settle(control);
+      expect(semantic?.getAttribute('aria-label') ?? null, 'external label resumes once host attribute is removed').to.equal('External updated');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('preserves an authored host aria-label that matches the external label text on host-owned lr-rating', async () => {
+    const testCase = FACE_CASES.find(({ name }) => name === 'rating')!;
+    const { container, control, label } = mountFace(testCase);
+    try {
+      label.textContent = 'Score';
+      await settle(control);
+      expect(control.getAttribute('aria-label')).to.equal('Score');
+
+      control.setAttribute('aria-label', 'Score');
+      label.textContent = 'Updated score';
+      await settle(control);
+      expect(control.getAttribute('aria-label'), 'author aria-label survives host-owned release').to.equal('Score');
+
+      label.remove();
+      await settle(control);
+      expect(control.getAttribute('aria-label'), 'author aria-label survives label removal').to.equal('Score');
+
+      control.removeAttribute('aria-label');
+      await settle(control);
+      expect(control.getAttribute('aria-label'), 'fallback name returns after author attribute removal').to.equal('Rating');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('prefers a live validity anchor over an earlier toolbar group in lr-markdown-editor and lr-rich-text-editor', async () => {
+    const { container, control, label } = mountFace({ name: 'markdown-editor' });
+    try {
+      label.textContent = 'Release notes';
+      await settle(control);
+      const textarea = control.shadowRoot?.querySelector<HTMLTextAreaElement>('textarea');
+      const toolbar = control.shadowRoot?.querySelector<HTMLElement>('[part="toolbar"]');
+      const formatting = control.shadowRoot?.querySelector<HTMLElement>('[part="formatting"]');
+      expect(textarea?.getAttribute('aria-label') ?? null).to.equal('Release notes');
+      expect(toolbar?.getAttribute('aria-label') ?? null).to.equal('Markdown toolbar');
+      expect(formatting?.getAttribute('aria-label') ?? null).to.equal('Formatting');
+
+      label.click();
+      await settle(control);
+      expect(deepestActiveElement() === textarea, 'label click focuses the textarea').to.be.true;
+
+      control.disabled = true;
+      await settle(control);
+      expect(textarea?.getAttribute('aria-label') ?? null, 'disabled editor still names textarea').to.equal('Release notes');
+      expect(toolbar?.getAttribute('aria-label') ?? null, 'disabled editor keeps toolbar label').to.equal('Markdown toolbar');
+      expect(formatting?.getAttribute('aria-label') ?? null, 'disabled editor keeps formatting group label').to.equal('Formatting');
+    } finally {
+      container.remove();
+    }
+
+    const rteFixture = mountFace({ name: 'rich-text-editor' });
+    try {
+      rteFixture.label.textContent = 'Article body';
+      await settle(rteFixture.control);
+      const content = rteFixture.control.shadowRoot?.querySelector<HTMLElement>('[part="content"], [part="fallback"]');
+      const toolbar = rteFixture.control.shadowRoot?.querySelector<HTMLElement>('[part="toolbar"]');
+      const formatting = rteFixture.control.shadowRoot?.querySelector<HTMLElement>('[part="formatting"]');
+      expect(content?.getAttribute('aria-label') ?? null).to.equal('Article body');
+      if (toolbar) {
+        expect(toolbar.getAttribute('aria-label')).to.equal('Formatting toolbar');
+      }
+      if (formatting) {
+        expect(formatting.getAttribute('aria-label')).to.equal('Formatting');
+      }
+
+      rteFixture.label.click();
+      await settle(rteFixture.control);
+      expect(deepestActiveElement() === content, 'label click focuses the rich-text surface').to.be.true;
+    } finally {
+      rteFixture.container.remove();
+    }
+  });
+
+  it('prefers a custom host [VALIDITY_ANCHOR]() control surface over an earlier toolbar group and ignores non-focusable anchors for focus', async () => {
+    const host = Object.assign(reactiveHost(document.createElement('div')), {
+      anchorTarget: null as HTMLElement | null,
+      [VALIDITY_ANCHOR](): HTMLElement | null {
+        return host.anchorTarget;
+      },
+    });
+    host.id = `external-label-control-${++nextFixtureId}`;
+    const shadow = host.attachShadow({ mode: 'open' });
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute('role', 'group');
+    toolbar.setAttribute('aria-label', 'Formatting');
+    const toolBtn = document.createElement('button');
+    toolBtn.type = 'button';
+    toolBtn.textContent = 'Bold';
+    toolbar.append(toolBtn);
+    const fallbackSurface = document.createElement('div');
+    fallbackSurface.setAttribute('part', 'fallback');
+    fallbackSurface.tabIndex = 0;
+    const nonFocusableGroup = document.createElement('div');
+    nonFocusableGroup.setAttribute('role', 'radiogroup');
+    shadow.append(toolbar, fallbackSurface, nonFocusableGroup);
+    Object.defineProperty(host, 'renderRoot', { configurable: true, value: shadow });
+    host.anchorTarget = fallbackSurface;
+
+    const label = document.createElement('label');
+    label.htmlFor = host.id;
+    label.textContent = 'Document body';
+    const controller = new ExternalLabelController(host);
+    document.body.append(label, host);
+    try {
+      controller.hostConnected();
+      expect(fallbackSurface.getAttribute('aria-label')).to.equal('Document body');
+      expect(toolbar.getAttribute('aria-label')).to.equal('Formatting');
+
+      label.click();
+      await nextTask();
+      expect(deepestActiveElement() === fallbackSurface, 'label click focuses the anchored surface').to.be.true;
+
+      // When the anchor is non-focusable, focus resolution falls back to the first focusable target.
+      host.anchorTarget = nonFocusableGroup;
+      fallbackSurface.blur();
+      label.click();
+      await nextTask();
+      expect(deepestActiveElement() === toolBtn, 'non-focusable anchor falls back to sequential target').to.be.true;
+    } finally {
+      controller.hostDisconnected();
       label.remove();
       host.remove();
     }

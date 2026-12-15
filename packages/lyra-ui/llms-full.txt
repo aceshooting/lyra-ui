@@ -36,8 +36,8 @@ sibling's file for the shared prose. Either way it costs a few hundred tokens in
 whole catalog. `llms/index.md` maps every tag to its family and entry point.
 
 - **Foundation** — base class, form association, events, i18n, theming, TypeScript, frameworks, SSR, packaging (`llms/shared.md`)
-- **Form controls & inputs** — 41 tags in `components/forms/`
-- **Data display, dashboards & flow canvas** — 41 tags in `components/data/`
+- **Form controls & inputs** — 42 tags in `components/forms/`
+- **Data display, dashboards & flow canvas** — 42 tags in `components/data/`
 - **Layout, navigation & structure** — 42 tags in `components/layout/`
 - **Overlays, status & feedback** — 24 tags in `components/overlays/`
 - **Utilities, formatting & observers** — 26 tags in `components/utility/`
@@ -187,7 +187,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 331
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 333
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -4332,7 +4332,7 @@ preferred in production.
 
 ## Optional peer dependencies
 
-All 34 peers are optional, in two groups. The 31 component-facing peers remain outside the default
+All 42 peers are optional, in two groups. The 39 component-facing peers remain outside the default
 install; components load them on demand where applicable. React, Svelte, and Vue are
 compile-time-only peers for their matching
 opt-in declaration entries (`custom-elements-jsx`, `svelte`, and `vue`): those entries emit empty
@@ -6969,6 +6969,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
+  'lr-gantt': LyraGanttReactProps;
   'lr-gauge': LyraGaugeReactProps;
   'lr-generation-metrics': LyraGenerationMetricsReactProps;
   'lr-geojson-viewer': LyraGeoJsonViewerReactProps;
@@ -7090,6 +7091,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsReactProps;
   'lr-retrieval-search': LyraRetrievalSearchReactProps;
   'lr-retrieval-trace': LyraRetrievalTraceReactProps;
+  'lr-rich-text-editor': LyraRichTextEditorReactProps;
   'lr-rubric-form': LyraRubricFormReactProps;
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;
@@ -7451,6 +7453,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
+  'lr-gantt': LyraComponentTypeMap['lr-gantt']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
   'lr-generation-metrics': LyraComponentTypeMap['lr-generation-metrics']['element'];
   'lr-geojson-viewer': LyraComponentTypeMap['lr-geojson-viewer']['element'];
@@ -7572,6 +7575,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraComponentTypeMap['lr-retrieval-results']['element'];
   'lr-retrieval-search': LyraComponentTypeMap['lr-retrieval-search']['element'];
   'lr-retrieval-trace': LyraComponentTypeMap['lr-retrieval-trace']['element'];
+  'lr-rich-text-editor': LyraComponentTypeMap['lr-rich-text-editor']['element'];
   'lr-rubric-form': LyraComponentTypeMap['lr-rubric-form']['element'];
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
@@ -7797,6 +7801,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-bytes': LyraFormatBytesSvelteProps;
   'lr-format-date': LyraFormatDateSvelteProps;
   'lr-format-duration': LyraFormatDurationSvelteProps;
+  'lr-gantt': LyraGanttSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
@@ -7920,6 +7925,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsSvelteProps;
   'lr-retrieval-search': LyraRetrievalSearchSvelteProps;
   'lr-retrieval-trace': LyraRetrievalTraceSvelteProps;
+  'lr-rich-text-editor': LyraRichTextEditorSvelteProps;
   'lr-rubric-form': LyraRubricFormSvelteProps;
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
@@ -8390,6 +8396,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusVueProps;
   'lr-format-bytes': LyraFormatBytesVueProps;
   'lr-format-date': LyraFormatDateVueProps;
+  'lr-gantt': LyraGanttVueProps;
   'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
@@ -8514,6 +8521,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsVueProps;
   'lr-retrieval-search': LyraRetrievalSearchVueProps;
   'lr-retrieval-trace': LyraRetrievalTraceVueProps;
+  'lr-rich-text-editor': LyraRichTextEditorVueProps;
   'lr-rubric-form': LyraRubricFormVueProps;
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;
@@ -18009,6 +18017,14 @@ These named interfaces and helper signatures are available to typed integrations
     text: string;
   }`
 
+- **`components-forms-rich-text-editor-rich-text-editor-contracts`** — Supporting data types and helpers for this component family.
+  Import: `@aceshooting/lyra-ui/components/forms/rich-text-editor/rich-text-editor.class.js`.
+  `LyraRichTextSelectionDetail {
+    text: string;
+    empty: boolean;
+    active: LyraRichTextAction[];
+  }`
+
 - **`components-forms-period-picker-period-picker-contracts`** — Supporting data types and helpers for this component family.
   Import: `@aceshooting/lyra-ui/components/forms/period-picker/period-picker.class.js`.
   `LyraPeriodPickerChangeDetail {
@@ -19485,6 +19501,134 @@ follow the shared `--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon
 `--lr-form-control-required-offset`.
 
 Import `@aceshooting/lyra-ui/components/lr-markdown-editor.js`.
+
+## `lr-rich-text-editor`
+
+Experimental. A form-associated WYSIWYG field whose value is a sanitized, semantic HTML fragment: the
+rich counterpart of `<lr-textarea>` and `<lr-markdown-editor>` for comments, descriptions and short
+documents. It is not a document editor: colours, fonts, alignment, tables and embeds are out of scope,
+and its value never carries a `style` attribute. For DOCX documents use `lr-docx-editor` from
+`@aceshooting/lyra-docs`.
+
+**Optional peers.** Editing runs on ProseMirror, loaded on first connection: install
+`prosemirror-model`, `prosemirror-state`, `prosemirror-view`, `prosemirror-commands`,
+`prosemirror-history`, `prosemirror-keymap`, `prosemirror-inputrules`, `prosemirror-schema-list` and
+`dompurify`. Pages that never render the editor load none of them. While they load the field matches
+`:state(loading)`. If any is missing it fails closed: it shows the value as plain text with a
+localized notice, matches `:state(unavailable)`, fires `lr-editor-error`, announces once, and still
+submits the value unchanged. There is no unsanitized editing mode.
+
+**Value.** The canonical HTML the editor serializes, using only `p`, `h1`–`h6`, `blockquote`, `ul`,
+`ol`, `li`, `pre`, `code`, `hr`, `br`, `img`, `strong`, `em`, `u`, `s`, `a` and the attributes `href`,
+`target`, `rel`, `start`, `src` and `alt`. An empty document is `''`. Every `value` write, paste, drop
+and `insertContent(..., { as: 'html' })` is sanitized, parsed into the content model and serialized
+again, so `editor.value = x; editor.value === x` does not always hold (`<b>` becomes `<strong>`, an
+`h1` outside `heading-levels` moves to the nearest offered level). Programmatic writes clear undo
+history and fire neither `input` nor `change`. The view gives each block `dir="auto"`; the value does
+not, so render it with `dir="auto"` or `unicode-bidi: plaintext` per block. Render the value through a
+sanitizer of your own (for example `<lr-markdown>` or DOMPurify) wherever it is displayed; never trust
+a stored value.
+
+**Attributes:**
+
+| Attribute | Default | Description |
+| --- | --- | --- |
+| `name`, `value`, `required`, `disabled` | | Form participation, as for `<lr-textarea>`. `value` is the initial and reset value. |
+| `rows` | `6` | Minimum block size of the content, in lines. |
+| `resize` | `'auto'` | `'auto'` grows with the content up to `--lr-rich-text-editor-max-block-size`; `'vertical'` adds a resize handle; `'none'` keeps the size. |
+| `actions` | `'heading bold italic underline link quote bulleted-list numbered-list code clear-formatting undo redo'` | Toolbar actions in display order. Also available: `strikethrough`, `code-block`, `horizontal-rule`. An empty list hides the toolbar. |
+| `heading-levels` | `'2 3'` | Levels the heading action cycles through after a paragraph. |
+| `placeholder` | `''` | Shown while empty; the accessible-name fallback without a label. |
+| `readonly` | `false` | Content stays focusable, selectable and submitted; the toolbar hides and validation is barred. |
+| `label`, `hint`, `error-text`, `label-display`, `with-label`, `with-hint` | | Form chrome, as for `<lr-select>`. |
+| `minlength`, `maxlength` | | Limits on the plain text from `getText()` (`tooShort`/`tooLong`). An image alone satisfies `required`. |
+| `images` | `'none'` | `'remote'` keeps images whose source is an absolute `https:` URL; `data:` and `blob:` never pass. Pasted and dropped files are never inserted. |
+| `link-target` | `''` | `'_blank'` gives every link `target="_blank"`. |
+| `link-rel` | `''` | Author `rel` tokens; `opener` is stripped and `noopener noreferrer` is always added while a target is set. |
+| `link-schemes` | unset (`https http mailto relative`) | Link schemes to admit; other links lose their `href`. |
+| `input-rules` | `true` | Typing `# `–`###### `, `> `, `- `, `1. ` or three backticks at the start of a paragraph converts it. |
+| `spellcheck`, `autocapitalize`, `autocorrect`, `autofocus` | | Forwarded to the content. |
+| `aria-label` | | Accessible name of the content; wins over the label (property `accessibleLabel`). |
+| `custom-error` | | Reflected consumer validation message (property `customError`), as for `<lr-textarea>`. |
+
+Property names for the dashed attributes: `headingLevels`, `labelDisplay`, `errorText`, `withLabel`,
+`withHint`, `linkTarget`, `linkRel`, `linkSchemes`, `inputRules`, `accessibleLabel`, `customError`.
+`defaultValue` is the reset value (the `value` attribute).
+
+`appearance`, `size`, `pill`, `label-placement`, a character count and `debounce` are not offered.
+
+**Keyboard.** `Mod` is Ctrl, or Command on Apple platforms. Bold `Mod+B`, italic `Mod+I`, underline
+`Mod+U`, strikethrough `Mod+Shift+X`, code `Mod+E`, link `Mod+K`, quote `Mod+Shift+.`, bulleted list
+`Mod+Shift+8`, numbered list `Mod+Shift+7`, code block `Mod+Alt+C`, clear formatting `Mod+\`, undo
+`Mod+Z`, redo `Mod+Shift+Z` (also `Ctrl+Y` outside Apple platforms). Chords act only for offered
+actions, except undo and redo. `Shift+Enter` inserts a line break; `Tab`/`Shift+Tab` indent and
+outdent inside a list item and otherwise move focus as usual; `Alt+F10` moves focus to the toolbar.
+The toolbar is one tab stop; arrow keys (mirrored right-to-left), Home and End move between its
+buttons and any buttons slotted into `toolbar-start`/`toolbar-end`. Links never navigate on click;
+`Mod+click` opens one in a new tab without an opener.
+
+**Methods:** `applyFormat(action, { level?, href? })` (returns whether it edited; dispatches a
+cancelable `beforeinput` first; `link` without `href` opens the inline link editor),
+`isFormatActive(action)`, `canApplyFormat(action)`, `insertContent(content, { as?: 'text' | 'html' })`,
+`getText()`, `undo()`, `redo()`, `select()`, `selectionRect()`, `textBeforeCaret(max)`, `caretRect()`,
+`replaceBeforeCaret(length, text)`, `focus()`, `blur()`, `click()`, plus `checkValidity()`,
+`reportValidity()`, `setCustomValidity()`, `resetValidity()` and `getForm()`. `editorReady` resolves `true` once editable, or `false`
+when it failed closed.
+
+**Events:** `input` and `change` (native-style; `change` on blur after an edit) with the
+`lr-input`/`lr-change` aliases (`detail: { value }`), `lr-invalid`, `lr-selection-change`
+(`detail: { text, empty, active }`), `lr-paste` (`detail: { text, html, files }`; cancel it to insert
+the content yourself with `insertContent()`), `lr-content-filtered` (`detail: { source, removed }`,
+`source` is `'paste'`, `'drop'`, `'value'` or `'insert'`), `lr-editor-error` (`detail: { error }`),
+`focus` and `blur`.
+
+**Slots:** `label`, `hint`, `error`, `toolbar-start`, `toolbar-end`.
+
+**CSS parts:** `form-control`, `form-control-label`, `label`, `base`, `header`, `toolbar`,
+`formatting`, `toolbar-button` (+ `toolbar-button-<action>`, `toolbar-button-pressed`), `body`,
+`content`, `link-editor`, `link-input`, `link-apply`, `link-remove`, `fallback`, `fallback-notice`,
+`hint`, `error`.
+
+**Custom states:** `blank`, `required`, `optional`, `valid`, `invalid`, `user-valid`, `user-invalid`,
+`readonly`, `loading`, `unavailable`.
+
+**Tokens:** `--lr-rich-text-editor-fill`, `--lr-rich-text-editor-border-color`,
+`--lr-rich-text-editor-hover-border-color`, `--lr-rich-text-editor-focus-border-color`,
+`--lr-rich-text-editor-radius`, `--lr-rich-text-editor-padding`, `--lr-rich-text-editor-font-family`,
+`--lr-rich-text-editor-font-size`, `--lr-rich-text-editor-line-height`,
+`--lr-rich-text-editor-max-block-size`, `--lr-rich-text-editor-placeholder-color`,
+`--lr-rich-text-editor-toolbar-fill`, `--lr-rich-text-editor-toolbar-gap`,
+`--lr-rich-text-editor-button-pressed-bg`, `--lr-rich-text-editor-button-pressed-color`,
+`--lr-rich-text-editor-link-color`, `--lr-rich-text-editor-code-fill` and
+`--lr-rich-text-editor-quote-border-color`. Formatting buttons follow the shared
+`--lr-icon-button-bg`, `--lr-icon-button-hover-bg`, `--lr-icon-button-active-bg`,
+`--lr-icon-button-color`, `--lr-icon-button-hover-color`, `--lr-icon-button-active-color`,
+`--lr-icon-button-border`, `--lr-icon-button-hover-border`, `--lr-icon-button-active-border` and
+`--lr-icon-button-radius`. The label and field chrome follow `--lr-form-control-label-gap`,
+`--lr-form-control-label-font-size`, `--lr-form-control-label-font-weight`,
+`--lr-form-control-label-color`, `--lr-form-control-label-line-height`,
+`--lr-form-control-label-text-align`, `--lr-form-control-label-text-transform`,
+`--lr-form-control-invalid-border-color`, `--lr-form-control-touch-font-size-min`,
+`--lr-form-control-required-content`, `--lr-form-control-required-color` and
+`--lr-form-control-required-offset`.
+
+**Composition.** Pair `lr-selection-change`, `selectionRect()` and `applyFormat()` with
+`<lr-selection-toolbar>` for a floating toolbar; `textBeforeCaret()`, `caretRect()` and
+`replaceBeforeCaret()` give mention completion its caret. Server rendering emits the label, hint and
+frame with a busy, non-editable content region; the value renders once the editor mounts.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-rich-text-editor.js';
+</script>
+
+<form>
+  <lr-rich-text-editor name="notes" label="Release notes" required maxlength="2000"
+    link-target="_blank" value="<p>The <strong>importer</strong> now keeps links.</p>"></lr-rich-text-editor>
+</form>
+```
+
+Import `@aceshooting/lyra-ui/components/lr-rich-text-editor.js`.
 
 # Data display, dashboards & flow canvas (`components/data/`)
 
@@ -28090,6 +28234,186 @@ from its fill, as in `lr-calendar`.
     const { start, end } = event.detail;
     scheduler.events = [...scheduler.events, { date: start, end, title: 'New meeting' }];
   });
+</script>
+```
+
+## `lr-gantt`
+
+A Gantt chart: a task table beside a horizontal time chart of hierarchical tasks, with
+dependency connectors, progress, milestones and a resource timeline view of the same records. The
+component never schedules and never changes its inputs: move, resize, progress and reassignment
+gestures end in cancelable request events the host applies by assigning a new array.
+
+`GanttView` accepts `'tasks' | 'resources'`; `GanttScale` accepts
+`'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year'`.
+
+**Tasks data.** `tasks: GanttTask[] = []` (attribute: false). `id` is required and unique (records
+without one, and later records repeating one, are omitted). `start` is inclusive and `end`
+exclusive; both accept a `Date`, epoch milliseconds, an ISO day (`YYYY-MM-DD`, a day task that
+snaps and reports in whole days) or an ISO date-time (a zone-less one is a wall time in
+`timeZone`). A task without an `end`, with an end not after its start, or with `milestone: true` is
+a milestone diamond. A task whose `start` cannot be parsed keeps its table row with no bar
+(`data-unscheduled="true"`). `parent` builds the tree; a dangling or cyclic parent makes the task a
+root and trees deeper than 32 levels attach deeper tasks at level 32. A parent without its own
+dates spans its children; its progress without its own value is its leaves' progress weighted by
+duration (milestones weigh nothing). Every civil day is one equal-width unit, so daylight-saving
+days do not change the geometry. Input keeps the first 10,000 records; a localized `limit` notice
+reports the rest. Assign a new array to update.
+
+**Types** (import from `@aceshooting/lyra-ui/components/lr-gantt.js`):
+
+`GanttTask { readonly id: string; readonly title: string; readonly start?: string | number | Date; readonly end?: string | number | Date; readonly milestone?: boolean; readonly parent?: string; readonly resourceId?: string; readonly progress?: number; readonly collapsed?: boolean; readonly critical?: boolean; readonly color?: string; readonly textColor?: string; readonly data?: unknown }`
+
+`GanttDependency { readonly from: string; readonly to: string; readonly type?: GanttDependencyType; readonly data?: unknown }`
+with `GanttDependencyType = 'finish-to-start' | 'start-to-start' | 'finish-to-finish' | 'start-to-finish'`.
+
+`GanttResource { readonly id: string; readonly name: string; readonly color?: string; readonly data?: unknown }`
+
+`GanttColumn { readonly field: GanttColumnField; readonly label?: string; readonly width?: string }`
+with `GanttColumnField = 'title' | 'start' | 'end' | 'duration' | 'progress' | 'resource'`.
+
+`GanttMoveDetail { readonly task: GanttTask; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly resourceId?: string; readonly previousResourceId?: string; readonly startDay?: string; readonly endDay?: string }`
+
+`GanttResizeDetail { readonly task: GanttTask; readonly edge: 'start' | 'end'; readonly start: Date; readonly end: Date; readonly previousStart: Date; readonly previousEnd: Date; readonly startDay?: string; readonly endDay?: string }`
+
+**Properties:**
+
+- `dependencies: GanttDependency[] = []` (attribute: false) — orthogonal connectors in
+  `view="tasks"` for visible dependencies touching the mounted row window, default type
+  `finish-to-start`; dangling endpoints and self-edges are omitted, at most 20,000 are used. A
+  violated dependency gets the `dependency-conflict` part and is described as not satisfied. Each
+  bar's description lists what it depends on and what it blocks in both views.
+- `resources: GanttResource[] = []` (attribute: false) — rows of the resource view, in order (at
+  most 1,000); a last "Unassigned" row collects tasks without a known `resourceId`.
+- `columns: GanttColumn[] = [{ field: 'title' }, { field: 'start' }, { field: 'end' }]`
+  (attribute: false) — at most six from the fixed field set, duplicates dropped; the title column
+  is always first. `label` overrides the localized header, `width` is a CSS length.
+- `view: 'tasks' | 'resources' = 'tasks'` (reflected) — the task tree, or one row per resource with
+  its leaf tasks and milestones packed into lanes.
+- `scale: 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year' = 'day'` (reflected) — the unit of
+  the two-tier time header; zooming writes it.
+- `rangeStart: string = ''`, `rangeEnd: string = ''` (attributes `range-start`, `range-end`) — ISO
+  day or date-time bounds of the chart; empty, invalid or inverted bounds derive the range from the
+  tasks (one unit before the unit containing the earliest, two after the unit containing the
+  latest).
+- `timeZone: string = ''` (attribute `time-zone`) — IANA zone for positions, labels and today;
+  empty or unknown uses the runtime's zone.
+- `firstDayOfWeek: 'auto' | 'sun' … 'sat' = 'auto'` (attribute `first-day-of-week`) — week ticks
+  and snapping; `auto` follows the locale.
+- `editable: boolean = false` (reflected) — enables move, resize, progress and reassignment
+  requests.
+- `selectedId: string = ''` (attribute `selected-id`) — the selected task; selection writes it.
+- `tableInlineSize: string = ''` (attribute `table-inline-size`) — CSS width of the table; empty
+  uses `--lr-gantt-table-inline-size`. The splitter writes it.
+- `withoutTable`, `withoutHeader`, `withoutDependencies`, `withoutTodayMarker`,
+  `withoutNonWorkingDays: boolean = false` (attributes `without-table`, `without-header`,
+  `without-dependencies`, `without-today-marker`, `without-non-working-days`). Without the table,
+  titles stay available to assistive technology as row headers.
+- `accessibleLabel: string = ''` (attribute `aria-label`) — a host `aria-label` wins, else the
+  localized "Gantt chart".
+
+**Methods:** `scrollToDate(value, { align?: 'start' | 'center' })`, `scrollToTask(id)` (expands its
+ancestors), `expandAll()`, `collapseAll()`. Smooth scrolling stops under reduced motion.
+
+**Events:**
+
+- `lr-task-select` — `{ task }`, the caller's record.
+- `lr-task-toggle` — `{ task, expanded }`: a parent row was expanded or collapsed.
+- `lr-task-move` — cancelable, `GanttMoveDetail`; in the resource view a vertical move also carries
+  `resourceId` and `previousResourceId`.
+- `lr-task-resize` — cancelable, `GanttResizeDetail`.
+- `lr-task-progress` — cancelable, `{ task, progress, previousProgress }` (0–1).
+- `lr-scale-change` — `{ scale, previousScale }`: zooming changed the scale.
+- `lr-range-change` — `{ start: Date, end: Date }`: the visible time span settled after scrolling
+  or zooming.
+- `lr-table-resize` — `{ inlineSize }`: the splitter resized the table.
+
+Day-task proposals also carry ISO `startDay` and exclusive `endDay`; store those so the record stays
+a day task. Unless a listener calls `preventDefault()`, the proposal stays drawn as pending
+(`bar-pending` part, `data-pending="true"`) until `tasks` is next assigned; a prevented request
+restores the original placement and announces the cancellation. Moving a task never moves its
+successors or children.
+
+```js
+gantt.addEventListener('lr-task-move', (event) => {
+  const { task, start, end, startDay, endDay, resourceId } = event.detail;
+  const placement = startDay ? { start: startDay, end: endDay } : { start, end };
+  gantt.tasks = gantt.tasks.map((item) => item === task
+    ? { ...item, ...placement, ...(resourceId ? { resourceId } : {}) }
+    : item);
+});
+```
+
+**Pointer** (`editable`): drag a bar to move it (vertically in the resource view to reassign it),
+its `resize-handle-start`/`resize-handle-end` to change an edge, its `progress-handle` to change
+progress. Summary bars and milestones only move. Moves snap per scale (15 minutes at `hour`, an
+hour at `day`, a day at `week`/`month`, a week at `quarter`, a month at `year`; day tasks never
+finer than a day). A press without movement selects. `pointercancel`, lost pointer capture, Escape
+and disconnection abandon the gesture without an event; dragging near the chart edge scrolls it.
+Ctrl or Meta with the wheel zooms around the pointer.
+
+**Keyboard:** the table and chart are one `treegrid` (`grid` in the resource view) with one tab
+stop. Arrows move between cells and rows (left/right mirror under RTL); on a parent's title, Right
+expands then enters the first child and Left collapses then moves to the parent; Home/End first/last
+cell, Ctrl+Home/End first/last row, PageUp/PageDown by a page; Enter selects; `*` expands the row's
+siblings; `+`/`-` zoom; `T` scrolls to today. In the resource view Enter or F2 enters a timeline
+cell, arrows then move between its bars and Escape returns to the cell. With `editable`, Space
+picks the focused bar up: ArrowLeft/ArrowRight move it one snap unit, Shift+ArrowLeft/ArrowRight
+change its end, Shift+ArrowUp/ArrowDown change progress by 10%, ArrowUp/ArrowDown reassign it in
+the resource view, Space or Enter drop it (requesting the change), Escape or Tab cancel. A start
+edge changes only by pointer; a move plus an end change reaches the same placement.
+
+**Virtualization:** in the task view only the visible rows plus five on each side, and the focused
+and dragged rows, are mounted; connectors are drawn for visible dependencies touching the mounted
+row window.
+
+**Responsive:** below a 40rem allocation the table shows only the title column; below 30rem it
+narrows and the splitter hides; below 20rem the table is visually hidden (row headers stay
+available to assistive technology) and the toolbar is icon-only.
+
+**Forced colors:** bars and milestones keep a border, critical bars a double border, connectors
+use `CanvasText` (violated ones stay dashed), and progress, the today line and the selected row use
+`Highlight`.
+
+**Slots:** `start`, `end` — toolbar content around the built-in buttons; `empty` — replaces the
+localized empty state.
+
+**CSS parts:** `base`, `limit`, `header`, `toolbar`, `zoom-in-button`, `zoom-out-button`,
+`today-button`, `button-glyph`, `body`, `table`, `table-header`, `column-header`, `splitter`, `row`
+(with `row-selected`), `cell`, `row-header`, `toggle`, `chart`, `timescale`, `timescale-major`,
+`timescale-minor`, `tick`, `rows`, `lane`, `non-working`, `bar` (with `bar-summary`,
+`bar-critical`, `bar-pending`, `bar-selected`), `bar-label`, `progress`, `progress-handle`,
+`resize-handle-start`, `resize-handle-end`, `milestone`, `dependencies`, `dependency` (with
+`dependency-conflict`), `today-marker`, `empty`.
+
+**CSS custom properties:** `--lr-gantt-row-block-size` (`var(--lr-icon-button-size)`),
+`--lr-gantt-unit-inline-size` (per scale: hour 3rem, day 2.5rem, week 5rem, month 6rem, quarter
+8rem, year 10rem), `--lr-gantt-table-inline-size` (`var(--lr-size-20rem)`),
+`--lr-gantt-body-max-block-size` (`var(--lr-size-36rem)`), `--lr-gantt-gridline-color`,
+`--lr-gantt-non-working-bg`, `--lr-gantt-row-hover-bg`, `--lr-gantt-row-selected-bg`,
+`--lr-gantt-bar-bg`, `--lr-gantt-bar-color`, `--lr-gantt-bar-radius`, `--lr-gantt-bar-hover-tint`,
+`--lr-gantt-summary-bg`, `--lr-gantt-critical-bg`, `--lr-gantt-progress-bg`,
+`--lr-gantt-milestone-bg`, `--lr-gantt-dependency-color`, `--lr-gantt-dependency-conflict-color`,
+`--lr-gantt-today-color`, `--lr-gantt-splitter-hover-bg`, `--lr-gantt-button-hover-bg`.
+
+Bar text: `textColor` wins; otherwise a bar with a `color` gets a readable foreground derived from
+its fill.
+
+```html
+<script type="module">
+  import '@aceshooting/lyra-ui/components/lr-gantt.js';
+</script>
+
+<lr-gantt time-zone="Europe/Paris" editable></lr-gantt>
+<script type="module">
+  const gantt = document.querySelector('lr-gantt');
+  gantt.tasks = [
+    { id: 'plan', title: 'Plan' },
+    { id: 'spec', title: 'Write spec', parent: 'plan', start: '2026-03-02', end: '2026-03-05', progress: 1 },
+    { id: 'review', title: 'Review', parent: 'plan', start: '2026-03-05', end: '2026-03-07' },
+    { id: 'ship', title: 'Ship', start: '2026-03-09', milestone: true },
+  ];
+  gantt.dependencies = [{ from: 'spec', to: 'review' }, { from: 'review', to: 'ship' }];
 </script>
 ```
 

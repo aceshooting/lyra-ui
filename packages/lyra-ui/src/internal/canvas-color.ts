@@ -1,4 +1,5 @@
-const INVALID_COLOR_SENTINELS = ['rgb(1, 2, 3)', 'rgb(4, 5, 6)'] as const;
+const TRANSPARENT_COLOR = 'rgba(0, 0, 0, 0)';
+const IACVT_SENTINEL = 'rgb(1, 2, 3)';
 
 /** Concrete fallback shared by canvas consumers when a live accent token cannot be resolved. */
 export const DEFAULT_CANVAS_COLOR = '#0969da';
@@ -18,25 +19,35 @@ export function resolveCanvasColor(scope: Element, color: string, fallback: stri
     return view.getComputedStyle(scope).color || fallback;
   }
 
-  const parent = ownerDocument.createElement('span');
   const probe = ownerDocument.createElement('span');
-  parent.hidden = true;
-  parent.setAttribute('aria-hidden', 'true');
-  probe.style.color = color;
-  parent.append(probe);
-  (scope.shadowRoot ?? scope).append(parent);
+  probe.hidden = true;
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.color = 'inherit';
+  probe.style.backgroundColor = color;
+  if (!probe.style.backgroundColor) return fallback;
+  (scope.shadowRoot ?? scope).append(probe);
   try {
-    parent.style.color = INVALID_COLOR_SENTINELS[0];
-    const first = view.getComputedStyle(probe).color;
-    if (!first || first !== INVALID_COLOR_SENTINELS[0]) return first || fallback;
+    const computed = view.getComputedStyle(probe);
+    const first = computed.backgroundColor;
+    if (!first) return fallback;
+    if (first !== TRANSPARENT_COLOR && first !== 'transparent') return first;
 
-    // A second inherited sentinel distinguishes an invalid declaration from a legitimate color
-    // whose concrete value happens to equal the first sentinel.
-    parent.style.color = INVALID_COLOR_SENTINELS[1];
-    const second = view.getComputedStyle(probe).color;
-    return !second || second === INVALID_COLOR_SENTINELS[1] ? fallback : second;
+    // Both a legitimate transparent color and an invalid-at-computed-value-time expression
+    // (`var(--missing)`) resolve `background-color` to `rgba(0, 0, 0, 0)`. Probe the same
+    // expression on `border-top-color` (whose initial value is `currentColor`) under a sentinel
+    // `color`: an IACVT expression keeps `background-color` transparent and resets
+    // `border-top-color` to the sentinel, whereas a true transparent color makes
+    // `border-top-color` transparent and a `currentColor`-dependent expression shifts
+    // `background-color` away from transparent.
+    probe.style.color = IACVT_SENTINEL;
+    probe.style.borderTopColor = color;
+    const sentinelStyle = view.getComputedStyle(probe);
+    if (sentinelStyle.backgroundColor !== first) return first;
+    return !sentinelStyle.borderTopColor || sentinelStyle.borderTopColor === IACVT_SENTINEL
+      ? fallback
+      : first;
   } finally {
-    parent.remove();
+    probe.remove();
   }
 }
 

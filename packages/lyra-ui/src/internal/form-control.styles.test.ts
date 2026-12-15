@@ -5,6 +5,7 @@ import '../components/lr-time-input.js';
 import '../components/lr-color-picker.js';
 import '../components/lr-radio-group.js';
 import '../components/lr-select.js';
+import '../components/lr-option.js';
 import '../components/lr-code-editor.js';
 import '../components/lr-emoji-picker.js';
 import '../components/lr-otp-input.js';
@@ -183,6 +184,29 @@ describe('the shared supporting text', () => {
     for (const control of Array.from(host.children).slice(1)) {
       expect(tone(control, 'hint'), `${control.localName} hint`).to.deep.equal(referenceHint);
       expect(tone(control, 'error'), `${control.localName} error`).to.deep.equal(referenceError);
+    }
+  });
+});
+
+describe('shared listbox option sizing', () => {
+  it('honors the coarse-pointer option min-height floor on default, m, and medium sizes', async () => {
+    for (const size of ['', 'm', 'medium'] as const) {
+      const el = await fixture<HTMLElement & { updateComplete: Promise<unknown> }>(html`
+        <lr-select label="Fruit" open size=${size || 'm'}>
+          <lr-option value="apple">Apple</lr-option>
+        </lr-select>
+      `);
+      if (size === '') el.removeAttribute('size');
+      await el.updateComplete;
+      const option = el.shadowRoot!.querySelector<HTMLElement>('[part="option"]')!;
+      expect(option, `${size || 'default'} renders an option`).to.exist;
+
+      el.style.setProperty('--_lr-sized-option-min-height', '44px');
+      expect(getComputedStyle(option).minBlockSize, `${size || 'default'} honors touch floor`).to.equal('44px');
+      expect(option.getBoundingClientRect().height, `${size || 'default'} rendered height`).to.be.at.least(44);
+
+      el.style.setProperty('--lr-select-option-min-block-size', '52px');
+      expect(getComputedStyle(option).minBlockSize, `${size || 'default'} public override wins`).to.equal('52px');
     }
   });
 });

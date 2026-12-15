@@ -265,6 +265,19 @@ export type {
   SchedulerView,
 } from './components/data/scheduler/scheduler.class.js';
 export type {
+  GanttColumn,
+  GanttColumnField,
+  GanttDependency,
+  GanttDependencyType,
+  GanttMoveDetail,
+  GanttResizeDetail,
+  GanttResource,
+  GanttScale,
+  GanttTask,
+  GanttView,
+  LyraGanttEventMap,
+} from './components/data/gantt/gantt.class.js';
+export type {
   EmojiPickerItem,
   EmojiPickerGroup,
   LyraEmojiPickerEventMap,
@@ -2506,6 +2519,14 @@ export type {
   LyraMarkdownEditorMode,
   LyraMarkdownEditorSelectionDetail,
 } from './components/forms/markdown-editor/markdown-editor.class.js';
+export type {
+  LyraRichTextAction,
+  LyraRichTextContentSource,
+  LyraRichTextEditorEventMap,
+  LyraRichTextImages,
+  LyraRichTextResize,
+  LyraRichTextSelectionDetail,
+} from './components/forms/rich-text-editor/rich-text-editor.class.js';
 export type { LyraThinkingPanelEventMap } from './components/agent-tools/thinking-panel/thinking-panel.class.js';
 export type { LyraTimeRangeEventMap } from './components/forms/time-range/time-range.class.js';
 export type { NotificationDismissReason } from './components/overlays/toast/toast-region-protocol.js';

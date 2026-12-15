@@ -14,6 +14,7 @@ class DisclosureProbe extends LyraElement {
   vetoNext = new Set<string>();
   placed = true;
   popupHidden = true;
+  onEmit?: (name: string) => void;
   animateImpl: (showing: boolean, popup: HTMLElement) => Animation | undefined = () => undefined;
   readonly disclosure = new AnchoredDisclosureController({
     host: this,
@@ -21,6 +22,7 @@ class DisclosureProbe extends LyraElement {
     setOpen: (next) => { this.open = next; if (next) this.popupHidden = false; },
     emit: (name, cancelable) => {
       this.log.push(name);
+      this.onEmit?.(name);
       return cancelable && this.vetoNext.delete(name);
     },
     popup: () => this.renderRoot.querySelector<HTMLElement>('[part~="popup"]'),
@@ -180,6 +182,94 @@ describe('AnchoredDisclosureController', () => {
     expect(getComputedStyle(popup).visibility).to.equal('hidden');
     host.setAttribute('data-closing', '');
     expect(getComputedStyle(popup).visibility).to.equal('visible');
+  });
+
+  it('aborts show without opening or settling when lr-show detaches or adopts the host', async () => {
+    const detached = await make();
+    detached.setAttribute('open', '');
+    detached.open = false;
+    let refuseCalled = false;
+    detached.onEmit = (name) => {
+      if (name === 'lr-show') detached.remove();
+    };
+    await detached.disclosure.show(() => {
+      refuseCalled = true;
+      return false;
+    });
+    expect(detached.open).to.equal(false);
+    expect(detached.hasAttribute('open')).to.equal(false);
+    expect(refuseCalled).to.equal(false);
+    expect(detached.log).to.deep.equal(['lr-show']);
+
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const adopted = await make();
+    adopted.setAttribute('open', '');
+    adopted.open = false;
+    adopted.onEmit = (name) => {
+      if (name === 'lr-show') iframe.contentDocument!.body.append(adopted);
+    };
+    await adopted.disclosure.show();
+    expect(adopted.isConnected).to.equal(true);
+    expect(adopted.open).to.equal(false);
+    expect(adopted.hasAttribute('open')).to.equal(false);
+    expect(adopted.log).to.deep.equal(['lr-show']);
+  });
+
+  it('aborts show without opening or settling when refuse detaches or adopts the host', async () => {
+    const detached = await make();
+    detached.setAttribute('open', '');
+    detached.open = false;
+    await detached.disclosure.show(() => {
+      detached.remove();
+      return false;
+    });
+    expect(detached.open).to.equal(false);
+    expect(detached.hasAttribute('open')).to.equal(false);
+    expect(detached.log).to.deep.equal(['lr-show']);
+
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const adopted = await make();
+    adopted.setAttribute('open', '');
+    adopted.open = false;
+    await adopted.disclosure.show(() => {
+      iframe.contentDocument!.body.append(adopted);
+      return false;
+    });
+    expect(adopted.open).to.equal(false);
+    expect(adopted.hasAttribute('open')).to.equal(false);
+    expect(adopted.log).to.deep.equal(['lr-show']);
+  });
+
+  it('closes without settling lr-after-hide when lr-hide detaches or adopts the host', async () => {
+    const detached = await make();
+    await detached.disclosure.show();
+    detached.log.length = 0;
+    let beforeCloseCount = 0;
+    detached.onEmit = (name) => {
+      if (name === 'lr-hide') detached.remove();
+    };
+    await detached.disclosure.hide(() => { beforeCloseCount += 1; });
+    expect(beforeCloseCount).to.equal(1);
+    expect(detached.open).to.equal(false);
+    expect(detached.popupHidden).to.equal(true);
+    expect(detached.hasAttribute('data-closing')).to.equal(false);
+    expect(detached.log).to.deep.equal(['lr-hide']);
+
+    const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const adopted = await make();
+    await adopted.disclosure.show();
+    adopted.log.length = 0;
+    let adoptedBeforeCloseCount = 0;
+    adopted.onEmit = (name) => {
+      if (name === 'lr-hide') iframe.contentDocument!.body.append(adopted);
+    };
+    await adopted.disclosure.hide(() => { adoptedBeforeCloseCount += 1; });
+    expect(adoptedBeforeCloseCount).to.equal(1);
+    expect(adopted.isConnected).to.equal(true);
+    expect(adopted.open).to.equal(false);
+    expect(adopted.popupHidden).to.equal(true);
+    expect(adopted.hasAttribute('data-closing')).to.equal(false);
+    expect(adopted.log).to.deep.equal(['lr-hide']);
   });
 });
 

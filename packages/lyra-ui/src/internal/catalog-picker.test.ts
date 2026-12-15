@@ -596,3 +596,69 @@ describe('filterCatalogEntries folding', () => {
     expect(filterCatalogEntries(entries, 'CAFÉ', 'en', fields).map((entry) => entry.id)).to.deep.equal(['a']);
   });
 });
+
+it('freezes string-shorthand rows in normalizeCatalog, including cached frozen catalogs', () => {
+  const source = Object.freeze(['alpha', 'beta']);
+  const rows = normalizeCatalog(source);
+  expect(rows).to.deep.equal([{ id: 'alpha', label: 'alpha' }, { id: 'beta', label: 'beta' }]);
+  expect(rows.every((row) => Object.isFrozen(row))).to.equal(true);
+  expect(normalizeCatalog(['single']).every((row) => Object.isFrozen(row))).to.equal(true);
+});
+
+it('reconcileRows skips disabled remapped rows and clamps to the nearest enabled row or -1', () => {
+  let catalog: LyraCatalogEntry[] = [
+    { id: 'a', label: 'Alpha', disabled: true },
+    { id: 'b', label: 'Beta', disabled: true },
+    { id: 'c', label: 'Gamma' },
+  ];
+  const host = document.createElement('div') as unknown as PickerHost;
+  const renderRoot = host.attachShadow({ mode: 'open' });
+  Object.defineProperties(host, {
+    effectiveDisabled: { configurable: true, value: false },
+    renderRoot: { configurable: true, value: renderRoot },
+    updateComplete: { configurable: true, value: Promise.resolve(true) },
+  });
+  const controller = new CatalogPickerController(host, {
+    catalog: () => catalog,
+    allowCustom: () => true,
+    isReadonly: () => false,
+    locale: () => 'en',
+    searchableFields: (entry) => [entry.id, entry.label],
+    emitInput: () => {},
+    emitChange: () => {},
+    onValueChange: () => {},
+    onDefaultValueChange: () => {},
+    onStateChange: () => {},
+  });
+
+  // Remapped row is disabled -> treated as missing; clampMissing=false clears to -1.
+  controller.setActiveIndex(0);
+  controller.reconcileRows('a', false, false);
+  expect(controller.activeIndex).to.equal(-1);
+
+  // Remapped row is disabled -> clampMissing=true searches for nearest enabled row (index 2).
+  controller.setActiveIndex(1);
+  controller.reconcileRows('b', false, true);
+  expect(controller.activeIndex).to.equal(2);
+
+  // When clamping falls on a trailing disabled row, searches backward to nearest enabled row (index 0).
+  catalog = [
+    { id: 'a', label: 'Alpha' },
+    { id: 'b', label: 'Beta', disabled: true },
+  ];
+  controller.setActiveIndex(2);
+  controller.reconcileRows('missing', false, true);
+  expect(controller.activeIndex).to.equal(0);
+
+  // When all remaining rows are disabled, falls back to -1.
+  catalog = [
+    { id: 'a', label: 'Alpha', disabled: true },
+    { id: 'b', label: 'Beta', disabled: true },
+  ];
+  controller.setActiveIndex(0);
+  controller.reconcileRows('a', false, true);
+  expect(controller.activeIndex).to.equal(-1);
+
+  // Legacy unused emitValueEvents helper is removed from the controller prototype.
+  expect('emitValueEvents' in CatalogPickerController.prototype).to.equal(false);
+});

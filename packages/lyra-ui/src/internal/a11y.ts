@@ -3,7 +3,6 @@ import { tag } from './prefix.js';
 
 export {
   composedParentElement,
-  isAccessibilityExcluded,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisible,
   isAccessibilityVisibilityHidden,

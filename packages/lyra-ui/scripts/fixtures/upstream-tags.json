@@ -369,7 +369,7 @@
     ]
   },
   "noCounterpart": {
-    "wa-rich-text-editor": "Lyra UI ships no rich-text editor. lr-docx-editor in @aceshooting/lyra-docs edits DOCX documents through a different public contract, so it is not a migration target for this tag; keep the upstream element or choose an editor by hand."
+    "wa-rich-text-editor": "lr-rich-text-editor is an original, experimental editor whose value is a sanitized HTML fragment and whose attributes, events and parts follow this library's form-control conventions rather than the upstream surface, so the tag is not rewritten mechanically; port each usage to lr-rich-text-editor by hand. lr-docx-editor in @aceshooting/lyra-docs edits DOCX documents and is not a migration target either."
   },
   "unaliasedEvents": {
     "wa-data-grid wa-data-request": "Lyra exposes the same server-request detail through the preferred `lr-request` event and retains `request` as a deprecated compatibility event. It does not dispatch `wa-data-request`.",

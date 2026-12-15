@@ -7,7 +7,7 @@ export const formControlListboxOptionSizes = css`
     padding: var(--lr-select-listbox-padding, var(--lr-space-xs));
   }
   [part="option"] {
-    min-block-size: var(--lr-select-option-min-block-size, auto);
+    min-block-size: var(--lr-select-option-min-block-size, var(--_lr-sized-option-min-height, auto));
     padding: var(--lr-select-option-padding, var(--lr-space-xs) var(--lr-space-s));
     border-radius: var(--lr-select-option-radius, var(--lr-radius));
   }

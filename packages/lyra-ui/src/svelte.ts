@@ -314,6 +314,8 @@ export type LyraFormatNumberSvelteProps = LyraSvelteElementProps<'lr-format-numb
 
 export type LyraFunnelSvelteProps = LyraSvelteElementProps<'lr-funnel'>;
 
+export type LyraGanttSvelteProps = LyraSvelteElementProps<'lr-gantt'>;
+
 export type LyraGaugeSvelteProps = LyraSvelteElementProps<'lr-gauge'>;
 
 export type LyraGenerationMetricsSvelteProps = LyraSvelteElementProps<'lr-generation-metrics'>;
@@ -555,6 +557,8 @@ export type LyraRetrievalResultsSvelteProps = LyraSvelteElementProps<'lr-retriev
 export type LyraRetrievalSearchSvelteProps = LyraSvelteElementProps<'lr-retrieval-search'>;
 
 export type LyraRetrievalTraceSvelteProps = LyraSvelteElementProps<'lr-retrieval-trace'>;
+
+export type LyraRichTextEditorSvelteProps = LyraSvelteElementProps<'lr-rich-text-editor'>;
 
 export type LyraRubricFormSvelteProps = LyraSvelteElementProps<'lr-rubric-form'>;
 
@@ -870,6 +874,7 @@ export interface LyraSvelteElements {
   'lr-format-duration': LyraFormatDurationSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
+  'lr-gantt': LyraGanttSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
   'lr-generation-metrics': LyraGenerationMetricsSvelteProps;
   'lr-geojson-viewer': LyraGeoJsonViewerSvelteProps;
@@ -991,6 +996,7 @@ export interface LyraSvelteElements {
   'lr-retrieval-results': LyraRetrievalResultsSvelteProps;
   'lr-retrieval-search': LyraRetrievalSearchSvelteProps;
   'lr-retrieval-trace': LyraRetrievalTraceSvelteProps;
+  'lr-rich-text-editor': LyraRichTextEditorSvelteProps;
   'lr-rubric-form': LyraRubricFormSvelteProps;
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
@@ -1219,6 +1225,7 @@ export interface LyraElementTagNameMap {
   'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
+  'lr-gantt': LyraComponentTypeMap['lr-gantt']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
   'lr-generation-metrics': LyraComponentTypeMap['lr-generation-metrics']['element'];
   'lr-geojson-viewer': LyraComponentTypeMap['lr-geojson-viewer']['element'];
@@ -1340,6 +1347,7 @@ export interface LyraElementTagNameMap {
   'lr-retrieval-results': LyraComponentTypeMap['lr-retrieval-results']['element'];
   'lr-retrieval-search': LyraComponentTypeMap['lr-retrieval-search']['element'];
   'lr-retrieval-trace': LyraComponentTypeMap['lr-retrieval-trace']['element'];
+  'lr-rich-text-editor': LyraComponentTypeMap['lr-rich-text-editor']['element'];
   'lr-rubric-form': LyraComponentTypeMap['lr-rubric-form']['element'];
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];

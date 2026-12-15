@@ -82,6 +82,21 @@ it('overrides one or more labels while leaving the rest at their English default
   expect(result.map((b) => b.label)).to.deep.equal(['Aujourd’hui', 'Yesterday']);
 });
 
+it('keeps default labels when explicit undefined values are passed in options.labels', () => {
+  const items = [at(0), at(1), at(3), at(30)];
+  const allUndefined = groupByRecency(items, {
+    now: NOW,
+    labels: { today: undefined, yesterday: undefined, previousWeek: undefined, older: undefined },
+  });
+  expect(allUndefined.map((b) => b.label)).to.deep.equal(['Today', 'Yesterday', 'Previous 7 Days', 'Older']);
+
+  const mixed = groupByRecency(items, {
+    now: NOW,
+    labels: { today: 'Aujourd’hui', yesterday: undefined, previousWeek: '', older: undefined },
+  });
+  expect(mixed.map((b) => b.label)).to.deep.equal(['Aujourd’hui', 'Yesterday', '', 'Older']);
+});
+
 it('buckets a future-dated item (relative to `now`) as Today', () => {
   const future = new Date(2024, 0, 20);
   const result = groupByRecency([future], { now: NOW });

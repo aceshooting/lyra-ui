@@ -123,4 +123,53 @@ describe('registryForRoot', () => {
     expect(detachedDocument.defaultView).to.equal(null);
     expect(registryForRoot(el)).to.equal(undefined);
   });
+
+  it('prefers an element own scoped registry over its containing root registry', async () => {
+    const el = (await fixture(html`<div></div>`)) as HTMLElement;
+    const directRegistry = {} as unknown as CustomElementRegistry;
+    const rootRegistry = {} as unknown as CustomElementRegistry;
+    Object.defineProperty(el, 'customElementRegistry', {
+      configurable: true,
+      value: directRegistry,
+    });
+    const restore = stubGetRootNode(el, { customElementRegistry: rootRegistry });
+    try {
+      expect(registryForRoot(el)).to.equal(directRegistry);
+    } finally {
+      restore();
+      delete (el as unknown as Record<string, unknown>)['customElementRegistry'];
+    }
+  });
+
+  it('falls through to getRootNode when the direct registry matches the global window registry', async () => {
+    const el = (await fixture(html`<div></div>`)) as HTMLElement;
+    const scopedRegistry = {} as unknown as CustomElementRegistry;
+    Object.defineProperty(el, 'customElementRegistry', {
+      configurable: true,
+      value: window.customElements,
+    });
+    const restore = stubGetRootNode(el, { customElementRegistry: scopedRegistry });
+    try {
+      expect(registryForRoot(el)).to.equal(scopedRegistry);
+    } finally {
+      restore();
+      delete (el as unknown as Record<string, unknown>)['customElementRegistry'];
+    }
+  });
+
+  it('still fails closed on a throwing getRootNode when direct registry equals the global registry', () => {
+    const el = document.createElement('div');
+    Object.defineProperty(el, 'customElementRegistry', {
+      configurable: true,
+      value: window.customElements,
+    });
+    Object.defineProperty(el, 'getRootNode', {
+      configurable: true,
+      value(): never {
+        throw new Error('hostile getRootNode');
+      },
+    });
+    expect(() => registryForRoot(el)).to.not.throw();
+    expect(registryForRoot(el)).to.equal(undefined);
+  });
 });

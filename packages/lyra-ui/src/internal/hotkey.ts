@@ -1,4 +1,4 @@
-import { isHtmlElement } from './dom-guards.js';
+import { isElementNode } from './dom-guards.js';
 
 /** Parsed keyboard chord shared by global shortcut owners. */
 export interface ParsedHotkey {
@@ -87,8 +87,8 @@ export function keyEventOwnedByInnerControl(
   options: InnerControlKeyOptions,
 ): boolean {
   for (const target of event.composedPath()) {
-    if (!isHtmlElement(target)) continue;
     if (target === options.container) return false;
+    if (!isElementNode(target)) continue;
     if (target.localName === options.ownerTag || target.matches(INNER_WIDGET_KEY_SELECTOR)) return true;
     if (options.ownsButtons && target.matches(INNER_WIDGET_BUTTON_SELECTOR)) return true;
     if (

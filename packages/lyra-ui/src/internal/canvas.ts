@@ -59,14 +59,32 @@ export function resolveBoundedCanvasAllocation(
       areaScale
     )
   );
-  const pixelWidth = Math.max(
+  let pixelWidth = Math.max(
     1,
     Math.min(maxDimension, Math.floor(cssWidth * scale))
   );
-  const pixelHeight = Math.max(
+  let pixelHeight = Math.max(
     1,
     Math.min(maxDimension, Math.floor(cssHeight * scale))
   );
+  if (pixelWidth * pixelHeight > maxPixels) {
+    if (pixelWidth === 1) {
+      pixelHeight = Math.max(1, Math.min(maxDimension, Math.floor(maxPixels)));
+    } else if (pixelHeight === 1) {
+      pixelWidth = Math.max(1, Math.min(maxDimension, Math.floor(maxPixels)));
+    } else {
+      const shrink = Math.sqrt(maxPixels / (pixelWidth * pixelHeight));
+      pixelWidth = Math.max(1, Math.min(pixelWidth, Math.floor(pixelWidth * shrink)));
+      pixelHeight = Math.max(1, Math.min(pixelHeight, Math.floor(pixelHeight * shrink)));
+      if (pixelWidth * pixelHeight > maxPixels) {
+        if (pixelWidth >= pixelHeight) {
+          pixelWidth = Math.max(1, Math.floor(maxPixels / pixelHeight));
+        } else {
+          pixelHeight = Math.max(1, Math.floor(maxPixels / pixelWidth));
+        }
+      }
+    }
+  }
 
   return Object.freeze({
     cssWidth,
@@ -93,6 +111,9 @@ export function getScratchCtx(
 ): CanvasRenderingContext2D | null {
   if (!ownerDocument) return null;
   if (!scratchContexts.has(ownerDocument)) {
+    const canvas = ownerDocument.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
     scratchContexts.set(
       ownerDocument,
       // `willReadFrequently` because this context exists to be READ from -- lr-heatmap's
@@ -101,7 +122,7 @@ export function getScratchCtx(
       // Chrome keeps the surface GPU-backed and warns, on every page carrying a heatmap, that
       // repeated getImageData is faster with it set -- a warning no consumer can act on. A ramp
       // built from color-mix() takes that readback per cell, so it is a real per-frame cost there.
-      ownerDocument.createElement('canvas').getContext('2d', { willReadFrequently: true })
+      canvas.getContext('2d', { willReadFrequently: true })
     );
   }
   return scratchContexts.get(ownerDocument) ?? null;

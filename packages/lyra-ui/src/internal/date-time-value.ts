@@ -43,8 +43,10 @@ export function readDateTime(input: string, zone: string): DateTimeValue | undef
     }
     const local = new Date(milliseconds + offsetAt(milliseconds)).toISOString();
     if (local.length !== 24) return undefined;
+    const utc = zone ? new Date(milliseconds).toISOString() : '';
+    if (zone && utc.length !== 24) return undefined;
     const clock = local.slice(11, 23).replace(/\.000$/, '').replace(/^(\d\d:\d\d):00$/, '$1');
     return { date: local.slice(0, 10), time: clock, milliseconds,
-      value: zone ? new Date(milliseconds).toISOString() : local.slice(0, 11) + clock };
+      value: zone ? utc : local.slice(0, 11) + clock };
   } catch { return undefined; }
 }

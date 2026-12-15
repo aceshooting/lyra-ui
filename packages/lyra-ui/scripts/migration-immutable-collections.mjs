@@ -36,6 +36,7 @@ export const IMMUTABLE_COLLECTION_PAIRS = Object.freeze([
   { tag: 'lr-date-picker', className: 'LyraDatePicker', properties: ['presets'] },
   { tag: 'lr-eval-dataset', className: 'LyraEvalDataset', properties: ['examples'] },
   { tag: 'lr-eval-run', className: 'LyraEvalRun', properties: ['examples'] },
+  { tag: 'lr-gantt', className: 'LyraGantt', properties: ['tasks', 'resources'] },
   { tag: 'lr-grounding-summary', className: 'LyraGroundingSummary', properties: ['citations'] },
   { tag: 'lr-ingestion-queue', className: 'LyraIngestionQueue', properties: ['items'] },
   { tag: 'lr-kanban', className: 'LyraKanban', properties: ['cards'] },

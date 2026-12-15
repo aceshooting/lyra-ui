@@ -64,6 +64,61 @@ describe('formatByteAmount rates', () => {
     expect(rate(20, 'en', 'second', 'bit')).to.equal(intl('en', 'bit-per-second'));
     expect(rate(20, 'ar')).to.equal(intl('ar', 'byte-per-second'));
   });
+
+  it('replaces only matching numerator unit parts in multi-part IEC rates', () => {
+    const iecRate = (value: number, locale: string, display: 'short' | 'narrow' | 'long' = 'short') => {
+      const result = byteFormat(value, 'byte', display, 1024, 1, 'second', 'iec');
+      return formatByteAmount(locale, result.amount, result, ({ prefix, symbol }) => `${prefix}${symbol}`);
+    };
+    const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+
+    // Hebrew splits `1 kB/s` into two unit parts (`kB` and `/שנ׳`).
+    const he = iecRate(1024, 'he', 'short');
+    expect(occurrences(he, 'KiB')).to.equal(1);
+    expect(he).to.include('/שנ׳');
+
+    // Korean long puts denominator (`초당`) before the number and numerator (`킬로바이트`) after.
+    const ko = iecRate(1536, 'ko', 'long');
+    expect(occurrences(ko, 'KiB')).to.equal(1);
+    expect(ko).to.include('초당');
+
+    // Traditional Chinese long puts denominator (`每秒`) before the number and `kB` after.
+    const zhTw = iecRate(1536, 'zh-TW', 'long');
+    expect(occurrences(zhTw, 'KiB')).to.equal(1);
+    expect(zhTw).to.include('每秒');
+
+    // Swahili puts numerator (`kilobaiti`) before the number and denominator (`kwa kila sekunde`)
+    // after; its narrow base symbol is `baiti`, so the IEC unit is `Kibaiti`.
+    const sw = iecRate(1536, 'sw', 'short');
+    expect(occurrences(sw, 'Kibaiti')).to.equal(1);
+    expect(sw).to.include('kwa kila sekunde');
+    expect(sw).to.not.include('/');
+  });
+
+  it('falls back to label/per only when no unit part matches any numerator style', () => {
+    const original = Intl.NumberFormat.prototype.formatToParts;
+    try {
+      Intl.NumberFormat.prototype.formatToParts = function (
+        this: Intl.NumberFormat,
+        ...args: Parameters<Intl.NumberFormat['formatToParts']>
+      ) {
+        if (this.resolvedOptions().unit === 'kilobyte-per-second') {
+          return [
+            { type: 'integer', value: '1' },
+            { type: 'decimal', value: '.' },
+            { type: 'fraction', value: '5' },
+            { type: 'literal', value: ' ' },
+            { type: 'unit', value: 'unrecognized-compound' },
+          ];
+        }
+        return original.apply(this, args);
+      };
+      const result = byteFormat(1536, 'byte', 'short', 1024, 1, 'second', 'iec');
+      expect(formatByteAmount('en', result.amount, result)).to.equal('1.5 KiB/s');
+    } finally {
+      Intl.NumberFormat.prototype.formatToParts = original;
+    }
+  });
 });
 
 describe('formatByteSize', () => {

@@ -158,6 +158,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Pristabdyti',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent} %',
   anchorJumped: 'Pereita prie paryškintos ištraukos.',

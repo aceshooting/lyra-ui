@@ -14,6 +14,86 @@ import { css, unsafeCSS, type CSSResult } from 'lit';
  * component's own rule sets for the same element. Not inside another rule.
  */
 
+const TRAILING_NOT_FOCUS_VISIBLE = /:not\(\s*:focus-visible\s*\)$/i;
+
+function splitTopLevelSelectors(selector: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let parens = 0;
+  let brackets = 0;
+  let quote = '';
+  for (let index = 0; index < selector.length; index += 1) {
+    const ch = selector[index]!;
+    if (quote) {
+      if (ch === '\\') index += 1;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '\'' || ch === '"') {
+      quote = ch;
+    } else if (ch === '(') {
+      parens += 1;
+    } else if (ch === ')') {
+      if (parens > 0) parens -= 1;
+    } else if (ch === '[') {
+      brackets += 1;
+    } else if (ch === ']') {
+      if (brackets > 0) brackets -= 1;
+    } else if (ch === ',' && parens === 0 && brackets === 0) {
+      const part = selector.slice(start, index).trim();
+      if (part) parts.push(part);
+      start = index + 1;
+    }
+  }
+  const tail = selector.slice(start).trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function isStandaloneHostFunction(selector: string): boolean {
+  if (!/^:host\(/i.test(selector) || !selector.endsWith(')')) return false;
+  let parens = 0;
+  let brackets = 0;
+  let quote = '';
+  for (let index = 5; index < selector.length; index += 1) {
+    const ch = selector[index]!;
+    if (quote) {
+      if (ch === '\\') index += 1;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '\'' || ch === '"') {
+      quote = ch;
+    } else if (ch === '[') {
+      brackets += 1;
+    } else if (ch === ']') {
+      if (brackets > 0) brackets -= 1;
+    } else if (ch === '(') {
+      parens += 1;
+    } else if (ch === ')') {
+      parens -= 1;
+      if (parens === 0) return index === selector.length - 1;
+    }
+  }
+  return false;
+}
+
+function appendNotFocusVisible(selector: string): string {
+  return splitTopLevelSelectors(selector)
+    .map((part) => {
+      if (TRAILING_NOT_FOCUS_VISIBLE.test(part)) return part;
+      if (/^:host$/i.test(part)) return ':host(:not(:focus-visible))';
+      if (isStandaloneHostFunction(part)) {
+        const inner = part.slice(6, -1).trim();
+        if (!inner) return ':host(:not(:focus-visible))';
+        if (TRAILING_NOT_FOCUS_VISIBLE.test(inner)) return part;
+        return `:host(${inner}:not(:focus-visible))`;
+      }
+      return `${part}:not(:focus-visible)`;
+    })
+    .join(', ');
+}
+
 /** Selected, current, pressed and checked states, matched by their standard attributes. */
 export const forcedColorsSelected = css`
   @media (forced-colors: active) {
@@ -26,6 +106,14 @@ export const forcedColorsSelected = css`
     [data-active] {
       background-color: Highlight;
       color: HighlightText;
+    }
+    [aria-selected='true']:not(:focus-visible),
+    [aria-current]:not([aria-current='false']):not(:focus-visible),
+    [aria-pressed='true']:not(:focus-visible),
+    [aria-checked='true']:not(:focus-visible),
+    [data-selected]:not(:focus-visible),
+    [data-current]:not(:focus-visible),
+    [data-active]:not(:focus-visible) {
       outline: var(--lr-border-width-thin) solid CanvasText;
       outline-offset: calc(-1 * var(--lr-border-width-thin));
     }
@@ -49,14 +137,20 @@ export const forcedColorsDataFill = css`
 
 /** The same state treatment as `forcedColorsSelected` for one component-specific selector. */
 export function forcedColorsPart(selector: string): CSSResult {
+  const unfocused = appendNotFocusVisible(selector);
+  const outlineRule = unfocused
+    ? `${unfocused} {
+        outline: var(--lr-border-width-thin) solid CanvasText;
+        outline-offset: calc(-1 * var(--lr-border-width-thin));
+      }`
+    : '';
   return css`
     @media (forced-colors: active) {
       ${unsafeCSS(selector)} {
         background-color: Highlight;
         color: HighlightText;
-        outline: var(--lr-border-width-thin) solid CanvasText;
-        outline-offset: calc(-1 * var(--lr-border-width-thin));
       }
+      ${unsafeCSS(outlineRule)}
     }
   `;
 }

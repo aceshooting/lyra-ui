@@ -47,3 +47,18 @@ it('preserves local seconds and milliseconds when projecting historic and offset
         at.getHours(), at.getMinutes(), at.getSeconds(), at.getMilliseconds()]);
   }
 });
+
+it('rejects year 0000 and 9999 UTC crossovers that would emit 6-digit-year ISO strings', () => {
+  expect(readDateTime('0000-01-01T00:30', 'Asia/Tokyo')).to.equal(undefined);
+  expect(readDateTime('0000-01-01T00:30+09:00', 'Asia/Tokyo')).to.equal(undefined);
+  expect(readDateTime('9999-12-31T23:30', 'America/New_York')).to.equal(undefined);
+  expect(readDateTime('9999-12-31T23:30-05:00', 'America/New_York')).to.equal(undefined);
+
+  const start = readDateTime('0000-01-01T12:00', 'Asia/Tokyo');
+  expect(start?.value.length).to.equal(24);
+  expect(readDateTime(start!.value, 'Asia/Tokyo')?.milliseconds).to.equal(start!.milliseconds);
+
+  const end = readDateTime('9999-12-31T12:00', 'America/New_York');
+  expect(end?.value.length).to.equal(24);
+  expect(readDateTime(end!.value, 'America/New_York')?.milliseconds).to.equal(end!.milliseconds);
+});

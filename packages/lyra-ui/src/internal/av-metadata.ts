@@ -29,26 +29,28 @@ export const MAX_CUE_SPEAKER_CHARS = 4_096;
 const MAX_TRACK_SRC_CHARS = 16_384;
 const MAX_TRACK_LANGUAGE_CHARS = 128;
 const MAX_TRACK_LABEL_CHARS = 4_096;
-const OWNED_AV_METADATA_COLLECTIONS = new WeakSet<object>();
+type AvMetadataKind = 'cues' | 'tracks';
+const OWNED_AV_METADATA_COLLECTIONS = new WeakMap<object, AvMetadataKind>();
 
-function ownedSnapshot<T>(values: T[]): readonly T[] {
+function ownedSnapshot<T>(values: T[], kind: AvMetadataKind): readonly T[] {
   const snapshot = Object.freeze(values);
-  OWNED_AV_METADATA_COLLECTIONS.add(snapshot);
+  OWNED_AV_METADATA_COLLECTIONS.set(snapshot, kind);
   return snapshot;
 }
 
-export const EMPTY_LYRA_AV_CUES = ownedSnapshot<LyraAvCue>([]);
-export const EMPTY_LYRA_AV_TRACKS = ownedSnapshot<LyraAvTrack>([]);
+export const EMPTY_LYRA_AV_CUES = ownedSnapshot<LyraAvCue>([], 'cues');
+export const EMPTY_LYRA_AV_TRACKS = ownedSnapshot<LyraAvTrack>([], 'tracks');
 
 function normalizeArray<T>(
   value: unknown,
+  kind: AvMetadataKind,
   limit: number,
   normalize: (candidate: unknown) => T | undefined,
   fallback: readonly T[],
 ): readonly T[] {
   try {
     if (!Array.isArray(value)) return fallback;
-    if (OWNED_AV_METADATA_COLLECTIONS.has(value)) return value as readonly T[];
+    if (OWNED_AV_METADATA_COLLECTIONS.get(value) === kind) return value as readonly T[];
     const result: T[] = [];
     const length = Math.min(value.length, limit);
     for (let index = 0; index < length; index += 1) {
@@ -59,7 +61,7 @@ function normalizeArray<T>(
         // A hostile entry does not discard earlier valid entries.
       }
     }
-    return ownedSnapshot(result);
+    return ownedSnapshot(result, kind);
   } catch {
     return fallback;
   }
@@ -70,14 +72,16 @@ export function snapshotLyraAvCues(value: unknown): readonly LyraAvCue[] {
   const seenIds = new Set<string>();
   return normalizeArray(
     value,
+    'cues',
     MAX_LYRA_AV_CUES,
     (candidate) => {
       if (candidate === null || typeof candidate !== 'object') return undefined;
       const record = candidate as Record<string, unknown>;
-      if (typeof record['cueId'] !== 'string' || typeof record['text'] !== 'string') return undefined;
-      const cueId = record['cueId'].trim();
+      const rawCueId = record['cueId'];
+      const rawText = record['text'];
+      if (typeof rawCueId !== 'string' || typeof rawText !== 'string') return undefined;
+      const cueId = rawCueId.trim();
       if (!cueId || cueId.length > MAX_CUE_ID_CHARS || seenIds.has(cueId)) return undefined;
-      seenIds.add(cueId);
       const rawStart = record['start'];
       const start = Math.max(0, finiteNumber(typeof rawStart === 'number' ? rawStart : 0, 0));
       const rawEnd = record['end'];
@@ -88,13 +92,15 @@ export function snapshotLyraAvCues(value: unknown): readonly LyraAvCue[] {
       const speaker = typeof rawSpeaker === 'string'
         ? rawSpeaker.slice(0, MAX_CUE_SPEAKER_CHARS)
         : undefined;
-      return Object.freeze({
+      const frozen = Object.freeze({
         cueId,
         start,
-        text: record['text'].slice(0, MAX_CUE_TEXT_CHARS),
+        text: rawText.slice(0, MAX_CUE_TEXT_CHARS),
         ...(end !== undefined ? { end } : {}),
         ...(speaker !== undefined ? { speaker } : {}),
       });
+      seenIds.add(cueId);
+      return frozen;
     },
     EMPTY_LYRA_AV_CUES,
   );
@@ -104,23 +110,28 @@ export function snapshotLyraAvCues(value: unknown): readonly LyraAvCue[] {
 export function snapshotLyraAvTracks(value: unknown): readonly LyraAvTrack[] {
   return normalizeArray(
     value,
+    'tracks',
     MAX_LYRA_AV_TRACKS,
     (candidate) => {
       if (candidate === null || typeof candidate !== 'object') return undefined;
       const record = candidate as Record<string, unknown>;
+      const rawSrc = record['src'];
+      const rawKind = record['kind'];
+      const rawSrclang = record['srclang'];
+      const rawLabel = record['label'];
       if (
-        typeof record['src'] !== 'string' ||
-        (record['kind'] !== 'subtitles' && record['kind'] !== 'captions' && record['kind'] !== 'descriptions') ||
-        typeof record['srclang'] !== 'string' ||
-        typeof record['label'] !== 'string'
+        typeof rawSrc !== 'string' ||
+        (rawKind !== 'subtitles' && rawKind !== 'captions' && rawKind !== 'descriptions') ||
+        typeof rawSrclang !== 'string' ||
+        typeof rawLabel !== 'string'
       ) {
         return undefined;
       }
       return Object.freeze({
-        src: record['src'].slice(0, MAX_TRACK_SRC_CHARS),
-        kind: record['kind'],
-        srclang: record['srclang'].slice(0, MAX_TRACK_LANGUAGE_CHARS),
-        label: record['label'].slice(0, MAX_TRACK_LABEL_CHARS),
+        src: rawSrc.slice(0, MAX_TRACK_SRC_CHARS),
+        kind: rawKind,
+        srclang: rawSrclang.slice(0, MAX_TRACK_LANGUAGE_CHARS),
+        label: rawLabel.slice(0, MAX_TRACK_LABEL_CHARS),
         default: record['default'] === true,
       });
     },

@@ -28,7 +28,7 @@ export type ForcedColorEncodingName = (typeof FORCED_COLOR_ENCODINGS)[number]['n
 /** The encoding for a series index, cycling once the ramp runs out. */
 export function forcedColorEncoding(index: number): (typeof FORCED_COLOR_ENCODINGS)[number] {
   const count = FORCED_COLOR_ENCODINGS.length;
-  const normalized = Number.isFinite(index) ? (((index % count) + count) % count) : 0;
+  const normalized = Number.isFinite(index) ? (((Math.trunc(index) % count) + count) % count) : 0;
   return FORCED_COLOR_ENCODINGS[normalized]!;
 }
 
@@ -74,14 +74,16 @@ export function createForcedColorPattern(
   context.strokeStyle = texture;
   context.lineWidth = 1;
 
-  switch (index % FORCED_COLOR_ENCODINGS.length) {
-    case 1:
+  switch (forcedColorEncoding(index).name) {
+    case 'solid':
+      break;
+    case 'horizontal':
       context.fillRect(0, half, size, 1);
       break;
-    case 2:
+    case 'vertical':
       context.fillRect(half, 0, 1, size);
       break;
-    case 3:
+    case 'diagonal':
       context.beginPath();
       context.moveTo(-half, size);
       context.lineTo(half, 0);
@@ -89,7 +91,7 @@ export function createForcedColorPattern(
       context.lineTo(size + half, 0);
       context.stroke();
       break;
-    case 4:
+    case 'reverse-diagonal':
       context.beginPath();
       context.moveTo(-half, 0);
       context.lineTo(half, size);
@@ -97,20 +99,18 @@ export function createForcedColorPattern(
       context.lineTo(size + half, size);
       context.stroke();
       break;
-    case 5:
+    case 'crosshatch':
       context.fillRect(0, half, size, 1);
       context.fillRect(half, 0, 1, size);
       break;
-    case 6:
+    case 'dots':
       context.beginPath();
       context.arc(half, half, 1.5, 0, Math.PI * 2);
       context.fill();
       break;
-    case 7:
+    case 'checker':
       context.fillRect(0, 0, half, half);
       context.fillRect(half, half, half, half);
-      break;
-    default:
       break;
   }
   return context.createPattern(tile, 'repeat') ?? background;

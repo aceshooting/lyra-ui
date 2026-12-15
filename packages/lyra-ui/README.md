@@ -26,7 +26,7 @@
 Lyra UI is an open-source web-component library for dashboards, chat, forms, and AI agent
 interfaces. It works with Lit, React, Vue, Angular, Svelte, and plain JavaScript.
 
-This package, `@aceshooting/lyra-ui`, is the core library: 346 MIT-licensed custom elements that you
+This package, `@aceshooting/lyra-ui`, is the core library: 348 MIT-licensed custom elements that you
 import one at a time, with right-to-left layouts and theming through `--lr-*` design tokens. The
 optional companion [`@aceshooting/lyra-gen`](https://github.com/aceshooting/lyra-ui/blob/main/packages/lyra-gen/README.md)
 adds generative UI: it can render an AI answer as an interactive dashboard. For example, ask for
@@ -317,7 +317,7 @@ import "@aceshooting/lyra-ui/components/lr-option.js";
 - **Family entries** (`@aceshooting/lyra-ui/components/forms`, likewise `overlays`, `agent-tools`, `charts`,
   `conversation`, `data`, `layout`, `media`, `retrieval`, `utility`, `viewers`) register every tag in the family;
   they are side-effectful and cannot be tree-shaken, so prefer granular paths.
-- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 331 tags — every component **except** the 15 optional-peer
+- **Everything:** `import "@aceshooting/lyra-ui/all.js"` registers 333 tags — every component **except** the 15 optional-peer
   tags (`<lr-chart>` and typed subclasses, `<lr-box-plot>`, `<lr-histogram>`, `<lr-map>`, `<lr-graph>`,
   `<lr-knowledge-graph-explorer>`, `<lr-geojson-viewer>`), which need their own subpath import.
   `<lr-flag>` with `country`/`language` also needs `@aceshooting/lyra-ui/components/media/flag/flag-peer.js` once.
@@ -503,7 +503,7 @@ A per-tag entry can register several elements (`components/lr-table.js` also def
 
 ## Components
 
-All 346 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
+All 348 tags appear below: the table lists components mirroring a Web Awesome or Shoelace tag, the lists after it the
 original ones. Purpose and import path: [`llms/index.md`](./llms/index.md); full APIs: `llms/components/<tag>.md`
 and the [live docs](https://aceshooting.github.io/lyra-ui/).
 
@@ -589,13 +589,13 @@ and the [live docs](https://aceshooting.github.io/lyra-ui/).
 | `<lr-code-block>` | `wa-code-highlighter` | Syntax-highlighted code with a copy button, optional line numbers, line highlighting and collapsing |
 
 **Original components, by area:**
-- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-duration-input>`, experimental `<lr-markdown-editor>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
+- **Form controls, toasts, sparkline, and flags:** `<lr-currency-picker>`, `<lr-country-picker>`, `<lr-time-zone-picker>`, `<lr-unit-picker>`, experimental `<lr-period-picker>`, `<lr-duration-input>`, experimental `<lr-markdown-editor>`, experimental `<lr-rich-text-editor>`, `<lr-signature-pad>`, `<lr-phone-input>`, `<lr-native-time-input>`, `<lr-toggle>`, `<lr-toggle-group>`, `<lr-flag>`, `<lr-locale-picker>`.
 - **Additional media and interaction primitives:** `<lr-avatar-group>`, `<lr-timeline>`, `<lr-timeline-item>`, `<lr-tour>`, `<lr-help>`.
 - **Task tracking:** experimental `<lr-todo-list>`, experimental `<lr-kanban>`.
 - **In-page navigation:** `<lr-section-nav>` builds a sticky jump bar from section headings, reveals collapsed details and follows the current section while scrolling.
 - **Dashboard atoms:** `<lr-description-list>`, `<lr-empty>`, `<lr-stat>`, `<lr-table>`, `<lr-pivot-table>`, `<lr-data-view>`, `<lr-gauge>`, `<lr-export-button>`, `<lr-multi-split>`, `<lr-widget>`, `<lr-word-cloud>`, `<lr-bar-list>`, `<lr-radial-bar>`, `<lr-category-bar>`.
 - **Part-to-whole, flow, and geographic charts:** `<lr-treemap>`, `<lr-sankey>`, `<lr-chord>`, `<lr-choropleth>`, `<lr-tile-map>`.
-- **Temporal & graph:** `<lr-time-range>`, experimental `<lr-time-strip>`, experimental `<lr-scheduler>`, `<lr-sequence-playback>`, `<lr-heatmap>`, `<lr-funnel>`, `<lr-sequence-strip>`, `<lr-graph>`.
+- **Temporal & graph:** `<lr-time-range>`, experimental `<lr-time-strip>`, experimental `<lr-scheduler>`, experimental `<lr-gantt>`, `<lr-sequence-playback>`, `<lr-heatmap>`, `<lr-funnel>`, `<lr-sequence-strip>`, `<lr-graph>`.
 - **Flow canvas:** `<lr-flow-canvas>`, `<lr-flow-node>`, `<lr-flow-minimap>`, `<lr-flow-controls>`, `<lr-node-palette>`, `<lr-flow-run-status>`.
 - **Knowledge graph & RAG exploration:** `<lr-graph-legend>`, `<lr-entity-card>`, `<lr-entity-chip>`, `<lr-neighbor-list>`, `<lr-path-strip>`, `<lr-community-card>`, `<lr-chunk-inspector>`, `<lr-source-picker>`, `<lr-provenance-panel>`, `<lr-mind-map>`, `<lr-knowledge-graph-explorer>`, `<lr-graph-query-builder>`, `<lr-entity-dossier>`, `<lr-embedding-explorer>`.
 - **Retrieval & grounding:** `<lr-retrieval-search>`, `<lr-retrieval-results>`, `<lr-retrieval-trace>`, `<lr-grounding-summary>`, `<lr-claim-evidence>`, `<lr-context-inspector>`, `<lr-rag-answer>`, `<lr-retrieval-compare>`, `<lr-rag-eval-dashboard>`.

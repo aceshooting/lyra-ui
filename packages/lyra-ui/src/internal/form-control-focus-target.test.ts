@@ -102,3 +102,31 @@ it('skips the hidden content of a closed native disclosure', async () => {
   </div>`);
   expect(firstFormControlFocusTarget(host)?.id).to.equal('after-details');
 });
+
+it('skips shadow hosts with a negative tabindex without blocking light-DOM containers or positive shadow hosts', async () => {
+  const host = await fixture<HTMLElement>(html`<div></div>`);
+  const skippedHost = document.createElement('div');
+  skippedHost.tabIndex = -1;
+  const skippedShadow = skippedHost.attachShadow({ mode: 'open' });
+  const innerSkipped = document.createElement('button');
+  innerSkipped.id = 'skipped-shadow-btn';
+  innerSkipped.textContent = 'Skipped';
+  skippedShadow.append(innerSkipped);
+
+  const after = document.createElement('button');
+  after.id = 'after-shadow-host';
+  after.textContent = 'After';
+  host.append(skippedHost, after);
+  expect(firstFormControlFocusTarget(host)?.id, 'skips shadow tree under tabindex=-1 host').to.equal('after-shadow-host');
+
+  // Removing the negative tabindex allows descending into the shadow tree again.
+  skippedHost.removeAttribute('tabindex');
+  expect(firstFormControlFocusTarget(host)?.id, 'descends when host has no negative tabindex').to.equal('skipped-shadow-btn');
+
+  // A light-DOM container with tabindex=-1 still yields its focusable light-DOM descendants.
+  const lightHost = await fixture<HTMLElement>(html`<div>
+    <div tabindex="-1"><button id="light-child">Light</button></div>
+    <button id="later">Later</button>
+  </div>`);
+  expect(firstFormControlFocusTarget(lightHost)?.id).to.equal('light-child');
+});

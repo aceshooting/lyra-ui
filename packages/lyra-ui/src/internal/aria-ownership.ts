@@ -95,9 +95,33 @@ function adoptExternalAttributes(
   return changed;
 }
 
+function clearOwnedAttributeObserver(
+  state: AttributeTargetState,
+  observer: MutationObserver | undefined = state.observer,
+): void {
+  if (state.observer === observer) {
+    state.observer = undefined;
+    state.observerDocument = undefined;
+  }
+  try {
+    observer?.disconnect();
+  } catch {
+    // A native observer may already have been torn down by an adopted document.
+  }
+}
+
 function takePendingAttributeMutations(state: AttributeTargetState): Set<string> {
   const names = new Set<string>();
-  for (const record of state.observer?.takeRecords() ?? []) {
+  const observer = state.observer;
+  if (!observer) return names;
+  let records: MutationRecord[];
+  try {
+    records = observer.takeRecords();
+  } catch {
+    clearOwnedAttributeObserver(state, observer);
+    return names;
+  }
+  for (const record of records) {
     if (record.target === state.target && record.attributeName) names.add(record.attributeName);
   }
   return names;
@@ -140,31 +164,57 @@ function applyOwnedAttributes(state: AttributeTargetState): void {
 }
 
 function observeOwnedAttributes(state: AttributeTargetState): void {
+  if (attributeTargets.get(state.target) !== state || state.leases.size === 0) {
+    clearOwnedAttributeObserver(state);
+    return;
+  }
   const names = [...state.attributes.keys()];
   if (names.length === 0) {
-    state.observer?.disconnect();
+    clearOwnedAttributeObserver(state);
     return;
   }
   const ownerDocument = state.target.ownerDocument;
-  const Observer = ownerDocument.defaultView?.MutationObserver;
+  let Observer: typeof MutationObserver | undefined;
+  try {
+    Observer = ownerDocument.defaultView?.MutationObserver;
+  } catch {
+    Observer = undefined;
+  }
+  if (!Observer || state.observerDocument !== ownerDocument) {
+    clearOwnedAttributeObserver(state);
+  }
   if (!Observer) return;
-  if (state.observerDocument !== ownerDocument) {
-    state.observer?.disconnect();
-    state.observer = undefined;
+  if (!state.observer) {
+    let observer: MutationObserver;
+    try {
+      observer = new Observer((records) => {
+        if (state.observer !== observer || attributeTargets.get(state.target) !== state) return;
+        const forcedNames = new Set(
+          records
+            .filter((record) => record.target === state.target && record.attributeName)
+            .map((record) => record.attributeName!),
+        );
+        if (!adoptExternalAttributes(state, forcedNames)) return;
+        applyOwnedAttributes(state);
+        observeOwnedAttributes(state);
+      });
+    } catch {
+      return;
+    }
+    if (attributeTargets.get(state.target) !== state || state.leases.size === 0) {
+      clearOwnedAttributeObserver(state, observer);
+      return;
+    }
+    state.observer = observer;
     state.observerDocument = ownerDocument;
   }
-  state.observer ??= new Observer((records) => {
-    const forcedNames = new Set(
-      records
-        .filter((record) => record.target === state.target && record.attributeName)
-        .map((record) => record.attributeName!),
-    );
-    if (!adoptExternalAttributes(state, forcedNames)) return;
-    applyOwnedAttributes(state);
-    observeOwnedAttributes(state);
-  });
-  state.observer.disconnect();
-  state.observer.observe(state.target, { attributes: true, attributeFilter: names });
+  const observer = state.observer;
+  try {
+    observer.disconnect();
+    observer.observe(state.target, { attributes: true, attributeFilter: names });
+  } catch {
+    clearOwnedAttributeObserver(state, observer);
+  }
 }
 
 function acquireFixedAttributes(
@@ -200,7 +250,7 @@ function acquireFixedAttributes(
       state!.leases.delete(token);
       applyOwnedAttributes(state!);
       if (state!.leases.size === 0) {
-        state!.observer?.disconnect();
+        clearOwnedAttributeObserver(state!);
         attributeTargets.delete(target);
       } else {
         observeOwnedAttributes(state!);

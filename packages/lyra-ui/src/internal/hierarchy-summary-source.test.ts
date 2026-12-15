@@ -162,6 +162,99 @@ describe('hierarchy summary source', () => {
     state.host.ownerDocument = document; expect(current()).to.equal(true);
     controller.abort(); expect(current()).to.equal(false);
   });
+
+  it('rejects null, non-object and incomplete indexed or ranged views before calling accepted()', async () => {
+    const malformedViews: unknown[] = [
+      null,
+      undefined,
+      'invalid',
+      42,
+      { count: 1, itemAt: () => row, indexOfKey: () => 0 },
+      { count: 1, itemAt: () => row, keyAt: () => 'one' },
+      { count: 1, itemAt: () => row, keyAt: 'not-fn', indexOfKey: () => 0 },
+      { count: 1, indexOfKey: async () => 0 },
+      { count: 1, read: async () => [row] },
+      { count: 1, read: 'not-fn', indexOfKey: async () => 0 },
+    ];
+    for (const badView of malformedViews) {
+      const state = fixture();
+      state.source.project = async () => ({
+        state: 'bad',
+        total: 1,
+        rows: badView as LyraHierarchyView<Row>,
+        summary: { startMs: 0, endMs: 10 },
+      });
+      let caught: unknown;
+      try {
+        await state.project();
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught instanceof TypeError).to.equal(true);
+      expect((caught as Error).message).to.equal('Invalid hierarchy view');
+      expect(state.accepted.length).to.equal(0);
+    }
+  });
+
+  it('stops with changedMessage when view method getters revoke binding during validation and reads live methods later', async () => {
+    for (const mode of ['indexed-keyAt', 'indexed-indexOfKey', 'ranged-read', 'ranged-indexOfKey'] as const) {
+      const state = fixture();
+      let extraReads = 0;
+      const badRows = mode.startsWith('indexed')
+        ? {
+          count: 1,
+          itemAt: () => row,
+          get keyAt() {
+            if (mode === 'indexed-keyAt') state.binding.version++;
+            return () => 'one';
+          },
+          get indexOfKey() {
+            if (mode === 'indexed-keyAt') extraReads++;
+            if (mode === 'indexed-indexOfKey') state.binding.version++;
+            return () => 0;
+          },
+        }
+        : {
+          count: 1,
+          get read() {
+            if (mode === 'ranged-read') state.binding.version++;
+            return async () => [row];
+          },
+          get indexOfKey() {
+            if (mode === 'ranged-read') extraReads++;
+            if (mode === 'ranged-indexOfKey') state.binding.version++;
+            return async () => 0;
+          },
+        };
+      state.source.project = async () => ({
+        state: 'one',
+        total: 1,
+        rows: badRows as LyraHierarchyView<Row>,
+        summary: { startMs: 0, endMs: 10 },
+      });
+      let caught: unknown;
+      try {
+        await state.project();
+      } catch (error) {
+        caught = error;
+      }
+      expect((caught as Error)?.message, mode).to.equal('Source changed');
+      expect(state.accepted.length, mode).to.equal(0);
+      expect(extraReads, mode).to.equal(0);
+    }
+
+    // Live method lookup still occurs on every wrapper invocation after projection.
+    const live = fixture();
+    const projection = await live.project();
+    if (!('itemAt' in projection.rows)) throw new Error('Expected indexed view');
+    let replacedKey = false;
+    (live.rows as { keyAt: (index: number) => string }).keyAt = () => {
+      replacedKey = true;
+      return 'live-key';
+    };
+    expect(projection.rows.keyAt(0)).to.equal('live-key');
+    expect(replacedKey).to.equal(true);
+  });
 });
 
 it('distinguishes a bound hierarchy effect from the captured rendered status', () => {
@@ -282,23 +375,29 @@ describe('hierarchySourceFieldReader', () => {
 describe('revealActiveHierarchyKey', () => {
   function setup() {
     const log: string[] = [];
+    const revealOptions: Array<{ readonly focus?: boolean } | undefined> = [];
     const state = { ready: true, bound: true, active: 'a' as string | null };
     const control = {
       whenReady: () => { log.push('ready?'); return Promise.resolve(state.ready); },
-      reveal: (key: string) => { log.push(`reveal:${key}`); return Promise.resolve(true); },
+      reveal: (key: string, options?: { readonly focus?: boolean }) => {
+        log.push(`reveal:${key}`);
+        revealOptions.push(options);
+        return Promise.resolve(true);
+      },
     };
     const snapshot = { epoch: 3, bound: () => state.bound };
-    return { log, state, reveal: (last?: HierarchyRevealMark) => revealActiveHierarchyKey(control, snapshot, () => state.active, last) };
+    return { log, revealOptions, state, reveal: (last?: HierarchyRevealMark) => revealActiveHierarchyKey(control, snapshot, () => state.active, last) };
   }
   const settled = () => new Promise<void>((resolve) => setTimeout(resolve));
 
-  it('reveals the active key once per epoch after the provider settles', async () => {
-    const { log, reveal } = setup();
+  it('reveals the active key once per epoch after the provider settles without stealing focus', async () => {
+    const { log, revealOptions, reveal } = setup();
     const mark = reveal();
     expect(mark).to.deep.equal([3, 'a']);
     expect(reveal(mark) === mark).to.equal(true);
     await settled();
     expect(log).to.deep.equal(['ready?', 'reveal:a']);
+    expect(revealOptions).to.deep.equal([{ focus: false }]);
     const other: HierarchyRevealMark = [2, 'a'];
     expect(reveal(other)).to.deep.equal([3, 'a']);
   });

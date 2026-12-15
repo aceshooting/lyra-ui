@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   pause: '일시 중지',
   kbdBackspaceWord: '백스페이스 키',
   kbdControlVisual: '컨트롤',
+  kbdAltWord: '알트',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: '강조 표시된 구절로 이동했습니다.',

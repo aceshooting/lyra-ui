@@ -426,6 +426,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     }
 
     this.externalLabelNameActive = false;
+    if (this.authorAriaLabel !== null) return;
     this.syncingHostSemantics = true;
     try {
       if (this.getAttribute('aria-label') === operation.appliedName) {
@@ -441,7 +442,7 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
     } finally {
       this.syncingHostSemantics = false;
     }
-    if (this.authorAriaLabel === null) this.syncHostSemantics();
+    this.syncHostSemantics();
   }
 
   /** The current rating. Clamped to `[0, max]` wherever it is read; the raw assignment is kept so

@@ -25,7 +25,7 @@ export type HierarchySourceHits = Extract<HierarchyCapabilityResult<SearchResult
 /** The provider capabilities whole-source search drives (a `HierarchySourceController`). */
 interface HierarchySourceSearchControl {
   search(): Promise<HierarchyCapabilityResult<SearchResult>>;
-  reveal(key: string): Promise<boolean>;
+  reveal(key: string, options?: { readonly focus?: boolean }): Promise<boolean>;
   cancelSearch(): void;
 }
 
@@ -107,7 +107,8 @@ export class HierarchySourceSearchController {
 
   /** Whether `key` is the hit under the cursor. */
   isActive(key: string): boolean {
-    return this.hits?.value.hits[this.options.cursor()]?.key === key;
+    const hits = this.hits;
+    return Boolean(hits?.isCurrent()) && hits?.value.hits[this.options.cursor()]?.key === key;
   }
 
   private async run(): Promise<number> {
@@ -128,9 +129,22 @@ export class HierarchySourceSearchController {
     this.exact = result.status === 'ready' && result.value.exhaustive;
     this.unavailable = result.status !== 'ready';
     if (revealFirst) setCursor(this.keys.size ? 0 : -1);
+    const navigation = this.navigation;
     changed();
     emitChange();
-    if (revealFirst && this.hits?.isCurrent() && this.options.cursor() >= 0) await control.reveal(this.hits.value.hits[0]!.key);
+    const first = this.hits?.value.hits[0];
+    if (
+      revealFirst &&
+      first &&
+      intent === this.intent &&
+      navigation === this.navigation &&
+      host.isConnected &&
+      provider === source() &&
+      this.hits?.isCurrent() &&
+      this.options.cursor() >= 0
+    ) {
+      await control.reveal(first.key, { focus: false });
+    }
     await host.updateComplete;
     return intent === this.intent ? this.keys.size : 0;
   }
@@ -139,13 +153,14 @@ export class HierarchySourceSearchController {
   async step(direction: 1 | -1): Promise<boolean> {
     const navigation = ++this.navigation;
     this.options.beforeStep?.();
+    if (navigation !== this.navigation) return false;
     const hits = this.hits;
     if (!hits?.isCurrent() || !hits.value.hits.length) return false;
     const size = hits.value.hits.length;
     const cursor = this.options.cursor();
     const next = cursor < 0 ? (direction === 1 ? 0 : size - 1) : (cursor + direction + size) % size;
     this.options.setCursor(next);
-    const found = await this.options.control.reveal(hits.value.hits[next]!.key);
+    const found = await this.options.control.reveal(hits.value.hits[next]!.key, { focus: false });
     if (!found || navigation !== this.navigation || !hits.isCurrent() || this.hits !== hits) return false;
     this.options.emitChange();
     return true;

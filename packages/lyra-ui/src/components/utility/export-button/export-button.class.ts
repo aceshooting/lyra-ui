@@ -1,7 +1,7 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
-import { html, nothing, type ComplexAttributeConverter, type TemplateResult, type PropertyValues } from 'lit';
+import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -24,7 +24,11 @@ import { nextId } from '../../../internal/a11y.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { buildCsv, downloadBlob, resolveCsvTextOptions, type LyraCsvColumn } from '../../../internal/csv.js';
-import { exportDecimalConverter } from '../../../internal/export-text-converters.js';
+import {
+  exportDecimalConverter,
+  exportDelimiterConverter,
+  exportLineEndingConverter,
+} from '../../../internal/export-text-converters.js';
 import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './export-button.styles.js';
 import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -57,21 +61,6 @@ export type LyraExportDecimal = '.' | ',' | 'auto';
 
 /** Row terminator of the built-in CSV download. */
 export type LyraExportLineEnding = '\n' | '\r\n';
-
-const EXPORT_DELIMITER: ComplexAttributeConverter<LyraExportDelimiter> = {
-  fromAttribute: (value) => {
-    const v = (value ?? '').trim().toLowerCase();
-    if (v === 'tab' || v === '\t') return '\t';
-    return v === ';' || v === 'auto' ? v : ',';
-  },
-};
-
-const EXPORT_LINE_ENDING: ComplexAttributeConverter<LyraExportLineEnding> = {
-  fromAttribute: (value) => {
-    const v = (value ?? '').trim().toLowerCase();
-    return v === 'lf' || v === '\n' ? '\n' : '\r\n';
-  },
-};
 
 /** The export trigger's compact treatments. Unset preserves its established chrome. */
 export type LyraExportButtonAppearance = Extract<LyraAppearance, 'outlined' | 'plain'> | 'quiet';
@@ -343,7 +332,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  or `'auto'` (`';'` when the effective locale's decimal separator is a comma, else `','`).
    *  A field containing the active delimiter, a quote, CR or LF is quoted. Unknown values behave
    *  as `','`. Never applies to JSON. */
-  @property({ converter: EXPORT_DELIMITER }) delimiter: LyraExportDelimiter = ',';
+  @property({ converter: exportDelimiterConverter }) delimiter: LyraExportDelimiter = ',';
   /** Decimal mark of numbers in the built-in CSV download: `'.'`, `','` or `'auto'` (the effective
    *  locale's, the same lookup `delimiter="auto"` uses). Unset (the default; also a blank or
    *  unknown value) follows `delimiter`: `'auto'` with the auto delimiter, otherwise `'.'`, so an
@@ -354,7 +343,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   @property({ converter: exportDecimalConverter }) decimal?: LyraExportDecimal | undefined;
   /** Row terminator of the built-in CSV download: `'\r\n'` (default, attribute `crlf`) or `'\n'`
    *  (attribute `lf`). Never applies to JSON. */
-  @property({ attribute: 'line-ending', converter: EXPORT_LINE_ENDING }) lineEnding: LyraExportLineEnding = '\r\n';
+  @property({ attribute: 'line-ending', converter: exportLineEndingConverter }) lineEnding: LyraExportLineEnding = '\r\n';
   private _formats: readonly LyraExportFormatOption[] = Object.freeze(['csv']);
   private formatsSource?: unknown;
 

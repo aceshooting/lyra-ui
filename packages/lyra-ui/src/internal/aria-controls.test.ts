@@ -5,11 +5,9 @@ import {
   acquireAriaControls,
   acquireAriaDescription,
   acquireResolvedAriaRelationship,
-  describeElement,
   syncAriaControlsElements,
   syncAriaDescribedByElements,
   type ResolvedAriaRelationship,
-  undescribeElement,
 } from './aria-controls.js';
 import { resolveIdReferencesIn } from './aria-reflection.js';
 
@@ -189,11 +187,10 @@ it('adds and restores same-root descriptions through the serialized relationship
   `);
   const target = root.querySelector<HTMLButtonElement>('button')!;
   const owned = root.querySelector<HTMLElement>('#owned')!;
-  const applied = describeElement(target, owned);
+  const lease = acquireAriaDescription(target, [owned]);
 
   expect(target.getAttribute('aria-describedby')).to.equal('existing owned');
-  expect(applied.assigned).to.equal(false);
-  undescribeElement(applied);
+  lease.release();
   expect(target.getAttribute('aria-describedby')).to.equal('existing');
 });
 
@@ -751,25 +748,22 @@ it('updates a cross-root description handle without releasing its peer or author
   const first = shadow.querySelector<HTMLElement>('#handle-first')!;
   const next = shadow.querySelector<HTMLElement>('#handle-next')!;
   const cleanup = installElementReferenceReflection(target, 'aria-describedby', [baseline]);
-  const applied = describeElement(target, first);
+  const lease = acquireAriaDescription(target, [first]);
   const peer = acquireAriaDescription(target, [peerSource]);
   try {
-    expect(applied.had).to.equal(true);
-    expect(applied.value).to.equal('');
-    expect(applied.target === target).to.equal(true);
-    expect(applied.assigned).to.equal(true);
+    expect(lease.target === target).to.equal(true);
     expect(reflectedIds(target, 'aria-describedby')).to.deep.equal([baseline.id, first.id, peerSource.id]);
-    applied.update([next]);
+    lease.update([next]);
     expect(reflectedIds(target, 'aria-describedby')).to.deep.equal([baseline.id, next.id, peerSource.id]);
-    undescribeElement(applied);
+    lease.release();
     expect(reflectedIds(target, 'aria-describedby')).to.deep.equal([baseline.id, peerSource.id]);
     peer.release();
     expect(reflectedIds(target, 'aria-describedby')).to.deep.equal([baseline.id]);
     expect(target.getAttribute('aria-describedby')).to.equal('');
-    undescribeElement(applied);
+    lease.release();
     expect(reflectedIds(target, 'aria-describedby')).to.deep.equal([baseline.id]);
   } finally {
-    applied.release();
+    lease.release();
     peer.release();
     cleanup();
   }

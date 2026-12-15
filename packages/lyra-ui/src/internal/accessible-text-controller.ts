@@ -128,7 +128,7 @@ export class AccessibleTextController implements ReactiveController {
   /** Rebind after a render path or assigned content changes. */
   bind(): void {
     const pending = this.bindObserver();
-    if (pending.length && this.active && this.enabled) this.notify(pending);
+    if (pending.length && this.active && this.enabled && this.host.isConnected) this.notify(pending);
   }
 
   private bindObserver(): MutationRecord[] {
@@ -236,11 +236,13 @@ export class AccessibleTextController implements ReactiveController {
   private changed(records: MutationRecord[] = []): void {
     if (!this.active || !this.enabled || !this.host.isConnected) return;
     this.bind();
+    if (!this.active || !this.enabled || !this.host.isConnected) return;
     this.notify(records);
   }
 
   private notify(records: readonly MutationRecord[]): void {
     this.onChange(records);
+    if (!this.active || !this.enabled || !this.host.isConnected) return;
     if (!records.some((record) => record.type === 'attributes' &&
       ['class', 'style', 'hidden'].includes(record.attributeName!))) return;
     // Slot inheritance can settle after mutation delivery, particularly when a visible descendant
@@ -248,7 +250,7 @@ export class AccessibleTextController implements ReactiveController {
     if (this.visibilityFrame.pending || this.visibilityTimer.pending) return;
     this.visibilityFrame.schedule(() => {
       this.visibilityTimer.schedule(0, () => {
-        if (this.active && this.enabled) this.onChange([]);
+        if (this.active && this.enabled && this.host.isConnected) this.onChange([]);
       });
     });
   }

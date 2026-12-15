@@ -1710,4 +1710,116 @@ describe('CheckedFormAssociated', () => {
     expect(ctl.reportValidity()).to.equal(false);
     expect(host.matches(':state(user-invalid)')).to.equal(true);
   });
+
+  it('guards synchronous attribute reflection against setter re-entry and invokes valueWritten once with the true previous value', async () => {
+    const writes: string[] = [];
+    class SpyChk extends CheckedFormAssociated(LyraElement) {
+      override render() {
+        return html``;
+      }
+      protected override valueWritten(previous: string): void {
+        writes.push(previous);
+      }
+    }
+    const spyTag = tag('demo-chk-reentry-spy');
+    if (!customElements.get(spyTag)) customElements.define(spyTag, SpyChk);
+
+    const el = (await fixture(html`<lr-demo-chk-reentry-spy></lr-demo-chk-reentry-spy>`)) as SpyChk;
+    await el.updateComplete;
+    writes.length = 0;
+
+    el.value = 'yes';
+    expect(writes).to.deep.equal(['on']);
+    expect(el.getAttribute('value')).to.equal('yes');
+
+    el.value = null;
+    expect(writes).to.deep.equal(['on', 'yes']);
+    expect(el.hasAttribute('value')).to.equal(false);
+    expect(el.value).to.equal('on');
+    await el.updateComplete;
+    expect(el.hasAttribute('value'), 'queued update does not re-reflect cleared value').to.equal(false);
+
+    el.setAttribute('value', 'from-attr');
+    expect(writes).to.deep.equal(['on', 'yes', 'on']);
+  });
+
+  it('guards name, disabled, and required synchronous reflection against re-entry and skips redundant async reflection', async () => {
+    const ctl = (await fixture(html`<lr-demo-ctl></lr-demo-ctl>`)) as unknown as Ctl;
+    const host = ctl as unknown as HTMLElement;
+    await ctl.updateComplete;
+
+    const calls: Array<{ name: PropertyKey | undefined; oldValue: unknown; reflect: boolean | undefined }> = [];
+    const originalRequestUpdate = ctl.requestUpdate.bind(ctl);
+    (ctl as unknown as { requestUpdate: typeof originalRequestUpdate }).requestUpdate = (
+      name,
+      oldValue,
+      options,
+    ) => {
+      calls.push({ name, oldValue, reflect: options?.reflect });
+      return originalRequestUpdate(name, oldValue, options);
+    };
+
+    ctl.name = 'alpha';
+    ctl.disabled = true;
+    ctl.required = true;
+    expect(calls).to.deep.equal([
+      { name: 'name', oldValue: '', reflect: false },
+      { name: 'disabled', oldValue: false, reflect: false },
+      { name: 'required', oldValue: false, reflect: false },
+    ]);
+
+    let asyncAttrWrites = 0;
+    const origSet = host.setAttribute.bind(host);
+    const origRemove = host.removeAttribute.bind(host);
+    const origToggle = host.toggleAttribute.bind(host);
+    host.setAttribute = (...args) => { asyncAttrWrites += 1; return origSet(...args); };
+    host.removeAttribute = (...args) => { asyncAttrWrites += 1; return origRemove(...args); };
+    host.toggleAttribute = (...args) => { asyncAttrWrites += 1; return origToggle(...args); };
+    try {
+      await ctl.updateComplete;
+      expect(asyncAttrWrites, 'no second reflection during update()').to.equal(0);
+    } finally {
+      host.setAttribute = origSet;
+      host.removeAttribute = origRemove;
+      host.toggleAttribute = origToggle;
+    }
+  });
+
+  it('does not mark a control interacted when focus moves between slotted children and its shadow field', async function () {
+    if (!supportsCustomStates) this.skip();
+    class SlottedFieldCtl extends FormAssociated(LyraElement) {
+      override render() {
+        return html`<slot name="prefix"></slot><slot name="start"></slot><input part="input" />`;
+      }
+    }
+    const slottedTag = tag('demo-slotted-focus-ctl');
+    if (!customElements.get(slottedTag)) customElements.define(slottedTag, SlottedFieldCtl);
+
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-demo-slotted-focus-ctl required>
+        <button id="prefix-btn" slot="prefix" type="button">Prefix</button>
+        <button id="start-btn" slot="start" type="button">Start</button>
+      </lr-demo-slotted-focus-ctl>
+      <button id="outside-btn" type="button">Outside</button>
+    </div>`);
+    const ctl = wrapper.querySelector(slottedTag) as SlottedFieldCtl;
+    await ctl.updateComplete;
+    const prefixBtn = wrapper.querySelector<HTMLButtonElement>('#prefix-btn')!;
+    const startBtn = wrapper.querySelector<HTMLButtonElement>('#start-btn')!;
+    const outsideBtn = wrapper.querySelector<HTMLButtonElement>('#outside-btn')!;
+    const innerInput = ctl.shadowRoot!.querySelector<HTMLInputElement>('input')!;
+
+    prefixBtn.focus();
+    innerInput.focus();
+    expect(ctl.internals.states.has('user-invalid'), 'slotted prefix to shadow input stays pristine').to.equal(false);
+
+    startBtn.focus();
+    expect(ctl.internals.states.has('user-invalid'), 'shadow input to slotted start stays pristine').to.equal(false);
+
+    innerInput.focus();
+    expect(ctl.internals.states.has('user-invalid'), 'slotted start to shadow input stays pristine').to.equal(false);
+
+    outsideBtn.focus();
+    expect(ctl.internals.states.has('user-invalid'), 'leaving the control marks interaction').to.equal(true);
+  });
 });

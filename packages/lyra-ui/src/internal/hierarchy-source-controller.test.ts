@@ -5,7 +5,12 @@ import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { deepActiveElementIn } from './active-element.js';
 import type { LyraHierarchySource, LyraHierarchyQuery, LyraHierarchyRow } from '../data-sources.js';
 import type { LyraTree, LyraTreeNodeData } from '../components/data/tree/tree.class.js';
+import type { LyraTraceTree, TraceTreeSource } from '../components/agent-tools/trace-tree/trace-tree.class.js';
+import type { LyraJsonViewer, JsonViewerTreeSource } from '../components/utility/json-viewer/json-viewer.class.js';
+import type { HierarchySourceController } from './hierarchy-source-controller.js';
 import '../components/lr-tree.js';
+import '../components/lr-trace-tree.js';
+import '../components/lr-json-viewer.js';
 
 type Source = LyraHierarchySource<LyraTreeNodeData, LyraHierarchyQuery>;
 const row = (index: number): LyraHierarchyRow<LyraTreeNodeData> => ({ key: `n${index}`, value: { id: `n${index}`, label: `Node ${index}` },
@@ -289,4 +294,115 @@ it('navigates to the last enabled row when animation frames are suspended in a b
     if (ownHidden) Object.defineProperty(document, 'hidden', ownHidden);
     else Reflect.deleteProperty(document, 'hidden');
   }
+});
+
+it('preserves external focus when reveal or navigate runs with focus: false, while updating active row state', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div><input id="outside" /><lr-tree label="Silent reveal" .treeSource=${provider()}></lr-tree></div>`);
+  const outside = container.querySelector<HTMLInputElement>('#outside')!;
+  const el = container.querySelector<LyraTree>('lr-tree')!;
+  await ready(el);
+  await focusByKeyboard(outside);
+  expect(deepActiveElementIn(document)?.id).to.equal('outside');
+
+  const control = (el as unknown as { hierarchy: HierarchySourceController<LyraTreeNodeData> }).hierarchy;
+  expect(await control.reveal('n9', { focus: false })).to.equal(true);
+  expect(deepActiveElementIn(document)?.id).to.equal('outside');
+  expect(control.activeIndex).to.equal(9);
+  expect(control.activeKey).to.equal('n9');
+  expect(el.shadowRoot!.querySelector('[data-source-key="n9"]')?.getAttribute('tabindex')).to.equal('0');
+
+  expect(await control.navigate(2, 0, outside, { focus: false })).to.equal(true);
+  expect(deepActiveElementIn(document)?.id).to.equal('outside');
+  expect(control.activeIndex).to.equal(2);
+  expect(control.activeKey).to.equal('n2');
+  expect(el.shadowRoot!.querySelector('[data-source-key="n2"]')?.getAttribute('tabindex')).to.equal('0');
+
+  // Explicit revealSourceKey() still moves focus by default.
+  expect(await el.revealSourceKey('n7')).to.equal(true);
+  expect(deepActiveElementIn(document)?.getAttribute('data-source-key')).to.equal('n7');
+
+  // When focus is already inside the host shadow root, focus: false follows the revealed row.
+  expect(await control.reveal('n4', { focus: false })).to.equal(true);
+  expect(deepActiveElementIn(document)?.getAttribute('data-source-key')).to.equal('n4');
+});
+
+it('preserves external focus when trace-tree activeSpanId and json-viewer search reveal rows', async () => {
+  const traceSource: TraceTreeSource = {
+    revision: 1,
+    async project(request) {
+      const index = request.action.type === 'reveal' ? Number(request.action.key.slice(4)) : undefined;
+      return {
+        state: 'trace',
+        total: 10,
+        summary: { startMs: 0, endMs: 100 },
+        rows: {
+          count: 10,
+          keyAt: (i) => `span${i}`,
+          indexOfKey: (key: string | number) => Number(String(key).slice(4)),
+          itemAt: (i) => ({
+            key: `span${i}`,
+            value: { id: `span${i}`, name: `Span ${i}`, kind: 'tool', status: 'success', startMs: i * 10, endMs: i * 10 + 5 },
+            parentKey: null,
+            level: 1,
+            position: i + 1,
+            setSize: 10,
+            childCount: 0,
+            expanded: false,
+            selected: false,
+          }),
+        },
+        ...(index !== undefined ? { focusIndex: index } : {}),
+      };
+    },
+  };
+  const jsonSource: JsonViewerTreeSource = {
+    revision: 1,
+    async project(request) {
+      const index = request.action.type === 'reveal' ? Number(request.action.key.slice(1)) : undefined;
+      return {
+        state: 'json',
+        total: 10,
+        rows: {
+          count: 10,
+          keyAt: (i) => `k${i}`,
+          indexOfKey: (key: string | number) => Number(String(key).slice(1)),
+          itemAt: (i) => ({
+            key: `k${i}`,
+            value: { name: `field${i}`, path: `k${i}`, kind: 'scalar', value: `value ${i}` },
+            parentKey: null,
+            level: 1,
+            position: i + 1,
+            setSize: 10,
+            childCount: 0,
+            expanded: false,
+            selected: false,
+          }),
+        },
+        ...(index !== undefined ? { focusIndex: index } : {}),
+      };
+    },
+    async search() {
+      return { hits: [{ key: 'k8' }, { key: 'k9' }], total: 2, exhaustive: true };
+    },
+  };
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <input id="search-box" />
+    <lr-trace-tree .treeSource=${traceSource}></lr-trace-tree>
+    <lr-json-viewer .treeSource=${jsonSource}></lr-json-viewer>
+  </div>`);
+  const input = wrapper.querySelector<HTMLInputElement>('#search-box')!;
+  const trace = wrapper.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  const json = wrapper.querySelector<LyraJsonViewer>('lr-json-viewer')!;
+  await waitUntil(() => Boolean(trace.shadowRoot!.querySelector('[data-source-key="span0"]')));
+  await waitUntil(() => Boolean(json.shadowRoot!.querySelector('[data-source-key="k0"]')));
+
+  await focusByKeyboard(input);
+  trace.activeSpanId = 'span9';
+  await waitUntil(() => trace.shadowRoot!.querySelector('[data-source-key="span9"]')?.getAttribute('tabindex') === '0');
+  expect(deepActiveElementIn(document)?.id).to.equal('search-box');
+
+  expect(await json.runSearch('value')).to.equal(2);
+  expect(await json.searchNext()).to.equal(true);
+  expect(json.shadowRoot!.querySelector('[data-source-key="k8"]')?.getAttribute('tabindex')).to.equal('0');
+  expect(deepActiveElementIn(document)?.id).to.equal('search-box');
 });

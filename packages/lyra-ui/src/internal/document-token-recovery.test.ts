@@ -268,3 +268,59 @@ it('keeps explicit token adoption working alongside a non-replaceable adopter fr
     expect(space(doc)).to.equal('0.75rem');
   } finally { element.remove(); }
 });
+
+it('retries loading unfilled token layer text when adoptLyraTokens is called after a failed fetch', async () => {
+  const { element, doc, view } = frame();
+  try {
+    const tokensUrl = new URL('./document-tokens.ts', import.meta.url).href;
+    const cssTsUrl = new URL('./document-token-css.generated.ts', import.meta.url).href;
+    const cssJsUrl = new URL('./document-token-css.generated.js', import.meta.url).href;
+    const missingUrl = 'data:text/javascript,throw new Error("layer css unavailable")';
+    const importMap = doc.createElement('script');
+    importMap.type = 'importmap';
+    importMap.textContent = JSON.stringify({
+      imports: {
+        [cssTsUrl]: missingUrl,
+        [cssJsUrl]: missingUrl,
+      },
+    });
+    doc.head.append(importMap);
+
+    const result = new Promise<{
+      firstWasPromise: boolean;
+      clearedAfterFailure: boolean;
+      retryWasPromise: boolean;
+      distinctPromise: boolean;
+    }>((resolve, reject) => {
+      view.addEventListener('message', (event) => resolve(event.data), { once: true });
+      setTimeout(() => reject(new Error('token retry test timed out')), 5000);
+    });
+    const script = doc.createElement('script');
+    script.type = 'module';
+    script.textContent = `
+      import { adoptLyraTokens, lyraTokenLayerPending } from ${JSON.stringify(tokensUrl)};
+      adoptLyraTokens(document);
+      const first = lyraTokenLayerPending();
+      await first;
+      const afterFailure = lyraTokenLayerPending();
+      adoptLyraTokens(document);
+      const retry = lyraTokenLayerPending();
+      await retry;
+      window.postMessage({
+        firstWasPromise: first instanceof Promise,
+        clearedAfterFailure: afterFailure === undefined,
+        retryWasPromise: retry instanceof Promise,
+        distinctPromise: retry !== first,
+      });
+    `;
+    doc.head.append(script);
+    expect(await result).to.deep.equal({
+      firstWasPromise: true,
+      clearedAfterFailure: true,
+      retryWasPromise: true,
+      distinctPromise: true,
+    });
+  } finally {
+    element.remove();
+  }
+});

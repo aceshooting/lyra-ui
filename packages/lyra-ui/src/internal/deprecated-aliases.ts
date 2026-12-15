@@ -5,9 +5,6 @@ import type { LyraAliasMapping, LyraDeprecatedAliases } from './deprecated-alias
 
 export type { LyraAliasMapping, LyraDeprecatedAliases } from './deprecated-alias-types.js';
 
-/** Mapping for an inverted boolean pair (`closable` versus `without-close-button`). */
-export const invertAlias: LyraAliasMapping = (value) => !value;
-
 interface AliasLink {
   readonly partner: string;
   readonly map: LyraAliasMapping | undefined;

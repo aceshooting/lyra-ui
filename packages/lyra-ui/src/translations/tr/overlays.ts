@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Komut',
   kbdControlWord: 'Denetim',
   kbdOptionWord: 'Seçenek',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

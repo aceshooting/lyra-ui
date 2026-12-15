@@ -52,14 +52,22 @@ export class AnchoredDisclosureController implements ReactiveController {
   }
 
   /**
-   * Opens unless a listener cancels `lr-show` or `refuse()` returns true (checked after the
-   * event, for example a peer that will not close). A vetoed open re-syncs the `open` attribute.
+   * Opens unless a listener cancels `lr-show`, `refuse()` returns true (checked after the
+   * event, for example a peer that will not close), or a connected host is detached or adopted
+   * during preflight. A vetoed or aborted open re-syncs the `open` attribute.
    */
   show(refuse?: () => boolean): Promise<void> {
     const { host } = this.options;
     if (this.open) return Promise.resolve();
     return this.gate.request(true, () => {
-      if (this.options.emit('lr-show', true) || refuse?.() === true) {
+      const wasConnected = host.isConnected;
+      const ownerDocument = host.ownerDocument;
+      if (
+        this.options.emit('lr-show', true) ||
+        this.leftOriginDocument(wasConnected, ownerDocument) ||
+        refuse?.() === true ||
+        this.leftOriginDocument(wasConnected, ownerDocument)
+      ) {
         this.syncOpenAttribute();
         return;
       }
@@ -72,10 +80,21 @@ export class AnchoredDisclosureController implements ReactiveController {
 
   /** Closes unless a listener cancels `lr-hide`; `beforeClose` runs once the close is committed. */
   hide(beforeClose?: () => void): Promise<void> {
+    const { host } = this.options;
     if (!this.open) return Promise.resolve();
     return this.gate.request(false, () => {
+      const wasConnected = host.isConnected;
+      const ownerDocument = host.ownerDocument;
       if (this.options.emit('lr-hide', true)) {
         this.syncOpenAttribute();
+        return;
+      }
+      if (this.leftOriginDocument(wasConnected, ownerDocument)) {
+        if (!this.open) return;
+        beforeClose?.();
+        this.reset();
+        this.options.setOpen(false);
+        this.options.afterHide();
         return;
       }
       return this.forceClose(beforeClose);
@@ -126,6 +145,11 @@ export class AnchoredDisclosureController implements ReactiveController {
       },
       onSettled: () => { options.emit(event, false); },
     });
+  }
+
+  private leftOriginDocument(wasConnected: boolean, ownerDocument: Document): boolean {
+    const { host } = this.options;
+    return wasConnected && (!host.isConnected || host.ownerDocument !== ownerDocument);
   }
 
   /** A vetoed transition must leave the reflected attribute agreeing with the property. */

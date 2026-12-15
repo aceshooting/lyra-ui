@@ -129,6 +129,7 @@ describe('engine-3d', () => {
     expect(webgl2Available(fakeCanvas(context))).to.equal(true);
     expect(released).to.equal(1);
     expect(webgl2Available(fakeCanvas(null))).to.equal(false);
+    expect(webgl2Available(fakeCanvas(undefined))).to.equal(false);
     expect(webgl2Available(() => { throw new Error('blocked'); })).to.equal(false);
     expect(typeof webgl2Available()).to.equal('boolean');
   });

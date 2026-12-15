@@ -93,6 +93,7 @@ import type { LyraEnvListEventMap } from '../components/data/env-list/env-list.c
 import type { LyraFileTreeEventMap } from '../components/data/file-tree/file-tree.class.js';
 import type { LyraFlowCanvasEventMap } from '../components/data/flow-canvas/flow-canvas.class.js';
 import type { LyraFlowControlsEventMap } from '../components/data/flow-controls/flow-controls.class.js';
+import type { LyraGanttEventMap } from '../components/data/gantt/gantt.class.js';
 import type { LyraGraphQueryBuilderEventMap } from '../components/data/graph-query-builder/graph-query-builder.class.js';
 import type { LyraHeatmapEventMap } from '../components/data/heatmap/heatmap-model.js';
 import type { LyraKanbanEventMap } from '../components/data/kanban/kanban.class.js';
@@ -134,6 +135,7 @@ import type { LyraPeriodPickerEventMap } from '../components/forms/period-picker
 import type { LyraPhoneInputEventMap } from '../components/forms/phone-input/phone-input.class.js';
 import type { LyraRadioGroupEventMap } from '../components/forms/radio/radio-group.class.js';
 import type { LyraRadioEventMap } from '../components/forms/radio/radio.class.js';
+import type { LyraRichTextEditorEventMap } from '../components/forms/rich-text-editor/rich-text-editor.class.js';
 import type { LyraRubricFormEventMap } from '../components/forms/rubric-form/rubric-form.class.js';
 import type { LyraSelectEventMap } from '../components/forms/select/select.class.js';
 import type { LyraSignaturePadEventMap } from '../components/forms/signature-pad/signature-pad.class.js';
@@ -407,6 +409,7 @@ export interface LyraTagEventTypes {
   'lr-filter-bar': LyraFilterBarEventMap;
   'lr-flow-canvas': LyraFlowCanvasEventMap;
   'lr-flow-controls': LyraFlowControlsEventMap;
+  'lr-gantt': LyraGanttEventMap;
   'lr-generation-metrics': LyraGenerationMetricsEventMap;
   'lr-geojson-viewer': LyraGeoJsonViewerEventMap;
   'lr-graph': LyraGraphEventMap;
@@ -510,6 +513,7 @@ export interface LyraTagEventTypes {
   'lr-retrieval-results': LyraRetrievalResultsEventMap;
   'lr-retrieval-search': LyraRetrievalSearchEventMap;
   'lr-retrieval-trace': LyraRetrievalTraceEventMap;
+  'lr-rich-text-editor': LyraRichTextEditorEventMap;
   'lr-rubric-form': LyraRubricFormEventMap;
   'lr-sankey': LyraSankeyEventMap;
   'lr-scatter-chart': LyraChartEventMap;
@@ -648,6 +652,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-eval-run': { 'lr-example-tool-approval-decide-request': true, 'lr-toggle-request': true },
   'lr-export-button': { 'lr-export-request': true, 'lr-hide': true, 'lr-show': true },
   'lr-file-input': { 'lr-invalid': true },
+  'lr-gantt': { 'lr-task-move': true, 'lr-task-progress': true, 'lr-task-resize': true },
   'lr-graph-legend': { 'lr-visibility-change-request': true },
   'lr-graph-query-builder': { 'lr-invalid': true, 'lr-query-delete-request': true, 'lr-query-load-request': true, 'lr-query-run-request': true, 'lr-query-save-request': true },
   'lr-histogram': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
@@ -698,6 +703,7 @@ export const LYRA_EVENT_CANCELABLE: {
   'lr-recurrence-input': { 'lr-change-request': true, 'lr-invalid': true },
   'lr-reorder-list': { 'lr-reorder-request': true },
   'lr-responsive-panel': { 'lr-close-request': true },
+  'lr-rich-text-editor': { 'lr-invalid': true, 'lr-paste': true },
   'lr-rubric-form': { 'lr-invalid': true },
   'lr-scatter-chart': { 'lr-datum-visibility-change-request': true, 'lr-legend-visibility-change-request': true },
   'lr-scheduler': { 'lr-event-create': true, 'lr-event-move': true, 'lr-event-resize': true },

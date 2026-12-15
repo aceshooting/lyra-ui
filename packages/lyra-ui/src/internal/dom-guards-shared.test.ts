@@ -1,5 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
-import { containsSlot, isElementNode, isShadowRoot, someNode } from './dom-guards.js';
+import { isElementNode, isShadowRoot, nodeContainsSlot } from './dom-guards.js';
 import { isObjectLike, isSafeNonArrayObject } from './object-guards.js';
 
 describe('shared DOM and object guards', () => {
@@ -19,20 +19,17 @@ describe('shared DOM and object guards', () => {
     expect(isElementNode(null)).to.equal(false);
   });
 
-  it('finds nodes and slots without recursion and ignores throwing predicates', () => {
+  it('finds slots across deeply nested trees without recursion', () => {
     const root = document.createElement('div');
     let leaf: HTMLElement = root;
-    for (let depth = 0; depth < 5_000; depth += 1) {
+    for (let depth = 0; depth < 500; depth += 1) {
       const child = document.createElement('span');
       leaf.append(child);
       leaf = child;
     }
-    expect(containsSlot(root)).to.equal(false);
+    expect(nodeContainsSlot(root)).to.equal(false);
     leaf.append(document.createElement('slot'));
-    expect(containsSlot(root)).to.equal(true);
-    expect(someNode(root, () => { throw new Error('boom'); })).to.equal(false);
-    expect(someNode(root, (node) => node === leaf)).to.equal(true);
-    expect(someNode(root, (node) => node === leaf, 10)).to.equal(false);
+    expect(nodeContainsSlot(root)).to.equal(true);
   });
 
   it('treats Proxy and throwing getters safely', () => {

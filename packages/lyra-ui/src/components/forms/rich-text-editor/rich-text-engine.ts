@@ -1,0 +1,678 @@
+import type { DOMSerializer, MarkType, Node as PMNode, NodeType, ResolvedPos, Schema, Slice } from 'prosemirror-model';
+import type { Command, EditorState, Plugin, Transaction } from 'prosemirror-state';
+import type { EditorView } from 'prosemirror-view';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import type { HtmlSanitizer } from '../../../internal/optional-peer-capabilities.js';
+import type { ProseMirrorKit } from '../../../internal/prosemirror-loader.js';
+import {
+  richTextFragmentHtml,
+  richTextLinkSchemes,
+  sanitizeRichTextHtml,
+  type RichTextImagePolicy,
+} from '../../../internal/rich-text-sanitize.js';
+import { safeLinkHrefWithin } from '../../../internal/safe-url.js';
+import type { FormatToolbarAction } from '../../../internal/format-toolbar.js';
+import {
+  createRichTextSchema,
+  createRichTextValueSerializer,
+  nearestHeadingLevel,
+  parseHeadingLevels,
+  parseOrderedListStart,
+} from './rich-text-schema.js';
+
+/** Where content entering the editor came from. */
+export type RichTextIngressSource = 'paste' | 'drop' | 'value' | 'insert';
+
+/** Settings the engine reads live from its host. */
+export interface RichTextEngineSettings {
+  images(): RichTextImagePolicy;
+  headingLevels(): string;
+  linkSchemes(): string | null;
+  linkTarget(): string;
+  linkRel(): string;
+  inputRules(): boolean;
+  editable(): boolean;
+  /** Attributes of the editable element (role, name, state). */
+  attributes(): Record<string, string>;
+}
+
+/** Notifications from the engine to its host. */
+export interface RichTextEngineCallbacks {
+  /** A transaction changed the document; `api` marks a host-initiated edit. */
+  documentChanged(origin: 'user' | 'api'): void;
+  selectionChanged(): void;
+  filtered(source: RichTextIngressSource, removed: number): void;
+  /** A keydown the host may claim (formatting chords, `Alt+F10`); `true` consumes it. */
+  keydown(event: KeyboardEvent): boolean;
+  /** A paste is about to be ingested; `true` means the host took it over. */
+  paste(event: ClipboardEvent): boolean;
+}
+
+/** Options of a host-initiated format. */
+export interface RichTextFormatOptions {
+  level?: number;
+  href?: string;
+}
+
+/** The engine surface the element drives; it owns one `EditorView`. */
+export interface RichTextEngine {
+  readonly dom: HTMLElement;
+  /** Canonical HTML and removed count from parsing the initial content once at mount. */
+  readonly initial: { readonly html: string; readonly removed: number };
+  /** Sanitizes, parses and serializes `html` without changing the editor. */
+  canonicalize(html: string): { html: string; removed: number };
+  /** Replaces the document silently (clears history; fires nothing) and returns its canonical HTML. */
+  setContent(html: string, options?: { readonly onlyIfChanged?: boolean }): { html: string; removed: number; changed: boolean };
+  getHtml(): string;
+  isEmpty(): boolean;
+  getText(): string;
+  hasImage(): boolean;
+  apply(action: FormatToolbarAction, options?: RichTextFormatOptions): boolean;
+  isActive(action: FormatToolbarAction): boolean;
+  canApply(action: FormatToolbarAction, options?: RichTextFormatOptions): boolean;
+  /** The href of the link at the selection, if any. */
+  linkHref(): string | null;
+  removeLink(): boolean;
+  insert(content: string, as: 'text' | 'html'): boolean;
+  selectAll(): void;
+  selectedText(): string;
+  isSelectionEmpty(): boolean;
+  selectionRange(): readonly [number, number];
+  selectionRect(): DOMRect | null;
+  textBeforeCaret(max: number): string;
+  caretRect(): DOMRect | null;
+  replaceBeforeCaret(length: number, text: string): boolean;
+  /** Re-reads settings that shape the view (editable, attributes, input rules). */
+  refresh(): void;
+  focus(): void;
+  destroy(): void;
+}
+
+const API_META = 'lr-rich-text-api';
+
+/** Mounts a ProseMirror editor into `mount`; the view finds the enclosing shadow root itself. */
+export function createRichTextEngine(
+  kit: ProseMirrorKit,
+  purify: HtmlSanitizer,
+  mount: HTMLElement,
+  initialHtml: string,
+  settings: RichTextEngineSettings,
+  callbacks: RichTextEngineCallbacks,
+  isMac: boolean,
+): RichTextEngine {
+  const document = mount.ownerDocument;
+  const schemaSettings = {
+    headingLevels: () => parseHeadingLevels(settings.headingLevels()),
+    images: settings.images,
+    linkSchemes: settings.linkSchemes,
+    linkTarget: settings.linkTarget,
+    linkRel: settings.linkRel,
+  };
+  const schema: Schema = createRichTextSchema(kit, schemaSettings);
+  const valueSerializer: DOMSerializer = createRichTextValueSerializer(kit, schema, schemaSettings);
+  const parser = kit.model.DOMParser.fromSchema(schema);
+  const nodes = schema.nodes as Record<string, NodeType>;
+  const marks = schema.marks as Record<string, MarkType>;
+  const { toggleMark, setBlockType, wrapIn, lift, chainCommands, exitCode, baseKeymap } = kit.commands;
+  const { wrapInList, splitListItem, sinkListItem, liftListItem } = kit.schemaList;
+  const { undo, redo, undoDepth, redoDepth } = kit.history;
+
+  let pendingSource: RichTextIngressSource | null = null;
+  let pendingRemoved = 0;
+  let pendingToken = 0;
+  let destroyed = false;
+
+  const flushPendingFilter = (expectedToken?: number): void => {
+    if (expectedToken !== undefined && expectedToken !== pendingToken) return;
+    const source = pendingSource;
+    const removed = pendingRemoved;
+    pendingSource = null;
+    pendingRemoved = 0;
+    if (!destroyed && source && removed > 0) callbacks.filtered(source, removed);
+  };
+
+  const beginPendingFilter = (source: RichTextIngressSource): void => {
+    pendingSource = source;
+    pendingRemoved = 0;
+    const token = ++pendingToken;
+    queueMicrotask(() => flushPendingFilter(token));
+  };
+
+  const sanitize = (html: string) => sanitizeRichTextHtml(purify, html, {
+    images: settings.images(),
+    linkSchemes: settings.linkSchemes(),
+    document,
+  });
+
+  const parseDoc = (html: string): { doc: PMNode; removed: number } => {
+    const result = sanitize(html);
+    return { doc: parser.parse(result.content), removed: result.removed };
+  };
+
+  const isEmptyDoc = (doc: PMNode): boolean =>
+    doc.childCount === 1 && doc.firstChild!.type === nodes['paragraph'] && doc.firstChild!.content.size === 0;
+
+  const serialize = (doc: PMNode): string => {
+    if (isEmptyDoc(doc)) return '';
+    const holder = document.createElement('div');
+    holder.append(valueSerializer.serializeFragment(doc.content, { document }));
+    return holder.innerHTML;
+  };
+
+  const editableGuard = (command: Command): Command => (state, dispatch, view) =>
+    settings.editable() ? command(state, dispatch, view) : false;
+
+  const insertHardBreak: Command = (state, dispatch) => {
+    dispatch?.(state.tr.replaceSelectionWith(nodes['hard_break']!.create()).scrollIntoView());
+    return true;
+  };
+
+  const buildInputRules = (): Plugin => {
+    const { inputRules, wrappingInputRule, textblockTypeInputRule } = kit.inputrules;
+    return inputRules({
+      rules: [
+        textblockTypeInputRule(/^(#{1,6})\s$/, nodes['heading']!, (match) => ({
+          level: nearestHeadingLevel(match[1]!.length, parseHeadingLevels(settings.headingLevels())),
+        })),
+        wrappingInputRule(/^\s*>\s$/, nodes['blockquote']!),
+        wrappingInputRule(/^\s*([-+*])\s$/, nodes['bullet_list']!),
+        wrappingInputRule(
+          /^(\d+)\.\s$/,
+          nodes['ordered_list']!,
+          (match) => ({ start: parseOrderedListStart(match[1]) }),
+          (match, node) => {
+            const parsed = Number(match[1]);
+            return Number.isSafeInteger(parsed) && parsed >= 0 &&
+              node.childCount + (node.attrs['start'] as number) === parsed;
+          },
+        ),
+        textblockTypeInputRule(/^```$/, nodes['code_block']!),
+      ],
+    });
+  };
+
+  const guardedBaseKeymap: Record<string, Command> = {};
+  for (const [key, command] of Object.entries(baseKeymap)) {
+    guardedBaseKeymap[key] = key === 'Mod-a' ? command : editableGuard(command);
+  }
+
+  const hostPlugin = new kit.state.Plugin({
+    props: {
+      handleKeyDown: (_view, event) => callbacks.keydown(event),
+      handleDOMEvents: {
+        beforeinput: (view, event) => {
+          // Synthetic intents (the host's cancelable `beforeinput` before a toolbar edit) are
+          // announcements for listeners, not edits: claim them so no later plugin (the history
+          // plugin runs undo on `historyUndo`) acts on them a second time.
+          if (!event.isTrusted) return true;
+          const inputType = (event as InputEvent).inputType;
+          // Formatting comes from the toolbar and shortcuts only; the browser's own commands would
+          // write markup the editor did not choose.
+          if (inputType.startsWith('format')) {
+            event.preventDefault();
+            return true;
+          }
+          if (inputType === 'historyUndo' || inputType === 'historyRedo') {
+            event.preventDefault();
+            if (settings.editable()) (inputType === 'historyUndo' ? undo : redo)(view.state, view.dispatch);
+            return true;
+          }
+          return false;
+        },
+        paste: (view, event) => {
+          if (!settings.editable()) {
+            event.preventDefault();
+            return true;
+          }
+          if (callbacks.paste(event) || destroyed || !settings.editable()) {
+            event.preventDefault();
+            return true;
+          }
+          const data = event.clipboardData;
+          if (data && data.files.length > 0 && !data.getData('text/html') && !data.getData('text/plain')) {
+            event.preventDefault();
+            return true;
+          }
+          if (view.composing) {
+            event.preventDefault();
+            if (!data) return true;
+            const html = data.getData('text/html');
+            const text = data.getData('text/plain');
+            const inCode = Boolean(view.state.selection.$from.parent.type.spec.code);
+            if (html && !inCode) {
+              const result = sanitize(html);
+              const slice: Slice = parser.parseSlice(result.content, { context: view.state.selection.$from });
+              pendingSource = 'paste';
+              pendingRemoved = result.removed;
+              pendingToken++;
+              view.dispatch(view.state.tr.replaceSelection(slice).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+              flushPendingFilter();
+            } else if (text) {
+              view.dispatch(view.state.tr.insertText(text).scrollIntoView().setMeta('paste', true).setMeta('uiEvent', 'paste'));
+            }
+            return true;
+          }
+          beginPendingFilter('paste');
+          return false;
+        },
+        // A read-only cut only copies: ProseMirror's own handler would delete the selection.
+        cut: () => !settings.editable(),
+        drop: (view, event) => {
+          if (!settings.editable() || (event.dataTransfer?.files.length ?? 0) > 0) {
+            event.preventDefault();
+            return true;
+          }
+          if (!event.dataTransfer || !view.posAtCoords({ left: event.clientX, top: event.clientY })) {
+            event.preventDefault();
+            return true;
+          }
+          beginPendingFilter('drop');
+          return false;
+        },
+        click: (_view, event) => {
+          const anchor = event.composedPath().find((node): node is HTMLAnchorElement =>
+            isElementNode(node) && node.localName === 'a');
+          if (!anchor) return false;
+          event.preventDefault();
+          const mod = isMac ? event.metaKey : event.ctrlKey;
+          const href = safeLinkHrefWithin(anchor.getAttribute('href'), richTextLinkSchemes(settings.linkSchemes()));
+          if (mod && href !== null) document.defaultView?.open(href, '_blank', 'noopener,noreferrer');
+          return true;
+        },
+      },
+      transformPastedHTML: (html) => {
+        const result = sanitize(html);
+        pendingRemoved += result.removed;
+        return richTextFragmentHtml(result.content);
+      },
+      handleDrop: (_view, event, slice) => {
+        if (!settings.editable() || (event.dataTransfer?.files.length ?? 0) > 0) {
+          pendingSource = null;
+          pendingRemoved = 0;
+          return true;
+        }
+        if (slice.size === 0) {
+          flushPendingFilter();
+          return true;
+        }
+        return false;
+      },
+    },
+  });
+
+  const plugins = (): Plugin[] => [
+    hostPlugin,
+    kit.history.history(),
+    ...(settings.inputRules() ? [buildInputRules()] : []),
+    kit.keymap.keymap({
+      'Mod-z': editableGuard(undo),
+      'Mod-Shift-z': editableGuard(redo),
+      ...(isMac ? {} : { 'Mod-y': editableGuard(redo) }),
+      Enter: editableGuard(splitListItem(nodes['list_item']!)),
+      'Shift-Enter': editableGuard(chainCommands(exitCode, insertHardBreak)),
+      Tab: editableGuard(sinkListItem(nodes['list_item']!)),
+      'Shift-Tab': editableGuard(liftListItem(nodes['list_item']!)),
+      Backspace: editableGuard(kit.inputrules.undoInputRule),
+    }),
+    kit.keymap.keymap(guardedBaseKeymap),
+  ];
+
+  const createState = (doc: PMNode): EditorState => kit.state.EditorState.create({ doc, plugins: plugins() });
+
+  const initial = parseDoc(initialHtml);
+  const initialCanonical = { html: serialize(initial.doc), removed: initial.removed };
+  let rulesEnabled = settings.inputRules();
+
+  // The host renders the editable element itself; ProseMirror adopts it in place.
+  const view: EditorView = new kit.view.EditorView({ mount }, {
+    state: createState(initial.doc),
+    editable: () => settings.editable(),
+    attributes: () => settings.attributes(),
+    dispatchTransaction(tr: Transaction) {
+      const before = view.state;
+      view.updateState(before.apply(tr));
+      if (pendingSource && (tr.getMeta('paste') || tr.getMeta('uiEvent') === 'drop')) {
+        flushPendingFilter();
+      }
+      if (destroyed) return;
+      if (tr.docChanged) {
+        callbacks.documentChanged(tr.getMeta(API_META) ? 'api' : 'user');
+      }
+      if (destroyed) return;
+      if (tr.docChanged || !before.selection.eq(view.state.selection) || tr.storedMarksSet) callbacks.selectionChanged();
+    },
+  });
+
+  /** A select-all starts in the document node itself; block commands need it in a text block. */
+  const commandState = (state: EditorState): EditorState => {
+    if (!(state.selection instanceof kit.state.AllSelection)) return state;
+    const selection = kit.state.TextSelection.between(state.doc.resolve(0), state.doc.resolve(state.doc.content.size));
+    return state.apply(state.tr.setSelection(selection));
+  };
+
+  const run = (command: Command): boolean =>
+    command(commandState(view.state), (tr) => view.dispatch(tr.setMeta(API_META, true).scrollIntoView()), view);
+
+  const markApplies = (state: EditorState, type: MarkType): boolean => {
+    const { from, to, empty, $from } = state.selection;
+    if (empty) return $from.parent.type.allowsMarkType(type);
+    let applies = false;
+    state.doc.nodesBetween(from, to, (node) => {
+      if (applies) return false;
+      if (node.inlineContent && node.type.allowsMarkType(type)) applies = true;
+      return !applies;
+    });
+    return applies;
+  };
+
+  const markActive = (state: EditorState, type: MarkType): boolean => {
+    const { from, to, empty, $from } = state.selection;
+    if (empty) return Boolean(type.isInSet(state.storedMarks ?? $from.marks()));
+    return state.doc.rangeHasMark(from, to, type);
+  };
+
+  const ancestor = ($pos: ResolvedPos, types: readonly NodeType[]): { node: PMNode; depth: number } | null => {
+    for (let depth = $pos.depth; depth > 0; depth--) {
+      const node = $pos.node(depth);
+      if (types.includes(node.type)) return { node, depth };
+    }
+    return null;
+  };
+
+  const listTypes = [nodes['bullet_list']!, nodes['ordered_list']!];
+
+  /** The text block the selection starts in (a select-all starts in the document itself). */
+  const firstTextblock = (state: EditorState): PMNode | null => {
+    const { $from, from, to } = state.selection;
+    if ($from.parent.isTextblock) return $from.parent;
+    let found: PMNode | null = null;
+    state.doc.nodesBetween(from, to, (node) => {
+      if (found) return false;
+      if (node.isTextblock) found = node;
+      return !found;
+    });
+    return found;
+  };
+
+  const linkRange = (state: EditorState): { from: number; to: number } | null => {
+    const { $from, from, to, empty } = state.selection;
+    const link = marks['link']!;
+    if (!empty) return state.doc.rangeHasMark(from, to, link) ? { from, to } : null;
+    const parent = $from.parent;
+    const index = $from.index();
+    const at = parent.maybeChild(index);
+    const before = $from.textOffset === 0 && index > 0 ? parent.child(index - 1) : at;
+    const anchor = at && link.isInSet(at.marks) ? at : before && link.isInSet(before.marks) ? before : null;
+    if (!anchor) return null;
+    const mark = link.isInSet(anchor.marks)!;
+    let start = index;
+    let end = index;
+    if (anchor === before && anchor !== at) start = end = index - 1;
+    while (start > 0 && mark.isInSet(parent.child(start - 1).marks)) start--;
+    while (end < parent.childCount - 1 && mark.isInSet(parent.child(end + 1).marks)) end++;
+    let pos = $from.start();
+    for (let i = 0; i < start; i++) pos += parent.child(i).nodeSize;
+    let endPos = pos;
+    for (let i = start; i <= end; i++) endPos += parent.child(i).nodeSize;
+    return { from: pos, to: endPos };
+  };
+
+  const headingCommand = (level?: number): Command => (state, dispatch) => {
+    const levels = parseHeadingLevels(settings.headingLevels());
+    const block = firstTextblock(state);
+    const current = block && block.type === nodes['heading'] ? (block.attrs['level'] as number) : 0;
+    let next: number | null;
+    if (level !== undefined) {
+      if (!levels.includes(level)) return false;
+      next = current === level ? null : level;
+    } else {
+      const index = levels.indexOf(current);
+      next = current === 0 ? levels[0]! : index >= 0 && index + 1 < levels.length ? levels[index + 1]! : null;
+    }
+    return next === null
+      ? setBlockType(nodes['paragraph']!)(state, dispatch)
+      : setBlockType(nodes['heading']!, { level: next })(state, dispatch);
+  };
+
+  const listCommand = (type: NodeType): Command => (state, dispatch, editorView) => {
+    const found = ancestor(state.selection.$from, listTypes);
+    if (found && found.node.type === type) return liftListItem(nodes['list_item']!)(state, dispatch, editorView);
+    if (found) {
+      if (dispatch) {
+        const pos = state.selection.$from.before(found.depth);
+        dispatch(state.tr.setNodeMarkup(pos, type, type === nodes['ordered_list'] ? { start: 1 } : null));
+      }
+      return true;
+    }
+    return wrapInList(type)(state, dispatch, editorView);
+  };
+
+  const quoteCommand: Command = (state, dispatch, editorView) =>
+    ancestor(state.selection.$from, [nodes['blockquote']!])
+      ? lift(state, dispatch)
+      : wrapIn(nodes['blockquote']!)(state, dispatch, editorView);
+
+  const codeBlockCommand: Command = (state, dispatch) =>
+    firstTextblock(state)?.type === nodes['code_block']
+      ? setBlockType(nodes['paragraph']!)(state, dispatch)
+      : setBlockType(nodes['code_block']!)(state, dispatch);
+
+  const ruleCommand: Command = (state, dispatch) => {
+    const { $from } = state.selection;
+    const hr = nodes['horizontal_rule']!;
+    let can = false;
+    for (let depth = $from.depth; depth >= 0 && !can; depth--) {
+      const index = $from.index(depth);
+      if ($from.node(depth).canReplaceWith(index, index, hr)) can = true;
+    }
+    if (!can) return false;
+    dispatch?.(state.tr.replaceSelectionWith(hr.create()));
+    return true;
+  };
+
+  const clearCommand: Command = (state, dispatch) => {
+    const { from, to, empty, $from } = state.selection;
+    if (empty) {
+      if (!(state.storedMarks ?? $from.marks()).length) return false;
+      dispatch?.(state.tr.setStoredMarks([]));
+      return true;
+    }
+    const any = Object.values(marks).some((type) => state.doc.rangeHasMark(from, to, type));
+    if (!any) return false;
+    dispatch?.(state.tr.removeMark(from, to));
+    return true;
+  };
+
+  const linkCommand = (href: string): Command => (state, dispatch) => {
+    const link = marks['link']!;
+    const { from, to, empty } = state.selection;
+    if (!markApplies(state, link)) return false;
+    if (!dispatch) return true;
+    const range = linkRange(state);
+    const mark = link.create({ href });
+    if (empty && !range) {
+      dispatch(state.tr.insert(from, schema.text(href, [mark])));
+      return true;
+    }
+    const start = range && empty ? range.from : from;
+    const end = range && empty ? range.to : to;
+    dispatch(state.tr.removeMark(start, end, link).addMark(start, end, mark));
+    return true;
+  };
+
+  const command = (action: FormatToolbarAction, options: RichTextFormatOptions = {}): Command | null => {
+    switch (action) {
+      case 'bold': return toggleMark(marks['strong']!);
+      case 'italic': return toggleMark(marks['em']!);
+      case 'underline': return toggleMark(marks['underline']!);
+      case 'strikethrough': return toggleMark(marks['strike']!);
+      case 'code': return toggleMark(marks['code']!);
+      case 'heading': return headingCommand(options.level);
+      case 'quote': return quoteCommand;
+      case 'bulleted-list': return listCommand(nodes['bullet_list']!);
+      case 'numbered-list': return listCommand(nodes['ordered_list']!);
+      case 'code-block': return codeBlockCommand;
+      case 'horizontal-rule': return ruleCommand;
+      case 'clear-formatting': return clearCommand;
+      case 'link': return options.href ? linkCommand(options.href) : null;
+      case 'undo': return undo;
+      case 'redo': return redo;
+      default: return null;
+    }
+  };
+
+  const textBetween = (doc: PMNode, from: number, to: number): string =>
+    doc.textBetween(from, to, '\n', (leaf) => leaf.type === nodes['hard_break'] ? '\n' : '');
+
+  const rectAround = (from: number, to: number): DOMRect | null => {
+    const DOMRectCtor = document.defaultView?.DOMRect;
+    if (!DOMRectCtor) return null;
+    try {
+      const start = view.coordsAtPos(from);
+      const end = to === from ? start : view.coordsAtPos(to);
+      const left = Math.min(start.left, end.left);
+      const top = Math.min(start.top, end.top);
+      return new DOMRectCtor(left, top, Math.max(start.right, end.right) - left, Math.max(start.bottom, end.bottom) - top);
+    } catch {
+      return null;
+    }
+  };
+
+  return {
+    dom: view.dom,
+    initial: initialCanonical,
+    canonicalize(html) {
+      const { doc, removed } = parseDoc(html);
+      return { html: serialize(doc), removed };
+    },
+    setContent(html, options) {
+      const { doc, removed } = parseDoc(html);
+      const serialized = serialize(doc);
+      if (options?.onlyIfChanged && serialized === serialize(view.state.doc)) {
+        return { html: serialized, removed, changed: false };
+      }
+      view.updateState(createState(doc));
+      return { html: serialized, removed, changed: true };
+    },
+    getHtml: () => serialize(view.state.doc),
+    isEmpty: () => isEmptyDoc(view.state.doc),
+    getText: () => textBetween(view.state.doc, 0, view.state.doc.content.size),
+    hasImage() {
+      let found = false;
+      view.state.doc.descendants((node) => {
+        if (node.type === nodes['image']) found = true;
+        return !found;
+      });
+      return found;
+    },
+    apply(action, options) {
+      const cmd = command(action, options);
+      return cmd ? run(cmd) : false;
+    },
+    isActive(action) {
+      const state = commandState(view.state);
+      const $from = state.selection.$from;
+      switch (action) {
+        case 'bold': return markActive(state, marks['strong']!);
+        case 'italic': return markActive(state, marks['em']!);
+        case 'underline': return markActive(state, marks['underline']!);
+        case 'strikethrough': return markActive(state, marks['strike']!);
+        case 'code': return markActive(state, marks['code']!);
+        case 'link': return linkRange(state) !== null;
+        case 'heading': return firstTextblock(state)?.type === nodes['heading'];
+        case 'code-block': return firstTextblock(state)?.type === nodes['code_block'];
+        case 'quote': return ancestor($from, [nodes['blockquote']!]) !== null;
+        case 'bulleted-list': return ancestor($from, listTypes)?.node.type === nodes['bullet_list'];
+        case 'numbered-list': return ancestor($from, listTypes)?.node.type === nodes['ordered_list'];
+        default: return false;
+      }
+    },
+    canApply(action, options) {
+      if (action === 'undo') return undoDepth(view.state) > 0;
+      if (action === 'redo') return redoDepth(view.state) > 0;
+      if (action === 'link') return markApplies(view.state, marks['link']!);
+      const cmd = command(action, options);
+      return cmd ? cmd(commandState(view.state), undefined, view) : false;
+    },
+    linkHref() {
+      const range = linkRange(view.state);
+      if (!range) return null;
+      let href: string | null = null;
+      view.state.doc.nodesBetween(range.from, range.to, (node) => {
+        const mark = marks['link']!.isInSet(node.marks);
+        if (mark && href === null) href = mark.attrs['href'] as string;
+      });
+      return href;
+    },
+    removeLink() {
+      return run((state, dispatch) => {
+        const range = linkRange(state);
+        if (!range) return false;
+        dispatch?.(state.tr.removeMark(range.from, range.to, marks['link']!));
+        return true;
+      });
+    },
+    insert(content, as) {
+      if (as === 'text') return run((state, dispatch) => {
+        dispatch?.(state.tr.insertText(content));
+        return true;
+      });
+      const result = sanitize(content);
+      const slice: Slice = parser.parseSlice(result.content);
+      const applied = run((state, dispatch) => {
+        dispatch?.(state.tr.replaceSelection(slice));
+        return true;
+      });
+      if (!destroyed && result.removed > 0) callbacks.filtered('insert', result.removed);
+      return applied;
+    },
+    selectAll() {
+      view.dispatch(view.state.tr.setSelection(new kit.state.AllSelection(view.state.doc)));
+    },
+    selectedText() {
+      const { from, to } = view.state.selection;
+      return textBetween(view.state.doc, from, to);
+    },
+    isSelectionEmpty: () => view.state.selection.empty,
+    selectionRange: () => [view.state.selection.from, view.state.selection.to] as const,
+    selectionRect() {
+      const { from, to } = view.state.selection;
+      return rectAround(from, to);
+    },
+    textBeforeCaret(max) {
+      const { $from } = view.state.selection;
+      const start = Math.max($from.start(), $from.pos - Math.max(0, max));
+      return textBetween(view.state.doc, start, $from.pos);
+    },
+    caretRect() {
+      const { head } = view.state.selection;
+      return rectAround(head, head);
+    },
+    replaceBeforeCaret(length, text) {
+      return run((state, dispatch) => {
+        const { $from, empty } = state.selection;
+        if (!empty || length < 0 || $from.pos - length < $from.start()) return false;
+        dispatch?.(state.tr.insertText(text, $from.pos - length, $from.pos));
+        return true;
+      });
+    },
+    refresh() {
+      const enabled = settings.inputRules();
+      if (enabled !== rulesEnabled) {
+        rulesEnabled = enabled;
+        view.updateState(view.state.reconfigure({ plugins: plugins() }));
+      } else {
+        // Re-runs the `editable` and `attributes` props.
+        view.setProps({});
+      }
+    },
+    focus: () => view.focus(),
+    destroy() {
+      destroyed = true;
+      pendingSource = null;
+      pendingRemoved = 0;
+      pendingToken++;
+      view.destroy();
+    },
+  };
+}

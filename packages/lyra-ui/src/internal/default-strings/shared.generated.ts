@@ -94,6 +94,7 @@ export const LYRA_DEFAULT_items: LyraMessage = {
     other: 'items',
   };
 export const LYRA_DEFAULT_jumpToLatest: LyraMessage = 'Jump to latest';
+export const LYRA_DEFAULT_kbdAltWord: LyraMessage = 'Alt';
 export const LYRA_DEFAULT_kbdBackspaceWord: LyraMessage = 'Backspace';
 export const LYRA_DEFAULT_kbdControlVisual: LyraMessage = 'Ctrl';
 export const LYRA_DEFAULT_kbdShiftWord: LyraMessage = 'Shift';

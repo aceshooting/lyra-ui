@@ -2,7 +2,6 @@ import { expect, fixture, html } from '@open-wc/testing';
 import {
   cachedImageMapImageFor,
   consumeBoundedNodeWork,
-  containsSlot,
   imageMapImageFor,
   isClosedDetailsBranchBounded,
   isDateObject,
@@ -13,7 +12,6 @@ import {
   isSvgElement,
   nodeContainsSlot,
   someListedNode,
-  someNode,
 } from './dom-guards.js';
 
 it('recognizes genuine HTML elements and Dates from another same-origin realm', async () => {
@@ -116,6 +114,8 @@ it('finds a slot at or below a node and scans a node list root by root', () => {
   expect(someListedNode(wrapper.childNodes, nodeContainsSlot)).to.equal(true);
   expect(someListedNode([document.createTextNode('a')], nodeContainsSlot)).to.equal(false);
   expect(someListedNode([], nodeContainsSlot)).to.equal(false);
+  // Element-like node without querySelector returns false safely in nodeContainsSlot.
+  expect(nodeContainsSlot({ nodeType: 1, localName: 'div' } as unknown as Node)).to.equal(false);
 });
 
 it('classifies shadow roots structurally and rejects documents, fragments and nullish values', () => {
@@ -293,26 +293,63 @@ it('treats a closed details element without a summary as closed for every child'
   expect(isClosedDetailsBranchBounded(details, body, () => true)).to.equal(true);
 });
 
-it('walks trees iteratively in someNode, survives throwing children, and respects maxNodes', () => {
-  const root = document.createElement('div');
-  const first = document.createElement('span');
-  const second = document.createElement('em');
-  root.append(first, second);
+it('skips non-map elements without caching and scans once across multiple areas of one map', async () => {
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <p>Plain content</p>
+      <map name="multi-area-map">
+        <area id="first" href="#a" alt="A" />
+        <area id="second" href="#b" alt="B" />
+        <area id="third" href="#c" alt="C" />
+      </map>
+      <img usemap="#multi-area-map" alt="" />
+    </div>
+  `);
+  const paragraph = wrapper.querySelector('p')!;
+  const map = wrapper.querySelector('map')!;
+  const areas = Array.from(wrapper.querySelectorAll('area'));
+  const image = wrapper.querySelector('img')!;
+  const cache = new Map<Element, HTMLImageElement | null>();
+  let work = 0;
+  const consume = (): boolean => { work += 1; return true; };
 
-  expect(someNode(root, (node) => node === root)).to.equal(true);
-  expect(someNode(root, (node) => node === root, 0)).to.equal(false);
-  expect(
-    someNode(root, (node) => {
-      if (node === first) throw new Error('hostile child');
-      return node === second;
-    }),
-  ).to.equal(true);
-  expect(containsSlot(root)).to.equal(false);
-  second.append(document.createElement('slot'));
-  expect(containsSlot(root)).to.equal(true);
+  expect(cachedImageMapImageFor(cache, paragraph, consume)).to.equal(null);
+  expect(cache.size).to.equal(0);
+  expect(work).to.equal(0);
 
-  // Element-like node without querySelector returns false safely in nodeContainsSlot.
-  expect(nodeContainsSlot({ nodeType: 1, localName: 'div' } as unknown as Node)).to.equal(false);
+  let scans = 0;
+  const originalCreateTreeWalker = document.createTreeWalker.bind(document);
+  document.createTreeWalker = ((...args: Parameters<Document['createTreeWalker']>) => {
+    scans += 1;
+    return originalCreateTreeWalker(...args);
+  }) as Document['createTreeWalker'];
+  try {
+    for (const area of areas) {
+      expect(cachedImageMapImageFor(cache, area, consume) === image).to.equal(true);
+    }
+    expect(cachedImageMapImageFor(cache, map, consume) === image).to.equal(true);
+    expect(scans).to.equal(1);
+    expect(cache.get(map) === image).to.equal(true);
+  } finally {
+    document.createTreeWalker = originalCreateTreeWalker;
+  }
+
+  // Non-area/non-map elements fail fast on localName before probing the element brand.
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const frameWin = frame.contentWindow as Window & typeof globalThis;
+  const foreignDiv = frame.contentDocument!.createElement('div');
+  let probes = 0;
+  const originalGetAttribute = frameWin.Element.prototype.getAttribute;
+  frameWin.Element.prototype.getAttribute = function (this: Element, name: string) {
+    probes += 1;
+    return originalGetAttribute.call(this, name);
+  };
+  try {
+    expect(imageMapImageFor(foreignDiv)).to.equal(null);
+    expect(probes).to.equal(0);
+  } finally {
+    frameWin.Element.prototype.getAttribute = originalGetAttribute;
+  }
 });
 
 it('fails closed when global Element or ShadowRoot constructors are unavailable', () => {

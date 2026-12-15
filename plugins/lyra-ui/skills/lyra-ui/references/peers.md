@@ -2,14 +2,14 @@
 
 # Optional peer dependencies
 
-All 34 peers are **optional**: nothing here is needed to install or use the library,
+All 42 peers are **optional**: nothing here is needed to install or use the library,
 but they have two deliberately different roles.
 
 **Framework declaration peers (3).** React, Svelte, and Vue are compile-time peers
 only when a project imports their matching opt-in declaration entry. Those entry points emit empty
 JavaScript, no component imports these frameworks, and Lyra ships no runtime wrapper.
 
-**Component-loaded peers (31).** No component imports one eagerly. Install a
+**Component-loaded peers (39).** No component imports one eagerly. Install a
 peer only when you use a component that needs it.
 
 **How they load.** Most component-loaded peers resolve through a dynamic `import()` on first use.
@@ -51,7 +51,7 @@ for the page.
 | `d3-force` | `^3.0.1` | `lr-graph`, `lr-knowledge-graph-explorer` |
 | `d3-selection` | `^3.0.1` | `lr-graph`, `lr-knowledge-graph-explorer` |
 | `d3-zoom` | `^3.0.1` | `lr-graph`, `lr-knowledge-graph-explorer` |
-| `dompurify` | `^3.4.14` | `lr-agent-workspace`, `lr-combobox`, `lr-dashboard-grid`, `lr-description-list`, `lr-docx-viewer`, `lr-email-viewer`, `lr-eval-run`, `lr-geojson-viewer`, `lr-help`, `lr-html-viewer`, `lr-icon`, `lr-icon-button`, `lr-include`, `lr-map`, `lr-markdown`, `lr-markdown-core`, `lr-markdown-editor`, `lr-message-parts`, `lr-notebook-viewer`, `lr-rag-answer`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-svg-viewer`, `lr-video`, `lr-video-playlist`, `lr-widget-renderer` |
+| `dompurify` | `^3.4.14` | `lr-agent-workspace`, `lr-combobox`, `lr-dashboard-grid`, `lr-description-list`, `lr-docx-viewer`, `lr-email-viewer`, `lr-eval-run`, `lr-geojson-viewer`, `lr-help`, `lr-html-viewer`, `lr-icon`, `lr-icon-button`, `lr-include`, `lr-map`, `lr-markdown`, `lr-markdown-core`, `lr-markdown-editor`, `lr-message-parts`, `lr-notebook-viewer`, `lr-rag-answer`, `lr-rich-text-editor`, `lr-streaming-text`, `lr-streaming-text-core`, `lr-svg-viewer`, `lr-video`, `lr-video-playlist`, `lr-widget-renderer` |
 | `emoji-picker-element-data` | `^1.9.0` | `lr-emoji-picker` |
 | `epubjs` | `^0.3.93` | `lr-ebook-viewer` |
 | `fflate` | `^0.8.4` | `lr-spreadsheet-viewer` (or `xlsx`) |
@@ -64,6 +64,14 @@ for the page.
 | `papaparse` | `^5.7.0` | `lr-csv-viewer`, `lr-dataset-viewer` |
 | `pdfjs-dist` | `^6.3.289` | `lr-pdf-viewer` |
 | `postal-mime` | `^3.0.1 \|\| ^4.0.0` | `lr-email-viewer` |
+| `prosemirror-commands` | `^1.7.0` | `lr-rich-text-editor` |
+| `prosemirror-history` | `^1.4.0` | `lr-rich-text-editor` |
+| `prosemirror-inputrules` | `^1.4.0` | `lr-rich-text-editor` |
+| `prosemirror-keymap` | `^1.2.0` | `lr-rich-text-editor` |
+| `prosemirror-model` | `^1.25.0` | `lr-rich-text-editor` |
+| `prosemirror-schema-list` | `^1.4.0` | `lr-rich-text-editor` |
+| `prosemirror-state` | `^1.4.0` | `lr-rich-text-editor` |
+| `prosemirror-view` | `^1.41.0` | `lr-rich-text-editor` |
 | `qrcode` | `^1.5.4` | `lr-qr-code` |
 | `react` | `>=19 <20` | type-only `@aceshooting/lyra-ui/custom-elements-jsx` entry (no runtime import) |
 | `saxes` | `^6.0.0` | `lr-spreadsheet-viewer` (or `xlsx`) |

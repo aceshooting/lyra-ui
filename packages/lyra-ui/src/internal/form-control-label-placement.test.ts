@@ -209,3 +209,16 @@ it('locale-picker wraps its load status into a full row under the field', async 
   await waitUntil(() => root.querySelector('[part="load-status"]'));
   expectFullRowUnderField(root.querySelector<HTMLElement>('[part="load-status"]')!, control, field);
 });
+
+it('keeps label-display="hidden" visually collapsed when combined with label-placement="start" at wide and narrow widths', async () => {
+  for (const width of [640, 280] as const) {
+    const { root, label } = await mount('input', width, 'ltr', 'start', (el) => {
+      el.setAttribute('label-display', 'hidden');
+    });
+    const labelEl = root.querySelector<HTMLElement>('[part~="form-control-label"]')!;
+    const style = getComputedStyle(labelEl);
+    expect(style.paddingBlockStart, `${width}px hidden label keeps zero block-start padding`).to.equal('0px');
+    expect(label.width, `${width}px hidden label width stays 1px`).to.be.at.most(1);
+    expect(label.height, `${width}px hidden label height stays 1px`).to.be.at.most(1);
+  }
+});

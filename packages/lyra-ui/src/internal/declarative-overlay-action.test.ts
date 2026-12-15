@@ -76,3 +76,61 @@ it('treats an action in a shadow root beneath an inert host as inert', () => {
     live.remove();
   }
 });
+
+it('treats native and form-associated controls disabled by an ancestor fieldset as inert', async () => {
+  const faceTag = 'test-declarative-overlay-action-face';
+  if (!customElements.get(faceTag)) {
+    customElements.define(
+      faceTag,
+      class extends HTMLElement {
+        static readonly formAssociated = true;
+        constructor() {
+          super();
+          this.attachInternals();
+        }
+      },
+    );
+  }
+  const root = await fixture<HTMLElement>(html`
+    <div>
+      <fieldset id="group" disabled>
+        <legend><button id="legend-btn" data-dialog="open target">Legend</button></legend>
+        <button id="fieldset-btn" data-dialog="open target">Inside</button>
+      </fieldset>
+      <section id="target"></section>
+    </div>
+  `);
+  const fieldset = root.querySelector<HTMLFieldSetElement>('#group')!;
+  const legendBtn = root.querySelector<HTMLButtonElement>('#legend-btn')!;
+  const fieldsetBtn = root.querySelector<HTMLButtonElement>('#fieldset-btn')!;
+  const face = document.createElement(faceTag);
+  face.id = 'fieldset-face';
+  face.setAttribute('data-dialog', 'open target');
+  fieldset.append(face);
+
+  expect(isDeclarativeActionInert(legendBtn)).to.equal(false);
+  expect(isDeclarativeActionInert(fieldsetBtn)).to.equal(true);
+  expect(face.matches(':disabled')).to.equal(true);
+  expect(isDeclarativeActionInert(face)).to.equal(true);
+
+  const opens: string[] = [];
+  const release = registerDeclarativeOverlay(root.querySelector('#target')!, {
+    kind: () => 'dialog',
+    open: (source) => opens.push(source.id),
+    close: () => undefined,
+  });
+  try {
+    fieldsetBtn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));
+    face.click();
+    legendBtn.click();
+    expect(opens).to.deep.equal(['legend-btn']);
+
+    fieldset.disabled = false;
+    expect(isDeclarativeActionInert(fieldsetBtn)).to.equal(false);
+    expect(isDeclarativeActionInert(face)).to.equal(false);
+    face.click();
+    expect(opens).to.deep.equal(['legend-btn', 'fieldset-face']);
+  } finally {
+    release();
+  }
+});

@@ -50,6 +50,7 @@ interface ProjectJob<T> {
   readonly query: LyraHierarchyQuery;
   state: string | null;
   readonly user: boolean;
+  readonly focus: boolean;
   row?: Row<T>;
   readonly settle: (accepted: boolean) => void;
 }
@@ -337,7 +338,7 @@ export class HierarchySourceController<T> implements ReactiveController {
     }
   }
 
-  async project(action: LyraHierarchyAction, user = false, row?: Row<T>): Promise<boolean> {
+  async project(action: LyraHierarchyAction, user = false, row?: Row<T>, options?: { readonly focus?: boolean }): Promise<boolean> {
     if (!this.source || !this.host.isConnected || (user && (this.loading || this.error))) return false;
     if ('key' in action) { try { hierarchyKey(action.key); } catch { return false; } }
     const source = this.source;
@@ -348,7 +349,7 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.current?.settle(false); this.queued?.settle(false);
     let settle!: (accepted: boolean) => void;
     const done = new Promise<boolean>(resolve => { settle = resolve; });
-    const job: ProjectJob<T> = { source, lease, action, query: this.query, state: this.projection?.state ?? null, user, row, settle };
+    const job: ProjectJob<T> = { source, lease, action, query: this.query, state: this.projection?.state ?? null, user, focus: options?.focus !== false, row, settle };
     lease.context.signal.addEventListener('abort', () => { job.state = null; job.row = undefined; settle(false); }, { once: true });
     this.completion = done;
     this.current = job; this.queued = job; this.loading = true; this.error = false;
@@ -407,7 +408,7 @@ export class HierarchySourceController<T> implements ReactiveController {
       job.row = undefined;
       if (!current()) return;
       if (job.action.type === 'reveal') {
-        job.settle(focusIndex !== undefined && await this.navigate(focusIndex, 0, origin));
+        job.settle(focusIndex !== undefined && await this.navigate(focusIndex, 0, origin, { focus: job.focus }));
       } else if (focusedKey && origin && (recovery || this.host.shadowRoot?.contains(origin))) {
         const index = await this.window.resolveKey(focusedKey);
         if (!current()) return;
@@ -530,9 +531,9 @@ export class HierarchySourceController<T> implements ReactiveController {
     this.loading = false; this.changed();
   }
 
-  reveal(key: string): Promise<boolean> {
+  reveal(key: string, options?: { readonly focus?: boolean }): Promise<boolean> {
     try { hierarchyKey(key); } catch { return Promise.resolve(false); }
-    return this.project({ type: 'reveal', key });
+    return this.project({ type: 'reveal', key }, false, undefined, options);
   }
   retry(): void { void this.project({ type: 'reset' }); }
   focusRow(index: number, row: Row<T>): void {
@@ -549,14 +550,21 @@ export class HierarchySourceController<T> implements ReactiveController {
     const active = deepActiveElementIn(this.host.ownerDocument);
     return active === origin || active === this.host.ownerDocument.body || active === this.host || active === null;
   }
-  async navigate(index: number, step = 0, origin: Element | null = deepActiveElementIn(this.host.ownerDocument)): Promise<boolean> {
+  async navigate(
+    index: number,
+    step = 0,
+    origin: Element | null = deepActiveElementIn(this.host.ownerDocument),
+    options?: { readonly focus?: boolean },
+  ): Promise<boolean> {
+    const focus = options?.focus !== false;
     const projection = this.projection;
     const lease = this.requests.begin('navigate', this.locale);
     if (!projection || !lease) return false;
+    const originInside = Boolean(origin && this.host.shadowRoot?.contains(origin));
     const current = () => lease.isCurrent() && this.projection === projection;
     for (let attempts = 0; attempts < 32 && index >= 0 && index < projection.rows.count; attempts++, index += step) {
       await this.host.updateComplete;
-      if (!current() || !this.focusUnchanged(origin) || !this.list) return false;
+      if (!current() || (focus && !this.focusUnchanged(origin)) || !this.list) return false;
       // Move the shared viewport before loading: its old page window must not evict the target.
       this.list.scrollToIndex(index, { align: 'auto', behavior: 'auto' });
       if (!await this.nextFrame(lease) || !current()) return false;
@@ -569,12 +577,16 @@ export class HierarchySourceController<T> implements ReactiveController {
       await this.host.updateComplete;
       if (!current() || !this.list) return false;
       await this.list.updateComplete;
-      if (!current() || !this.focusUnchanged(origin)) return false;
+      if (!current() || (focus && !this.focusUnchanged(origin))) return false;
       const row = this.list.projectedRows.find(element => Number(element.dataset['rowIndex']) === index)
         ?.querySelector<HTMLElement>('[data-source-key]');
       if (!row) return false;
-      row.focus({ preventScroll: true });
-      if (!current()) return false;
+      const active = deepActiveElementIn(this.host.ownerDocument);
+      const focusInside = Boolean(active && this.host.shadowRoot?.contains(active));
+      if (focus || ((originInside || focusInside) && this.focusUnchanged(origin))) {
+        row.focus({ preventScroll: true });
+        if (!current()) return false;
+      }
       this.focusRow(index, slot.value);
       return true;
     }

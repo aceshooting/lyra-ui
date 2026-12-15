@@ -2430,12 +2430,21 @@ describe('lr-export-button delimiter and line ending', () => {
     expect(await exportedCsv(el)).to.equal('ID;Name;Note\r\n"a;b";x,y;"q""r"');
   });
 
-  it('accepts the tab alias attribute and the literal tab property', async () => {
+  it('accepts the tab alias attribute, literal tab attribute, and literal tab property', async () => {
     const el = (await fixture(html`<lr-export-button delimiter="tab"></lr-export-button>`)) as LyraExportButton;
     expect(el.delimiter).to.equal('\t');
     el.rows = data;
     el.columns = cols;
     expect(await exportedCsv(el)).to.equal('ID\tName\tNote\r\na;b\tx,y\t"q""r"');
+
+    const literal = (await fixture(html`<lr-export-button></lr-export-button>`)) as LyraExportButton;
+    literal.setAttribute('delimiter', '\t');
+    expect(literal.delimiter).to.equal('\t');
+    literal.rows = data;
+    literal.columns = cols;
+    expect(await exportedCsv(literal)).to.equal('ID\tName\tNote\r\na;b\tx,y\t"q""r"');
+    literal.setAttribute('delimiter', '   ');
+    expect(literal.delimiter).to.equal(',');
   });
 
   it('auto picks semicolon for a comma-decimal locale and comma otherwise', async () => {
@@ -2450,7 +2459,7 @@ describe('lr-export-button delimiter and line ending', () => {
     expect(await exportedCsv(en)).to.equal('ID,Name\r\na,Alpha');
   });
 
-  it('supports lf and crlf line endings and quotes embedded line breaks', async () => {
+  it('supports lf, literal newline attribute, and crlf line endings and quotes embedded line breaks', async () => {
     const el = (await fixture(html`<lr-export-button line-ending="lf"></lr-export-button>`)) as LyraExportButton;
     expect(el.lineEnding).to.equal('\n');
     el.rows = [{ id: 'a', name: 'l1\nl2' }];
@@ -2458,6 +2467,11 @@ describe('lr-export-button delimiter and line ending', () => {
     expect(await exportedCsv(el)).to.equal('ID,Name\na,"l1\nl2"');
     el.lineEnding = '\r\n';
     expect(await exportedCsv(el)).to.equal('ID,Name\r\na,"l1\nl2"');
+    el.setAttribute('line-ending', '\n');
+    expect(el.lineEnding).to.equal('\n');
+    expect(await exportedCsv(el)).to.equal('ID,Name\na,"l1\nl2"');
+    el.setAttribute('line-ending', '   ');
+    expect(el.lineEnding).to.equal('\r\n');
   });
 
   it('still guards formula injection under a custom delimiter', async () => {

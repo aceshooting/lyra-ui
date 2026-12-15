@@ -28,9 +28,10 @@ function ready(keys: readonly string[], options: { exhaustive?: boolean; current
 
 function searchFixture(overrides: Partial<HierarchySourceSearchOptions> = {}) {
   const log: string[] = [];
+  const revealCalls: Array<{ key: string; options?: { readonly focus?: boolean } }> = [];
   const state = { query: 'needle', source: {} as unknown, cursor: -1, connected: true, updated: true };
   let next: Promise<SearchResult> = Promise.resolve(ready(['a', 'b', 'c']));
-  let reveal: (key: string) => Promise<boolean> = () => Promise.resolve(true);
+  let reveal: (key: string, options?: { readonly focus?: boolean }) => Promise<boolean> = () => Promise.resolve(true);
   const host = {
     get isConnected() { return state.connected; },
     get hasUpdated() { return state.updated; },
@@ -40,7 +41,11 @@ function searchFixture(overrides: Partial<HierarchySourceSearchOptions> = {}) {
     host,
     control: {
       search: () => { log.push('search'); return next; },
-      reveal: (key) => { log.push(`reveal:${key}`); return reveal(key); },
+      reveal: (key, options) => {
+        log.push(`reveal:${key}`);
+        revealCalls.push({ key, options });
+        return reveal(key, options);
+      },
       cancelSearch: () => log.push('cancel'),
     },
     source: () => state.source,
@@ -52,9 +57,9 @@ function searchFixture(overrides: Partial<HierarchySourceSearchOptions> = {}) {
     ...overrides,
   });
   return {
-    controller, log, state,
+    controller, log, revealCalls, state,
     respond(result: Promise<SearchResult>) { next = result; },
-    revealWith(handler: (key: string) => Promise<boolean>) { reveal = handler; },
+    revealWith(handler: (key: string, options?: { readonly focus?: boolean }) => Promise<boolean>) { reveal = handler; },
   };
 }
 
@@ -175,6 +180,75 @@ describe('HierarchySourceSearchController', () => {
     fixture.revealWith(() => { fixture.controller.invalidate(); return Promise.resolve(true); });
     expect(await fixture.controller.step(1)).to.equal(false);
     expect(await fixture.controller.step(1), 'no hits remain after invalidation').to.equal(false);
+  });
+
+  it('passes { focus: false } on both run() revealFirst and step()', async () => {
+    const fixture = searchFixture({ revealFirst: true });
+    fixture.controller.schedule();
+    await fixture.controller.task;
+    expect(fixture.revealCalls).to.deep.equal([{ key: 'a', options: { focus: false } }]);
+    expect(await fixture.controller.step(1)).to.equal(true);
+    expect(fixture.revealCalls).to.deep.equal([
+      { key: 'a', options: { focus: false } },
+      { key: 'b', options: { focus: false } },
+    ]);
+  });
+
+  it('returns false from isActive() once retained hits are no longer current', async () => {
+    let current = true;
+    const fixture = searchFixture();
+    fixture.respond(Promise.resolve(ready(['a', 'b'], { current: () => current })));
+    fixture.controller.schedule();
+    await fixture.controller.task;
+    fixture.state.cursor = 1;
+    expect(fixture.controller.isActive('b')).to.equal(true);
+    current = false;
+    expect(fixture.controller.isActive('b')).to.equal(false);
+    expect(fixture.controller.isMatch('b')).to.equal(false);
+  });
+
+  it('skips revealFirst when changed() or emitChange() supersedes, disconnects or rebinds', async () => {
+    const cases: [string, (fixture: ReturnType<typeof searchFixture>) => void][] = [
+      ['supersedeSteps', (f) => f.controller.supersedeSteps()],
+      ['invalidate', (f) => f.controller.invalidate()],
+      ['disconnect', (f) => { f.state.connected = false; }],
+      ['rebind', (f) => { f.state.source = {}; }],
+    ];
+    for (const hook of ['changed', 'emitChange'] as const) {
+      for (const [label, mutate] of cases) {
+        let fixture!: ReturnType<typeof searchFixture>;
+        fixture = searchFixture({
+          revealFirst: true,
+          [hook]: () => {
+            fixture.log.push(hook);
+            mutate(fixture);
+          },
+        });
+        fixture.controller.schedule();
+        await fixture.controller.task;
+        expect(fixture.revealCalls.length, `${hook}:${label}`).to.equal(0);
+      }
+    }
+  });
+
+  it('aborts step() before cursor update or reveal when beforeStep() supersedes navigation', async () => {
+    for (const action of ['supersedeSteps', 'invalidate'] as const) {
+      let fixture!: ReturnType<typeof searchFixture>;
+      fixture = searchFixture({
+        beforeStep: () => {
+          if (action === 'supersedeSteps') fixture.controller.supersedeSteps();
+          else fixture.controller.invalidate();
+        },
+      });
+      fixture.controller.schedule();
+      await fixture.controller.task;
+      fixture.log.length = 0;
+      fixture.state.cursor = 0;
+      expect(await fixture.controller.step(1), action).to.equal(false);
+      expect(fixture.state.cursor, action).to.equal(0);
+      expect(fixture.revealCalls.length, action).to.equal(0);
+      expect(fixture.log, action).to.deep.equal([]);
+    }
   });
 });
 

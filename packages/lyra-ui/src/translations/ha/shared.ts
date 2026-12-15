@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Dakata',
   kbdBackspaceWord: 'Goge baya',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Sauya',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'An je zuwa wurin da aka haskaka.',

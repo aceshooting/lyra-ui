@@ -1,4 +1,5 @@
 import { html, nothing, type TemplateResult } from 'lit';
+import { live } from 'lit/directives/live.js';
 import { hostAriaLabel } from './a11y.js';
 import { nativeAutocorrectAttribute } from './native-text-control.js';
 import { booleanProperty } from './native-boolean-property.js';
@@ -79,7 +80,7 @@ export function renderCatalogInput(o: CatalogInputOptions): TemplateResult {
     inputmode=${e.inputMode || nothing}
     enterkeyhint=${e.enterKeyHint || nothing}
     dir=${o.value ? 'auto' : nothing}
-    .value=${o.value}
+    .value=${live(o.value)}
     .readOnly=${booleanProperty(e.readonly)}
     placeholder=${e.placeholder}
     ?disabled=${e.effectiveDisabled}

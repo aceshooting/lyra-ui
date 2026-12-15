@@ -71,14 +71,14 @@
     "Source-signal dimensions identify evidence locations but do not turn regex presence into a behavioral pass."
   ],
   "summary": {
-    "componentCount": 346,
-    "automatedAccessibility": 345,
+    "componentCount": 348,
+    "automatedAccessibility": 347,
     "accessibilityExemptions": 1,
     "accessibilityMissing": 0,
     "visualEnrolled": 102,
     "forcedColorsEnrolled": 16,
     "assistiveTechnologyVerified": 0,
-    "scaleMeasured": 103
+    "scaleMeasured": 104
   },
   "components": [
     {
@@ -25818,7 +25818,7 @@
           "evidence": [
             {
               "file": "src/components/utility/export-button/export-button.class.ts",
-              "line": 960,
+              "line": 949,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -28714,6 +28714,229 @@
       }
     },
     {
+      "tag": "lr-gantt",
+      "family": "data",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "measured",
+          "scenarios": [
+            "dependencies@20000",
+            "mount@10000",
+            "scroll@10000",
+            "zoom@10000"
+          ],
+          "measuredAt": "2026-11-12T03:40:52.988Z",
+          "evidence": [
+            {
+              "file": "scripts/fixtures/scale-budgets.json",
+              "kind": "measured deterministic counter ceilings"
+            }
+          ],
+          "limitation": "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/data/gantt/gantt-keyboard.test.ts",
+              "test": "enters a resource cell, walks its bars and reassigns a picked-up bar",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt-responsive.test.ts",
+              "test": "fits 320px and hides the table visually below 20rem while keeping row headers",
+              "target": "fits",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt-responsive.test.ts",
+              "test": "fits 320px and hides the table visually below 20rem while keeping row headers",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt.test.ts",
+              "test": "assigns unique aria-describedby IDs to bars on the same lane in resource view",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt.test.ts",
+              "test": "marks the selected task and leaves optional chrome on by default",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt.test.ts",
+              "test": "renders right to left in Arabic with mirrored connectors",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/data/gantt/gantt.test.ts",
+              "test": "renders the resource view as a grid of resources with packed lanes and an unassigned row",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/gantt/gantt-keyboard.test.ts",
+              "test": "keeps one tab stop and moves between rows and cells",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/gantt/gantt-keyboard.test.ts",
+              "test": "mirrors left and right under RTL",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/data/gantt/gantt-responsive.test.ts",
+              "test": "fits 320px and hides the table visually below 20rem while keeping row headers",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "The component declares no optional peer dependencies."
+        },
+        "security": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No optional-peer or remote-content trust boundary was detected in the component directory."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "Recorded budgets cover the named scenarios; current pass/fail evidence comes from the Chromium scale gate.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "The component declares no optional peer dependencies.",
+        "No optional-peer or remote-content trust boundary was detected in the component directory.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/data/gantt/gantt-keyboard.test.ts",
+          "src/components/data/gantt/gantt-layout.property.test.ts",
+          "src/components/data/gantt/gantt-model.property.test.ts",
+          "src/components/data/gantt/gantt-pointer.test.ts",
+          "src/components/data/gantt/gantt-responsive.test.ts",
+          "src/components/data/gantt/gantt-scale.test.ts",
+          "src/components/data/gantt/gantt-zoom.test.ts",
+          "src/components/data/gantt/gantt.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-gauge",
       "family": "data",
       "maturity": "stable",
@@ -29579,7 +29802,7 @@
           "evidence": [
             {
               "file": "src/components/retrieval/graph/graph-engine-adapter.ts",
-              "line": 37,
+              "line": 39,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -38715,7 +38938,7 @@
           "evidence": [
             {
               "file": "src/components/forms/markdown-editor/markdown-editor.class.ts",
-              "line": 635,
+              "line": 610,
               "kind": "remote-content or trust-boundary source signal"
             }
           ],
@@ -55318,6 +55541,227 @@
       }
     },
     {
+      "tag": "lr-rich-text-editor",
+      "family": "forms",
+      "maturity": "experimental",
+      "qualification": {
+        "status": "incomplete",
+        "humanReview": "pending",
+        "reviewer": null,
+        "reviewedAt": null,
+        "evidenceGaps": [
+          "scale",
+          "visual",
+          "forcedColors",
+          "assistiveTechnology"
+        ]
+      },
+      "dimensions": {
+        "scale": {
+          "applicability": "applicable",
+          "status": "unmeasured",
+          "scenarios": [],
+          "measuredAt": null,
+          "evidence": [],
+          "limitation": "No deterministic scale budget has been measured for this tag."
+        },
+        "accessibility": {
+          "applicability": "applicable",
+          "status": "automated",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "wires unavailable fallback focus, aria-disabled, aria-describedby, disabled styling and image validity",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "wires unavailable fallback focus, aria-disabled, aria-describedby, disabled styling and image validity",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-editing.test.ts",
+              "test": "edits links through the link editor and the link policy",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
+              "test": "fails closed when the engine peers are missing",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
+              "test": "keeps a read-only value focusable, submitted and barred from validation, without a toolbar",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
+              "test": "mounts an accessible, labelled editor with the populated value and toolbar",
+              "target": "el",
+              "state": "populated"
+            },
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor.test.ts",
+              "test": "serializes an empty document as an empty string and reports blank",
+              "target": "el",
+              "state": "populated"
+            }
+          ],
+          "exemption": null
+        },
+        "keyboard": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "normalizes absent, blank and invalid ordered-list start attributes to 1 while keeping 0 and safe integers",
+              "kind": "component keyboard exercise signal"
+            }
+          ]
+        },
+        "rtl": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "mirrors directional toolbar SVGs under RTL, guards Alt+F10, and constrains long placeholders",
+              "kind": "rendered RTL test signal"
+            }
+          ]
+        },
+        "reducedMotion": {
+          "applicability": "not-applicable",
+          "status": "not-applicable",
+          "evidence": [],
+          "limitation": "No component-owned motion declaration or programmatic animation was detected."
+        },
+        "narrowAllocation": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "mirrors directional toolbar SVGs under RTL, guards Alt+F10, and constrains long placeholders",
+              "kind": "320px allocation test signal"
+            }
+          ]
+        },
+        "engines": {
+          "applicability": "applicable",
+          "status": "configured-automation",
+          "evidence": [
+            {
+              "file": ".github/workflows/ci.yml",
+              "kind": "Chromium full suite and Firefox/WebKit contract subset"
+            },
+            {
+              "file": ".github/workflows/full-engine.yml",
+              "kind": "weekly/manual Firefox and WebKit full-suite shards"
+            }
+          ],
+          "limitation": "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit."
+        },
+        "ssrHydration": {
+          "applicability": "applicable",
+          "status": "declared-and-gated",
+          "mode": "render-and-hydrate",
+          "reason": null,
+          "evidence": [
+            {
+              "file": "src/ssr.ts",
+              "kind": "machine-readable SSR support matrix"
+            },
+            {
+              "file": "scripts/check-ssr.mjs",
+              "kind": "server render crawl"
+            },
+            {
+              "file": "scripts/check-hydration.mjs",
+              "kind": "browser hydration identity crawl"
+            }
+          ],
+          "limitation": "The ledger classifies the declared mode and gate ownership; CI run results are reported separately."
+        },
+        "visual": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "axes": [],
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No visual-regression story is enrolled for this tag."
+        },
+        "peerFailure": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+              "test": "wires unavailable fallback focus, aria-disabled, aria-describedby, disabled styling and image validity",
+              "kind": "optional-peer failure-path test signal"
+            }
+          ],
+          "limitation": "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion."
+        },
+        "security": {
+          "applicability": "applicable",
+          "status": "source-evidence",
+          "evidence": [
+            {
+              "file": "src/components/forms/rich-text-editor/rich-text-editor.class.ts",
+              "line": 181,
+              "kind": "remote-content or trust-boundary source signal"
+            }
+          ],
+          "limitation": "Security applicability is tracked; source signals do not constitute a penetration test or external audit."
+        },
+        "forcedColors": {
+          "applicability": "applicable",
+          "status": "not-enrolled",
+          "stories": [],
+          "evidence": [],
+          "limitation": "No forced-colors visual capture is enrolled for this tag."
+        },
+        "assistiveTechnology": {
+          "applicability": "applicable",
+          "status": "not-verified",
+          "evidence": [],
+          "reviewer": null,
+          "reviewedAt": null,
+          "limitation": "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+        }
+      },
+      "knownLimitations": [
+        "No deterministic scale budget has been measured for this tag.",
+        "No component-owned motion declaration or programmatic animation was detected.",
+        "This record proves CI configuration, not a particular green run; Firefox/WebKit full coverage is weekly/manual rather than per commit.",
+        "The ledger classifies the declared mode and gate ownership; CI run results are reported separately.",
+        "No visual-regression story is enrolled for this tag.",
+        "A source signal does not substitute for a reviewed visible, localized, fail-closed failure-path assertion.",
+        "Security applicability is tracked; source signals do not constitute a penetration test or external audit.",
+        "No forced-colors visual capture is enrolled for this tag.",
+        "No screen reader, voice-control tool, or Windows High Contrast pairing has been manually verified."
+      ],
+      "provenance": {
+        "inventory": "scripts/fixtures/component-inventory.json",
+        "tests": [
+          "src/components/forms/rich-text-editor/rich-text-editor-contracts.test.ts",
+          "src/components/forms/rich-text-editor/rich-text-editor-editing.test.ts",
+          "src/components/forms/rich-text-editor/rich-text-editor.test.ts"
+        ],
+        "visual": "visual-baselines/manifest.json",
+        "ssr": "src/ssr.ts"
+      }
+    },
+    {
       "tag": "lr-rubric-form",
       "family": "forms",
       "maturity": "stable",
@@ -56250,7 +56694,6 @@
         "tests": [
           "src/components/data/scheduler/scheduler-coverage-keyboard.test.ts",
           "src/components/data/scheduler/scheduler-interaction.test.ts",
-          "src/components/data/scheduler/scheduler-layout.property.test.ts",
           "src/components/data/scheduler/scheduler-pickup-focus.test.ts",
           "src/components/data/scheduler/scheduler-slot-navigation.test.ts",
           "src/components/data/scheduler/scheduler.test.ts"

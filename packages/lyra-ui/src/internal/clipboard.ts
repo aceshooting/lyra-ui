@@ -107,15 +107,19 @@ export async function writeAcceptedClipboardValue(
   let clipboard: Clipboard | undefined;
   let write: Clipboard['write'] | undefined;
   const produced: { outcome?: LyraClipboardWriteOutcome } = {};
+  let superseded = false;
   try {
     clipboard = owner.navigator.clipboard;
     write = clipboard?.write;
     const { ClipboardItem, Blob } = owner as Window & typeof globalThis;
-    if (typeof ClipboardItem === 'function' && typeof write === 'function') {
+    if (typeof ClipboardItem === 'function' && typeof Blob === 'function' && typeof write === 'function') {
       const content = resolved.then(result => {
         produced.outcome = result;
         if (!result.ok) throw result.error;
-        if (!accepted()) throw new Error('The copy request was superseded.');
+        if (!accepted()) {
+          superseded = true;
+          throw new Error('The copy request was superseded.');
+        }
         return new Blob([result.text], { type: 'text/plain' });
       });
       // If the constructor cannot consume promises, or write fails before reading the item,
@@ -130,9 +134,11 @@ export async function writeAcceptedClipboardValue(
     if (!accepted()) return undefined;
     if (item && clipboard && write) {
       await write.call(clipboard, [item]);
+      if (!accepted()) return undefined;
       return await resolved;
     }
   } catch (error) {
+    if (superseded || !accepted()) return undefined;
     const { outcome } = produced;
     return outcome?.ok === false ? outcome : clipboardWriteFailure(outcome?.text ?? '', error);
   }

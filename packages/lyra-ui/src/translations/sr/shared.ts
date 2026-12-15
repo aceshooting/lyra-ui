@@ -152,6 +152,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Паузирај',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Прешли сте на истакнути одломак.',

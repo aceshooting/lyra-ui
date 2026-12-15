@@ -132,7 +132,7 @@ The entry points, then:
   or future exports. Prefer the owning entry for that component's complete contract and smaller
   bundles.
 
-- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 331
+- **`all.js` compatibility entry.** `import '@aceshooting/lyra-ui/all.js';` registers the 333
   root-included tags — everything **except** the 15 inventory-designated optional-peer-family tags:
   `lr-chart` and its 8 typed subclasses (`lr-line-chart`, `lr-bar-chart`, `lr-pie-chart`,
   `lr-doughnut-chart`, `lr-radar-chart`, `lr-polar-area-chart`, `lr-bubble-chart`,
@@ -4277,7 +4277,7 @@ preferred in production.
 
 ## Optional peer dependencies
 
-All 34 peers are optional, in two groups. The 31 component-facing peers remain outside the default
+All 42 peers are optional, in two groups. The 39 component-facing peers remain outside the default
 install; components load them on demand where applicable. React, Svelte, and Vue are
 compile-time-only peers for their matching
 opt-in declaration entries (`custom-elements-jsx`, `svelte`, and `vue`): those entries emit empty
@@ -6914,6 +6914,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-duration': LyraFormatDurationReactProps;
   'lr-format-number': LyraFormatNumberReactProps;
   'lr-funnel': LyraFunnelReactProps;
+  'lr-gantt': LyraGanttReactProps;
   'lr-gauge': LyraGaugeReactProps;
   'lr-generation-metrics': LyraGenerationMetricsReactProps;
   'lr-geojson-viewer': LyraGeoJsonViewerReactProps;
@@ -7035,6 +7036,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsReactProps;
   'lr-retrieval-search': LyraRetrievalSearchReactProps;
   'lr-retrieval-trace': LyraRetrievalTraceReactProps;
+  'lr-rich-text-editor': LyraRichTextEditorReactProps;
   'lr-rubric-form': LyraRubricFormReactProps;
   'lr-sankey': LyraSankeyReactProps;
   'lr-scatter-chart': LyraScatterChartReactProps;
@@ -7396,6 +7398,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-duration': LyraComponentTypeMap['lr-format-duration']['element'];
   'lr-format-number': LyraComponentTypeMap['lr-format-number']['element'];
   'lr-funnel': LyraComponentTypeMap['lr-funnel']['element'];
+  'lr-gantt': LyraComponentTypeMap['lr-gantt']['element'];
   'lr-gauge': LyraComponentTypeMap['lr-gauge']['element'];
   'lr-generation-metrics': LyraComponentTypeMap['lr-generation-metrics']['element'];
   'lr-geojson-viewer': LyraComponentTypeMap['lr-geojson-viewer']['element'];
@@ -7517,6 +7520,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraComponentTypeMap['lr-retrieval-results']['element'];
   'lr-retrieval-search': LyraComponentTypeMap['lr-retrieval-search']['element'];
   'lr-retrieval-trace': LyraComponentTypeMap['lr-retrieval-trace']['element'];
+  'lr-rich-text-editor': LyraComponentTypeMap['lr-rich-text-editor']['element'];
   'lr-rubric-form': LyraComponentTypeMap['lr-rubric-form']['element'];
   'lr-sankey': LyraComponentTypeMap['lr-sankey']['element'];
   'lr-scatter-chart': LyraComponentTypeMap['lr-scatter-chart']['element'];
@@ -7742,6 +7746,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-format-bytes': LyraFormatBytesSvelteProps;
   'lr-format-date': LyraFormatDateSvelteProps;
   'lr-format-duration': LyraFormatDurationSvelteProps;
+  'lr-gantt': LyraGanttSvelteProps;
   'lr-format-number': LyraFormatNumberSvelteProps;
   'lr-funnel': LyraFunnelSvelteProps;
   'lr-gauge': LyraGaugeSvelteProps;
@@ -7865,6 +7870,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsSvelteProps;
   'lr-retrieval-search': LyraRetrievalSearchSvelteProps;
   'lr-retrieval-trace': LyraRetrievalTraceSvelteProps;
+  'lr-rich-text-editor': LyraRichTextEditorSvelteProps;
   'lr-rubric-form': LyraRubricFormSvelteProps;
   'lr-sankey': LyraSankeySvelteProps;
   'lr-scatter-chart': LyraScatterChartSvelteProps;
@@ -8335,6 +8341,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-flow-run-status': LyraFlowRunStatusVueProps;
   'lr-format-bytes': LyraFormatBytesVueProps;
   'lr-format-date': LyraFormatDateVueProps;
+  'lr-gantt': LyraGanttVueProps;
   'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
@@ -8459,6 +8466,7 @@ These named interfaces and helper signatures are available to typed integrations
   'lr-retrieval-results': LyraRetrievalResultsVueProps;
   'lr-retrieval-search': LyraRetrievalSearchVueProps;
   'lr-retrieval-trace': LyraRetrievalTraceVueProps;
+  'lr-rich-text-editor': LyraRichTextEditorVueProps;
   'lr-rubric-form': LyraRubricFormVueProps;
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;

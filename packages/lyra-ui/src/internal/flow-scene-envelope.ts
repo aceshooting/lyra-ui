@@ -1,10 +1,13 @@
 import type { FlowEdge, FlowHandle, FlowNode } from '../components/data/flow-canvas/flow-types.js';
+import { readOwnDataValue } from './data-descriptors.js';
 import { normalizeFlowVariant } from './flow-model.js';
 import type { SceneDomain, SceneReader } from './graph-scene-controller.js';
 
 const MAX_ENTRIES = 10_000;
 const MAX_FIELDS = 50_000;
 const MAX_DEPTH = 16;
+const FUNCTION_TO_STRING = Function.prototype.toString;
+const OBJECT_CONSTRUCTOR_SOURCE = FUNCTION_TO_STRING.call(Object);
 
 /** Strict source metadata is detached own data: finite primitives, plain records and arrays.
  * Strings and keys share the scene text budget. Shared and cyclic data retain their identity.
@@ -28,7 +31,18 @@ class FlowSceneNormalizer {
     this.reader.check();
     const prototype: unknown = Object.getPrototypeOf(value);
     this.reader.check();
-    return prototype === Object.prototype || prototype === null;
+    if (prototype === Object.prototype || prototype === null) return true;
+    if (typeof prototype !== 'object') return false;
+    const parent: unknown = Object.getPrototypeOf(prototype);
+    this.reader.check();
+    if (parent !== null) return false;
+    const constructor = readOwnDataValue(prototype, 'constructor');
+    this.reader.check();
+    if (typeof constructor !== 'function') return false;
+    const constructorPrototype = readOwnDataValue(constructor, 'prototype');
+    this.reader.check();
+    return constructorPrototype === prototype &&
+      FUNCTION_TO_STRING.call(constructor) === OBJECT_CONSTRUCTOR_SOURCE;
   }
   private data(value: unknown, depth = 0): unknown {
     const reader = this.reader;

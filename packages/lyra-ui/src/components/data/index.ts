@@ -16,6 +16,7 @@ export * from '../lr-flow-minimap.js';
 export * from '../lr-flow-node.js';
 export * from '../lr-flow-run-status.js';
 export * from '../lr-funnel.js';
+export * from '../lr-gantt.js';
 export * from '../lr-gauge.js';
 export * from '../lr-graph-query-builder.js';
 export * from '../lr-heatmap.js';

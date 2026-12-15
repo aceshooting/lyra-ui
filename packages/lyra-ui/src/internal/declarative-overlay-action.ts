@@ -46,6 +46,7 @@ export function isDeclarativeActionInert(element: Element): boolean {
   return state.effectiveDisabled === true
     || state.disabled === true
     || element.hasAttribute('disabled')
+    || (typeof element.matches === 'function' && element.matches(':disabled'))
     || element.getAttribute('aria-disabled')?.trim().toLowerCase() === 'true'
     || hasInertComposedAncestor(element);
 }

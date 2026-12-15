@@ -1,21 +1,24 @@
+import { registryForRoot } from './definition-registry.js';
+
 /** Tracks definitions that can introduce a shadow root without a DOM mutation. Pending registry
  * promises hold this collector weakly, and disconnect invalidates callbacks from older mounts. */
 export class CustomElementUpgradeObserver {
   private generation = 0;
-  private pending = new Map<CustomElementRegistry, Set<string>>();
+  private pending = new WeakMap<CustomElementRegistry, Set<string>>();
 
   constructor(private readonly onUpgrade: () => void) {}
 
   disconnect(): void {
     this.generation++;
-    this.pending.clear();
+    this.pending = new WeakMap();
   }
 
   /** Registers a visited element when another text consumer owns its extraction options. */
   observeElement(element: Element): void {
     const name = element.localName;
-    const registry = element.ownerDocument.defaultView?.customElements;
-    if (!name.includes('-') || !registry || registry.get(name)) return;
+    if (!name.includes('-')) return;
+    const registry = registryForRoot(element);
+    if (!registry || registry.get(name)) return;
     let names = this.pending.get(registry);
     if (!names) this.pending.set(registry, names = new Set());
     if (names.has(name)) return;
@@ -25,7 +28,9 @@ export class CustomElementUpgradeObserver {
     void registry.whenDefined(name).then(() => {
       const observer = reference.deref();
       if (!observer || observer.generation !== generation) return;
-      observer.pending.get(registry)?.delete(name);
+      const pendingNames = observer.pending.get(registry);
+      pendingNames?.delete(name);
+      if (pendingNames?.size === 0) observer.pending.delete(registry);
       observer.onUpgrade();
     }, () => undefined);
   }

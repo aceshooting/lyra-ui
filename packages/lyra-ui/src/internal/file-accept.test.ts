@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing';
 import * as fc from 'fast-check';
-import { matchesAccept } from './file-accept.js';
+import { matchesAccept, mimeTypeFilter } from './file-accept.js';
 
 const file = (name: string, type: string) => new File(['x'], name, { type });
 
@@ -42,6 +42,47 @@ it('treats an unresolved extension pattern as a match when assumeExtensionMatch 
   expect(matchesAccept(nameless, '.csv,.xlsx', true)).to.be.true;
   // A pattern that isn't extension-based is unaffected by the flag.
   expect(matchesAccept(nameless, 'image/*', true)).to.be.false;
+});
+
+it('matches parameterized MIME types by normalized essence in matchesAccept', () => {
+  expect(matchesAccept(file('a.csv', 'text/csv; charset=utf-8'), 'text/csv')).to.be.true;
+  expect(matchesAccept({ name: 'a.csv', type: ' TEXT/CSV ; charset=UTF-8 ' } as File, 'text/csv')).to.be.true;
+  expect(matchesAccept({ name: 'a.svg', type: ' image/svg+xml; charset=utf-8 ' } as File, 'image/*')).to.be.true;
+  expect(matchesAccept(file('a.csv', 'text/csv; charset=utf-8'), 'text/csv; charset=utf-8')).to.be.true;
+  expect(matchesAccept(file('a.csv', 'text/csv; charset=iso-8859-1'), 'text/csv; charset=utf-8')).to.be.false;
+  expect(matchesAccept({ name: 'a.bin', type: '' } as File, ';charset=utf-8')).to.be.false;
+});
+
+it('enforces forbiddenMimeTypes and allowedMimeTypes across MIME parameters and casing', () => {
+  const blockDangerous = mimeTypeFilter([], ['image/svg+xml', 'text/html']);
+  expect(blockDangerous(file('icon.svg', 'image/svg+xml'))).to.equal(false);
+  expect(blockDangerous(file('icon.svg', 'image/svg+xml; charset=utf-8'))).to.equal(false);
+  expect(blockDangerous({ name: 'icon.svg', type: ' IMAGE/SVG+XML ; charset=UTF-8 ' } as File)).to.equal(false);
+  expect(blockDangerous(file('page.html', 'text/html; charset=utf-8'))).to.equal(false);
+  expect(blockDangerous({ name: 'page.html', type: 'TEXT/HTML;charset=iso-8859-1' } as File)).to.equal(false);
+  expect(blockDangerous(file('photo.png', 'image/png'))).to.equal(true);
+
+  const allowCsv = mimeTypeFilter(['text/csv'], []);
+  expect(allowCsv(file('data.csv', 'text/csv'))).to.equal(true);
+  expect(allowCsv(file('data.csv', 'text/csv; charset=utf-8'))).to.equal(true);
+  expect(allowCsv({ name: 'data.csv', type: ' TEXT/CSV ; charset=utf-8 ' } as File)).to.equal(true);
+  expect(allowCsv(file('notes.txt', 'text/plain; charset=utf-8'))).to.equal(false);
+
+  const denylistWins = mimeTypeFilter(['text/csv'], ['TEXT/CSV']);
+  expect(denylistWins(file('data.csv', 'text/csv; charset=utf-8'))).to.equal(false);
+
+  const specificForbidden = mimeTypeFilter([], ['text/plain; charset=utf-16']);
+  expect(specificForbidden({ name: 'a.txt', type: 'TEXT/PLAIN; charset=utf-16' } as File)).to.equal(false);
+  expect(specificForbidden(file('a.txt', 'text/plain; charset=utf-8'))).to.equal(true);
+
+  const specificAllowed = mimeTypeFilter(['text/csv; charset=utf-8'], []);
+  expect(specificAllowed(file('a.csv', 'text/csv; charset=utf-8'))).to.equal(true);
+  expect(specificAllowed(file('a.csv', 'text/csv; charset=iso-8859-1'))).to.equal(false);
+  expect(specificAllowed(file('a.csv', 'text/csv'))).to.equal(false);
+
+  const blankAllowlist = mimeTypeFilter(['   '], []);
+  expect(blankAllowlist(file('a.bin', ''))).to.equal(false);
+  expect(blankAllowlist({ name: 'a.bin', type: undefined } as unknown as File)).to.equal(false);
 });
 
 it('handles arbitrary file metadata and accept strings without throwing', () => {

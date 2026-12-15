@@ -695,6 +695,7 @@ export function hasLyraTokens(root: Document | ShadowRoot): boolean {
  */
 export function adoptLyraTokens(root: Document | ShadowRoot): void {
   if (typeof document === 'undefined' || !root) return;
+  if (unfilled.length) requestLayerCss();
   const doc = documentOf(root);
   const state = layerState(doc);
   if (!state) return;

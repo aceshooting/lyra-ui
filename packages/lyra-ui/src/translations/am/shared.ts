@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'አቁም',
   kbdBackspaceWord: 'ባክስፔስ ቁልፍ',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt ቁልፍ',
   kbdShiftWord: 'Shift ቁልፍ',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'ወደ ደመቀው ክፍል ተዘልሏል።',

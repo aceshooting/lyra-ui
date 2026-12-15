@@ -10,6 +10,7 @@ import {
   VALIDITY_ANCHOR,
 } from './anchored-validity.js';
 import { setCustomState, syncValidityStates } from './custom-states.js';
+import { composedContains } from './composed-tree.js';
 import { isPlainDataRecord } from './data-descriptors.js';
 import { omittedEmptyStringConverter } from './converters.js';
 import { attachInternalsSafely, createFallbackInternals } from './element-internals.js';
@@ -433,9 +434,12 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     private _defaultValue: TValue = adapter.empty;
     private _valueDirty = false;
     private settingDefaultValue = false;
+    private reflectingName = false;
     private reflectingDefaultValue = false;
     private reflectingCustomError = false;
     private reflectingFormOwner = false;
+    private reflectingDisabled = false;
+    private reflectingRequired = false;
 
     private _required = false;
 
@@ -477,6 +481,16 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       this.addEventListener('focusout', (event) => {
         // A fieldset force-blur fires before `formDisabledCallback()`, so `:disabled` leads `effectiveDisabled`.
         if (isLiveDisabled(this)) return;
+        const related = (event as FocusEvent).relatedTarget;
+        if (
+          related &&
+          typeof related === 'object' &&
+          'nodeType' in related &&
+          (related as Node).nodeType === 1 &&
+          composedContains(this, related as Element)
+        ) {
+          return;
+        }
         if (this.countsAsInteraction(event)) markInteracted();
       });
       this.syncValidityStates();
@@ -557,7 +571,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       } finally {
         this.reflectingCustomError = false;
       }
-      this.requestUpdate('customError', old);
+      this.requestUpdate('customError', old, { reflect: false });
     }
 
     setCustomValidity(message: string): void {
@@ -651,10 +665,16 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     }
 
     set name(next: string | null) {
+      if (this.reflectingName) return;
       const old = this._name;
       this._name = next ?? '';
-      reflectFormName(this, this._name);
-      this.requestUpdate('name', old);
+      this.reflectingName = true;
+      try {
+        reflectFormName(this, this._name);
+      } finally {
+        this.reflectingName = false;
+      }
+      this.requestUpdate('name', old, { reflect: false });
     }
 
     /**
@@ -748,11 +768,17 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     }
 
     set disabled(next: boolean) {
+      if (this.reflectingDisabled) return;
       const old = this._disabled;
       this._disabled = Boolean(next);
       // FACE omission and barred validation are driven by the live host
       // attribute, so reflection must happen before same-tick form APIs run.
-      this.toggleAttribute('disabled', this._disabled);
+      this.reflectingDisabled = true;
+      try {
+        this.toggleAttribute('disabled', this._disabled);
+      } finally {
+        this.reflectingDisabled = false;
+      }
       // A fieldset may become disabled while our own attribute already bars the control,
       // producing no separate effective-state reaction. Once the own attribute is absent,
       // the native pseudo-class reveals the remaining cascade, including the first legend.
@@ -764,7 +790,7 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
       // attribute does.
       this.updateValidity();
       this.syncValidityStates();
-      this.requestUpdate('disabled', old);
+      this.requestUpdate('disabled', old, { reflect: false });
     }
 
     get required(): boolean {
@@ -772,15 +798,21 @@ export function FormAssociated<T extends Constructor<LitElement>, TValue = strin
     }
 
     set required(next: boolean) {
+      if (this.reflectingRequired) return;
       const old = this._required;
       this._required = Boolean(next);
       // A bare `toggleAttribute(name, undefined)` would flip the attribute instead of clearing it.
-      this.toggleAttribute('required', this._required);
+      this.reflectingRequired = true;
+      try {
+        this.toggleAttribute('required', this._required);
+      } finally {
+        this.reflectingRequired = false;
+      }
       this.updateValidity();
       // Also synced from `[SET_ANCHORED_VALIDITY]`, but `required`/`optional` must flip even for a
       // subclass whose `updateValidity()` override short-circuits without touching validity.
       this.syncValidityStates();
-      this.requestUpdate('required', old);
+      this.requestUpdate('required', old, { reflect: false });
     }
 
     /** Effective disabled state: this element's own `disabled` OR an ancestor
@@ -1063,6 +1095,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
     private _checkedDirty = false;
     private settingDefaultChecked = false;
     private reflectingDefaultChecked = false;
+    private reflectingValue = false;
 
     get checked(): boolean {
       return this._checked;
@@ -1095,7 +1128,7 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
         this.reflectingDefaultChecked = false;
       }
       if (!this._checkedDirty) this.restoreCheckedFromDefault();
-      this.requestUpdate('defaultChecked', old);
+      this.requestUpdate('defaultChecked', old, { reflect: false });
     }
 
     /** The submitted value while checked; `null` restores the absent-attribute default `'on'`. */
@@ -1104,12 +1137,18 @@ export function CheckedFormAssociated<T extends Constructor<LitElement>>(
     }
 
     override set value(next: string | null) {
+      if (this.reflectingValue) return;
       const old = this._checkedValue;
       this._checkedValue = next ?? 'on';
-      if (next == null) {
-        if (this.hasAttribute('value')) this.removeAttribute('value');
-      } else if (this.getAttribute('value') !== this._checkedValue) {
-        this.setAttribute('value', this._checkedValue);
+      this.reflectingValue = true;
+      try {
+        if (next == null) {
+          if (this.hasAttribute('value')) this.removeAttribute('value');
+        } else if (this.getAttribute('value') !== this._checkedValue) {
+          this.setAttribute('value', this._checkedValue);
+        }
+      } finally {
+        this.reflectingValue = false;
       }
       this.commitFormValue(this._checkedValue);
       baseOf(this).updateValidity();

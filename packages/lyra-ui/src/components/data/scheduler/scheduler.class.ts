@@ -15,7 +15,6 @@ import {
   dayToIso,
   dayToUtcDate,
   isoToDay,
-  parseEventTime,
   wallDay,
   wallOf,
   wallToInstant,
@@ -24,11 +23,6 @@ import {
 } from '../../../internal/calendar-event-time.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { blankNumberConverter, declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
-import {
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-  getOwnDataDescriptor,
-} from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -36,13 +30,14 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteInteger, finiteNumber } from '../../../internal/numbers.js';
 import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { OwnedTimeout } from '../../../internal/owned-timer.js';
-import { requestThenCommit } from '../../../internal/request-commit.js';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { styleMap } from '../../../internal/style-map.js';
+import { rebindSubject, requestProposal } from '../../../internal/time-proposal.js';
+import { normalizeTimeSpan, readOwnString, readOwnValue, recordKeyBase } from '../../../internal/time-records.js';
 import { ThemeWatcher } from '../../../internal/theme-watcher.js';
 import type { CalendarEvent, LyraCalendarFirstDayOfWeek } from '../calendar/calendar.class.js';
 import { EventForegroundResolver } from '../calendar/calendar-event-colors.js';
-import { layoutOverlaps, packLanes } from './scheduler-layout.js';
+import { layoutOverlaps, packLanes } from '../../../internal/interval-layout.js';
 import { styles } from './scheduler.styles.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -193,47 +188,17 @@ interface Gesture {
   moved: boolean;
 }
 
-function readString(record: object, key: string): string | undefined {
-  const descriptor = getOwnDataDescriptor(record, key);
-  if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return undefined;
-  return typeof descriptor.value === 'string' ? descriptor.value : undefined;
-}
-
-function readValue(record: object, key: string): unknown {
-  const descriptor = getOwnDataDescriptor(record, key);
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
-}
-
 /** Projects caller records into the fields the scheduler renders; malformed rows are omitted. */
 function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
   const items: Item[] = [];
   const seen = new Map<string, number>();
   values.forEach((value, order) => {
     if (!isSafeNonArrayObject(value)) return;
-    const title = readString(value, 'title');
+    const title = readOwnString(value, 'title');
     if (!title || !title.trim()) return;
-    const start = parseEventTime(readValue(value, 'date'), offset);
-    if (!start) return;
-    const endValue = readValue(value, 'end');
-    const end = endValue === undefined || endValue === null ? undefined : parseEventTime(endValue, offset);
-    const allDay = readValue(value, 'allDay') === true || start.kind === 'day';
-    let from: number;
-    let to: number;
-    if (allDay) {
-      from = start.kind === 'day' ? start.day : wallDay(wallOf(start.instant, offset));
-      if (!end) to = from + 1;
-      else if (end.kind === 'day') to = end.day;
-      else {
-        const wall = wallOf(end.instant, offset);
-        to = wallDay(wall) + (wall % DAY_MS === 0 ? 0 : 1);
-      }
-      if (to <= from) to = from + 1;
-    } else {
-      from = start.instant;
-      to = !end ? from : end.kind === 'instant' ? end.instant : wallToInstant(end.day * DAY_MS, offset);
-    }
-    const id = readValue(value, 'id');
-    const base = typeof id === 'string' && id ? `id:${id}` : typeof id === 'number' && Number.isFinite(id) ? `id:${id}` : `#${order}`;
+    const span = normalizeTimeSpan(readOwnValue(value, 'date'), readOwnValue(value, 'end'), offset, readOwnValue(value, 'allDay') === true);
+    if (!span) return;
+    const base = recordKeyBase(readOwnValue(value, 'id'), order);
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     items.push({
@@ -241,11 +206,11 @@ function projectItems(values: readonly unknown[], offset: ZoneOffset): Item[] {
       rebindKey: base.startsWith('id:') ? base : undefined,
       source: value as unknown as SchedulerEvent,
       title,
-      color: readString(value, 'color'),
-      textColor: readString(value, 'textColor'),
-      allDay,
-      start: from,
-      end: to,
+      color: readOwnString(value, 'color'),
+      textColor: readOwnString(value, 'textColor'),
+      allDay: span.allDay,
+      start: span.start,
+      end: span.end,
       order,
     });
   });
@@ -747,8 +712,7 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
   }
 
   private currentItem(previous: Item): Item | undefined {
-    return this.items.find(item => item.source === previous.source) ??
-      (previous.rebindKey ? this.items.find(item => item.rebindKey === previous.rebindKey) : undefined);
+    return rebindSubject(this.items, previous);
   }
 
   /** New data during a drag or keyboard pick-up: follow the source or its unique caller ID, or
@@ -853,30 +817,27 @@ export class LyraScheduler extends LyraElement<LyraSchedulerEventMap> {
     }
     const days = proposal.allDay ? { startDay: dayToIso(proposal.start), endDay: dayToIso(proposal.end) } : {};
     const commit = () => {
-      if (!this.isConnected) return;
       this.pending = [...this.pending.filter(entry => !item || entry.item?.source !== item.source), proposal];
       const time = this.itemTime({ ...(item ?? ({} as Item)), allDay: proposal.allDay, start: proposal.allDay ? proposal.start : start.getTime(), end: proposal.allDay ? proposal.end : end.getTime() }, true);
       this.announcements.announcePolite(proposal.kind === 'create'
         ? this.localize('schedulerCreated', undefined, { time })
         : this.localize(proposal.kind === 'move' ? 'schedulerMoved' : 'schedulerResized', undefined, { title: item!.title, time }));
     };
-    let request: Event;
+    const vetoed = () => this.announcements.announcePolite(this.localize('schedulerCancelled'));
     if (proposal.kind === 'create' || !item) {
-      request = requestThenCommit({
-        requestDetail: Object.freeze({ start, end, allDay: proposal.allDay, ...days }),
-        emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-event-create', detail, init),
-        commit,
+      requestProposal({
+        host: this, commit, vetoed,
+        detail: Object.freeze({ start, end, allDay: proposal.allDay, ...days }),
+        emit: (detail, init: { cancelable: true }) => this.emit('lr-event-create', detail, init),
       });
     } else {
       const previousStart = new Date(item.allDay ? wallToInstant(item.start * DAY_MS, offset) : item.start);
       const previousEnd = new Date(item.allDay ? wallToInstant(item.end * DAY_MS, offset) : Math.max(item.end, item.start));
       const detail = Object.freeze({ event: item.source, start, end, allDay: proposal.allDay, previousStart, previousEnd, ...days });
-      request = proposal.kind === 'move'
-        ? requestThenCommit({ requestDetail: detail, emitRequest: (value, init: { cancelable: true }) => this.emit('lr-event-move', value, init), commit })
-        : requestThenCommit({ requestDetail: detail, emitRequest: (value, init: { cancelable: true }) => this.emit('lr-event-resize', value, init), commit });
+      if (proposal.kind === 'move') requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-move', value, init) });
+      else requestProposal({ host: this, commit, vetoed, detail, emit: (value, init: { cancelable: true }) => this.emit('lr-event-resize', value, init) });
     }
     this.preview = undefined;
-    if (request.defaultPrevented && this.isConnected) this.announcements.announcePolite(this.localize('schedulerCancelled'));
   }
 
   private cancelPreview(announce: boolean): void {

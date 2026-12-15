@@ -117,4 +117,37 @@ describe('keyEventOwnedByInnerControl', () => {
     expect(owned({ ownsCustomElements: true, ignoreCustomElements: new Set([inner]) })).to.equal(false);
     expect(owned({ ownerTag: 'x-inner' })).to.equal(true);
   });
+
+  it('recognizes interactive SVG inner controls across widget and button roles', async () => {
+    const slider = await probe('g[role="slider"]', html`<div><svg><g role="slider" tabindex="0"></g></svg></div>`);
+    expect(slider.owned()).to.equal(true);
+
+    const svgButton = await probe('g[role="button"]', html`<div><svg><g role="button" tabindex="0"></g></svg></div>`);
+    expect(svgButton.owned()).to.equal(false);
+    expect(svgButton.owned({ ownsButtons: true })).to.equal(true);
+
+    const svgLink = await probe('rect', html`<div><svg><a href="#section"><rect width="10" height="10"></rect></a></svg></div>`);
+    expect(svgLink.owned()).to.equal(false);
+    expect(svgLink.owned({ ownsButtons: true })).to.equal(true);
+  });
+
+  it('stops at a non-HTML container instead of walking past it into interactive ancestors', async () => {
+    const outer = await fixture<HTMLDivElement>(html`<div role="listbox"><svg><rect width="10" height="10"></rect><g role="slider" tabindex="0"></g></svg></div>`);
+    const svg = outer.querySelector('svg')!;
+    const rect = svg.querySelector('rect')!;
+    const slider = svg.querySelector('g')!;
+
+    const check = (target: Element): boolean => {
+      let owned = true;
+      svg.addEventListener('keydown', (event) => {
+        owned = keyEventOwnedByInnerControl(event, { container: svg, ownsButtons: true, ownsCustomElements: true });
+      }, { once: true });
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+      return owned;
+    };
+
+    expect(check(svg)).to.equal(false);
+    expect(check(rect)).to.equal(false);
+    expect(check(slider)).to.equal(true);
+  });
 });

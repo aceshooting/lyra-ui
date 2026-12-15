@@ -250,3 +250,49 @@ it('retires a renderer once when its disposer throws and opens its replacement',
   expect(calls).to.equal(1);
   expect(second.disposals()).to.equal(1);
 });
+
+it('probes WebGL2 availability using the container ownerDocument canvas', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const frameDoc = frame.contentDocument!;
+    const container = frameDoc.createElement('div');
+    frameDoc.body.append(container);
+    let ownerCanvasProbes = 0;
+    let topCanvasProbes = 0;
+    const originalFrameCreate = frameDoc.createElement.bind(frameDoc);
+    const originalTopCreate = document.createElement.bind(document);
+    frameDoc.createElement = ((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName.toLowerCase() === 'canvas') {
+        ownerCanvasProbes += 1;
+        return { getContext: () => null } as unknown as HTMLCanvasElement;
+      }
+      return originalFrameCreate(tagName, options);
+    }) as Document['createElement'];
+    document.createElement = ((tagName: string, options?: ElementCreationOptions) => {
+      if (tagName.toLowerCase() === 'canvas') topCanvasProbes += 1;
+      return originalTopCreate(tagName, options);
+    }) as Document['createElement'];
+    try {
+      let loads = 0;
+      const reasons: string[] = [];
+      const adapter = new GraphEngineAdapter({
+        create: async () => { loads += 1; return fake().engine; },
+      });
+      const opened = await adapter.open(request({
+        container,
+        failure: (reason: string) => reasons.push(reason),
+      }));
+      expect(opened).to.equal(null);
+      expect(ownerCanvasProbes).to.equal(1);
+      expect(topCanvasProbes).to.equal(0);
+      expect(loads).to.equal(0);
+      expect(reasons).to.deep.equal(['unsupported']);
+    } finally {
+      frameDoc.createElement = originalFrameCreate;
+      document.createElement = originalTopCreate;
+    }
+  } finally {
+    frame.remove();
+  }
+});

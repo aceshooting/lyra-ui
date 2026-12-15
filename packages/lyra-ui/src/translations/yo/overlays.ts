@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Àṣẹ',
   kbdControlWord: 'Ìṣàkóso',
   kbdOptionWord: 'Àṣàyàn',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

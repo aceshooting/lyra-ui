@@ -218,7 +218,13 @@ export class DropSessionController implements ReactiveController {
     e.preventDefault();
     if (this.callbacks.isDisabled()) return;
     this.counter++;
-    const items = e.dataTransfer ? [...e.dataTransfer.items].filter((i) => i.kind === 'file') : [];
+    const items: DataTransferItem[] = [];
+    const rawItems = e.dataTransfer?.items;
+    const itemCount = Math.min(rawItems?.length ?? 0, MAX_DROPPED_FOLDER_ENTRIES + 1);
+    for (let index = 0; index < itemCount; index++) {
+      const item = rawItems?.[index];
+      if (item?.kind === 'file') items.push(item);
+    }
     this.sessionState = items.length
       ? (this.callbacks.previewRejects(items) ? 'reject' : 'accept')
       : 'default';

@@ -9,9 +9,10 @@ import {
 } from './interactive-control.styles.js';
 import { iconCentring } from './icon-centring.styles.js';
 
-// Hover and press mix from the public resting fill when a theme sets one, so a retuned
-// `--lr-icon-button-bg` keeps its identity under the pointer.
-const restingFill = 'var(--lr-icon-button-bg, var(--lr-color-surface))';
+// Hover and press mix from the resting fill (public token, then private default, then surface),
+// and press deepens the active hover fill when one is defined instead of dropping back to surface.
+const restingFill = 'var(--lr-icon-button-bg, var(--_lr-icon-button-background-default, var(--lr-color-surface)))';
+const activeBaseFill = `var(--lr-icon-button-hover-bg, var(--_lr-icon-button-background-hover-default, ${restingFill}))`;
 
 // line-height: 1 restores what font: inherit takes away, so a labelled action (a zoom reset, a
 // status text) keeps a real line box and wrapped lines never overlap. An icon-only action adds
@@ -23,12 +24,12 @@ export const iconAction = css`
 `;
 
 export const iconActionHover = css`
-  border: var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default, var(--lr-icon-button-border, 0))); background: var(--lr-icon-button-hover-bg, var(--_lr-icon-button-background-hover-default, ${hoverFill(restingFill)})); color: var(--lr-icon-button-hover-color, var(--_lr-icon-button-color-hover-default, var(--lr-icon-button-color, inherit)));
+  border: var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default, var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)))); background: var(--lr-icon-button-hover-bg, var(--_lr-icon-button-background-hover-default, ${hoverFill(restingFill)})); color: var(--lr-icon-button-hover-color, var(--_lr-icon-button-color-hover-default, var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit))));
   @media (forced-colors: active) { background: Highlight; color: HighlightText; }
 `;
 
 export const iconActionActive = css`
-  border: var(--lr-icon-button-active-border, var(--_lr-icon-button-border-active-default, var(--lr-icon-button-hover-border, var(--lr-icon-button-border, 0)))); background: var(--lr-icon-button-active-bg, var(--_lr-icon-button-background-active-default, ${activeFill(restingFill)})); color: var(--lr-icon-button-active-color, var(--_lr-icon-button-color-active-default, var(--lr-icon-button-hover-color, var(--lr-icon-button-color, inherit))));
+  border: var(--lr-icon-button-active-border, var(--_lr-icon-button-border-active-default, var(--lr-icon-button-hover-border, var(--_lr-icon-button-border-hover-default, var(--lr-icon-button-border, var(--_lr-icon-button-border-default, 0)))))); background: var(--lr-icon-button-active-bg, var(--_lr-icon-button-background-active-default, ${activeFill(activeBaseFill)})); color: var(--lr-icon-button-active-color, var(--_lr-icon-button-color-active-default, var(--lr-icon-button-hover-color, var(--_lr-icon-button-color-hover-default, var(--lr-icon-button-color, var(--_lr-icon-button-color-default, inherit))))));
   @media (forced-colors: active) { background: Highlight; color: HighlightText; }
 `;
 
@@ -80,7 +81,7 @@ export function iconActionStyles(selector: string, fallbacks: IconActionFallback
     .filter(([key]) => fallbacks[key] !== undefined)
     .map(([key, property]) => `${property}: ${fallbacks[key]};`)
     .join(' ');
-  const enabled = `${selector}:not(:disabled):not([aria-disabled='true'])`;
+  const enabled = `${selector}:where(:not(:disabled):not([aria-disabled='true']))`;
   return unsafeCSS(`${selector} { ${defaults} ${iconHitTarget.cssText} ${iconAction.cssText} ${iconCentring.cssText} }
   ${enabled}:hover { ${iconActionHover.cssText} }
   ${enabled}:active { ${iconActionActive.cssText} }

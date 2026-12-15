@@ -140,6 +140,7 @@ const strings: LyraLocaleStrings = {
   pause: 'Tạm dừng',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'Đã chuyển đến đoạn được đánh dấu.',

@@ -1,5 +1,6 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { setForcedColors } from '../../test/wtr-media.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../test/wtr-mouse.js';
 import { iconAction, iconActionActive, iconActionHover, iconActionStyles, outlinedActionStyles } from './icon-action.styles.js';
 
 const tokens = '--lr-color-surface: rgb(255, 255, 255); --lr-color-mix-partner: rgb(0, 0, 0); --lr-color-mix-hover: 10%; --lr-color-mix-active: 20%; --lr-transition-fast: 0s;';
@@ -95,5 +96,117 @@ it('keeps a wrapped inline glyph inside the icon-button square under a tall inhe
     expect([rect.width, rect.height]).to.deep.equal([44, 44]);
   } finally {
     root.style.fontSize = previous;
+  }
+});
+
+it('threads private resting and hover defaults through hover and active states without dropping them', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style=${`${tokens} color: rgb(200, 200, 200);`}>
+    <style>
+      .b { ${iconAction.cssText} }
+      .b.hover { ${iconActionHover.cssText} }
+      .b.active { ${iconActionActive.cssText} }
+      .rest-defaults {
+        --_lr-icon-button-color-default: rgb(10, 20, 30);
+        --_lr-icon-button-border-default: 2px solid rgb(40, 50, 60);
+        --_lr-icon-button-background-default: rgb(0, 128, 0);
+      }
+      .hover-defaults {
+        --_lr-icon-button-color-default: rgb(10, 20, 30);
+        --_lr-icon-button-color-hover-default: rgb(70, 80, 90);
+        --_lr-icon-button-border-default: 2px solid rgb(40, 50, 60);
+        --_lr-icon-button-border-hover-default: 3px solid rgb(100, 110, 120);
+        --_lr-icon-button-background-hover-default: rgb(0, 0, 200);
+      }
+    </style>
+    <button class="b hover" id="plain-hover"></button>
+    <button class="b active" id="plain-active"></button>
+    <button class="b rest-defaults hover" id="rest-hover"></button>
+    <button class="b rest-defaults active" id="rest-active"></button>
+    <button class="b hover-defaults hover" id="hdef-hover"></button>
+    <button class="b hover-defaults active" id="hdef-active"></button>
+    <button class="b hover-defaults active" id="public-override" style="--lr-icon-button-hover-color: rgb(1, 2, 3); --lr-icon-button-hover-border: 4px solid rgb(4, 5, 6); --lr-icon-button-hover-bg: rgb(200, 0, 0);"></button>
+  </div>`);
+
+  const style = (id: string) => getComputedStyle(root.querySelector(`#${id}`)!);
+
+  // Resting private defaults survive hover and active instead of falling back to inherit / 0 / surface.
+  expect(style('rest-hover').color).to.equal('rgb(10, 20, 30)');
+  expect(style('rest-hover').borderTopWidth).to.equal('2px');
+  expect(style('rest-hover').borderTopColor).to.equal('rgb(40, 50, 60)');
+  expect(style('rest-hover').backgroundColor).not.to.equal(style('plain-hover').backgroundColor);
+  expect(style('rest-hover').backgroundColor).not.to.equal('rgb(0, 128, 0)');
+
+  expect(style('rest-active').color).to.equal('rgb(10, 20, 30)');
+  expect(style('rest-active').borderTopWidth).to.equal('2px');
+  expect(style('rest-active').borderTopColor).to.equal('rgb(40, 50, 60)');
+  expect(style('rest-active').backgroundColor).not.to.equal(style('plain-active').backgroundColor);
+  expect(style('rest-active').backgroundColor).not.to.equal(style('rest-hover').backgroundColor);
+
+  // Hover private defaults survive active press and drive the active background mix.
+  expect(style('hdef-hover').color).to.equal('rgb(70, 80, 90)');
+  expect(style('hdef-hover').borderTopWidth).to.equal('3px');
+  expect(style('hdef-hover').backgroundColor).to.equal('rgb(0, 0, 200)');
+
+  expect(style('hdef-active').color).to.equal('rgb(70, 80, 90)');
+  expect(style('hdef-active').borderTopWidth).to.equal('3px');
+  expect(style('hdef-active').borderTopColor).to.equal('rgb(100, 110, 120)');
+  expect(style('hdef-active').backgroundColor).not.to.equal(style('plain-active').backgroundColor);
+  expect(style('hdef-active').backgroundColor).not.to.equal('rgb(0, 0, 200)');
+
+  // Public tokens still beat private defaults on active press.
+  expect(style('public-override').color).to.equal('rgb(1, 2, 3)');
+  expect(style('public-override').borderTopWidth).to.equal('4px');
+  expect(style('public-override').backgroundColor).not.to.equal(style('hdef-active').backgroundColor);
+});
+
+it('wraps iconActionStyles disabled exclusions in :where() so later hover/active rules override cleanly while disabled controls stay inert', async () => {
+  const css = iconActionStyles('.act', {
+    background: 'rgb(240, 240, 240)',
+    hoverBackground: 'rgb(10, 20, 30)',
+    activeBackground: 'rgb(40, 50, 60)',
+  }).cssText;
+  const root = await fixture<HTMLDivElement>(html`<div style=${`${tokens} --lr-icon-button-size: 40px; --lr-opacity-disabled: 0.5; --lr-transition-interactive: none;`}>
+    <style>
+      ${css}
+      .act:hover { background: rgb(11, 22, 33); }
+      .act:active { background: rgb(44, 55, 66); }
+    </style>
+    <button class="act" id="enabled">Go</button>
+    <button class="act" id="aria-off" aria-disabled="true">Off</button>
+  </div>`);
+  const enabled = root.querySelector<HTMLButtonElement>('#enabled')!;
+  const ariaOff = root.querySelector<HTMLButtonElement>('#aria-off')!;
+  try {
+    await hoverUntilMatched(enabled, 'enabled icon action should match :hover');
+    await waitUntil(() => getComputedStyle(enabled).backgroundColor === 'rgb(11, 22, 33)');
+    await sendMouse({ type: 'down' });
+    await waitUntil(() => getComputedStyle(enabled).backgroundColor === 'rgb(44, 55, 66)');
+    await sendMouse({ type: 'up' });
+  } finally {
+    await resetMouse();
+  }
+
+  // Verify disabled exclusions still keep hover/active inert when no custom override is present.
+  const bareCss = iconActionStyles('.bare', {
+    background: 'rgb(240, 240, 240)',
+    hoverBackground: 'rgb(10, 20, 30)',
+    activeBackground: 'rgb(40, 50, 60)',
+  }).cssText;
+  const bareRoot = await fixture<HTMLDivElement>(html`<div style=${`${tokens} --lr-icon-button-size: 40px; --lr-opacity-disabled: 0.5; --lr-transition-interactive: none;`}>
+    <style>${bareCss}</style>
+    <button class="bare" id="bare-off" aria-disabled="true">Off</button>
+  </div>`);
+  const bareOff = bareRoot.querySelector<HTMLButtonElement>('#bare-off')!;
+  expect(getComputedStyle(ariaOff).cursor).to.equal('not-allowed');
+  try {
+    await hoverUntilMatched(bareOff, 'aria-disabled icon action receives pointer');
+    await settlePointer();
+    expect(getComputedStyle(bareOff).backgroundColor).to.equal('rgb(240, 240, 240)');
+    await sendMouse({ type: 'down' });
+    await settlePointer();
+    expect(getComputedStyle(bareOff).backgroundColor).to.equal('rgb(240, 240, 240)');
+    await sendMouse({ type: 'up' });
+  } finally {
+    await resetMouse();
   }
 });

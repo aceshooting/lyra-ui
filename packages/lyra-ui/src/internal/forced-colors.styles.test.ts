@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { setForcedColors } from '../../test/wtr-media.js';
 import {
   forcedColorsDataFill,
@@ -94,4 +95,88 @@ it('keeps divider hairlines visible and marks the engaged one under forced color
 it('emits no rule for an empty divider selector', () => {
   expect(forcedColorsDivider('', '.x').cssText).not.to.contain('CanvasText');
   expect(forcedColorsDivider('.x').cssText).not.to.contain('Highlight');
+});
+
+it('preserves focus-visible outlines on selected and part-targeted states under forced colors', async () => {
+  const root = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px">
+    <style>
+      .item { background-color: rgb(200, 220, 255); color: rgb(0, 0, 80); }
+      .item:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+      ${forcedColorsSelected.cssText}
+      ${forcedColorsPart('.custom, .combo:is([data-a], [data-b])').cssText}
+    </style>
+    <div class="item plain"></div>
+    <button type="button" class="item" aria-selected="true" id="sel">Selected</button>
+    <button type="button" class="item custom" id="part">Custom</button>
+    <button type="button" class="item combo" data-b id="combo">Combo</button>
+  </div>`);
+  if (!(await enterForcedColors())) return;
+  try {
+    const plain = paint(root, '.plain');
+    for (const id of ['#sel', '#part', '#combo']) {
+      const target = root.querySelector<HTMLElement>(id)!;
+      expect(getComputedStyle(target).outlineWidth, `${id} unfocused outline`).to.equal('1px');
+      expect(getComputedStyle(target).outlineOffset, `${id} unfocused offset`).to.equal('-1px');
+      await focusByKeyboard(target);
+      expect(target.matches(':focus-visible'), `${id} is focus-visible`).to.equal(true);
+      const focused = getComputedStyle(target);
+      expect(focused.backgroundColor, `${id} keeps Highlight fill`).not.to.equal(plain.backgroundColor);
+      expect(focused.outlineWidth, `${id} keeps focus-visible outline width`).to.equal('3px');
+      expect(focused.outlineOffset, `${id} keeps focus-visible outline offset`).to.equal('2px');
+      target.blur();
+    }
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('keeps :host(...), ::part(...) and pre-guarded :not(:focus-visible) selectors valid in forcedColorsPart', async () => {
+  const preGuarded = forcedColorsPart("[part='btn']:hover:not(:focus-visible)").cssText;
+  expect(preGuarded).not.to.contain(':not(:focus-visible):not(:focus-visible)');
+
+  const hostOnly = forcedColorsPart(':host([selected]), :host').cssText;
+  expect(hostOnly).to.contain(':host([selected]:not(:focus-visible))');
+  expect(hostOnly).to.contain(':host(:not(:focus-visible))');
+
+  const container = await fixture<HTMLDivElement>(html`<div style="--lr-border-width-thin: 1px"></div>`);
+  const hostEl = document.createElement('div');
+  hostEl.setAttribute('selected', '');
+  hostEl.tabIndex = 0;
+  const hostShadow = hostEl.attachShadow({ mode: 'open' });
+  const hostStyle = document.createElement('style');
+  hostStyle.textContent = `
+    :host(:focus-visible) { outline: 4px solid Highlight; outline-offset: 2px; }
+    ${forcedColorsPart(':host([selected])').cssText}
+  `;
+  hostShadow.append(hostStyle);
+
+  const outer = document.createElement('div');
+  const outerShadow = outer.attachShadow({ mode: 'open' });
+  const inner = document.createElement('div');
+  const innerShadow = inner.attachShadow({ mode: 'open' });
+  const partBtn = document.createElement('button');
+  partBtn.type = 'button';
+  partBtn.setAttribute('part', 'item');
+  partBtn.textContent = 'Item';
+  innerShadow.append(partBtn);
+  const outerStyle = document.createElement('style');
+  outerStyle.textContent = `
+    div::part(item):focus-visible { outline: 4px solid Highlight; outline-offset: 2px; }
+    ${forcedColorsPart('div::part(item)').cssText}
+  `;
+  outerShadow.append(outerStyle, inner);
+  container.append(hostEl, outer);
+
+  if (!(await enterForcedColors())) return;
+  try {
+    expect(getComputedStyle(hostEl).outlineWidth, 'unfocused :host outline').to.equal('1px');
+    await focusByKeyboard(hostEl);
+    expect(getComputedStyle(hostEl).outlineWidth, 'focused :host keeps focus ring').to.equal('4px');
+
+    expect(getComputedStyle(partBtn).outlineWidth, 'unfocused ::part outline').to.equal('1px');
+    await focusByKeyboard(partBtn);
+    expect(getComputedStyle(partBtn).outlineWidth, 'focused ::part keeps focus ring').to.equal('4px');
+  } finally {
+    await setForcedColors('none');
+  }
 });

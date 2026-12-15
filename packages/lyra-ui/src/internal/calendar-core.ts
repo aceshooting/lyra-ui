@@ -95,13 +95,11 @@ export function clampDate(d: Date, min: Date | null, max: Date | null): Date {
 export function monthMatrix(year: number, month: number, firstDayOfWeek = 0): Date[][] {
   const first = localDate(year, month, 1);
   const offset = (first.getDay() - firstDayOfWeek + 7) % 7;
-  const cursor = localDate(year, month, 1 - offset);
   const weeks: Date[][] = [];
   for (let w = 0; w < 6; w++) {
     const row: Date[] = [];
     for (let d = 0; d < 7; d++) {
-      row.push(new Date(cursor));
-      cursor.setDate(cursor.getDate() + 1);
+      row.push(localDate(year, month, 1 - offset + w * 7 + d));
     }
     weeks.push(row);
   }
@@ -150,8 +148,42 @@ type LocaleWithWeekInfo = Intl.Locale & {
   getWeekInfo?: () => { firstDay: number; weekend?: readonly number[] };
 };
 
+const firstDayOfWeekMemo = new Map<string, number | null>();
+let cachedLocaleCtor: unknown;
+let cachedWeekInfo: unknown;
+let cachedGetWeekInfo: unknown;
+
+function syncFirstDayCache(): void {
+  const ctor = Intl.Locale;
+  const proto = ctor?.prototype as object | undefined;
+  const weekInfoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'weekInfo') : undefined;
+  const weekInfo = weekInfoDesc?.get ?? weekInfoDesc?.value;
+  const getWeekInfoDesc = proto ? Object.getOwnPropertyDescriptor(proto, 'getWeekInfo') : undefined;
+  const getWeekInfo = getWeekInfoDesc?.get ?? getWeekInfoDesc?.value;
+  if (ctor !== cachedLocaleCtor || weekInfo !== cachedWeekInfo || getWeekInfo !== cachedGetWeekInfo) {
+    cachedLocaleCtor = ctor;
+    cachedWeekInfo = weekInfo;
+    cachedGetWeekInfo = getWeekInfo;
+    firstDayOfWeekMemo.clear();
+  }
+}
+
 /** Locale-derived first day of week (0=Sunday … 6=Saturday), or null if unsupported. */
 function localeFirstDayOfWeek(locale: string): number | null {
+  syncFirstDayCache();
+  const key = locale.trim().toLowerCase();
+  if (!key) return null;
+  const cached = firstDayOfWeekMemo.get(key);
+  if (cached !== undefined) return cached;
+  const day = readLocaleFirstDayOfWeek(key);
+  if (key.length <= 512) {
+    if (firstDayOfWeekMemo.size > 64) firstDayOfWeekMemo.clear();
+    firstDayOfWeekMemo.set(key, day);
+  }
+  return day;
+}
+
+function readLocaleFirstDayOfWeek(locale: string): number | null {
   try {
     const l = new Intl.Locale(locale) as LocaleWithWeekInfo;
     const firstDay = l.weekInfo?.firstDay ?? l.getWeekInfo?.().firstDay;
@@ -197,7 +229,7 @@ function readLocaleWeekend(locale: string): readonly number[] {
  */
 export function resolveFirstDayOfWeek(value: string, locale?: string): number {
   if (!value || value === 'auto') {
-    const derived = locale ? localeFirstDayOfWeek(locale) : null;
+    const derived = typeof locale === 'string' && locale ? localeFirstDayOfWeek(locale) : null;
     return derived ?? 0;
   }
   if (typeof value !== 'string') return 0;

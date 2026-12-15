@@ -29,8 +29,13 @@ export function resolveFocusReturnTarget(target: FocusReturnTarget | undefined, 
 /** The element that held focus outside `host` when it opened -- the component's return target --
  *  or `null` when focus was on nothing focusable or already inside `host`. */
 export function captureFocusReturnOpener(host: HTMLElement): HTMLElement | null {
-  const active = deepActiveElement(host.ownerDocument);
-  return active && typeof (active as HTMLElement).focus === 'function' && !composedContains(host, active)
+  const doc = host.ownerDocument;
+  const active = deepActiveElement(doc);
+  return active &&
+    active !== doc.body &&
+    active !== doc.documentElement &&
+    typeof (active as HTMLElement).focus === 'function' &&
+    !composedContains(host, active)
     ? (active as HTMLElement)
     : null;
 }
@@ -86,15 +91,20 @@ export interface DeferredFocusReturnRequest {
  */
 class DeferredFocusReturn {
   private generation = 0;
+  private cancelFrame?: () => void;
 
   /** Abandons any pending pass. */
   cancel(): void {
     this.generation++;
+    const cancel = this.cancelFrame;
+    this.cancelFrame = undefined;
+    cancel?.();
   }
 
   /** Schedules the deferred pass for one close, replacing any pass still pending. */
   schedule(request: DeferredFocusReturnRequest): void {
-    const generation = ++this.generation;
+    this.cancel();
+    const generation = this.generation;
     const { host } = request;
     const doc = host.ownerDocument;
     const view = doc.defaultView;
@@ -104,6 +114,7 @@ class DeferredFocusReturn {
       generation === this.generation && host.isConnected && host.ownerDocument === doc &&
       (request.isCurrent?.() ?? true);
     const run = (): void => {
+      this.cancelFrame = undefined;
       if (!current()) return;
       const active = deepActiveElement(doc);
       const stranded =
@@ -132,7 +143,7 @@ class DeferredFocusReturn {
       await Promise.resolve(host.updateComplete).catch(() => undefined);
       if (request.settled) await request.settled.catch(() => undefined);
       if (!current()) return;
-      if (view) scheduleFrameOrHidden(doc, run);
+      if (view) this.cancelFrame = scheduleFrameOrHidden(doc, run);
       else run();
     })();
   }

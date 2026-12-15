@@ -340,6 +340,8 @@
     "kanban": "data",
     "markdown-editor": "forms",
     "scheduler": "data",
-    "audio-waveform": "media"
+    "audio-waveform": "media",
+    "gantt": "data",
+    "rich-text-editor": "forms"
   }
 }

@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'روڪيو',
   kbdBackspaceWord: 'Backspace',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'نمايان ڪيل عبارت ڏانهن پهچي ويا.',

@@ -82,6 +82,49 @@ it('uses the fallback for a color keyword when the scope has no computed style',
   expect(resolveCanvasColor(detached, 'currentColor', '#123456')).to.equal('#123456');
 });
 
+it('resolves custom properties and color-mix expressions referencing currentColor against scope color', () => {
+  const { scope, dispose } = countingScope();
+  try {
+    scope.style.color = 'rgb(200, 40, 20)';
+    scope.style.setProperty('--custom-current-color', 'currentColor');
+
+    expect(resolveCanvasColor(scope, 'var(--custom-current-color)', '#000000')).to.equal('rgb(200, 40, 20)');
+
+    const mixed = resolveCanvasColor(scope, 'color-mix(in srgb, currentColor 50%, transparent)', '#000000');
+    const rgba = readCanvasRgba(document, mixed);
+    expect(rgba).to.not.equal(undefined);
+    expect(rgba![0]).to.be.closeTo(200, 2);
+    expect(rgba![1]).to.be.closeTo(40, 2);
+    expect(rgba![2]).to.be.closeTo(20, 2);
+    expect(rgba![3]).to.be.closeTo(0.5, 0.02);
+  } finally {
+    dispose();
+  }
+});
+
+it('disambiguates true transparent colors from IACVT custom properties without false positives', () => {
+  const { scope, dispose } = countingScope();
+  try {
+    scope.style.color = 'rgb(10, 20, 30)';
+    scope.style.setProperty('--valid-transparent', 'transparent');
+    scope.style.setProperty('--invalid-token', '12px');
+
+    expect(resolveCanvasColor(scope, 'transparent', '#ff0000')).to.equal('rgba(0, 0, 0, 0)');
+    expect(resolveCanvasColor(scope, 'rgba(0, 0, 0, 0)', '#ff0000')).to.equal('rgba(0, 0, 0, 0)');
+    expect(resolveCanvasColor(scope, 'var(--valid-transparent)', '#ff0000')).to.equal('rgba(0, 0, 0, 0)');
+    expect(resolveCanvasColor(scope, 'var(--missing)', '#ff0000')).to.equal('#ff0000');
+    expect(resolveCanvasColor(scope, 'var(--invalid-token)', '#ff0000')).to.equal('#ff0000');
+    expect(resolveCanvasColor(scope, 'rgb(1, 2, 3)', '#ff0000')).to.equal('rgb(1, 2, 3)');
+
+    // A scope whose own color is genuinely transparent still resolves currentColor tokens as transparent.
+    scope.style.color = 'rgba(0, 0, 0, 0)';
+    scope.style.setProperty('--custom-current-color', 'currentColor');
+    expect(resolveCanvasColor(scope, 'var(--custom-current-color)', '#ff0000')).to.equal('rgba(0, 0, 0, 0)');
+  } finally {
+    dispose();
+  }
+});
+
 describe('readCanvasRgba', () => {
   it('reads hex, named, hsl and color-mix colors as sRGB', () => {
     expect(readCanvasRgba(document, '#ff0000')).to.deep.equal([255, 0, 0, 1]);

@@ -964,6 +964,17 @@ export class LyraContentChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlob
 }
 
 /**
+ * Class of every `lr-content-filtered` event; `event instanceof LyraContentFilteredEvent` is true
+ * for the events components dispatch and narrows `detail`.
+ */
+export class LyraContentFilteredEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-content-filtered']>> {
+  static override readonly eventName = 'lr-content-filtered';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-content-filtered']>, options?: LyraEventOptions) {
+    super('lr-content-filtered', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-content-settled` event; `event instanceof LyraContentSettledEvent` is true
  * for the events components dispatch and narrows `detail`.
  */
@@ -1331,6 +1342,17 @@ export class LyraEditEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
   static override readonly eventName = 'lr-edit';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-edit']>, options?: LyraEventOptions) {
     super('lr-edit', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-editor-error` event; `event instanceof LyraEditorErrorEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraEditorErrorEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-editor-error']>> {
+  static override readonly eventName = 'lr-editor-error';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-editor-error']>, options?: LyraEventOptions) {
+    super('lr-editor-error', detail, options);
   }
 }
 
@@ -3419,6 +3441,17 @@ export class LyraPartRetryEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEv
 }
 
 /**
+ * Class of every `lr-paste` event; `event instanceof LyraPasteEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraPasteEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-paste']>> {
+  static override readonly eventName = 'lr-paste';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-paste']>, options?: LyraEventOptions) {
+    super('lr-paste', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-path-request` event; `event instanceof LyraPathRequestEvent` is true for the
  * events components dispatch and narrows `detail`.
  */
@@ -4423,6 +4456,17 @@ export class LyraSaveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMa
 }
 
 /**
+ * Class of every `lr-scale-change` event; `event instanceof LyraScaleChangeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraScaleChangeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-scale-change']>> {
+  static override readonly eventName = 'lr-scale-change';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-scale-change']>, options?: LyraEventOptions) {
+    super('lr-scale-change', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-schema-select` event; `event instanceof LyraSchemaSelectEvent` is true for
  * the events components dispatch and narrows `detail`.
  */
@@ -5055,6 +5099,17 @@ export class LyraTabShowEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEven
 }
 
 /**
+ * Class of every `lr-table-resize` event; `event instanceof LyraTableResizeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTableResizeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-table-resize']>> {
+  static override readonly eventName = 'lr-table-resize';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-table-resize']>, options?: LyraEventOptions) {
+    super('lr-table-resize', detail, options);
+  }
+}
+
+/**
  * Class of every `lr-take-over` event; `event instanceof LyraTakeOverEvent` is true for the events
  * components dispatch and narrows `detail`.
  */
@@ -5062,6 +5117,61 @@ export class LyraTakeOverEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEve
   static override readonly eventName = 'lr-take-over';
   constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-take-over']>, options?: LyraEventOptions) {
     super('lr-take-over', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-task-move` event; `event instanceof LyraTaskMoveEvent` is true for the events
+ * components dispatch and narrows `detail`.
+ */
+export class LyraTaskMoveEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-move']>> {
+  static override readonly eventName = 'lr-task-move';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-move']>, options?: LyraEventOptions) {
+    super('lr-task-move', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-task-progress` event; `event instanceof LyraTaskProgressEvent` is true for
+ * the events components dispatch and narrows `detail`.
+ */
+export class LyraTaskProgressEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress']>> {
+  static override readonly eventName = 'lr-task-progress';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-progress']>, options?: LyraEventOptions) {
+    super('lr-task-progress', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-task-resize` event; `event instanceof LyraTaskResizeEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTaskResizeEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize']>> {
+  static override readonly eventName = 'lr-task-resize';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-resize']>, options?: LyraEventOptions) {
+    super('lr-task-resize', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-task-select` event; `event instanceof LyraTaskSelectEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTaskSelectEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-select']>> {
+  static override readonly eventName = 'lr-task-select';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-select']>, options?: LyraEventOptions) {
+    super('lr-task-select', detail, options);
+  }
+}
+
+/**
+ * Class of every `lr-task-toggle` event; `event instanceof LyraTaskToggleEvent` is true for the
+ * events components dispatch and narrows `detail`.
+ */
+export class LyraTaskToggleEvent extends LyraEvent<LyraEventDetailOf<LyraGlobalEventMap['lr-task-toggle']>> {
+  static override readonly eventName = 'lr-task-toggle';
+  constructor(detail: LyraEventDetailOf<LyraGlobalEventMap['lr-task-toggle']>, options?: LyraEventOptions) {
+    super('lr-task-toggle', detail, options);
   }
 }
 

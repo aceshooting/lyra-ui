@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Iwu',
   kbdControlWord: 'Njikwa',
   kbdOptionWord: 'Nhọrọ',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

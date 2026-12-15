@@ -17,19 +17,6 @@ export {
   syncAriaDescribedByElements,
 } from './aria-reflection.js';
 
-/** What a described element looked like before a transient description was applied to it. */
-export interface AppliedDescription {
-  readonly target: HTMLElement;
-  readonly had: boolean;
-  readonly value: string | null;
-  /** Whether the element-reference list (rather than the serialized attribute) carries the link. */
-  readonly assigned: boolean;
-  /** Replaces the descriptions owned by this one handle without disturbing any peer handle. */
-  update(descriptions: readonly Element[]): void;
-  /** Releases only this handle's relationships. Calling it more than once is harmless. */
-  release(): void;
-}
-
 /** An IDREF relationship that can be projected from a host onto its semantic owner. */
 export type ResolvedAriaRelationship = 'aria-describedby' | 'aria-labelledby';
 
@@ -1007,30 +994,4 @@ export class HostDescriptionController implements ReactiveController {
     this.external?.release();
     this.external = undefined;
   }
-}
-
-/**
- * Adds `description` to whatever already describes `target`, and returns the snapshot
- * `undescribeElement()` needs to put it back.
- */
-export function describeElement(target: HTMLElement, description: Element): AppliedDescription {
-  const had = target.hasAttribute('aria-describedby');
-  const value = target.getAttribute('aria-describedby');
-  const lease = acquireAriaDescription(target, [description]);
-  return {
-    get assigned() {
-      return 'ariaDescribedByElements' in target && target.getAttribute('aria-describedby') === '' &&
-        !isIdResolvableFromTarget(target, description);
-    },
-    had,
-    release: lease.release,
-    target,
-    update: lease.update,
-    value,
-  };
-}
-
-/** Reverts `describeElement()`, restoring both the element-reference list and the attribute. */
-export function undescribeElement(applied: AppliedDescription): void {
-  applied.release();
 }

@@ -9,14 +9,14 @@ component’s compatibility status. The machine-readable source is
 
 ## Current evidence
 
-- Public tags: **346**
-- Exact same-test/same-instance populated or open axe evidence: **345**
+- Public tags: **348**
+- Exact same-test/same-instance populated or open axe evidence: **347**
 - Narrow reviewed axe-state exemptions: **1**
 - Missing axe qualification: **0**
 - Visual-regression enrollment: **102** tags
 - Forced-colors visual enrollment: **16** tags
 - Manually verified assistive-technology pairings: **0**
-- Scale counter budgets: **103** tags
+- Scale counter budgets: **104** tags
 
 Human review status: **pending**. Reviewer: **none recorded**. Review date: **none recorded**.
 
@@ -203,6 +203,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-format-duration`](component-integration.md#lr-format-duration) | experimental | automated | N/A | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-format-number`](component-integration.md#lr-format-number) | stable | automated | N/A | source signal | N/A | not recorded | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-funnel`](component-integration.md#lr-funnel) | stable | automated | N/A | source signal | source signal | source signal | configured CI | render-and-hydrate | pending human | N/A | N/A | not enrolled | not verified | measured |
+| [`lr-gantt`](component-integration.md#lr-gantt) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | measured |
 | [`lr-gauge`](component-integration.md#lr-gauge) | stable | automated | N/A | source signal | source signal | not recorded | configured CI | render-and-hydrate | pending human | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-generation-metrics`](component-integration.md#lr-generation-metrics) | stable | automated | not recorded | not recorded | not recorded | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-geojson-viewer`](component-integration.md#lr-geojson-viewer) | stable | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | source signal | source signal | not enrolled | not verified | measured |
@@ -324,6 +325,7 @@ complete enrolled set. Axe is not assistive-technology testing.
 | [`lr-retrieval-results`](component-integration.md#lr-retrieval-results) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | pending human | N/A | source signal | not enrolled | not verified | measured |
 | [`lr-retrieval-search`](component-integration.md#lr-retrieval-search) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | source signal | not enrolled | not verified | unmeasured |
 | [`lr-retrieval-trace`](component-integration.md#lr-retrieval-trace) | stable | automated | not recorded | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
+| [`lr-rich-text-editor`](component-integration.md#lr-rich-text-editor) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | source signal | source signal | not enrolled | not verified | unmeasured |
 | [`lr-rubric-form`](component-integration.md#lr-rubric-form) | stable | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-sankey`](component-integration.md#lr-sankey) | experimental | automated | source signal | source signal | N/A | source signal | configured CI | render-and-hydrate | not enrolled | N/A | N/A | not enrolled | not verified | unmeasured |
 | [`lr-scatter-chart`](component-integration.md#lr-scatter-chart) | stable | automated | source signal | source signal | source signal | source signal | configured CI | render-and-hydrate | pending human | source signal | source signal | not enrolled | not verified | measured |

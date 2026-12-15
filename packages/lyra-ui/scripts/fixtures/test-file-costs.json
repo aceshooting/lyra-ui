@@ -830,7 +830,7 @@
   "src/components/data/sankey/sankey.test.ts": 1.1,
   "src/components/data/scheduler/scheduler-coverage-keyboard.test.ts": 1.4,
   "src/components/data/scheduler/scheduler-interaction.test.ts": 1.8,
-  "src/components/data/scheduler/scheduler-layout.property.test.ts": 0.3,
+  "src/internal/interval-layout.property.test.ts": 0.3,
   "src/components/data/scheduler/scheduler-pickup-focus.test.ts": 0.7,
   "src/components/data/scheduler/scheduler-slot-navigation.test.ts": 0.9,
   "src/components/data/scheduler/scheduler.test.ts": 1.6,

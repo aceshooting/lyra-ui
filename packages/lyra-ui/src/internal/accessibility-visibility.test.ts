@@ -2,8 +2,6 @@ import { expect, fixture, html } from '@open-wc/testing';
 import {
   composedAccessibilityText,
   composedAccessibilityTextResult,
-  composedAccessibleVisibleText,
-  isAccessibilityExcluded,
   isHostLayoutRendered,
   isAccessibilitySubtreeExcluded,
   isAccessibilityVisibilityHidden,
@@ -87,24 +85,6 @@ describe('isAccessibilityVisibilityHidden', () => {
   it('is false for the default visible state', async () => {
     const el = await fixture<HTMLElement>(html`<span>x</span>`);
     expect(isAccessibilityVisibilityHidden(el)).to.equal(false);
-  });
-});
-
-describe('isAccessibilityExcluded', () => {
-  it('is true when only visibility is hidden (not subtree-excluded)', async () => {
-    const el = await fixture<HTMLElement>(html`<span style="visibility:hidden">x</span>`);
-    expect(isAccessibilitySubtreeExcluded(el)).to.equal(false);
-    expect(isAccessibilityExcluded(el)).to.equal(true);
-  });
-
-  it('is true when only subtree-excluded (hidden attribute)', async () => {
-    const el = await fixture<HTMLElement>(html`<span hidden>x</span>`);
-    expect(isAccessibilityExcluded(el)).to.equal(true);
-  });
-
-  it('is false when neither applies', async () => {
-    const el = await fixture<HTMLElement>(html`<span>x</span>`);
-    expect(isAccessibilityExcluded(el)).to.equal(false);
   });
 });
 
@@ -654,13 +634,77 @@ describe('composedAccessibilityText / composedAccessibilityTextResult', () => {
     expect(composedAccessibilityText(node, true)).to.equal('Some text');
     expect(composedAccessibilityText(node)).to.equal('Some text');
   });
-});
 
-describe('composedAccessibleVisibleText', () => {
-  it('matches composedAccessibilityText with default options', async () => {
-    const el = await fixture<HTMLElement>(html`<div>Hello world</div>`);
-    expect(composedAccessibleVisibleText(el)).to.equal(composedAccessibilityText(el));
-    expect(composedAccessibleVisibleText(el)).to.equal('Hello world');
+  describe('shadow root and direct shadow text composed ancestry', () => {
+    it('validates the shadow host and composed ancestors when given a ShadowRoot directly', async () => {
+      const host = await fixture<HTMLElement>(html`<div></div>`);
+      const shadow = host.attachShadow({ mode: 'open' });
+      const directText = document.createTextNode('Direct');
+      const child = document.createElement('span');
+      child.textContent = 'Child';
+      shadow.append(directText, child);
+
+      expect(composedAccessibilityText(shadow)).to.equal('Direct Child');
+
+      host.setAttribute('aria-hidden', 'true');
+      expect(composedAccessibilityText(shadow)).to.equal('');
+      expect(composedAccessibilityText(shadow, { ignoreInheritedVisibility: true })).to.equal('');
+      host.removeAttribute('aria-hidden');
+
+      host.hidden = true;
+      expect(composedAccessibilityText(shadow)).to.equal('');
+      host.hidden = false;
+
+      host.style.visibility = 'hidden';
+      expect(composedAccessibilityText(shadow).trim()).to.equal('');
+      expect(composedAccessibilityText(shadow, { ignoreInheritedVisibility: true })).to.equal('Direct Child');
+      expect(composedAccessibilityText(shadow, { skipRootAncestorValidation: true })).to.equal('Direct Child');
+
+      child.style.visibility = 'visible';
+      expect(composedAccessibilityText(shadow).trim()).to.equal('Child');
+      child.style.visibility = '';
+      host.style.visibility = '';
+    });
+
+    it('validates the shadow host when given a direct Text child of a ShadowRoot', async () => {
+      const details = await fixture<HTMLDetailsElement>(html`<details><summary>Sum</summary><div></div></details>`);
+      const host = details.querySelector<HTMLElement>('div')!;
+      const shadow = host.attachShadow({ mode: 'open' });
+      const directText = document.createTextNode('Shadow text');
+      shadow.append(directText);
+
+      // Inside closed <details> body branch, direct shadow text must be pruned via host ancestry.
+      expect(composedAccessibilityText(directText)).to.equal('');
+      expect(composedAccessibilityText(shadow)).to.equal('');
+
+      details.open = true;
+      expect(composedAccessibilityText(directText)).to.equal('Shadow text');
+
+      host.setAttribute('aria-hidden', 'true');
+      expect(composedAccessibilityText(directText)).to.equal('');
+      expect(composedAccessibilityText(directText, { ignoreInheritedVisibility: true })).to.equal('');
+      host.removeAttribute('aria-hidden');
+
+      host.setAttribute('inert', '');
+      expect(composedAccessibilityText(directText)).to.equal('');
+      host.removeAttribute('inert');
+
+      host.style.visibility = 'hidden';
+      expect(composedAccessibilityText(directText)).to.equal('');
+      expect(composedAccessibilityText(directText, { ignoreInheritedVisibility: true })).to.equal('Shadow text');
+      host.style.visibility = '';
+    });
+
+    it('does not treat a plain DocumentFragment with an expando host as a ShadowRoot', async () => {
+      const hiddenHost = await fixture<HTMLElement>(html`<div aria-hidden="true"></div>`);
+      const fragment = document.createDocumentFragment();
+      Object.defineProperty(fragment, 'host', { configurable: true, value: hiddenHost });
+      const text = document.createTextNode('Plain fragment text');
+      fragment.append(text);
+
+      expect(composedAccessibilityText(fragment)).to.equal('Plain fragment text');
+      expect(composedAccessibilityText(text)).to.equal('Plain fragment text');
+    });
   });
 });
 

@@ -60,6 +60,51 @@ it('previews reject when previewRejects reports a rejection', () => {
   expect(controller.state).to.equal('reject');
 });
 
+it('handles missing, non-iterable, and oversized dataTransfer.items safely in onDragEnter', () => {
+  let received: readonly DataTransferItem[] = [];
+  const stateChanges: string[] = [];
+  const controller = new DropSessionController(controllerHost(), {
+    isDisabled: () => false,
+    previewRejects: (items) => {
+      received = items;
+      return false;
+    },
+    onStateChange: () => stateChanges.push(controller.state),
+  });
+
+  // Missing `items` on dataTransfer does not throw.
+  expect(() => controller.onDragEnter(fakeDragEvent({} as DataTransfer).event)).to.not.throw();
+  expect(controller.state).to.equal('default');
+
+  // Array-like `items` without Symbol.iterator still filters file items by index.
+  const arrayLike = {
+    length: 3,
+    0: fileItem('string'),
+    1: fileItem('file'),
+    2: undefined,
+  } as unknown as DataTransferItemList;
+  expect(() => controller.onDragEnter(fakeDragEvent({ items: arrayLike } as DataTransfer).event)).to.not.throw();
+  expect(controller.state).to.equal('accept');
+  expect(received.length).to.equal(1);
+  expect(received[0]?.kind).to.equal('file');
+
+  // Oversized `items` list stops reading at the traversal budget plus one.
+  let reads = 0;
+  const oversized = new Proxy({ length: 50_000 }, {
+    get(target, prop, receiver) {
+      if (typeof prop === 'string' && /^\d+$/.test(prop)) {
+        reads += 1;
+        return fileItem('file');
+      }
+      return Reflect.get(target, prop, receiver);
+    },
+  }) as unknown as DataTransferItemList;
+  controller.onDragEnter(fakeDragEvent({ items: oversized } as DataTransfer).event);
+  expect(reads).to.equal(10_001);
+  expect(received.length).to.equal(10_001);
+  expect(stateChanges).to.deep.equal(['default', 'accept', 'accept']);
+});
+
 it('suppresses the browser default on every handler even while disabled, but takes no session action', () => {
   let stateChangeCount = 0;
   const controller = new DropSessionController(controllerHost(), {

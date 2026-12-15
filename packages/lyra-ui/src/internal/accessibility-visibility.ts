@@ -8,6 +8,7 @@ import {
   consumeBoundedNodeWork as consumeNodeWork,
   imageMapImageFor,
   isClosedDetailsBranchBounded,
+  isShadowRoot,
 } from './dom-guards.js';
 import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 
@@ -136,11 +137,6 @@ export function isHostLayoutRendered(host: Element): boolean {
   } catch {
     return true;
   }
-}
-
-/** Whether an element itself is excluded; use the subtree predicate when recursively extracting. */
-export function isAccessibilityExcluded(element: Element): boolean {
-  return isAccessibilitySubtreeExcluded(element) || isAccessibilityVisibilityHidden(element);
 }
 
 /** Attributes on a content node that can change the accessible text it contributes. */
@@ -606,17 +602,22 @@ interface ComposedAncestorState {
   inheritedTextVisible: boolean;
 }
 
+function composedParentOfNode(node: Node): Element | null {
+  if (node.nodeType === 1) return composedParentElement(node as Element);
+  if (isShadowRoot(node)) return node.host;
+  const assigned = assignedSlotOf(node);
+  if (assigned) return assigned;
+  if (node.parentElement) return node.parentElement;
+  const parent = node.parentNode;
+  return isShadowRoot(parent) ? parent.host : null;
+}
+
 function composedAncestorState(
   context: AccessibilityTextContext,
   node: Node,
 ): ComposedAncestorState {
-  let branch: Element | null = node.nodeType === 1
-    ? node as Element
-    : assignedSlotOf(node) ?? node.parentElement;
-  let ancestor =
-    node.nodeType === 1
-      ? composedParentElement(node as Element)
-      : assignedSlotOf(node) ?? node.parentElement;
+  let ancestor = composedParentOfNode(node);
+  let branch: Element | null = node.nodeType === 1 ? node as Element : ancestor;
   let depth = 0;
   let inheritedTextVisible = true;
   let firstAncestor = true;
@@ -652,10 +653,7 @@ function inheritedVisibilityHidden(
   context: AccessibilityTextContext,
   node: Node,
 ): boolean {
-  const ancestor =
-    node.nodeType === 1
-      ? composedParentElement(node as Element)
-      : assignedSlotOf(node) ?? node.parentElement;
+  const ancestor = composedParentOfNode(node);
   if (!ancestor) return false;
   return cachedElementState(context, ancestor).visibilityHidden;
 }
@@ -1015,6 +1013,7 @@ function processAccessibilityTextWork(context: AccessibilityTextContext): void {
       continue;
     }
     if (work.node.nodeType === 11) {
+      if (!work.referenced && !work.available) continue;
       if ('host' in work.node) context.traversedShadowRoots.add(work.node as ShadowRoot);
       scheduleNodeList(
         context,
@@ -1168,7 +1167,7 @@ export function composedAccessibilityTextResult(
       // With ancestor validation skipped, text and comment roots already start visible and
       // have no descendant visibility to normalize. Otherwise a text root can inherit a
       // hidden state from validation and still needs that state normalized for stable names.
-      (root.nodeType === 1 || !resolved.skipRootAncestorValidation) &&
+      (root.nodeType === 1 || isShadowRoot(root) || !resolved.skipRootAncestorValidation) &&
       context.ignoreInheritedVisibility && inheritedVisibilityHidden(context, root);
     const ancestorState = context.visibilityBaselineHidden
       ? { available: validated.available, inheritedTextVisible: true }
@@ -1205,11 +1204,6 @@ export function composedAccessibilityText(
   options?: boolean | ComposedAccessibilityTextOptions,
 ): string {
   return composedAccessibilityTextResult(input, options).text;
-}
-
-/** Compatibility name used by progress/chip/spinner label projections. */
-export function composedAccessibleVisibleText(node: Node): string {
-  return composedAccessibilityText(node);
 }
 
 /**

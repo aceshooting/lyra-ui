@@ -4,7 +4,7 @@ import { CATALOG_ROW_LIMIT } from './selection-catalog.js';
 import { AnchoredPopoverController } from './anchored-popover-controller.js';
 import { deferredPlace, syncTopLayerRelease, topLayerPlacement } from './anchored-overlay-runtime.js';
 import { foldSearchText, prepareNeedle } from './search-haystack.js';
-import { dispatchNativeEvent, relayNativeEvent } from './native-event-relay.js';
+import { relayNativeEvent } from './native-event-relay.js';
 import { activateNonmodalOverlay, type OverlayHandle } from './nonmodal-overlay-manager.js';
 import { resolveEffectivePositioningStrategy } from './positioning-strategy.js';
 import { TypeAheadBuffer } from './type-ahead-buffer.js';
@@ -97,7 +97,7 @@ export function normalizeCatalog<T extends LyraCatalogEntry>(catalog: LyraCatalo
       seen.has(id)
     ) continue;
     seen.add(id);
-    normalized.push((typeof entry === 'string' ? { id, label } : ownDataCopy(entry, id, label)) as T);
+    normalized.push((typeof entry === 'string' ? Object.freeze({ id, label }) : ownDataCopy(entry, id, label)) as T);
   }
   if (frozen) normalizedCatalogs.set(catalog, Object.freeze(normalized));
   return normalized;
@@ -625,12 +625,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     emitSharedValueEvents(this.host, 'change', detail, this.options.emitChange);
   }
 
-  emitValueEvents(detail: CatalogPickerChangeDetail = { value: this._value, inCatalog: this.indexesFor(this.normalizedCatalog).has(this._value) }): void {
-    dispatchNativeEvent(this.host, 'input');
-    this.options.emitInput(detail);
-    dispatchNativeEvent(this.host, 'change');
-  }
-
   private admitsCatalogValue(value: string): boolean {
     const rows = this.normalizedCatalog;
     const index = this.indexesFor(rows).get(value);
@@ -651,14 +645,26 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     this.commitValue(entry.id);
   }
 
+  private nearestEnabledIndex(rows: readonly LyraCatalogEntry[], target: number): number {
+    if (target < 0 || rows.length === 0) return -1;
+    const clamped = Math.min(target, rows.length - 1);
+    if (rows[clamped]?.disabled !== true) return clamped;
+    for (let distance = 1; clamped - distance >= 0 || clamped + distance < rows.length; distance += 1) {
+      if (clamped + distance < rows.length && rows[clamped + distance]?.disabled !== true) return clamped + distance;
+      if (clamped - distance >= 0 && rows[clamped - distance]?.disabled !== true) return clamped - distance;
+    }
+    return -1;
+  }
+
   reconcileRows(activeValue: string | undefined, rebaseQuery: boolean, clampMissing = true): void {
     const rows = this.visibleEntries;
-    const remapped = activeValue ? (this.indexesFor(rows).get(activeValue) ?? -1) : -1;
+    const candidate = activeValue ? (this.indexesFor(rows).get(activeValue) ?? -1) : -1;
+    const remapped = candidate >= 0 && rows[candidate]?.disabled !== true ? candidate : -1;
     this.setActiveIndex(
       remapped >= 0
         ? remapped
         : clampMissing
-          ? Math.min(this._activeIndex, Math.max(-1, rows.length - 1))
+          ? this.nearestEnabledIndex(rows, this._activeIndex)
           : -1,
     );
     if (rebaseQuery) this.setQuery(this.labelFor(this._value));

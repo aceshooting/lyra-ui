@@ -1,13 +1,23 @@
 import { formatIsoDate, parseIsoDate, utcDate } from './calendar-date.js';
+import { getCollectionDateTime } from './collection-snapshot.js';
 import { offsetReader } from './zoned-calendar-day.js';
 
 export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
+const MAX_VALID_DATE_MS = 8_640_000_000_000_000;
+
+function isValidInstant(value: number): boolean {
+  return Number.isFinite(value) && Math.abs(value) <= MAX_VALID_DATE_MS;
+}
 
 /** UTC offset in milliseconds of an instant in one calendar zone. */
 export type ZoneOffset = (instant: number) => number;
 
-const localOffset: ZoneOffset = instant => -new Date(instant).getTimezoneOffset() * MINUTE_MS;
+const localOffset: ZoneOffset = instant => {
+  if (!isValidInstant(instant)) return 0;
+  const minutes = new Date(instant).getTimezoneOffset();
+  return Number.isFinite(minutes) ? -minutes * MINUTE_MS + 0 : 0;
+};
 
 /**
  * The offset reader for an IANA zone name, or for the runtime's local zone when `zone` is empty
@@ -20,7 +30,13 @@ export function zoneOffsetReader(zone: unknown): ZoneOffset {
     read(0);
     // A historical offset can fail to parse for one instant; fall back to local time for it.
     return instant => {
-      try { return read(instant); } catch { return localOffset(instant); }
+      if (!isValidInstant(instant)) return 0;
+      try {
+        const delta = read(instant);
+        return Number.isFinite(delta) ? delta : localOffset(instant);
+      } catch {
+        return localOffset(instant);
+      }
     };
   } catch {
     return localOffset;
@@ -29,7 +45,16 @@ export function zoneOffsetReader(zone: unknown): ZoneOffset {
 
 /** Wall-clock milliseconds of an instant: its civil fields read as if they were UTC. */
 export function wallOf(instant: number, offset: ZoneOffset): number {
-  return instant + offset(instant);
+  if (!Number.isFinite(instant)) return 0;
+  let delta: number;
+  try {
+    delta = offset(instant);
+  } catch {
+    return instant;
+  }
+  if (!Number.isFinite(delta)) return instant;
+  const wall = instant + delta;
+  return Number.isFinite(wall) ? wall : instant;
 }
 
 /**
@@ -128,16 +153,12 @@ export function parseEventTime(value: unknown, offset: ZoneOffset): EventTime | 
     const day = isoToDay(text);
     if (day !== undefined) return { kind: 'day', day };
     const instant = parseDateTime(text, offset);
-    return instant === undefined || !Number.isFinite(instant) ? undefined : { kind: 'instant', instant };
+    return instant === undefined || !isValidInstant(instant) ? undefined : { kind: 'instant', instant };
   }
-  if (typeof value === 'number') return Number.isFinite(value) ? { kind: 'instant', instant: value } : undefined;
+  if (typeof value === 'number') return isValidInstant(value) ? { kind: 'instant', instant: value } : undefined;
   if (value === null || typeof value !== 'object') return undefined;
-  try {
-    const instant = Date.prototype.getTime.call(value);
-    return Number.isFinite(instant) ? { kind: 'instant', instant } : undefined;
-  } catch {
-    return undefined;
-  }
+  const instant = getCollectionDateTime(value);
+  return instant !== undefined && isValidInstant(instant) ? { kind: 'instant', instant } : undefined;
 }
 
 /** The local-zone ISO day of an event `date`, or undefined; `lr-calendar`'s day bucketing. */

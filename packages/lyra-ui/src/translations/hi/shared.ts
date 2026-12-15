@@ -146,6 +146,7 @@ const strings: LyraLocaleStrings = {
   pause: 'रोकें',
   kbdBackspaceWord: 'बैकस्पेस',
   kbdControlVisual: 'Ctrl',
+  kbdAltWord: 'Alt',
   kbdShiftWord: 'Shift',
   pdfViewerCurrentZoom: '{percent}%',
   anchorJumped: 'हाइलाइट किए गए अंश पर पहुँचे।',

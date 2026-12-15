@@ -126,20 +126,42 @@ function formatIecAmount(locale: string, amount: number | string, result: ByteFo
   );
   const parts = (getNumberFormat(locale, options) as unknown as PartsFormat).formatToParts(amount);
   if (!per) return parts.map(part => part.type === 'unit' ? label : part.value).join('');
-  // CLDR may abbreviate a compound's numerator differently from the standalone unit. The requested
-  // display usually matches, so the other styles are formatted only when it does not.
+  // CLDR may abbreviate a compound's numerator differently from the standalone unit, and some
+  // locales split a compound rate into separate numerator and denominator `unit` parts. Replace
+  // only matching numerator substrings, leaving denominator parts intact; fall back only when no
+  // `unit` part matched any numerator style.
   const styles = [...new Set<LyraFormatDisplay>([options.unitDisplay as LyraFormatDisplay, 'short', 'narrow', 'long'])];
+  const numeratorTexts = new Map<LyraFormatDisplay, string | undefined>();
   const numeratorText = (style: LyraFormatDisplay): string | undefined => {
-    const format = getNumberFormat(locale, { ...options, unit: numerator, unitDisplay: style });
-    return (format as unknown as PartsFormat).formatToParts(amount).find(part => part.type === 'unit')?.value;
+    if (!numeratorTexts.has(style)) {
+      const format = getNumberFormat(locale, { ...options, unit: numerator, unitDisplay: style });
+      numeratorTexts.set(
+        style,
+        (format as unknown as PartsFormat).formatToParts(amount).find(part => part.type === 'unit')?.value,
+      );
+    }
+    return numeratorTexts.get(style);
   };
-  return parts.map(part => {
+  let matched = false;
+  const formatted = parts.map(part => {
     if (part.type !== 'unit') return part.value;
     for (const style of styles) {
       const unit = numeratorText(style);
-      if (unit && part.value.includes(unit)) return part.value.replace(unit, () => label);
+      if (unit && part.value.includes(unit)) {
+        matched = true;
+        return part.value.replace(unit, () => label);
+      }
     }
-    return label + '/' + unitText(locale, per, 'narrow');
+    return part.value;
+  });
+  if (matched) return formatted.join('');
+  const fallback = label + '/' + unitText(locale, per, 'narrow');
+  let appliedFallback = false;
+  return parts.map(part => {
+    if (part.type !== 'unit') return part.value;
+    if (appliedFallback) return '';
+    appliedFallback = true;
+    return fallback;
   }).join('');
 }
 

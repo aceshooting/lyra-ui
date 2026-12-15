@@ -86,6 +86,15 @@ describe('catalog picker templates', () => {
     for (const type of ['input', 'keydown', 'focus', 'blur']) input(el).dispatchEvent(new Event(type));
     expect(el.events).to.deep.equal(['input', 'keydown', 'focus', 'blur']);
   });
+
+  it('re-synchronizes a drifted live input value even when the bound value string is unchanged', async () => {
+    const el = await fixture<CatalogInputHost>(fixtureHtml`<h3c-catalog-input-host></h3c-catalog-input-host>`);
+    expect(input(el).value).to.equal('Committed');
+    input(el).value = 'drifted-user-text';
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(input(el).value).to.equal('Committed');
+  });
 });
 
 describe('InputLimitAnnouncement', () => {

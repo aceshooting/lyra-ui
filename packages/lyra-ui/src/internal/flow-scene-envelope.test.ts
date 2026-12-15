@@ -316,3 +316,40 @@ it('requires metadata roots to be plain records while accepting an empty null-pr
   expect(await owner.request(intent())).to.equal(true);
   expect(Object.keys(owner.state.scene!.nodes[0]!.value.data!)).to.deep.equal([]);
 });
+
+it('accepts cross-realm plain objects from an iframe while still rejecting cross-realm non-plain objects', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  cleanups.push(() => frame.remove());
+  const frameWindow = frame.contentWindow as Window & typeof globalThis;
+  const owner = control();
+  const raw = scene();
+  const node = raw.nodes[0]!;
+
+  const foreignData = frameWindow.JSON.parse(
+    '{"label":"Cross realm","nested":{"ok":true},"items":[1,{"deep":"yes"}]}',
+  ) as Record<string, unknown>;
+  expect(Object.getPrototypeOf(foreignData) === Object.prototype, 'foreign prototype').to.equal(false);
+
+  owner.bind({
+    source: source(async () => ({ ...raw, nodes: [{ ...node, value: { ...node.value, data: foreignData } }] })),
+    epoch: 0,
+    locale: 'en',
+  });
+  expect(await owner.request(intent())).to.equal(true);
+  const retained = owner.state.scene!.nodes[0]!.value.data!;
+  expect(retained).to.deep.equal({ label: 'Cross realm', nested: { ok: true }, items: [1, { deep: 'yes' }] });
+  expect(Object.isFrozen(retained)).to.equal(true);
+  expect(Object.isFrozen(retained['nested'])).to.equal(true);
+
+  const ForeignClass = frameWindow.Function('return class Custom {}')() as new () => object;
+  for (const invalid of [new frameWindow.Date(0), new frameWindow.Map(), new ForeignClass()]) {
+    owner.bind({
+      source: source(async () => ({ ...raw, nodes: [{ ...node, value: { ...node.value, data: { value: invalid } } }] })),
+      epoch: 0,
+      locale: 'en',
+    });
+    expect(await owner.request(intent())).to.equal(false);
+    expect(owner.state.scene === undefined).to.equal(true);
+  }
+});

@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Ordú',
   kbdControlWord: 'Rialú',
   kbdOptionWord: 'Rogha',
-  kbdAltWord: 'Alt',
   kbdShortcutSeparator: '+',
 };
 

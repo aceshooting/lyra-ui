@@ -40,7 +40,6 @@ const strings: LyraLocaleStrings = {
   kbdCommandWord: 'Touche Command',
   kbdControlWord: 'Touche Control',
   kbdOptionWord: 'Touche Option',
-  kbdAltWord: 'Touche Alt',
   kbdShortcutSeparator: '+',
 };
 

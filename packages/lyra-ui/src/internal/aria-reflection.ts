@@ -46,20 +46,33 @@ const DESCRIPTION_BASELINE_UPDATER = Symbol.for(
 type DescriptionBaselineUpdaterHost = typeof globalThis & {
   [DESCRIPTION_BASELINE_UPDATER]?: DescriptionBaselineUpdater;
 };
+let fallbackUpdater: DescriptionBaselineUpdater | undefined;
 
 function updaterHost(ownerWindow: Window | null): DescriptionBaselineUpdaterHost {
-  return (ownerWindow ? highestReachableWindow(ownerWindow) : globalThis) as DescriptionBaselineUpdaterHost;
+  const resolvedWindow = ownerWindow ?? (typeof window === 'undefined' ? null : window);
+  return (resolvedWindow ? highestReachableWindow(resolvedWindow) : globalThis) as DescriptionBaselineUpdaterHost;
 }
 
 /** @internal Installs ownership-aware coordination only when description leases are in the graph. */
 export function registerDescriptionBaselineUpdater(updater: DescriptionBaselineUpdater): void {
+  fallbackUpdater = updater;
   const ownerWindow = typeof window === 'undefined' ? null : window;
-  updaterHost(ownerWindow)[DESCRIPTION_BASELINE_UPDATER] = updater;
+  try {
+    updaterHost(ownerWindow)[DESCRIPTION_BASELINE_UPDATER] = updater;
+  } catch {
+    // Keep the module-local fallback when the shared realm host rejects writes.
+  }
 }
 
 /** @internal Coordinates component-owned native description writes with transient owners. */
 export function updateDescriptionBaseline(target: HTMLElement, update: () => void): void {
-  const updater = updaterHost(target.ownerDocument.defaultView)[DESCRIPTION_BASELINE_UPDATER];
+  let updater: DescriptionBaselineUpdater | undefined;
+  try {
+    updater = updaterHost(target.ownerDocument.defaultView)[DESCRIPTION_BASELINE_UPDATER];
+  } catch {
+    updater = undefined;
+  }
+  updater ??= fallbackUpdater;
   if (updater) updater(target, update);
   else update();
 }
@@ -76,7 +89,11 @@ export function syncAriaControlsElements(
   // rendered) must still clear a previously reflected relationship -- otherwise the internal
   // control keeps pointing at a stale target that no longer matches the host's own attribute.
   // Clearing assigns null: an empty array would write an empty `aria-controls` attribute.
-  const targets = controls ? resolveIdReferences(host, controls) : [];
+  const targets = controls === '' && host.getAttribute('aria-controls') === '' && 'ariaControlsElements' in host
+    ? [...new Set((host as HTMLElement & { ariaControlsElements: readonly Element[] | null }).ariaControlsElements ?? [])]
+    : controls
+      ? resolveIdReferences(host, controls)
+      : [];
   if (targets.length > 0) reflected.ariaControlsElements = targets;
   else if (control.hasAttribute('aria-controls')) reflected.ariaControlsElements = null;
 }
@@ -88,7 +105,9 @@ export function syncAriaDescribedByElements(
   describedBy: string | null,
 ): boolean {
   if (!control || !('ariaDescribedByElements' in control)) return false;
-  const targets = resolveIdReferences(host, describedBy);
+  const targets = describedBy === '' && host.getAttribute('aria-describedby') === ''
+    ? hostDescriptionReferences(host)
+    : resolveIdReferences(host, describedBy);
   const reflected = control as HTMLElement & { ariaDescribedByElements: Element[] | null };
   updateDescriptionBaseline(control, () => {
     // A truthy `describedBy` that currently resolves to nothing must clear the relationship the

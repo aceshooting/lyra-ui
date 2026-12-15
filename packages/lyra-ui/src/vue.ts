@@ -307,6 +307,8 @@ export type LyraFormatNumberVueProps = LyraVueCustomElement<'lr-format-number'>;
 
 export type LyraFunnelVueProps = LyraVueCustomElement<'lr-funnel'>;
 
+export type LyraGanttVueProps = LyraVueCustomElement<'lr-gantt'>;
+
 export type LyraGaugeVueProps = LyraVueCustomElement<'lr-gauge'>;
 
 export type LyraGenerationMetricsVueProps = LyraVueCustomElement<'lr-generation-metrics'>;
@@ -548,6 +550,8 @@ export type LyraRetrievalResultsVueProps = LyraVueCustomElement<'lr-retrieval-re
 export type LyraRetrievalSearchVueProps = LyraVueCustomElement<'lr-retrieval-search'>;
 
 export type LyraRetrievalTraceVueProps = LyraVueCustomElement<'lr-retrieval-trace'>;
+
+export type LyraRichTextEditorVueProps = LyraVueCustomElement<'lr-rich-text-editor'>;
 
 export type LyraRubricFormVueProps = LyraVueCustomElement<'lr-rubric-form'>;
 
@@ -863,6 +867,7 @@ export interface LyraVueGlobalComponents {
   'lr-format-duration': LyraFormatDurationVueProps;
   'lr-format-number': LyraFormatNumberVueProps;
   'lr-funnel': LyraFunnelVueProps;
+  'lr-gantt': LyraGanttVueProps;
   'lr-gauge': LyraGaugeVueProps;
   'lr-generation-metrics': LyraGenerationMetricsVueProps;
   'lr-geojson-viewer': LyraGeoJsonViewerVueProps;
@@ -984,6 +989,7 @@ export interface LyraVueGlobalComponents {
   'lr-retrieval-results': LyraRetrievalResultsVueProps;
   'lr-retrieval-search': LyraRetrievalSearchVueProps;
   'lr-retrieval-trace': LyraRetrievalTraceVueProps;
+  'lr-rich-text-editor': LyraRichTextEditorVueProps;
   'lr-rubric-form': LyraRubricFormVueProps;
   'lr-sankey': LyraSankeyVueProps;
   'lr-scatter-chart': LyraScatterChartVueProps;

@@ -2,12 +2,12 @@
   "locale": "lb",
   "direction": "ltr",
   "source": {
-    "keyCount": 2087,
-    "sha256": "sha256:5de0154d235bd008448bf05ebcb990c2773a3c7ba5570f9fe829b2ee261499de"
+    "keyCount": 2137,
+    "sha256": "sha256:449d60b613b103695dfe67b77b4ec4b36db170e860a7e7d9a98a473ca86df288"
   },
   "catalog": {
-    "keyCount": 2087,
-    "sha256": "sha256:50dbaab1b531bb1a29ec8aac950861107d51ec2b6b367dd5edcf572516ca1e23"
+    "keyCount": 2137,
+    "sha256": "sha256:9d5fa363f4b429925dc209e6ad3a07e0cc1bd10643fc1baab32d06f892fff05f"
   },
   "translator": {
     "status": "complete-original",
@@ -19,7 +19,7 @@
     "status": "approved",
     "role": "independent localization reviewer",
     "reviewedAt": "2026-12-12",
-    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review."
+    "evidence": "AI-assisted review: structural verification of complete key coverage in DEFAULT_STRINGS order, exact placeholders, ICU syntax and the pinned CLDR cardinal categories (one, other), plus an AI-assisted read-through of every family slice for cross-family terminology consistency, register, keyboard-key naming and n-rule spelling, with corrections applied. Each of the 160 English-identical messages was inspected and given an entry-specific rationale. No human or native-speaker review is claimed; the catalog awaits native-speaker review.\n\n2026-12-15: Checked all 17 rich-text editor messages (formatting actions, link dialog, filtered content, unavailable fallback, and state announcements) in the resolved catalog, including placeholders and regional inheritance. Linguistic review is pending; this remains AI-assisted and claims no human or native-speaker review."
   },
   "englishIdenticalAllowlist": [
     {
@@ -253,6 +253,10 @@
     {
       "messagePath": "funnelComparisonShare",
       "rationale": "Formatting template only: {label} and {value} supply localized caller text; the colon is punctuation, not untranslated English prose."
+    },
+    {
+      "messagePath": "ganttTaskLabel",
+      "rationale": "Formatting template only: interpolates {placeholder} token(s) around punctuation/separators (', ') with no natural-language words, so it is identical in every locale that renders the same punctuation here."
     },
     {
       "messagePath": "gaugeValueLabel",

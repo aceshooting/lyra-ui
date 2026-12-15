@@ -299,6 +299,10 @@ export const LYRA_SSR_TAG_CAPABILITIES = Object.freeze({
     layoutMeasurement: 'after-hydration', // current location follows the rendered sections in their scrollport
     observers: 'after-hydration', // the client discovers headings and tracks changes to the content root
   },
+  [tag('gantt')]: {
+    layoutMeasurement: 'after-hydration', // the row window and rendered time span follow the measured scroll area
+    observers: 'after-hydration', // a ResizeObserver tracks the allocation, unit and table widths
+  },
   [tag('kanban')]: {
     layoutMeasurement: 'after-hydration', // windowed columns measure their visible card range from the scrolling list
   },

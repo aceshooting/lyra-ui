@@ -59,6 +59,7 @@ export function createHierarchySummarySource<T, Summary>(
       const validateRow = (value: unknown) => options.row ? options.row(value, check) : value as LyraHierarchyRow<T>;
       const view = result.rows;
       check();
+      if (view === null || typeof view !== 'object') throw new TypeError('Invalid hierarchy view');
       const count = view.count;
       check();
       const hasItemAt = 'itemAt' in view;
@@ -68,6 +69,12 @@ export function createHierarchySummarySource<T, Summary>(
       let wrapped: LyraHierarchyView<LyraHierarchyRow<T>>;
       if (typeof itemAt === 'function') {
         const indexed = view as Extract<typeof view, { itemAt: unknown }>;
+        const keyAt = (indexed as { keyAt?: unknown }).keyAt;
+        check();
+        if (typeof keyAt !== 'function') throw new TypeError('Invalid hierarchy view');
+        const indexOfKey = (indexed as { indexOfKey?: unknown }).indexOfKey;
+        check();
+        if (typeof indexOfKey !== 'function') throw new TypeError('Invalid hierarchy view');
         wrapped = { count,
           itemAt(index) { check(); const method = indexed.itemAt; check(); const value = method.call(indexed, index); check(); return validateRow(value); },
           keyAt(index) { check(); const method = indexed.keyAt; check(); const value = method.call(indexed, index); check(); return value; },
@@ -75,6 +82,12 @@ export function createHierarchySummarySource<T, Summary>(
         };
       } else {
         const ranged = view as Extract<typeof view, { read: unknown }>;
+        const read = (ranged as { read?: unknown }).read;
+        check();
+        if (typeof read !== 'function') throw new TypeError('Invalid hierarchy view');
+        const indexOfKey = (ranged as { indexOfKey?: unknown }).indexOfKey;
+        check();
+        if (typeof indexOfKey !== 'function') throw new TypeError('Invalid hierarchy view');
         wrapped = { count,
           async read(range) {
             const active = () => { check(); if (range.signal.aborted) throw new Error(options.rangeChangedMessage); };
@@ -181,7 +194,7 @@ export type HierarchyRevealMark = readonly [epoch: number, key: string];
  * to remember, unchanged when there is no active key or it was already requested for this epoch.
  */
 export function revealActiveHierarchyKey(
-  control: { whenReady(): Promise<boolean>; reveal(key: string): Promise<boolean> },
+  control: { whenReady(): Promise<boolean>; reveal(key: string, options?: { readonly focus?: boolean }): Promise<boolean> },
   snapshot: Pick<HierarchySourceEffectSnapshot, 'epoch' | 'bound'>,
   activeKey: () => string | null | undefined,
   last: HierarchyRevealMark | undefined,
@@ -189,7 +202,7 @@ export function revealActiveHierarchyKey(
   const key = activeKey();
   if (!key || (last?.[0] === snapshot.epoch && last[1] === key)) return last;
   void control.whenReady().then((ready) => {
-    if (ready && snapshot.bound() && activeKey() === key) void control.reveal(key);
+    if (ready && snapshot.bound() && activeKey() === key) void control.reveal(key, { focus: false });
   });
   return [snapshot.epoch, key];
 }
