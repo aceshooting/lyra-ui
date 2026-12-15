@@ -1,3 +1,4 @@
+import { registryForRoot, type LyraDefinitionRoot } from '../internal/definition-registry.js';
 import { tag } from '../internal/prefix.js';
 import type { LyraToastItem } from '../components/overlays/toast/toast-item.class.js';
 
@@ -47,16 +48,17 @@ export interface WaitForLyraElementOptions<T extends Element> {
   timeoutMs?: number | undefined;
 }
 
-function isUpgraded(element: Element): boolean {
-  const ctor = customElements.get(element.localName);
+function isUpgraded(element: Element, registry: CustomElementRegistry | undefined): boolean {
+  if (!registry || !element.localName.includes('-')) return false;
+  const ctor = registry.get(element.localName);
   return ctor !== undefined && element instanceof ctor;
 }
 
 /**
  * Resolves once an element matching `selector` (and, if given, `options.match`) is connected under
  * `options.root` and upgraded; rejects with a descriptive `Error` after `options.timeoutMs`
- * (default 2000ms). See the module doc above for exactly what "connected and upgraded" requires and
- * how resolution is driven.
+ * (default 2000ms, or `Infinity` to wait without a deadline). See the module doc above for exactly
+ * what "connected and upgraded" requires and how resolution is driven.
  *
  * @example
  * ```ts
@@ -71,10 +73,21 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
   options: WaitForLyraElementOptions<T> = {},
 ): Promise<T> {
   const { root = document, match, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
+  if (typeof timeoutMs !== 'number' || Number.isNaN(timeoutMs) || timeoutMs < 0) {
+    return Promise.reject(
+      new RangeError('waitForLyraElement(): timeoutMs must be a non-negative finite number or Infinity.'),
+    );
+  }
+
+  const registry =
+    registryForRoot(root as LyraDefinitionRoot) ??
+    (typeof customElements === 'undefined' ? undefined : customElements);
+  const ownerDoc = root.nodeType === 9 ? (root as Document) : root.ownerDocument;
+  const Observer = ownerDoc?.defaultView?.MutationObserver ?? MutationObserver;
 
   const findCandidate = (): T | undefined => {
     for (const element of root.querySelectorAll(selector)) {
-      if (isUpgraded(element) && (!match || match(element as T))) return element as T;
+      if (isUpgraded(element, registry) && (!match || match(element as T))) return element as T;
     }
     return undefined;
   };
@@ -83,6 +96,7 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
     let settled = false;
     let observer: MutationObserver | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const watching = new Set<string>();
 
     const cleanup = (): void => {
       observer?.disconnect();
@@ -98,8 +112,8 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
 
     // Runs on every observed mutation (and once up front): resolve immediately if a fully
     // connected-and-upgraded match already exists, otherwise give any connected-but-not-yet-defined
-    // candidate a chance to finish upgrading via `whenDefined()` rather than waiting for the next
-    // mutation to notice it.
+    // custom-element candidate a chance to finish upgrading via `whenDefined()` rather than waiting
+    // for the next mutation to notice it.
     const scan = (): void => {
       if (settled) return;
       const found = findCandidate();
@@ -107,38 +121,51 @@ export function waitForLyraElement<T extends Element = HTMLElement>(
         settle(found);
         return;
       }
+      if (!registry) return;
       for (const element of root.querySelectorAll(selector)) {
-        if (customElements.get(element.localName) !== undefined) continue;
-        void customElements.whenDefined(element.localName).then(() => {
+        const localName = element.localName;
+        if (!localName.includes('-') || watching.has(localName)) continue;
+        if (registry.get(localName) !== undefined) continue;
+        watching.add(localName);
+        let pending: Promise<CustomElementConstructor>;
+        try {
+          pending = registry.whenDefined(localName);
+        } catch {
+          continue;
+        }
+        void pending.then(() => {
           if (settled) return;
           const upgraded = findCandidate();
           if (upgraded) settle(upgraded);
-        });
+        }).catch(() => {});
       }
     };
 
     scan();
     if (settled) return;
 
-    observer = new MutationObserver(scan);
+    observer = new Observer(scan);
     observer.observe(root, { childList: true, subtree: true, attributes: true, characterData: true });
 
-    timer = setTimeout(() => {
-      if (settled) return;
-      cleanup();
-      const candidateCount = root.querySelectorAll(selector).length;
-      const detail =
-        candidateCount > 0
-          ? `found ${candidateCount} element(s) matching ${JSON.stringify(selector)}, but none ` +
-            (match ? 'both finished upgrading and passed match()' : 'finished upgrading')
-          : `no element ever matched ${JSON.stringify(selector)}`;
-      reject(
-        new Error(
-          `waitForLyraElement(): timed out after ${timeoutMs}ms waiting for a connected, upgraded ` +
-            `element (${detail}).`,
-        ),
-      );
-    }, timeoutMs);
+    if (timeoutMs !== Infinity) {
+      timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const candidateCount = root.querySelectorAll(selector).length;
+        const detail =
+          candidateCount > 0
+            ? `found ${candidateCount} element(s) matching ${JSON.stringify(selector)}, but none ` +
+              (match ? 'both finished upgrading and passed match()' : 'finished upgrading')
+            : `no element ever matched ${JSON.stringify(selector)}`;
+        reject(
+          new Error(
+            `waitForLyraElement(): timed out after ${timeoutMs}ms waiting for a connected, upgraded ` +
+              `element (${detail}).`,
+          ),
+        );
+      }, timeoutMs);
+    }
   });
 }
 

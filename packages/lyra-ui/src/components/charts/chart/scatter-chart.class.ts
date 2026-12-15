@@ -8,6 +8,7 @@ import { canonicalSeriesPoints } from './chart-input-projection.js';
 import { normalizeScatterColorScale, scatterColorDomain, scatterColorPosition, scatterColorSteps, type LyraScatterColorScale, type ScatterColorDomain } from './scatter-color-scale.js';
 import { styles as scatterStyles } from './scatter-chart.styles.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
+import { readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { callerFormatterText, formatChartValue } from '../../../internal/chart-number-format.js';
 import { styleMap } from '../../../internal/style-map.js';
 import { sampleLyraChartScale } from '../../../theme/chart-palette.js';
@@ -38,7 +39,7 @@ interface RingChart {
   readonly ctx: CanvasRenderingContext2D;
   readonly data: { readonly datasets: readonly { readonly data?: readonly unknown[] }[] };
   readonly chartArea?: { left: number; top: number; right: number; bottom: number };
-  getDatasetMeta(index: number): { readonly data: readonly RingPoint[] };
+  getDatasetMeta(index: number): { readonly data?: readonly RingPoint[] } | undefined;
   isDatasetVisible(index: number): boolean;
 }
 
@@ -110,6 +111,12 @@ export class LyraScatterChart extends LyraChart {
 
   // Explicit, mirroring `LyraChart.styles`, plus the color bar and ring tokens.
   static override styles = [LyraElement.styles, specialistTokens, chartSurfaceStyles, chartStyles, srOnly, bidiStyles, scatterStyles];
+
+  protected static override readonly ownedCollectionProperties = Object.freeze([
+    ...LyraChart.ownedCollectionProperties,
+    'selectedPoints',
+    'pinnedPoints',
+  ]);
 
   /** Chart type. Defaults to `scatter`; a `type` attribute or property write changes it, and an unrecognized value falls back to `bar`. */
   override type: LyraChartType = 'scatter';
@@ -218,6 +225,18 @@ export class LyraScatterChart extends LyraChart {
     return this.colorDomain() !== undefined || this.selectedIdSet.size > 0 || this.pinnedIdSet.size > 0;
   }
 
+  protected override descriptionDependencies(): readonly unknown[] {
+    return [
+      this.colorScale,
+      this.colorMin,
+      this.colorMax,
+      this.colorMidpoint,
+      this.colorLabel,
+      this.selectedPoints,
+      this.pinnedPoints,
+    ];
+  }
+
   protected override pointDetailText(point: LyraChartPoint, surface: 'tooltip' | 'table' | 'spoken'): string | undefined {
     const parts: string[] = [];
     if (point.colorValue !== undefined && this.colorDomain()) {
@@ -304,10 +323,12 @@ export class LyraScatterChart extends LyraChart {
     }
     chart.data.datasets.forEach((dataset, datasetIndex) => {
       if (!chart.isDatasetVisible(datasetIndex) || !Array.isArray(dataset.data)) return;
-      const elements = chart.getDatasetMeta(datasetIndex).data;
+      const elements = chart.getDatasetMeta(datasetIndex)?.data;
+      if (!Array.isArray(elements)) return;
       dataset.data.forEach((entry, index) => {
-        const id = (entry as LyraChartPoint | null | undefined)?.id;
-        if (id === undefined) return;
+        if (entry === null || typeof entry !== 'object') return;
+        const id = readOwnDataValue(entry, 'id');
+        if (typeof id !== 'string' && !(typeof id === 'number' && Number.isFinite(id))) return;
         const isSelected = selected.has(id);
         const isPinned = pinned.has(id);
         const element = elements[index];

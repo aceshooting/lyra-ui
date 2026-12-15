@@ -51,9 +51,11 @@ import { deepActiveElementIn } from '../internal/active-element.js';
  */
 
 /** Awaits a connected element's pending render. A never-connected element would never settle. */
-async function settleRender(element: Element): Promise<void> {
-  const pending = (element as Element & { readonly updateComplete?: Promise<unknown> }).updateComplete;
-  if (element.isConnected && pending) await pending;
+async function settleRender(element: {
+  readonly isConnected: boolean;
+  readonly updateComplete?: Promise<unknown>;
+}): Promise<void> {
+  if (element.isConnected && element.updateComplete) await element.updateComplete;
 }
 
 /**
@@ -88,24 +90,41 @@ type LyraOptionListElement =
  * `source`/`asyncRows` may need its own query to resolve (e.g. by awaiting the same `source`
  * promise a test already awaits) before the option this driver looks for exists in the DOM.
  *
- * @throws {Error} if `owner` is disabled, or no rendered option currently carries `value`.
+ * @throws {Error} if `owner` is disconnected, disabled, read-only, refuses to open, or no rendered
+ *   enabled option currently carries `value`.
  */
 export async function chooseOption(
   owner: LyraOptionListElement,
   value: string,
 ): Promise<void> {
-  if (owner.effectiveDisabled) {
+  if (!owner.isConnected) {
+    throw new Error('chooseOption(): the control must be mounted and enabled.');
+  }
+  await settleRender(owner);
+  if (!owner.isConnected) {
+    throw new Error('chooseOption(): the control must be mounted and enabled.');
+  }
+  if (owner.effectiveDisabled || owner.matches?.(':disabled')) {
     throw new Error('chooseOption(): the control is disabled and will not open.');
   }
+  if ('readonly' in owner && owner.readonly) {
+    throw new Error('chooseOption(): the control is read-only and will not change its value.');
+  }
   owner.open = true;
-  await owner.updateComplete;
+  await settleRender(owner);
+  if (!owner.open) {
+    throw new Error('chooseOption(): the listbox did not open.');
+  }
   const rows = owner.renderRoot?.querySelectorAll<HTMLElement>('[part="option"]');
   const row = rows ? Array.from(rows).find((candidate) => candidate.dataset['value'] === value) : undefined;
   if (!row) {
     throw new Error(`chooseOption(): no rendered option has value ${JSON.stringify(value)}.`);
   }
+  if (row.getAttribute('aria-disabled') === 'true') {
+    throw new Error(`chooseOption(): the option with value ${JSON.stringify(value)} is disabled.`);
+  }
   row.click();
-  await owner.updateComplete;
+  await settleRender(owner);
 }
 
 /** A control whose native text editor `typeIntoControl` can replace and commit. */
@@ -120,7 +139,7 @@ interface NativeTextEditorHost {
 }
 
 async function replaceNativeText(control: NativeTextEditorHost, text: string): Promise<void> {
-  await control.updateComplete;
+  await settleRender(control);
   const editor = control.input;
   const view = control.ownerDocument.defaultView;
   if (!editor || !view || !control.isConnected || control.effectiveDisabled || control.readonly) {
@@ -131,18 +150,18 @@ async function replaceNativeText(control: NativeTextEditorHost, text: string): P
   const previousValue = control.value;
   const init = { bubbles: true, composed: true, inputType: 'insertReplacementText', data: text };
   const accepted = editor.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }));
-  await control.updateComplete;
+  await settleRender(control);
   if (!accepted || !control.isConnected || control.input !== editor || control.effectiveDisabled ||
       control.readonly || editor.value !== previous || control.value !== previousValue) return;
   editor.value = text;
   if (editor.value === previous) return;
   const draft = editor.value;
   editor.dispatchEvent(new view.InputEvent('input', init));
-  await control.updateComplete;
+  await settleRender(control);
   if (!control.isConnected || control.input !== editor || control.effectiveDisabled ||
       control.readonly || editor.value !== draft) return;
   editor.dispatchEvent(new view.Event('change', { bubbles: true }));
-  await control.updateComplete;
+  await settleRender(control);
 }
 
 const DATE_TIME_TEXT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?)$/;
@@ -153,7 +172,7 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
     throw new Error('typeIntoControl(): a date-time value is "" or "YYYY-MM-DDTHH:mm[:ss]".');
   }
   const [date, time] = Array.isArray(parts) ? [parts[1]!, parts[2]!] : ['', ''];
-  await control.updateComplete;
+  await settleRender(control);
   const dateField = control.renderRoot?.querySelector<LyraDateInput>('[part="date"]');
   const timeField = control.renderRoot?.querySelector<LyraTimeInput>('[part="time"]');
   const view = control.ownerDocument.defaultView;
@@ -161,9 +180,9 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
     throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
   }
   await replaceNativeText(dateField, date);
-  await timeField.updateComplete;
+  await settleRender(timeField);
   const autofill = timeField.renderRoot?.querySelector<HTMLInputElement>('input[data-autofill]');
-  if (!autofill || timeField.effectiveDisabled || timeField.readonly) {
+  if (!autofill || !timeField.isConnected || timeField.effectiveDisabled || timeField.readonly) {
     throw new Error('typeIntoControl(): the editor must be mounted, enabled and writable.');
   }
   if (timeField.value !== time) {
@@ -171,10 +190,10 @@ async function replaceDateTime(control: LyraDateTimeInput, text: string): Promis
     // then `change` exactly as the browser's own time field does.
     autofill.value = time;
     autofill.dispatchEvent(new view.InputEvent('input', { bubbles: true, composed: true, inputType: 'insertReplacementText', data: time }));
-    await timeField.updateComplete;
+    await settleRender(timeField);
     autofill.dispatchEvent(new view.Event('change', { bubbles: true }));
   }
-  await control.updateComplete;
+  await settleRender(control);
 }
 
 /**
@@ -208,7 +227,7 @@ export async function typeIntoSearch(
   host: HTMLElement & { readonly updateComplete: Promise<unknown>; readonly renderRoot?: ParentNode; readonly effectiveDisabled?: boolean },
   text: string,
 ): Promise<void> {
-  await host.updateComplete;
+  await settleRender(host);
   const field = host.renderRoot?.querySelector<HTMLInputElement>('input[type="search"]');
   const view = host.ownerDocument.defaultView;
   if (!field || !view || !host.isConnected || host.effectiveDisabled || field.disabled || field.readOnly) {
@@ -219,7 +238,7 @@ export async function typeIntoSearch(
   if (!field.dispatchEvent(new view.InputEvent('beforeinput', { ...init, cancelable: true }))) return;
   field.value = text;
   field.dispatchEvent(new view.InputEvent('input', init));
-  await host.updateComplete;
+  await settleRender(host);
 }
 
 /**
@@ -231,7 +250,7 @@ export async function chooseFiles(control: LyraFileInput, files: readonly File[]
   const unavailable = 'chooseFiles(): the file input must be mounted and enabled.';
   if (!control.isConnected) throw new Error(unavailable);
   const selection = [...files];
-  await control.updateComplete;
+  await settleRender(control);
   const input = control.renderRoot?.querySelector<HTMLInputElement>('input[type="file"]');
   const view = control.ownerDocument.defaultView;
   if (!input || !view || !control.isConnected || control.effectiveDisabled || control.matches(':disabled') || input.disabled) {
@@ -249,12 +268,12 @@ export async function chooseFiles(control: LyraFileInput, files: readonly File[]
     if (descriptor) Object.defineProperty(input, 'files', descriptor);
     else Reflect.deleteProperty(input, 'files');
   }
-  await control.updateComplete;
+  await settleRender(control);
 }
 
 /** Clicks the first available radio or radio button owned by the group with the requested value. */
 export async function chooseRadio(group: LyraRadioGroup, value: string): Promise<void> {
-  await group.updateComplete;
+  await settleRender(group);
   if (!group.isConnected || group.effectiveDisabled) {
     throw new Error('chooseRadio(): the group must be mounted and enabled.');
   }
@@ -262,21 +281,21 @@ export async function chooseRadio(group: LyraRadioGroup, value: string): Promise
   const radio = Array.from(choices).filter(element => group.ownsRadio(element, true))
     .find(candidate => candidate.value === value);
   if (!radio) throw new Error(`chooseRadio(): no available radio has value ${JSON.stringify(value)}.`);
-  await radio.updateComplete;
+  await settleRender(radio);
   radio.click();
-  await group.updateComplete;
-  await radio.updateComplete;
+  await settleRender(group);
+  await settleRender(radio);
 }
 
 /** Clicks a checkbox once when its checked value differs. Vetoes and listener writes stand. */
 export async function setChecked(checkbox: LyraCheckbox, checked: boolean): Promise<void> {
-  await checkbox.updateComplete;
+  await settleRender(checkbox);
   if (checkbox.checked === checked) return;
   if (!checkbox.isConnected || checkbox.effectiveDisabled) {
     throw new Error('setChecked(): the checkbox must be mounted and enabled.');
   }
   checkbox.click();
-  await checkbox.updateComplete;
+  await settleRender(checkbox);
 }
 
 /**
@@ -331,7 +350,7 @@ export async function submitConfirmDecision(
         'has not rendered or is not defined).',
     );
   }
-  await owner.updateComplete;
+  await settleRender(owner);
 }
 
 /**
@@ -340,15 +359,18 @@ export async function submitConfirmDecision(
  * `lr-switch-toggle-request` -> `input`/`lr-input`/`change`/`lr-change` sequence a real pointer
  * click runs, rather than assigning `.checked` directly (which fires none of those events).
  *
- * @throws {Error} if `switchEl` is disabled, directly or through an ancestor `<fieldset disabled>`.
+ * @throws {Error} if `switchEl` is disconnected or disabled, directly or through an ancestor `<fieldset disabled>`.
  */
 export async function toggleSwitch(switchEl: LyraSwitch): Promise<void> {
   await settleRender(switchEl);
-  if (switchEl.effectiveDisabled) {
+  if (!switchEl.isConnected) {
+    throw new Error('toggleSwitch(): the switch must be mounted and enabled.');
+  }
+  if (switchEl.effectiveDisabled || switchEl.matches?.(':disabled')) {
     throw new Error('toggleSwitch(): the switch is disabled and will not respond to click().');
   }
   switchEl.click();
-  await switchEl.updateComplete;
+  await settleRender(switchEl);
 }
 
 /**
@@ -386,7 +408,7 @@ export async function activateStep(
     throw new Error(`activateStep(): step ${JSON.stringify(target)} is not currently rendered.`);
   }
   button.click();
-  await stepper.updateComplete;
+  await settleRender(stepper);
 }
 
 /**
@@ -396,14 +418,20 @@ export async function activateStep(
  * resolves. Re-choosing the current value emits only `lr-activate`, exactly as a real click does.
  * With duplicate values the first enabled occurrence is chosen.
  *
- * @throws {Error} if `picker` is disabled, no rendered swatch carries `value`, or every swatch
+ * @throws {Error} if `picker` is disconnected or disabled, no rendered swatch carries `value`, or every swatch
  *   with that value is disabled.
  */
 export async function chooseSwatch(picker: LyraSwatchPicker, value: string): Promise<void> {
+  if (!picker.isConnected) {
+    throw new Error('chooseSwatch(): the swatch picker must be mounted and enabled.');
+  }
   if (picker.disabled) {
     throw new Error('chooseSwatch(): the swatch picker is disabled and will not respond to click().');
   }
-  await picker.updateComplete;
+  await settleRender(picker);
+  if (!picker.isConnected) {
+    throw new Error('chooseSwatch(): the swatch picker must be mounted and enabled.');
+  }
   const swatches = Array.from(picker.renderRoot?.querySelectorAll<HTMLButtonElement>('[part~="swatch"]') ?? [])
     .filter((swatch) => swatch.dataset['value'] === value);
   if (swatches.length === 0) {
@@ -414,7 +442,7 @@ export async function chooseSwatch(picker: LyraSwatchPicker, value: string): Pro
     throw new Error(`chooseSwatch(): the swatch with value ${JSON.stringify(value)} is disabled.`);
   }
   swatch.click();
-  await picker.updateComplete;
+  await settleRender(picker);
 }
 
 /**
@@ -426,19 +454,28 @@ export async function chooseSwatch(picker: LyraSwatchPicker, value: string): Pro
  * also waits for a `searchable` picker's lazily loaded combobox. Matching is exact against the
  * catalog code (`"EUR"`, not `"eur"`).
  *
- * @throws {Error} if `picker` is disabled, `code` is not in its current catalog, or that entry is
+ * @throws {Error} if `picker` is disconnected or disabled, `code` is not in its current catalog, or that entry is
  *   disabled.
  */
 export async function chooseCurrency(picker: LyraCurrencyPicker, code: string): Promise<void> {
+  if (!picker.isConnected) {
+    throw new Error('chooseCurrency(): the currency picker must be mounted and enabled.');
+  }
   if (picker.effectiveDisabled || picker.matches(':disabled')) {
     throw new Error('chooseCurrency(): the currency picker is disabled and will not open.');
   }
-  await picker.updateComplete;
+  await settleRender(picker);
+  if (!picker.isConnected) {
+    throw new Error('chooseCurrency(): the currency picker must be mounted and enabled.');
+  }
+  if (picker.effectiveDisabled || picker.matches(':disabled')) {
+    throw new Error('chooseCurrency(): the currency picker is disabled and will not open.');
+  }
   const control = picker.renderRoot?.querySelector<LyraCombobox | LyraSelect>(`${tag('select')},${tag('combobox')}`);
   if (!control) {
     throw new Error('chooseCurrency(): the currency picker has not rendered its control yet.');
   }
-  await control.updateComplete;
+  await settleRender(control);
   const catalog = normalizeCurrencyCatalog(picker.currencies) ?? DEFAULT_CURRENCY_ENTRIES;
   const entry = catalog.find((candidate) => candidate.code === code);
   if (!entry) {
@@ -448,9 +485,9 @@ export async function chooseCurrency(picker: LyraCurrencyPicker, code: string): 
     throw new Error(`chooseCurrency(): ${JSON.stringify(code)} is disabled in the picker's catalog.`);
   }
   control.open = true;
-  await control.updateComplete;
-  await picker.updateComplete;
-  await control.updateComplete;
+  await settleRender(control);
+  await settleRender(picker);
+  await settleRender(control);
   const option = Array.from(control.querySelectorAll<LyraOption>(tag('option'))).find((candidate) => candidate.value === code);
   if (!option) {
     throw new Error(`chooseCurrency(): ${JSON.stringify(code)} is not in the picker's catalog.`);
@@ -459,7 +496,7 @@ export async function chooseCurrency(picker: LyraCurrencyPicker, code: string): 
     throw new Error(`chooseCurrency(): ${JSON.stringify(code)} is disabled in the picker's catalog.`);
   }
   await chooseOption(control, code);
-  await picker.updateComplete;
+  await settleRender(picker);
 }
 
 /** Options for {@link openPopover} and {@link closePopover}. */
@@ -480,11 +517,21 @@ export interface ClosePopoverOptions extends PopoverDriverOptions {
 
 const POPOVER_SETTLE_TIMEOUT_MS = 2000;
 
-/** The popover's interaction owner: its slotted trigger, else its `for` target in the same root. */
+function resolveTimeoutMs(value: number | undefined, caller: string): number {
+  const timeoutMs = value ?? POPOVER_SETTLE_TIMEOUT_MS;
+  if (typeof timeoutMs !== 'number' || Number.isNaN(timeoutMs) || timeoutMs < 0) {
+    throw new RangeError(`${caller}: timeoutMs must be a non-negative finite number or Infinity.`);
+  }
+  return timeoutMs;
+}
+
+/** The popover's interaction owner: its slotted trigger, else its connected same-document `forElement`, else its `for` target in the same root. */
 function popoverTrigger(popover: LyraPopover): HTMLElement | undefined {
   const slot = popover.renderRoot?.querySelector<HTMLSlotElement>('slot[name="trigger"]');
   const slotted = slot?.assignedElements({ flatten: true })[0];
   if (slotted) return slotted as HTMLElement;
+  const forElement = popover.forElement;
+  if (forElement?.isConnected && forElement.ownerDocument === popover.ownerDocument) return forElement;
   if (!popover.for) return undefined;
   const root = popover.getRootNode() as Document | ShadowRoot;
   return (root.getElementById?.(popover.for) as HTMLElement | null) ?? undefined;
@@ -494,17 +541,20 @@ function popoverTrigger(popover: LyraPopover): HTMLElement | undefined {
 function settled(popover: LyraPopover, type: 'lr-after-show' | 'lr-after-hide', timeoutMs: number, caller: string): { promise: Promise<void>; cancel(): void } {
   let cancel = (): void => {};
   const promise = new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      popover.removeEventListener(type, onSettled);
-      reject(new Error(`${caller}: ${type} did not fire within ${timeoutMs}ms.`));
-    }, timeoutMs);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const onSettled = (): void => {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       resolve();
     };
+    if (timeoutMs !== Infinity) {
+      timer = setTimeout(() => {
+        popover.removeEventListener(type, onSettled);
+        reject(new Error(`${caller}: ${type} did not fire within ${timeoutMs}ms.`));
+      }, timeoutMs);
+    }
     popover.addEventListener(type, onSettled, { once: true });
     cancel = () => {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       popover.removeEventListener(type, onSettled);
     };
   });
@@ -512,17 +562,24 @@ function settled(popover: LyraPopover, type: 'lr-after-show' | 'lr-after-hide', 
 }
 
 /**
- * Opens `<lr-popover>` by clicking its interaction trigger (the slotted `trigger` element, else its
- * `for` target) -- the pointer path a user takes -- and resolves after the component's own
- * `lr-show` and `lr-after-show`, once the popup has rendered. Resolves immediately when it is
- * already open. A `hover`/`focus` popover opens and pins on that click, as it does for a user.
+ * Opens `<lr-popover>` by clicking its interaction trigger (the slotted `trigger` element, else
+ * its connected `forElement`, else its `for` target) -- the pointer path a user takes -- and
+ * resolves after the component's own `lr-show` and `lr-after-show`, once the popup has rendered.
+ * Resolves immediately when it is already open. A `hover`/`focus` popover opens and pins on that
+ * click, as it does for a user.
  *
- * @throws {Error} if the popover is disabled, uses `trigger="manual"` or a `showAt()` virtual
- *   anchor (use `show()`), has no trigger, or did not open (an `lr-show` veto, a disabled trigger,
- *   or a peer that refused to close); rejects if `lr-after-show` does not follow in time.
+ * @throws {Error} if the popover is disconnected, disabled, uses `trigger="manual"` or
+ *   `trigger="hover-card"` or a `showAt()` virtual anchor (use `show()`), has no trigger, or did
+ *   not open (an `lr-show` veto, a disabled trigger, or a peer that refused to close); rejects
+ *   with `RangeError` for an invalid `timeoutMs` or `Error` if `lr-after-show` does not follow in
+ *   time.
  */
 export async function openPopover(popover: LyraPopover, options: PopoverDriverOptions = {}): Promise<void> {
-  await popover.updateComplete;
+  const timeoutMs = resolveTimeoutMs(options.timeoutMs, 'openPopover()');
+  await settleRender(popover);
+  if (!popover.isConnected) {
+    throw new Error('openPopover(): the popover must be mounted.');
+  }
   if (popover.open) return;
   if (popover.disabled) {
     throw new Error('openPopover(): the popover is disabled and will not open.');
@@ -530,19 +587,22 @@ export async function openPopover(popover: LyraPopover, options: PopoverDriverOp
   if (/(?:^|\s)manual(?:\s|$)/i.test(popover.trigger)) {
     throw new Error('openPopover(): trigger="manual" ignores interaction; call show() instead.');
   }
+  if (/(?:^|\s)hover-card(?:\s|$)/i.test(popover.trigger)) {
+    throw new Error('openPopover(): trigger="hover-card" does not open on click; call show() instead.');
+  }
   const trigger = popoverTrigger(popover);
   if (!trigger) {
     throw new Error('openPopover(): the popover has no slotted trigger or for target to activate; call show() instead.');
   }
   await settleRender(trigger);
-  const after = settled(popover, 'lr-after-show', options.timeoutMs ?? POPOVER_SETTLE_TIMEOUT_MS, 'openPopover()');
+  const after = settled(popover, 'lr-after-show', timeoutMs, 'openPopover()');
   trigger.click();
   if (!popover.open) {
     after.cancel();
     throw new Error('openPopover(): the popover did not open (lr-show was vetoed, the trigger is disabled, or a peer stayed open).');
   }
   await after.promise;
-  await popover.updateComplete;
+  await settleRender(popover);
 }
 
 /**
@@ -553,11 +613,16 @@ export async function openPopover(popover: LyraPopover, options: PopoverDriverOp
  *
  * @throws {Error} if the popover did not close: an `lr-hide` veto, Escape reaching a newer
  *   overlay above it, or a trigger click that pinned a transient surface instead of closing it;
- *   rejects if `lr-after-hide` does not follow in time.
+ *   rejects with `RangeError` for an invalid `timeoutMs` or `Error` if `lr-after-hide` does not
+ *   follow in time.
  */
 export async function closePopover(popover: LyraPopover, options: ClosePopoverOptions = {}): Promise<void> {
-  await popover.updateComplete;
+  const timeoutMs = resolveTimeoutMs(options.timeoutMs, 'closePopover()');
+  await settleRender(popover);
   if (!popover.open) return;
+  if (!popover.isConnected) {
+    throw new Error('closePopover(): the popover must be mounted.');
+  }
   const trigger = options.via === 'trigger' ? popoverTrigger(popover) : undefined;
   if (options.via === 'trigger') {
     if (!trigger) {
@@ -566,18 +631,24 @@ export async function closePopover(popover: LyraPopover, options: ClosePopoverOp
     await settleRender(trigger);
     if (!popover.open) return;
   }
-  const after = settled(popover, 'lr-after-hide', options.timeoutMs ?? POPOVER_SETTLE_TIMEOUT_MS, 'closePopover()');
+  const doc = popover.ownerDocument;
+  const escapeTarget = trigger ? undefined : (deepActiveElementIn(doc) ?? doc?.body ?? doc?.documentElement);
+  if (!trigger && !escapeTarget) {
+    throw new Error('closePopover(): the popover has no document target to receive Escape.');
+  }
+  const after = settled(popover, 'lr-after-hide', timeoutMs, 'closePopover()');
   if (trigger) {
     trigger.click();
   } else {
-    const document = popover.ownerDocument;
-    const target = deepActiveElementIn(document) ?? document.body ?? document.documentElement;
-    target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, composed: true, cancelable: true }));
+    const KeyEvent = doc.defaultView?.KeyboardEvent ?? KeyboardEvent;
+    escapeTarget!.dispatchEvent(
+      new KeyEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, composed: true, cancelable: true }),
+    );
   }
   if (popover.open) {
     after.cancel();
     throw new Error('closePopover(): the popover did not close (lr-hide was vetoed, another overlay owns Escape, or the click pinned it).');
   }
   await after.promise;
-  await popover.updateComplete;
+  await settleRender(popover);
 }

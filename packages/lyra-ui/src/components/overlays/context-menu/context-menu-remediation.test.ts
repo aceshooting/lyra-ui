@@ -1,5 +1,6 @@
 import { expect, fixture, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-context-menu.js';
 import '../../lr-menu-item.js';
 import type { LyraContextMenu, LyraContextMenuShowDetail } from './context-menu.class.js';
@@ -149,4 +150,19 @@ it('ignores a missing showAt point and keeps lr-show paths inside the host', asy
     void el.hide();
     await hidden;
   }
+});
+
+it('renders no template indentation under an inherited preserving white-space', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"
+    ><lr-context-menu label="Row actions"
+      ><button slot="trigger">Row</button><lr-menu-item value="copy">Copy</lr-menu-item></lr-context-menu
+    ></div
+  >`);
+  const el = wrapper.querySelector('lr-context-menu') as LyraContextMenu;
+  await el.updateComplete;
+  expect(
+    renderedTemplateWhitespace(el.shadowRoot!, {
+      allow: (text) => text.getRootNode() !== el.shadowRoot,
+    }),
+  ).to.deep.equal([]);
 });

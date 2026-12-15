@@ -11,7 +11,7 @@ import { svgRasterBox } from './svg-raster.js';
  * isolated renderer would otherwise inherit or default to something else, so the markup stays
  * compact. Author `style` attributes (which may hold unresolved `var()` references) are dropped,
  * the root gains `xmlns`, its rendered `width`/`height` and a `viewBox` when it had none.
- * Not reproduced: CSS-only geometry or transforms, `:hover`-style rules beyond the state the live
+ * Not reproduced: other CSS-only geometry or transforms (circle radii are copied to `r`), `:hover`-style rules beyond the state the live
  * tree is in when called, and web fonts (the font-family list is kept; the viewer must have the
  * fonts or fall back).
  */
@@ -174,6 +174,11 @@ class StandaloneResolver {
       const value = resolved.get(name);
       if (value !== undefined && value !== initial) copy.setAttribute(name, value);
       else copy.removeAttribute(name);
+    }
+    if (live.localName === 'circle') {
+      const radius = unitless(style.getPropertyValue('r').trim());
+      if (radius && radius !== '0' && radius !== 'auto') copy.setAttribute('r', radius);
+      else if (radius === '0') copy.removeAttribute('r');
     }
     const liveChildren = live.children;
     const copyChildren = copy.children;

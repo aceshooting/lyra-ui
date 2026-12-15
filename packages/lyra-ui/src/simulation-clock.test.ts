@@ -558,3 +558,63 @@ it('cannot restart a clock disposed by its scheduler during a playback command',
     expect(() => clock.play()).to.throw(SimulationClockError, 'disposed');
   } finally { clock.dispose(); }
 });
+
+it('removes the abort listener when catch-up disposes the clock or listener setup aborts synchronously', () => {
+  // Case 1: an existing subscriber disposes the clock during catch-up before the new registration installs.
+  const time = scheduler();
+  const clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: time.api });
+  clock.subscribe(value => { if (value.instant === 100) clock.dispose(); });
+  clock.play();
+  time.advance(100);
+  const controller = new AbortController();
+  const add = controller.signal.addEventListener.bind(controller.signal);
+  const remove = controller.signal.removeEventListener.bind(controller.signal);
+  let added = 0;
+  let removed = 0;
+  Object.defineProperty(controller.signal, 'addEventListener', {
+    configurable: true,
+    value: (...args: Parameters<AbortSignal['addEventListener']>) => { if (args[0] === 'abort') added += 1; add(...args); },
+  });
+  Object.defineProperty(controller.signal, 'removeEventListener', {
+    configurable: true,
+    value: (...args: Parameters<AbortSignal['removeEventListener']>) => { if (args[0] === 'abort') removed += 1; remove(...args); },
+  });
+  let deliveries = 0;
+  clock.subscribe(() => { deliveries += 1; }, { signal: controller.signal });
+  expect(deliveries).to.equal(0);
+  expect(added).to.equal(1);
+  expect(removed).to.equal(1);
+  expect(time.jobs.size).to.equal(0);
+
+  // Case 2: signal aborts during addEventListener before firing the newly registered listener.
+  const secondTime = scheduler();
+  const secondClock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: secondTime.api });
+  try {
+    secondClock.play();
+    secondTime.advance(50);
+    const secondAbort = new AbortController();
+    const secondAdd = secondAbort.signal.addEventListener.bind(secondAbort.signal);
+    const secondRemove = secondAbort.signal.removeEventListener.bind(secondAbort.signal);
+    let secondRemoved = 0;
+    Object.defineProperty(secondAbort.signal, 'addEventListener', {
+      configurable: true,
+      value: (...args: Parameters<AbortSignal['addEventListener']>) => {
+        secondAbort.abort();
+        secondAdd(...args);
+      },
+    });
+    Object.defineProperty(secondAbort.signal, 'removeEventListener', {
+      configurable: true,
+      value: (...args: Parameters<AbortSignal['removeEventListener']>) => {
+        if (args[0] === 'abort') secondRemoved += 1;
+        secondRemove(...args);
+      },
+    });
+    let secondDeliveries = 0;
+    secondClock.subscribe(() => { secondDeliveries += 1; }, { signal: secondAbort.signal });
+    expect(secondDeliveries).to.equal(0);
+    expect(secondClock.snapshot.instant).to.equal(0);
+    expect(secondTime.jobs.size).to.equal(0);
+    expect(secondRemoved).to.equal(1);
+  } finally { secondClock.dispose(); }
+});

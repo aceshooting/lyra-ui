@@ -264,7 +264,10 @@ export const styles = css`
     ${focusRing}
   }
 
+  /* The shared motion switch is none under a reduced-motion preference, and none is also a valid
+     display: a stopped countdown leaves no frozen bar, matching the media query below. */
   .countdown {
+    display: var(--_lr-motion-animation, block);
     position: absolute;
     inset-inline: 0;
     inset-block-end: 0;

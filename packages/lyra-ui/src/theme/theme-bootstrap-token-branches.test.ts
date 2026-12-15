@@ -198,6 +198,12 @@ describe('theme pre-paint bootstrap token handling (module functions, called dir
     expect(style.getPropertyValue('--lr-theme-space-m')).to.contain('--_lr-density-space');
     expect(style.getPropertyValue('--lr-theme-icon-button-size')).to.contain('--_lr-density-control');
     expect(style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.contain('--_lr-od-color-danger-fill-loud');
+    expect(style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.contain('var(--lr-theme-color-brand-fill-loud)');
+    expect(style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.not.contain('--_lr-ad-color-brand-fill-loud');
+
+    setLyraStyle({ mode: 'dark', accent: null, overrides: { '--lr-theme-color-danger-fill-loud': 'var(--lr-theme-color-brand-fill-loud)' } });
+    expect(root().style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.contain('var(--lr-theme-color-brand-fill-loud)');
+    expect(root().style.getPropertyValue('--lr-theme-color-danger-fill-loud')).to.not.contain('--_lr-ad-color-brand-fill-loud');
   });
 
   it('writes plain token values directly while the mode is left unset', () => {
@@ -258,6 +264,36 @@ describe('theme pre-paint bootstrap token handling (module functions, called dir
       const style = bootWith({ mode: 'dark', accent: '#e63950', overrides: { '--lr-theme-color-text-normal': '#eeeeee' } });
       expect(root().getAttribute('data-lr-theme')).to.equal('dark');
       expect(style.getPropertyValue('--_lr-ld-color-text-normal')).to.equal('#eeeeee');
+    } finally {
+      HTMLCanvasElement.prototype.getContext = originalGetContext;
+    }
+  });
+
+  it('rejects a color whose canvas fillStyle assignment is ignored instead of painting a stale fill', () => {
+    const originalGetContext = HTMLCanvasElement.prototype.getContext;
+    const pixels: Record<string, [number, number, number, number]> = {
+      '#010203': [1, 2, 3, 255],
+      '#040506': [4, 5, 6, 255],
+      '#ffffff': [255, 255, 255, 255],
+      '#0a0a0a': [10, 10, 10, 255],
+    };
+    HTMLCanvasElement.prototype.getContext = (() => {
+      let current: [number, number, number, number] = [255, 0, 0, 255];
+      return {
+        get fillStyle(): string { return ''; },
+        set fillStyle(next: string) {
+          const mapped = pixels[next.toLowerCase()];
+          if (mapped) current = mapped;
+        },
+        clearRect() {},
+        fillRect() {},
+        getImageData() { return { data: new Uint8ClampedArray(current) }; },
+      };
+    }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    try {
+      const style = bootWith({ mode: 'light', accent: '#123456' });
+      expect(style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.equal('');
+      expect(style.getPropertyValue('--lr-theme-accent')).to.equal('');
     } finally {
       HTMLCanvasElement.prototype.getContext = originalGetContext;
     }

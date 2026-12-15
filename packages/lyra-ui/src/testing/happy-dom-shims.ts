@@ -27,6 +27,8 @@
  * including ones that mix DOM and non-DOM test files under one `setupFiles` entry.
  */
 
+import { deepActiveElementIn } from '../internal/active-element.js';
+
 interface StubValidityState {
   valid: boolean;
 }
@@ -87,6 +89,14 @@ export function installHappyDomFormAssociatedShims(): void {
   };
 }
 
+function isHappyDom(): boolean {
+  try {
+    return typeof navigator !== 'undefined' && /happy.?dom/i.test(navigator.userAgent ?? '');
+  } catch {
+    return false;
+  }
+}
+
 interface ActiveElementHolder {
   activeElement: Element | null;
 }
@@ -95,14 +105,14 @@ interface ActiveElementHolder {
 function siblingActiveElementThrows(): boolean {
   const body = document.body;
   if (!body) return false;
-  const previous = document.activeElement;
+  const previous = deepActiveElementIn(document);
   const hosts = [document.createElement('div'), document.createElement('div')];
   const roots = hosts.map((host) => host.attachShadow({ mode: 'open' }));
   const button = document.createElement('button');
   roots[0]?.appendChild(button);
   hosts.forEach((host) => body.appendChild(host));
   try {
-    button.focus();
+    button.focus({ preventScroll: true });
     void (roots[1] as unknown as ActiveElementHolder).activeElement;
     return false;
   } catch {
@@ -110,7 +120,9 @@ function siblingActiveElementThrows(): boolean {
   } finally {
     button.blur();
     hosts.forEach((host) => host.remove());
-    if (previous instanceof HTMLElement) previous.focus();
+    if (previous && previous.isConnected && typeof (previous as HTMLElement).focus === 'function') {
+      (previous as HTMLElement).focus({ preventScroll: true });
+    }
   }
 }
 
@@ -132,18 +144,26 @@ export function guardShadowActiveElement(proto: object, misbehaves: () => boolea
   const descriptor = Object.getOwnPropertyDescriptor(proto, 'activeElement');
   const native = descriptor?.get;
   if (!descriptor || !native || !misbehaves()) return undefined;
+  const guarded = function activeElement(this: unknown): Element | null {
+    try {
+      return native.call(this) as Element | null;
+    } catch (error) {
+      if (error instanceof TypeError) return null;
+      throw error;
+    }
+  };
   Object.defineProperty(proto, 'activeElement', {
     ...descriptor,
-    get(this: unknown): Element | null {
-      try {
-        return native.call(this) as Element | null;
-      } catch (error) {
-        if (error instanceof TypeError) return null;
-        throw error;
-      }
-    },
+    get: guarded,
   });
-  return () => Object.defineProperty(proto, 'activeElement', descriptor);
+  let restored = false;
+  return () => {
+    if (restored) return;
+    restored = true;
+    if (Object.getOwnPropertyDescriptor(proto, 'activeElement')?.get === guarded) {
+      Object.defineProperty(proto, 'activeElement', descriptor);
+    }
+  };
 }
 
 /**
@@ -156,7 +176,7 @@ export function installHappyDomShadowFocusShim(): () => void {
   if (typeof ShadowRoot === 'undefined' || typeof document === 'undefined') return () => {};
   return guardShadowActiveElement(
     ShadowRoot.prototype,
-    () => siblingActiveElementThrows() || detachedActiveElementThrows(),
+    () => detachedActiveElementThrows() || (isHappyDom() && siblingActiveElementThrows()),
   ) ?? (() => {});
 }
 
@@ -284,7 +304,7 @@ export function flattenCascadeLayers(css: string): string {
     const headerEnd = layerKeywordEnd(css, index);
     if (headerEnd !== undefined) {
       let cursor = headerEnd;
-      while (cursor < css.length && css[cursor] !== ';' && css[cursor] !== '{') {
+      while (cursor < css.length && css[cursor] !== ';' && css[cursor] !== '{' && css[cursor] !== '}') {
         const skipped = skipOpaqueToken(css, cursor);
         cursor = skipped === cursor ? cursor + 1 : skipped;
       }
@@ -292,6 +312,8 @@ export function flattenCascadeLayers(css: string): string {
         const close = matchingBrace(css, cursor);
         output += flattenCascadeLayers(css.slice(cursor + 1, close));
         index = close + 1;
+      } else if (css[cursor] === '}') {
+        index = cursor;
       } else {
         index = cursor + 1;
       }
@@ -338,22 +360,29 @@ export function installHappyDomCascadeLayerShim(
   misbehaves: () => boolean = cascadeLayerRulesDropped,
 ): () => void {
   if (!proto || typeof proto.replaceSync !== 'function') return () => {};
-  const installed = proto as SheetTextMethods & { [FLATTENING]?: boolean };
+  const installed = proto as SheetTextMethods & { [FLATTENING]?: symbol };
   if (installed[FLATTENING] || !misbehaves()) return () => {};
   const { replaceSync, replace } = proto;
-  installed.replaceSync = function (this: SheetTextMethods, text: string): void {
+  const wrappedReplaceSync = function (this: SheetTextMethods, text: string): void {
     replaceSync.call(this, typeof text === 'string' ? flattenCascadeLayers(text) : text);
   };
+  installed.replaceSync = wrappedReplaceSync;
+  let wrappedReplace: ((this: SheetTextMethods, text: string) => Promise<unknown>) | undefined;
   if (typeof replace === 'function') {
-    installed.replace = function (this: SheetTextMethods, text: string): Promise<unknown> {
+    wrappedReplace = function (this: SheetTextMethods, text: string): Promise<unknown> {
       return replace.call(this, typeof text === 'string' ? flattenCascadeLayers(text) : text);
     };
+    installed.replace = wrappedReplace;
   }
-  installed[FLATTENING] = true;
+  const token = Symbol();
+  installed[FLATTENING] = token;
+  let restored = false;
   return () => {
-    installed.replaceSync = replaceSync;
-    if (typeof replace === 'function') installed.replace = replace;
-    delete installed[FLATTENING];
+    if (restored) return;
+    restored = true;
+    if (installed.replaceSync === wrappedReplaceSync) installed.replaceSync = replaceSync;
+    if (wrappedReplace && installed.replace === wrappedReplace) installed.replace = replace;
+    if (installed[FLATTENING] === token) delete installed[FLATTENING];
   };
 }
 
@@ -376,7 +405,7 @@ function installHappyDomShadowStyleSheetsShim(): void {
         get length(): number { return read().length; },
         item(index: number): CSSStyleSheet | null { return read()[index >>> 0] ?? null; },
         *[Symbol.iterator](): IterableIterator<CSSStyleSheet> {
-          for (let index = 0; index < this.length; index++) yield this.item(index)!;
+          yield* read();
         },
       };
       list = new Proxy(collection, {
@@ -395,8 +424,7 @@ const happyDomDirectionStyles = new WeakMap<Document, HTMLStyleElement>();
 
 /** Supplies the missing HTML direction hints without overriding author CSS. */
 function installHappyDomDirectionShim(): void {
-  if (typeof document === 'undefined' || typeof navigator === 'undefined' ||
-      !/happy.?dom/i.test(navigator.userAgent) || !document.head || !document.body) return;
+  if (typeof document === 'undefined' || !isHappyDom() || !document.head || !document.body) return;
   if (happyDomDirectionStyles.get(document)?.isConnected) return;
   const probe = document.createElement('div');
   probe.dir = 'rtl';
@@ -417,7 +445,7 @@ function installHappyDomDirectionShim(): void {
     return `:where(${cases.map((variant) => `[dir="${variant}"]`).join(',')})`;
   };
   style.textContent = `${selector('ltr')}{direction:ltr}${selector('rtl')}{direction:rtl}`;
-  document.head.append(style);
+  document.head.prepend(style);
   happyDomDirectionStyles.set(document, style);
 }
 
@@ -438,16 +466,22 @@ export function installHappyDomResponseBytesShim(
   proto: BytesBody | undefined = globalThis.Response?.prototype as BytesBody | undefined,
 ): () => void {
   if (!proto || typeof proto.arrayBuffer !== 'function' || typeof proto.bytes === 'function') return () => {};
+  const shimmedBytes = async function bytes(this: BytesBody): Promise<Uint8Array> {
+    return new Uint8Array(await this.arrayBuffer());
+  };
   Object.defineProperty(proto, 'bytes', {
     configurable: true,
     enumerable: false,
     writable: true,
-    value: async function bytes(this: BytesBody): Promise<Uint8Array> {
-      return new Uint8Array(await this.arrayBuffer());
-    },
+    value: shimmedBytes,
   });
+  let restored = false;
   return () => {
-    delete proto.bytes;
+    if (restored) return;
+    restored = true;
+    if (Object.getOwnPropertyDescriptor(proto, 'bytes')?.value === shimmedBytes) {
+      delete proto.bytes;
+    }
   };
 }
 
@@ -462,9 +496,12 @@ export function installHappyDomShims(): void {
   installHappyDomResponseBytesShim();
 }
 
-/** Test-only: returns a fresh stub `ElementInternals`-shaped object, independent of whether
- *  `attachInternals` already exists natively -- exists purely so this module's own test can
- *  verify the stub's call-shape coverage without needing to run under happy-dom itself. */
+/**
+ * Test-only: returns a fresh stub `ElementInternals`-shaped object, independent of whether
+ * `attachInternals` already exists natively -- exists purely so this module's own test can
+ * verify the stub's call-shape coverage without needing to run under happy-dom itself.
+ * @internal
+ */
 export function installStubInternalsForTest(host: Element): StubElementInternals {
   return createStubInternals(host);
 }

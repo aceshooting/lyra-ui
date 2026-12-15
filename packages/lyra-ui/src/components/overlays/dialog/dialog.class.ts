@@ -677,7 +677,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.connectionGeneration++;
+    const generation = ++this.connectionGeneration;
     this.bindDeclarativeActions();
     this.syncFullscreenQuery();
     this.armHeadingObserver();
@@ -690,19 +690,36 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     // Top-layer membership is dropped by the browser itself on removal, so it is re-established
     // here too.
     if (this.hasUpdated && this.open) {
+      let deferPresentation = false;
       if (this.modalSurface) {
+        const wasRequested = this.nativeModal.requested;
+        this.nativeModal.prepare(true);
+        deferPresentation = this.nativeModal.requested !== wasRequested;
         if (this.overlay?.isActive()) {
           if (this.externalModalDepth === 0) this.overlay.resume();
         } else {
           this.activateOverlay();
         }
-        this.enterTopLayer();
+        if (deferPresentation) this.requestUpdate();
+        else this.enterTopLayer();
       }
-      queueMicrotask(() => {
-        if (!this.open || !this.isConnected) return;
-        this.detectLightDomChrome();
-        if (this.modalSurface) this.focusInitial();
-      });
+      if (deferPresentation) {
+        void this.updateComplete.then(() => {
+          if (generation !== this.connectionGeneration || !this.open || !this.isConnected) return;
+          this.detectLightDomChrome();
+          if (this.modalSurface) {
+            this.enterTopLayer();
+            this.syncBodyTabIndex();
+            this.focusInitial();
+          }
+        });
+      } else {
+        queueMicrotask(() => {
+          if (generation !== this.connectionGeneration || !this.open || !this.isConnected) return;
+          this.detectLightDomChrome();
+          if (this.modalSurface) this.focusInitial();
+        });
+      }
     }
   }
 
@@ -840,7 +857,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     if (!body) return;
     // Only an axis the body can actually scroll counts: a hidden body overflow token hands
     // scrolling to slotted content, and a stop there could never scroll anything.
-    const style = this.open ? getComputedStyle(body) : undefined;
+    const style = this.open ? this.ownerDocument?.defaultView?.getComputedStyle(body) : undefined;
     const scrolls = (value: string | undefined): boolean => value === 'auto' || value === 'scroll';
     const overflowing =
       this.open &&
@@ -1293,9 +1310,7 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.slottedLabelHeading = renderHeading && slotHoldsHeading(this, 'label');
     // A heading element slotted into `label` owns the semantics; a second heading would nest them.
     const headingLevel = this.slottedLabelHeading ? undefined : resolveHeadingLevel(this.headingLevel);
-    return this.nativeModal.render(html`
-        <div part="backdrop overlay" @click=${this.onBackdropClick}></div>
-        <div
+    return this.nativeModal.render(html`<div part="backdrop overlay" @click=${this.onBackdropClick}></div><div
           part="panel dialog"
           role=${this.open && !this.nativeModal.requested ? 'dialog' : nothing}
           aria-modal=${this.open && this.modalSurface && !this.nativeModal.requested ? 'true' : nothing}
@@ -1328,9 +1343,8 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
                           exportparts="button:close-button-control, button:close-button__button"
                           aria-label=${this.localize('close')}
                           @click=${this.onCloseButtonClick}
+                          >${closeIcon()}</lr-icon-button
                         >
-                          ${closeIcon()}
-                        </lr-icon-button>
                       `
                     : nothing}
                 </div>
@@ -1338,15 +1352,14 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
             : nothing}
           <!-- The owner sets tabindex to 0 only while this scrolling surface actually overflows;
                short bodies stay out of the sequential order. -->
-          <div part="body" tabindex="-1">
-            <slot @slotchange=${this.onDefaultSlotChange}></slot>
-          </div>
-          <div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}>
-            <slot name="footer" @slotchange=${this.onFooterSlotChange}></slot>
-          </div>
+          <div part="body" tabindex="-1"
+            ><slot @slotchange=${this.onDefaultSlotChange}></slot></div
+          >
+          <div part="footer" ?hidden=${!this.hasFooterSlot && !this.withFooter}
+            ><slot name="footer" @slotchange=${this.onFooterSlotChange}></slot></div
+          >
           ${this.nativeModal.renderHelperSlot()}
-        </div>
-    `, {
+        </div>`, {
       part: 'base',
       label: hasExplicitName ? explicitName : undefined,
       labelledBy: useHeadingForName ? this.headingId : undefined,

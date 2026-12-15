@@ -119,10 +119,22 @@ export class LyraKbd extends LyraElement {
    *  full token grammar. */
   @property() keys = '';
 
+  private _platform: KbdPlatform = 'auto';
+
   /** Platform used for the platform-neutral `mod` and `alt` tokens. `auto` performs browser
    * detection; an explicit value is deterministic across browsers, SSR, screenshots, and tests. An
    * empty or unsupported value behaves as `auto`. */
-  @property({ reflect: true, converter: KBD_PLATFORM }) platform: KbdPlatform = 'auto';
+  @property({ reflect: true, converter: KBD_PLATFORM })
+  get platform(): KbdPlatform {
+    return this._platform;
+  }
+  set platform(next: KbdPlatform) {
+    const normalized = KBD_PLATFORM.normalizeReflected(this, 'platform', next);
+    const old = this._platform;
+    if (old === normalized) return;
+    this._platform = normalized;
+    this.requestUpdate('platform', old);
+  }
 
   // The browser-only default is snapshotted into rendered output. Hydration adopts that serialized
   // choice rather than re-sniffing in a different realm and replacing server-rendered key caps.
@@ -141,8 +153,6 @@ export class LyraKbd extends LyraElement {
   private readonly slotPresence = new SlotPresenceController(this);
 
   protected override willUpdate(changed: PropertyValues): void {
-    // An empty, unsupported or untyped platform resolves and reflects as `auto`.
-    if (changed.has('platform')) this.platform = KBD_PLATFORM.normalize(this.platform);
     super.willUpdate(changed);
     if (!this.hasUpdated && this.platform === 'auto') {
       const serialized = this.renderRoot
@@ -187,26 +197,19 @@ export class LyraKbd extends LyraElement {
     // One outer template for both renderings, with the branch inside it. Slotted content is only
     // discoverable in a browser, so a hydrating chip switches branches on its second update -- and
     // a swap of the *outer* template would discard (rather than reuse) the server's markup.
-    return html`
-      <span
-        part="base"
-        ?data-shortcut=${!hasCustomContent}
-        data-effective-platform=${this.effectivePlatform}
-        role=${hasAriaLabel ? 'img' : nothing}
-        aria-hidden=${!hasCustomContent && !hasAriaLabel ? 'true' : nothing}
-        aria-label=${hasAriaLabel ? ariaLabel : nothing}
-      >
-        ${hasCustomContent
-          ? html`<slot></slot>`
-          : html`${tokens.map(
-              (t, i) => html`
-                ${i > 0 ? html`<span class="sep" aria-hidden="true">+</span>` : nothing}
-                <span part="key">${t.visual}</span>
-              `,
-            )}
-            <slot hidden></slot>`}
-      </span>
-    `;
+    return html`<span
+      part="base"
+      ?data-shortcut=${!hasCustomContent}
+      data-effective-platform=${this.effectivePlatform}
+      role=${hasAriaLabel ? 'img' : nothing}
+      aria-hidden=${!hasCustomContent && !hasAriaLabel ? 'true' : nothing}
+      aria-label=${hasAriaLabel ? ariaLabel : nothing}
+      >${hasCustomContent
+        ? html`<slot></slot>`
+        : html`${tokens.map(
+            (t, i) => html`${i > 0 ? html`<span class="sep" aria-hidden="true">+</span>` : nothing}<span part="key">${t.visual}</span>`,
+          )}<slot hidden></slot>`}</span
+    >`;
   }
 }
 

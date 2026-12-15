@@ -114,6 +114,7 @@ function preparation(options: LyraPreparationOptions = {}): Preparation {
   return { signal, batchSize: budget(options.batchSize, 2048, 1, 8192) };
 }
 function snapshot<T>(input: LyraIndexedInput<T>): Snapshot<T> {
+  if (!input || typeof input !== 'object') throw new TypeError('Invalid source input');
   const revision = sourceRevision(input.revision);
   const count = sourceCount(input.count);
   const read = input.read;
@@ -139,6 +140,26 @@ function abortable<T>(value: LyraSourceValue<T>, signal: AbortSignal): Promise<T
     if (signal.aborted) aborted();
   });
 }
+function yieldChunk(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(signal.reason);
+  return new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      if (signal.aborted) reject(signal.reason);
+      else resolve();
+    }, 0);
+    if (signal.aborted) {
+      clearTimeout(timer);
+      reject(signal.reason);
+      return;
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 async function read<T>(source: Snapshot<T>, start: number, count: number, signal: AbortSignal): Promise<readonly T[]> {
   current(source, signal);
   const values = await abortable(source.read.call(source.input, start, count, { signal }), signal);
@@ -160,7 +181,7 @@ async function scan<T>(source: Snapshot<T>, state: Preparation, visit: (value: T
     start += size;
     current(source, state.signal);
     if (start < source.count) {
-      await abortable(new Promise<void>(resolve => setTimeout(resolve, 0)), state.signal);
+      await yieldChunk(state.signal);
       current(source, state.signal);
     }
   }
@@ -217,12 +238,16 @@ export async function prepareLyraSeriesData(
   if (!Array.isArray(series) || !series.length) throw new RangeError('At least one series is required');
   if (series.length > Math.floor(9000 / capacity)) throw new RangeError('Series snapshot capacity budget exceeded');
   const sources = new Map<string, Snapshot<LyraSeriesObservation>>();
-  const entries = series.map(entry => {
+  const entries: { readonly id: string; readonly label: string }[] = [];
+  for (let index = 0; index < series.length; index++) {
+    if (!Object.hasOwn(series, index)) throw new TypeError('Invalid series entry');
+    const entry = series[index];
+    if (!entry || typeof entry !== 'object') throw new TypeError('Invalid series entry');
     const meta = metadata(entry.id, entry.label);
     if (sources.has(meta.id)) throw new TypeError('Duplicate series ID');
     sources.set(meta.id, snapshot(entry.input));
-    return meta;
-  });
+    entries.push(meta);
+  }
   metadataBudget(entries);
   const revision = sources.get(entries[0]!.id)!.revision;
   for (const source of sources.values()) if (source.revision !== revision) throw new Error('Series revision mismatch');
@@ -312,7 +337,13 @@ export async function prepareLyraCategoryData<T>(
   const valueOf = aggregation === 'count' ? undefined : options.valueOf;
   if (!['count', 'sum', 'mean'].includes(aggregation) || typeof categoryOf !== 'function' || (aggregation !== 'count' && (!Object.hasOwn(options, 'valueOf') || typeof valueOf !== 'function' || Object.is(valueOf, Object.prototype.valueOf)))) throw new TypeError('Invalid category reducer');
   if (!Array.isArray(options.categories) || options.categories.length > 1000) throw new RangeError('Category budget exceeded');
-  const categories = options.categories.map(entry => metadata(entry.id, entry.label));
+  const categories: { readonly id: string; readonly label: string }[] = [];
+  for (let index = 0; index < options.categories.length; index++) {
+    if (!Object.hasOwn(options.categories, index)) throw new TypeError('Invalid category entry');
+    const entry = options.categories[index];
+    if (!entry || typeof entry !== 'object') throw new TypeError('Invalid category entry');
+    categories.push(metadata(entry.id, entry.label));
+  }
   const meta = metadata(options.seriesId, options.seriesLabel);
   metadataBudget([...categories, meta]);
   const positions = new Map<string, number>();
@@ -344,7 +375,9 @@ export async function prepareLyraCategoryData<T>(
 function checkedEdges(edges: readonly number[]): number[] {
   if (!Array.isArray(edges) || edges.length < 2 || edges.length > 1001) throw new RangeError('Invalid histogram edge budget');
   const result: number[] = [];
-  for (const edge of edges) {
+  for (let index = 0; index < edges.length; index++) {
+    if (!Object.hasOwn(edges, index)) throw new RangeError('Histogram edges must be finite and strictly increasing');
+    const edge = edges[index];
     if (!finite(edge) || (result.length && edge <= result[result.length - 1]!)) throw new RangeError('Histogram edges must be finite and strictly increasing');
     result.push(edge);
   }
@@ -380,11 +413,11 @@ export async function prepareLyraHistogram(
 ): Promise<LyraHistogramDistribution> {
   const state = preparation(options), source = snapshot(input);
   let min = Infinity, max = -Infinity, valid = 0;
-  const explicit = 'edges' in options;
+  const explicit = Object.hasOwn(options, 'edges') && (options as { readonly edges?: readonly number[] | undefined }).edges !== undefined;
   let edges: number[];
-  if (explicit) edges = checkedEdges(options.edges);
+  if (explicit) edges = checkedEdges((options as { readonly edges: readonly number[] }).edges);
   else {
-    const bins = budget(options.binCount, 10, 1, 1000);
+    const bins = budget((options as { readonly binCount?: number | undefined }).binCount, 10, 1, 1000);
     await scan(source, state, value => { if (finite(value)) { min = Math.min(min, value); max = Math.max(max, value); } });
     edges = automaticEdges(min, max, bins);
   }

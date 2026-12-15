@@ -795,7 +795,9 @@ export class LyraRating extends LyraFormControlElement<LyraRatingEventMap> {
       this.effectiveDirection === 'rtl'
         ? 1 - physicalFraction
         : physicalFraction;
-    const rawValue = star - 1 + logicalFraction;
+    const effectiveFraction =
+      logicalFraction > 0 ? logicalFraction : Math.min(1, precision / 2);
+    const rawValue = star - 1 + effectiveFraction;
     return Math.max(
       precision,
       clampSteppedValue(Math.ceil(rawValue / precision) * precision, 0, this.safeMax, precision)

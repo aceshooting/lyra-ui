@@ -51,3 +51,34 @@ it('can toast the same alert after an early cancelled activation without losing 
   expect(el.open).to.equal(false);
   expect(el.isConnected).to.equal(false);
 });
+
+it('ignores descendant lr-after-hide events while toasted and settles on its own hide', async () => {
+  const el = await fixture<LyraAlert>(
+    html`<lr-alert data-lr-theme-scope style="--lr-duration-fast:0ms;--lr-transition-fast:0ms;--lr-transition-medium:0ms"><span id="child">Notice</span></lr-alert>`,
+  );
+  const child = el.querySelector<HTMLElement>('#child')!;
+  let settled = false;
+  try {
+    const shown = oneEvent(el, 'lr-after-show');
+    const completion = el.toast().then(() => { settled = true; });
+    await shown;
+    expect(el.open).to.equal(true);
+
+    child.dispatchEvent(new CustomEvent('lr-after-hide', { bubbles: true, composed: true }));
+    await Promise.resolve();
+    await el.updateComplete;
+    expect(settled, 'descendant lr-after-hide does not settle toast()').to.equal(false);
+    expect(el.open).to.equal(true);
+    expect(el.isConnected).to.equal(true);
+
+    const hidden = oneEvent(el, 'lr-after-hide');
+    await el.hide();
+    await hidden;
+    await completion;
+    expect(settled).to.equal(true);
+    expect(el.open).to.equal(false);
+    expect(el.isConnected).to.equal(false);
+  } finally {
+    el.remove();
+  }
+});

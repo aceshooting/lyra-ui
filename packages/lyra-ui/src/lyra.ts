@@ -2307,7 +2307,12 @@ export type {
   SpreadsheetViewerSource,
   LyraSpreadsheetViewerEventMap,
 } from './components/viewers/spreadsheet-viewer/spreadsheet-viewer.class.js';
-export * from './components/viewers/spreadsheet-viewer/spreadsheet-loader.js';
+export {
+  clearSheetJsCache,
+  loadSheetJs,
+  loadSheetJsCached,
+} from './components/viewers/spreadsheet-viewer/spreadsheet-loader.js';
+export type { SheetJsApi } from './components/viewers/spreadsheet-viewer/spreadsheet-loader.js';
 export type {
   LyraCsvViewerEventMap,
   CsvViewerSource,
@@ -2321,7 +2326,16 @@ export type {
   DocxHeadingItem,
   LyraDocxViewerEventMap,
 } from './components/viewers/docx-viewer/docx-viewer.class.js';
-export * from './components/viewers/docx-viewer/docx-loader.js';
+export {
+  clearDocxDepsCache,
+  getDocxDepsIfLoaded,
+  loadDocxDeps,
+  loadMammothAndSanitizer,
+} from './components/viewers/docx-viewer/docx-loader.js';
+export type {
+  DocxDeps,
+  MammothApi,
+} from './components/viewers/docx-viewer/docx-loader.js';
 export type {
   ParsedEmailAttachment,
   ParsedEmail,
@@ -2347,7 +2361,12 @@ export type {
   LyraCalendarViewerEventMap,
   LyraCalendarViewerEventRecord,
 } from './components/viewers/calendar-viewer/calendar-viewer.class.js';
-export * from './components/viewers/calendar-viewer/calendar-loader.js';
+export {
+  clearIcalCache,
+  loadIcal,
+  loadIcalDeps,
+} from './components/viewers/calendar-viewer/calendar-loader.js';
+export type { IcalTimeApi } from './components/viewers/calendar-viewer/calendar-loader.js';
 export type {
   ArchiveEntry,
   LyraArchiveViewerEventMap,

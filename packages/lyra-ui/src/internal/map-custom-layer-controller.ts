@@ -91,7 +91,7 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
       let created: unknown;
       try {
         created = runtime.createSceneLayer(map, layer, { signal: controller.signal,
-          onState: (state, code) => { if (!removed && ticket === attempt) setStatus(state, code); },
+          onState: (state, code) => { if (!removed && ticket === attempt && !styleInvalidated && !controller.signal.aborted) setStatus(state, code); },
           reducedMotion: () => lease?.reducedMotion() ?? false });
         if (!isMapSceneLayerHandle(created)) throw new TypeError('Map custom layers are unavailable');
       } catch {
@@ -106,7 +106,9 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
         return;
       }
       if (removed || ticket !== attempt || styleInvalidated) {
+        controller.abort();
         try { created.dispose(); } catch { /* Failed cleanup of a retired handle must not reject. */ }
+        if (!removed && ticket === attempt && styleInvalidated) setStatus('loading');
         return;
       }
       engine = created;

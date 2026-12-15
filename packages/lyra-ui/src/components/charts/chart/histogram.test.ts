@@ -389,3 +389,36 @@ it('cancels a builtin PNG snapshot when the histogram is detached and reinserted
   expect(await outcome).to.be.instanceOf(DOMException).with.property('name', 'InvalidStateError');
   expect(await el.snapshotPng()).to.match(/^data:image\/png;base64,/);
 });
+
+it('preserves an explicit empty host aria-label opt-out on the builtin renderer while falling back on whitespace', async () => {
+  const el = await fixture<LyraHistogram>(html`<lr-histogram
+    renderer="builtin"
+    aria-label=""
+    label="Response times"
+    .values=${[1, 2, 3]}
+  ></lr-histogram>`);
+  const plot = el.shadowRoot!.querySelector('lr-lite-chart')!;
+  await el.updateComplete;
+  await plot.updateComplete;
+  expect(plot.getAttribute('aria-label')).to.equal('');
+  expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('');
+
+  el.setAttribute('aria-label', '   ');
+  await el.updateComplete;
+  await plot.updateComplete;
+  expect(plot.hasAttribute('aria-label')).to.equal(false);
+  expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Response times');
+
+  el.setAttribute('aria-label', 'Custom latency');
+  await el.updateComplete;
+  await plot.updateComplete;
+  expect(plot.getAttribute('aria-label')).to.equal('Custom latency');
+  expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Custom latency');
+
+  el.removeAttribute('aria-label');
+  el.label = null;
+  await el.updateComplete;
+  await plot.updateComplete;
+  expect(plot.hasAttribute('aria-label')).to.equal(false);
+  expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Frequency');
+});

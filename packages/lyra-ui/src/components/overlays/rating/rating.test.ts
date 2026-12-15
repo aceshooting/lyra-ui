@@ -6,6 +6,7 @@ import { loadExternalLabelAssociation } from '../../../internal/form-control-lab
 import "../../lr-rating.js";
 import { LyraRating } from "../../lr-rating.js";
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from "../../../../test/wtr-mouse.js";
+import { setForcedColors } from '../../../../test/wtr-media.js';
 // Registers the real 'ar' catalog so the lang="ar" digit-formatting test below -- which exercises
 // aria-valuetext number formatting, not string-catalog completeness -- resolves the "rating" key
 // it incidentally touches (the generated accessible name) instead of tripping the partial-catalog
@@ -2144,4 +2145,103 @@ it("queues a focus() requested before the first render and exposes no symbol row
   await el.updateComplete;
   await waitUntil(() => document.activeElement === el, "the queued focus reaches the rendered host");
   expect(el.rating?.getAttribute("part")).to.contain("rating");
+});
+
+it('selects the targeted symbol rather than the previous star at its inline-start edge in LTR and RTL', async () => {
+  for (const dir of ['ltr', 'rtl'] as const) {
+    for (const [precision, expected] of [[1, 3], [0.5, 2.5]] as const) {
+      const wrapper = await fixture<HTMLDivElement>(html`
+        <div dir=${dir}>
+          <lr-rating precision=${precision}></lr-rating>
+        </div>
+      `);
+      const el = wrapper.querySelector<LyraRating>('lr-rating')!;
+      const thirdStar = starsOf(el)[2]!;
+      const rect = thirdStar.getBoundingClientRect();
+      const inlineStartX = dir === 'rtl' ? rect.right : rect.left;
+
+      const hoverValues: number[] = [];
+      el.addEventListener('lr-hover', (event) => {
+        hoverValues.push(event.detail.value);
+      });
+      thirdStar.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          composed: true,
+          clientX: inlineStartX,
+          clientY: rect.top + rect.height / 2,
+        }),
+      );
+      expect(hoverValues.at(-1), `${dir} precision=${precision} hover`).to.equal(expected);
+
+      thirdStar.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          composed: true,
+          clientX: inlineStartX,
+          clientY: rect.top + rect.height / 2,
+        }),
+      );
+      await el.updateComplete;
+      expect(el.value, `${dir} precision=${precision} click`).to.equal(expected);
+    }
+  }
+});
+
+it('paints CanvasText instead of author hover/active colors under forced-colors', async () => {
+  let active = false;
+  try {
+    await setForcedColors('active');
+    active = matchMedia('(forced-colors: active)').matches;
+  } catch {
+    active = false;
+  }
+  try {
+    if (!active) return;
+    const systemColor = (keyword: string): string => {
+      const probe = document.createElement('span');
+      probe.style.setProperty('forced-color-adjust', 'none');
+      probe.style.color = keyword;
+      document.body.append(probe);
+      const resolved = getComputedStyle(probe).color;
+      probe.remove();
+      return resolved;
+    };
+    const grayText = systemColor('GrayText');
+    const canvasText = systemColor('CanvasText');
+
+    const el = await fixture<LyraRating>(html`
+      <lr-rating
+        value="2"
+        style="--lr-rating-empty-color: rgb(1, 2, 3); --lr-rating-active-color: rgb(4, 5, 6); --lr-transition-fast: 0s"
+      ></lr-rating>
+    `);
+    const base = baseOf(el);
+    const star = starsOf(el)[0]!;
+    expect(getComputedStyle(star).color, 'resting forced-colors star').to.equal(grayText);
+
+    const bounds = base.getBoundingClientRect();
+    const position: [number, number] = [
+      Math.round(bounds.left + bounds.width / 2),
+      Math.round(bounds.top + bounds.height / 2),
+    ];
+    try {
+      await hoverUntilMatched(base, 'the rating base never took the pointer', () => position);
+      await waitUntil(
+        () => getComputedStyle(star).color === canvasText,
+        'hovered forced-colors star should paint CanvasText',
+      );
+      expect(getComputedStyle(star).color).to.not.equal('rgb(1, 2, 3)');
+
+      await sendMouse({ type: 'down' });
+      await settlePointer();
+      expect(getComputedStyle(star).color, 'pressed forced-colors star should keep CanvasText').to.equal(canvasText);
+      expect(getComputedStyle(star).color).to.not.equal('rgb(4, 5, 6)');
+    } finally {
+      await sendMouse({ type: 'up' });
+      await resetMouse();
+    }
+  } finally {
+    await setForcedColors('none').catch(() => undefined);
+  }
 });

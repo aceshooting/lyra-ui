@@ -285,3 +285,98 @@ it('plays a continuous range without requiring indexed items', async () => {
     release();
   } finally { clock.dispose(); }
 });
+
+it('does not re-emit lr-sequence-seek on no-op or reentrant non-seek commands while honoring explicit seek and goTo', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback duration-ms="1000" with-rate></lr-sequence-playback>`);
+  let frame: (() => void) | undefined;
+  const clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: {
+    monotonicNow: () => 0, epochNow: () => 0,
+    requestFrame: callback => { frame = callback; return callback; }, cancelFrame: () => { frame = undefined; },
+  } });
+  const seeks: number[] = [];
+  el.addEventListener('lr-sequence-seek', event => { seeks.push(event.detail.timeMs); });
+  try {
+    const release = bindSequencePlayback(el, clock, createTimeIndex([0, 500, 1000]));
+    clock.seek(500);
+    expect(seeks).to.deep.equal([500]);
+
+    // No-op pause and no-op rate selection after a seek must not re-emit lr-sequence-seek.
+    seeks.length = 0;
+    el.pause();
+    await el.updateComplete;
+    const rateSelect = el.shadowRoot!.querySelector<HTMLSelectElement>('[part="rate"]')!;
+    rateSelect.value = '1';
+    rateSelect.dispatchEvent(new Event('change'));
+    expect(seeks).to.deep.equal([]);
+
+    // No-op play/toggle at the end of the range after a seek must not re-emit lr-sequence-seek.
+    clock.seek(1000);
+    seeks.length = 0;
+    el.play();
+    el.toggle();
+    el.pause();
+    expect(seeks).to.deep.equal([]);
+
+    // Explicit same-position seek() and goTo() still emit one lr-sequence-seek each.
+    el.seek(1000);
+    expect(seeks).to.deep.equal([1000]);
+    seeks.length = 0;
+    el.goTo(2);
+    expect(seeks).to.deep.equal([1000]);
+
+    // A reentrant no-op pause queued during a seek delivery must not re-emit lr-sequence-seek on the next frame.
+    clock.subscribe(snapshot => { if (snapshot.instant === 500) el.pause(); });
+    seeks.length = 0;
+    clock.seek(500);
+    expect(seeks).to.deep.equal([500]);
+    frame?.();
+    expect(seeks).to.deep.equal([500]);
+    release();
+  } finally { clock.dispose(); }
+});
+
+it('rejects falsy non-undefined signal options and skips clock subscription if aborted during listener registration', async () => {
+  const el = await fixture<LyraSequencePlayback>(html`<lr-sequence-playback item-count="4" current-index="2"></lr-sequence-playback>`);
+  let mono = 0;
+  let scheduled = 0;
+  const clock = createSimulationClock({ range: [0, 1000], instant: 0 }, { scheduler: {
+    monotonicNow: () => mono, epochNow: () => 0,
+    requestFrame: () => ++scheduled, cancelFrame: () => undefined,
+  } });
+  const index = createTimeIndex([0, 1000]);
+  try {
+    for (const signal of [null, false, 0, ''] as const) {
+      expect(() => bindSequencePlayback(el, clock, index, { signal: signal as unknown as AbortSignal }))
+        .to.throw(SequenceTimeBindingError, 'invalid-options');
+      expect(el.itemCount).to.equal(4);
+      expect(el.currentIndex).to.equal(2);
+    }
+
+    clock.play();
+    mono = 250;
+    const abort = new AbortController();
+    const add = abort.signal.addEventListener.bind(abort.signal);
+    const remove = abort.signal.removeEventListener.bind(abort.signal);
+    let removals = 0;
+    Object.defineProperty(abort.signal, 'addEventListener', {
+      configurable: true,
+      value: (...args: Parameters<AbortSignal['addEventListener']>) => {
+        abort.abort();
+        add(...args);
+      },
+    });
+    Object.defineProperty(abort.signal, 'removeEventListener', {
+      configurable: true,
+      value: (...args: Parameters<AbortSignal['removeEventListener']>) => {
+        removals += 1;
+        remove(...args);
+      },
+    });
+    const release = bindSequencePlayback(el, clock, index, { signal: abort.signal });
+    expect(clock.snapshot.instant, 'clock catch-up must not run after abort during listener setup').to.equal(0);
+    expect(scheduled).to.equal(0);
+    expect(el.itemCount).to.equal(4);
+    expect(removals).to.equal(1);
+    release();
+  } finally { clock.dispose(); }
+});

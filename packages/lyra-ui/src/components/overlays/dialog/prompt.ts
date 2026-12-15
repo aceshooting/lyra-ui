@@ -1,5 +1,6 @@
 import type { DialogCloseReason } from './dialog.class.js';
 import { defineElement, tag } from '../../../internal/prefix.js';
+import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -130,7 +131,7 @@ export function prompt(options: PromptOptions): Promise<string | null> {
       if (field.errorText) field.errorText = '';
     });
     field.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented) return;
+      if (event.key !== 'Enter' || isHandledOrComposingKey(event)) return;
       event.preventDefault();
       submit();
     });

@@ -334,7 +334,7 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
     // This popup's own paint-gating states never move it.
     if (!changed.size || [...changed.keys()].some((key) => key !== 'anchorPositioned' && key !== 'popupHidden'))
       this.reposition();
-    if (changed.has('active') && !this.active) void this.settlePopupHidden();
+    if (changed.has('active') && !this.active && !this.popupHidden) void this.settlePopupHidden();
   }
 
   /** Removes the popup from layout only once its CSS opacity/visibility exit transition has
@@ -346,8 +346,9 @@ export class LyraPopup extends LyraElement<LyraPopupEventMap> {
   private async settlePopupHidden(): Promise<void> {
     const token = ++this.popupHideToken;
     this.cancelHideSettle();
+    if (this.popupHidden) return;
     await this.updateComplete;
-    if (token !== this.popupHideToken || this.active) return;
+    if (token !== this.popupHideToken || this.active || this.popupHidden) return;
     const settle = waitForTransitionSettle(this.popup, this, {
       reducedMotion: prefersReducedMotion(this),
     });

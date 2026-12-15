@@ -84,6 +84,25 @@ describe('deepElementFromPoint', () => {
     const [x, y] = center(host);
     expect(deepElementFromPoint(x, y, { root: host.shadowRoot! })?.id).to.equal('part');
   });
+
+  it('descends into a shadow host underneath an excluded overlay, including when scoped to its shadow root', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="position: relative; inline-size: 200px; block-size: 100px"></div>
+    `);
+    const container = wrapper.firstElementChild ?? wrapper;
+    const host = shadowHost('under', '<span id="shadow-leaf" style="display:block;inline-size:200px;block-size:100px"></span>');
+    host.style.cssText = 'position: absolute; inset: 0';
+    const overlay = document.createElement('div');
+    overlay.id = 'cover';
+    overlay.style.cssText = 'position: absolute; inset: 0';
+    container.append(host, overlay);
+    const [x, y] = center(overlay);
+
+    expect(deepElementFromPoint(x, y)?.id).to.equal('cover');
+    expect(deepElementFromPoint(x, y, { exclude: [overlay] })?.id).to.equal('shadow-leaf');
+    expect(deepElementFromPoint(x, y, { root: host.shadowRoot! }) === null).to.equal(true);
+    expect(deepElementFromPoint(x, y, { root: host.shadowRoot!, exclude: [overlay] })?.id).to.equal('shadow-leaf');
+  });
 });
 
 describe('composedParentElement', () => {

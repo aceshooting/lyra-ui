@@ -158,6 +158,10 @@ export const styles = css`
       forced-color-adjust: none;
       color: GrayText;
     }
+    :host(:not(:disabled):not([readonly])) [part~='base']:hover [part='star'],
+    :host(:not(:disabled):not([readonly])) [part~='base']:active [part='star'] {
+      color: CanvasText;
+    }
     [part="star-fill"] {
       forced-color-adjust: none;
       color: Highlight;

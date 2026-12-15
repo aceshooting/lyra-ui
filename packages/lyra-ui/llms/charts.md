@@ -1661,8 +1661,8 @@ is no "every item in the tooltip" surface to hook a title or footer formatter on
   says which end was dropped, separately from the `data-truncation` rendering notice.
 - `minBarHeight?: number` (attribute `min-bar-height`) — optional minimum visible bar height for
   small non-zero values; finite input is capped at 1,000,000px before derived SVG geometry is
-  calculated. Authored floors can exceed the available plot height. Linear and logarithmic stacks
-  push subsequent segments along their signed pixel cursor; zero values remain unfloored.
+  calculated. Authored floors can exceed the available plot height. Linear, square-root and
+  logarithmic stacks push subsequent segments along their signed pixel cursor; zero values remain unfloored.
 - `appendData(label, values, maxPoints?)` — appends one aligned category and keeps a rolling window
   of the newest `maxPoints` categories, never more than the `datasets` bound above (also the
   default). The immutable window copy remains proportional to the retained window; existing

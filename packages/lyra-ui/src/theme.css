@@ -1460,15 +1460,19 @@
     --_lr-surface-default-blur: 12px;
     --_lr-surface-default-maximum-blur: 16px;
     --_lr-surface-default-highlight: rgb(255 255 255 / 0.12);
+    --lr-focus-ring-width: max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px));
+    --lr-focus-ring-offset: var(--lr-theme-focus-ring-offset, 2px);
+    --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
+  }
+  @media (forced-colors: none) {
+  :where(.lr-surface-chrome) {
     --lr-color-text: var(--lr-theme-color-text-normal, CanvasText);
     --_lr-glass-original-text-quiet: var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText));
     --_lr-glass-original-border: var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText));
     --_lr-glass-original-border-strong: var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText));
     --_lr-glass-original-focus-ring-color: var(--lr-theme-color-focus, Highlight);
-    --lr-focus-ring-width: max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px));
     --lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color));
-    --lr-focus-ring-offset: var(--lr-theme-focus-ring-offset, 2px);
-    --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
+  }
   }
 
     :where(.lr-surface-chrome)[data-lr-surface='solid'] {
@@ -1523,6 +1527,11 @@
         :where(.lr-surface-chrome) {
           --lr-focus-ring-color: var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color)); --lr-focus-ring: var(--lr-focus-ring-width) solid var(--lr-focus-ring-color);
         }
+        :where(.lr-surface-chrome) {
+          --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet));
+          --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border));
+          --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong));
+        }
       }
       :where(.lr-surface-chrome) {
         isolation: var(--_lr-surface-isolation, isolate);
@@ -1530,11 +1539,8 @@
         --_lr-glass-border-weight: clamp(0%, calc(var(--_lr-surface-border-weight, 285%) * var(--_lr-surface-enabled, 1) * (1 - var(--_lr-glass-effective-opacity))), var(--_lr-surface-foreground-weight, 99%));
         --_lr-glass-foreground-weight: calc(var(--_lr-surface-foreground-weight, 99%) * var(--_lr-surface-enabled, 1) * (1 - var(--_lr-glass-parent-opacity, 0)) * (1 - var(--_lr-preference-glass-opacity, 0)));
         --_lr-glass-qualified-text-quiet: color-mix(in srgb, var(--_lr-glass-original-text-quiet, var(--lr-color-text)), var(--lr-color-text) var(--_lr-glass-foreground-weight));
-        --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet));
         --_lr-glass-qualified-border: color-mix(in srgb, var(--_lr-glass-original-border, var(--lr-color-text)), var(--lr-color-text) var(--_lr-glass-border-weight));
-        --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border));
         --_lr-glass-qualified-border-strong: color-mix(in srgb, var(--_lr-glass-original-border-strong, var(--_lr-glass-original-border, var(--lr-color-text))), var(--lr-color-text) var(--_lr-glass-border-weight));
-        --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong));
         --_lr-glass-brand-text: color-mix(in srgb, var(--lr-color-brand), var(--lr-color-text) var(--_lr-glass-foreground-weight));
         --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--lr-color-text) var(--_lr-glass-foreground-weight));
       }
@@ -1560,7 +1566,7 @@
         }
       }
       :where(.lr-surface-chrome)::before {
-        content: var(--_lr-surface-content, '');
+        content: var(--_lr-preference-glass-content, var(--_lr-surface-content, ''));
         position: absolute;
         inset: 0;
         inline-size: auto;
@@ -1589,6 +1595,15 @@
     @media (forced-colors: active) {
       :where(.lr-surface-chrome) { background: Canvas; }
     }
+  @media (forced-colors: active) {
+  :where(.lr-surface-chrome) {
+    --lr-color-text: CanvasText;
+    --lr-color-text-quiet: CanvasText;
+    --lr-color-border: ButtonText;
+    --lr-color-border-strong: ButtonText;
+    --lr-focus-ring-color: Highlight;
+  }
+  }
   :where(.lr-surface-chrome):popover-open, :where(.lr-surface-chrome):modal {
     --_lr-glass-parent-opacity: initial !important;
     --_lr-glass-blocker: var(--_lr-surface-root-filter, initial) !important;

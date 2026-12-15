@@ -717,7 +717,9 @@
     }
 
     :where(.lr-native) :where(progress)::-webkit-progress-value,
-    :where(.lr-native) :where(meter)::-webkit-meter-optimum-value {
+    :where(.lr-native) :where(meter)::-webkit-meter-optimum-value,
+    :where(.lr-native) :where(meter)::-webkit-meter-suboptimum-value,
+    :where(.lr-native) :where(meter)::-webkit-meter-even-less-good-value {
       background: Highlight;
     }
 

@@ -1,5 +1,6 @@
 export type {} from '../../overlays/skeleton/skeleton.class.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { OwnedIntersectionObserver } from '../../../internal/owned-observer.js';
 import { positionIndex } from '../../../internal/keyed-index.js';
@@ -80,9 +81,9 @@ import { LYRA_DEFAULT_boxPlot, LYRA_DEFAULT_boxPlotData, LYRA_DEFAULT_boxPlotMax
 import { LYRA_DEFAULT_chartCategory, LYRA_DEFAULT_chartLegend, LYRA_DEFAULT_chartSummarySeparator, LYRA_DEFAULT_chartTrendDecreasing, LYRA_DEFAULT_chartTrendFlat, LYRA_DEFAULT_chartTrendIncreasing, LYRA_DEFAULT_chartValueLabel, LYRA_DEFAULT_loading } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-const boxContentKeys = ['labels', 'datasets', 'hiddenDatasets', 'withLegend', 'legendPosition', 'height', 'xLabel', 'yLabel', 'withoutZeroBaseline', 'valueFormatter', 'formatter', 'locale', 'strings', 'loading'];
+const boxContentKeys = ['labels', 'datasets', 'hiddenDatasets', 'withLegend', 'legendPosition', 'height', 'xLabel', 'yLabel', 'withoutZeroBaseline', 'valueFormatter', 'formatter', 'locale', 'strings', 'loading', 'loadFailed'];
 const boxTableKeys = new Set<PropertyKey>(['datasets', 'labels', 'formatter', 'valueFormatter', 'locale', 'strings',
-      'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride']);
+      'withDataTable', 'dataTableToggle', 'dataTableExpandedOverride', 'loadFailed', LYRA_CONTEXT_UPDATE]);
 const boxActivationKeys = new Set<PropertyKey>(['datasets', 'labels', 'hiddenDatasets']);
 
 
@@ -1378,7 +1379,7 @@ export class LyraBoxPlot extends LyraElement<LyraBoxPlotEventMap> {
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     const key = args[0];
-    if (key === undefined) this.descriptionMemo = undefined;
+    if (key === undefined || key === LYRA_CONTEXT_UPDATE) this.descriptionMemo = undefined;
     if (key === undefined || boxTableKeys.has(key)) this.dataTableRows = undefined;
     if (args[0] === undefined || boxActivationKeys.has(args[0])) this.activationGeneration++;
     super.requestUpdate(...args);

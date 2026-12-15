@@ -113,7 +113,14 @@ export type { LyraPlainClickInput } from './plain-click.js';
 export { composedParentElement, deepElementFromPoint } from './element-from-point.js';
 export type { LyraDeepElementFromPointOptions, LyraDeepHitExclude } from './element-from-point.js';
 export type { ResolveCssLengthOptions } from './css-length.js';
-export { formatBytes, formatDate, formatDuration, formatNumber, formatRelativeTime } from './format.js';
+export {
+  formatBytes,
+  formatDate,
+  formatDuration,
+  formatNumber,
+  formatRelativeTime,
+  formatScaledUnit,
+} from './format.js';
 export type {
   LyraDurationUnit,
   LyraFormatBytesOptions,
@@ -121,6 +128,8 @@ export type {
   LyraFormatNumberOptions,
   LyraFormatRelativeTimeOptions,
   LyraFormattableNumber,
+  LyraScaledUnitOptions,
+  LyraSiPrefix,
 } from './format.js';
 export { invalidateLyraTheme } from './theme.js';
 export type { LyraThemeRoot } from './theme.js';

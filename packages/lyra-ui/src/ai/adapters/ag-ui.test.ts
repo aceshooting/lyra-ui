@@ -657,3 +657,185 @@ it('ignores routing destinations over the byte limit without consuming a stream 
   expect(adapter.push({ type: 'CUSTOM', name: 'table', value: {} })[0])
     .to.include({ type: 'message-part-upsert', sequence: 1, messageId: 'a' });
 });
+
+it('ignores revoked proxies without throwing and detaches tool args across emissions', () => {
+  const adapter = new AgUiStreamAdapter();
+  const revoked = Proxy.revocable({ type: 'RUN_STARTED', runId: 'run-1' }, {});
+  revoked.revoke();
+  expect(() => adapter.push(revoked.proxy)).not.to.throw();
+  expect(adapter.push(revoked.proxy)).to.deep.equal([]);
+
+  adapter.push({ type: 'TOOL_CALL_START', toolCallId: 'call-1', toolCallName: 'search' });
+  const argsEvent = adapter.push({
+    type: 'TOOL_CALL_ARGS',
+    toolCallId: 'call-1',
+    delta: '{"filter":{"tag":"original"}}',
+  })[0];
+  if (argsEvent?.type !== 'tool-upsert') throw new Error('Expected tool-upsert from TOOL_CALL_ARGS');
+  (argsEvent.invocation.args['filter'] as Record<string, unknown>)['tag'] = 'mutated';
+
+  const endEvent = adapter.push({ type: 'TOOL_CALL_END', toolCallId: 'call-1' })[0];
+  if (endEvent?.type !== 'tool-upsert') throw new Error('Expected tool-upsert from TOOL_CALL_END');
+  expect(endEvent.invocation.args).to.deep.equal({ filter: { tag: 'original' } });
+  expect(endEvent.invocation.args === argsEvent.invocation.args).to.equal(false);
+  (endEvent.invocation.args['filter'] as Record<string, unknown>)['tag'] = 'mutated-again';
+
+  const resultEvent = adapter.push({ type: 'TOOL_CALL_RESULT', toolCallId: 'call-1', result: 'ok' })[0];
+  if (resultEvent?.type !== 'tool-upsert') throw new Error('Expected tool-upsert from TOOL_CALL_RESULT');
+  expect(resultEvent.invocation.args).to.deep.equal({ filter: { tag: 'original' } });
+});
+
+it('rejects empty toolCallId in all tool handlers and defaults empty toolCallName to tool', () => {
+  const adapter = new AgUiStreamAdapter();
+  for (const event of [
+    { type: 'TOOL_CALL_START', toolCallId: '', toolCallName: 'search' },
+    { type: 'TOOL_CALL_ARGS', toolCallId: '', delta: '{}' },
+    { type: 'TOOL_CALL_END', toolCallId: '' },
+    { type: 'TOOL_CALL_RESULT', toolCallId: '', result: 1 },
+  ]) {
+    expect(adapter.push(event), event.type).to.deep.equal([]);
+  }
+  const started = adapter.push({ type: 'TOOL_CALL_START', toolCallId: 'call-1', toolCallName: '' });
+  expect(started).to.have.lengthOf(1);
+  expect(started[0]).to.deep.nested.include({
+    sequence: 1,
+    'invocation.id': 'call-1',
+    'invocation.name': 'tool',
+  });
+});
+
+it('handles empty snapshot ids, preserves empty reasoning kinds, and rejects duplicate snapshot ids cleanly', () => {
+  const adapter = new AgUiStreamAdapter({ maxBytes: 600 });
+  const initial = adapter.push({
+    type: 'MESSAGES_SNAPSHOT',
+    messages: [
+      { id: '', role: 'user', content: 'Hello' },
+      { id: 'r1', role: 'reasoning', content: '' },
+      { id: 'a1', role: 'activity', activityType: 'PLAN', content: { item: 'x'.repeat(80) } },
+    ],
+  });
+  expect(initial).to.have.lengthOf(1);
+  const state = reduceAgentStreamEvents(createAgentStreamState(), initial);
+  expect(state.error).to.equal(undefined);
+  expect(state.messages.map((message) => message.id)).to.deep.equal(['snapshot-0', 'r1', 'a1']);
+
+  // Empty reasoning snapshot kept its reasoning kind, so reasoning content succeeds while text collides.
+  expect(adapter.push({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'r1', delta: 'wrong' })).to.deep.equal([]);
+  expect(adapter.push({ type: 'REASONING_MESSAGE_CONTENT', messageId: 'r1', delta: 'thinking' })).to.have.lengthOf(1);
+
+  // Duplicate IDs (including duplicate activities and explicit-vs-fallback collisions) are ignored
+  // without leaking activityBytes or clobbering the prior baseline.
+  expect(adapter.push({
+    type: 'MESSAGES_SNAPSHOT',
+    messages: [
+      { id: 'dup', role: 'activity', activityType: 'PLAN', content: { item: 'y'.repeat(80) } },
+      { id: 'dup', role: 'activity', activityType: 'PLAN', content: { item: 'z'.repeat(80) } },
+    ],
+  })).to.deep.equal([]);
+  expect(adapter.push({
+    type: 'MESSAGES_SNAPSHOT',
+    messages: [
+      { id: 'snapshot-1', role: 'user', content: 'explicit' },
+      { role: 'assistant', content: 'fallback collision' },
+    ],
+  })).to.deep.equal([]);
+
+  // Prior activity baseline and byte budget remain intact after rejected duplicate snapshots.
+  const delta = adapter.push({
+    type: 'ACTIVITY_DELTA',
+    messageId: 'a1',
+    activityType: 'PLAN',
+    patch: [{ op: 'add', path: '/done', value: true }],
+  });
+  expect(delta).to.have.lengthOf(1);
+  expect(delta[0]).to.deep.nested.include({ 'part.data.done': true });
+});
+
+it('ignores unsupported and unrouted events before snapshotting non-serializable or oversized payloads', () => {
+  const cyclic: Record<string, unknown> = {};
+  cyclic['self'] = cyclic;
+  const adapter = new AgUiStreamAdapter({ maxBytes: 64, maxStringCharacters: 16 });
+
+  const ignored = [
+    { type: 'RAW', event: { callback: () => undefined, huge: 'x'.repeat(1024), cyclic } },
+    { type: 'REASONING_ENCRYPTED_VALUE', encryptedValue: 'x'.repeat(1024) },
+    { type: 'CUSTOM', name: 'unrouted', value: { callback: () => undefined, huge: 'x'.repeat(1024) } },
+    { type: 'UNKNOWN_EVENT', payload: cyclic },
+  ];
+  for (const event of ignored) {
+    expect(adapter.push(event), event.type).to.deep.equal([]);
+  }
+  expect(adapter.push({ type: 'RUN_STARTED', runId: 'r1' })[0]).to.include({ generation: 1, sequence: 1 });
+});
+
+it('forwards custom adapter limits to STATE_DELTA and ACTIVITY_DELTA patch validation and application', () => {
+  const deep = new AgUiStreamAdapter({ maxDepth: 48 });
+  let nested: Record<string, unknown> = { leaf: 1 };
+  let path = '/leaf';
+  for (let depth = 0; depth < 34; depth += 1) {
+    nested = { next: nested };
+    path = `/next${path}`;
+  }
+  const stateDelta = deep.push({
+    type: 'STATE_DELTA',
+    delta: [{ op: 'replace', path: '/deep', value: nested }],
+  });
+  expect(stateDelta).to.have.lengthOf(1);
+  expect(stateDelta[0]?.type).to.equal('state-delta');
+
+  expect(deep.push({
+    type: 'ACTIVITY_SNAPSHOT',
+    messageId: 'a-deep',
+    activityType: 'PLAN',
+    content: nested,
+  })).to.have.lengthOf(1);
+  const activityDelta = deep.push({
+    type: 'ACTIVITY_DELTA',
+    messageId: 'a-deep',
+    activityType: 'PLAN',
+    patch: [{ op: 'replace', path, value: 2 }],
+  });
+  expect(activityDelta).to.have.lengthOf(1);
+  const upsert = activityDelta[0];
+  if (upsert?.type !== 'message-part-upsert' || upsert.part.type !== 'data') {
+    throw new Error('Expected patched activity data part');
+  }
+  let cursor: unknown = upsert.part.data;
+  for (let depth = 0; depth < 34; depth += 1) {
+    cursor = (cursor as Record<string, unknown>)['next'];
+  }
+  expect((cursor as Record<string, unknown>)['leaf']).to.equal(2);
+});
+
+it('skips JSON.parse on partial tool argument chunks and avoids TextEncoder allocations', () => {
+  const adapter = new AgUiStreamAdapter();
+  adapter.push({ type: 'TOOL_CALL_START', toolCallId: 'call-1', toolCallName: 'search' });
+
+  const originalParse = JSON.parse;
+  const originalEncode = TextEncoder.prototype.encode;
+  let parseCalls = 0;
+  let encodeCalls = 0;
+  JSON.parse = ((...args: Parameters<typeof JSON.parse>) => {
+    parseCalls += 1;
+    return originalParse(...args);
+  }) as typeof JSON.parse;
+  TextEncoder.prototype.encode = function (this: TextEncoder, input?: string): Uint8Array<ArrayBuffer> {
+    encodeCalls += 1;
+    return originalEncode.call(this, input);
+  };
+  let finalEvent: ReturnType<AgUiStreamAdapter['push']>;
+  try {
+    adapter.push({ type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: '{"query":' });
+    adapter.push({ type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: '"Lyra",' });
+    adapter.push({ type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: '"limit":5' });
+    expect(parseCalls).to.equal(0);
+    finalEvent = adapter.push({ type: 'TOOL_CALL_ARGS', toolCallId: 'call-1', delta: '} ' });
+  } finally {
+    JSON.parse = originalParse;
+    TextEncoder.prototype.encode = originalEncode;
+  }
+
+  expect(parseCalls).to.equal(1);
+  expect(encodeCalls).to.equal(0);
+  expect(finalEvent[0]).to.deep.nested.include({ 'invocation.args': { query: 'Lyra', limit: 5 } });
+});

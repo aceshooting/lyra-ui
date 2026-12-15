@@ -5,6 +5,8 @@ import type {
   ChatMessageRole,
   MessagePart,
   MessagePartInterruption,
+  ReasoningMessagePart,
+  TextMessagePart,
   ToolInvocation,
 } from './types.js';
 import { isSafeNonArrayObject as isRecord } from '../internal/object-guards.js';
@@ -12,6 +14,7 @@ import { positiveInteger } from '../internal/numbers.js';
 import {
   createProviderSnapshotBudget,
   snapshotProviderValue,
+  utf8ByteLength,
   type ProviderSnapshotLimits,
 } from './snapshot.js';
 
@@ -130,7 +133,6 @@ interface EventCursor {
 const usageByState = new WeakMap<AgentStreamState, ResourceUsage>();
 const metricsByValue = new WeakMap<object, RetainedMetrics>();
 const ownedMessageLimits = new WeakMap<ChatMessage, Readonly<AgentStreamLimits>>();
-const utf8Encoder = new TextEncoder();
 
 // These metrics describe already-owned snapshot values: each value costs eight bytes, object
 // keys and strings cost their UTF-8 length, and primitive leaves have relative depth zero.
@@ -142,7 +144,7 @@ function retainedMetrics(value: unknown): RetainedMetrics {
     const metrics: RetainedMetrics = { bytes: 8, nodes: 1, depth: 0 };
     for (const [key, child] of Object.entries(value)) {
       const childMetrics = retainedMetrics(child);
-      metrics.bytes += childMetrics.bytes + (Array.isArray(value) ? 0 : utf8Encoder.encode(key).byteLength);
+      metrics.bytes += childMetrics.bytes + (Array.isArray(value) ? 0 : utf8ByteLength(key));
       metrics.nodes += childMetrics.nodes;
       metrics.depth = Math.max(metrics.depth, childMetrics.depth + 1);
       if (key === 'text' && typeof child === 'string') {
@@ -153,7 +155,7 @@ function retainedMetrics(value: unknown): RetainedMetrics {
     metricsByValue.set(value, metrics);
     return metrics;
   }
-  return { bytes: 8 + (typeof value === 'string' ? utf8Encoder.encode(value).byteLength : 0), nodes: 1, depth: 0 };
+  return { bytes: 8 + (typeof value === 'string' ? utf8ByteLength(value) : 0), nodes: 1, depth: 0 };
 }
 
 function appendedTextMetrics(previous: RetainedMetrics | undefined, delta: string): { bytes: number; tail: number } {
@@ -162,7 +164,7 @@ function appendedTextMetrics(previous: RetainedMetrics | undefined, delta: strin
   // Two isolated surrogates cost three bytes each; joining them produces one four-byte scalar.
   const paired = last >= 0xd800 && last <= 0xdbff && first >= 0xdc00 && first <= 0xdfff;
   return {
-    bytes: (previous?.textBytes ?? 0) + utf8Encoder.encode(delta).byteLength - (paired ? 2 : 0),
+    bytes: (previous?.textBytes ?? 0) + utf8ByteLength(delta) - (paired ? 2 : 0),
     tail: delta.length ? delta.charCodeAt(delta.length - 1) : last,
   };
 }
@@ -290,8 +292,11 @@ function validPart(value: unknown, limits: Readonly<AgentStreamLimits>): value i
   if (value['metadata'] !== undefined && !isRecord(value['metadata'])) return false;
   switch (value['type']) {
     case 'text':
-    case 'reasoning':
       return typeof value['text'] === 'string' && value['text'].length <= limits.maxTextCharactersPerPart;
+    case 'reasoning':
+      return typeof value['text'] === 'string'
+        && value['text'].length <= limits.maxTextCharactersPerPart
+        && (value['collapsed'] === undefined || typeof value['collapsed'] === 'boolean');
     case 'tool-call':
       return validTool(value['invocation'], limits);
     case 'tool-result': {
@@ -322,11 +327,6 @@ function validPart(value: unknown, limits: Readonly<AgentStreamLimits>): value i
     default:
       return false;
   }
-}
-
-function ownedPart(value: unknown, limits: Readonly<AgentStreamLimits>): OwnedValue<MessagePart> | null {
-  const owned = ownValue<MessagePart>(value, limits);
-  return owned && validPart(owned.value, limits) ? owned : null;
 }
 
 function validMessage(value: unknown, limits: Readonly<AgentStreamLimits>): value is ChatMessage {
@@ -519,10 +519,14 @@ function applyPatchOperation(root: unknown, operation: JsonPatchOperation): unkn
   return root;
 }
 
-export function applySharedStatePatch(value: unknown, patch: readonly JsonPatchOperation[]): unknown {
-  const limits = DEFAULT_AGENT_STREAM_LIMITS;
-  const root = ownValue(value, limits);
-  const operations = parseJsonPatch(patch, limits);
+export function applySharedStatePatch(
+  value: unknown,
+  patch: readonly JsonPatchOperation[],
+  limits: LimitOverrides<AgentStreamLimits> = {},
+): unknown {
+  const resolved = resolveLimits(limits);
+  const root = ownValue(value, resolved);
+  const operations = parseJsonPatch(patch, resolved);
   if (!root) return null;
   if (!operations) return root.value;
   let next = root.value;
@@ -584,7 +588,7 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
     }
     case 'run-start': {
       if (!validIdentifier(source['runId'], state.limits)) {
-        return failEvent(state, cursor, 'Run start has an invalid run id.', 'invalid_stream_event');
+        return failEvent(state, undefined, 'Run start has an invalid run id.', 'invalid_stream_event');
       }
       const started = createAgentStreamState(state.limits);
       started.runId = source['runId'];
@@ -601,22 +605,32 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       }
       if (!interrupting && state.interruption?.resumable !== true) return state;
       const interruption = interrupting ? source['interruption'] as MessagePartInterruption : undefined;
+      let messagesChanged = false;
       const messages: ChatMessage[] = [];
       for (const current of state.messages) {
+        let changed = false;
         const parts = current.parts?.map((part): MessagePart => {
           if (interrupting) {
-            return part.state === 'streaming' ? { ...part, state: 'interrupted', interruption } : part;
+            if (part.state !== 'streaming') return part;
+            changed = true;
+            return { ...part, state: 'interrupted', interruption };
           }
           if (part.state !== 'interrupted' || part.interruption?.resumable !== true) return part;
+          changed = true;
           const { interruption: _interruption, ...resumed } = part;
           return { ...resumed, state: 'streaming' };
         });
+        if (!changed) {
+          messages.push(current);
+          continue;
+        }
+        messagesChanged = true;
         const message = ownedMessage({ ...current, ...(parts ? { parts } : {}) }, state.limits);
         if (!message) return failEvent(state, cursor, 'Interrupted message exceeds the configured limit.', 'stream_limit_exceeded');
         messages.push(message.value);
         replaceUsageEntry(usage, 'messages', message.value.id, message.bytes);
       }
-      return commit(state, { ...state, messages, interruption }, usage, cursor);
+      return commit(state, { ...state, messages: messagesChanged ? messages : state.messages, interruption }, usage, cursor);
     }
     case 'run-status': {
       if (!validStatus(source['status'], state.limits)
@@ -647,13 +661,14 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       const messageBytes = new Map<string, number>();
       let total = usage.totalBytes - [...usage.messages.values()].reduce((sum, bytes) => sum + bytes, 0);
       for (const candidate of source['messages']) {
-        const message = ownedMessage(candidate, state.limits);
-        if (!message || messageBytes.has(message.value.id)) {
+        if (!validMessage(candidate, state.limits) || messageBytes.has(candidate.id)) {
           return failEvent(state, cursor, 'Message snapshot contains an invalid or duplicate message.', 'invalid_stream_event');
         }
-        messages.push(message.value);
-        messageBytes.set(message.value.id, message.bytes);
-        total += message.bytes;
+        const metrics = retainedMetrics(candidate);
+        ownedMessageLimits.set(candidate, state.limits);
+        messages.push(candidate);
+        messageBytes.set(candidate.id, metrics.bytes);
+        total += metrics.bytes;
       }
       usage.messages.clear();
       for (const [id, bytes] of messageBytes) usage.messages.set(id, bytes);
@@ -661,21 +676,26 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       return commit(state, { ...state, messages }, usage, cursor);
     }
     case 'message-start': {
-      const incoming = ownedMessage(source['message'], state.limits);
-      if (!incoming) return failEvent(state, cursor, 'Message has an invalid shape.', 'invalid_stream_event');
-      const index = state.messages.findIndex((message) => message.id === incoming.value.id);
+      const incoming = source['message'];
+      if (!validMessage(incoming, state.limits)) {
+        return failEvent(state, cursor, 'Message has an invalid shape.', 'invalid_stream_event');
+      }
+      const index = state.messages.findIndex((message) => message.id === incoming.id);
       if (index < 0 && state.messages.length >= state.limits.maxMessages) {
         return failEvent(state, cursor, 'Message count exceeds the configured limit.', 'stream_limit_exceeded');
       }
       const existing = index >= 0 ? state.messages[index] : undefined;
-      const merged = existing
-        ? { ...existing, ...incoming.value }
-        : incoming.value;
-      const message = ownedMessage(merged, state.limits);
+      if (!existing) {
+        const metrics = retainedMetrics(incoming);
+        ownedMessageLimits.set(incoming, state.limits);
+        const messages = [...state.messages, incoming];
+        replaceUsageEntry(usage, 'messages', incoming.id, metrics.bytes);
+        return commit(state, { ...state, messages }, usage, cursor);
+      }
+      const message = ownedMessage({ ...existing, ...incoming }, state.limits);
       if (!message) return failEvent(state, cursor, 'Message has an invalid shape.', 'invalid_stream_event');
       const messages = [...state.messages];
-      if (index < 0) messages.push(message.value);
-      else messages[index] = message.value;
+      messages[index] = message.value;
       replaceUsageEntry(usage, 'messages', message.value.id, message.bytes);
       return commit(state, { ...state, messages }, usage, cursor);
     }
@@ -684,40 +704,63 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
         || (source['role'] !== undefined && !MESSAGE_ROLES.has(source['role'] as ChatMessageRole))) {
         return failEvent(state, cursor, 'Message part target is invalid.', 'invalid_stream_event');
       }
-      const part = ownedPart(source['part'], state.limits);
-      if (!part) return failEvent(state, cursor, 'Message part has an invalid shape.', 'invalid_stream_event');
+      const part = source['part'];
+      if (!validPart(part, state.limits)) {
+        return failEvent(state, cursor, 'Message part has an invalid shape.', 'invalid_stream_event');
+      }
       const messageIndex = state.messages.findIndex((message) => message.id === source['messageId']);
       if (messageIndex < 0 && state.messages.length >= state.limits.maxMessages) {
         return failEvent(state, cursor, 'Message count exceeds the configured limit.', 'stream_limit_exceeded');
       }
-      const current = messageIndex >= 0
-        ? state.messages[messageIndex]!
-        : {
+      const existing = messageIndex >= 0 ? state.messages[messageIndex] : undefined;
+      const current = existing
+        ? (ownedMessageLimits.get(existing) === state.limits
+          ? existing
+          : ownedMessage(existing, state.limits)?.value)
+        : Object.assign(Object.create(null) as ChatMessage, {
             id: source['messageId'],
             role: source['role'] as ChatMessageRole | undefined ?? 'assistant',
-            status: 'streaming',
-            parts: [],
-          };
+            status: 'streaming' as const,
+            parts: [] as MessagePart[],
+          });
+      if (!current) return failEvent(state, cursor, 'Updated message has an invalid shape.', 'invalid_stream_event');
       const parts = [...(current.parts ?? [])];
-      const partIndex = parts.findIndex((candidate) => candidate.id === part.value.id);
-      if (parts[partIndex]?.state === 'interrupted') return commit(state, state, usage, cursor);
+      const partIndex = parts.findIndex((candidate) => candidate.id === part.id);
+      const previous = partIndex >= 0 ? parts[partIndex] : undefined;
+      if (previous?.state === 'interrupted') return commit(state, state, usage, cursor);
       if (partIndex < 0 && parts.length >= state.limits.maxPartsPerMessage) {
         return failEvent(state, cursor, 'Message part count exceeds the configured limit.', 'stream_limit_exceeded');
       }
-      if (partIndex < 0) parts.push(part.value);
-      else parts[partIndex] = part.value;
-      const message = ownedMessage({ ...current, parts }, state.limits);
-      if (!message) return failEvent(state, cursor, 'Updated message has an invalid shape.', 'invalid_stream_event');
+      const priorMetrics = previous ? retainedMetrics(previous) : undefined;
+      const partMetrics = retainedMetrics(part);
+      const currentMetrics = retainedMetrics(current);
+      // Introducing parts adds its five-byte key and one eight-byte array node.
+      const messageMetrics: RetainedMetrics = {
+        bytes: currentMetrics.bytes + partMetrics.bytes - (priorMetrics?.bytes ?? 0) + (current.parts ? 0 : 13),
+        nodes: currentMetrics.nodes + partMetrics.nodes - (priorMetrics?.nodes ?? 0) + (current.parts ? 0 : 1),
+        depth: Math.max(currentMetrics.depth, partMetrics.depth + 2),
+      };
+      if (messageMetrics.bytes > state.limits.maxSnapshotBytes
+        || messageMetrics.nodes > state.limits.maxSnapshotNodes
+        || messageMetrics.depth > state.limits.maxSnapshotDepth) {
+        return failEvent(state, cursor, 'Updated message exceeds the configured limit.', 'stream_limit_exceeded');
+      }
+      if (partIndex < 0) parts.push(part);
+      else parts[partIndex] = part;
+      const message = Object.assign(Object.create(null) as ChatMessage, current, { parts });
+      metricsByValue.set(message, messageMetrics);
+      ownedMessageLimits.set(message, state.limits);
       const messages = [...state.messages];
-      if (messageIndex < 0) messages.push(message.value);
-      else messages[messageIndex] = message.value;
-      replaceUsageEntry(usage, 'messages', message.value.id, message.bytes);
+      if (messageIndex < 0) messages.push(message);
+      else messages[messageIndex] = message;
+      replaceUsageEntry(usage, 'messages', message.id, messageMetrics.bytes);
       return commit(state, { ...state, messages }, usage, cursor);
     }
     case 'message-part-delta': {
+      const partType = source['partType'];
       if (!validIdentifier(source['messageId'], state.limits)
         || !validIdentifier(source['partId'], state.limits)
-        || (source['partType'] !== 'text' && source['partType'] !== 'reasoning')
+        || (partType !== 'text' && partType !== 'reasoning')
         || typeof source['delta'] !== 'string'
         || (source['role'] !== undefined && !MESSAGE_ROLES.has(source['role'] as ChatMessageRole))) {
         return failEvent(state, cursor, 'Message delta has an invalid shape.', 'invalid_stream_event');
@@ -729,26 +772,26 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       if (messageIndex < 0 && state.messages.length >= state.limits.maxMessages) {
         return failEvent(state, cursor, 'Message count exceeds the configured limit.', 'stream_limit_exceeded');
       }
-      const retained: ChatMessage = messageIndex >= 0
-        ? state.messages[messageIndex]!
-        : {
-            id: source['messageId'],
-            role: source['role'] as ChatMessageRole | undefined ?? 'assistant',
-            status: 'streaming',
-            parts: [],
-          };
+      const existing = messageIndex >= 0 ? state.messages[messageIndex] : undefined;
       // External/restored states have no ownership proof. Validate and own that message once
       // before using cached metrics or sharing any of its nested values.
-      const current = ownedMessageLimits.get(retained) === state.limits
-        ? retained
-        : ownedMessage(retained, state.limits)?.value;
+      const current = existing
+        ? (ownedMessageLimits.get(existing) === state.limits
+          ? existing
+          : ownedMessage(existing, state.limits)?.value)
+        : Object.assign(Object.create(null) as ChatMessage, {
+            id: source['messageId'],
+            role: source['role'] as ChatMessageRole | undefined ?? 'assistant',
+            status: 'streaming' as const,
+            parts: [] as MessagePart[],
+          });
       if (!current) return failEvent(state, cursor, 'Updated message has an invalid shape.', 'invalid_stream_event');
       const parts = [...(current.parts ?? [])];
       const partIndex = parts.findIndex((part) => part.id === source['partId']);
       const previous = partIndex >= 0 ? parts[partIndex] : undefined;
       if (previous?.state === 'interrupted') return commit(state, state, usage, cursor);
-      if (previous && previous.type !== 'text' && previous.type !== 'reasoning') {
-        return failEvent(state, cursor, 'Message delta targets a non-text part.', 'invalid_stream_event');
+      if (previous && ((previous.type !== 'text' && previous.type !== 'reasoning') || previous.type !== partType)) {
+        return failEvent(state, cursor, 'Message delta targets an incompatible part.', 'invalid_stream_event');
       }
       if (partIndex < 0 && parts.length >= state.limits.maxPartsPerMessage) {
         return failEvent(state, cursor, 'Message part count exceeds the configured limit.', 'stream_limit_exceeded');
@@ -759,16 +802,31 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       }
       const priorMetrics = previous ? retainedMetrics(previous) : undefined;
       const appended = appendedTextMetrics(priorMetrics, source['delta']);
-      const part = Object.assign(Object.create(null) as MessagePart, {
-        id: source['partId'], type: source['partType'], text: '', state: 'streaming',
-      });
+      const part: TextMessagePart | ReasoningMessagePart = partType === 'reasoning'
+        ? Object.assign(Object.create(null) as ReasoningMessagePart, {
+            id: source['partId'],
+            type: 'reasoning' as const,
+            text: '',
+            state: 'streaming' as const,
+            ...(previous?.metadata !== undefined ? { metadata: previous.metadata } : {}),
+            ...(previous?.type === 'reasoning' && previous.collapsed !== undefined
+              ? { collapsed: previous.collapsed }
+              : {}),
+          })
+        : Object.assign(Object.create(null) as TextMessagePart, {
+            id: source['partId'],
+            type: 'text' as const,
+            text: '',
+            state: 'streaming' as const,
+            ...(previous?.metadata !== undefined ? { metadata: previous.metadata } : {}),
+          });
       const partMetrics = retainedMetrics(part);
       partMetrics.bytes += appended.bytes;
       partMetrics.textBytes = appended.bytes;
       partMetrics.textTail = appended.tail;
       // The empty text above measures only the fixed replacement shape. Never re-encode the
       // concatenated string, including when its last surrogate came from a previous event.
-      if (part.type === 'text' || part.type === 'reasoning') part.text = text;
+      part.text = text;
       const currentMetrics = retainedMetrics(current);
       // Introducing parts adds its five-byte key and one eight-byte array node.
       const messageMetrics: RetainedMetrics = {
@@ -779,7 +837,7 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       if (messageMetrics.bytes > state.limits.maxSnapshotBytes
         || messageMetrics.nodes > state.limits.maxSnapshotNodes
         || messageMetrics.depth > state.limits.maxSnapshotDepth) {
-        return failEvent(state, cursor, 'Updated message has an invalid shape.', 'invalid_stream_event');
+        return failEvent(state, cursor, 'Updated message exceeds the configured limit.', 'stream_limit_exceeded');
       }
       if (partIndex < 0) parts.push(part);
       else parts[partIndex] = part;
@@ -812,26 +870,36 @@ export function reduceAgentStream(state: AgentStreamState, event: AgentStreamEve
       return commit(state, { ...state, messages }, usage, cursor);
     }
     case 'tool-upsert': {
-      const incoming = ownedTool(source['invocation'], state.limits);
-      if (!incoming) return failEvent(state, cursor, 'Tool invocation has an invalid shape.', 'invalid_stream_event');
-      const index = state.tools.findIndex((tool) => tool.id === incoming.value.id);
+      const incoming = source['invocation'];
+      if (!validTool(incoming, state.limits)) {
+        return failEvent(state, cursor, 'Tool invocation has an invalid shape.', 'invalid_stream_event');
+      }
+      const index = state.tools.findIndex((tool) => tool.id === incoming.id);
       if (index < 0 && state.tools.length >= state.limits.maxTools) {
         return failEvent(state, cursor, 'Tool count exceeds the configured limit.', 'stream_limit_exceeded');
       }
-      const tool = ownedTool(index < 0 ? incoming.value : { ...state.tools[index], ...incoming.value }, state.limits);
+      const existing = index >= 0 ? state.tools[index] : undefined;
+      if (!existing) {
+        const bytes = retainedMetrics(incoming).bytes;
+        const tools = [...state.tools, incoming];
+        replaceUsageEntry(usage, 'tools', incoming.id, bytes);
+        return commit(state, { ...state, tools }, usage, cursor);
+      }
+      const tool = ownedTool({ ...existing, ...incoming }, state.limits);
       if (!tool) return failEvent(state, cursor, 'Tool invocation has an invalid shape.', 'invalid_stream_event');
       const tools = [...state.tools];
-      if (index < 0) tools.push(tool.value);
-      else tools[index] = tool.value;
+      tools[index] = tool.value;
       replaceUsageEntry(usage, 'tools', tool.value.id, tool.bytes);
       return commit(state, { ...state, tools }, usage, cursor);
     }
     case 'state-snapshot': {
-      const snapshot = ownValue(source['snapshot'], state.limits);
-      if (!snapshot) return failEvent(state, cursor, 'Shared state snapshot is invalid.', 'invalid_stream_event');
-      usage.totalBytes += snapshot.bytes - usage.sharedStateBytes;
-      usage.sharedStateBytes = snapshot.bytes;
-      return commit(state, { ...state, sharedState: snapshot.value }, usage, cursor);
+      if (!Object.hasOwn(source, 'snapshot')) {
+        return failEvent(state, cursor, 'Shared state snapshot is invalid.', 'invalid_stream_event');
+      }
+      const snapshotBytes = retainedMetrics(source['snapshot']).bytes;
+      usage.totalBytes += snapshotBytes - usage.sharedStateBytes;
+      usage.sharedStateBytes = snapshotBytes;
+      return commit(state, { ...state, sharedState: source['snapshot'] }, usage, cursor);
     }
     case 'state-delta': {
       const patch = parseJsonPatch(source['patch'], state.limits);

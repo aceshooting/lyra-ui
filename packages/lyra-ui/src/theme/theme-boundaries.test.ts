@@ -675,4 +675,21 @@ describe('theme validation, canvas fallback, legacy ownership, and preset bounda
     setLyraStyle({ accent: { highlight: '#123456' } as never });
     expect([getLyraStyle().accent, getLyraStyle().accentName]).to.deep.equal([null, null]);
   });
+
+  it('rejects proxies with throwing getPrototypeOf traps and forged prototypes cleanly', () => {
+    const throwingProto = new Proxy({}, {
+      getPrototypeOf() { throw new Error('hostile getPrototypeOf'); },
+    });
+    expect(() => defineLyraLook({ id: 'hostile-proto', tokens: throwingProto as never }))
+      .to.throw(TypeError, 'Invalid look tokens');
+    expect(parseLyraStyleRecord({ version: 2, tokens: throwingProto }).lookForm).to.equal('stylesheet');
+    const before = setLyraStyle({ mode: 'dark' });
+    expect(setLyraStyle(throwingProto as unknown as LyraStyleChoices).mode).to.equal(before.mode);
+    expect(setLyraStyle({ accent: throwingProto as never }).accent).to.equal(null);
+
+    const forgedProto = Object.assign(Object.create(null) as Record<string, unknown>, { constructor: Object });
+    const forgedRecord = Object.assign(Object.create(forgedProto) as Record<string, unknown>, { '--lr-theme-space-m': '1rem' });
+    expect(() => defineLyraLook({ id: 'forged-proto', tokens: forgedRecord as never }))
+      .to.throw(TypeError, 'Invalid look tokens');
+  });
 });

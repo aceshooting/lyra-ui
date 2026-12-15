@@ -96,6 +96,9 @@ it('ignores composing and already-consumed Enter presses before accepting a real
     const input = nativeOf(field);
     const enter = { key: 'Enter', bubbles: true, composed: true, cancelable: true };
     input.dispatchEvent(new KeyboardEvent('keydown', { ...enter, isComposing: true }));
+    const legacyComposing = new KeyboardEvent('keydown', { ...enter, keyCode: 229 });
+    expect(legacyComposing.keyCode).to.equal(229);
+    input.dispatchEvent(legacyComposing);
     const consumed = new KeyboardEvent('keydown', enter);
     consumed.preventDefault();
     input.dispatchEvent(consumed);

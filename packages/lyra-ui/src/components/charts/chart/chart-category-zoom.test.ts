@@ -4,6 +4,7 @@ import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-bar-chart.js';
 import '../../lr-chart.js';
 import type { LyraChartInstance } from './chart-types.js';
+import type { LyraSpatialChartSource } from '../../../utilities/data-spatial.js';
 
 type Peer = LyraChartInstance & {
   scales: { x: { min: number; max: number } };
@@ -183,4 +184,74 @@ it('reports a numeric zoom on a linear axis as its value range, not category ind
   expect(peer.scales.x.max).to.be.closeTo(6, 0.5);
   await chart.updateComplete;
   expect(chart.shadowRoot!.querySelector('[part~="reset-zoom-button"]') !== null).to.equal(true);
+});
+
+it('resets zoom and emits lr-zoom once when zoomable is disabled on a non-sampled chart', async () => {
+  const labels = ['A', 'B', 'C', 'D', 'E'];
+  const chart = await fixture<HTMLElementTagNameMap['lr-bar-chart']>(html`<lr-bar-chart zoomable sampling="none"
+    .labels=${labels} .datasets=${[{ label: 'Count', data: [1, 2, 3, 4, 5] }]}></lr-bar-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer;
+  peer.zoomScale!('x', { min: 1, max: 3 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  await chart.updateComplete;
+  expect([peer.scales.x.min, peer.scales.x.max]).to.deep.equal([1, 3]);
+  expect(chart.shadowRoot!.querySelector('[part="reset-zoom-button"]') !== null).to.equal(true);
+
+  const details: unknown[] = [];
+  chart.addEventListener('lr-zoom', event => details.push((event as CustomEvent).detail));
+  chart.zoomable = false;
+  await chart.updateComplete;
+  expect(details).to.deep.equal([{ zoomed: false }]);
+  expect([peer.scales.x.min, peer.scales.x.max]).to.deep.equal([0, 4]);
+  expect(chart.shadowRoot!.querySelector('[part="reset-zoom-button"]') === null).to.equal(true);
+});
+
+it('resets a sampled category zoom with a single lr-zoom event when zoomable is disabled', async () => {
+  const labels = Array.from({ length: 60 }, (_, index) => String(index));
+  const chart = await fixture<HTMLElementTagNameMap['lr-bar-chart']>(html`<lr-bar-chart zoomable max-records="10"
+    .labels=${labels} .datasets=${[{ label: 'Count', data: labels.map(Number) }]}></lr-bar-chart>`);
+  await waitUntil(() => typeof chart.chart?.zoomScale === 'function');
+  const peer = chart.chart as Peer;
+  const overview = [...peer.data.labels!];
+  peer.zoomScale!('x', { min: 2, max: 4 }, 'none');
+  peer.options.plugins.zoom.zoom.onZoomComplete({ chart: peer });
+  await chart.updateComplete;
+
+  const details: unknown[] = [];
+  chart.addEventListener('lr-zoom', event => details.push((event as CustomEvent).detail));
+  chart.zoomable = false;
+  await chart.updateComplete;
+  expect(details).to.deep.equal([{ zoomed: false }]);
+  expect(chart.chart!.data.labels).to.deep.equal(overview);
+});
+
+it('preserves a controlled spatial viewport when zoomable is disabled', async () => {
+  const point = { id: 'p1', seriesId: 's1', sourceIndex: 0, x: 0.5, y: 0.5 };
+  const source: LyraSpatialChartSource = {
+    kind: 'spatial',
+    revision: 1,
+    count: 1,
+    bounds: { minX: 0, maxX: 2, minY: 0, maxY: 2 },
+    series: [{ id: 's1', label: 'Series' }],
+    getPoint: () => point,
+    query: ({ bounds }) => ({ matchedCount: 1, points: [point], bins: [{ bounds, count: 1 }] }),
+  };
+  const viewport = { minX: 0, maxX: 1, minY: 0, maxY: 1 };
+  const chart = await fixture<HTMLElementTagNameMap['lr-chart']>(html`<lr-chart type="scatter" zoomable without-animation
+    .preparedData=${source} .viewport=${viewport}></lr-chart>`);
+  const spatialState = chart as unknown as { spatialActive: boolean; spatial?: { loading: boolean } };
+  await waitUntil(
+    () => chart.chart !== undefined && spatialState.spatialActive && spatialState.spatial?.loading === false,
+    'spatial chart rendered',
+    { timeout: 5000 },
+  );
+  await chart.updateComplete;
+
+  const details: unknown[] = [];
+  chart.addEventListener('lr-zoom', event => details.push((event as CustomEvent).detail));
+  chart.zoomable = false;
+  await chart.updateComplete;
+  expect(details).to.deep.equal([]);
+  expect(chart.viewport).to.deep.equal(viewport);
 });

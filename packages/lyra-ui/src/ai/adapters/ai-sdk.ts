@@ -7,6 +7,7 @@ import type {
   ToolStatus,
 } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
+import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
   createProviderSnapshotBudget,
   resolveProviderSnapshotLimits,
@@ -31,7 +32,7 @@ export const DEFAULT_AI_SDK_ADAPTER_LIMITS: Readonly<AiSdkAdapterLimits> = Objec
 });
 
 const MESSAGE_ROLES = new Set<ChatMessageRole>(['user', 'assistant', 'system']);
-const OPTIONAL_MESSAGE_FIELDS = new Set(['metadata']);
+const OPTIONAL_MESSAGE_FIELDS = new Set(['metadata', 'parts']);
 const OPTIONAL_PART_FIELDS = new Set([
   'id', 'state', 'providerMetadata', 'filename', 'title', 'input', 'output', 'rawInput', 'errorText',
   'providerExecuted', 'preliminary', 'toolMetadata', 'callProviderMetadata', 'resultProviderMetadata', 'approval',
@@ -49,17 +50,11 @@ function resolveLimits(limits: LimitOverrides<AiSdkAdapterLimits>): Readonly<AiS
   });
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 /** SDK snapshots retain absent optional members as own undefined properties. Keep descriptors
  * intact so accessors, prototypes and payload values still face the strict snapshot boundary. */
 function optionalFields(value: unknown, fields: ReadonlySet<string>, budget: { remaining: number }): unknown {
-  if (!record(value)) return value;
-  const keys = Reflect.ownKeys(value as object);
+  if (!isSafeNonArrayObject(value)) return value;
+  const keys = Reflect.ownKeys(value);
   if (keys.length > budget.remaining) throw new Error('SDK snapshot normalization exceeds the node limit.');
   budget.remaining -= keys.length;
   const output = Object.create(Object.getPrototypeOf(value)) as Record<PropertyKey, unknown>;
@@ -75,16 +70,16 @@ function optionalFields(value: unknown, fields: ReadonlySet<string>, budget: { r
 function normalizeSnapshot(value: unknown, limits: Readonly<AiSdkAdapterLimits>): unknown {
   try {
     const budget = { remaining: limits.maxNodes };
-    const message = record(optionalFields(value, OPTIONAL_MESSAGE_FIELDS, budget));
-    if (!message) return value;
+    const message = optionalFields(value, OPTIONAL_MESSAGE_FIELDS, budget);
+    if (!isSafeNonArrayObject(message)) return value;
     const descriptor = Object.getOwnPropertyDescriptor(message, 'parts');
     if (!descriptor || !('value' in descriptor) || !Array.isArray(descriptor.value)) return message;
     const parts: unknown[] = descriptor.value;
-    if (parts.length > limits.maxParts) return value;
+    if (parts.length > limits.maxParts || parts.length > budget.remaining) return null;
     const keys = Reflect.ownKeys(parts);
     if (keys.length > budget.remaining) return null;
     budget.remaining -= keys.length;
-    const output: unknown[] = new Array(parts.length);
+    const output: unknown[] = [];
     for (const key of keys) {
       if (key === 'length') continue;
       const part = Object.getOwnPropertyDescriptor(parts, key);
@@ -93,6 +88,7 @@ function normalizeSnapshot(value: unknown, limits: Readonly<AiSdkAdapterLimits>)
         ? { ...part, value: optionalFields(part.value, OPTIONAL_PART_FIELDS, budget) }
         : part);
     }
+    if (output.length !== parts.length) return null;
     // The copied record can have a non-writable parts descriptor.
     const normalized = Object.create(Object.getPrototypeOf(message)) as Record<PropertyKey, unknown>;
     for (const key of Reflect.ownKeys(message)) {
@@ -109,6 +105,10 @@ function stringValue(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
 function partState(value: unknown): MessagePartState {
   return value === 'done' || value === 'output-available' || value === 'output-error' || value === 'output-denied'
     ? 'complete'
@@ -122,19 +122,21 @@ function toolStatus(value: unknown, approval: unknown): ToolStatus {
   if (value === 'output-available') return 'success';
   if (value === 'approval-requested') return 'pending';
   if (value === 'output-denied') return 'denied';
-  if (value === 'approval-responded') return record(approval)?.['approved'] === false ? 'denied' : 'running';
+  if (value === 'approval-responded') {
+    return isSafeNonArrayObject(approval) && approval['approved'] === false ? 'denied' : 'running';
+  }
   return 'running';
 }
 
 function toolParts(part: Record<string, unknown>, index: number, messageId: string): MessagePart[] {
   const type = stringValue(part['type']) ?? '';
   const name = type === 'dynamic-tool'
-    ? stringValue(part['toolName']) ?? 'tool'
+    ? nonEmptyString(part['toolName']) ?? 'tool'
     : type.startsWith('tool-') ? type.slice('tool-'.length) : '';
   if (!name) return [];
-  const invocationId = stringValue(part['toolCallId']) ?? `${messageId}:tool:${index}`;
+  const invocationId = nonEmptyString(part['toolCallId']) ?? `${messageId}:tool:${index}`;
   const status = toolStatus(part['state'], part['approval']);
-  const input = record(part['input']) ?? {};
+  const input = isSafeNonArrayObject(part['input']) ? part['input'] : {};
   const error = stringValue(part['errorText']);
   const call: MessagePart = {
     id: `${invocationId}:call`,
@@ -175,11 +177,11 @@ function toolParts(part: Record<string, unknown>, index: number, messageId: stri
 }
 
 function adaptPart(value: unknown, index: number, messageId: string): MessagePart[] {
-  const part = record(value);
-  if (!part) return [];
+  if (!isSafeNonArrayObject(value)) return [];
+  const part = value;
   const type = stringValue(part['type']);
   if (!type) return [];
-  const id = stringValue(part['id']) ?? `${messageId}:part:${index}`;
+  const id = nonEmptyString(part['id']) ?? `${messageId}:part:${index}`;
   if (type === 'text' && typeof part['text'] === 'string') {
     const text: MessagePart = { id, type: 'text', text: part['text'], state: partState(part['state']) };
     return part['state'] === 'output-error'
@@ -204,10 +206,10 @@ function adaptPart(value: unknown, index: number, messageId: string): MessagePar
   }
   if (type === 'dynamic-tool' || type.startsWith('tool-')) return toolParts(part, index, messageId);
   if (type === 'source-url' || type === 'source-document') {
-    const sourceId = stringValue(part['sourceId']) ?? stringValue(part['id']) ?? id;
-    const label = stringValue(part['title'])
-      ?? stringValue(part['filename'])
-      ?? stringValue(part['url'])
+    const sourceId = nonEmptyString(part['sourceId']) ?? nonEmptyString(part['id']) ?? id;
+    const label = nonEmptyString(part['title'])
+      ?? nonEmptyString(part['filename'])
+      ?? nonEmptyString(part['url'])
       ?? sourceId;
     return [{
       id,
@@ -222,7 +224,7 @@ function adaptPart(value: unknown, index: number, messageId: string): MessagePar
     }];
   }
   if (type === 'file') {
-    const name = stringValue(part['filename']) ?? stringValue(part['name']) ?? id;
+    const name = nonEmptyString(part['filename']) ?? nonEmptyString(part['name']) ?? id;
     return [{
       id,
       type: 'attachment',
@@ -256,21 +258,25 @@ export function adaptAiSdkMessage(
   limits: LimitOverrides<AiSdkAdapterLimits> = {},
 ): ChatMessage | null {
   const resolved = resolveLimits(limits);
-  const owned = snapshotProviderValue<unknown>(normalizeSnapshot(message, resolved), createProviderSnapshotBudget(resolved));
-  if (!owned.ok) return null;
-  const source = record(owned.value);
-  if (!source || typeof source['id'] !== 'string' || typeof source['role'] !== 'string') return null;
+  const normalized = normalizeSnapshot(message, resolved);
+  if (normalized === null) return null;
+  const owned = snapshotProviderValue<unknown>(normalized, createProviderSnapshotBudget(resolved));
+  if (!owned.ok || !isSafeNonArrayObject(owned.value)) return null;
+  const source = owned.value;
+  const id = nonEmptyString(source['id']);
+  if (!id || typeof source['role'] !== 'string') return null;
   const parts = source['parts'];
   if (parts !== undefined && (!Array.isArray(parts) || parts.length > resolved.maxParts)) return null;
-  if (source['metadata'] !== undefined && !record(source['metadata'])) return null;
+  const rawMetadata = source['metadata'];
+  if (rawMetadata !== undefined && !isSafeNonArrayObject(rawMetadata)) return null;
   const role = MESSAGE_ROLES.has(source['role'] as ChatMessageRole)
     ? source['role'] as ChatMessageRole
     : 'assistant';
   return {
-    id: source['id'],
+    id,
     role,
     status: 'sent',
-    parts: (parts ?? []).flatMap((part, index) => adaptPart(part, index, source['id'] as string)),
-    ...(source['metadata'] ? { metadata: source['metadata'] as Record<string, unknown> } : {}),
+    parts: (parts ?? []).flatMap((part, index) => adaptPart(part, index, id)),
+    ...(rawMetadata ? { metadata: rawMetadata } : {}),
   };
 }

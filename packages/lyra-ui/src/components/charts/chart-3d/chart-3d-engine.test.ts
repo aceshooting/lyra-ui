@@ -943,4 +943,61 @@ describe('lr-chart-3d optional renderer', () => {
     expect(peer.creates).to.equal(1);
     expect(peer.states.at(-1)!.focus).to.equal(-1);
   });
+
+  it('recovers WebGL when replacement data arrives after an error or context loss', async () => {
+    peer.dataError = true;
+    const el = await chart('engine=webgl');
+    await waitUntil(() => text(el, 'engine-notice')?.includes('stopped because of an error') === true);
+    expect(part(el, 'engine')!.hasAttribute('hidden')).to.equal(true);
+
+    peer.dataError = false;
+    el.data = columns(4);
+    await ready(el);
+    expect([
+      part(el, 'engine')!.hasAttribute('hidden'),
+      has(el, 'engine-notice'),
+      peer.creates,
+      peer.disposed,
+    ]).to.deep.equal([false, false, 2, 1]);
+
+    peer.host!.lost('context-lost');
+    await waitUntil(() => part(el, 'engine')!.hasAttribute('hidden') && has(el, 'engine-notice'));
+    el.data = columns(2);
+    await ready(el);
+    expect([
+      part(el, 'engine')!.hasAttribute('hidden'),
+      has(el, 'engine-notice'),
+      peer.creates,
+      peer.disposed,
+    ]).to.deep.equal([false, false, 3, 2]);
+  });
+
+  it('clears aria-busy, loading and software notices when WebGL retires on a data change', async () => {
+    peer.deferMount = true;
+    const el = await chart('engine=webgl');
+    await waitUntil(
+      () =>
+        peer.completeMount !== undefined &&
+        part(el, 'base')!.getAttribute('aria-busy') === 'true' &&
+        has(el, 'engine-notice'),
+    );
+
+    el.data = null;
+    await waitUntil(
+      () => part(el, 'base')!.getAttribute('aria-busy') === 'false' && !has(el, 'engine-notice'),
+      'retiring a loading renderer clears aria-busy and its notice',
+    );
+    peer.completeMount!();
+    expect(peer.disposed).to.equal(1);
+
+    peer.deferMount = false;
+    el.data = columns(3);
+    await ready(el);
+    peer.host!.rendering!({ software: true });
+    await waitUntil(() => has(el, 'engine-notice'));
+
+    el.data = null;
+    await waitUntil(() => !has(el, 'engine-notice'), 'retiring a software renderer clears its notice');
+    expect(peer.disposed).to.equal(2);
+  });
 });

@@ -7,6 +7,7 @@ import '../../lr-progress-ring.js';
 import type { LyraProgressBar, LyraProgressVariant } from '../../lr-progress-bar.js';
 import type { LyraProgressRing } from '../../lr-progress-ring.js';
 import { formatProgressPercent } from './progress-shared.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 // These fixtures deliberately verify that retired attributes remain inert.
 expectStaleAttribute('lr-progress-bar', 'accessible-label');
@@ -1305,4 +1306,42 @@ it('fits long center labels inside the opening at small sizes', async () => {
   el.size = 'xl';
   await el.updateComplete;
   expect(parseFloat(getComputedStyle(label).fontSize)).to.be.above(compact);
+});
+
+it('collapses custom progress-ring indicator transition durations under data-lr-motion="reduce"', async () => {
+  const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+  expect(response.ok).to.equal(true);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(await response.text());
+  const previousSheets = document.adoptedStyleSheets;
+  document.adoptedStyleSheets = [...previousSheets, sheet];
+  try {
+    await setReducedMotion('no-preference');
+    const scope = await fixture<HTMLDivElement>(html`
+      <div data-lr-motion="reduce">
+        <lr-progress-ring
+          id="canonical"
+          value="50"
+          style="--lr-progress-ring-indicator-transition-duration: 2s"
+        ></lr-progress-ring>
+        <lr-progress-ring
+          id="aliased"
+          value="50"
+          style="--indicator-transition-duration: 1.5s"
+        ></lr-progress-ring>
+      </div>
+    `);
+    const canonical = scope.querySelector<LyraProgressRing>('#canonical')!.indicator!;
+    const aliased = scope.querySelector<LyraProgressRing>('#aliased')!.indicator!;
+
+    expect(Number.parseFloat(getComputedStyle(canonical).transitionDuration)).to.be.below(0.001);
+    expect(Number.parseFloat(getComputedStyle(aliased).transitionDuration)).to.be.below(0.001);
+
+    scope.setAttribute('data-lr-motion', 'system');
+    expect(Number.parseFloat(getComputedStyle(canonical).transitionDuration)).to.be.closeTo(2, 0.01);
+    expect(Number.parseFloat(getComputedStyle(aliased).transitionDuration)).to.be.closeTo(1.5, 0.01);
+  } finally {
+    document.adoptedStyleSheets = previousSheets;
+    await setReducedMotion('no-preference');
+  }
 });

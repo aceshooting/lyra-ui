@@ -103,6 +103,26 @@ it('performs no startup load when the look axis is host-owned', async () => {
   expect(loader.failed).to.equal('');
 });
 
+it('falls back to restoring all sheets when data-lr-theme-restore is blank or contains only unknown tokens', async () => {
+  for (const restore of ['', '   ', 'bogus MODE']) {
+    const { document, root } = await loadPage('terminal', looks, restore);
+    expect(root.dataset['initialDisplay'], JSON.stringify(restore)).to.equal('none');
+    expect(
+      document.defaultView!.getComputedStyle(root).getPropertyValue('--_lr-look-installed').trim(),
+      JSON.stringify(restore),
+    ).to.equal('terminal-1');
+  }
+});
+
+it('keeps stylesheet axes host-owned when data-lr-theme-restore names only option axes', async () => {
+  for (const restore of ['motion', 'chartPalette']) {
+    const { document, root, loader } = await loadPage('terminal', looks, restore);
+    expect(root.dataset['initialDisplay'], restore).to.equal('');
+    expect(document.querySelectorAll('link').length, restore).to.equal(1);
+    expect(loader.failed, restore).to.equal('');
+  }
+});
+
 it('commits only the newest loaded look and preserves intervening style changes', async () => {
   const doc = document as unknown as Record<symbol, FixtureLoader | undefined>;
   const previousLoader = doc[loaderKey];

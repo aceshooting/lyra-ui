@@ -3,7 +3,7 @@ import { createSimulationClock, type ClockScheduler, type SimulationClock } from
 import { admitMapViewpoint, type MapViewpoint } from './map-camera-session-data.js';
 import { registerMapCameraSession, type MapCameraSessionCallbacks, type MapCameraSessionLease,
   type MapCameraPreparedCommand } from './map-camera-session.js';
-import { createMapCameraSessionController } from './map-camera-session-controller.js';
+import { createMapCameraSessionController, MapCameraSessionError } from './map-camera-session-controller.js';
 
 const view = (zoom = 2): MapViewpoint => ({ center: [0, 0], zoom, bearing: 0, pitch: 0 });
 const tour = { keyframes: [{ instant: 0, view: view(0) }, { instant: 100, view: view(10) }] };
@@ -512,5 +512,28 @@ describe('internal camera session saved views and tours', () => {
     h.state.onRetire = () => { h.state.onRetire = undefined; controller.restore(view(8)); };
     h.motion(true);
     expect(h.writes.map(command => command.view.zoom)).to.deep.equal([4, 8]);
+  });
+
+  it('rejects nullish, primitive and hostile map hosts with MapCameraSessionError', () => {
+    const expectSessionError = (operation: () => unknown, expected: string): void => {
+      let caught: unknown;
+      try { operation(); } catch (error) { caught = error; }
+      expect(caught instanceof MapCameraSessionError).to.equal(true);
+      expect((caught as MapCameraSessionError).code).to.equal(expected);
+    };
+    const hostileConnected = Object.defineProperty({}, 'isConnected', {
+      get() { throw new Error('hostile isConnected'); },
+    });
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    for (const host of [null, undefined, 42, 'map', false, () => undefined, {}, hostileConnected, revoked.proxy]) {
+      expectSessionError(() => createMapCameraSessionController(host as unknown as HTMLElement), 'unsupported-map');
+    }
+
+    const registeredHost = Object.defineProperty({}, 'isConnected', {
+      get() { throw new Error('hostile isConnected after acquire failure'); },
+    }) as HTMLElement;
+    cleanup.push(registerMapCameraSession(registeredHost, { acquire() { throw new Error('acquisition failed'); } }));
+    expectSessionError(() => createMapCameraSessionController(registeredHost), 'unavailable');
   });
 });

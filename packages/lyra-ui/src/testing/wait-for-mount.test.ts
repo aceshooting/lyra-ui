@@ -132,6 +132,114 @@ describe('waitForLyraElement', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(found.textContent, 'the late upgrade changed nothing').to.equal('ready');
   });
+
+  it('ignores built-in tags without leaking whenDefined rejections and validates timeoutMs', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (event: PromiseRejectionEvent): void => {
+      event.preventDefault();
+      unhandled.push(event.reason);
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    try {
+      const box = document.createElement('div');
+      box.className = 'wait-for-mount-builtin-probe';
+      document.body.appendChild(box);
+      mountedProbes.push(box);
+
+      let timedOut: unknown;
+      try {
+        await waitForLyraElement('.wait-for-mount-builtin-probe', { timeoutMs: 25 });
+      } catch (caught) {
+        timedOut = caught;
+      }
+      expect(timedOut).to.be.instanceOf(Error);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled.length).to.equal(0);
+
+      for (const invalid of [-1, Number.NaN, Number.NEGATIVE_INFINITY]) {
+        let rangeError: unknown;
+        try {
+          await waitForLyraElement(nextProbeTag(), { timeoutMs: invalid });
+        } catch (caught) {
+          rangeError = caught;
+        }
+        expect(rangeError).to.be.instanceOf(RangeError);
+      }
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
+    }
+  });
+
+  it('uses scoped registries, deduplicates whenDefined watches across mutations, and stays settled after timeout', async () => {
+    const host = document.createElement('div');
+    const shadow = host.attachShadow({ mode: 'open' });
+    document.body.appendChild(host);
+    mountedProbes.push(host);
+
+    const tagName = nextProbeTag();
+    const child = document.createElement(tagName);
+    shadow.appendChild(child);
+
+    let whenDefinedCalls = 0;
+    let resolveDefined!: (ctor: CustomElementConstructor) => void;
+    const registry = {
+      get(): CustomElementConstructor | undefined {
+        return undefined;
+      },
+      whenDefined(): Promise<CustomElementConstructor> {
+        whenDefinedCalls += 1;
+        return new Promise<CustomElementConstructor>((resolve) => {
+          resolveDefined = resolve;
+        });
+      },
+    } as unknown as CustomElementRegistry;
+    Object.defineProperty(shadow, 'customElementRegistry', {
+      configurable: true,
+      value: registry,
+    });
+
+    let matchCallsAfterTimeout = 0;
+    let timedOut = false;
+    try {
+      const pending = waitForLyraElement(tagName, {
+        root: shadow,
+        timeoutMs: 30,
+        match: () => {
+          if (timedOut) matchCallsAfterTimeout += 1;
+          return true;
+        },
+      });
+      child.setAttribute('data-step', '1');
+      child.setAttribute('data-step', '2');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(whenDefinedCalls).to.equal(1);
+
+      let error: unknown;
+      try {
+        await pending;
+      } catch (caught) {
+        error = caught;
+      }
+      timedOut = true;
+      expect(error).to.be.instanceOf(Error);
+
+      resolveDefined(HTMLElement);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(matchCallsAfterTimeout).to.equal(0);
+    } finally {
+      delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+    }
+  });
+
+  it('supports an infinite timeout without scheduling a deadline', async () => {
+    const tagName = nextProbeTag();
+    mountProbe(tagName, 'eventual');
+    const pending = waitForLyraElement(tagName, { timeoutMs: Infinity });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    customElements.define(tagName, class extends HTMLElement {});
+    const found = await pending;
+    expect(found.textContent).to.equal('eventual');
+  });
 });
 
 describe('waitForToast', () => {

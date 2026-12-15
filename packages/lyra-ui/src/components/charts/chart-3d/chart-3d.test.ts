@@ -755,3 +755,58 @@ it('themes the selected row and the hover surface independently', async () => {
     } finally { await sendMouse({ type: 'up', button: 'left' }); }
   } finally { await resetMouse(); }
 });
+
+it('preserves an explicit empty host aria-label opt-out while falling back on whitespace', async () => {
+  const el = await mount();
+  const names = () => [
+    part(el, 'base')!.getAttribute('aria-label'),
+    part(el, 'table-container')!.getAttribute('aria-label'),
+    el.shadowRoot!.querySelector('caption')!.textContent!.trim(),
+  ];
+  el.label = 'Coordinates';
+  el.setAttribute('aria-label', '');
+  await el.updateComplete;
+  expect(names()).to.deep.equal(['', '', '']);
+  el.setAttribute('aria-label', '   ');
+  await el.updateComplete;
+  expect(names()).to.deep.equal(['Coordinates', 'Coordinates', 'Coordinates']);
+  el.label = undefined;
+  el.setAttribute('aria-label', '');
+  await el.updateComplete;
+  expect(names()).to.deep.equal(['', '', '']);
+});
+
+it('paints a distinct pressed background mix on the selected row button', async () => {
+  const el = await mount();
+  el.style.setProperty('--lr-chart-3d-selected-bg', 'rgb(10, 40, 120)');
+  el.style.setProperty('--lr-chart-3d-control-hover-bg', 'rgb(200, 10, 10)');
+  el.style.setProperty('--lr-color-mix-partner', 'rgb(255, 255, 255)');
+  el.style.setProperty('--lr-color-mix-hover', '20%');
+  el.style.setProperty('--lr-color-mix-active', '50%');
+  el.selectedId = 'row-0';
+  await el.updateComplete;
+  const selected = parts(el, 'row-button')[0]!;
+  await setReducedMotion('reduce');
+  try {
+    await nextFrame();
+    const resting = getComputedStyle(selected).backgroundColor;
+    expect(resting).to.equal('rgb(10, 40, 120)');
+    await hoverUntilMatched(selected, 'selected row receives hover');
+    await waitUntil(() => getComputedStyle(selected).backgroundColor !== resting);
+    const hovered = getComputedStyle(selected).backgroundColor;
+    expect(hovered).to.not.equal('rgb(200, 10, 10)');
+    await sendMouse({ type: 'down', button: 'left' });
+    try {
+      await waitUntil(() => {
+        const active = getComputedStyle(selected).backgroundColor;
+        return active !== resting && active !== hovered;
+      }, 'selected row receives active background mix');
+      expect(getComputedStyle(selected).backgroundColor).to.not.equal('rgb(200, 10, 10)');
+    } finally {
+      await sendMouse({ type: 'up', button: 'left' });
+    }
+  } finally {
+    await resetMouse();
+    await setReducedMotion('no-preference');
+  }
+});

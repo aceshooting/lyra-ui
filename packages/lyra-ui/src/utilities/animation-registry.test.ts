@@ -362,22 +362,48 @@ it('infers rtl direction from computed style when no explicit dir option is pass
   }
 });
 
-it('falls back to the dir attribute when the element has no browsing-context window', () => {
+it('falls back to the dir attribute case-insensitively across ancestors when the element has no browsing-context window', () => {
   const inertDocument = document.implementation.createHTMLDocument('inert');
   expect(inertDocument.defaultView === null).to.be.true;
-  const el = inertDocument.createElement('div');
-  el.setAttribute('dir', 'rtl');
+  const outer = inertDocument.createElement('div');
+  const middle = inertDocument.createElement('div');
+  const el = inertDocument.createElement('span');
+  outer.setAttribute('dir', 'RTL');
+  outer.append(middle);
+  middle.append(el);
   const cleanup = setAnimation(el, 'test.inert-dir', {
     keyframes: [{ opacity: 0 }],
     rtlKeyframes: [{ opacity: 1 }],
   });
   try {
-    const resolved = getAnimation(el, 'test.inert-dir');
-    expect(resolved.keyframes[0]?.['opacity']).to.equal(1);
-    el.removeAttribute('dir');
+    expect(getAnimation(el, 'test.inert-dir').keyframes[0]?.['opacity']).to.equal(1);
+    middle.setAttribute('dir', '');
+    expect(getAnimation(el, 'test.inert-dir').keyframes[0]?.['opacity']).to.equal(1);
+    middle.setAttribute('dir', 'LTR');
     expect(getAnimation(el, 'test.inert-dir').keyframes[0]?.['opacity']).to.equal(0);
-    el.setAttribute('dir', 'ltr');
+    outer.removeAttribute('dir');
+    middle.removeAttribute('dir');
     expect(getAnimation(el, 'test.inert-dir').keyframes[0]?.['opacity']).to.equal(0);
+  } finally {
+    cleanup();
+  }
+});
+
+it('reuses already-frozen keyframes across getAnimation calls while snapshotting merged options', () => {
+  const el = document.createElement('div');
+  const cleanup = setDefaultAnimation('test.reuse-keyframes', animation(0.7, { duration: 150 }));
+  try {
+    const first = getAnimation(el, 'test.reuse-keyframes', { dir: 'ltr', respectReducedMotion: false });
+    const second = getAnimation(el, 'test.reuse-keyframes', {
+      dir: 'ltr',
+      respectReducedMotion: false,
+      fallback: { keyframes: [{ opacity: 0 }], options: { easing: 'ease-in' } },
+    });
+    expect(first.keyframes === second.keyframes).to.equal(true);
+    expect(Object.isFrozen(first.keyframes)).to.equal(true);
+    expect(first.options.easing).to.equal(undefined);
+    expect(second.options.easing).to.equal('ease-in');
+    expect(Object.isFrozen(second.options)).to.equal(true);
   } finally {
     cleanup();
   }

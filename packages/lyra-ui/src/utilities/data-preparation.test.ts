@@ -337,4 +337,64 @@ describe('staged data preparation', () => {
     expect(await result.getPoint({ seriesId: 's', sourceIndex: 0 }, { signal: signal() })).to.equal(null);
   });
 
+  it('falls back to binCount when edges is explicitly undefined and rejects sparse metadata or edge arrays', async () => {
+    const numbers = indexed(4, i => i).input;
+    const histogram = await prepareLyraHistogram(
+      numbers,
+      { edges: undefined, binCount: 2 } as unknown as { readonly binCount: number },
+    );
+    expect(histogram.binCounts).to.have.length(2);
+    expect(histogram.binCounts.reduce((a, b) => a + b, 0)).to.equal(4);
+
+    const sparseEdges = new Array<number>(3);
+    sparseEdges[0] = 0;
+    sparseEdges[2] = 2;
+    await rejects(prepareLyraHistogram(numbers, { edges: sparseEdges }), /edge/i);
+
+    const sparseSeries = new Array<{ readonly id: string; readonly label: string; readonly input: LyraIndexedInput<LyraSeriesObservation> }>(2);
+    sparseSeries[0] = { id: 's', label: 'Series', input: indexed(1, () => ({ x: 0, y: 1 })).input };
+    await rejects(prepareLyraSeriesData(sparseSeries), /Invalid series entry/);
+
+    const sparseCategories = new Array<{ readonly id: string; readonly label: string }>(2);
+    sparseCategories[0] = { id: 'a', label: 'A' };
+    await rejects(prepareLyraCategoryData(numbers, {
+      categories: sparseCategories,
+      seriesId: 's',
+      seriesLabel: 'S',
+      aggregation: 'count',
+      categoryOf: () => 'a',
+    }), /Invalid category entry/);
+  });
+
+  it('clears the chunk yield timer when aborted between chunks', async () => {
+    const controller = new AbortController();
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    let scheduledId: unknown;
+    const clearedIds = new Set<unknown>();
+    globalThis.setTimeout = ((...args: unknown[]) => {
+      const id = Reflect.apply(originalSetTimeout, globalThis, args);
+      if (scheduledId === undefined) {
+        scheduledId = id;
+        queueMicrotask(() => controller.abort(new Error('Cancelled during chunk yield')));
+      }
+      return id;
+    }) as unknown as typeof setTimeout;
+    globalThis.clearTimeout = ((...args: unknown[]) => {
+      clearedIds.add(args[0]);
+      Reflect.apply(originalClearTimeout, globalThis, args);
+    }) as unknown as typeof clearTimeout;
+    try {
+      await rejects(
+        prepareLyraHistogram(indexed(4, i => i).input, { edges: [0, 4], batchSize: 2, signal: controller.signal }),
+        /Cancelled during chunk yield/,
+      );
+      expect(scheduledId).to.not.equal(undefined);
+      expect(clearedIds.has(scheduledId)).to.equal(true);
+    } finally {
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    }
+  });
+
 });

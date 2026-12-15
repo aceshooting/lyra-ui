@@ -620,6 +620,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const old = this._disabled;
     this._disabled = normalized;
     this.requestUpdate('disabled', old);
+    if (normalized) this.cancelPendingTransition();
     if (normalized && this.open) {
       if (this.hasUpdated) void this.hide();
       else this.open = false;
@@ -829,9 +830,12 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const lostVirtualElement = changed.has('virtualElement') &&
       liveVirtualElement(changed.get('virtualElement') as LyraPopoverVirtualElement | null | undefined) &&
       !liveVirtualElement(this.virtualElement);
+    const lostForAnchor =
+      (changed.has('for') && Boolean(changed.get('for'))) ||
+      (changed.has('forElement') && changed.get('forElement') != null);
     if (
-      (this.anchorIdentity.lostAnchorProperty(changed, this.anchor) || lostVirtualElement) &&
-      this.open && !this.resolveAnchor()
+      (this.anchorIdentity.lostAnchorProperty(changed, this.anchor) || lostVirtualElement || lostForAnchor) &&
+      this.open && !this.resolveAnchor(this.resolveInteractionTrigger())
     ) {
       void this.forceClose({ focusTrigger: false });
     }
@@ -1227,7 +1231,9 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    *  `virtualElement`, the direct `anchor`, a connected `forElement`, the `for` idref, and finally
    *  the interaction owner -- so `forElement` positions the popup even beside a slotted trigger,
    *  which still owns interaction. The shared chain is the one `<lr-tooltip>` resolves. */
-  private resolveAnchor(): Element | VirtualAnchor | null {
+  private resolveAnchor(
+    trigger: Element | null | undefined = this.triggerElement,
+  ): Element | VirtualAnchor | null {
     const direct = this.anchor;
     const liveDirect = direct !== null && ((direct as Partial<Element>).nodeType !== 1 || direct.isConnected);
     const anchor = liveDirect ? direct : this.connectedForElement ?? direct;
@@ -1235,7 +1241,7 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
       virtualAnchor: this.virtualAnchor,
       anchor: liveVirtualElement(this.virtualElement) ? this.virtualElement : anchor,
       for: this.connectedForElement ? '' : this.for,
-      trigger: this.triggerElement,
+      trigger,
     });
   }
   protected positionPopup(): void {
@@ -1560,11 +1566,13 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
    */
   private requestDelayedTransition(next: boolean, deferImmediate = false): void {
     this.cancelPendingTransition();
-    if (next && !this.canOpen) return;
+    if (next && (this.open || !this.canOpen)) return;
     const commit = (): void => {
       if (next) {
+        if (this.open || !this.canOpen) return;
         this.openedByInteraction = true;
         void this.show();
+        if (!this.open) this.openedByInteraction = false;
       } else {
         // The user has already moved the pointer or focus away. Do not send focus back.
         void this.hide({ focusTrigger: false });

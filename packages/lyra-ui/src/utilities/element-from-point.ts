@@ -90,9 +90,10 @@ function deepestWithin(
   const shadow = host.shadowRoot;
   if (!shadow || depth >= MAX_SHADOW_DEPTH) return undefined;
   for (const hit of hitsIn(shadow, x, y)) {
-    // The list continues past the host into its ancestors; those are the caller's business.
-    if (hit === host || !insideHost(host, hit)) break;
-    if (excluded(hit)) continue;
+    // Elements stacked above the host (such as excluded overlays) precede the host's own
+    // shadow children in paint order; stop once the walk reaches the host itself.
+    if (hit === host) break;
+    if (excluded(hit) || !insideHost(host, hit)) continue;
     return deepest(hit, x, y, excluded, depth + 1);
   }
   return undefined;
@@ -137,8 +138,8 @@ export function deepElementFromPoint(
   const excluded = (element: Element): boolean => excludedBy(element, test, memo);
   const scopeHost = (root as { host?: Element }).host;
   for (const hit of hitsIn(root, x, y)) {
-    if (scopeHost && (hit === scopeHost || !insideHost(scopeHost, hit))) break;
     if (excluded(hit)) continue;
+    if (scopeHost && (hit === scopeHost || !insideHost(scopeHost, hit))) break;
     return deepest(hit, x, y, excluded, 0);
   }
   return null;

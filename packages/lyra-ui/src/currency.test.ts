@@ -192,6 +192,35 @@ describe('normalizeCurrencyRates', () => {
     rates['YYY'] = 1;
     expect(() => normalizeCurrencyRates({ base: 'ZZZ', date: null, rates })).to.throw(RangeError);
   });
+
+  it('accepts cross-realm plain objects while rejecting cross-realm arrays and non-plain instances', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameWin = iframe.contentWindow! as Window & typeof globalThis;
+      const foreign = frameWin.JSON.parse('{"base":"eur","date":"2026-09-08","rates":{"usd":1.25,"gbp":0.8}}') as LyraCurrencyRateSnapshot;
+      expect(Object.getPrototypeOf(foreign) === Object.prototype).to.equal(false);
+      expect(Object.getPrototypeOf(foreign.rates) === Object.prototype).to.equal(false);
+
+      const normalized = normalizeCurrencyRates(foreign);
+      expect(normalized.base).to.equal('EUR');
+      expect(normalized.date).to.equal('2026-09-08');
+      expect({ ...normalized.rates }).to.deep.equal({ USD: 1.25, GBP: 0.8, EUR: 1 });
+      expect(convertCurrency(100, 'EUR', 'USD', foreign)).to.equal(125);
+
+      const foreignArray = frameWin.JSON.parse('[]') as unknown[];
+      const foreignArrayAsPlain = Object.assign(
+        Object.setPrototypeOf(frameWin.JSON.parse('[]'), frameWin.Object.prototype),
+        snapshot(),
+      );
+      expect(() => normalizeCurrencyRates(foreignArray)).to.throw(TypeError);
+      expect(() => normalizeCurrencyRates(foreignArrayAsPlain)).to.throw(TypeError);
+      expect(() => normalizeCurrencyRates({ base: 'EUR', date: null, rates: foreignArray })).to.throw(TypeError);
+      expect(() => normalizeCurrencyRates(new frameWin.Date())).to.throw(TypeError);
+    } finally {
+      iframe.remove();
+    }
+  });
 });
 
 describe('convertCurrency', () => {

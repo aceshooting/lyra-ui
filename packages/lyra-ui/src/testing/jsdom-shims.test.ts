@@ -76,13 +76,24 @@ describe('installJsdomAdoptedStyleSheetsShim', () => {
   });
 
   it('installs once: a second call neither re-patches nor breaks the first restore', () => {
-    const targets = jsdomLikeTargets();
+    const targets = jsdomLikeTargets(false);
     const restore = installJsdomAdoptedStyleSheetsShim(targets);
     const descriptor = Object.getOwnPropertyDescriptor(targets.documentPrototype, 'adoptedStyleSheets');
     installJsdomAdoptedStyleSheetsShim(targets)();
     expect(Object.getOwnPropertyDescriptor(targets.documentPrototype, 'adoptedStyleSheets')).to.deep.equal(descriptor);
     restore();
     expect('adoptedStyleSheets' in targets.documentPrototype).to.equal(false);
+
+    const secondRestore = installJsdomAdoptedStyleSheetsShim(targets);
+    restore();
+    expect('adoptedStyleSheets' in targets.documentPrototype, 'stale restore must not clobber subsequent install').to.equal(true);
+    expect('replaceSync' in targets.styleSheetPrototype).to.equal(true);
+
+    const customReplaceSync = (): void => {};
+    targets.styleSheetPrototype.replaceSync = customReplaceSync;
+    secondRestore();
+    expect('adoptedStyleSheets' in targets.documentPrototype).to.equal(false);
+    expect(targets.styleSheetPrototype.replaceSync === customReplaceSync).to.equal(true);
   });
 
   it('is a no-op outside jsdom, and wherever adoptedStyleSheets already exists', () => {
@@ -177,6 +188,23 @@ describe('installJsdomFormAssociatedShim', () => {
     } finally {
       restore();
     }
+  });
+
+  it('restore is idempotent and preserves subsequent installs or third-party replacements', () => {
+    const targets = jsdomLikeInternals();
+    const firstRestore = installJsdomFormAssociatedShim(targets);
+    firstRestore();
+    expect('setFormValue' in targets.internalsPrototype).to.equal(false);
+
+    const secondRestore = installJsdomFormAssociatedShim(targets);
+    firstRestore();
+    expect('setFormValue' in targets.internalsPrototype).to.equal(true);
+
+    const customAttach = function (this: object): object { return Object.create(targets.internalsPrototype); };
+    targets.elementPrototype.attachInternals = customAttach;
+    secondRestore();
+    expect('setFormValue' in targets.internalsPrototype).to.equal(false);
+    expect(targets.elementPrototype.attachInternals === customAttach).to.equal(true);
   });
 });
 

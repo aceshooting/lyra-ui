@@ -201,4 +201,21 @@ describe('form interaction drivers', () => {
     await typeIntoSearch(list, 'budget');
     expect(texts).to.deep.equal(['budget']);
   });
+
+  it('rejects never-mounted controls without hanging on updateComplete', async () => {
+    const attempts: Promise<unknown>[] = [
+      typeIntoControl(document.createElement('lr-input'), 'text'),
+      typeIntoControl(document.createElement('lr-date-time-input'), '2026-03-04T13:45'),
+      typeIntoSearch(document.createElement('lr-command-palette'), 'query'),
+      chooseRadio(document.createElement('lr-radio-group'), 'a'),
+      setChecked(document.createElement('lr-checkbox'), true),
+    ];
+    for (const attempt of attempts) {
+      let rejected = false;
+      await attempt.catch((error: unknown) => {
+        rejected = error instanceof Error;
+      });
+      expect(rejected).to.equal(true);
+    }
+  });
 });

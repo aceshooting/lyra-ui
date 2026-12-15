@@ -237,3 +237,105 @@ it('does not interpret native A2UI lifecycle messages as helper surfaces', () =>
     { deleteSurface: { surfaceId: 'answer' } },
   ]) expect(adaptA2UiSurface(message, {})).to.equal(null);
 });
+
+it('decouples tree traversal maxDepth from input envelope snapshot depth', () => {
+  const shallowTree = adaptA2UiSurface(
+    {
+      rootId: 'n0',
+      components: [
+        {
+          id: 'n0',
+          type: 'Column',
+          props: { meta: { deep: { level: 1 } } },
+          action: { id: 'act', payload: { nested: { flag: true } } },
+          children: ['n1'],
+        },
+        { id: 'n1', type: 'Column', children: ['n2'] },
+        { id: 'n2', type: 'Column', children: ['n3'] },
+        { id: 'n3', type: 'Text', text: 'Truncated' },
+      ],
+    },
+    { Column: 'col', Text: 'text' },
+    { maxDepth: 2 },
+  );
+  expect(shallowTree).to.not.equal(null);
+  const n1 = shallowTree?.root.children?.[0];
+  const n2 = typeof n1 === 'string' ? undefined : n1?.children?.[0];
+  expect(typeof n2 === 'string' ? undefined : n2?.id).to.equal('n2');
+  expect(typeof n2 === 'string' ? undefined : n2?.children).to.equal(undefined);
+
+  const deepChain = Array.from({ length: 37 }, (_, index) => ({
+    id: `deep-${index}`,
+    type: 'Column',
+    children: index < 36 ? [`deep-${index + 1}`] : [],
+  }));
+  const deepTree = adaptA2UiSurface(
+    { rootId: 'deep-0', components: deepChain },
+    { Column: 'col' },
+    { maxDepth: 36 },
+  );
+  let node = deepTree?.root;
+  let depth = 0;
+  while (node?.children?.[0]) {
+    depth += 1;
+    const child = node.children[0];
+    node = typeof child === 'string' ? undefined : child;
+  }
+  expect(depth).to.equal(36);
+  expect(node?.id).to.equal('deep-36');
+});
+
+it('rejects empty or untrimmed root, component, and action identifiers', () => {
+  for (const invalid of ['', ' ', ' root', 'root ', '\troot']) {
+    expect(adaptA2UiSurface(
+      { rootId: invalid, components: [{ id: invalid, type: 'Text' }] },
+      { Text: 'text' },
+    ), JSON.stringify(invalid)).to.equal(null);
+    expect(adaptA2UiSurface(
+      { rootId: 'root', components: [{ id: 'root', type: 'Button', action: { id: invalid } }] },
+      { Button: 'button' },
+    ), `action ${JSON.stringify(invalid)}`).to.equal(null);
+  }
+});
+
+it('assigns collision-free ids and independent props/payload clones across repeated DAG visits', () => {
+  const document = adaptA2UiSurface(
+    {
+      rootId: 'root',
+      components: [
+        { id: 'root', type: 'Column', children: ['left', 'right', 'shared#2'] },
+        { id: 'left', type: 'Column', children: ['shared'] },
+        { id: 'right', type: 'Column', children: ['shared'] },
+        {
+          id: 'shared',
+          type: 'Button',
+          props: { nested: { label: 'Shared' } },
+          action: { id: 'open', payload: { item: { id: 1 } } },
+        },
+        { id: 'shared#2', type: 'Text', text: 'Pre-existing' },
+      ],
+    },
+    { Column: 'col', Button: 'button', Text: 'text' },
+  );
+
+  expect(document).to.not.equal(null);
+  const left = document?.root.children?.[0];
+  const right = document?.root.children?.[1];
+  const existing = document?.root.children?.[2];
+  const firstVisit = typeof left === 'string' ? undefined : left?.children?.[0];
+  const secondVisit = typeof right === 'string' ? undefined : right?.children?.[0];
+  if (!firstVisit || typeof firstVisit === 'string' || !secondVisit || typeof secondVisit === 'string') {
+    throw new Error('Expected two DAG button nodes');
+  }
+
+  expect(firstVisit.id).to.equal('shared');
+  expect(secondVisit.id).to.equal('shared#3');
+  expect(typeof existing === 'string' ? undefined : existing?.id).to.equal('shared#2');
+  expect(firstVisit.props === secondVisit.props).to.equal(false);
+  expect(firstVisit.payload === secondVisit.payload).to.equal(false);
+
+  (firstVisit.props?.['nested'] as Record<string, unknown>)['label'] = 'Mutated';
+  (firstVisit.payload as { item: Record<string, unknown> }).item['id'] = 99;
+  expect(secondVisit.props).to.deep.equal({ nested: { label: 'Shared' } });
+  expect(secondVisit.payload).to.deep.equal({ item: { id: 1 } });
+});

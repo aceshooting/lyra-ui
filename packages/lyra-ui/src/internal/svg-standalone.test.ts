@@ -81,4 +81,40 @@ describe('serializeStandaloneSvg', () => {
       frame.remove();
     }
   });
+
+  it('copies computed CSS circle radius onto the standalone r attribute and drops zero overrides', async () => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`
+      #css-point { r: 6px; fill: rgb(10, 20, 30); }
+      #zero-point { r: 0px; }
+      #hidden-attr-point { r: 0px; }
+      #override-point { r: 7.5px; }
+    `);
+    const adopted = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...adopted, sheet];
+    try {
+      const host = await fixture<HTMLDivElement>(html`
+        <div>
+          <svg viewBox="0 0 100 100" width="100" height="100">
+            <circle id="css-point" cx="20" cy="20"></circle>
+            <circle id="zero-point" cx="40" cy="40"></circle>
+            <circle id="hidden-attr-point" cx="50" cy="50" r="5"></circle>
+            <circle id="override-point" cx="60" cy="60" r="3"></circle>
+            <circle id="attr-point" cx="80" cy="80" r="9"></circle>
+          </svg>
+        </div>
+      `);
+      const svg = host.querySelector('svg')!;
+      const parsed = parseSerialized(serializeStandaloneSvg(svg));
+
+      expect(parsed.querySelector('#css-point')!.getAttribute('r')).to.equal('6');
+      expect(parsed.querySelector('#zero-point')!.hasAttribute('r')).to.equal(false);
+      expect(parsed.querySelector('#hidden-attr-point')!.hasAttribute('r')).to.equal(false);
+      expect(parsed.querySelector('#override-point')!.getAttribute('r')).to.equal('7.5');
+      expect(parsed.querySelector('#attr-point')!.getAttribute('r')).to.equal('9');
+      expect(svg.querySelector('#css-point')!.hasAttribute('r')).to.equal(false);
+    } finally {
+      document.adoptedStyleSheets = adopted;
+    }
+  });
 });

@@ -398,4 +398,26 @@ describe('with theme.css supplying the input layer', () => {
 
     expect(mismatches).to.deep.equal([]);
   });
+
+  it('sets color-scheme on design-tokens.css light and dark fixture scopes alongside theme.css in either load order', async () => {
+    const [themeCss, fixtureCss] = await Promise.all([
+      fetch(new URL('../theme.css', import.meta.url)).then((response) => response.text()),
+      fetch(new URL('./design-tokens.css', import.meta.url)).then((response) => response.text()),
+    ]);
+    for (const order of [[themeCss, fixtureCss], [fixtureCss, themeCss]]) {
+      const frame = await fixture<HTMLIFrameElement>(html`<iframe title="Design token modes"></iframe>`);
+      const doc = frame.contentDocument!;
+      const win = frame.contentWindow!;
+      for (const cssText of order) {
+        const style = doc.createElement('style');
+        style.textContent = cssText;
+        doc.head.append(style);
+      }
+      doc.documentElement.className = 'lr-token-dark';
+      doc.body.innerHTML = '<div class="lr-dark"><div id="light" class="lr-token-light"></div></div><div id="override" class="lr-token-dark lr-light"></div>';
+      expect(win.getComputedStyle(doc.documentElement).colorScheme).to.equal('dark');
+      expect(win.getComputedStyle(doc.getElementById('light')!).colorScheme).to.equal('light');
+      expect(win.getComputedStyle(doc.getElementById('override')!).colorScheme).to.equal('light');
+    }
+  });
 });

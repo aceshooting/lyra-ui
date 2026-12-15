@@ -2611,3 +2611,73 @@ describe('csv decimal mark', () => {
     expect(el.exportData('csv', { delimiter: 'auto' }).split('\r\n')[1]).to.equal('A;S;-1,5;2;3,25;4;1234,5');
   });
 });
+
+describe('context updates and peer-failure recovery', () => {
+  it('clears cached description and data-table rows on context updates', async () => {
+    registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS });
+    try {
+      const wrapper = await fixture<HTMLDivElement>(html`<div lang="en-US">
+        <lr-box-plot
+          with-data-table
+          .labels=${['North']}
+          .datasets=${[{ label: '', data: [{ min: 1000, q1: 1100, median: 1234.5, q3: 1300, max: 1400 }] }]}
+        ></lr-box-plot>
+      </div>`);
+      const el = wrapper.querySelector('lr-box-plot') as LyraBoxPlot;
+      await waitUntil(() => (el as unknown as { chart?: unknown }).chart !== undefined, 'box plot initialized', { timeout: 5000 });
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="data-table"]')!.textContent).to.contain('1,234.5');
+      expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.contain('1,234.5');
+
+      wrapper.setAttribute('lang', 'fr-FR');
+      await waitUntil(
+        () => (el.shadowRoot!.querySelector('[part="data-table"]')?.textContent ?? '').includes('234,5'),
+        'data-table rows refreshed after ancestor lang change',
+      );
+      expect(el.shadowRoot!.querySelector('[part="description"]')!.textContent).to.contain('234,5');
+
+      registerLyraLocale('fr-FR', {
+        ...LYRA_DEFAULT_STRINGS,
+        boxPlotSummaryWithData: 'Boîte: {summaries}',
+        chartSeriesLabel: 'Série personnalisée',
+      });
+      await waitUntil(
+        () => (el.shadowRoot!.querySelector('[part="description"]')?.textContent ?? '').includes('Boîte:'),
+        'description memo cleared after locale catalog update',
+      );
+      expect(el.shadowRoot!.querySelector('[part="data-table"]')!.textContent).to.contain('Série personnalisée');
+    } finally {
+      registerLyraLocale('fr-FR', { ...LYRA_DEFAULT_STRINGS });
+    }
+  });
+
+  it('draws the canvas chart when reconnecting after a peer load failure', async () => {
+    const el = await fixture<LyraBoxPlot>(html`<lr-box-plot
+      .labels=${['Batch']}
+      .datasets=${[{ label: 'Volume', data: [{ min: 1, q1: 2, median: 3, q3: 4, max: 5 }] }]}
+    ></lr-box-plot>`);
+    const runtime = el as unknown as {
+      chart?: unknown;
+      loadFailed: boolean;
+      onBoxPlotPluginLoaded(mod: null): Promise<void>;
+    };
+    await waitUntil(() => runtime.chart !== undefined, 'initial box plot initialized', { timeout: 5000 });
+
+    await runtime.onBoxPlotPluginLoaded(null);
+    await el.updateComplete;
+    expect(runtime.loadFailed).to.equal(true);
+    expect(runtime.chart === undefined).to.equal(true);
+    expect(el.shadowRoot!.querySelector('canvas') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="error"]') !== null).to.equal(true);
+
+    const parent = el.parentElement!;
+    el.remove();
+    await aTimeout(0);
+    parent.append(el);
+    await waitUntil(() => runtime.chart !== undefined, 'reconnected box plot drew after loadFailed recovery', { timeout: 5000 });
+    await el.updateComplete;
+    expect(runtime.loadFailed).to.equal(false);
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+    expect(el.shadowRoot!.querySelector('canvas') !== null).to.equal(true);
+  });
+});

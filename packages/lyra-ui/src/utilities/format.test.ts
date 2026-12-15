@@ -157,6 +157,35 @@ it('formatBytes returns undefined for a non-finite or unparseable value instead 
   expect(formatBytes('not-a-number', 'en-US')).to.equal(undefined);
   expect(formatBytes(NaN, 'en-US')).to.equal(undefined);
   expect(formatBytes(Infinity, 'en-US')).to.equal(undefined);
+  for (const invalid of ['', '   ', null, undefined, false, true, {}, [], Symbol('bytes')]) {
+    expect(formatBytes(invalid as never, 'en-US')).to.equal(undefined);
+  }
+});
+
+it('formatBytes preserves huge bigints, leading plus signs, and signed zero', () => {
+  const huge = 10n ** 400n;
+  const si = formatBytes(huge, 'en-US');
+  expect(si).to.be.a('string');
+  expect(si).to.not.include('∞');
+  expect(si).to.match(/^10,000[\d,]+\s+PB$/);
+
+  const negativeWithFraction = formatBytes(-(huge + 555_000_000_000_000n), 'de', { decimals: 2 });
+  expect(negativeWithFraction).to.be.a('string');
+  expect(negativeWithFraction).to.not.include('∞');
+  expect(negativeWithFraction).to.match(/^-10\.000[\d.]+,56\s+PB$/);
+
+  const iecRate = formatBytes(huge, 'en-US', { unitNames: 'iec', per: 'second', decimals: 2 });
+  expect(iecRate).to.be.a('string');
+  expect(iecRate).to.not.include('∞');
+  expect(iecRate).to.match(/PiB\/s$/);
+
+  expect(formatBytes('+1500', 'en-US')).to.match(/^1\.5\s?kB$/);
+  expect(formatBytes('+123456789012345678901234567890.25', 'en-US', { unitStep: 1e35, decimals: 2 }))
+    .to.equal('123,456,789,012,345,678,901,234,567,890.25 B');
+
+  expect(formatBytes(-0, 'en-US')).to.equal('-0 B');
+  expect(formatBytes('-0', 'en-US')).to.equal('-0 B');
+  expect(formatBytes('-0.00', 'en-US')).to.equal('-0 B');
 });
 
 describe('formatBytes exact scaling of negative and whole-number results', () => {

@@ -143,23 +143,43 @@ describe('installHappyDomShadowFocusShim', () => {
     expect(() => sibling.activeElement).to.throw(TypeError);
   });
 
-  it('is a no-op in a real browser and reports own focus natively', () => {
+  it('is a no-op in a real browser, reports own focus natively, and does not disrupt active shadow focus', () => {
     const before = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')?.get;
-    installHappyDomShadowFocusShim();
-    expect(Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')?.get === before).to.be.true;
     const hosts = [document.createElement('div'), document.createElement('div')];
     const roots = hosts.map((host) => host.attachShadow({ mode: 'open' }));
     const button = document.createElement('button');
     roots[0]?.appendChild(button);
     hosts.forEach((host) => document.body.appendChild(host));
+    let blurs = 0;
+    button.addEventListener('blur', () => { blurs += 1; });
     try {
       button.focus();
+      installHappyDomShadowFocusShim();
+      expect(Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'activeElement')?.get === before).to.be.true;
+      expect(blurs).to.equal(0);
       expect(roots[0]?.activeElement === button).to.be.true;
       expect(roots[1]?.activeElement === null).to.be.true;
     } finally {
       button.blur();
       hosts.forEach((host) => host.remove());
     }
+  });
+
+  it('guardShadowActiveElement restore is idempotent and does not clobber a later install', () => {
+    const { proto, sibling } = fakeRoots();
+    const firstRestore = guardShadowActiveElement(proto, () => true);
+    expect(sibling.activeElement === null).to.be.true;
+    firstRestore?.();
+    expect(() => sibling.activeElement).to.throw(TypeError);
+
+    const secondRestore = guardShadowActiveElement(proto, () => true);
+    firstRestore?.();
+    expect(sibling.activeElement === null, 'stale first restore must leave second install intact').to.be.true;
+
+    const customGetter = () => ({ id: 'custom' });
+    Object.defineProperty(proto, 'activeElement', { configurable: true, get: customGetter });
+    secondRestore?.();
+    expect(Object.getOwnPropertyDescriptor(proto, 'activeElement')?.get === customGetter).to.be.true;
   });
 });
 
@@ -320,6 +340,11 @@ describe('flattenCascadeLayers', () => {
   it('keeps an unterminated block instead of dropping the rest of the sheet', () => {
     expect(flattenCascadeLayers('@layer a{b{c:d}')).to.equal('b{c:d}');
   });
+
+  it('keeps enclosing closing braces when a layer statement omits a semicolon before }', () => {
+    expect(flattenCascadeLayers('@media screen{@layer a, b}.after{color:red}')).to.equal('@media screen{}.after{color:red}');
+    expect(flattenCascadeLayers('@supports (display:grid){a{color:red}@layer x, y}')).to.equal('@supports (display:grid){a{color:red}}');
+  });
 });
 
 describe('installHappyDomCascadeLayerShim', () => {
@@ -376,6 +401,15 @@ describe('installHappyDomCascadeLayerShim', () => {
     expect(proto.replaceSync === wrapped).to.be.true;
     restore();
     expect(proto.replaceSync === original).to.be.true;
+
+    const secondRestore = installHappyDomCascadeLayerShim(proto, () => true);
+    const secondWrapped = proto.replaceSync;
+    restore();
+    expect(proto.replaceSync === secondWrapped, 'stale restore must not clobber subsequent install').to.be.true;
+    const replacement = (): void => {};
+    proto.replaceSync = replacement;
+    secondRestore();
+    expect(proto.replaceSync === replacement, 'restore must not overwrite a third-party wrapper').to.be.true;
   });
 
   it('is a no-op in a real browser, whose CSSOM keeps layer rules', () => {
@@ -465,25 +499,33 @@ describe('Happy DOM shims installed over missing native APIs', () => {
     });
   });
 
-  it('adds case-insensitive dir hints once when the engine lacks them', () => {
+  it('prepends case-insensitive dir hints once before existing head styles when the engine lacks them', () => {
     const view = document.defaultView!;
     const nativeComputed = view.getComputedStyle;
+    const existing = document.createElement('style');
+    existing.textContent = '.existing-author-style{direction:ltr}';
+    document.head.append(existing);
     const before = new Set(document.head.querySelectorAll('style'));
-    withOverridden(navigator, 'userAgent', { get: () => 'Mozilla/5.0 HappyDOM/20' }, () => {
-      view.getComputedStyle = (() => ({ direction: 'ltr' })) as unknown as typeof view.getComputedStyle;
-      try {
-        installHappyDomShims();
-        installHappyDomShims();
-      } finally {
-        view.getComputedStyle = nativeComputed;
-      }
-    });
-    const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style));
     try {
-      expect(added.length).to.equal(1);
-      expect(added[0]!.textContent).to.include('[dir="RtL"]').and.to.include('direction:rtl');
+      withOverridden(navigator, 'userAgent', { get: () => 'Mozilla/5.0 HappyDOM/20' }, () => {
+        view.getComputedStyle = (() => ({ direction: 'ltr' })) as unknown as typeof view.getComputedStyle;
+        try {
+          installHappyDomShims();
+          installHappyDomShims();
+        } finally {
+          view.getComputedStyle = nativeComputed;
+        }
+      });
+      const added = [...document.head.querySelectorAll('style')].filter(style => !before.has(style));
+      try {
+        expect(added.length).to.equal(1);
+        expect(document.head.firstElementChild === added[0]).to.equal(true);
+        expect(added[0]!.textContent).to.include('[dir="RtL"]').and.to.include('direction:rtl');
+      } finally {
+        added.forEach(style => style.remove());
+      }
     } finally {
-      added.forEach(style => style.remove());
+      existing.remove();
     }
   });
 
@@ -533,5 +575,25 @@ describe('installHappyDomResponseBytesShim', () => {
     restore();
     expect(Response.prototype.bytes).to.equal(native);
     expect(() => installHappyDomResponseBytesShim(undefined)()).to.not.throw();
+  });
+
+  it('restore is idempotent and preserves subsequent installs or third-party replacements', () => {
+    class FakeResponse {
+      arrayBuffer(): Promise<ArrayBuffer> { return Promise.resolve(new ArrayBuffer(0)); }
+    }
+    const proto = FakeResponse.prototype as FakeResponse & { bytes?: () => Promise<Uint8Array> };
+    const firstRestore = installHappyDomResponseBytesShim(proto);
+    firstRestore();
+    expect('bytes' in proto).to.equal(false);
+
+    const secondRestore = installHappyDomResponseBytesShim(proto);
+    const installed = proto.bytes;
+    firstRestore();
+    expect(proto.bytes === installed).to.equal(true);
+
+    const customBytes = async (): Promise<Uint8Array> => new Uint8Array([9]);
+    proto.bytes = customBytes;
+    secondRestore();
+    expect(proto.bytes === customBytes).to.equal(true);
   });
 });

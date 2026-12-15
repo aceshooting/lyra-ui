@@ -431,3 +431,68 @@ it('releases a bridge handle whose first attribute write throws', () => {
     expect(target.hasAttribute('lang'), 'the failed handle kept no count').to.equal(false);
   });
 });
+
+it('does not leak subscriptions or refcounts when initial attribute reads or cleanup restoration throw', () => {
+  withActiveLocale(() => {
+    setLyraLocale('fr');
+
+    // Throwing getAttribute('lang') must not register a dangling subscription.
+    const langBlocked = document.createElement('div');
+    let blockLang = true;
+    let langWrites = 0;
+    langBlocked.getAttribute = function (this: Element, name: string): string | null {
+      if (blockLang && name === 'lang') throw new Error('lang read blocked');
+      return Element.prototype.getAttribute.call(this, name);
+    };
+    langBlocked.setAttribute = function (this: Element, name: string, value: string): void {
+      langWrites += 1;
+      Element.prototype.setAttribute.call(this, name, value);
+    };
+    expect(() => bridgeLyraLocale({ target: langBlocked })).to.throw('lang read blocked');
+    blockLang = false;
+    setLyraLocale('de');
+    expect(langWrites).to.equal(0);
+
+    // Throwing getAttribute('dir') must not leak a subscription or inflate an existing handle's count.
+    const dirBlocked = document.createElement('div');
+    dirBlocked.setAttribute('lang', 'en');
+    dirBlocked.setAttribute('dir', 'rtl');
+    let blockDir = true;
+    dirBlocked.getAttribute = function (this: Element, name: string): string | null {
+      if (blockDir && name === 'dir') throw new Error('dir read blocked');
+      return Element.prototype.getAttribute.call(this, name);
+    };
+    const stopLangOnly = bridgeLyraLocale({ target: dirBlocked, direction: false });
+    expect(dirBlocked.getAttribute('lang')).to.equal('de');
+    expect(() => bridgeLyraLocale({ target: dirBlocked, direction: true })).to.throw('dir read blocked');
+    stopLangOnly();
+    expect(dirBlocked.getAttribute('lang')).to.equal('en');
+    expect(dirBlocked.getAttribute('dir')).to.equal('rtl');
+    blockDir = false;
+    setLyraLocale('es');
+    expect(dirBlocked.getAttribute('lang')).to.equal('en');
+
+    // Throwing during cleanup restoration must still unsubscribe and delete target state.
+    const cleanupTarget = document.createElement('div');
+    const stopCleanup = bridgeLyraLocale({ target: cleanupTarget });
+    expect(cleanupTarget.getAttribute('lang')).to.equal('es');
+    let blockRemove = true;
+    let postCleanupWrites = 0;
+    cleanupTarget.removeAttribute = function (this: Element, name: string): void {
+      if (blockRemove) throw new Error('restore remove blocked');
+      Element.prototype.removeAttribute.call(this, name);
+    };
+    expect(() => stopCleanup()).to.throw('restore remove blocked');
+    blockRemove = false;
+    cleanupTarget.setAttribute = function (this: Element, name: string, value: string): void {
+      postCleanupWrites += 1;
+      Element.prototype.setAttribute.call(this, name, value);
+    };
+    setLyraLocale('ja');
+    expect(postCleanupWrites).to.equal(0);
+    const replacement = bridgeLyraLocale({ target: cleanupTarget });
+    expect(cleanupTarget.getAttribute('lang')).to.equal('ja');
+    replacement();
+    expect(cleanupTarget.getAttribute('lang')).to.equal('es');
+  });
+});

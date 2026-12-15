@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from 'lit';
+import { html, nothing, type TemplateResult } from 'lit';
 import { sanitizeCssColor } from '../../../internal/safe-css.js';
 import { callerFormatted } from '../../../internal/caller-format.js';
 import { MAX_PREPARED_LABEL_UNITS, MAX_PREPARED_METADATA_UNITS } from '../../../internal/chart-prepared-series.js';
@@ -462,6 +462,7 @@ export interface HistogramPlotOptions {
   readonly formats: HistogramBuiltinFormatters | undefined;
   readonly labels: readonly string[];
   readonly series: readonly LyraLiteChartSeries[];
+  readonly hostAriaLabel: string | null;
   readonly label: string | null;
   readonly locale: string;
   readonly strings: unknown;
@@ -503,6 +504,7 @@ export function renderHistogramPlot(o: HistogramPlotOptions): TemplateResult {
   const placement = o.placement;
   // Histograms keep the shared 1,000-record ceiling; only a directly authored lite chart admits more.
   return html`<lr-lite-chart part="plot" exportparts="data-table,data-table-toggle,description,legend,legend-item,legend-item-hidden,legend-swatch,limit,sync-crosshair" type="bar" max-labels="auto" ?hidden=${o.hidden ?? false}
+      aria-label=${o.hostAriaLabel ?? nothing}
       .syncGroup=${o.syncGroup} .withoutTooltip=${o.withoutTooltip}
       .annotations=${o.annotations} .axes=${o.axes} .grid=${o.grid}
       .tickFormat=${formats?.tick} .tableCellFormatter=${formats?.table} .pointText=${formats?.point}

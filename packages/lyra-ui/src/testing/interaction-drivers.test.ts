@@ -174,6 +174,40 @@ describe('chooseOption', () => {
 
     expect(el.value).to.equal('has"quote');
   });
+
+  it('rejects disconnected, read-only, vetoed, and aria-disabled targets without hanging', async () => {
+    const detached = document.createElement('lr-combobox') as LyraCombobox;
+    let error: unknown;
+    try { await chooseOption(detached, 'a'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('must be mounted');
+
+    const readonlyBox = (await fixture(html`
+      <lr-combobox readonly><lr-option value="a">Apple</lr-option></lr-combobox>
+    `)) as LyraCombobox;
+    error = undefined;
+    try { await chooseOption(readonlyBox, 'a'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('read-only');
+
+    const vetoed = (await fixture(html`
+      <lr-select><lr-option value="a">Apple</lr-option></lr-select>
+    `)) as LyraSelect;
+    vetoed.addEventListener('lr-show', (event) => event.preventDefault());
+    error = undefined;
+    try { await chooseOption(vetoed, 'a'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('did not open');
+    expect(vetoed.value).to.equal('');
+
+    const withDisabledOption = (await fixture(html`
+      <lr-select>
+        <lr-option value="a">Apple</lr-option>
+        <lr-option value="locked" disabled>Locked</lr-option>
+      </lr-select>
+    `)) as LyraSelect;
+    error = undefined;
+    try { await chooseOption(withDisabledOption, 'locked'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('is disabled');
+    expect(withDisabledOption.value).to.equal('');
+  });
 });
 
 describe('submitConfirmDecision', () => {
@@ -290,6 +324,17 @@ describe('toggleSwitch', () => {
     }
     expect(error).to.be.instanceOf(Error);
     expect(el.checked).to.be.false;
+  });
+
+  it('rejects a never-mounted switch without hanging', async () => {
+    const el = document.createElement('lr-switch') as LyraSwitch;
+    let error: unknown;
+    try {
+      await toggleSwitch(el);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(String(error)).to.include('must be mounted');
   });
 });
 
@@ -559,6 +604,73 @@ describe('openPopover / closePopover', () => {
     try { await openPopover(el); } catch (caught) { error = caught; }
     expect(String(error)).to.include('disabled');
     expect(el.open).to.equal(false);
+  });
+
+  it('supports forElement triggers, rejects hover-card before clicking, validates timeoutMs, and guards disconnected popovers', async () => {
+    const host = await fixture<HTMLElement>(html`
+      <div>
+        <button id="for-element-owner">Inspect</button>
+        <lr-popover style="--show-duration: 0ms; --hide-duration: 0ms"><p>Details</p></lr-popover>
+      </div>
+    `);
+    const owner = host.querySelector('button')!;
+    const el = host.querySelector('lr-popover') as LyraPopover;
+    el.forElement = owner;
+    await el.updateComplete;
+
+    await openPopover(el, { timeoutMs: Infinity });
+    expect(el.open).to.equal(true);
+    await closePopover(el, { via: 'trigger', timeoutMs: Infinity });
+    expect(el.open).to.equal(false);
+
+    el.trigger = 'hover-card';
+    let clicks = 0;
+    owner.addEventListener('click', () => { clicks += 1; });
+    let error: unknown;
+    try { await openPopover(el); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('hover-card');
+    expect(clicks).to.equal(0);
+
+    el.trigger = 'click';
+    for (const invalid of [-1, Number.NaN, Number.NEGATIVE_INFINITY]) {
+      error = undefined;
+      try { await openPopover(el, { timeoutMs: invalid }); } catch (caught) { error = caught; }
+      expect(error).to.be.instanceOf(RangeError);
+      error = undefined;
+      try { await closePopover(el, { timeoutMs: invalid }); } catch (caught) { error = caught; }
+      expect(error).to.be.instanceOf(RangeError);
+    }
+
+    const detached = document.createElement('lr-popover') as LyraPopover;
+    error = undefined;
+    try { await openPopover(detached); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('must be mounted');
+
+    const detachedSwatch = document.createElement('lr-swatch-picker') as LyraSwatchPicker;
+    error = undefined;
+    try { await chooseSwatch(detachedSwatch, 'emerald'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('must be mounted');
+
+    const detachedCurrency = document.createElement('lr-currency-picker') as LyraCurrencyPicker;
+    error = undefined;
+    try { await chooseCurrency(detachedCurrency, 'EUR'); } catch (caught) { error = caught; }
+    expect(String(error)).to.include('must be mounted');
+  });
+
+  it('guards a missing Escape target in closePopover without throwing a TypeError', async () => {
+    const emptyDoc = document.implementation.createDocument(null, null);
+    const fakePopover = {
+      isConnected: true,
+      open: true,
+      ownerDocument: emptyDoc,
+      updateComplete: Promise.resolve(true),
+      addEventListener(): void {},
+      removeEventListener(): void {},
+    } as unknown as LyraPopover;
+    let error: unknown;
+    try { await closePopover(fakePopover); } catch (caught) { error = caught; }
+    expect(error).to.be.instanceOf(Error);
+    expect(String(error)).to.include('no document target');
   });
 });
 

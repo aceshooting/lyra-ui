@@ -1,11 +1,20 @@
 import type { LimitOverrides } from '../snapshot.js';
-import { applySharedStatePatch, parseJsonPatch, type AgentStreamEvent } from '../runtime.js';
+import {
+  DEFAULT_AGENT_STREAM_LIMITS,
+  applySharedStatePatch,
+  parseJsonPatch,
+  type AgentStreamEvent,
+  type AgentStreamLimits,
+} from '../runtime.js';
 import type { ChatMessage, ChatMessageRole, ToolInvocation } from '../types.js';
 import { positiveInteger } from '../../internal/numbers.js';
+import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
+  cloneOwnedValue,
   createProviderSnapshotBudget,
   resolveProviderSnapshotLimits,
   snapshotProviderValue,
+  utf8ByteLength,
   type ProviderSnapshotLimits,
 } from '../snapshot.js';
 
@@ -85,7 +94,10 @@ type EventWithoutCursor = AgentStreamEvent extends infer Event
     : never
   : never;
 
-const encoder = new TextEncoder();
+interface SnapshotMessageEntry {
+  message: ChatMessage;
+  kind: MessageKind;
+}
 
 function resolveLimits(limits: LimitOverrides<AgUiAdapterLimits>): Readonly<AgUiAdapterLimits> {
   return Object.freeze({
@@ -103,14 +115,8 @@ function resolveLimits(limits: LimitOverrides<AgUiAdapterLimits>): Readonly<AgUi
   });
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
-}
-
 function safeType(value: unknown): string | undefined {
-  if (!record(value)) return undefined;
+  if (!isSafeNonArrayObject(value)) return undefined;
   try {
     const descriptor = Object.getOwnPropertyDescriptor(value, 'type');
     return descriptor && 'value' in descriptor && typeof descriptor.value === 'string'
@@ -126,33 +132,44 @@ function role(value: unknown): ChatMessageRole {
 }
 
 function objectArgs(text: string, limits: Readonly<AgUiAdapterLimits>): Record<string, unknown> | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return null;
   try {
-    const parsed: unknown = JSON.parse(text);
+    const parsed: unknown = JSON.parse(trimmed);
     const owned = snapshotProviderValue<unknown>(parsed, createProviderSnapshotBudget(limits));
-    return owned.ok ? record(owned.value) : null;
+    return owned.ok && isSafeNonArrayObject(owned.value) ? owned.value : null;
   } catch {
     return null;
   }
 }
 
-function snapshotMessage(value: unknown, index: number): ChatMessage | null {
-  const source = record(value);
-  if (!source) return null;
-  const id = typeof source['id'] === 'string' ? source['id'] : `snapshot-${index}`;
-  const content = typeof source['content'] === 'string' ? source['content'] : '';
-  if (source['role'] === 'activity') {
-    if (typeof source['activityType'] !== 'string' || !source['activityType'] || !record(source['content'])) return null;
+function snapshotMessage(value: unknown, index: number): SnapshotMessageEntry | null {
+  if (!isSafeNonArrayObject(value)) return null;
+  const id = typeof value['id'] === 'string' && value['id'] ? value['id'] : `snapshot-${index}`;
+  const content = typeof value['content'] === 'string' ? value['content'] : '';
+  if (value['role'] === 'activity') {
+    if (typeof value['activityType'] !== 'string' || !value['activityType'] || !isSafeNonArrayObject(value['content'])) {
+      return null;
+    }
     return {
-      id, role: 'assistant', status: 'sent',
-      parts: [{ id: `${id}:activity`, type: 'data', name: source['activityType'], data: source['content'], state: 'complete' }],
+      kind: 'activity',
+      message: {
+        id,
+        role: 'assistant',
+        status: 'sent',
+        parts: [{ id: `${id}:activity`, type: 'data', name: value['activityType'], data: value['content'], state: 'complete' }],
+      },
     };
   }
-  const partType = source['role'] === 'reasoning' ? 'reasoning' : 'text';
+  const partType = value['role'] === 'reasoning' ? 'reasoning' : 'text';
   return {
-    id,
-    role: role(source['role']),
-    status: 'sent',
-    parts: content ? [{ id: `${id}:${partType}`, type: partType, text: content, state: 'complete' }] : [],
+    kind: partType,
+    message: {
+      id,
+      role: role(value['role']),
+      status: 'sent',
+      parts: content ? [{ id: `${id}:${partType}`, type: partType, text: content, state: 'complete' }] : [],
+    },
   };
 }
 
@@ -163,6 +180,28 @@ function snapshotMessage(value: unknown, index: number): ChatMessage | null {
  * thinking and unknown events are ignored; custom events require explicit host routing.
  */
 export class AgUiStreamAdapter {
+  private static readonly HANDLED_EVENT_TYPES = new Set([
+    'RUN_STARTED',
+    'RUN_FINISHED',
+    'RUN_ERROR',
+    'TEXT_MESSAGE_START',
+    'REASONING_MESSAGE_START',
+    'TEXT_MESSAGE_CONTENT',
+    'REASONING_MESSAGE_CONTENT',
+    'TEXT_MESSAGE_END',
+    'REASONING_MESSAGE_END',
+    'TOOL_CALL_START',
+    'TOOL_CALL_ARGS',
+    'TOOL_CALL_END',
+    'TOOL_CALL_RESULT',
+    'STATE_SNAPSHOT',
+    'STATE_DELTA',
+    'ACTIVITY_SNAPSHOT',
+    'ACTIVITY_DELTA',
+    'CUSTOM',
+    'MESSAGES_SNAPSHOT',
+  ]);
+
   private readonly tools = new Map<string, ToolBuffer>();
   private readonly messages = new Map<string, MessageKind>();
   private readonly activities = new Map<string, ActivityBuffer>();
@@ -211,13 +250,27 @@ export class AgUiStreamAdapter {
     return null;
   }
 
+  private patchLimits(): LimitOverrides<AgentStreamLimits> {
+    return {
+      maxSnapshotDepth: this.limits.maxDepth,
+      maxSnapshotNodes: this.limits.maxNodes,
+      maxSnapshotBytes: this.limits.maxBytes,
+      maxRetainedBytes: Math.max(this.limits.maxBytes, DEFAULT_AGENT_STREAM_LIMITS.maxRetainedBytes),
+      maxTextCharactersPerPart: this.limits.maxStringCharacters,
+      maxStatusMessageCharacters: Math.min(
+        this.limits.maxStringCharacters,
+        DEFAULT_AGENT_STREAM_LIMITS.maxStatusMessageCharacters,
+      ),
+    };
+  }
+
   private activity(messageId: string, activityType: string, content: unknown, eventId?: string): AgentStreamEvent[] {
     const snapshot = snapshotProviderValue<unknown>(content, createProviderSnapshotBudget(this.limits));
     if (!snapshot.ok) {
       return this.failure('Activity content exceeds the configured adapter limit.', 'stream_limit_exceeded');
     }
-    const data = record(snapshot.value);
-    if (!data) return [];
+    if (!isSafeNonArrayObject(snapshot.value)) return [];
+    const data = snapshot.value;
     const previous = this.activities.get(messageId);
     const bytes = this.activityBytes - (previous?.bytes ?? 0) + snapshot.bytes;
     if (bytes > this.limits.maxBytes) {
@@ -251,18 +304,19 @@ export class AgUiStreamAdapter {
   }
 
   private toolInvocation(toolCallId: string, status: ToolInvocation['status']): ToolInvocation {
-    const buffer = this.tools.get(toolCallId) ?? { name: 'tool', argsText: '', argsBytes: 0, args: {} };
+    const buffer = this.tools.get(toolCallId);
     return {
       id: toolCallId,
-      name: buffer.name,
-      args: buffer.args,
+      name: buffer?.name ?? 'tool',
+      args: buffer ? cloneOwnedValue(buffer.args) : {},
       status,
     };
   }
 
   push(event: unknown): AgentStreamEvent[] {
     const eventType = safeType(event);
-    if (!eventType) return [];
+    if (!eventType || !AgUiStreamAdapter.HANDLED_EVENT_TYPES.has(eventType)) return [];
+    if (eventType === 'CUSTOM' && !this.customEventTarget) return [];
     const owned = snapshotProviderValue<unknown>(event, createProviderSnapshotBudget(this.limits));
     if (!owned.ok) {
       return this.failure(
@@ -270,8 +324,8 @@ export class AgUiStreamAdapter {
         owned.failure === 'limit' ? 'stream_limit_exceeded' : 'invalid_provider_event',
       );
     }
-    const source = record(owned.value);
-    if (!source || source['type'] !== eventType) return [];
+    if (!isSafeNonArrayObject(owned.value) || owned.value['type'] !== eventType) return [];
+    const source = owned.value;
     const eventId = typeof source['eventId'] === 'string' ? source['eventId'] : undefined;
 
     switch (eventType) {
@@ -351,13 +405,16 @@ export class AgUiStreamAdapter {
         return rejected ?? [this.emit({ type: 'message-complete', messageId: source['messageId'] }, eventId)];
       }
       case 'TOOL_CALL_START': {
-        if (typeof source['toolCallId'] !== 'string') return [];
+        if (typeof source['toolCallId'] !== 'string' || !source['toolCallId']) return [];
         if (!this.tools.has(source['toolCallId']) && this.tools.size >= this.limits.maxBufferedTools) {
           return this.failure('Buffered tool count exceeds the configured adapter limit.', 'stream_limit_exceeded');
         }
         if (source['toolCallName'] !== undefined && typeof source['toolCallName'] !== 'string') return [];
+        const toolName = typeof source['toolCallName'] === 'string' && source['toolCallName']
+          ? source['toolCallName']
+          : 'tool';
         this.tools.set(source['toolCallId'], {
-          name: source['toolCallName'] as string | undefined ?? 'tool',
+          name: toolName,
           argsText: '',
           argsBytes: 0,
           args: {},
@@ -368,7 +425,7 @@ export class AgUiStreamAdapter {
         }, eventId)];
       }
       case 'TOOL_CALL_ARGS': {
-        if (typeof source['toolCallId'] !== 'string' || typeof source['delta'] !== 'string') return [];
+        if (typeof source['toolCallId'] !== 'string' || !source['toolCallId'] || typeof source['delta'] !== 'string') return [];
         let buffer = this.tools.get(source['toolCallId']);
         if (!buffer) {
           if (this.tools.size >= this.limits.maxBufferedTools) {
@@ -376,7 +433,7 @@ export class AgUiStreamAdapter {
           }
           buffer = { name: 'tool', argsText: '', argsBytes: 0, args: {} };
         }
-        const deltaBytes = encoder.encode(source['delta']).byteLength;
+        const deltaBytes = utf8ByteLength(source['delta']);
         if (deltaBytes > this.limits.maxToolArgumentBytes - buffer.argsBytes) {
           this.tools.delete(source['toolCallId']);
           return this.failure('Tool arguments exceed the configured adapter limit.', 'stream_limit_exceeded');
@@ -391,7 +448,7 @@ export class AgUiStreamAdapter {
         }, eventId)];
       }
       case 'TOOL_CALL_END': {
-        if (typeof source['toolCallId'] !== 'string') return [];
+        if (typeof source['toolCallId'] !== 'string' || !source['toolCallId']) return [];
         const invocation = this.toolInvocation(source['toolCallId'], 'running');
         const buffer = this.tools.get(source['toolCallId']);
         if (buffer) {
@@ -401,7 +458,7 @@ export class AgUiStreamAdapter {
         return [this.emit({ type: 'tool-upsert', invocation }, eventId)];
       }
       case 'TOOL_CALL_RESULT': {
-        if (typeof source['toolCallId'] !== 'string') return [];
+        if (typeof source['toolCallId'] !== 'string' || !source['toolCallId']) return [];
         const invocation = {
           ...this.toolInvocation(source['toolCallId'], 'success'),
           ...(Object.hasOwn(source, 'result') ? { result: source['result'] } : {}),
@@ -414,13 +471,13 @@ export class AgUiStreamAdapter {
           ? [this.emit({ type: 'state-snapshot', snapshot: source['snapshot'] }, eventId)]
           : [];
       case 'STATE_DELTA': {
-        const patch = parseJsonPatch(source['delta']);
+        const patch = parseJsonPatch(source['delta'], this.patchLimits());
         return patch ? [this.emit({ type: 'state-delta', patch }, eventId)] : [];
       }
       case 'ACTIVITY_SNAPSHOT': {
         if (typeof source['messageId'] !== 'string' || !source['messageId']
           || typeof source['activityType'] !== 'string' || !source['activityType']
-          || !record(source['content'])
+          || !isSafeNonArrayObject(source['content'])
           || (source['replace'] !== undefined && typeof source['replace'] !== 'boolean')) return [];
         if (source['replace'] === false && this.messages.has(source['messageId'])) return [];
         return this.activity(source['messageId'], source['activityType'], source['content'], eventId);
@@ -429,10 +486,14 @@ export class AgUiStreamAdapter {
         if (typeof source['messageId'] !== 'string' || typeof source['activityType'] !== 'string') return [];
         const previous = this.activities.get(source['messageId']);
         if (!previous || previous.activityType !== source['activityType']) return [];
-        const patch = parseJsonPatch(source['patch']);
+        const patchLimits = this.patchLimits();
+        const patch = parseJsonPatch(source['patch'], patchLimits);
         if (!patch) return [];
         return this.activity(
-          source['messageId'], source['activityType'], applySharedStatePatch(previous.content, patch), eventId,
+          source['messageId'],
+          source['activityType'],
+          applySharedStatePatch(previous.content, patch, patchLimits),
+          eventId,
         );
       }
       case 'CUSTOM': {
@@ -446,7 +507,7 @@ export class AgUiStreamAdapter {
         }
         if (target === null) return [];
         const ownedTarget = snapshotProviderValue<unknown>(target, createProviderSnapshotBudget(this.limits));
-        const destination = ownedTarget.ok ? record(ownedTarget.value) : null;
+        const destination = ownedTarget.ok && isSafeNonArrayObject(ownedTarget.value) ? ownedTarget.value : null;
         if (!destination || typeof destination['messageId'] !== 'string' || !destination['messageId']
           || typeof destination['partId'] !== 'string' || !destination['partId']) return [];
         const value = snapshotProviderValue<unknown>(source['value'], createProviderSnapshotBudget(this.limits));
@@ -463,20 +524,28 @@ export class AgUiStreamAdapter {
       }
       case 'MESSAGES_SNAPSHOT': {
         if (source['messages'] !== undefined && !Array.isArray(source['messages'])) return [];
-        const messages = (source['messages'] ?? [])
+        const entries = (source['messages'] ?? [])
           .map(snapshotMessage)
-          .filter((message): message is ChatMessage => message !== null);
-        if (messages.length > this.limits.maxBufferedMessages) {
+          .filter((entry): entry is SnapshotMessageEntry => entry !== null);
+        if (entries.length > this.limits.maxBufferedMessages) {
           return this.failure('Buffered message count exceeds the configured adapter limit.', 'stream_limit_exceeded');
         }
-        const activities = new Map<string, ActivityBuffer>();
         const kinds = new Map<string, MessageKind>();
+        for (const { message, kind } of entries) {
+          if (kinds.has(message.id)) return [];
+          kinds.set(message.id, kind);
+        }
+        const activities = new Map<string, ActivityBuffer>();
+        const messages: ChatMessage[] = [];
         let bytes = 0;
-        for (const message of messages) {
+        for (const { message, kind } of entries) {
+          messages.push(message);
           const part = message.parts?.[0];
-          kinds.set(message.id, part?.type === 'data' ? 'activity' : part?.type === 'reasoning' ? 'reasoning' : 'text');
-          if (part?.type !== 'data' || !part.name) continue;
-          const ownedContent = snapshotProviderValue<Record<string, unknown>>(part.data, createProviderSnapshotBudget(this.limits));
+          if (kind !== 'activity' || part?.type !== 'data' || !part.name) continue;
+          const ownedContent = snapshotProviderValue<Record<string, unknown>>(
+            part.data,
+            createProviderSnapshotBudget(this.limits),
+          );
           if (!ownedContent.ok || bytes + ownedContent.bytes > this.limits.maxBytes) {
             return this.failure('Buffered activity content exceeds the configured adapter limit.', 'stream_limit_exceeded');
           }
@@ -493,23 +562,6 @@ export class AgUiStreamAdapter {
           messages,
         }, eventId)];
       }
-      case 'REASONING_START':
-      case 'REASONING_END':
-      case 'REASONING_ENCRYPTED_VALUE':
-      case 'REASONING_MESSAGE_CHUNK':
-      case 'TEXT_MESSAGE_CHUNK':
-      case 'TOOL_CALL_CHUNK':
-      case 'STEP_STARTED':
-      case 'STEP_FINISHED':
-      case 'SUBAGENT_STARTED':
-      case 'SUBAGENT_FINISHED':
-      case 'SUBAGENT_ERROR':
-      case 'THINKING_START':
-      case 'THINKING_END':
-      case 'THINKING_TEXT_MESSAGE_START':
-      case 'THINKING_TEXT_MESSAGE_CONTENT':
-      case 'THINKING_TEXT_MESSAGE_END':
-      case 'RAW':
       default:
         return [];
     }

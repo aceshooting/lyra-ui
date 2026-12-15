@@ -4,7 +4,8 @@
  * Only successful controls take part, exactly as `new FormData(form)` decides.
  */
 export function serialize(form: HTMLFormElement): Record<string, FormDataEntryValue | FormDataEntryValue[]> {
-  return serializeFormData(new FormData(form));
+  const OwnerFormData = form.ownerDocument?.defaultView?.FormData ?? FormData;
+  return serializeFormData(new OwnerFormData(form));
 }
 
 /** The pure core of {@link serialize}: folds any `FormData` into a plain object. Keys are stored

@@ -421,5 +421,102 @@ describe('allDefined', () => {
       expect(thrown).to.be.instanceOf(RangeError);
       await allDefined(document);
     });
+
+    it('lists pending known lr-* tags on timeout when match is omitted and cancels late passes', async () => {
+      const host = await fixture<HTMLElement>(html`<section></section>`);
+      const shadow = host.attachShadow({ mode: 'open' });
+      const pendingEl = document.createElement('lr-divider');
+      let updateReads = 0;
+      Object.defineProperty(pendingEl, 'updateComplete', {
+        configurable: true,
+        get() {
+          updateReads += 1;
+          return Promise.resolve();
+        },
+      });
+      shadow.append(pendingEl);
+
+      let resolveDefined!: (ctor: CustomElementConstructor) => void;
+      const ctor = class extends HTMLElement {};
+      let defined = false;
+      const registry = {
+        get: (name: string) => (defined && name === 'lr-divider' ? ctor : undefined),
+        whenDefined: () => new Promise<CustomElementConstructor>((resolve) => { resolveDefined = resolve; }),
+      } as unknown as CustomElementRegistry;
+      Object.defineProperty(shadow, 'customElementRegistry', {
+        configurable: true,
+        value: registry,
+      });
+
+      const warnings: string[] = [];
+      const original = console.warn;
+      console.warn = (...args: unknown[]) => void warnings.push(args.join(' '));
+      try {
+        await allDefined({ root: host, timeout: 15 });
+        expect(warnings.some((message) => message.includes('lr-divider'))).to.equal(true);
+        defined = true;
+        resolveDefined(ctor);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(updateReads).to.equal(0);
+      } finally {
+        console.warn = original;
+        delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+      }
+    });
+
+    it('traverses root itself, open shadow roots, and scoped registries when match is supplied', async () => {
+      const rootSelf = await fixture<HTMLElement>(html`<dx-match-root-self></dx-match-root-self>`);
+      const shadow = rootSelf.attachShadow({ mode: 'open' });
+      shadow.append(document.createElement('dx-match-shadow-child'));
+
+      let scopedDefined = false;
+      const scopedCtor = class extends HTMLElement {};
+      let resolveScoped!: (ctor: CustomElementConstructor) => void;
+      const scopedRegistry = {
+        get: (name: string) => (scopedDefined && name === 'dx-match-shadow-child' ? scopedCtor : undefined),
+        whenDefined: () => new Promise<CustomElementConstructor>((resolve) => { resolveScoped = resolve; }),
+      } as unknown as CustomElementRegistry;
+      Object.defineProperty(shadow, 'customElementRegistry', {
+        configurable: true,
+        value: scopedRegistry,
+      });
+
+      const warnings: string[] = [];
+      const original = console.warn;
+      console.warn = (...args: unknown[]) => void warnings.push(args.join(' '));
+      try {
+        await allDefined({
+          root: rootSelf,
+          match: (tag) => tag.startsWith('dx-match-'),
+          timeout: 15,
+        });
+        expect(warnings.some((message) => message.includes('dx-match-root-self') && message.includes('dx-match-shadow-child'))).to.equal(true);
+        scopedDefined = true;
+        resolveScoped(scopedCtor);
+      } finally {
+        console.warn = original;
+        delete (shadow as unknown as Record<string, unknown>)['customElementRegistry'];
+      }
+    });
+
+    it('ignores invalid additionalElements without rejecting or leaking unhandled rejections', async () => {
+      const unhandled: unknown[] = [];
+      const onUnhandled = (event: PromiseRejectionEvent): void => {
+        event.preventDefault();
+        unhandled.push(event.reason);
+      };
+      window.addEventListener('unhandledrejection', onUnhandled);
+      try {
+        await allDefined({
+          root: document.createDocumentFragment(),
+          additionalElements: ['div', 'font-face'],
+          timeout: 50,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(unhandled.length).to.equal(0);
+      } finally {
+        window.removeEventListener('unhandledrejection', onUnhandled);
+      }
+    });
   });
 });

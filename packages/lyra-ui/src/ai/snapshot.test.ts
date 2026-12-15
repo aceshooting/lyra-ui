@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
   createProviderSnapshotBudget,
   snapshotProviderValue,
+  utf8ByteLength,
 } from './snapshot.js';
 
 it('recursively owns provider data without retaining caller aliases', () => {
@@ -127,4 +128,109 @@ it('skips non-enumerable properties instead of copying them', () => {
   const result = snapshotProviderValue(source);
   expect(result.ok).to.equal(true);
   if (result.ok) expect({ ...(result.value as Record<string, unknown>) }).to.deep.equal({ shown: 1 });
+});
+
+it('brand-checks dates without invoking untrusted methods and rejects spoofed or subclassed dates', () => {
+  let methodCalls = 0;
+
+  const spoofedBare = Object.create(Date.prototype) as Record<string, unknown>;
+  expect(snapshotProviderValue(spoofedBare)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  const spoofedMethods = Object.assign(Object.create(Date.prototype) as Record<string, unknown>, {
+    getTime: () => {
+      methodCalls += 1;
+      return 0;
+    },
+    toISOString: () => {
+      methodCalls += 1;
+      return '2026-01-01T00:00:00.000Z';
+    },
+  });
+  expect(snapshotProviderValue(spoofedMethods)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  class SubDate extends Date {}
+  const subDate = new SubDate('2026-08-14T00:00:00.000Z');
+  expect(snapshotProviderValue(subDate)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  const overriddenEnumerable = new Date('2026-08-14T00:00:00.000Z');
+  overriddenEnumerable.toISOString = () => {
+    methodCalls += 1;
+    return 'spoofed';
+  };
+  expect(snapshotProviderValue(overriddenEnumerable)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  const overriddenHidden = new Date('2026-08-14T00:00:00.000Z');
+  Object.defineProperty(overriddenHidden, 'toISOString', {
+    value: () => {
+      methodCalls += 1;
+      return 'spoofed';
+    },
+    enumerable: false,
+  });
+  expect(snapshotProviderValue(overriddenHidden)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  const proxiedDate = new Proxy(new Date('2026-08-14T00:00:00.000Z'), {});
+  expect(snapshotProviderValue(proxiedDate)).to.deep.include({ ok: false, failure: 'invalid' });
+
+  expect(methodCalls).to.equal(0);
+});
+
+it('accepts genuine cross-realm dates and rejects cross-realm date subclasses or invalid dates', () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const foreignWindow = iframe.contentWindow as unknown as { Date: DateConstructor };
+    const foreignDate = new foreignWindow.Date('2026-08-14T00:00:00.000Z');
+    const result = snapshotProviderValue({ at: foreignDate });
+    expect(result.ok).to.equal(true);
+    if (result.ok) expect(result.value).to.deep.equal({ at: '2026-08-14T00:00:00.000Z' });
+
+    const invalidForeignDate = new foreignWindow.Date(Number.NaN);
+    expect(snapshotProviderValue(invalidForeignDate)).to.deep.include({
+      ok: false,
+      failure: 'invalid',
+      reason: 'provider snapshot contains an invalid date',
+    });
+
+    class ForeignSubDate extends foreignWindow.Date {}
+    expect(snapshotProviderValue(new ForeignSubDate('2026-08-14T00:00:00.000Z'))).to.deep.include({
+      ok: false,
+      failure: 'invalid',
+    });
+  } finally {
+    iframe.remove();
+  }
+});
+
+it('computes exact UTF-8 byte lengths across surrogates without invoking TextEncoder', () => {
+  const encoder = new TextEncoder();
+  const samples = [
+    '',
+    'ascii',
+    'café',
+    '日本語',
+    '😀',
+    '\ud83d',
+    '\ude00',
+    '\ude00\ud83d',
+    '\ud800\ud83d\ude00',
+    'mix-é-中-😀-\ud83d-end',
+  ];
+  for (const sample of samples) {
+    expect(utf8ByteLength(sample), JSON.stringify(sample)).to.equal(encoder.encode(sample).byteLength);
+  }
+
+  const originalEncode = TextEncoder.prototype.encode;
+  let encodeCalls = 0;
+  TextEncoder.prototype.encode = function (this: TextEncoder, input?: string): Uint8Array<ArrayBuffer> {
+    encodeCalls += 1;
+    return originalEncode.call(this, input);
+  };
+  try {
+    const snapped = snapshotProviderValue({ text: 'café 😀 \ud83d', items: ['日本語'] });
+    expect(snapped.ok).to.equal(true);
+  } finally {
+    TextEncoder.prototype.encode = originalEncode;
+  }
+  expect(encodeCalls).to.equal(0);
 });

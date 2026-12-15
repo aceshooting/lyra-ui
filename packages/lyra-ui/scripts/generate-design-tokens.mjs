@@ -313,23 +313,25 @@ ${block('light')}
   }
 
   :where(.lr-token-dark, [data-lr-design-token-mode='dark']) {
-    color-scheme: dark;
 ${block('dark')}
   }
 }
 
-/* Each fixture scope is also a mode scope: it sets the two inherited mode switches, so mode-neutral
-   scopes, specialist palettes and boundaries that re-resolve inputs below it keep the fixture's
-   mode. The switches sit in theme.css's mode sublayer and outrank its zero-specificity root and
-   operating-system defaults in either stylesheet order; an explicit Lyra mode on the same element
-   (data-lr-mode, data-lr-theme="light|dark", .lr-light, .lr-dark) wins over the fixture. */
+/* Each fixture scope is also a mode scope: it sets color-scheme and the two inherited mode switches,
+   so light-dark(), native chrome, mode-neutral scopes, specialist palettes and boundaries that
+   re-resolve inputs below it keep the fixture's mode. They sit in theme.css's mode sublayer and
+   outrank its zero-specificity root and operating-system defaults in either stylesheet order; an
+   explicit Lyra mode on the same element (data-lr-mode, data-lr-theme="light|dark", .lr-light,
+   .lr-dark) wins over the fixture. */
 @layer lr-theme-preset.mode {
   ${fixtureModeSelector('light')} {
+    color-scheme: light;
     --_lr-dark-on: initial;
     --_lr-light-on: ;
   }
 
   ${fixtureModeSelector('dark')} {
+    color-scheme: dark;
     --_lr-dark-on: ;
     --_lr-light-on: initial;
   }

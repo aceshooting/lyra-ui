@@ -3,6 +3,7 @@ import '../../lr-chip-group.js';
 import '../../lr-chip.js';
 import type { LyraChipGroup } from '../../lr-chip-group.js';
 import type { LyraChip } from '../../lr-chip.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const chip = (value: string, label = value): LyraChip => {
   const element = document.createElement('lr-chip') as LyraChip;
@@ -104,4 +105,15 @@ it('defers pushing selection onto child chips until a hydrating first update has
   await group.updateComplete;
   expect(child.toggleable, 'the server-equivalent first update leaves the chip alone').to.equal(false);
   await waitUntil(() => child.toggleable && child.selected, 'the corrective update presses the chip');
+});
+
+it('renders no template indentation under an inherited preserving white-space', async () => {
+  const group = await fixture<LyraChipGroup>(html`<lr-chip-group max-visible="1" style="white-space: pre-wrap"
+    ><lr-chip>One</lr-chip><lr-chip>Two</lr-chip><lr-chip>Three</lr-chip></lr-chip-group
+  >`);
+  await group.updateComplete;
+  expect(renderedTemplateWhitespace(group.shadowRoot!)).to.deep.equal([]);
+  indicator(group)!.click();
+  await group.updateComplete;
+  expect(renderedTemplateWhitespace(group.shadowRoot!)).to.deep.equal([]);
 });

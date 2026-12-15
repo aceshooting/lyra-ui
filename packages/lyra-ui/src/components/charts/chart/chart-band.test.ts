@@ -4,7 +4,7 @@ import { resetMouse } from '../../../../test/wtr-mouse.js';
 import '../../lr-chart.js';
 import type { LyraChart } from './chart.class.js';
 import type { LyraChartSeries } from './chart-types.js';
-import { chartBandOpacity, drawChartBands } from './chart-band.js';
+import { chartBandOpacity, drawChartBands, extendChartBandLimits } from './chart-band.js';
 
 interface Scale { min: number; max: number; getPixelForValue(value: number): number }
 interface Runtime {
@@ -333,4 +333,92 @@ it('paints fitAxes: false helpers without letting them stretch automatic linear 
   await el.updateComplete;
   expect(scales().x.min).to.be.at.most(-50);
   expect(scales().x.max).to.be.at.least(90);
+});
+
+it('skips non-positive band bounds on logarithmic scales and breaks runs on non-finite base pixels', async () => {
+  const logScale = {
+    axis: 'y',
+    type: 'logarithmic',
+    min: 10,
+    getPixelForValue: (value: number) => value,
+  };
+  const bandDataset = { lyraBandLower: [0, -5, 2, Number.NaN] };
+  extendChartBandLimits(
+    {
+      data: { datasets: [bandDataset] },
+      isDatasetVisible: () => true,
+      getDatasetMeta: () => ({ type: 'line', vScale: logScale }),
+    },
+    logScale,
+  );
+  expect(logScale.min).to.equal(2);
+
+  const nonPositiveOnly = {
+    axis: 'y',
+    type: 'logarithmic',
+    min: 10,
+    getPixelForValue: (value: number) => value,
+  };
+  extendChartBandLimits(
+    {
+      data: { datasets: [{ lyraBandLower: [0, -2] }] },
+      isDatasetVisible: () => true,
+      getDatasetMeta: () => ({ type: 'line', vScale: nonPositiveOnly }),
+    },
+    nonPositiveOnly,
+  );
+  expect(nonPositiveOnly.min).to.equal(10);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 40;
+  canvas.height = 40;
+  const ctx = canvas.getContext('2d')!;
+  const lineToCalls: [number, number][] = [];
+  const originalLineTo = ctx.lineTo.bind(ctx);
+  ctx.lineTo = (x: number, y: number) => {
+    lineToCalls.push([x, y]);
+    originalLineTo(x, y);
+  };
+  const queried: number[] = [];
+  const brokenScale = {
+    axis: 'y',
+    type: 'logarithmic',
+    min: 1,
+    getPixelForValue: (value: number) => {
+      queried.push(value);
+      return value === 4 ? Number.NaN : value * 2;
+    },
+  };
+  drawChartBands(
+    {
+      data: { datasets: [{ lyraBandLower: [2, 0, 4, 3, 5], backgroundColor: 'rgb(255, 0, 0)' }] },
+      ctx,
+      isDatasetVisible: () => true,
+      getDatasetMeta: () => ({
+        type: 'line',
+        vScale: brokenScale,
+        data: [
+          { x: 0, y: 1 },
+          { x: 5, y: 1 },
+          { x: 10, y: 1 },
+          { x: 15, y: 1 },
+          { x: 20, y: 1 },
+        ],
+      }),
+    },
+    () => 1,
+  );
+  expect(queried).to.deep.equal([2, 4, 3, 5]);
+  expect(lineToCalls.length).to.be.greaterThan(0);
+  expect(lineToCalls.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))).to.equal(true);
+
+  const el = await mount([{ ...BAND, lower: [2, 2, -5, 2], upper: [8, 8, 8, 8] }], { scaleType: 'logarithmic' });
+  const chart = runtime(el);
+  expect(chart.scales['y']!.min).to.be.greaterThan(0);
+  expect(chart.scales['y']!.min).to.be.at.most(2);
+  const validX = (chart.scales['x']!.getPixelForValue(0) + chart.scales['x']!.getPixelForValue(1)) / 2;
+  const brokenX = (chart.scales['x']!.getPixelForValue(2) + chart.scales['x']!.getPixelForValue(3)) / 2;
+  const midY = chart.scales['y']!.getPixelForValue(5);
+  expect(pixelAt(el, validX, midY).slice(0, 3)).to.deep.equal([255, 0, 0]);
+  expect(pixelAt(el, brokenX, midY).slice(0, 3)).not.to.deep.equal([255, 0, 0]);
 });

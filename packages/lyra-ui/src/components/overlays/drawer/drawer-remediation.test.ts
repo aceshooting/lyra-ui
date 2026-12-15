@@ -39,6 +39,10 @@ describe('lr-drawer remediation', () => {
     const el = await mount('placement="right"');
     const rect = panelOf(el).getBoundingClientRect();
     const attributeValue = el.placement;
+    const initialAttribute = el.getAttribute('placement');
+    el.setAttribute('placement', 'bogus');
+    await el.updateComplete;
+    const repairedAttribute = [el.placement, el.getAttribute('placement')];
     el.placement = 'sideways' as string as LyraDrawerPlacement;
     await el.updateComplete;
     const written = [el.placement, el.getAttribute('placement')];
@@ -47,6 +51,8 @@ describe('lr-drawer remediation', () => {
     const cleared = el.placement;
     await close(el);
     expect(attributeValue).to.equal('end');
+    expect(initialAttribute).to.equal('end');
+    expect(repairedAttribute).to.deep.equal(['end', 'end']);
     expect(window.innerWidth - rect.right < 20, 'the panel rests at the inline end').to.equal(true);
     expect(written).to.deep.equal(['end', 'end']);
     expect(cleared).to.equal('end');

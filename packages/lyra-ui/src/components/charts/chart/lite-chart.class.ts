@@ -385,14 +385,16 @@ function snapToStep(value: number, step: number): number {
 }
 
 function safeDomainTicks(lo: number, hi: number, count: number): number[] {
-  return Array.from({ length: Math.max(1, count) + 1 }, (_, index) => {
-    if (index === 0) return lo;
-    if (index === count) return hi;
-    const ratio = index / count;
+  const ticks: number[] = [];
+  const total = Math.max(1, count);
+  for (let index = 0; index <= total; index++) {
+    const ratio = index / total;
     // No clean step exists on this fallback path; 15 significant digits still drop the binary
     // noise of the interpolation (0.3 * 0.75 is 0.22499999999999998).
-    return Number((lo * (1 - ratio) + hi * ratio).toPrecision(15));
-  }).filter(Number.isFinite);
+    const value = index === 0 ? lo : index === total ? hi : Number((lo * (1 - ratio) + hi * ratio).toPrecision(15));
+    if (Number.isFinite(value) && ticks.at(-1) !== value) ticks.push(value);
+  }
+  return ticks;
 }
 
 /** Readable positive ticks inside the unchanged logarithmic domain, including both bounds. */
@@ -427,12 +429,20 @@ function niceDomain(dataLo: number, dataHi: number, beginAtZero: boolean, count:
   let lo = beginAtZero ? Math.min(0, dataLo) : dataLo;
   let hi = beginAtZero ? Math.max(0, dataHi) : dataHi;
   if (lo === hi) {
-    if (Math.abs(lo) > Number.MAX_VALUE / 2) {
-      lo = lo > 0 ? lo / 2 : lo;
-      hi = hi < 0 ? hi / 2 : hi;
-    } else {
+    if (Math.abs(lo) <= Number.MAX_VALUE / 2 && lo - 1 !== lo && hi + 1 !== hi) {
       lo -= 1;
       hi += 1;
+    } else {
+      const pad = Math.max(1, Math.abs(lo) * 0.1);
+      const nextLo = lo - pad;
+      const nextHi = hi + pad;
+      if (Number.isFinite(nextLo) && Number.isFinite(nextHi) && nextHi > nextLo) {
+        lo = nextLo;
+        hi = nextHi;
+      } else {
+        lo = lo > 0 ? lo / 2 : lo;
+        hi = hi < 0 ? hi / 2 : hi;
+      }
     }
   }
   const span = hi - lo;
@@ -455,7 +465,7 @@ function niceDomain(dataLo: number, dataHi: number, beginAtZero: boolean, count:
   const ticks: number[] = [];
   for (let index = 0; index <= slots; index++) {
     const value = snap(lo + index * step);
-    if (Number.isFinite(value)) ticks.push(value);
+    if (Number.isFinite(value) && ticks.at(-1) !== value) ticks.push(value);
   }
   if (ticks.at(-1) !== hi) ticks.push(hi);
   return { lo, hi, ticks };
@@ -1578,7 +1588,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
    *  being focusable/tab-stoppable/announced) — a real accessibility/visibility gap for
    *  heterogeneous-magnitude stacked data. `type="bar"` only; a value of exactly `0` is unaffected
    *  (that's `skipZero`'s job, not this one's). Finite values are capped at 1,000,000px to keep
-   *  derived SVG geometry practical. Unset (the default) uses `Math.max(0, y2 - y1)` exactly, with no floor. Authored floors can exceed the available plot height. Linear and
+   *  derived SVG geometry practical. Unset (the default) uses `Math.max(0, y2 - y1)` exactly, with no floor. Authored floors can exceed the available plot height. Linear, square-root and
    *  logarithmic stacks push subsequent segments along their signed pixel cursor. */
   @property({ converter: blankNumberConverter(undefined), attribute: 'min-bar-height' }) minBarHeight?: number;
   /** Category indexes to mark `data-selected` on bars and points across every dataset. The
@@ -2080,13 +2090,20 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     const endLeft = `clamp(var(--lr-icon-button-size) * 1.5, max(${percent(shown.end + 1)}, ${middle} + var(--lr-icon-button-size) * 0.75), 100%)`;
     const sample = this.recordSample();
     const displayDatasets = this.displayDatasets;
+    const seriesIndexes = sample.seriesIndexes;
     let paths: readonly string[];
     const memo = this.overviewPathsMemo;
-    if (memo && memo.datasets === displayDatasets && memo.seriesIndexes === sample.seriesIndexes && memo.count === count) {
+    if (
+      memo &&
+      memo.datasets === displayDatasets &&
+      memo.count === count &&
+      memo.seriesIndexes.length === seriesIndexes.length &&
+      memo.seriesIndexes.every((index, i) => index === seriesIndexes[i])
+    ) {
       paths = memo.paths;
     } else {
       const bucket = Math.max(1, Math.ceil(count / OVERVIEW_BUCKETS));
-      const series = sample.seriesIndexes.map(index => displayDatasets[index]!.data);
+      const series = seriesIndexes.map(index => displayDatasets[index]!.data);
       let lo = Number.POSITIVE_INFINITY;
       let hi = Number.NEGATIVE_INFINITY;
       for (const data of series) {
@@ -2095,7 +2112,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         }
       }
       // A 10% inset keeps the extremes' strokes inside the strip.
-      const y = (value: number) => hi > lo ? Number((90 - ((value - lo) / (hi - lo)) * 80).toFixed(2)) : 50;
+      const y = (value: number) => hi > lo ? Number((90 - domainFraction(value, lo, hi) * 80).toFixed(2)) : 50;
       paths = Number.isFinite(lo) ? series.map(data => {
         let d = '';
         let pen = false;
@@ -2116,7 +2133,7 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         }
         return d;
       }).filter(Boolean) : [];
-      this.overviewPathsMemo = { datasets: displayDatasets, seriesIndexes: sample.seriesIndexes, count, paths };
+      this.overviewPathsMemo = { datasets: displayDatasets, seriesIndexes, count, paths };
     }
     return html`<div
       part="overview"
@@ -3757,21 +3774,57 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
     return `M${x},${y + r} Q${x},${y} ${x + r},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h} H${x} Z`;
   }
 
+  private domainMemo?: {
+    visible: readonly LyraLiteChartSeries[];
+    preparedModel: PreparedChartModel | undefined;
+    type: LyraLiteChartType;
+    stacked: boolean;
+    withoutZeroBaseline: boolean;
+    scale: LyraLiteChartScale;
+    annotations: readonly LyraChartAnnotation[];
+    zoomStart: number;
+    zoomEnd: number;
+    value: { lo: number; hi: number; ticks: number[] };
+  };
+
   private domain() {
+    const visibility = this.seriesVisibility();
+    const preparedModel = this.preparedModel;
+    const type = this.effectiveType;
+    const stacked = this.stacked;
+    const withoutZeroBaseline = this.withoutZeroBaseline;
+    const scale = this.scale;
+    const annotations = this.resolvedAnnotations();
+    const zoom = preparedModel?.kind === 'series' ? null : this.zoomWindow();
+    const zoomStart = zoom?.start ?? 0;
+    const zoomEnd = zoom ? zoom.end : this.recordCount() - 1;
+    const memo = this.domainMemo;
+    if (
+      memo &&
+      memo.visible === visibility.visible &&
+      memo.preparedModel === preparedModel &&
+      memo.type === type &&
+      memo.stacked === stacked &&
+      memo.withoutZeroBaseline === withoutZeroBaseline &&
+      memo.scale === scale &&
+      memo.annotations === annotations &&
+      memo.zoomStart === zoomStart &&
+      memo.zoomEnd === zoomEnd
+    ) {
+      return memo.value;
+    }
     let lo = Infinity;
     let hi = -Infinity;
-    const visibility = this.seriesVisibility();
-    if (this.preparedModel?.kind === 'series') {
+    if (preparedModel?.kind === 'series') {
       for (const index of visibility.indexes) {
-        const domain = this.preparedModel.series[index]?.yDomain;
+        const domain = preparedModel.series[index]?.yDomain;
         if (domain) { lo = Math.min(lo, domain.min); hi = Math.max(hi, domain.max); }
       }
-    } else if (this.effectiveType === 'bar' && this.stacked) {
+    } else if (type === 'bar' && stacked) {
       // Stacked bars: each category's extent is the sum of its (signed)
       // positive/negative segments, not the max single value.
-      const zoom = this.zoomWindow();
-      const count = zoom ? zoom.end + 1 : this.recordCount();
-      for (let i = zoom?.start ?? 0; i < count; i++) {
+      const count = zoomEnd + 1;
+      for (let i = zoomStart; i < count; i++) {
         let pos = 0;
         let neg = 0;
         for (const s of visibility.visible) {
@@ -3784,11 +3837,9 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         hi = Math.max(hi, pos);
       }
     } else {
-      const zoom = this.zoomWindow();
       for (const s of visibility.visible) {
-        const start = zoom ? zoom.start : 0;
-        const end = zoom ? Math.min(zoom.end, s.data.length - 1) : s.data.length - 1;
-        for (let i = start; i <= end; i++) {
+        const end = Math.min(zoomEnd, s.data.length - 1);
+        for (let i = zoomStart; i <= end; i++) {
           const v = s.data[i];
           if (v == null || !Number.isFinite(v)) continue;
           lo = Math.min(lo, v);
@@ -3800,20 +3851,33 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       lo = 0;
       hi = 1;
     }
-    for (const annotation of this.resolvedAnnotations()) {
+    for (const annotation of annotations) {
       if (annotation.axis === 'x') continue;
       for (const value of [annotation.value ?? annotation.from, annotation.value ?? annotation.to]) {
-        if (value === undefined || (this.scale === 'logarithmic' && value <= 0)) continue;
+        if (value === undefined || (scale === 'logarithmic' && value <= 0)) continue;
         lo = Math.min(lo, value);
         hi = Math.max(hi, value);
       }
     }
-    const domain = niceDomain(lo, hi, !this.withoutZeroBaseline, TICK_COUNT);
-    if (this.scale === 'logarithmic') {
+    const domain = niceDomain(lo, hi, !withoutZeroBaseline, TICK_COUNT);
+    let value = domain;
+    if (scale === 'logarithmic') {
       const ticks = logarithmicTicks(this.logDomainFloor(domain.lo, domain.hi), domain.hi, TICK_COUNT);
-      if (ticks) return { ...domain, ticks };
+      if (ticks) value = { ...domain, ticks };
     }
-    return domain;
+    this.domainMemo = {
+      visible: visibility.visible,
+      preparedModel,
+      type,
+      stacked,
+      withoutZeroBaseline,
+      scale,
+      annotations,
+      zoomStart,
+      zoomEnd,
+      value,
+    };
+    return value;
   }
 
   private emitCategory({ index, label }: InteractiveMark): void {
@@ -4166,36 +4230,35 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
       const origin = barOrigins.get(i)!;
       const slotStart = origin + (slot - groupW) / 2;
       const segments: TemplateResult[] | undefined = byCategory ? [] : undefined;
-      let stackPos = 0; // running positive-side offset (value units) -- kept only for the stackedSqrt branch below
-      let stackNeg = 0; // running negative-side offset (value units) -- kept only for the stackedSqrt branch below
-      // Running PIXEL cursors for the plain (non-sqrt) stacked case: each segment's own edge derives
-      // from wherever the previous (possibly minBarHeight-floored) segment actually ended on screen,
-      // not from re-deriving position from cumulative value -- this is what makes a floored segment's
+      // Running PIXEL cursors for stacked bars: each segment's own edge derives from wherever the
+      // previous (possibly minBarHeight-floored) segment actually ended on screen, not from
+      // re-deriving position from cumulative value -- this is what makes a floored segment's
       // inflation "push" the next segment instead of being silently overdrawn by it.
       let posPixelTop = zeroY;
       let negPixelBottom = zeroY;
+      const posTotal = posTotals.get(i) ?? 0;
+      const negTotal = -(negTotals.get(i) ?? 0);
       // sqrt-compressed pixel height of this category's positive/negative stack total, computed once
       // per category (not per segment) -- see barValueToY()'s doc comment for why this differs from
-      // the old, buggy per-segment-cumulative-position sqrt. Scaled against each side's own available
-      // room (posAvailH/negAvailH), not the full plotH, so the compressed stack stops at the zero line.
-      // The pre-pass above filled both totals maps for every sampled row whenever stackedSqrt is set.
+      // per-segment cumulative sqrt. Scaled against each side's own available room
+      // (posAvailH/negAvailH), not the full plotH, so the compressed stack stops at the zero line.
       const posCompressedH = stackedSqrt
-        ? Math.sqrt(Math.min(domainMax, posTotals.get(i)!) / domainMax) * posAvailH
+        ? Math.sqrt(Math.min(domainMax, posTotal) / domainMax) * posAvailH
         : 0;
       const negCompressedH = stackedSqrt
-        ? Math.sqrt(Math.min(negDomainMax, -negTotals.get(i)!) / negDomainMax) * negAvailH
+        ? Math.sqrt(Math.min(negDomainMax, negTotal) / negDomainMax) * negAvailH
         : 0;
-      const logTotal = posTotals.get(i) ?? 0;
-      const logStackH = stackedLog ? this.valueFraction(logTotal, lo, hi) * plotH : 0;
-      // Normalize by the finite total before summing shares: the raw positive sum may saturate at
-      // Number.MAX_VALUE, but its displayed extent must still be partitioned exactly once.
-      let logShareTotal = 0;
-      if (stackedLog && logTotal > 0) {
+      const logStackH = stackedLog ? this.valueFraction(posTotal, lo, hi) * plotH : 0;
+      // Normalize by the finite signed total before summing shares: the raw sum may saturate at
+      // +/-Number.MAX_VALUE, but its displayed extent must still be partitioned exactly once.
+      let posShareTotal = 0;
+      let negShareTotal = 0;
+      if ((stackedSqrt || stackedLog) && (posTotal > 0 || (stackedSqrt && negTotal > 0))) {
         for (const datasetIndex of recordSample.seriesIndexes) {
           const value = this.displayDatasets[datasetIndex]?.data[i];
-          if (value != null && Number.isFinite(value) && value > 0) {
-            logShareTotal += value / logTotal;
-          }
+          if (value == null || !Number.isFinite(value)) continue;
+          if (value > 0 && posTotal > 0) posShareTotal += value / posTotal;
+          else if (stackedSqrt && value < 0 && negTotal > 0) negShareTotal += -value / negTotal;
         }
       }
       recordSample.seriesIndexes.forEach((di, sampledDatasetIndex) => {
@@ -4213,38 +4276,33 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         let rectX: number;
         let y1: number;
         let y2: number;
-        if (this.stacked && stackedSqrt) {
+        if (this.stacked) {
           rectX = slotStart;
-          if (v >= 0) {
-            // Split the category's already-compressed total height linearly
-            // by this segment's share of the category's own positive total
-            // -- proportional by construction, unlike compressing each
-            // segment's absolute cumulative position independently.
-            const total = posTotals.get(i)!;
-            const shareLo = total > 0 ? stackPos / total : 0;
-            const nextStackPos = finiteAdd(stackPos, v);
-            const shareHi = total > 0 ? nextStackPos / total : 0;
-            y1 = zeroY - shareHi * posCompressedH;
-            y2 = zeroY - shareLo * posCompressedH;
-            stackPos = nextStackPos;
+          let naturalH: number;
+          if (stackedSqrt) {
+            // Split the category's compressed signed total linearly by each segment's normalized
+            // share, then stack via the signed pixel cursor so minBarHeight pushes later segments.
+            naturalH = v > 0 && posShareTotal > 0
+              ? (v / posTotal / posShareTotal) * posCompressedH
+              : v < 0 && negShareTotal > 0
+                ? (-v / negTotal / negShareTotal) * negCompressedH
+                : 0;
+          } else if (stackedLog) {
+            // Map the positive total once, then partition that extent by raw positive shares.
+            // The pixel cursor preserves the opt-in floor's push/overflow behavior.
+            naturalH = v > 0 && posShareTotal > 0 ? (v / posTotal / posShareTotal) * logStackH : 0;
+          } else if (v >= 0) {
+            // A segment's own proportional height (linear scale) depends only on its own value,
+            // not on where it sits in the stack -- compute it in isolation, floor it, then stack
+            // from the running pixel cursor rather than from cumulative value.
+            naturalH = clampSvgLength(
+              Math.max(0, zeroY - this.barValueToY(v, plotY, plotH, lo, hi)),
+            );
           } else {
-            // Unlike the positive-side `total > 0` guard above (reachable: an included v === 0
-            // segment can leave `pos` at exactly 0), `total` here can never be 0 or negative --
-            // this branch only runs for a strictly negative v, and that same v already
-            // contributed to negTotals[i] in the pre-pass above, making it strictly negative too.
-            const total = -negTotals.get(i)!;
-            const shareLo = -stackNeg / total;
-            const nextStackNeg = finiteAdd(stackNeg, v);
-            const shareHi = -nextStackNeg / total;
-            y1 = zeroY + shareLo * negCompressedH;
-            y2 = zeroY + shareHi * negCompressedH;
-            stackNeg = nextStackNeg;
+            naturalH = clampSvgLength(
+              Math.max(0, this.barValueToY(v, plotY, plotH, lo, hi) - zeroY),
+            );
           }
-        } else if (stackedLog) {
-          rectX = slotStart;
-          // Map the positive total once, then partition that extent by raw positive shares.
-          // The pixel cursor preserves the opt-in floor's push/overflow behavior.
-          const naturalH = v > 0 && logShareTotal > 0 ? (v / logTotal / logShareTotal) * logStackH : 0;
           const segH = clampSvgLength(
             minBarHeight != null && v !== 0 && naturalH < minBarHeight ? minBarHeight : naturalH,
           );
@@ -4253,32 +4311,6 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
             y1 = clampSvgCoordinate(finiteAdd(posPixelTop, -segH), posPixelTop);
             posPixelTop = y1;
           } else {
-            y1 = negPixelBottom;
-            y2 = clampSvgCoordinate(finiteAdd(negPixelBottom, segH), negPixelBottom);
-            negPixelBottom = y2;
-          }
-        } else if (this.stacked) {
-          rectX = slotStart;
-          if (v >= 0) {
-            // A segment's own proportional height (linear scale) depends only on its own value,
-            // not on where it sits in the stack -- compute it in isolation, floor it, then stack
-            // from the running pixel cursor rather than from cumulative value.
-            const naturalH = clampSvgLength(
-              Math.max(0, zeroY - this.barValueToY(v, plotY, plotH, lo, hi)),
-            );
-            const segH = clampSvgLength(
-              minBarHeight != null && v !== 0 && naturalH < minBarHeight ? minBarHeight : naturalH,
-            );
-            y2 = posPixelTop;
-            y1 = clampSvgCoordinate(finiteAdd(posPixelTop, -segH), posPixelTop);
-            posPixelTop = y1;
-          } else {
-            const naturalH = clampSvgLength(
-              Math.max(0, this.barValueToY(v, plotY, plotH, lo, hi) - zeroY),
-            );
-            const segH = clampSvgLength(
-              minBarHeight != null && v !== 0 && naturalH < minBarHeight ? minBarHeight : naturalH,
-            );
             y1 = negPixelBottom;
             y2 = clampSvgCoordinate(finiteAdd(negPixelBottom, segH), negPixelBottom);
             negPixelBottom = y2;
@@ -4306,16 +4338,12 @@ export class LyraLiteChart extends LyraElement<LyraLiteChartEventMap> {
         const titleText = this.withBandContext(barText, i);
         const w = clampSvgLength(Math.max(0, barW));
         let h = clampSvgLength(Math.max(0, y2 - y1));
-        // A nonzero value's segment can round to sub-pixel and become
-        // visually/indistinguishable from absent -- minBarHeight floors it,
-        // pulling y1 upward by the same amount so the segment still
-        // terminates at its correct baseline (a floored segment "pushes" any
-        // segments stacked after it, the same tradeoff a hand-rolled
-        // Math.max(2, scaleToLength(...)) floor accepts).
-        // The plain-stacked branch above already applies minBarHeight per-segment against a running
+        // A nonzero value's segment can round to sub-pixel and become visually indistinguishable
+        // from absent -- minBarHeight floors it, pulling its outer edge away from its baseline.
+        // The stacked branch above already applies minBarHeight per-segment against a running
         // pixel cursor (so a floored segment "pushes" the next one) -- applying the floor again here
-        // would double-apply it. Only the non-stacked and stackedSqrt paths still need it here.
-        if (!(this.stacked && !stackedSqrt) && minBarHeight != null && v !== 0 && h < minBarHeight) {
+        // would double-apply it. Only the non-stacked path still needs it here.
+        if (!this.stacked && minBarHeight != null && v !== 0 && h < minBarHeight) {
           const extra = minBarHeight - h;
           if (v < 0 && this.scale !== 'logarithmic') {
             y2 = clampSvgCoordinate(finiteAdd(y2, extra), y2);

@@ -5,7 +5,7 @@ import {
 } from './components/forms/currency-picker/currency-catalog.js';
 import { resolveCurrencyPresentation } from './components/forms/currency-picker/currency-presentation.js';
 import type { LyraCurrencyCatalog, LyraCurrencyDisplayEntry } from './components/forms/currency-picker/currency-types.js';
-import { getOwnDataDescriptor } from './internal/data-descriptors.js';
+import { getOwnDataDescriptor, isPlainDataRecord } from './internal/data-descriptors.js';
 
 export { CURRENCY_CODES } from './components/forms/currency-picker/currency-catalog.js';
 export type { LyraCurrencyCode } from './components/forms/currency-picker/currency-catalog.js';
@@ -59,14 +59,14 @@ const normalizedSnapshots = new WeakSet<object>();
 
 function requireRecord(value: unknown): object {
   if (value === null || typeof value !== 'object') throw new TypeError('Expected a currency data record.');
-  let prototype: unknown;
+  let isArray: boolean;
   try {
-    if (Array.isArray(value)) throw new TypeError('Currency data records cannot be arrays.');
-    prototype = Object.getPrototypeOf(value);
+    isArray = Array.isArray(value);
   } catch {
     throw new TypeError('Cannot inspect the currency data record.');
   }
-  if (prototype !== null && prototype !== Object.prototype) {
+  if (isArray) throw new TypeError('Currency data records cannot be arrays.');
+  if (!isPlainDataRecord(value)) {
     throw new TypeError('Expected a plain currency data record.');
   }
   return value;

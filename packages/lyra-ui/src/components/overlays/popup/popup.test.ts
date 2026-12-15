@@ -1406,4 +1406,68 @@ describe('popup remediation', () => {
       return Math.abs(arrowBox.left + arrowBox.width / 2 - popupOf(el).getBoundingClientRect().left - (10 + half)) < 1.5;
     }, 'a non-finite arrow padding did not keep its default of 10');
   });
+
+  it('releases top-layer promotion when strategy switches from fixed to absolute while active inside a transformed ancestor', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="transform: translateZ(0); position: relative; padding: 3rem;">
+        <lr-popup active strategy="fixed" placement="bottom">
+          <button slot="anchor">Anchor</button>
+          <div style="inline-size: 120px; block-size: 40px;">Content</div>
+        </lr-popup>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraPopup>('lr-popup')!;
+    const popup = popupOf(el);
+    await settle(el);
+    if (!popup.matches(':popover-open')) return;
+    expect(popup.hasAttribute('data-lr-top-layer')).to.equal(true);
+
+    el.strategy = 'absolute';
+    await settle(el);
+    await waitUntil(() => !popup.hasAttribute('data-lr-top-layer'), 'top-layer promotion was not released');
+    expect(popup.matches(':popover-open')).to.equal(false);
+    expect(popup.hasAttribute('popover')).to.equal(false);
+    expect(getComputedStyle(popup).position).to.equal('absolute');
+  });
+
+  it('skips exit-transition settlement on initial mount while closed', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-popup') as LyraPopup;
+    el.style.setProperty('--hide-duration', '240ms');
+    el.innerHTML = '<button slot="anchor">Anchor</button><div>Content</div>';
+
+    const originalGetComputedStyle = window.getComputedStyle;
+    const originalSetTimeout = window.setTimeout;
+    let popupStyleReads = 0;
+    let scheduledTimeouts = 0;
+
+    window.getComputedStyle = ((target: Element, pseudo?: string | null) => {
+      if (target === el.popup) popupStyleReads += 1;
+      return originalGetComputedStyle.call(window, target, pseudo);
+    }) as typeof window.getComputedStyle;
+    window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+      if (typeof timeout === 'number' && timeout > 0) scheduledTimeouts += 1;
+      return Reflect.apply(originalSetTimeout, window, [handler, timeout, ...args]) as number;
+    }) as typeof window.setTimeout;
+
+    try {
+      host.append(el);
+      await el.updateComplete;
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(el.popup.hidden).to.equal(true);
+      expect(popupStyleReads).to.equal(0);
+      expect(scheduledTimeouts).to.equal(0);
+    } finally {
+      window.getComputedStyle = originalGetComputedStyle;
+      window.setTimeout = originalSetTimeout;
+    }
+
+    el.active = true;
+    await settle(el);
+    expect(el.popup.hidden).to.equal(false);
+    el.active = false;
+    await el.updateComplete;
+    await waitUntil(() => el.popup.hidden, 'deactivating should hide the popup once settled', { timeout: 2000 });
+  });
 });

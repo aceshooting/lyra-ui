@@ -670,6 +670,27 @@ describe('surfaceOpacity style field', () => {
     applyLyraStyleScope(scope, null);
     expect(scope.style.getPropertyValue('--lr-theme-surface-opacity')).to.equal('');
   });
+
+  it('writes an explicit scoped factory-default surfaceOpacity over a different ancestor opacity', async () => {
+    setLyraStyle({ surface: 'glass', surfaceOpacity: 0.3 });
+    const scope = await fixture<HTMLDivElement>(html`<div></div>`);
+    try {
+      applyLyraStyleScope(scope, { surface: 'glass' });
+      expect(opacity(scope)).to.equal('0.3');
+      expect(scope.style.getPropertyValue('--lr-theme-surface-opacity')).to.equal('');
+
+      applyLyraStyleScope(scope, { surface: 'glass', surfaceOpacity: 0.6 });
+      expect(scope.style.getPropertyValue('--lr-theme-surface-opacity')).to.equal('0.6');
+      expect(opacity(scope)).to.equal('0.6');
+      expect(opacity()).to.equal('0.3');
+
+      applyLyraStyleScope(scope, null);
+      expect(scope.style.getPropertyValue('--lr-theme-surface-opacity')).to.equal('');
+      expect(opacity(scope)).to.equal('0.3');
+    } finally {
+      applyLyraStyleScope(scope, null);
+    }
+  });
 });
 
 describe('LYRA_LOOKS', () => {

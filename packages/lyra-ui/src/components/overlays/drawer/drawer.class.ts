@@ -90,11 +90,22 @@ const DRAWER_PLACEMENT = literalSetConverter<LyraDrawerPlacement>(['start', 'end
 export class LyraDrawer extends LyraDialog {
   static override styles = [LyraDialog.styles, styles];
 
+  private _placement: LyraDrawerPlacement = 'end';
+
   /** Which edge the drawer slides in from. `end` by default, matching `wa-drawer`; it used to be
    *  `start`, so a mechanical rename silently moved every migrated drawer to the other side. An
    *  empty or unsupported value behaves as `end`. */
   @property({ reflect: true, converter: DRAWER_PLACEMENT })
-  placement: LyraDrawerPlacement = 'end';
+  get placement(): LyraDrawerPlacement {
+    return this._placement;
+  }
+  set placement(next: LyraDrawerPlacement) {
+    const normalized = DRAWER_PLACEMENT.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
 
   /** Positions inside the nearest containing block without modal inerting, focus trapping,
    * scroll locking, top-layer promotion, backdrop, or Escape dismissal. */
@@ -162,8 +173,6 @@ export class LyraDrawer extends LyraDialog {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
-    // An empty, unsupported or untyped placement lays out, animates and reflects as `end`.
-    if (changed.has('placement')) this.placement = DRAWER_PLACEMENT.normalize(this.placement);
     super.willUpdate(changed);
     if (!changed.has('contained') || !this.open) return;
     if (this.modalSurface && this.isConnected) this.activateOverlay();

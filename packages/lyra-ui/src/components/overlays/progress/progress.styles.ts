@@ -236,8 +236,11 @@ export const ringStyles = css`
     );
     transition: stroke-dashoffset
       var(
-        --lr-progress-ring-indicator-transition-duration,
-        var(--indicator-transition-duration, var(--lr-transition-base))
+        --_lr-motion-transition,
+        var(
+          --lr-progress-ring-indicator-transition-duration,
+          var(--indicator-transition-duration, var(--lr-transition-base))
+        )
       );
   }
   /* Without the animation the indicator is the whole ring, dimmed; the keyframes restore the arc. */

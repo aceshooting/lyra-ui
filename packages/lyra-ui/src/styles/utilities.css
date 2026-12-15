@@ -1223,6 +1223,10 @@
   /* An inline-size query container, for children that respond to the width they are given. */
   :where(.lr-container) {
     container-type: inline-size;
+    contain-intrinsic-inline-size: var(
+      --lr-container-intrinsic-inline-size,
+      var(--lr-size-20rem, var(--lr-theme-size-20rem, 20rem))
+    );
   }
 
   /* Plain-element helpers. */
@@ -1252,7 +1256,7 @@
 
   @media (prefers-reduced-motion: no-preference) {
     :where(.lr-placeholder) {
-      animation: lr-placeholder-pulse var(--lr-placeholder-duration, 1.6s) ease-in-out infinite;
+      animation: var(--_lr-motion-animation, lr-placeholder-pulse var(--lr-placeholder-duration, 1.6s) ease-in-out infinite);
     }
   }
 
@@ -1462,11 +1466,15 @@
   :where(.lr-button):where(:active:not(:disabled, [aria-disabled="true"])) {
     background: var(--lr-button-active-bg, color-mix(in oklab, var(--lr-button-hover-base, var(--_lr-btn-base)), var(--lr-color-mix-partner, CanvasText) var(--lr-color-mix-active, 16%)));
     color: var(--lr-button-hover-color, var(--_lr-btn-active-fg, var(--_lr-btn-fg)));
-    transform: scale(var(--lr-button-active-scale, 0.9875));
+    transform: var(--_lr-motion-transform, scale(var(--lr-button-active-scale, 0.9875)));
   }
 
   :where(.lr-button):where(:focus-visible) {
-    outline: var(--lr-focus-ring-width, var(--lr-theme-focus-ring-width, 2px)) solid var(--lr-focus-ring-color, var(--lr-theme-color-focus, Highlight));
+    outline: var(
+      --lr-focus-ring,
+      var(--lr-focus-ring-width, var(--lr-theme-focus-ring-width, 2px)) solid
+        var(--lr-focus-ring-color, var(--lr-theme-color-focus, Highlight))
+    );
     outline-offset: var(--lr-focus-ring-offset, var(--lr-theme-focus-ring-offset, 2px));
   }
 
@@ -1526,7 +1534,7 @@
   :where(.lr-card):where(a[href], button):where(:hover:not(:disabled, [aria-disabled="true"])) {
     border-color: var(--lr-card-interactive-hover-border-color, var(--lr-color-brand, var(--lr-theme-color-brand-fill-loud, LinkText)));
     box-shadow: var(--lr-card-interactive-hover-shadow, var(--lr-card-shadow, none));
-    transform: var(--lr-card-interactive-hover-transform, none);
+    transform: var(--_lr-motion-transform, var(--lr-card-interactive-hover-transform, none));
   }
 
   :where(.lr-card):where(a[href], button):where(:active:not(:disabled, [aria-disabled="true"])) {
@@ -1542,7 +1550,11 @@
   }
 
   :where(.lr-card):where(a[href], button):where(:focus-visible) {
-    outline: var(--lr-focus-ring-width, var(--lr-theme-focus-ring-width, 2px)) solid var(--lr-focus-ring-color, var(--lr-theme-color-focus, Highlight));
+    outline: var(
+      --lr-focus-ring,
+      var(--lr-focus-ring-width, var(--lr-theme-focus-ring-width, 2px)) solid
+        var(--lr-focus-ring-color, var(--lr-theme-color-focus, Highlight))
+    );
     outline-offset: calc(-1 * var(--lr-focus-ring-width, var(--lr-theme-focus-ring-width, 2px)));
   }
 
@@ -1553,9 +1565,48 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :where(.lr-button),
+    :where(.lr-card):where(a[href], button) {
+      transition: none;
+    }
+
     :where(.lr-button):where(:active),
     :where(.lr-card):where(:hover) {
       transform: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :where(.lr-placeholder) {
+      outline: var(--lr-border-width-thin, var(--lr-theme-border-width-thin, 1px)) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin, var(--lr-theme-border-width-thin, 1px)));
+    }
+
+    :where(.lr-card.lr-filled) {
+      border-color: CanvasText;
+    }
+
+    :where(.lr-button) {
+      border-color: ButtonText;
+      background: ButtonFace;
+      color: ButtonText;
+    }
+
+    :where(.lr-button):where(:hover:not(:disabled, [aria-disabled="true"]):not(:focus-visible)) {
+      border-color: Highlight;
+      background: Highlight;
+      color: HighlightText;
+      outline: var(--lr-border-width-thin, var(--lr-theme-border-width-thin, 1px)) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin, var(--lr-theme-border-width-thin, 1px)));
+    }
+
+    :where(.lr-button):where(:active:not(:disabled, [aria-disabled="true"]):not(:focus-visible)) {
+      outline: var(--lr-border-width-medium, var(--lr-theme-border-width-medium, 2px)) double Highlight;
+    }
+
+    :where(.lr-button):where(:disabled, [aria-disabled="true"]) {
+      border-color: GrayText;
+      color: GrayText;
     }
   }
 

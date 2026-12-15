@@ -28,6 +28,7 @@ const TEST_ONLY_EXPORTS = Object.freeze({
   'internal/resource-loader': ['assertTableSize'],
   'theme/theme': ['applyLyraThemeBootstrapForTesting'],
   'internal/text-quote-index': ['resolveTextQuote', 'findTextQuoteMatches'],
+  'testing/happy-dom-shims': ['installStubInternalsForTest'],
 });
 
 function sourceFiles(directory) {

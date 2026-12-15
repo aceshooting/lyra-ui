@@ -446,3 +446,91 @@ it('normalizes frozen SDK snapshots without changing their optional undefined fi
   expect(Object.hasOwn(part, 'providerMetadata')).to.equal(true);
   expect(Object.isFrozen(source.parts)).to.equal(true);
 });
+
+it('accepts optional parts: undefined while rejecting accessor-backed parts', () => {
+  const adapted = adaptAiSdkMessage({ id: 'no-parts', role: 'assistant', parts: undefined });
+  expect(adapted).to.deep.equal({ id: 'no-parts', role: 'assistant', status: 'sent', parts: [] });
+
+  let reads = 0;
+  const accessorMessage = {
+    id: 'accessor-parts',
+    role: 'assistant',
+    get parts() {
+      reads += 1;
+      return undefined;
+    },
+  };
+  expect(adaptAiSdkMessage(accessorMessage)).to.equal(null);
+  expect(reads).to.equal(0);
+});
+
+it('rejects oversized and sparse parts arrays before snapshotting or pre-allocating', () => {
+  let getterReads = 0;
+  const oversized: unknown[] = [
+    { type: 'text', text: 'first' },
+    {
+      type: 'text',
+      get text() {
+        getterReads += 1;
+        return 'should not be read';
+      },
+    },
+  ];
+  expect(adaptAiSdkMessage({ id: 'over', role: 'assistant', parts: oversized }, { maxParts: 1 })).to.equal(null);
+  expect(getterReads).to.equal(0);
+
+  const sparse = new Array<unknown>(100_000);
+  expect(adaptAiSdkMessage(
+    { id: 'sparse', role: 'assistant', parts: sparse },
+    { maxParts: 200_000, maxNodes: 100 },
+  )).to.equal(null);
+  expect(adaptAiSdkMessage(
+    { id: 'sparse-small', role: 'assistant', parts: new Array<unknown>(5) },
+  )).to.equal(null);
+});
+
+it('rejects empty message ids and falls back across empty part ids and labels', () => {
+  expect(adaptAiSdkMessage({ id: '', role: 'assistant', parts: [] })).to.equal(null);
+
+  const adapted = requireAdaptedMessage({
+    id: 'msg-1',
+    role: 'assistant',
+    parts: [
+      { id: '', type: 'text', text: 'Hello' },
+      { type: 'dynamic-tool', toolCallId: '', toolName: '' },
+      {
+        id: '',
+        type: 'source-url',
+        sourceId: '',
+        title: '',
+        filename: '',
+        url: 'https://example.com/doc',
+      },
+      { id: '', type: 'file', filename: '', name: 'report.txt' },
+      { id: '', type: 'file', filename: '', name: '' },
+    ],
+  });
+
+  expect(adapted.parts?.[0]).to.deep.include({ id: 'msg-1:part:0', type: 'text', text: 'Hello' });
+  expect(adapted.parts?.[1]).to.deep.nested.include({
+    id: 'msg-1:tool:1:call',
+    'invocation.id': 'msg-1:tool:1',
+    'invocation.name': 'tool',
+  });
+  expect(adapted.parts?.[2]).to.deep.nested.include({
+    id: 'msg-1:part:2',
+    'citation.id': 'msg-1:part:2',
+    'citation.sourceId': 'msg-1:part:2',
+    'citation.label': 'https://example.com/doc',
+  });
+  expect(adapted.parts?.[3]).to.deep.nested.include({
+    id: 'msg-1:part:3',
+    'document.id': 'msg-1:part:3',
+    'document.name': 'report.txt',
+  });
+  expect(adapted.parts?.[4]).to.deep.nested.include({
+    id: 'msg-1:part:4',
+    'document.id': 'msg-1:part:4',
+    'document.name': 'msg-1:part:4',
+  });
+});

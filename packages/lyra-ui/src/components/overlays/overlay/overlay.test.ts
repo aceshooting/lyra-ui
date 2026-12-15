@@ -1,5 +1,5 @@
 import { sendKeys } from '@web/test-runner-commands';
-import { fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
+import { aTimeout, fixture, expect, html, nextFrame, oneEvent, waitUntil } from '@open-wc/testing';
 import { LyraPopover } from './popover.class.js';
 import type { LyraTooltip } from './tooltip.class.js';
 import type { LyraDropdown } from './dropdown.class.js';
@@ -3634,5 +3634,144 @@ it('keeps declaratively open nested popovers and their ancestor open across reco
     expect([outer.open, inner.open]).to.deep.equal([true, true]);
     expect(events).to.deep.equal([]);
     outer.remove();
+  }
+});
+
+describe('popover strategy, transient state, and external anchor teardown', () => {
+  it('releases top-layer promotion when positioning-strategy switches from fixed to absolute while open inside a transformed ancestor', async () => {
+    const wrapper = await fixture<HTMLElement>(html`
+      <div style="transform: translateZ(0); position: relative; padding: 3rem;">
+        <lr-popover positioning-strategy="fixed" style="--show-duration: 0ms; --hide-duration: 0ms">
+          <button slot="trigger">Open</button>
+          <p>Details</p>
+        </lr-popover>
+      </div>
+    `);
+    const el = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    const popup = positionedPopup(el);
+    await el.show();
+    await waitForOverlayPosition(el);
+    if (!popup.matches(':popover-open')) return;
+    expect(popup.hasAttribute('data-lr-top-layer')).to.equal(true);
+
+    el.positioningStrategy = 'absolute';
+    await el.updateComplete;
+    await waitUntil(() => !popup.hasAttribute('data-lr-top-layer'), 'top-layer promotion was not released');
+    expect(popup.matches(':popover-open')).to.equal(false);
+    expect(popup.hasAttribute('popover')).to.equal(false);
+    expect(getComputedStyle(popup).position).to.equal('absolute');
+  });
+
+  it('cancels a pending delayed open when disabled becomes true while closed', async () => {
+    const el = await fixture<LyraPopover>(html`
+      <lr-popover trigger="hover" show-delay="60" style="--show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger">Hover</button>
+        <p>Preview</p>
+      </lr-popover>
+    `);
+    await nextFrame();
+    const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    el.disabled = true;
+    await el.updateComplete;
+    el.disabled = false;
+    await el.updateComplete;
+    // wait-reason: wait past the original 60ms show-delay to prove the cancelled timer never fires
+    await aTimeout(110);
+    expect(el.open).to.equal(false);
+  });
+
+  it('does not leak openedByInteraction when a transient open is vetoed', async () => {
+    const el = await fixture<LyraPopover>(html`
+      <lr-popover trigger="hover" style="--show-duration: 0ms; --hide-duration: 0ms">
+        <button slot="trigger">Hover</button>
+        <button id="inside" autofocus>Inside</button>
+      </lr-popover>
+    `);
+    await nextFrame();
+    const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
+    const inside = el.querySelector<HTMLButtonElement>('#inside')!;
+    el.addEventListener('lr-show', (event) => event.preventDefault(), { once: true });
+
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+
+    await el.show();
+    await waitForOverlayPosition(el);
+    await waitUntil(() => document.activeElement === inside, 'subsequent programmatic show should honor autofocus');
+  });
+
+  it('does not convert an already-open programmatic popover into an interaction-opened surface on hover', async () => {
+    await resetMouse();
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div>
+        <lr-popover trigger="hover" show-delay="40" style="--show-duration: 0ms; --hide-duration: 0ms">
+          <button slot="trigger">Hover</button>
+          <button id="inside">Inside</button>
+        </lr-popover>
+        <button id="outside">Outside</button>
+      </div>
+    `);
+    await nextFrame();
+    const el = wrapper.querySelector<LyraPopover>('lr-popover')!;
+    const trigger = el.querySelector<HTMLButtonElement>('[slot="trigger"]')!;
+    const inside = el.querySelector<HTMLButtonElement>('#inside')!;
+    const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+
+    // Arm a delayed hover open, then open programmatically before it fires, and also hover once open.
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+    await el.show();
+    await waitForOverlayPosition(el);
+    // wait-reason: wait past the 40ms show-delay to ensure the queued timer does not mutate the open popover
+    await aTimeout(100);
+    trigger.dispatchEvent(new MouseEvent('mouseenter'));
+
+    await focusByKeyboard(inside);
+    await focusByKeyboard(outside);
+    await el.updateComplete;
+    expect(el.open, 'leaving focus inside a programmatically opened hover popover must not dismiss it').to.equal(true);
+  });
+
+  for (const mode of ['for', 'forElement'] as const) {
+    it(`closes an open popover in a single render without change-in-update when ${mode} is cleared`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`
+        <div>
+          <button id="ext-anchor">External anchor</button>
+          <lr-popover style="--show-duration: 0ms; --hide-duration: 0ms">
+            <p>Anchored details</p>
+          </lr-popover>
+        </div>
+      `);
+      const anchor = wrapper.querySelector<HTMLButtonElement>('#ext-anchor')!;
+      const el = wrapper.querySelector<LyraPopover>('lr-popover')!;
+      if (mode === 'for') el.for = 'ext-anchor';
+      else el.forElement = anchor;
+      await el.updateComplete;
+
+      await el.show();
+      await waitForOverlayPosition(el);
+      expect(el.open).to.equal(true);
+
+      const originalWarn = console.warn;
+      const warnings: string[] = [];
+      console.warn = (...args: unknown[]) => {
+        warnings.push(args.map(String).join(' '));
+        originalWarn.apply(console, args);
+      };
+      try {
+        const afterHide = oneEvent(el, 'lr-after-hide');
+        if (mode === 'for') el.for = '';
+        else el.forElement = null;
+        const settledInOneRender = await el.updateComplete;
+        expect(settledInOneRender, 'clearing the anchor should not schedule a follow-up update from updated()').to.equal(true);
+        expect(el.open).to.equal(false);
+        expect(warnings.filter((message) => message.includes('change-in-update'))).to.deep.equal([]);
+        await afterHide;
+      } finally {
+        console.warn = originalWarn;
+      }
+      expect(anchor.hasAttribute('aria-expanded')).to.equal(false);
+    });
   }
 });

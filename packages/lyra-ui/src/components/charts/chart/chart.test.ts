@@ -12,6 +12,7 @@ import {
   LyraChart,
   type LyraChartAnnotation,
   type LyraChartSeries,
+  type LyraSpatialChartSource,
 } from '../../lr-chart.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
 import {
@@ -8136,5 +8137,178 @@ describe('lr-chart style-src CSP', () => {
       band!.style.getPropertyValue('--_lr-chart-swatch-color'),
       band!.style.getPropertyValue('--_lr-chart-swatch-opacity'),
     ]).to.deep.equal(['', 'rgb(255, 0, 0)', '0.5']);
+  });
+});
+
+describe('lr-chart feature loaders, canvas fallback layout and spatial effectiveData memo', () => {
+  it('resets optional feature loader states to idle on demand drop, disconnect and renderer switch', async () => {
+    const coreMod = (await loadChartJs())!;
+    const el = document.createElement('lr-chart') as LyraChart;
+    type LoaderResult = { kind: 'feature-unavailable'; mod: typeof coreMod };
+    type FeatureInternals = {
+      loadLibrary: (withZoom: boolean) => Promise<typeof coreMod | null>;
+      loadZoomFeature: () => Promise<LoaderResult>;
+      loadDataLabelsFeature: () => Promise<LoaderResult>;
+      loadAnnotationFeature: () => Promise<LoaderResult>;
+      zoomFeatureState: string;
+      dataLabelsFeatureState: string;
+      annotationFeatureState: string;
+      syncRenderer(): void;
+    };
+    const internals = el as unknown as FeatureInternals;
+    let resolveCore!: (value: typeof coreMod | null) => void;
+    let resolveZoom!: (value: LoaderResult) => void;
+    let resolveDataLabels!: (value: LoaderResult) => void;
+    let resolveAnnotations!: (value: LoaderResult) => void;
+    let zoomCalls = 0;
+    let dataLabelsCalls = 0;
+    let annotationCalls = 0;
+    internals.loadLibrary = () => new Promise(resolve => { resolveCore = resolve; });
+    internals.loadZoomFeature = () => {
+      zoomCalls += 1;
+      return new Promise(resolve => { resolveZoom = resolve; });
+    };
+    internals.loadDataLabelsFeature = () => {
+      dataLabelsCalls += 1;
+      return new Promise(resolve => { resolveDataLabels = resolve; });
+    };
+    internals.loadAnnotationFeature = () => {
+      annotationCalls += 1;
+      return new Promise(resolve => { resolveAnnotations = resolve; });
+    };
+    el.zoomable = true;
+    el.dataLabels = true;
+    el.annotations = [{ axis: 'y', value: 1 }];
+    document.body.append(el);
+    try {
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['loading', 'loading', 'loading']);
+
+      el.zoomable = false;
+      el.dataLabels = false;
+      el.annotations = [];
+      resolveZoom({ kind: 'feature-unavailable', mod: coreMod });
+      resolveDataLabels({ kind: 'feature-unavailable', mod: coreMod });
+      resolveAnnotations({ kind: 'feature-unavailable', mod: coreMod });
+      await aTimeout(0);
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['idle', 'idle', 'idle']);
+
+      el.zoomable = true;
+      el.dataLabels = true;
+      el.annotations = [{ axis: 'y', value: 2 }];
+      resolveCore(coreMod);
+      await waitUntil(
+        () => zoomCalls === 2 && dataLabelsCalls === 2 && annotationCalls === 2,
+        'optional features requested again after resetting to idle',
+      );
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['loading', 'loading', 'loading']);
+
+      el.remove();
+      await aTimeout(0);
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['idle', 'idle', 'idle']);
+
+      document.body.append(el);
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['loading', 'loading', 'loading']);
+      Object.defineProperty(el, 'usesChartJs', { configurable: true, get: () => false });
+      internals.syncRenderer();
+      expect([internals.zoomFeatureState, internals.dataLabelsFeatureState, internals.annotationFeatureState])
+        .to.deep.equal(['idle', 'idle', 'idle']);
+    } finally {
+      Reflect.deleteProperty(el, 'usesChartJs');
+      el.remove();
+    }
+  });
+
+  it('omits data-legend-position while canvasUnavailable so the error surface spans full width', async () => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    const el = document.createElement('lr-chart') as LyraChart;
+    el.legendPosition = 'right';
+    el.labels = ['Jan'];
+    el.datasets = [{ label: 'Sales', data: [10] }];
+    try {
+      HTMLCanvasElement.prototype.getContext = (() => null) as typeof original;
+      document.body.append(el);
+      await waitUntil(
+        () => el.shadowRoot?.querySelector('[part="error"]') !== null,
+        'canvas unavailable fallback rendered',
+        { timeout: 5000 },
+      );
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="base"]')!.hasAttribute('data-legend-position')).to.equal(false);
+
+      HTMLCanvasElement.prototype.getContext = original;
+      el.datasets = [{ label: 'Sales', data: [20] }];
+      await waitUntil(() => el.chart !== undefined, 'canvas recovered', { timeout: 5000 });
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('data-legend-position')).to.equal('inline-end');
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original;
+      el.remove();
+    }
+  });
+
+  it('memoizes effectiveData in spatial mode and clears the cache on spatial updates and disconnect', async () => {
+    const points = [
+      { id: 'p1', seriesId: 's1', sourceIndex: 0, x: 1, y: 2 },
+      { id: 'p2', seriesId: 's1', sourceIndex: 1, x: 8, y: 9 },
+    ];
+    const source: LyraSpatialChartSource = {
+      kind: 'spatial',
+      revision: 1,
+      count: 2,
+      bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 },
+      series: [{ id: 's1', label: 'Series 1' }],
+      getPoint: (id) => points.find((point) => point.id === id) ?? null,
+      query: ({ bounds }) => {
+        const matched = points.filter(
+          (point) => point.x >= bounds.minX && point.x <= bounds.maxX && point.y >= bounds.minY && point.y <= bounds.maxY,
+        );
+        return {
+          matchedCount: matched.length,
+          points: matched,
+          bins: matched.length ? [{ bounds, count: matched.length }] : [],
+        };
+      },
+    };
+    const el = await fixture<LyraChart>(html`<lr-chart type="scatter" without-animation .preparedData=${source}></lr-chart>`);
+    const internals = el as unknown as {
+      spatialActive: boolean;
+      spatial?: { loading: boolean };
+      spatialEffective?: unknown;
+      effectiveData(): { labels: unknown[]; datasets: { data?: unknown[] }[] };
+      dataTableSample(effective?: unknown): unknown;
+    };
+    await waitUntil(
+      () => el.chart !== undefined && internals.spatialActive && internals.spatial?.loading === false,
+      'spatial chart rendered',
+      { timeout: 5000 },
+    );
+    await el.updateComplete;
+
+    const first = internals.effectiveData();
+    const second = internals.effectiveData();
+    expect(first === second).to.equal(true);
+    expect(Object.isFrozen(first)).to.equal(true);
+    expect(Object.isFrozen(first.labels)).to.equal(true);
+    expect(Object.isFrozen(first.datasets)).to.equal(true);
+    expect(Object.isFrozen(first.datasets[0])).to.equal(true);
+    expect(Object.isFrozen(first.datasets[0]!.data)).to.equal(true);
+    expect(internals.dataTableSample(first) === internals.dataTableSample(second)).to.equal(true);
+
+    el.viewport = { minX: 0, maxX: 5, minY: 0, maxY: 5 };
+    await waitUntil(() => internals.spatial?.loading === false, 'spatial viewport settled', { timeout: 5000 });
+    await el.updateComplete;
+    const afterViewport = internals.effectiveData();
+    expect(afterViewport === first).to.equal(false);
+    expect(afterViewport.datasets[0]!.data!.length).to.equal(1);
+    expect(internals.effectiveData() === afterViewport).to.equal(true);
+
+    el.remove();
+    await aTimeout(0);
+    expect(internals.spatialEffective === undefined).to.equal(true);
   });
 });

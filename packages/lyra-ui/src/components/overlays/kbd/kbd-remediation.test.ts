@@ -2,6 +2,7 @@ import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-kbd.js';
 import type { LyraKbd } from '../../lr-kbd.js';
 import { shortcutTokenLabel } from './kbd.class.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 it('safely removes keys and restores later shortcut rendering', async () => {
   const el = await fixture<LyraKbd>(html`<lr-kbd keys="Ctrl+K"></lr-kbd>`);
@@ -48,9 +49,28 @@ it('resolves and reflects an empty or unsupported platform as auto', async () =>
   const base = (el: LyraKbd): string | null =>
     el.shadowRoot!.querySelector('[part="base"]')!.getAttribute('data-effective-platform');
   const expected = auto.effectivePlatform;
-  expect([invalid.platform, invalid.effectivePlatform, base(invalid)]).to.deep.equal(['auto', expected, expected]);
-  expect([blank.platform, blank.effectivePlatform]).to.deep.equal(['auto', expected]);
+  expect([invalid.platform, invalid.getAttribute('platform'), invalid.effectivePlatform, base(invalid)]).to.deep.equal([
+    'auto',
+    'auto',
+    expected,
+    expected,
+  ]);
+  expect([blank.platform, blank.getAttribute('platform'), blank.effectivePlatform]).to.deep.equal([
+    'auto',
+    'auto',
+    expected,
+  ]);
+  auto.setAttribute('platform', 'solaris');
+  await auto.updateComplete;
+  expect([auto.platform, auto.getAttribute('platform'), base(auto)]).to.deep.equal(['auto', 'auto', expected]);
   invalid.platform = 'beos' as string as LyraKbd['platform'];
   await invalid.updateComplete;
   expect([invalid.platform, invalid.getAttribute('platform'), base(invalid)]).to.deep.equal(['auto', 'auto', expected]);
+});
+
+it('renders no template indentation under an inherited preserving white-space', async () => {
+  const shortcut = await fixture<LyraKbd>(html`<lr-kbd keys="mod+shift+k" style="white-space: pre-wrap"></lr-kbd>`);
+  const custom = await fixture<LyraKbd>(html`<lr-kbd style="white-space: pre-wrap">Cmd</lr-kbd>`);
+  expect(renderedTemplateWhitespace(shortcut.shadowRoot!)).to.deep.equal([]);
+  expect(renderedTemplateWhitespace(custom.shadowRoot!)).to.deep.equal([]);
 });

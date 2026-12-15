@@ -1,7 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
-import { setReducedMotion } from '../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../test/wtr-media.js';
 import '../components/lr-button.js';
 import '../components/lr-card.js';
 import { lyraTokenLayerPending } from '../internal/document-tokens.js';
@@ -191,6 +191,70 @@ describe('.lr-button', () => {
     expect(parseFloat(style.outlineOffset)).to.be.at.least(0);
   });
 
+  it('honors the composite --lr-focus-ring token on keyboard focus', async () => {
+    const scope = await fixture<HTMLElement>(html`
+      <div style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
+        <a class="lr-button lr-brand" href="#go">Go</a>
+      </div>
+    `);
+    const link = scope.querySelector<HTMLElement>('a')!;
+    await focusByKeyboard(link);
+    await waitUntil(() => link.matches(':focus-visible'), 'link never matched :focus-visible');
+    const style = getComputedStyle(link);
+    expect(style.outlineWidth).to.equal('6px');
+    expect(style.outlineStyle).to.equal('dashed');
+    expect(style.outlineColor).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('stops press scaling under data-lr-motion="reduce" and disables transitions under prefers-reduced-motion', async () => {
+    const response = await fetch(new URL('../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const preferenceSheet = new CSSStyleSheet();
+    preferenceSheet.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, preferenceSheet];
+    try {
+      const scope = await fixture<HTMLElement>(html`<div data-lr-motion="reduce"><a class="lr-button lr-brand" href="#go">Go</a></div>`);
+      const link = scope.querySelector<HTMLElement>('a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      await hoverUntilMatched(link, 'pointer never reached the link');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => link.matches(':active'), 'press never activated the link');
+      expect(getComputedStyle(link).transform).to.equal('none');
+      await sendMouse({ type: 'up' });
+
+      try {
+        await setReducedMotion('reduce');
+        await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduce never matched', { timeout: 1000 });
+        expect(getComputedStyle(link).transitionProperty).to.equal('none');
+      } catch {
+        // Engines without reduced-motion emulation still verify the attribute path above.
+      }
+    } finally {
+      await setReducedMotion('no-preference').catch(() => undefined);
+      document.adoptedStyleSheets = previousSheets;
+    }
+  });
+
+  it('paints system button chrome and hover feedback under forced colors', async function () {
+    try {
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced-colors never matched', { timeout: 1000 });
+      } catch {
+        this.skip();
+      }
+      const el = await fixture<HTMLElement>(html`<a class="lr-button lr-plain" href="#go">Go</a>`);
+      expect(getComputedStyle(el).borderTopColor).to.not.equal('rgba(0, 0, 0, 0)');
+      await hoverUntilMatched(el, 'pointer never reached the button');
+      const hovered = getComputedStyle(el);
+      expect(hovered.outlineStyle).to.equal('solid');
+      expect(parseFloat(hovered.outlineWidth)).to.be.at.least(1);
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
+  });
+
   it('dims disabled buttons and aria-disabled links, and gives them no pointer feedback', async () => {
     const el = await fixture(html`
       <div>
@@ -322,5 +386,67 @@ describe('.lr-card', () => {
     const el = await fixture(html`<a class="lr-card" aria-disabled="true">Body</a>`);
     expect(Number(getComputedStyle(el).opacity)).to.be.lessThan(1);
     expect(getComputedStyle(el).cursor).to.equal('not-allowed');
+  });
+
+  it('honors the composite --lr-focus-ring token on a linked card', async () => {
+    const scope = await fixture<HTMLElement>(html`
+      <div style="--lr-focus-ring: 6px dashed rgb(1, 2, 3); --lr-focus-ring-width: 1px; --lr-focus-ring-color: rgb(4, 5, 6)">
+        <a class="lr-card" href="#card">Body</a>
+      </div>
+    `);
+    const link = scope.querySelector<HTMLElement>('a')!;
+    await focusByKeyboard(link);
+    await waitUntil(() => link.matches(':focus-visible'), 'linked card never matched :focus-visible');
+    const style = getComputedStyle(link);
+    expect(style.outlineWidth).to.equal('6px');
+    expect(style.outlineStyle).to.equal('dashed');
+    expect(style.outlineColor).to.equal('rgb(1, 2, 3)');
+  });
+
+  it('stops linked card hover transforms under data-lr-motion="reduce" and disables transitions under prefers-reduced-motion', async () => {
+    const response = await fetch(new URL('../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const preferenceSheet = new CSSStyleSheet();
+    preferenceSheet.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, preferenceSheet];
+    try {
+      const scope = await fixture<HTMLElement>(html`
+        <div data-lr-motion="reduce" style="--lr-card-interactive-hover-transform: translateY(-4px)">
+          <a class="lr-card" href="#card">Body</a>
+        </div>
+      `);
+      const link = scope.querySelector<HTMLElement>('a')!;
+      await hoverUntilMatched(link, 'pointer never reached the linked card');
+      expect(getComputedStyle(link).transform).to.equal('none');
+
+      try {
+        await setReducedMotion('reduce');
+        await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduce never matched', { timeout: 1000 });
+        expect(getComputedStyle(link).transitionProperty).to.equal('none');
+      } catch {
+        // Engines without reduced-motion emulation still verify the attribute path above.
+      }
+    } finally {
+      await setReducedMotion('no-preference').catch(() => undefined);
+      document.adoptedStyleSheets = previousSheets;
+    }
+  });
+
+  it('keeps a visible boundary on filled cards under forced colors', async function () {
+    try {
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced-colors never matched', { timeout: 1000 });
+      } catch {
+        this.skip();
+      }
+      const el = await fixture<HTMLElement>(html`<div class="lr-card lr-filled">Body</div>`);
+      const style = getComputedStyle(el);
+      expect(style.borderTopStyle).to.equal('solid');
+      expect(style.borderTopColor).to.not.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
   });
 });

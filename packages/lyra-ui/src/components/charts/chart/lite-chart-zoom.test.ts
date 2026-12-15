@@ -452,4 +452,69 @@ describe('lr-lite-chart x zoom', () => {
       await resetMouse();
     }
   });
+
+  it('renders finite overview sparkline path coordinates for extreme [-Number.MAX_VALUE, Number.MAX_VALUE] ranges', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:420px"
+      .labels=${['Min', 'Zero', 'Max']}
+      .datasets=${[{ label: 'Extreme', data: [-Number.MAX_VALUE, 0, Number.MAX_VALUE] }]}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part="overview-line"]') !== null);
+    const d = root(chart).querySelector('[part="overview-line"]')!.getAttribute('d') ?? '';
+    expect(d).to.not.equal('');
+    expect(d).to.not.match(/(?:NaN|Infinity)/);
+    expect(d).to.contain('90');
+    expect(d).to.contain('50');
+    expect(d).to.contain('10');
+  });
+
+  it('reuses memoized overview paths across zoom, pan and resize, and memoizes domain across non-domain updates', async () => {
+    const chart = await fixture<LyraLiteChart>(html`<lr-lite-chart zoomable with-overview type="line" style="width:420px"
+      .labels=${labels} .datasets=${datasets}></lr-lite-chart>`);
+    await waitUntil(() => root(chart).querySelector('[part="overview-line"]') !== null && pointIndexes(chart).length === labels.length);
+    const internals = chart as unknown as {
+      overviewPathsMemo?: { paths: readonly string[] };
+      domainMemo?: { value: { lo: number; hi: number; ticks: number[] } };
+      pendingZoom: { anchor: number; focus: number } | null;
+      plotWidth: number;
+    };
+
+    const initialPaths = internals.overviewPathsMemo!.paths;
+    const initialDomain = internals.domainMemo!.value;
+
+    chart.selectedIndices = [2];
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+
+    internals.pendingZoom = { anchor: 1, focus: 4 };
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+    internals.pendingZoom = null;
+
+    internals.plotWidth = 360;
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    expect(internals.domainMemo!.value === initialDomain).to.equal(true);
+
+    chart.xRange = { startIndex: 5, endIndex: 9 };
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+    const zoomedDomain = internals.domainMemo!.value;
+    expect(zoomedDomain === initialDomain).to.equal(false);
+    expect(zoomedDomain.hi).to.be.lessThan(30);
+
+    chart.xRange = { startIndex: 6, endIndex: 9 };
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+
+    chart.annotations = [{ value: 100, label: 'Cap' }];
+    await chart.updateComplete;
+    expect(internals.domainMemo!.value.hi).to.be.at.least(100);
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(true);
+
+    chart.hiddenDatasets = [1];
+    await chart.updateComplete;
+    expect(internals.overviewPathsMemo!.paths === initialPaths).to.equal(false);
+    expect(internals.overviewPathsMemo!.paths).to.have.length(1);
+  });
 });

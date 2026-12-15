@@ -9,10 +9,15 @@
 import { LOCALE_DEFAULT_REGIONS, LOCALE_ENDONYMS, LOCALE_ENGLISH_NAMES } from './internal/locale-names.generated.js';
 import { canonicalizeLocaleTag } from './internal/locale-tag.js';
 
+const MAX_LOCALE_TAG_LENGTH = 255;
+
 function lookup(table: Readonly<Record<string, string>>, id: string): string | undefined {
+  if (typeof id !== 'string' || id.length === 0 || id.length > MAX_LOCALE_TAG_LENGTH) return undefined;
+  const normalized = id.trim().replaceAll('_', '-');
+  if (!normalized) return undefined;
   let tag: string;
   try {
-    tag = canonicalizeLocaleTag(id);
+    tag = canonicalizeLocaleTag(normalized);
   } catch {
     return undefined;
   }

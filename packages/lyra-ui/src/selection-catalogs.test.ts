@@ -107,8 +107,37 @@ describe('public selection catalogs', () => {
     const labels = new Set<string>();
     for (let index = 0; index < 1100; index++) labels.add(resolveUnitNames(['meter'], `bad_${index}`)[0]!.label);
     expect([...labels]).to.deep.equal(['meter']);
+    for (let index = 0; index < 1100; index++) resolveUnitNames([`custom-unit-${index}`], 'en');
     expect(resolveUnitNames(['meter'], 'fr')[0]!.label).to.equal('mètre');
     expect(resolveUnitNames(['meter'], 'en')[0]!.symbol).to.equal('m');
+  });
+
+  it('preserves separator literals in compound ECMA-402 unit names and caches under canonicalized locales', () => {
+    const compound = resolveUnitNames(['megabyte-per-second', 'kilometer-per-hour'], 'en');
+    expect(compound[0]!.label).to.equal('megabyte per second');
+    expect(compound[0]!.symbol).to.equal('MB/s');
+    expect(compound[1]!.label).to.equal('kilometer per hour');
+    expect(compound[1]!.symbol).to.equal('km/h');
+
+    const Original = Intl.NumberFormat;
+    let constructed = 0;
+    Intl.NumberFormat = new Proxy(Original, {
+      construct(target, args, newTarget) {
+        constructed += 1;
+        return Reflect.construct(target, args, newTarget);
+      },
+    });
+    try {
+      resolveUnitNames(['meter'], 'en-US');
+      resolveUnitNames(['meter'], 'en');
+      constructed = 0;
+      for (const locale of ['en_US', 'EN-us', '  en-US  ', 'bad_a', 'bad_b', 'auto']) {
+        resolveUnitNames(['meter'], locale);
+      }
+      expect(constructed).to.equal(0);
+    } finally {
+      Intl.NumberFormat = Original;
+    }
   });
 
   it('returns UTC and runtime time zones without duplicates or current-zone inference', () => {

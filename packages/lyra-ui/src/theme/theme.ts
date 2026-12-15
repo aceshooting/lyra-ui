@@ -8,7 +8,7 @@
  */
 
 import { readCanvasRgba } from '../internal/canvas-color.js';
-import { readOwnDataValue } from '../internal/data-descriptors.js';
+import { isPlainDataRecord, readOwnDataValue } from '../internal/data-descriptors.js';
 import { contrastRatio, type Rgb } from '../internal/color-math.js';
 import { devWarnOnce, litDevWarnings } from '../internal/dev-warning.js';
 import { finiteRange } from '../internal/numbers.js';
@@ -274,15 +274,6 @@ export function isSafeLyraThemeTokenValue(value: unknown): value is string {
   return isBalancedCssValue(trimmed);
 }
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
-  const prototype = Object.getPrototypeOf(value) as unknown;
-  if (prototype === Object.prototype || prototype === null) return true;
-  if (Object.getPrototypeOf(prototype) !== null) return false;
-  const constructor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
-  return typeof constructor === 'function' && Function.prototype.toString.call(constructor) === Function.prototype.toString.call(Object);
-}
-
 function normalizeTokenBranch(value: unknown): string | null {
   return isSafeLyraThemeTokenValue(value) ? value.trim() : null;
 }
@@ -295,7 +286,7 @@ function normalizeTokenBranch(value: unknown): string | null {
  */
 function normalizeTokens(raw: unknown): LyraThemeTokens | null {
   try {
-    if (!isPlainRecord(raw)) return null;
+    if (!isPlainDataRecord(raw)) return null;
     const names = Object.keys(raw);
     if (names.length === 0 || names.length > TOKEN_ENTRY_MAX) return null;
     const result: Record<string, LyraThemeTokenValue> = {};
@@ -310,7 +301,7 @@ function normalizeTokens(raw: unknown): LyraThemeTokens | null {
         kept += 1;
         continue;
       }
-      if (!isPlainRecord(value)) continue;
+      if (!isPlainDataRecord(value)) continue;
       const keys = Object.keys(value);
       const hasLight = Object.prototype.hasOwnProperty.call(value, 'light');
       const hasDark = Object.prototype.hasOwnProperty.call(value, 'dark');
@@ -381,11 +372,11 @@ function normalizeColor(value: unknown, owner: Document = document): string | nu
  * (missing key, malformed color) collapses to `null` -- same "nothing to offer" meaning as a bare
  * `null`, so callers never need to distinguish an empty per-mode object from an absent role.
  */
-function normalizeAccentValue(value: LyraThemeAccentValue): LyraThemeAccentValue {
-  if (typeof value === 'string' || value === null) return normalizeColor(value);
-  const light = normalizeColor(value.light);
-  const dark = normalizeColor(value.dark);
-  return light || dark ? { light, dark } : null;
+function normalizeAccentValue(value: LyraThemeAccentValue, owner: Document = document): LyraThemeAccentValue {
+  if (typeof value === 'string' || value === null) return normalizeColor(value, owner);
+  const light = normalizeColor(value.light, owner);
+  const dark = normalizeColor(value.dark, owner);
+  return light || dark ? Object.freeze({ light, dark }) : null;
 }
 
 /**
@@ -394,12 +385,12 @@ function normalizeAccentValue(value: LyraThemeAccentValue): LyraThemeAccentValue
  * to a color string, `null`, or a map holding at least one semantic role whose value is a color
  * string, `null`, or a `{ light, dark }` pair.
  */
-function normalizeAccent(value: LyraThemeAccent): LyraThemeAccent {
-  if (typeof value === 'string') return normalizeColor(value);
+function normalizeAccent(value: LyraThemeAccent, owner: Document = document): LyraThemeAccent {
+  if (typeof value === 'string') return normalizeColor(value, owner);
   if (value === null) return null;
   const result: Partial<Record<LyraThemeSemanticRole, LyraThemeAccentValue>> = {};
   for (const role of SEMANTIC_ROLES) {
-    if (role in value) result[role] = normalizeAccentValue(value[role]!);
+    if (role in value) result[role] = normalizeAccentValue(value[role]!, owner);
   }
   return result;
 }
@@ -817,15 +808,20 @@ function applyStoredThemeBeforePaint() {
     }
 
     const paintRgb = (value: string, background: number[]): number[] | null => {
-      if (!context) return null;
+      const ctx = context;
+      if (!ctx) return null;
       try {
-        context.clearRect(0, 0, 1, 1);
-        context.fillStyle = value;
-        context.fillRect(0, 0, 1, 1);
-        const channelsData = context.getImageData(0, 0, 1, 1).data;
-        const alpha = channelsData[3]! / 255;
+        const [a, b] = ['#010203', '#040506'].map((base) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = base;
+          ctx.fillStyle = value;
+          ctx.fillRect(0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data;
+        }) as [Uint8ClampedArray, Uint8ClampedArray];
+        if (a.some((channel, index) => channel !== b[index])) return null;
+        const alpha = a[3]! / 255;
         return [0, 1, 2].map((index) =>
-          Math.round(channelsData[index]! * alpha + background[index]! * (1 - alpha)));
+          Math.round(a[index]! * alpha + background[index]! * (1 - alpha)));
       } catch {
         return null;
       }
@@ -1026,7 +1022,7 @@ function applyStoredStyleBeforePaint(
     if (flags & 2) {
       const key = mode === 'light' ? 'l' : 'd';
       const target = name.replace(/color-(?:success|warning|danger|neutral)-/, 'color-brand-');
-      result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${styleSlot(target, mode, true)},var(${styleSlot(target, mode)})))`;
+      result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${target}))`;
     }
     return flags & 4 ? `var(${styleSlot(name, mode, true)},${result})` : result;
   }
@@ -1079,7 +1075,7 @@ function applyStoredStyleBeforePaint(
     const record = resolveStartup(saved, model.defaults, normalizeMap,
       normalizeColor, (name, value) => allowed(name, value, STYLE_SLOTTED), STYLE_GEMSTONES, hostDefaults, model.options);
     const mode = record['mode'] as LyraMode;
-    const resolved = mode === 'unset' ? null : mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
+    const resolved = mode === 'unset' ? null : mode === 'system' ? typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light' : mode;
     const desiredAttributes: Record<string, string> = {};
     for (const field of optionFields) {
       const value = record[field];
@@ -1600,7 +1596,7 @@ function styleTokens(value: unknown): LyraThemeTokens | null {
 export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonly<Look> {
   if (!look || !styleId(readOwnDataValue(look, 'id')) || look.id === 'custom') throw new TypeError('Invalid look id');
   const raw = readOwnDataValue(look, 'tokens');
-  if (!isPlainRecord(raw) || Object.keys(raw).length > TOKEN_ENTRY_MAX) throw new TypeError('Invalid look tokens');
+  if (!isPlainDataRecord(raw) || Object.keys(raw).length > TOKEN_ENTRY_MAX) throw new TypeError('Invalid look tokens');
   for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(raw))) {
     if (!('value' in descriptor)) throw new TypeError(`Look inputs must be data properties: ${name}`);
     const value: unknown = descriptor.value;
@@ -1608,7 +1604,7 @@ export function defineLyraLook<const Look extends LyraLook>(look: Look): Readonl
       if (!isSafeLyraThemeTokenValue(value)) throw new TypeError(`Invalid look value: ${name}`);
       continue;
     }
-    if (!isPlainRecord(value) || !STYLE_SLOTTED.includes(name)) throw new TypeError(`Invalid per-mode look input: ${name}`);
+    if (!isPlainDataRecord(value) || !STYLE_SLOTTED.includes(name)) throw new TypeError(`Invalid per-mode look input: ${name}`);
     const branches = Object.entries(Object.getOwnPropertyDescriptors(value));
     if (!branches.length || branches.some(([key, branch]) =>
       !['light', 'dark'].includes(key) || !('value' in branch) ||
@@ -1634,25 +1630,25 @@ function styleColor(value: unknown, browserColors = false): string | null {
 }
 function styleColorPair(value: unknown): LyraAccentBackground {
   if (typeof value === 'string') return styleColor(value);
-  if (!isPlainRecord(value)) return null;
+  if (!isPlainDataRecord(value)) return null;
   const light = styleColor(readOwnDataValue(value, 'light'));
   const dark = styleColor(readOwnDataValue(value, 'dark'));
   return light || dark ? Object.freeze({ light, dark }) : null;
 }
 function styleAccent(value: unknown): LyraThemeAccent {
   if (typeof value === 'string') return styleColor(value);
-  if (!isPlainRecord(value)) return null;
+  if (!isPlainDataRecord(value)) return null;
   const entries = SEMANTIC_ROLES.filter(role => Object.hasOwn(value, role)).map(role => [role, styleColorPair(readOwnDataValue(value, role))]);
   return entries.length ? Object.freeze(Object.fromEntries(entries)) : null;
 }
 function normalizeStyleChoices(raw: unknown, base: StyleState, defaultOpacity = DEFAULT_STYLE.surfaceOpacity): StyleState {
   const next = { ...base };
-  if (!isPlainRecord(raw)) return next;
+  if (!isPlainDataRecord(raw)) return next;
   const look = readOwnDataValue(raw, 'look');
   if (look !== undefined) {
     next.look = DEFAULT_STYLE.look; next.tokens = null;
     if (styleId(look)) next.look = look;
-    else if (isPlainRecord(look)) {
+    else if (isPlainDataRecord(look)) {
       try {
         const definition = defineLyraLook(look as unknown as LyraLook);
         next.look = definition.id;
@@ -1863,7 +1859,7 @@ function styleBranch(name: string, mode: 'light' | 'dark'): string {
   if (STYLE_FOLLOW.includes(name)) {
     const key = mode === 'light' ? 'l' : 'd';
     const target = name.replace(/color-(?:success|warning|danger|neutral)-/, 'color-brand-');
-    result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${styleSlot(target, mode, true)},var(${styleSlot(target, mode)})))`;
+    result = `var(--_lr-f${key}-${name.slice(11)},${result})var(--_lr-o${key}-${name.slice(11)},var(${target}))`;
   }
   return ALL_RAMP_PROPERTIES.includes(name) ? `var(${styleSlot(name, mode, true)},${result})` : result;
 }
@@ -2036,7 +2032,7 @@ function applyStyleState(element: Element, state: StyleState, fields?: ReadonlyS
   if ((!fields || fields.has('surface')) && element.ownerDocument.defaultView?.getComputedStyle(element).getPropertyValue('--_lr-style-resolver').trim() !== '1') {
     styleMaterial(desired, state.surface);
   }
-  if ((!fields || fields.has('surfaceOpacity')) && state.surfaceOpacity !== DEFAULT_STYLE.surfaceOpacity) {
+  if ((!fields || fields.has('surfaceOpacity')) && (state.surfaceOpacity !== DEFAULT_STYLE.surfaceOpacity || (!wholeDocument && state.explicitOpacity))) {
     desired.set('--lr-theme-surface-opacity', `${state.surfaceOpacity}`);
   }
   if (!state.accent && snapshot.accent) {
@@ -2230,7 +2226,7 @@ export function selectLyraLookChange(look: LyraLookId, onFailure?: () => void): 
 function commitStyle(before: StyleState, next: StyleState): LyraStyleChangeDetail {
   if (typeof document !== 'undefined') {
     next.accent = normalizeAccent(next.accent);
-    if (typeof next.accentBackground === 'string') next.accentBackground = normalizeColor(next.accentBackground);
+    next.accentBackground = normalizeAccentValue(next.accentBackground);
     if (!next.accent) next.accentName = null;
   }
   persistStyle(next);
@@ -2313,13 +2309,13 @@ export function exportLyraStyle(): string {
 export function importLyraStyle(json: string): Readonly<LyraStyle> {
   if (typeof json !== 'string' || json.length > 2097152) throw new TypeError('Invalid style preset size');
   const raw: unknown = JSON.parse(json);
-  if (!isPlainRecord(raw) || raw['version'] !== 2 || !styleId(raw['look'])) throw new TypeError('Invalid style preset');
+  if (!isPlainDataRecord(raw) || raw['version'] !== 2 || !styleId(raw['look'])) throw new TypeError('Invalid style preset');
   const next = styleFromRecord(raw, typeof document !== 'undefined');
   const canonical = styleRecord(next);
   // Accept JSON member reordering while rejecting unknown keys, clipped maps and invalid branches.
   function equal(left: unknown, right: unknown): boolean {
     if (left === right) return true;
-    if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
+    if (!isPlainDataRecord(left) || !isPlainDataRecord(right)) return false;
     const keys = Object.keys(left);
     return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right, key) && equal(left[key], right[key]));
   }
@@ -2338,6 +2334,13 @@ function fallbackApplied(loader: OptionalLookLoader, axis: LyraStyleFallback['ax
   return axis === 'look' ? loader.lookFallback ?? DEFAULT_STYLE.look : axis === 'surface' ? 'solid' : axis === 'density' ? 'comfortable' : null;
 }
 
+function savedFallbackAxis(state: StyleState, axis: LyraStyleFallback['axis']): string | null {
+  return axis === 'look' ? (state.tokens ? null : state.look)
+    : axis === 'surface' ? state.surface
+    : axis === 'density' ? state.density
+    : state.accentName;
+}
+
 /**
  * The saved axes whose optional look, surface, density or accent sheet failed to load at startup
  * (or on a later retry), so the page is painting the axis's safe value instead. The saved choice is
@@ -2350,13 +2353,10 @@ export function getLyraStyleFallbacks(): readonly LyraStyleFallback[] {
   const failed = loader?.failedFields;
   if (!loader || !failed?.size) return [];
   const state = readStyleState();
-  const saved: Record<LyraStyleFallback['axis'], string | null> = {
-    look: state.tokens ? null : state.look, surface: state.surface, density: state.density, accent: state.accentName,
-  };
   const result: LyraStyleFallback[] = [];
   for (const axis of FALLBACK_AXES) {
     const requested = failed.get(axis);
-    if (!requested || saved[axis] !== requested) continue;
+    if (!requested || savedFallbackAxis(state, axis) !== requested) continue;
     const key = `${axis}:${requested}`;
     let error = fallbackErrors.get(key);
     if (!error) fallbackErrors.set(key, error = new Error(`Could not load the ${axis} stylesheet.`));
@@ -2378,14 +2378,16 @@ export async function retryLyraStyle(axis?: LyraStyleFallback['axis']): Promise<
   const targets = getLyraStyleFallbacks().filter(fallback => axis === undefined || fallback.axis === axis);
   await Promise.all(targets.map(async ({ axis: field, requested, applied, error }) => {
     const loaded = await loader.ensureField!(field, requested);
+    const state = readStyleState();
+    const stillSelected = savedFallbackAxis(state, field) === requested;
     if (loaded === false) {
-      window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested, applied, error } }));
+      if (stillSelected) window.dispatchEvent(new CustomEvent('lr-style-fallback', { detail: { axis: field, requested, applied, error } }));
       return;
     }
     // The loader clears its own failure record on load; an unconfigured sheet has nothing to wait for.
-    loader.failedFields?.delete(field);
+    if (loader.failedFields?.get(field) === requested) loader.failedFields.delete(field);
     if (field === 'look' && loader.failed === requested) loader.failed = '';
-    const state = readStyleState();
+    if (!stillSelected) return;
     applyRootStyle(state);
     emitStyleChange(state, [field]);
   }));
@@ -2431,7 +2433,7 @@ export function startLyraStyle(options: LyraStyleStartOptions = {}): Readonly<Ly
   rootStyleAxes = axes.length === STYLE_AXES.length ? undefined : new Set(axes);
   const state = readStyleState();
   state.accent = normalizeAccent(state.accent);
-  if (typeof state.accentBackground === 'string') state.accentBackground = normalizeColor(state.accentBackground);
+  state.accentBackground = normalizeAccentValue(state.accentBackground);
   if (!state.accent) state.accentName = null;
   lastStyle = state;
   applyRootStyle(state);
@@ -2465,6 +2467,9 @@ export function applyLyraStyleScope(element: Element, choices: LyraStyleScopeCho
   if (choices === null) { writeStyleAttributes(element, {}); writeStyleProperties(element, new Map()); return; }
   const state = normalizeStyleChoices(choices, { ...DEFAULT_STYLE });
   const fields = new Set(STYLE_FIELDS.filter(field => readOwnDataValue(choices, field) !== undefined));
+  const owner = element.ownerDocument;
+  if (fields.has('accent') && !state.accentName) state.accent = normalizeAccent(state.accent, owner);
+  if (fields.has('accentBackground')) state.accentBackground = normalizeAccentValue(state.accentBackground, owner);
   applyStyleState(element, state, fields);
   if (choices.mode === 'system') scopeModes.set(element, attachStyleMode(element, node => applyStyleState(node, state, fields)));
 }

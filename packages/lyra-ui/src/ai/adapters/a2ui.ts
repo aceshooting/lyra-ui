@@ -4,7 +4,10 @@ import type {
   LyraWidgetNode,
 } from '../../components/conversation/widget-renderer/resolve.js';
 import { positiveInteger } from '../../internal/numbers.js';
+import { isSafeNonArrayObject } from '../../internal/object-guards.js';
 import {
+  DEFAULT_PROVIDER_SNAPSHOT_LIMITS,
+  cloneOwnedValue,
   createProviderSnapshotBudget,
   resolveProviderSnapshotLimits,
   snapshotProviderValue,
@@ -47,7 +50,7 @@ export interface A2UiAdapterLimits extends ProviderSnapshotLimits {
 }
 
 export const DEFAULT_A2UI_ADAPTER_LIMITS: Readonly<A2UiAdapterLimits> = Object.freeze({
-  ...resolveProviderSnapshotLimits({ maxDepth: 40, maxNodes: 100_000, maxBytes: 8_388_608 }),
+  ...resolveProviderSnapshotLimits({ maxNodes: 100_000, maxBytes: 8_388_608 }),
   maxComponents: 5_000,
   maxDepth: 32,
   maxOutputNodes: 5_000,
@@ -73,29 +76,27 @@ function resolveLimits(limits: LimitOverrides<A2UiAdapterLimits>): Readonly<A2Ui
   });
 }
 
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null;
+function isValidWidgetId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value === value.trim();
 }
 
 function componentRecord(value: unknown, limits: Readonly<A2UiAdapterLimits>): A2UiLikeComponent | null {
-  const component = record(value);
-  if (!component || typeof component['id'] !== 'string' || typeof component['type'] !== 'string') return null;
-  if (component['props'] !== undefined && !record(component['props'])) return null;
-  if (component['text'] !== undefined && typeof component['text'] !== 'string') return null;
-  if (component['children'] !== undefined) {
-    if (!Array.isArray(component['children'])
-      || component['children'].length > limits.maxChildrenPerComponent
-      || !component['children'].every((child) => typeof child === 'string')) {
+  if (!isSafeNonArrayObject(value)) return null;
+  if (!isValidWidgetId(value['id']) || typeof value['type'] !== 'string') return null;
+  if (value['props'] !== undefined && !isSafeNonArrayObject(value['props'])) return null;
+  if (value['text'] !== undefined && typeof value['text'] !== 'string') return null;
+  if (value['children'] !== undefined) {
+    if (!Array.isArray(value['children'])
+      || value['children'].length > limits.maxChildrenPerComponent
+      || !value['children'].every((child) => typeof child === 'string')) {
       return null;
     }
   }
-  if (component['action'] !== undefined) {
-    const action = record(component['action']);
-    if (!action || typeof action['id'] !== 'string') return null;
+  const action = value['action'];
+  if (action !== undefined && (!isSafeNonArrayObject(action) || !isValidWidgetId(action['id']))) {
+    return null;
   }
-  return component as unknown as A2UiLikeComponent;
+  return value as unknown as A2UiLikeComponent;
 }
 
 /**
@@ -110,19 +111,27 @@ export function adaptA2UiSurface(
   limits: LimitOverrides<A2UiAdapterLimits> = {},
 ): A2UiAdapterResult | null {
   const resolved = resolveLimits(limits);
-  const budget = createProviderSnapshotBudget(resolved);
+  const budget = createProviderSnapshotBudget({
+    maxDepth: Math.max(DEFAULT_PROVIDER_SNAPSHOT_LIMITS.maxDepth, resolved.maxDepth + 8),
+    maxNodes: resolved.maxNodes,
+    maxBytes: resolved.maxBytes,
+    maxStringCharacters: resolved.maxStringCharacters,
+  });
   const ownedSurface = snapshotProviderValue<unknown>(surface, budget);
-  if (!ownedSurface.ok) return null;
-  const source = record(ownedSurface.value);
-  if (!source || typeof source['rootId'] !== 'string' || !Array.isArray(source['components'])) return null;
-  if (source['components'].length > resolved.maxComponents) return null;
+  if (!ownedSurface.ok || !isSafeNonArrayObject(ownedSurface.value)) return null;
+  const source = ownedSurface.value;
+  const rootId = source['rootId'];
+  const components = source['components'];
+  if (!isValidWidgetId(rootId) || !Array.isArray(components)) return null;
+  if (components.length > resolved.maxComponents) return null;
 
   const ownedTypeMap = snapshotProviderValue<unknown>(typeMap, budget);
-  const mappedTypes = ownedTypeMap.ok ? record(ownedTypeMap.value) : null;
-  if (!mappedTypes || !Object.values(mappedTypes).every((value) => typeof value === 'string')) return null;
+  if (!ownedTypeMap.ok || !isSafeNonArrayObject(ownedTypeMap.value)) return null;
+  const mappedTypes = ownedTypeMap.value;
+  if (!Object.values(mappedTypes).every((value) => typeof value === 'string')) return null;
 
   const byId = new Map<string, A2UiLikeComponent>();
-  for (const value of source['components']) {
+  for (const value of components) {
     const component = componentRecord(value, resolved);
     if (!component || byId.has(component.id)) return null;
     byId.set(component.id, component);
@@ -139,36 +148,68 @@ export function adaptA2UiSurface(
     return true;
   };
 
-  const visit = (id: string, depth: number, ancestors: ReadonlySet<string>): LyraWidgetNode | null => {
+  const usedIds = new Set<string>();
+  const visitCounts = new Map<string, number>();
+  const allocateNodeId = (baseId: string): string => {
+    if (!usedIds.has(baseId)) {
+      usedIds.add(baseId);
+      visitCounts.set(baseId, 1);
+      return baseId;
+    }
+    let suffix = (visitCounts.get(baseId) ?? 1) + 1;
+    let candidate = `${baseId}#${suffix}`;
+    while (usedIds.has(candidate) || byId.has(candidate)) {
+      suffix += 1;
+      candidate = `${baseId}#${suffix}`;
+    }
+    visitCounts.set(baseId, suffix);
+    usedIds.add(candidate);
+    return candidate;
+  };
+
+  const ancestors = new Set<string>();
+  const visit = (id: string, depth: number): LyraWidgetNode | null => {
     if (depth > resolved.maxDepth || ancestors.has(id) || outputLimitExceeded) return null;
     const component = byId.get(id);
     if (!component) return null;
     const mappedType = mappedTypes[component.type];
     if (typeof mappedType !== 'string' || !mappedType || !reserveOutputNode()) return null;
-    const nextAncestors = new Set(ancestors);
-    nextAncestors.add(id);
+    const nodeId = allocateNodeId(component.id);
+    const repeated = nodeId !== component.id;
+    ancestors.add(id);
     const children: LyraWidgetNode[] = [];
-    for (const childId of component.children ?? []) {
-      if (outputLimitExceeded) break;
-      const child = visit(childId, depth + 1, nextAncestors);
-      if (child) children.push(child);
+    try {
+      for (const childId of component.children ?? []) {
+        if (outputLimitExceeded) break;
+        const child = visit(childId, depth + 1);
+        if (child) children.push(child);
+      }
+    } finally {
+      ancestors.delete(id);
     }
     if (component.text) {
       if (!reserveOutputNode()) return null;
       children.unshift({ type: 'text', props: { value: component.text } });
     }
+    const props = component.props
+      ? (repeated ? cloneOwnedValue(component.props) : component.props)
+      : undefined;
+    const hasPayload = component.action !== undefined && Object.hasOwn(component.action, 'payload');
+    const payload = hasPayload
+      ? (repeated ? cloneOwnedValue(component.action!.payload) : component.action!.payload)
+      : undefined;
     return {
-      id: component.id,
+      id: nodeId,
       type: mappedType,
-      ...(component.props ? { props: component.props } : {}),
+      ...(props ? { props } : {}),
       ...(children.length ? { children } : {}),
       ...(component.action
-        ? { actionId: component.action.id, ...(Object.hasOwn(component.action, 'payload') ? { payload: component.action.payload } : {}) }
+        ? { actionId: component.action.id, ...(hasPayload ? { payload } : {}) }
         : {}),
     };
   };
 
-  const root = visit(source['rootId'], 0, new Set());
+  const root = visit(rootId, 0);
   if (!root || outputLimitExceeded) return null;
   return {
     version: '2',

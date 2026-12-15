@@ -6,7 +6,11 @@ import { property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
 import { composedParentElement } from '../../../internal/a11y.js';
 import { CustomElementUpgradeObserver } from '../../../internal/custom-element-upgrade-observer.js';
-import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
+import {
+  composedAccessibilityTextResult,
+  labelReferenceRecordsMatter,
+} from '../../../internal/accessibility-visibility.js';
+import { subscribeInheritedAttributes } from '../../../internal/inherited-attribute-hub.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -250,6 +254,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   private pendingFocusRepair?: ComposedFocusRepairSnapshot;
   private focusReturnTarget?: HTMLElement;
   private messageObserver?: MutationObserver;
+  private visibilityDocument?: Document;
+  private labelReferenceCleanups: Array<() => void> = [];
   private readonly messageUpgrades = new CustomElementUpgradeObserver(() => {
     if (!this.isConnected) return;
     this.bindMessageObserverTargets();
@@ -365,6 +371,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.messageObserver?.disconnect();
     const MutationObserverCtor =
       this.ownerDocument.defaultView?.MutationObserver;
     this.messageObserver = MutationObserverCtor
@@ -374,7 +381,9 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
         })
       : undefined;
     this.addEventListener('slotchange', this.onMessageSlotChange);
-    this.ownerDocument.addEventListener('visibilitychange', this.onVisibilityChange);
+    this.detachVisibilityListener();
+    this.visibilityDocument = this.ownerDocument;
+    this.visibilityDocument.addEventListener('visibilitychange', this.onVisibilityChange);
     this.bindMessageObserverTargets();
     if (this.hasUpdated) this.recomputeMessageText();
     else this.seedFirstRenderState(() => this.recomputeMessageText());
@@ -639,7 +648,8 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     }
     super.disconnectedCallback();
     this.removeEventListener('slotchange', this.onMessageSlotChange);
-    this.ownerDocument.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.detachVisibilityListener();
+    this.releaseLabelReferenceObservation();
     this.messageObserver?.disconnect();
     this.messageObserver = undefined;
     this.messageUpgrades.disconnect();
@@ -658,9 +668,20 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.detachVisibilityListener();
+    this.releaseLabelReferenceObservation();
     this.announcements.adopted();
     this.focusReturnTarget = undefined;
     this.pendingFocusRepair = undefined;
+  }
+
+  private detachVisibilityListener(): void {
+    this.visibilityDocument?.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.visibilityDocument = undefined;
+  }
+
+  private releaseLabelReferenceObservation(): void {
+    for (const cleanup of this.labelReferenceCleanups.splice(0)) cleanup();
   }
 
   private startTimer(): void {
@@ -866,6 +887,7 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
   }
 
   private bindMessageObserverTargets(): void {
+    this.releaseLabelReferenceObservation();
     if (!this.messageObserver) return;
     this.messageObserver.disconnect();
     this.observeMessageNode(this);
@@ -885,13 +907,28 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     }
   }
 
-  private observeLabelReferenceRoot(root: Document | ShadowRoot): void {
-    this.messageObserver?.observe(root, {
-      attributes: true,
-      attributeFilter: ['id'],
-      childList: true,
-      subtree: true,
-    });
+  private bindLabelReferenceObservation(
+    roots: ReadonlySet<Document | ShadowRoot>,
+    ids: ReadonlySet<string>,
+    referenced: ReadonlySet<Element>,
+  ): void {
+    this.releaseLabelReferenceObservation();
+    if (!this.isConnected || !roots.size || !ids.size) return;
+    const Observer = this.ownerDocument.defaultView?.MutationObserver;
+    for (const root of roots) {
+      const release = subscribeInheritedAttributes(root, Observer, {
+        attributes: ['id'],
+        childList: true,
+        changed: (records) => {
+          if (!this.isConnected) return;
+          if (labelReferenceRecordsMatter(records, ids, referenced)) {
+            this.bindMessageObserverTargets();
+            this.recomputeMessageText();
+          }
+        },
+      });
+      if (release) this.labelReferenceCleanups.push(release);
+    }
   }
 
   private recomputeMessageText(): void {
@@ -923,8 +960,11 @@ export class LyraToastItem extends LyraElement<LyraToastItemEventMap> {
     });
     this.messageText = result.text.trim().replace(/\s+/g, ' ');
     this.messageTextTruncated = result.truncated;
-    for (const root of result.labelReferenceRoots)
-      this.observeLabelReferenceRoot(root);
+    this.bindLabelReferenceObservation(
+      result.labelReferenceRoots,
+      result.labelReferenceIds,
+      result.referencedElements,
+    );
     for (const reference of result.referencedElements)
       this.observeMessageNode(reference);
     for (const root of result.traversedShadowRoots)

@@ -1,4 +1,4 @@
-import { getNumberFormat } from './internal/intl-cache.js';
+import { getNumberFormat, resolveIntlLocale } from './internal/intl-cache.js';
 import { snapshotSelectionCatalog, normalizeSelectionValue, type SelectionCatalogRow } from './internal/selection-catalog.js';
 
 // ECMA-402, Table 2: single units sanctioned for use in ECMAScript.
@@ -26,15 +26,33 @@ export type LyraUnitCatalog = readonly string[] | readonly LyraUnitEntry[];
 
 const unitNames = new Map<string, readonly [name: string, symbol: string]>();
 
+function extractUnitText(parts: readonly Intl.NumberFormatPart[]): string {
+  let first = -1;
+  let last = -1;
+  for (let index = 0; index < parts.length; index += 1) {
+    if (parts[index]!.type === 'unit') {
+      if (first === -1) first = index;
+      last = index;
+    }
+  }
+  if (first === -1) return '';
+  let text = '';
+  for (let index = first; index <= last; index += 1) {
+    const entry = parts[index]!;
+    if (entry.type === 'unit' || entry.type === 'literal') text += entry.value;
+  }
+  return text;
+}
+
 /** One long and one short formatter per unit, resolved once per locale and unit outside the shared 64-entry cache, which 45 units would flush. */
-function unitNamesFor(locale: string, code: string): readonly [string, string] {
-  const key = `${locale}\u0000${code}`;
+function unitNamesFor(safeLocale: string, code: string): readonly [string, string] {
+  const key = `${safeLocale}\u0000${code}`;
   let names = unitNames.get(key);
   if (!names) {
     let name = code;
     let symbol = code;
-    const part = (unitDisplay: 'long' | 'short') => getNumberFormat(locale, { style: 'unit', unit: code, unitDisplay }, false)
-      .formatToParts(1).filter((entry) => entry.type === 'unit').map((entry) => entry.value).join('') || code;
+    const part = (unitDisplay: 'long' | 'short') =>
+      extractUnitText(getNumberFormat(safeLocale, { style: 'unit', unit: code, unitDisplay }, false).formatToParts(1)) || code;
     try {
       name = part('long');
       symbol = part('short');
@@ -48,8 +66,9 @@ function unitNamesFor(locale: string, code: string): readonly [string, string] {
 /** Resolve localized singular names and symbols without converting a measurement. */
 export function resolveUnitNames(units: LyraUnitCatalog, locale: string): readonly SelectionCatalogRow[] {
   const entries = snapshotSelectionCatalog(units, normalizeSelectionValue) ?? [];
+  const safeLocale = resolveIntlLocale(locale);
   return Object.freeze(entries.map((entry) => {
-    const [name, symbol] = unitNamesFor(locale, entry.code);
+    const [name, symbol] = unitNamesFor(safeLocale, entry.code);
     const label = entry.label ?? name;
     return Object.freeze({ ...entry, label, symbol: entry.symbol ?? symbol,
       searchText: [entry.code, name, label, symbol, entry.symbol ?? ''].join(' ') });

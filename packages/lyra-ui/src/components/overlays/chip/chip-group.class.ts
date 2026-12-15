@@ -8,6 +8,8 @@ import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
   collectComposedFocusTargets,
+  isActionableElement,
+  isComposedFocusAvailable,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -421,10 +423,12 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     const chipTargets = assignedChildren
       .map((child, index) => ({
         index,
-        target: collectComposedFocusTargets(child, {
-          includeRoot: false,
-          mode: 'programmatic',
-        }).elements[0],
+        target:
+          collectComposedFocusTargets(child, {
+            includeRoot: false,
+            mode: 'programmatic',
+          }).elements[0] ??
+          (isActionableElement(child) && isComposedFocusAvailable(child) ? child : undefined),
       }))
       .filter((entry): entry is { index: number; target: HTMLElement } => entry.target !== undefined)
       .sort((first, second) => {
@@ -705,31 +709,26 @@ export class LyraChipGroup extends LyraElement<LyraChipGroupEventMap> {
     const visible = !overflowing ? '' : this.expanded
       ? this.localize('showLess') : this.localize('showMoreCollapsed', undefined, { count: formattedHiddenCount });
 
-    return html`
-      <div
-        part="base"
-        tabindex="-1"
-        role=${label ? 'group' : nothing}
-        aria-label=${label || nothing}
-        @focusin=${this.onFocusIn}
-        @focusout=${this.onFocusOut}
-        @lr-chip-toggle-request=${this.onChipToggleRequest}
-        @lr-chip-change=${this.onChipChange}
-      >
-        <slot @slotchange=${this.onSlotChange}></slot>
-        ${overflowing
-          ? html`<button
-              part="overflow-indicator"
-              type="button"
-              aria-expanded=${this.expanded ? 'true' : 'false'}
-              aria-label=${this.expanded ? visible : this.localize('showMoreOverflowLabel', undefined, { visible, count: formattedHiddenCount })}
-              @click=${this.onToggleOverflow}
-            >
-              ${visible}
-            </button>`
-          : nothing}
-      </div>
-    `;
+    return html`<div
+      part="base"
+      tabindex="-1"
+      role=${label ? 'group' : nothing}
+      aria-label=${label || nothing}
+      @focusin=${this.onFocusIn}
+      @focusout=${this.onFocusOut}
+      @lr-chip-toggle-request=${this.onChipToggleRequest}
+      @lr-chip-change=${this.onChipChange}
+      ><slot @slotchange=${this.onSlotChange}></slot>${overflowing
+        ? html`<button
+            part="overflow-indicator"
+            type="button"
+            aria-expanded=${this.expanded ? 'true' : 'false'}
+            aria-label=${this.expanded ? visible : this.localize('showMoreOverflowLabel', undefined, { visible, count: formattedHiddenCount })}
+            @click=${this.onToggleOverflow}
+            >${visible}</button
+          >`
+        : nothing}</div
+    >`;
   }
 }
 

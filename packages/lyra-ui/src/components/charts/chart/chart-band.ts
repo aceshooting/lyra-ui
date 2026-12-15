@@ -47,6 +47,7 @@ export const chartBandLowerValues = new WeakMap<object, readonly (number | null)
 interface BandScale {
   readonly id?: string;
   readonly axis?: string;
+  readonly type?: string;
   readonly options?: { readonly min?: unknown };
   min: number;
   getPixelForValue(value: number): number;
@@ -85,13 +86,14 @@ export function chartBandOpacity(text: string): number {
 /** `afterDataLimits`: widen an automatic value scale so every visible lower bound is in range.
  *  `skip` leaves out bands that automatic axis fitting already excluded. */
 export function extendChartBandLimits(chart: BandChart, scale: BandScale, skip?: (dataset: object) => boolean): void {
+  const logarithmic = scale.type === 'logarithmic';
   chart.data.datasets.forEach((dataset, index) => {
     const lower = bandLower(dataset);
     if (!lower || !chart.isDatasetVisible(index) || skip?.(dataset)) return;
     const meta = chart.getDatasetMeta?.(index) as BandMeta | undefined;
     if (meta?.vScale !== scale) return;
     for (const value of lower) {
-      if (!finite(value)) continue;
+      if (!finite(value) || (logarithmic && !(value > 0))) continue;
       // Bounds are ordered on admission, so only the minimum can need widening.
       if (!finite(scale.options?.min) && value < scale.min) scale.min = value;
     }
@@ -109,6 +111,7 @@ export function drawChartBands(chart: BandChart, opacity: () => number): void {
     const meta = chart.getDatasetMeta?.(index) as BandMeta | undefined;
     const scale = meta?.vScale;
     if (meta?.type !== 'line' || !scale || !meta.data) return;
+    const logarithmic = scale.type === 'logarithmic';
     const vertical = scale.axis !== 'x';
     const fill = (dataset as Record<string, unknown>)['backgroundColor'];
     // One closed polygon per contiguous run of complete rows, so a gap never bridges two runs.
@@ -121,12 +124,25 @@ export function drawChartBands(chart: BandChart, opacity: () => number): void {
         run = [];
       }
       const low = lower[row];
-      if (!point || point.skip || !finite(low) || !finite(point.x) || !finite(point.y)) {
+      if (
+        !point ||
+        point.skip ||
+        !finite(low) ||
+        (logarithmic && !(low > 0)) ||
+        !finite(point.x) ||
+        !finite(point.y)
+      ) {
         if (run.length) runs.push(run);
         run = [];
         return;
       }
-      run.push({ x: point.x, y: point.y, base: scale.getPixelForValue(low) });
+      const base = scale.getPixelForValue(low);
+      if (!finite(base)) {
+        if (run.length) runs.push(run);
+        run = [];
+        return;
+      }
+      run.push({ x: point.x, y: point.y, base });
     });
     if (run.length) runs.push(run);
     ctx.save();

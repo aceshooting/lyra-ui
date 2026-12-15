@@ -158,12 +158,17 @@ export class Chart3dEngineController {
       }
       if (generation !== this.generation || this.engine !== engine) return;
     } else if (this.data !== data || this.container !== container || this.preference !== preference) {
+      const hadUiState = this.loading || this.ready || this.software || this.notice !== null;
       const generation = this.invalidate();
       if (generation !== this.generation) return;
       this.data = data;
       this.container = container;
       this.preference = preference;
       this.selection.prefer(preference);
+      if (hadUiState) {
+        this.callbacks.changed();
+        if (generation !== this.generation) return;
+      }
     }
     const cameraChanged = camera !== this.camera;
     this.camera = camera;

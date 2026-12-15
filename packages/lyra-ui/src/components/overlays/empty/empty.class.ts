@@ -155,9 +155,9 @@ export class LyraEmpty extends LyraElement {
       // visibility and slot-flattened text resolve exactly as they do for a later change. `force`
       // is required: the arming line above already recorded this exact text as the baseline, which
       // the deduplicating path would otherwise treat as a repeat.
-      if (this.announce && !this.initialContentAnnounced) {
+      if (!this.initialContentAnnounced) {
         this.initialContentAnnounced = true;
-        this.announceCurrentContent(true);
+        if (this.announce) this.announceCurrentContent(true);
       }
     });
   }

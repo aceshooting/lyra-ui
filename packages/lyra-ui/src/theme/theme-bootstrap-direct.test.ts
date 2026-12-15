@@ -295,4 +295,25 @@ describe('theme pre-paint bootstrap (module functions, called directly)', () => 
   it('shares its output with the factory entry point', () => {
     expect(createLyraThemeBootstrap()).to.equal(lyraThemeBootstrap);
   });
+
+  for (const [label, run] of [['direct', applyLyraThemeBootstrapForTesting], ['serialized', () => new Function(lyraThemeBootstrap)()]] as const) {
+    it(`falls back to light system mode and preserves other axes when matchMedia is unavailable (${label})`, () => {
+      const descriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+      localStorage.setItem(KEY, JSON.stringify({ version: 2, mode: 'system', look: 'material', density: 'compact', accent: null }));
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: undefined });
+      try {
+        expect(() => run()).to.not.throw();
+        const { attributes } = snapshot();
+        expect(attributes['data-lr-mode']).to.equal('system');
+        expect(attributes['data-lr-theme']).to.equal('light');
+        expect(attributes['data-theme']).to.equal('light');
+        expect(attributes['data-lr-look']).to.equal('material');
+        expect(attributes['data-lr-density']).to.equal('compact');
+        expect(attributes['data-lr-accent']).to.equal('none');
+      } finally {
+        if (descriptor) Object.defineProperty(window, 'matchMedia', descriptor);
+        else Reflect.deleteProperty(window, 'matchMedia');
+      }
+    });
+  }
 });

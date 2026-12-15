@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing';
-import { getLyraStyle, parseLyraStyleRecord, resetLyraStyle, setLyraStyle, startLyraStyle } from './theme.js';
+import { applyLyraStyleScope, getLyraStyle, parseLyraStyleRecord, resetLyraStyle, setLyraStyle, startLyraStyle } from './theme.js';
 
 const brandFill = (): string =>
   document.documentElement.style.getPropertyValue('--lr-theme-color-brand-fill-loud').trim();
@@ -93,5 +93,58 @@ describe('runtime accent color validation', () => {
     // A map with one recognized role keeps just that role.
     expect(parseLyraStyleRecord({ version: 2, accent: { brand: '#123456', unknown: 'red' } }).accent)
       .to.deep.equal({ brand: '#123456' });
+  });
+
+  it('validates per-mode object accentBackground branches in setLyraStyle and startLyraStyle', () => {
+    setLyraStyle({ accent: '#2255aa', accentBackground: { light: 'notacolor', dark: '#111111' } });
+    expect(getLyraStyle().accentBackground).to.deep.equal({ light: null, dark: '#111111' });
+
+    setLyraStyle({ accent: '#2255aa', accentBackground: { light: 'notacolor', dark: 'alsonotacolor' } });
+    expect(getLyraStyle().accentBackground).to.equal(null);
+
+    localStorage.setItem('lyra-theme', JSON.stringify({
+      version: 2, mode: 'light', accent: '#2255aa', surface: { light: 'notacolor', dark: '#111111' },
+    }));
+    expect(startLyraStyle().accentBackground).to.deep.equal({ light: null, dark: '#111111' });
+
+    localStorage.setItem('lyra-theme', JSON.stringify({
+      version: 2, mode: 'light', accent: '#2255aa', surface: { light: 'notacolor', dark: 'alsonotacolor' },
+    }));
+    expect(startLyraStyle().accentBackground).to.equal(null);
+  });
+
+  it('validates accent and accentBackground against browser color parsing in applyLyraStyleScope', () => {
+    const scope = document.createElement('section');
+    document.body.append(scope);
+    try {
+      applyLyraStyleScope(scope, { mode: 'light', accent: 'notacolor' });
+      expect(scope.getAttribute('data-lr-accent')).to.equal('none');
+      expect(scope.hasAttribute('data-lr-theme-scope')).to.equal(false);
+      expect(scope.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.equal('');
+
+      applyLyraStyleScope(scope, { mode: 'light', accent: { brand: { light: 'notacolor', dark: 'alsonotacolor' } } });
+      expect(scope.getAttribute('data-lr-accent')).to.equal('none');
+      expect(scope.hasAttribute('data-lr-theme-scope')).to.equal(false);
+      expect(scope.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.equal('');
+      expect(scope.style.getPropertyValue('--_lr-ad-color-brand-fill-loud')).to.equal('');
+
+      applyLyraStyleScope(scope, { mode: 'light', accent: { brand: { light: 'notacolor', dark: '#3366cc' } } });
+      expect(scope.getAttribute('data-lr-accent')).to.equal('custom');
+      expect(scope.style.getPropertyValue('--_lr-al-color-brand-fill-loud')).to.equal('');
+      expect(scope.style.getPropertyValue('--_lr-ad-color-brand-fill-loud')).to.match(/^rgb\(/);
+
+      // Invalid light accentBackground branch is dropped so the overridden dark surface stays in effect.
+      const baseChoices = { mode: 'light', accent: '#2255aa', overrides: { '--lr-theme-color-surface-default': '#000000' } } as const;
+      applyLyraStyleScope(scope, baseChoices);
+      const expectedLightFill = scope.style.getPropertyValue('--_lr-al-color-brand-fill-normal');
+      const baselineDarkFill = scope.style.getPropertyValue('--_lr-ad-color-brand-fill-normal');
+
+      applyLyraStyleScope(scope, { ...baseChoices, accentBackground: { light: 'notacolor', dark: '#ffffff' } });
+      expect(scope.style.getPropertyValue('--_lr-al-color-brand-fill-normal')).to.equal(expectedLightFill);
+      expect(scope.style.getPropertyValue('--_lr-ad-color-brand-fill-normal')).to.not.equal(baselineDarkFill);
+    } finally {
+      applyLyraStyleScope(scope, null);
+      scope.remove();
+    }
   });
 });

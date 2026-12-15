@@ -71,19 +71,43 @@ export class ChartSyncController {
       this.host.addEventListener('focusout', this.onBlur);
       this.host.shadowRoot?.addEventListener('focusout', this.onBlur as EventListener);
       this.host.addEventListener('keydown', this.onKeyDown);
-      // Scroll does not compose out of a shadow root. Capture in every containing root and the
-      // chart's own root, keeping subscriptions bound to the actual registered document.
-      const roots = new Set<EventTarget>([doc]);
-      if (this.host.shadowRoot) roots.add(this.host.shadowRoot);
-      for (let node: Node | null = this.host; node; node = this.composedParent(node)) {
-        roots.add(node.getRootNode());
-      }
-      this.scrollTargets = [...roots];
-      for (const root of this.scrollTargets) root.addEventListener('scroll', this.onScroll, true);
     }
+    this.syncScrollTargets(doc);
     this.releaseStyles ??= adoptChartSyncStyles(this.host);
     if (invalidateOwner && this.group?.active?.owner === this) this.clear();
     this.receive();
+  }
+
+  private syncScrollTargets(doc: Document): void {
+    // Scroll does not compose out of a shadow root. Capture in every containing root and the
+    // chart's own root, keeping subscriptions bound to the actual registered document.
+    const roots = new Set<EventTarget>([doc]);
+    if (this.host.shadowRoot) roots.add(this.host.shadowRoot);
+    for (let node: Node | null = this.host; node; node = this.composedParent(node)) {
+      roots.add(node.getRootNode());
+    }
+    const next = [...roots];
+    if (
+      next.length === this.scrollTargets.length &&
+      next.every((root, index) => root === this.scrollTargets[index])
+    ) {
+      return;
+    }
+    for (const root of this.scrollTargets) root.removeEventListener('scroll', this.onScroll, true);
+    this.scrollTargets = next;
+    for (const root of this.scrollTargets) root.addEventListener('scroll', this.onScroll, true);
+  }
+
+  private abortProjected(
+    wasShown: boolean,
+    presentation: ChartSyncPresentation | undefined,
+  ): void {
+    if (this.shown) {
+      this.hide();
+    } else if (presentation && !wasShown) {
+      this.hide(false);
+      this.resetRenderer();
+    }
   }
 
   publish(label: string, index: number): void {
@@ -101,18 +125,46 @@ export class ChartSyncController {
       const current = group.active;
       if (!current) return;
       group.retry = false;
-      const presentations = [...group.members].map(member => ({
-        member,
-        presentation: member.host.isConnected
+      const presentations: {
+        member: ChartSyncController;
+        wasShown: boolean;
+        presentation: ChartSyncPresentation | undefined;
+      }[] = [];
+      for (const member of [...group.members]) {
+        const wasShown = member.shown;
+        const presentation = member.group === group && member.host.isConnected
           ? member.presentation(current.label, member === current.owner ? current.index : undefined)
-          : undefined,
-      }));
-      if (!presentations.find(item => item.member === current.owner)?.presentation) {
-        current.owner.clear();
+          : undefined;
+        presentations.push({ member, wasShown, presentation });
+        if (group.active !== current) break;
+      }
+      if (group.active !== current) {
+        for (const { member, wasShown, presentation } of presentations) {
+          member.abortProjected(wasShown, presentation);
+        }
         return;
       }
-      const widths = presentations.map(({ presentation }) => presentation?.container.clientWidth ?? 0);
-      const placements = presentations.map(({ member, presentation }, index) => member.show(presentation, widths[index]));
+      const ownerItem = presentations.find(item => item.member === current.owner);
+      if (!ownerItem?.presentation || current.owner.group !== group || !current.owner.host.isConnected) {
+        current.owner.clear();
+        for (const { member, wasShown, presentation } of presentations) {
+          member.abortProjected(wasShown, presentation);
+        }
+        return;
+      }
+      const members = presentations.filter(({ member, wasShown, presentation }) => {
+        if (member.group === group && member.host.isConnected) return true;
+        member.abortProjected(wasShown, presentation);
+        return false;
+      });
+      const widths = members.map(({ presentation }) => presentation?.container.clientWidth ?? 0);
+      const placements = members.map(({ member, wasShown, presentation }, memberIndex) => {
+        if (member.group === group && group.active === current && member.host.isConnected) {
+          return member.show(presentation, widths[memberIndex]);
+        }
+        member.abortProjected(wasShown, presentation);
+        return undefined;
+      });
       const writes = placements.map(measure => measure?.());
       for (const write of writes) write?.();
     });
@@ -208,14 +260,21 @@ export class ChartSyncController {
   }
 
   private receive(): void {
-    const active = this.group?.active;
+    const group = this.group;
+    const active = group?.active;
+    const wasShown = this.shown;
     const presentation = active && this.host.isConnected
       ? this.presentation(active.label, active.owner === this ? active.index : undefined)
       : undefined;
+    if (!this.host.isConnected || !this.group || this.group !== group || this.group.active !== active) {
+      this.abortProjected(wasShown, presentation);
+      return;
+    }
     this.show(presentation)?.()?.();
   }
 
   private show(presentation: ChartSyncPresentation | undefined, containerWidth = presentation?.container.clientWidth ?? 0): (() => (() => void)) | undefined {
+    if (!this.host.isConnected || !this.group) return;
     const wasShown = this.shown;
     this.hide(false, true);
     if (!presentation) {

@@ -171,6 +171,37 @@ describe('lr-histogram-core parity with the lr-histogram builtin renderer', () =
     await core.updateComplete;
     expect(core.values.length).to.equal(4);
   });
+
+  it('preserves an explicit empty host aria-label opt-out identically to lr-histogram while falling back on whitespace', async () => {
+    const { full, core } = await pair(el => { el.values = [1, 2, 3]; }, {
+      attributes: { 'aria-label': '', label: 'Latency' },
+    });
+    for (const el of [full, core]) {
+      const plot = lite(el)!;
+      expect(plot.getAttribute('aria-label')).to.equal('');
+      expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('');
+    }
+    for (const el of [full, core]) el.setAttribute('aria-label', '   ');
+    await full.updateComplete;
+    await core.updateComplete;
+    await lite(full)!.updateComplete;
+    await lite(core)!.updateComplete;
+    for (const el of [full, core]) {
+      const plot = lite(el)!;
+      expect(plot.hasAttribute('aria-label')).to.equal(false);
+      expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Latency');
+    }
+    for (const el of [full, core]) el.setAttribute('aria-label', 'Custom latency');
+    await full.updateComplete;
+    await core.updateComplete;
+    await lite(full)!.updateComplete;
+    await lite(core)!.updateComplete;
+    for (const el of [full, core]) {
+      const plot = lite(el)!;
+      expect(plot.getAttribute('aria-label')).to.equal('Custom latency');
+      expect(plot.shadowRoot!.querySelector('svg')!.getAttribute('aria-label')).to.equal('Custom latency');
+    }
+  });
 });
 
 describe('lr-histogram-core', () => {

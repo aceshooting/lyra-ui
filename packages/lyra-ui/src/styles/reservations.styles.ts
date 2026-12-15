@@ -19,14 +19,16 @@ import { css, type CSSResult } from 'lit';
  * ```
  */
 export const reservationStyles: CSSResult = css`
+  @layer lr-reservations, lr-base, lr-theme, lr-theme-preset, lr-utilities, lr-overrides;
+
   @layer lr-reservations {
-    [class*='lr-']:not(:defined),
-    :is(
-        lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
-        lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-box-plot,
-        lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph, lr-knowledge-graph-explorer,
-        lr-qr-code, lr-skeleton, lr-card, lr-page, lr-widget, lr-table, lr-data-grid
-      ):not(:defined) {
+    :where(
+      [class*='lr-'],
+      lr-chart, lr-line-chart, lr-bar-chart, lr-scatter-chart, lr-pie-chart, lr-doughnut-chart,
+      lr-radar-chart, lr-polar-area-chart, lr-bubble-chart, lr-histogram, lr-box-plot,
+      lr-lite-chart, lr-map, lr-heatmap, lr-flow-canvas, lr-graph, lr-knowledge-graph-explorer,
+      lr-qr-code, lr-skeleton, lr-card, lr-page, lr-widget, lr-table, lr-data-grid
+    ):where(:not(:defined)) {
       display: block;
     }
 

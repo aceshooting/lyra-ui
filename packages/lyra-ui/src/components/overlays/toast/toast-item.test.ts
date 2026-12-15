@@ -2340,3 +2340,162 @@ it('renders the countdown ring timing without inline style attribute writes (sty
   expect(['60000ms', '60s']).to.include(indicator.style.animationDuration);
   expect(indicator.style.animationDelay).to.not.equal('');
 });
+
+it('detaches visibilitychange from the source document after cross-document adoption', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const frameDoc = frame.contentDocument!;
+  const el = document.createElement('lr-toast-item') as LyraToastItem;
+  el.duration = 5000;
+  el.style.setProperty('--lr-toast-show-duration', '0ms');
+  el.style.setProperty('--lr-toast-hide-duration', '0ms');
+  el.textContent = 'Adopted toast';
+
+  const activeSourceListeners = new Set<EventListenerOrEventListenerObject>();
+  const originalAdd = document.addEventListener;
+  const originalRemove = document.removeEventListener;
+  document.addEventListener = function (
+    this: Document,
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions,
+  ) {
+    if (type === 'visibilitychange' && listener) activeSourceListeners.add(listener);
+    return originalAdd.call(this, type, listener, options);
+  } as typeof document.addEventListener;
+  document.removeEventListener = function (
+    this: Document,
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | EventListenerOptions,
+  ) {
+    if (type === 'visibilitychange' && listener) activeSourceListeners.delete(listener);
+    return originalRemove.call(this, type, listener, options);
+  } as typeof document.removeEventListener;
+
+  try {
+    document.body.append(el);
+    await waitUntil(() => el.hasAttribute('data-visible'), 'toast showed in source document');
+    expect(activeSourceListeners.size).to.equal(1);
+
+    frameDoc.body.append(el);
+    await el.updateComplete;
+    expect(el.ownerDocument === frameDoc).to.equal(true);
+    expect(activeSourceListeners.size, 'source document listener was detached on cross-document move').to.equal(0);
+
+    const indicatorBefore = el.shadowRoot!.querySelector<SVGCircleElement>('[part="progress-ring__indicator"]');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await el.updateComplete;
+    const indicatorAfter = el.shadowRoot!.querySelector<SVGCircleElement>('[part="progress-ring__indicator"]');
+    expect(indicatorAfter === indicatorBefore, 'source document visibilitychange must not resync the adopted toast').to.equal(true);
+    el.duration = 0;
+  } finally {
+    document.addEventListener = originalAdd;
+    document.removeEventListener = originalRemove;
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('hides the countdown ring and collapses custom show/hide durations under data-lr-motion="reduce"', async () => {
+  const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+  expect(response.ok).to.equal(true);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(await response.text());
+  const previousSheets = document.adoptedStyleSheets;
+  document.adoptedStyleSheets = [...previousSheets, sheet];
+  try {
+    await setReducedMotion('no-preference');
+    const scope = await fixture<HTMLDivElement>(html`
+      <div data-lr-motion="reduce">
+        <lr-toast-item
+          duration="60000"
+          style="--lr-toast-show-duration: 500ms; --lr-toast-hide-duration: 600ms"
+        >Reduced scope</lr-toast-item>
+      </div>
+    `);
+    const el = scope.querySelector<LyraToastItem>('lr-toast-item')!;
+    await waitUntil(() => el.hasAttribute('data-visible'), 'toast became visible');
+    const surface = el.shadowRoot!.querySelector<HTMLElement>('[part="toast-item"]')!;
+    const indicator = el.shadowRoot!.querySelector<SVGCircleElement>('[part="progress-ring__indicator"]')!;
+
+    expect(getComputedStyle(indicator).animationName).to.equal('none');
+    expect(Number.parseFloat(getComputedStyle(indicator).strokeDashoffset)).to.equal(1);
+    const showDurations = getComputedStyle(surface).transitionDuration.split(',').map((part) => Number.parseFloat(part));
+    expect(showDurations.every((duration) => duration < 0.001)).to.equal(true);
+
+    el.setAttribute('data-hiding', '');
+    const hideDurations = getComputedStyle(surface).transitionDuration.split(',').map((part) => Number.parseFloat(part));
+    expect(hideDurations.every((duration) => duration < 0.001)).to.equal(true);
+    el.removeAttribute('data-hiding');
+
+    scope.setAttribute('data-lr-motion', 'system');
+    expect(getComputedStyle(indicator).animationName).to.equal('lr-toast-progress');
+    const restoredShowDurations = getComputedStyle(surface).transitionDuration.split(',').map((part) => Number.parseFloat(part));
+    expect(restoredShowDurations.every((duration) => duration >= 0.49)).to.equal(true);
+    el.setAttribute('data-hiding', '');
+    const restoredHideDurations = getComputedStyle(surface).transitionDuration.split(',').map((part) => Number.parseFloat(part));
+    expect(restoredHideDurations.every((duration) => duration >= 0.59)).to.equal(true);
+    el.duration = 0;
+  } finally {
+    document.adoptedStyleSheets = previousSheets;
+    await setReducedMotion('no-preference');
+  }
+});
+
+it('ignores unrelated document mutations for aria-labelledby messages while tracking referenced label changes', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <span id="toast-ext-label">Initial notice</span>
+      <div id="unrelated-host"></div>
+      <lr-toast-item duration="0"><span aria-labelledby="toast-ext-label"></span></lr-toast-item>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraToastItem>('lr-toast-item')!;
+  const label = wrapper.querySelector<HTMLSpanElement>('#toast-ext-label')!;
+  const unrelated = wrapper.querySelector<HTMLDivElement>('#unrelated-host')!;
+  await waitUntil(() => el.hasAttribute('data-visible'), 'toast showed');
+  const closeButton = () => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="close-button"]')!;
+  expect(closeButton().getAttribute('aria-label')).to.include('Initial notice');
+
+  let recomputeCalls = 0;
+  const proto = Object.getPrototypeOf(el) as { recomputeMessageText(): void };
+  const originalRecompute = proto.recomputeMessageText;
+  (el as unknown as { recomputeMessageText(): void }).recomputeMessageText = function (this: LyraToastItem) {
+    recomputeCalls += 1;
+    return originalRecompute.call(this);
+  };
+
+  try {
+    const noise = document.createElement('div');
+    noise.id = 'completely-unrelated-id';
+    noise.textContent = 'Noise';
+    unrelated.append(noise);
+    noise.id = 'still-unrelated-id';
+    noise.remove();
+    await nextFrame();
+    expect(recomputeCalls, 'unrelated document mutations must not trigger message recomputation').to.equal(0);
+
+    label.textContent = 'Updated notice';
+    await waitUntil(() => closeButton().getAttribute('aria-label')?.includes('Updated notice'), 'text mutation propagated');
+    expect(recomputeCalls).to.be.greaterThan(0);
+
+    const replacement = document.createElement('span');
+    replacement.id = 'toast-ext-label';
+    replacement.textContent = 'Replaced notice';
+    label.replaceWith(replacement);
+    await waitUntil(() => closeButton().getAttribute('aria-label')?.includes('Replaced notice'), 'id replacement propagated');
+
+    el.remove();
+    const callsBeforeDisconnectChurn = recomputeCalls;
+    replacement.id = 'retired-toast-label';
+    const late = document.createElement('span');
+    late.id = 'toast-ext-label';
+    late.textContent = 'After disconnect';
+    wrapper.append(late);
+    await nextFrame();
+    expect(recomputeCalls).to.equal(callsBeforeDisconnectChurn);
+  } finally {
+    delete (el as unknown as { recomputeMessageText?: () => void }).recomputeMessageText;
+  }
+});

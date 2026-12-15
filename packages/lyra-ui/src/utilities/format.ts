@@ -13,7 +13,7 @@
  */
 
 import {
-  byteFormat, formatByteAmount, safeByteUnitStep, type LyraFormatDisplay, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames,
+  byteFormat, formatByteAmount, safeByteUnitStep, type ByteFormatResult, type LyraFormatDisplay, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames,
 } from '../internal/bytes.js';
 import { getDateTimeFormat, getNumberFormat, getRelativeTimeFormat } from '../internal/intl-cache.js';
 import { resolveActiveOrExplicitLocale } from '../internal/localization-runtime.js';
@@ -220,27 +220,36 @@ export interface LyraFormatBytesOptions {
 
 const DEFAULT_BYTES_UNIT_STEP = 1000;
 const DEFAULT_BYTES_DECIMALS = 1;
-const DECIMAL_STRING_PATTERN = /^\s*(-?)(\d+)(?:\.(\d+))?\s*$/;
+const DECIMAL_STRING_PATTERN = /^\s*([+-]?)(\d+)(?:\.(\d+))?\s*$/;
 
 interface ExactDecimal {
   /** The value's digits with the decimal point removed: `numerator / 10n ** BigInt(scale)` is
    * the exact source value. */
   readonly numerator: bigint;
   readonly scale: number;
+  readonly negative: boolean;
 }
 
 /** Parses a finite `number`, `bigint`, or decimal string into an exact `numerator / 10**scale`
  * pair with no float rounding. Returns `undefined` for a non-finite/non-integer `number` or a
  * malformed string -- those fall back to {@link byteFormat}'s existing float-based scaling. */
 function exactDecimal(value: LyraFormattableNumber): ExactDecimal | undefined {
-  if (typeof value === 'bigint') return { numerator: value, scale: 0 };
+  if (typeof value === 'bigint') {
+    return { numerator: value, scale: 0, negative: value < 0n };
+  }
   if (typeof value === 'number') {
-    return Number.isFinite(value) && Number.isInteger(value) ? { numerator: BigInt(value), scale: 0 } : undefined;
+    if (!Number.isFinite(value) || !Number.isInteger(value)) return undefined;
+    return { numerator: BigInt(value), scale: 0, negative: Object.is(value, -0) || value < 0 };
   }
   const match = DECIMAL_STRING_PATTERN.exec(value);
   if (!match) return undefined;
-  const [, sign, whole, fraction = ''] = match;
-  return { numerator: BigInt(`${sign}${whole}${fraction}`), scale: fraction.length };
+  const [, sign = '', whole = '', fraction = ''] = match;
+  const negative = sign === '-';
+  return {
+    numerator: BigInt(`${negative ? '-' : ''}${whole}${fraction}`),
+    scale: fraction.length,
+    negative,
+  };
 }
 
 /**
@@ -248,9 +257,14 @@ function exactDecimal(value: LyraFormattableNumber): ExactDecimal | undefined {
  * `decimals` fraction digits -- entirely in `bigint` arithmetic, so the requested display rounding
  * is the only precision ever lost, never the source magnitude.
  */
-function divideExact(numerator: bigint, scale: number, divisor: bigint, decimals: number): string {
-  const negative = numerator < 0n;
-  const magnitude = negative ? -numerator : numerator;
+function divideExact(
+  numerator: bigint,
+  scale: number,
+  divisor: bigint,
+  decimals: number,
+  negative: boolean = numerator < 0n,
+): string {
+  const magnitude = numerator < 0n ? -numerator : numerator;
   const roundScale = 10n ** BigInt(decimals);
   const denominator = 10n ** BigInt(scale) * divisor;
   const scaledNumerator = magnitude * roundScale;
@@ -265,6 +279,34 @@ function divideExact(numerator: bigint, scale: number, divisor: bigint, decimals
   // `maximumFractionDigits: 1` prints "-0", not "0"), so the exact and float scaling paths agree.
   const sign = negative ? '-' : '';
   return fractionPart ? `${sign}${integerPart}.${fractionPart}` : `${sign}${integerPart}`;
+}
+
+/** Formats a byte amount whose integer part reaches 308+ digits via `BigInt` formatting and
+ *  spliced fractional parts, avoiding Intl's decimal-string overflow to infinity. */
+function formatLargeByteAmount(
+  locale: string | undefined,
+  whole: string,
+  fraction: string,
+  result: ByteFormatResult,
+): string {
+  const wholeBigInt = BigInt(whole);
+  const wholeText = formatByteAmount(locale, wholeBigInt as unknown as string, result);
+  if (!fraction) return wholeText;
+  const formatter = getNumberFormat(resolveActiveOrExplicitLocale(locale), result.options);
+  const fractionText = (formatter as unknown as { formatToParts(value: string): Intl.NumberFormatPart[] })
+    .formatToParts('0.' + fraction)
+    .filter((part) => part.type === 'decimal' || part.type === 'fraction')
+    .map((part) => part.value)
+    .join('');
+  if (!fractionText) return wholeText;
+  const parts = formatter.formatToParts(wholeBigInt);
+  const firstInteger = parts.findIndex((part) => part.type === 'integer');
+  const lastInteger = parts.map((part) => part.type).lastIndexOf('integer');
+  if (firstInteger < 0 || lastInteger < firstInteger) return wholeText;
+  const integerText = parts.slice(firstInteger, lastInteger + 1).map((part) => part.value).join('');
+  const index = wholeText.indexOf(integerText);
+  if (index < 0) return wholeText;
+  return wholeText.slice(0, index + integerText.length) + fractionText + wholeText.slice(index + integerText.length);
 }
 
 /**
@@ -283,6 +325,8 @@ export function formatBytes(
   locale?: string,
   options: LyraFormatBytesOptions = {},
 ): string | undefined {
+  if (typeof value !== 'number' && typeof value !== 'bigint' && typeof value !== 'string') return undefined;
+  if (typeof value === 'string' && !value.trim()) return undefined;
   const unit = options.unit ?? 'byte';
   const display = options.display ?? 'short';
   const unitStep = options.unitNames === 'iec' ? 1024 : safeByteUnitStep(options.unitStep ?? DEFAULT_BYTES_UNIT_STEP);
@@ -294,10 +338,14 @@ export function formatBytes(
   const numeric = Number(value);
   if (!exact && !Number.isFinite(numeric)) return undefined;
   const result = byteFormat(numeric, unit, display, unitStep, decimals, options.per, options.unitNames);
-  const scaled = exact
-    ? divideExact(exact.numerator, exact.scale, BigInt(unitStep) ** BigInt(result.index), decimals)
-    : result.amount;
-  return formatByteAmount(locale, scaled, result);
+  if (exact) {
+    const scaled = divideExact(exact.numerator, exact.scale, BigInt(unitStep) ** BigInt(result.index), decimals, exact.negative);
+    const [whole = '0', fraction = ''] = scaled.split('.');
+    const integerDigits = whole.startsWith('-') ? whole.length - 1 : whole.length;
+    if (integerDigits >= 308) return formatLargeByteAmount(locale, whole, fraction, result);
+    return formatByteAmount(locale, scaled, result);
+  }
+  return formatByteAmount(locale, result.amount, result);
 }
 
 export { formatDuration, type LyraDurationUnit, type LyraFormatDurationOptions } from '../internal/elapsed-duration.js';

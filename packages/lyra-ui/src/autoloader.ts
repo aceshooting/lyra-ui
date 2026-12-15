@@ -199,8 +199,17 @@ function markPending(context: LoaderContext, element: Element): PendingMarkerCla
   const claim = { context, element } satisfies PendingMarkerClaim;
   owners.add(claim);
   context.markerClaims.add(claim);
-  if (!element.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)) {
-    element.setAttribute(AUTOLOADER_PENDING_ATTRIBUTE, '');
+  try {
+    if (!element.hasAttribute(AUTOLOADER_PENDING_ATTRIBUTE)) {
+      element.setAttribute(AUTOLOADER_PENDING_ATTRIBUTE, '');
+    }
+  } catch (error) {
+    context.markerClaims.delete(claim);
+    owners.delete(claim);
+    if (owners.size === 0 && markerOwners.get(element) === owners) {
+      markerOwners.delete(element);
+    }
+    throw error;
   }
   return claim;
 }
@@ -215,8 +224,25 @@ function clearPending(claim: PendingMarkerClaim): void {
   claim.element.removeAttribute(AUTOLOADER_PENDING_ATTRIBUTE);
 }
 
+function clearPendingClaims(claims: Iterable<PendingMarkerClaim | undefined>): void {
+  let hasError = false;
+  let firstError: unknown;
+  for (const claim of claims) {
+    if (!claim) continue;
+    try {
+      clearPending(claim);
+    } catch (error) {
+      if (!hasError) {
+        hasError = true;
+        firstError = error;
+      }
+    }
+  }
+  if (hasError) throw firstError;
+}
+
 function clearAllPending(context: LoaderContext): void {
-  for (const claim of [...context.markerClaims]) clearPending(claim);
+  clearPendingClaims([...context.markerClaims]);
 }
 
 function definitionMap(
@@ -442,27 +468,54 @@ function renderedDepthFromRoot(
   node: Node,
   state: DiscoveryState,
   maximumWork: number,
+  memo: Map<Node, number | undefined>,
 ): number | undefined {
+  if (memo.has(node)) return memo.get(node);
   let current: Node | null = node;
-  let depth = 0;
+  let resolvedDepth: number | undefined;
   const seen = new Set<Node>();
+  const trail: Array<{ readonly node: Node; readonly step: number }> = [];
   while (current && !seen.has(current)) {
+    if (memo.has(current)) {
+      resolvedDepth = memo.get(current);
+      break;
+    }
     spendAncestryWork(state, maximumWork);
-    if (current === root) return depth;
+    if (current === root) {
+      memo.set(current, 0);
+      resolvedDepth = 0;
+      break;
+    }
     seen.add(current);
     if (nativeNodeType(current) === 11 && 'host' in current) {
       const host = parentAcrossOpenShadowBoundary(current);
-      if (!host) return undefined;
-      depth += 1;
+      if (!host) {
+        trail.push({ node: current, step: 0 });
+        break;
+      }
+      trail.push({ node: current, step: 1 });
       current = host;
       continue;
     }
     const parent = parentAcrossOpenShadowBoundary(current);
-    if (!parent) return undefined;
-    if (isElement(parent)) depth += 1;
+    if (!parent) {
+      trail.push({ node: current, step: 0 });
+      break;
+    }
+    trail.push({ node: current, step: isElement(parent) ? 1 : 0 });
     current = parent;
   }
-  return undefined;
+  if (resolvedDepth === undefined) {
+    for (const entry of trail) memo.set(entry.node, undefined);
+    return undefined;
+  }
+  let depth = resolvedDepth;
+  for (let index = trail.length - 1; index >= 0; index -= 1) {
+    const entry = trail[index]!;
+    depth += entry.step;
+    memo.set(entry.node, depth);
+  }
+  return depth;
 }
 
 function isReachableFromRoot(
@@ -470,14 +523,16 @@ function isReachableFromRoot(
   node: Node,
   state: DiscoveryState,
   maximumWork: number,
+  memo: Map<Node, number | undefined>,
 ): boolean {
-  let current: Node | null = node;
-  const seen = new Set<Node>();
-  while (current && !seen.has(current)) {
-    spendAncestryWork(state, maximumWork);
-    if (current === root) return true;
-    seen.add(current);
-    current = parentAcrossOpenShadowBoundary(current);
+  return renderedDepthFromRoot(root, node, state, maximumWork, memo) !== undefined;
+}
+
+function hasRemovedElement(records: readonly MutationRecord[]): boolean {
+  for (const record of records) {
+    for (const node of record.removedNodes) {
+      if (nativeNodeType(node) === 1) return true;
+    }
   }
   return false;
 }
@@ -488,11 +543,15 @@ function observeRoot(context: LoaderContext, root: LyraDefinitionRoot): void {
   context.observedRoots.add(root);
 }
 
-function pruneDetachedObservedRoots(context: LoaderContext, state: DiscoveryState): void {
+function pruneDetachedObservedRoots(
+  context: LoaderContext,
+  state: DiscoveryState,
+  memo: Map<Node, number | undefined>,
+): void {
   const observer = context.observer;
   if (!observer) return;
   const reachableRoots = [...context.observedRoots].filter((root) =>
-    isReachableFromRoot(context.root, root, state, context.options.traversal.maxWork),
+    isReachableFromRoot(context.root, root, state, context.options.traversal.maxWork, memo),
   );
   if (reachableRoots.length === context.observedRoots.size) return;
 
@@ -541,56 +600,71 @@ function prepareDiscoveryBatch(
   const grouped = new Map<CustomElementRegistry, Map<AutoloadableTagName, Element[]>>();
   const definedElements: ElementFinishWork[] = [];
   const markerClaims = new Map<Element, PendingMarkerClaim | undefined>();
+  const batchClaims: PendingMarkerClaim[] = [];
+  const claimElement = (element: Element): PendingMarkerClaim | undefined => {
+    const claim = markPending(context, element);
+    if (claim) batchClaims.push(claim);
+    return claim;
+  };
   const document = ownerDocumentFor(context.root);
   const integrations = document && autoloaderIntegrationsFor(document);
   const globalRegistry = document?.defaultView?.customElements;
-  for (const element of elements) {
-    const tag = nativeElementLocalName(element);
-    if (!tag) continue;
-    const integration = integrations?.get(tag);
-    if (!AUTOLOADER_TAG_SET.has(tag)) {
-      if (integration && registryForRoot(element) === globalRegistry) {
+  try {
+    for (const element of elements) {
+      const tag = nativeElementLocalName(element);
+      if (!tag) continue;
+      const integration = integrations?.get(tag);
+      if (!AUTOLOADER_TAG_SET.has(tag)) {
+        if (integration && registryForRoot(element) === globalRegistry) {
+          definedElements.push({
+            element,
+            depth: elementDepths.get(element)!,
+            markerClaim: claimElement(element),
+            integration,
+          });
+        }
+        continue;
+      }
+      const typedTag = tag as AutoloadableTagName;
+      const registry = registryForRoot(element);
+      if (!registry) {
+        continue;
+      }
+      const allowedIntegration = registry === globalRegistry ? integration : undefined;
+      let alreadyDefined = false;
+      try {
+        alreadyDefined = typeof registry.get === 'function' && registry.get(typedTag) !== undefined;
+      } catch {
+        continue;
+      }
+      if (alreadyDefined) {
+        const markerClaim = claimElement(element);
         definedElements.push({
           element,
           depth: elementDepths.get(element)!,
-          markerClaim: markPending(context, element),
-          integration,
+          markerClaim,
+          integration: allowedIntegration,
         });
+        continue;
       }
-      continue;
+      if (!isEligible(typedTag, context.options)) continue;
+      markerClaims.set(element, claimElement(element));
+      let tags = grouped.get(registry);
+      if (!tags) {
+        tags = new Map();
+        grouped.set(registry, tags);
+      }
+      const matches = tags.get(typedTag) ?? [];
+      matches.push(element);
+      tags.set(typedTag, matches);
     }
-    const typedTag = tag as AutoloadableTagName;
-    const registry = registryForRoot(element);
-    if (!registry) {
-      continue;
-    }
-    const allowedIntegration = registry === globalRegistry ? integration : undefined;
-    let alreadyDefined = false;
+  } catch (error) {
     try {
-      alreadyDefined = typeof registry.get === 'function' && registry.get(typedTag) !== undefined;
+      clearPendingClaims(batchClaims);
     } catch {
-      continue;
+      // Preserve the marking failure while still draining earlier claims in this batch.
     }
-    if (alreadyDefined) {
-      const markerClaim = markPending(context, element);
-      definedElements.push({
-        element,
-        depth: elementDepths.get(element)!,
-        markerClaim,
-        integration: allowedIntegration,
-      });
-      continue;
-    }
-    if (!isEligible(typedTag, context.options)) continue;
-    markerClaims.set(element, markPending(context, element));
-    let tags = grouped.get(registry);
-    if (!tags) {
-      tags = new Map();
-      grouped.set(registry, tags);
-    }
-    const matches = tags.get(typedTag) ?? [];
-    matches.push(element);
-    tags.set(typedTag, matches);
+    throw error;
   }
 
   const definitions: DefinitionWork[] = [];
@@ -617,6 +691,7 @@ function prepareDiscoveryBatch(
 
 async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedDiscoveryBatch): Promise<void> {
   const { definitions, elementsToFinish, state } = prepared;
+  let batchFailed = false;
   try {
     let hasDefinitionFailure = false;
     let firstDefinitionFailure: unknown;
@@ -664,10 +739,20 @@ async function executeDiscoveryBatch(context: LoaderContext, prepared: PreparedD
     }
     if (hasDefinitionFailure) throw firstDefinitionFailure;
     if (hasFinishFailure) throw firstFinishFailure;
+  } catch (error) {
+    batchFailed = true;
+    throw error;
   } finally {
     // Definition/update failures and stop() paths still clear every loader-owned marker.
-    for (const { markerClaim } of elementsToFinish) {
-      if (markerClaim) clearPending(markerClaim);
+    const claims = elementsToFinish.map((work) => work.markerClaim);
+    if (batchFailed) {
+      try {
+        clearPendingClaims(claims);
+      } catch {
+        // Preserve the batch failure while still draining every remaining marker claim.
+      }
+    } else {
+      clearPendingClaims(claims);
     }
   }
 }
@@ -678,10 +763,31 @@ async function processDiscoveryBatch(
   state: DiscoveryState,
   queuedClaims: readonly PendingMarkerClaim[] = [],
 ): Promise<void> {
-  const prepared = prepareDiscoveryBatch(context, requestedRoots, state);
+  let prepared: PreparedDiscoveryBatch | undefined;
+  try {
+    prepared = prepareDiscoveryBatch(context, requestedRoots, state);
+  } catch (error) {
+    try {
+      clearPendingClaims(queuedClaims);
+    } catch {
+      // Preserve the batch preparation failure while still draining queued claims.
+    }
+    throw error;
+  }
   // Batch claims are established before queued claims are released, so the marker never flickers
   // between a serialized insertion and its actual definition/first-update work.
-  for (const claim of queuedClaims) clearPending(claim);
+  try {
+    clearPendingClaims(queuedClaims);
+  } catch (error) {
+    if (prepared) {
+      try {
+        clearPendingClaims(prepared.elementsToFinish.map((work) => work.markerClaim));
+      } catch {
+        // Preserve the queued-claim cleanup failure while still releasing batch claims.
+      }
+    }
+    throw error;
+  }
   if (prepared) await executeDiscoveryBatch(context, prepared);
 }
 
@@ -705,22 +811,31 @@ function queueObservedDiscovery(
   state: DiscoveryState,
 ): Promise<void> {
   const queuedClaims: PendingMarkerClaim[] = [];
-  for (const { root } of roots) {
-    if (!isElement(root)) continue;
-    const localName = nativeElementLocalName(root);
-    if (!localName || !AUTOLOADER_TAG_SET.has(localName)) continue;
-    const tag = localName as AutoloadableTagName;
-    const registry = registryForRoot(root);
-    if (!registry) continue;
-    let alreadyDefined = false;
-    try {
-      alreadyDefined = typeof registry.get === 'function' && registry.get(tag) !== undefined;
-    } catch {
-      continue;
+  try {
+    for (const { root } of roots) {
+      if (!isElement(root)) continue;
+      const localName = nativeElementLocalName(root);
+      if (!localName || !AUTOLOADER_TAG_SET.has(localName)) continue;
+      const tag = localName as AutoloadableTagName;
+      const registry = registryForRoot(root);
+      if (!registry) continue;
+      let alreadyDefined = false;
+      try {
+        alreadyDefined = typeof registry.get === 'function' && registry.get(tag) !== undefined;
+      } catch {
+        continue;
+      }
+      if (!alreadyDefined && !isEligible(tag, context.options)) continue;
+      const claim = markPending(context, root);
+      if (claim) queuedClaims.push(claim);
     }
-    if (!alreadyDefined && !isEligible(tag, context.options)) continue;
-    const claim = markPending(context, root);
-    if (claim) queuedClaims.push(claim);
+  } catch (error) {
+    try {
+      clearPendingClaims(queuedClaims);
+    } catch {
+      // Preserve the queueing failure while still draining earlier claims.
+    }
+    return Promise.reject(error);
   }
   const queued = context.discoveryTail.then(() => processDiscoveryBatch(context, roots, state, queuedClaims));
   context.discoveryTail = queued.then(
@@ -728,7 +843,7 @@ function queueObservedDiscovery(
     () => undefined,
   );
   return queued.finally(() => {
-    for (const claim of queuedClaims) clearPending(claim);
+    clearPendingClaims(queuedClaims);
   });
 }
 
@@ -752,11 +867,23 @@ export async function discover(
 ): Promise<readonly AutoloadableTagName[]> {
   if (!root || typeof root.querySelectorAll !== 'function') return [];
   const context = createContext(root, options);
+  let failed = false;
   try {
     return await discoverRootsWithContext(context, [root]);
+  } catch (error) {
+    failed = true;
+    throw error;
   } finally {
     context.active = false;
-    clearAllPending(context);
+    if (failed) {
+      try {
+        clearAllPending(context);
+      } catch {
+        // Preserve the discovery failure while still draining any remaining claims.
+      }
+    } else {
+      clearAllPending(context);
+    }
   }
 }
 
@@ -779,17 +906,27 @@ export async function start(
     context.observer = new Observer((records) => {
       if (!context.active) return;
       const state = newDiscoveryState();
+      const depthMemo = new Map<Node, number | undefined>();
       const addedRoots = new Map<LyraDefinitionRoot, number>();
       try {
-        if (records.some((record) => record.removedNodes.length > 0)) {
-          pruneDetachedObservedRoots(context, state);
+        if (context.observedRoots.size > 1 && hasRemovedElement(records)) {
+          pruneDetachedObservedRoots(context, state, depthMemo);
         }
         for (const record of records) {
-          if (!isReachableFromRoot(context.root, record.target, state, context.options.traversal.maxWork)) continue;
+          if (record.addedNodes.length === 0) continue;
+          if (!isReachableFromRoot(context.root, record.target, state, context.options.traversal.maxWork, depthMemo)) {
+            continue;
+          }
           for (const node of record.addedNodes) {
             const nodeType = nativeNodeType(node);
             if (nodeType !== 1 && nodeType !== 11) continue;
-            const depth = renderedDepthFromRoot(context.root, node, state, context.options.traversal.maxWork);
+            const depth = renderedDepthFromRoot(
+              context.root,
+              node,
+              state,
+              context.options.traversal.maxWork,
+              depthMemo,
+            );
             if (depth !== undefined) addedRoots.set(node as LyraDefinitionRoot, depth);
           }
         }
@@ -832,7 +969,13 @@ export async function start(
     );
     return await initialDiscovery;
   } catch (error) {
-    if (activeContext === context) stop();
+    if (activeContext === context) {
+      try {
+        stop();
+      } catch {
+        // Preserve the initial discovery failure while still stopping the observer.
+      }
+    }
     throw error;
   }
 }

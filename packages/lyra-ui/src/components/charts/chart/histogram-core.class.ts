@@ -420,7 +420,7 @@ export class LyraHistogramCore extends LyraElement<LyraHistogramCoreEventMap> {
       host: this,
       syncGroup: this.syncGroup, withoutTooltip: this.withoutTooltip,
       annotations: this.annotations, axes: this.axes, grid: this.grid, formats: this.builtinValueFormatters,
-      labels: this.labels, series: this.builtinCache.series, label: hostAriaLabel(this) ?? this.label,
+      labels: this.labels, series: this.builtinCache.series, hostAriaLabel: hostAriaLabel(this), label: this.label,
       locale: this.effectiveLocale, strings: this.strings, height: this.height,
       description: this.description, formatter: this.formatter, roundedBars: this.roundedBars,
       withoutZeroBaseline: this.withoutZeroBaseline, scaleType: this.scaleType,

@@ -2853,6 +2853,71 @@ describe('scale="sqrt" stacked proportionality', () => {
     // sqrt(10/90) ≈ 0.333 of h1's height, preserving the established scale formula.
     expect(h0 / h1).to.be.closeTo(Math.sqrt(10 / 90), 0.02);
   });
+
+  it('pushes subsequent stacked segments along the signed pixel cursor when minBarHeight floors a tiny sqrt segment', async () => {
+    const el = await mount(html`
+      <lr-lite-chart
+        type="bar"
+        stacked
+        scale="sqrt"
+        min-bar-height="8"
+        height="300px"
+        .labels=${['a']}
+        .datasets=${[
+          { label: 'tinyPos', data: [1] },
+          { label: 'bigPos', data: [10000] },
+          { label: 'tinyNeg', data: [-1] },
+          { label: 'bigNeg', data: [-10000] },
+        ]}
+      ></lr-lite-chart>
+    `);
+    const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')];
+    expect(bars).to.have.length(4);
+    const yOf = (bar: Element) => Number(bar.getAttribute('y'));
+    const hOf = (bar: Element) => Number(bar.getAttribute('height'));
+
+    const tinyPosTop = yOf(bars[0]!);
+    const tinyPosH = hOf(bars[0]!);
+    const bigPosBottom = yOf(bars[1]!) + hOf(bars[1]!);
+    expect(tinyPosH).to.be.at.least(8);
+    expect(bigPosBottom).to.be.closeTo(tinyPosTop, 0.5);
+    expect(hOf(bars[1]!)).to.be.greaterThan(0);
+
+    const tinyNegBottom = yOf(bars[2]!) + hOf(bars[2]!);
+    const tinyNegH = hOf(bars[2]!);
+    const bigNegTop = yOf(bars[3]!);
+    expect(tinyNegH).to.be.at.least(8);
+    expect(bigNegTop).to.be.closeTo(tinyNegBottom, 0.5);
+    expect(hOf(bars[3]!)).to.be.greaterThan(0);
+  });
+
+  it('splits saturated MAX_VALUE stacked sqrt totals evenly across equal segments on both sides of zero', async () => {
+    const el = await mount(html`
+      <lr-lite-chart
+        type="bar"
+        stacked
+        scale="sqrt"
+        height="300px"
+        .labels=${['x']}
+        .datasets=${[
+          { label: 'p1', data: [Number.MAX_VALUE] },
+          { label: 'p2', data: [Number.MAX_VALUE] },
+          { label: 'n1', data: [-Number.MAX_VALUE] },
+          { label: 'n2', data: [-Number.MAX_VALUE] },
+        ]}
+      ></lr-lite-chart>
+    `);
+    const bars = [...el.shadowRoot!.querySelectorAll('[part="bar"]')];
+    expect(bars).to.have.length(4);
+    const heights = bars.map((bar) => Number(bar.getAttribute('height')));
+    for (const h of heights) {
+      expect(Number.isFinite(h) && h > 10).to.equal(true);
+    }
+    expect(heights[0]).to.be.closeTo(heights[1]!, 0.5);
+    expect(heights[2]).to.be.closeTo(heights[3]!, 0.5);
+    expect(Number(bars[1]!.getAttribute('y')) + heights[1]!).to.be.closeTo(Number(bars[0]!.getAttribute('y')), 0.5);
+    expect(Number(bars[3]!.getAttribute('y'))).to.be.closeTo(Number(bars[2]!.getAttribute('y')) + heights[2]!, 0.5);
+  });
 });
 
 // --- accessibleLabel and the host aria-label ----------------------------------------------
@@ -3922,6 +3987,68 @@ describe('lite-chart robustness regressions', () => {
       )
       .join(' ');
     expect(geometry).to.not.match(/(?:NaN|Infinity)/);
+  });
+
+  it('widens constant large domains in [2**53, Number.MAX_VALUE / 2] to a nonzero span without duplicate ticks', async () => {
+    for (const constant of [2 ** 53, 1e20, -1e20, Number.MAX_VALUE / 2]) {
+      const el = await mount(html`<lr-lite-chart
+        type="line"
+        .withoutZeroBaseline=${true}
+        .labels=${['A', 'B']}
+        .datasets=${[{ label: 'Flat', data: [constant, constant] }]}
+      ></lr-lite-chart>`);
+      const resolved = (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain();
+      expect(resolved.hi, `hi > lo for ${constant}`).to.be.greaterThan(resolved.lo);
+      expect(resolved.lo, `lo <= data for ${constant}`).to.be.at.most(constant);
+      expect(resolved.hi, `hi >= data for ${constant}`).to.be.at.least(constant);
+      expect(resolved.ticks.length, `ticks for ${constant}`).to.be.greaterThan(1);
+      for (let i = 1; i < resolved.ticks.length; i++) {
+        expect(resolved.ticks[i], `strictly increasing ticks for ${constant}`).to.be.greaterThan(resolved.ticks[i - 1]!);
+      }
+    }
+  });
+
+  it('deduplicates consecutive ticks when large narrow spans collapse adjacent floating-point steps', async () => {
+    const base = 1e16;
+    const el = await mount(html`<lr-lite-chart
+      type="line"
+      .withoutZeroBaseline=${true}
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Narrow', data: [base, base + 4] }]}
+    ></lr-lite-chart>`);
+    const resolved = (el as unknown as { domain: () => { lo: number; hi: number; ticks: number[] } }).domain();
+    expect(new Set(resolved.ticks).size).to.equal(resolved.ticks.length);
+    expect(resolved.ticks.length).to.be.greaterThan(1);
+    const renderedTicks = valueAxisLabels(el).map((node) => node.textContent?.trim());
+    expect(new Set(renderedTicks).size).to.equal(renderedTicks.length);
+  });
+
+  it('preserves line point radii in exportStandaloneSvg() including custom --lr-lite-chart-point-radius', async () => {
+    const defaultEl = await mount(html`<lr-lite-chart
+      type="line"
+      style="inline-size: 400px"
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Trend', data: [10, 20] }]}
+    ></lr-lite-chart>`);
+    const defaultDoc = new DOMParser().parseFromString(defaultEl.exportStandaloneSvg(), 'image/svg+xml');
+    const defaultPoints = [...defaultDoc.querySelectorAll('[part="point"]')];
+    expect(defaultPoints).to.have.length(2);
+    for (const point of defaultPoints) {
+      expect(Number(point.getAttribute('r'))).to.be.greaterThan(0);
+    }
+
+    const customEl = await mount(html`<lr-lite-chart
+      type="line"
+      style="inline-size: 400px; --lr-lite-chart-point-radius: 7px"
+      .labels=${['A', 'B']}
+      .datasets=${[{ label: 'Trend', data: [10, 20] }]}
+    ></lr-lite-chart>`);
+    const customDoc = new DOMParser().parseFromString(customEl.exportStandaloneSvg(), 'image/svg+xml');
+    const customPoints = [...customDoc.querySelectorAll('[part="point"]')];
+    expect(customPoints).to.have.length(2);
+    for (const point of customPoints) {
+      expect(point.getAttribute('r')).to.equal('7');
+    }
   });
 });
 

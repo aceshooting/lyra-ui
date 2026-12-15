@@ -24,7 +24,7 @@ it('matches a full snapshot byte oracle for arbitrary UTF-16 chunks and budget r
     let state = reduceAgentStream(createAgentStreamState({ maxSnapshotBytes: 600, maxRetainedBytes: 700 }), {
       type: 'message-start', generation: 0, sequence: 1,
       message: { id: 'answer', role: 'assistant', parts: [
-        { id: 'text', type: 'text', text: 'x'.repeat(250), state: 'streaming', metadata: { removed: 'r'.repeat(30) } },
+        { id: 'text', type: 'text', text: 'x'.repeat(250), state: 'streaming', metadata: { retained: 'r'.repeat(30) } },
         { id: 'data', type: 'data', data: { rows: [1, 2] } },
       ] },
     });
@@ -41,7 +41,16 @@ it('matches a full snapshot byte oracle for arbitrary UTF-16 chunks and budget r
       if (part.type !== 'text') throw new Error('Invalid oracle text part');
       const candidate: ChatMessage = {
         ...previous,
-        parts: [{ id: 'text', type: 'text', text: part.text + delta, state: 'streaming' }, previous.parts![1]!],
+        parts: [
+          {
+            id: 'text',
+            type: 'text',
+            text: part.text + delta,
+            state: 'streaming',
+            ...(part.metadata ? { metadata: part.metadata } : {}),
+          },
+          previous.parts![1]!,
+        ],
       };
       const snapshot = messageSnapshot(candidate, state);
       const admitted = snapshot.ok && snapshot.bytes + tool.bytes <= state.limits.maxRetainedBytes;
@@ -54,8 +63,9 @@ it('matches a full snapshot byte oracle for arbitrary UTF-16 chunks and budget r
       if (admitted) {
         expect(next.messages[0]).to.deep.equal(candidate);
         expect(next.messages[0]?.parts?.[1] === previous.parts?.[1]).to.equal(true);
+        expect(next.messages[0]?.parts?.[0]?.metadata === part.metadata).to.equal(true);
       } else {
-        expect(next.error?.code).to.equal(snapshot.ok ? 'stream_limit_exceeded' : 'invalid_stream_event');
+        expect(next.error?.code).to.equal('stream_limit_exceeded');
       }
       state = next;
     }

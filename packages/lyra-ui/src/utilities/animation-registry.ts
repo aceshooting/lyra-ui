@@ -253,32 +253,58 @@ function snapshotAnimation(animation: unknown): StoredAnimation {
   }
 }
 
+function parentAcrossShadow(element: Element): Element | null {
+  if (element.parentElement) return element.parentElement;
+  const root = typeof element.getRootNode === 'function' ? element.getRootNode() : null;
+  return root && 'host' in root ? (root as ShadowRoot).host : null;
+}
+
 function inferredDirection(element: Element): 'ltr' | 'rtl' {
   const view = element.ownerDocument?.defaultView;
-  if (!view?.getComputedStyle) return element.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
-  return view.getComputedStyle(element).direction === 'rtl' ? 'rtl' : 'ltr';
+  if (view?.getComputedStyle) {
+    const computed = view.getComputedStyle(element).direction?.toLowerCase();
+    if (computed === 'rtl' || computed === 'ltr') return computed;
+  }
+  let current: Element | null = element;
+  let steps = 0;
+  while (current && steps < 512) {
+    steps += 1;
+    const nearest = typeof current.closest === 'function' ? current.closest('[dir]') : current;
+    if (nearest) {
+      const dir = nearest.getAttribute?.('dir')?.trim().toLowerCase();
+      if (dir === 'rtl' || dir === 'ltr') return dir;
+      const next = parentAcrossShadow(nearest);
+      if (next === current || next === nearest) break;
+      current = next;
+      continue;
+    }
+    const root = typeof current.getRootNode === 'function' ? current.getRootNode() : null;
+    const host = root && 'host' in root ? (root as ShadowRoot).host : null;
+    if (host === current) break;
+    current = host;
+  }
+  return 'ltr';
 }
+
+const DISABLED_ANIMATION: LyraResolvedElementAnimation = Object.freeze({
+  keyframes: Object.freeze([]),
+  options: Object.freeze({ duration: 0 }),
+});
 
 function resolvedAnimation(
   keyframes: readonly Readonly<Keyframe>[],
   options: Readonly<KeyframeAnimationOptions>,
 ): LyraResolvedElementAnimation {
-  const keyframeSnapshot = snapshotKeyframes(keyframes);
   const optionsSnapshot = snapshotOptions(options);
-  if (keyframeSnapshot === INVALID_ANIMATION || optionsSnapshot === INVALID_ANIMATION) {
-    return Object.freeze({
-      keyframes: Object.freeze([]),
-      options: Object.freeze({ duration: 0 }),
-    });
-  }
+  if (optionsSnapshot === INVALID_ANIMATION) return DISABLED_ANIMATION;
   return Object.freeze({
-    keyframes: keyframeSnapshot,
+    keyframes,
     options: optionsSnapshot,
   });
 }
 
 function disabledAnimation(): LyraResolvedElementAnimation {
-  return resolvedAnimation([], { duration: 0 });
+  return DISABLED_ANIMATION;
 }
 
 /**

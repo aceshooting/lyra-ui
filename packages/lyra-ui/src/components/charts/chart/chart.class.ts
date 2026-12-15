@@ -1093,6 +1093,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.preparedChanged = true;
     this.preparedPending = this.spatial.loading;
     this.preparedRequestFailed = this.spatial.error;
+    this.spatialEffective = undefined;
     this.descriptionMemo = this.legendMemo = undefined;
     this.dataTableRows = undefined;
     super.requestUpdate('spatialView', null);
@@ -1241,6 +1242,13 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   private preparedBaseModel?: PreparedChartModel;
   private preparedModel?: PreparedChartModel;
   private preparedEffective?: { model: PreparedChartModel; data: EffectiveChartData };
+  private spatialEffective?: {
+    binding: unknown;
+    result: unknown;
+    selected: unknown;
+    revealed: unknown;
+    data: EffectiveChartData;
+  };
   private readonly preparedRequests = new SourceRequestController(this, {
     channels: ['point'] as const, onReset: () => { this.preparedPending = false; }, deferDisconnect: true,
   });
@@ -1252,6 +1260,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.preparedRequestFailed = false;
     this.preparedBaseModel = this.preparedModel = undefined;
     this.preparedEffective = undefined;
+    this.spatialEffective = undefined;
     const generation = this.preparedGeneration;
     const input = this.preparedDataInput();
     // A keyless refresh revalidates mutable sources, but an ordinary chart has no prepared
@@ -1819,11 +1828,38 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
    */
   private effectiveData(): EffectiveChartData {
     if (this.spatialActive) {
+      const binding = this.spatial.binding;
+      const result = this.spatial.result;
+      const selected = this.spatial.selected;
+      const revealed = this.spatial.revealed;
+      if (
+        this.spatialEffective?.binding === binding &&
+        this.spatialEffective.result === result &&
+        this.spatialEffective.selected === selected &&
+        this.spatialEffective.revealed === revealed
+      ) {
+        return this.spatialEffective.data;
+      }
       const groups = this.spatialSeriesPoints();
-      return { labels: [], datasets: (this.spatial.binding?.chart?.series ?? []).map((series, index) => {
-        const data = groups[index]!.map(point => Object.freeze({ x: point.x, y: point.y, ...(point.radius === undefined ? {} : { r: point.radius }), ...(point.label === undefined ? {} : { label: point.label }) }));
-        const dataset = Object.freeze({ label: series.label, data }); canonicalChartDatasetValues.set(dataset, data); return dataset;
-      }) };
+      const datasets = (binding?.chart?.series ?? []).map((series, index) => {
+        const data = groups[index]!.map(point => Object.freeze({
+          x: point.x,
+          y: point.y,
+          ...(point.radius === undefined ? {} : { r: point.radius }),
+          ...(point.label === undefined ? {} : { label: point.label }),
+        }));
+        Object.freeze(data);
+        const dataset = Object.freeze({ label: series.label, data });
+        canonicalChartDatasetValues.set(dataset, data);
+        return dataset;
+      });
+      const labels: unknown[] = [];
+      Object.freeze(labels);
+      Object.freeze(datasets);
+      const data: EffectiveChartData = { labels, datasets };
+      Object.freeze(data);
+      this.spatialEffective = { binding, result, selected, revealed, data };
+      return data;
     }
     if (this.preparedActive) {
       const model = this.preparedModel;
@@ -2433,7 +2469,13 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     // A same-task DOM move keeps the drawn Chart.js instance, its zoom and its observers.
-    if (this.detached.cancel()) return;
+    if (this.detached.cancel()) {
+      this.chartSync.update(
+        this.syncGroup,
+        typeof this.syncGroup === 'string' && this.syncGroup.trim() !== '' && this.syncCompatible(),
+      );
+      return;
+    }
     this.preparedDirty = true;
     this.stopAnnotationRegistrationWatch?.();
     this.stopAnnotationRegistrationWatch = onAnnotationPluginRegistered(() =>
@@ -2463,6 +2505,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       this.zoomLoadGeneration++;
       this.dataLabelsLoadGeneration++;
       this.annotationLoadGeneration++;
+      this.zoomFeatureState = 'idle';
+      this.dataLabelsFeatureState = 'idle';
+      this.annotationFeatureState = 'idle';
       this.discardChart(false);
       this.loading = false;
       return;
@@ -2525,6 +2570,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.preparedRequests.refresh();
     this.preparedModel = this.preparedBaseModel = undefined;
     this.preparedEffective = undefined;
+    this.spatialEffective = undefined;
     this.preparedDirty = true;
     this.chartSync.disconnect();
     this.cancelDeferredTable?.();
@@ -2543,6 +2589,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     this.zoomLoadGeneration += 1;
     this.dataLabelsLoadGeneration += 1;
     this.annotationLoadGeneration += 1;
+    this.zoomFeatureState = 'idle';
+    this.dataLabelsFeatureState = 'idle';
+    this.annotationFeatureState = 'idle';
     this.discardChart(false);
     this.builtPlugins = [];
     this.intersectionObserver.clear();
@@ -2646,7 +2695,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     this.zoomFeatureState = 'loading';
     void this.loadZoomFeature().then((result) => {
-      if (generation !== this.zoomLoadGeneration || !this.isConnected || !this.zoomable) return;
+      if (generation !== this.zoomLoadGeneration || !this.isConnected) return;
+      if (!this.zoomable) {
+        this.zoomFeatureState = 'idle';
+        return;
+      }
       this.zoomFeatureState = result.kind === 'available' ? 'available' : 'unavailable';
       // A dynamic request may be the first feature path to return a retained core module. The
       // normal core load remains authoritative for fatal state, but retaining this module keeps a
@@ -2667,7 +2720,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     this.annotationFeatureState = 'loading';
     this.annotationReady = this.loadAnnotationFeature().then((result) => {
-      if (generation !== this.annotationLoadGeneration || !this.isConnected || !this.needsAnnotations) {
+      if (generation !== this.annotationLoadGeneration || !this.isConnected) {
+        return;
+      }
+      if (!this.needsAnnotations) {
+        this.annotationFeatureState = 'idle';
         return;
       }
       if (result.kind !== 'core-unavailable' && !this.loading && !this.chartJsModule) {
@@ -2722,7 +2779,11 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     }
     this.dataLabelsFeatureState = 'loading';
     this.dataLabelsReady = this.loadDataLabelsFeature().then((result) => {
-      if (generation !== this.dataLabelsLoadGeneration || !this.isConnected || !this.needsDataLabels) {
+      if (generation !== this.dataLabelsLoadGeneration || !this.isConnected) {
+        return;
+      }
+      if (!this.needsDataLabels) {
+        this.dataLabelsFeatureState = 'idle';
         return;
       }
       this.dataLabelsFeatureState = result.kind === 'available' ? 'available' : 'unavailable';
@@ -2752,7 +2813,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     super.willUpdate(changed);
     if (this.activeCanvasRenderer !== undefined && this.isConnected) this.syncRenderer();
     this.refreshPreparedModel();
-    if (this.zoomed && (changed.has('zoomAxis') || changed.has('zoomLimits'))) this.resetZoom();
+    if (this.zoomed && ((!this.zoomable && !this.spatialActive) || changed.has('zoomAxis') || changed.has('zoomLimits'))) this.resetZoom();
     if (this.categoryWindow && (!this.zoomable || this.preparedDataInput() !== null || this.spatialActive ||
         this.effectiveType() !== this.builtType || this.categoryAxis() !== 'x' ||
         this.categoryWindow.startIndex >= this.dataTableSample().rowCount || this.zoomMode === 'y' || changed.has('sampling') || changed.has('plugins'))) {
@@ -4269,8 +4330,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     const datums = this.chartDatums();
     if (!datums.length) return;
     this.keyboardDatumIndex = Math.min(this.keyboardDatumIndex, datums.length - 1);
-    this.publishSyncDatum(datums[this.keyboardDatumIndex]!);
-    if (isKeyboardFocusEvent(event)) this.showKeyboardDatum(datums[this.keyboardDatumIndex]);
+    if (isKeyboardFocusEvent(event)) {
+      this.publishSyncDatum(datums[this.keyboardDatumIndex]!);
+      this.showKeyboardDatum(datums[this.keyboardDatumIndex]);
+    }
     this.keyboardDatumAnnouncement = this.datumAnnouncement(
       datums[this.keyboardDatumIndex]!,
       this.keyboardDatumIndex,
@@ -5627,13 +5690,23 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   /** Legend entries and their total, rebuilt only when an input that reaches them changes. */
   private legendMemo?: { keys: readonly unknown[]; entries: LegendEntry[]; total: number };
 
+  /** @internal Subclass inputs that reach `chartDescription()` beyond the base chart surface. */
+  protected descriptionDependencies(): readonly unknown[] {
+    return [];
+  }
+
   private chartDescription(): string {
     if (this.description) return this.description;
     const effective = this.effectiveData();
     const keys = [effective, this.dataTableSample(effective), this.effectiveLocale, this.strings,
       this.effectiveType(), this.effectiveIndexAxis(), this.effectiveDirection, this.formatter, this.valueFormatter,
-      this.annotations, this.hasCustomDataTable()];
-    if (this.descriptionMemo?.keys.every((key, index) => key === keys[index])) return this.descriptionMemo.value;
+      this.annotations, this.hasCustomDataTable(), ...this.descriptionDependencies()];
+    if (
+      this.descriptionMemo?.keys.length === keys.length &&
+      this.descriptionMemo.keys.every((key, index) => Object.is(key, keys[index]))
+    ) {
+      return this.descriptionMemo.value;
+    }
     const value = this.buildChartDescription(effective);
     this.descriptionMemo = { keys, value };
     return value;
@@ -6324,7 +6397,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return html`
       <div
         part="base"
-        data-legend-position=${!loading && !this.loadFailed && this.showsLegend
+        data-legend-position=${!loading && !this.loadFailed && !this.canvasUnavailable && this.showsLegend
           ? this.legendGridPlacement()
           : nothing}
       >

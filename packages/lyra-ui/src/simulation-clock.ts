@@ -77,7 +77,7 @@ export function createSimulationClock(options: SimulationClockOptions, capabilit
   let state: State = { snapshot: Object.freeze({ instant: clamp(input['instant'], range), range, mode: 'replay', playing: false, rate: initialRate, revision: 0, reason: 'initial' }), anchorInstant: clamp(input['instant'], range), anchorMono: 0 };
   let desired: State | undefined;
   let disposed = false, dispatching = false, pendingFrame = false, handle: unknown, generation = 0;
-  interface Registration { listener(value: ClockSnapshot): void; active: boolean; installed: boolean; signal?: AbortSignal; release(): void; }
+  interface Registration { listener(value: ClockSnapshot): void; active: boolean; signal?: AbortSignal; release(): void; }
   const listeners = new Set<Registration>(), waiting = new Set<Registration>(), disposal = new Set<() => void>(), deliveries = new Set<() => void>();
   const active = (): void => { if (disposed) fail('disposed'); };
   const report = (error: unknown): void => {
@@ -176,9 +176,9 @@ export function createSimulationClock(options: SimulationClockOptions, capabilit
     }
   };
   const install = (registration: Registration): void => {
-    if (!registration.active || disposed || registration.signal?.aborted) return;
+    if (!registration.active || disposed || registration.signal?.aborted) { registration.release(); return; }
     ensureFrame(state.snapshot.playing || state.snapshot.mode === 'live');
-    registration.installed = true; listeners.add(registration);
+    listeners.add(registration);
     const previous = dispatching; dispatching = true;
     try { registration.listener(state.snapshot); } catch (error) { report(error); } finally { dispatching = previous; }
   };
@@ -200,12 +200,13 @@ export function createSimulationClock(options: SimulationClockOptions, capabilit
       const signal = record['signal'] as AbortSignal | undefined;
       try { if (signal !== undefined && (typeof signal.aborted !== 'boolean' || typeof signal.addEventListener !== 'function' || typeof signal.removeEventListener !== 'function')) fail('invalid-options'); } catch { fail('invalid-options'); }
       if (signal?.aborted) return () => undefined;
-      const registration: Registration = { listener, active: true, installed: false, signal,
+      const registration: Registration = { listener, active: true, signal,
         release() { if (!registration.active) return; registration.active = false; listeners.delete(registration); waiting.delete(registration); signal?.removeEventListener('abort', registration.release); if (!needsDelivery()) cancel(); } };
       // Acquire scheduling before adding a listener that could otherwise leak on failure.
       ensureFrame(dispatching || state.snapshot.playing || state.snapshot.mode === 'live');
       try {
         signal?.addEventListener('abort', registration.release, { once: true });
+        if (!registration.active || disposed || signal?.aborted) { registration.release(); return registration.release; }
         if (dispatching) waiting.add(registration);
         else { publish(transition(state, {}, state.snapshot.mode === 'live' ? 'live' : 'tick', false)); install(registration); if (!needsDelivery()) cancel(); }
       } catch (error) { registration.release(); throw error; }

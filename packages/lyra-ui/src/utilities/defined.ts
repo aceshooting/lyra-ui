@@ -38,11 +38,18 @@ function maxPasses(value: number | undefined): number {
   return resolved;
 }
 
-function whenDefined(registry: CustomElementRegistry, tagName: string): Promise<CustomElementConstructor> | undefined {
+function whenDefined(
+  registry: CustomElementRegistry,
+  tagName: string,
+): Promise<CustomElementConstructor | undefined> | undefined {
+  if (!tagName.includes('-')) return undefined;
   try {
     const method = registry.whenDefined;
     if (typeof method !== 'function') return undefined;
-    return method.call(registry, tagName);
+    const pending = method.call(registry, tagName);
+    return pending && typeof pending.then === 'function'
+      ? pending.catch(() => undefined)
+      : undefined;
   } catch {
     return undefined;
   }
@@ -98,36 +105,73 @@ export async function allDefined(
   return allDefinedRoot(normalized.root, (normalized.options ?? {}) as AllDefinedOptions);
 }
 
+interface AllDefinedRunContext {
+  readonly match?: ((tagName: string) => boolean) | undefined;
+  readonly pendingByRegistry?: Map<CustomElementRegistry, Set<string>> | undefined;
+  readonly isCancelled?: (() => boolean) | undefined;
+}
+
+function recordPending(
+  pendingByRegistry: Map<CustomElementRegistry, Set<string>> | undefined,
+  registry: CustomElementRegistry,
+  tagName: string,
+): void {
+  if (!pendingByRegistry) return;
+  let tags = pendingByRegistry.get(registry);
+  if (!tags) {
+    tags = new Set();
+    pendingByRegistry.set(registry, tags);
+  }
+  tags.add(tagName);
+}
+
 async function allDefinedWithOptions(
   opts: Extract<ReturnType<typeof normalizeAllDefinedArguments>, { mode: 'options' }>,
 ): Promise<void> {
   const root = opts.root;
-  const registry = (root && registryForRoot(root)) ?? (typeof customElements === 'undefined' ? undefined : customElements);
-  const tags = new Set<string>(opts.additionalElements);
-  const known = (tag: string): boolean => (registry ? isDefined(registry, tag) : true);
-  if (root && opts.match) {
-    const match = opts.match;
-    for (const element of root.querySelectorAll(':not(:defined)')) {
-      const tag = nativeElementLocalName(element);
-      if (tag && tag.includes('-') && match(tag)) tags.add(tag);
+  const rootRegistry = (root && registryForRoot(root)) ?? (typeof customElements === 'undefined' ? undefined : customElements);
+  const pendingByRegistry = new Map<CustomElementRegistry, Set<string>>();
+  let cancelled = false;
+
+  const extraPromises: Promise<unknown>[] = [];
+  if (rootRegistry) {
+    for (const tag of opts.additionalElements) {
+      if (!tag.includes('-')) continue;
+      recordPending(pendingByRegistry, rootRegistry, tag);
+      const pending = whenDefined(rootRegistry, tag);
+      if (pending) extraPromises.push(pending);
     }
   }
-  const work = (async () => {
-    if (!opts.match) await allDefinedRoot(root, {});
-    if (registry) await Promise.all([...tags].map((tag) => whenDefined(registry, tag) ?? Promise.resolve()));
-  })();
+
+  const work = Promise.all([
+    allDefinedRoot(root, {}, {
+      match: opts.match,
+      pendingByRegistry,
+      isCancelled: () => cancelled,
+    }),
+    ...extraPromises,
+  ]).then(() => undefined);
+  void work.catch(() => {});
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<void>((resolve) => {
     if (opts.timeout === Infinity) return;
     timer = setTimeout(() => {
-      const pending = [...tags].filter((tag) => !known(tag));
-      console.warn(`allDefined() timed out after ${opts.timeout}ms waiting for: ${pending.join(', ')}`);
+      cancelled = true;
+      const pending = new Set<string>();
+      for (const [reg, regTags] of pendingByRegistry) {
+        for (const tag of regTags) {
+          if (!isDefined(reg, tag)) pending.add(tag);
+        }
+      }
+      console.warn(`allDefined() timed out after ${opts.timeout}ms waiting for: ${[...pending].join(', ')}`);
       resolve();
     }, opts.timeout);
   });
   try {
     await Promise.race([work, timedOut]);
   } finally {
+    cancelled = true;
     clearTimeout(timer);
   }
 }
@@ -135,11 +179,13 @@ async function allDefinedWithOptions(
 async function allDefinedRoot(
   root: LyraDefinitionRoot | undefined,
   options: AllDefinedOptions,
+  context: AllDefinedRunContext = {},
 ): Promise<void> {
   const limits = renderedTreeTraversalLimits(options, 'allDefined()');
   const passLimit = maxPasses(options.maxPasses);
   if (!root) return;
 
+  const { match, pendingByRegistry, isCancelled } = context;
   const traversalState: RenderedTreeTraversalState = {
     work: 0,
     elements: new Set(),
@@ -148,6 +194,7 @@ async function allDefinedRoot(
   let pass = 0;
 
   while (true) {
+    if (isCancelled?.()) return;
     const collected = collectRenderedTree(root, limits, traversalState, 'allDefined()');
     const elements = collected.elements;
     if (elements.length === 0) return;
@@ -158,12 +205,20 @@ async function allDefinedRoot(
 
     const definitions = new Map<CustomElementRegistry, Set<string>>();
     const pendingDefinitions: Promise<unknown>[] = [];
+    const matchedElements: { element: Element; tagName: string; registry: CustomElementRegistry }[] = [];
 
     for (const element of elements) {
+      if (isCancelled?.()) return;
       const tagName = nativeElementLocalName(element);
-      if (!tagName || !AUTOLOADER_TAG_SET.has(tagName)) continue;
+      if (!tagName || !tagName.includes('-')) continue;
       const registry = registryForRoot(element);
       if (!registry) continue;
+      if (match) {
+        if (isDefined(registry, tagName) || !match(tagName)) continue;
+      } else if (!AUTOLOADER_TAG_SET.has(tagName)) {
+        continue;
+      }
+      matchedElements.push({ element, tagName, registry });
       let tags = definitions.get(registry);
       if (!tags) {
         tags = new Set();
@@ -171,18 +226,17 @@ async function allDefinedRoot(
       }
       if (tags.has(tagName)) continue;
       tags.add(tagName);
+      recordPending(pendingByRegistry, registry, tagName);
       const pending = whenDefined(registry, tagName);
       if (pending) pendingDefinitions.push(pending);
     }
 
     await Promise.all(pendingDefinitions);
+    if (isCancelled?.()) return;
 
     const pendingUpdates: Promise<unknown>[] = [];
-    for (const element of elements) {
-      const tagName = nativeElementLocalName(element);
-      if (!tagName || !AUTOLOADER_TAG_SET.has(tagName)) continue;
-      const registry = registryForRoot(element);
-      if (!registry || !isDefined(registry, tagName)) continue;
+    for (const { element, tagName, registry } of matchedElements) {
+      if (!isDefined(registry, tagName)) continue;
       const updateComplete = updateCompleteFor(element);
       if (updateComplete) pendingUpdates.push(updateComplete);
     }

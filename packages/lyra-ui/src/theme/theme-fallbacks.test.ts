@@ -181,4 +181,57 @@ describe('startup style fallbacks', () => {
     expect(result.density).to.equal('touch');
     expect(getLyraStyle().density).to.equal('touch');
   });
+
+  it('ignores stale retryLyraStyle results when the saved selection changes during the load', async () => {
+    let release!: (loaded: boolean) => void;
+    const changes: string[][] = [];
+    const fallbacks: string[] = [];
+    const onChange = (event: CustomEvent<{ changed: readonly string[] }>): void => {
+      changes.push([...event.detail.changed]);
+    };
+    const onFallback = (event: CustomEvent<{ axis: string; requested: string }>): void => {
+      fallbacks.push(`${event.detail.axis}:${event.detail.requested}`);
+    };
+    try {
+      setLyraStyle({ surface: 'glass' });
+      const successLoader = install([['surface', 'glass']], true);
+      successLoader['ensureField'] = () => new Promise<boolean>((resolve) => { release = resolve; });
+      const pendingSuccess = retryLyraStyle('surface');
+      setLyraStyle({ surface: 'solid' });
+      window.addEventListener('lr-style-change', onChange as EventListener);
+      release(true);
+      expect(await pendingSuccess).to.deep.equal([]);
+      expect(changes).to.deep.equal([]);
+      expect(getLyraStyle().surface).to.equal('solid');
+      expect(document.documentElement.getAttribute('data-lr-surface')).to.equal('solid');
+      window.removeEventListener('lr-style-change', onChange as EventListener);
+
+      setLyraStyle({ density: 'touch' });
+      const failureLoader = install([['density', 'touch']], false);
+      failureLoader['ensureField'] = () => new Promise<boolean>((resolve) => { release = resolve; });
+      const pendingFailure = retryLyraStyle('density');
+      setLyraStyle({ density: 'compact' });
+      window.addEventListener('lr-style-fallback', onFallback as EventListener);
+      release(false);
+      expect(await pendingFailure).to.deep.equal([]);
+      expect(fallbacks).to.deep.equal([]);
+      window.removeEventListener('lr-style-fallback', onFallback as EventListener);
+
+      setLyraStyle({ look: 'material' });
+      const lookLoader = install([['look', 'material']], true, { failedLook: 'material' });
+      lookLoader['ensureField'] = () => new Promise<boolean>((resolve) => { release = resolve; });
+      const pendingLook = retryLyraStyle('look');
+      setLyraStyle({ look: 'terminal' });
+      lookLoader.failedFields.set('look', 'terminal');
+      lookLoader.failed = 'terminal';
+      release(true);
+      const remaining = await pendingLook;
+      expect(lookLoader.failedFields.get('look')).to.equal('terminal');
+      expect(lookLoader.failed).to.equal('terminal');
+      expect(remaining.map(f => [f.axis, f.requested])).to.deep.equal([['look', 'terminal']]);
+    } finally {
+      window.removeEventListener('lr-style-change', onChange as EventListener);
+      window.removeEventListener('lr-style-fallback', onFallback as EventListener);
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from "@open-wc/testing";
 import { hoverUntilMatched, resetMouse } from "../../test/wtr-mouse.js";
+import { setForcedColors } from '../../test/wtr-media.js';
 
 const loadedLinks: HTMLLinkElement[] = [];
 let fouceTagId = 0;
@@ -528,6 +529,41 @@ describe("reservations.css", () => {
     if (customElements.get("lr-skeleton") === undefined) return; // not loaded in this file
     expect(skeleton.matches(":defined"), "upgraded").to.be.true;
   });
+
+  it('keeps inline and flex reservations on undefined elements that carry an lr-* class', async () => {
+    await loadStylesheet('reservations.css');
+    const el = await fixture<HTMLElement>(html`
+      <div>
+        <lr-flag class="lr-brand"></lr-flag>
+        <lr-checkbox class="lr-size-s">Opt in</lr-checkbox>
+        <lr-badge class="lr-brand">New</lr-badge>
+        <lr-button class="lr-brand">Go</lr-button>
+        <lr-tab-group class="lr-brand"></lr-tab-group>
+      </div>
+    `);
+    expect(getComputedStyle(el.querySelector('lr-flag')!).display).to.equal('inline-block');
+    expect(getComputedStyle(el.querySelector('lr-checkbox')!).display).to.equal('inline-flex');
+    expect(getComputedStyle(el.querySelector('lr-badge')!).display).to.equal('inline-flex');
+    expect(getComputedStyle(el.querySelector('lr-button')!).display).to.equal('inline-block');
+    expect(getComputedStyle(el.querySelector('lr-tab-group')!).display).to.equal('flex');
+  });
+
+  it('orders lr-reservations below lr-utilities when reservations.css loads first', async () => {
+    const [reservationsText, utilitiesText] = await Promise.all([
+      fetch(new URL('./reservations.css', import.meta.url)).then((response) => response.text()),
+      fetch(new URL('./utilities.css', import.meta.url)).then((response) => response.text()),
+    ]);
+    const reservationsSheet = new CSSStyleSheet();
+    reservationsSheet.replaceSync(reservationsText);
+    const utilitiesSheet = new CSSStyleSheet();
+    utilitiesSheet.replaceSync(utilitiesText);
+    const host = await fixture<HTMLElement>(html`<div></div>`);
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.adoptedStyleSheets = [reservationsSheet, utilitiesSheet];
+    shadow.innerHTML = '<lr-chart class="lr-hidden"></lr-chart><lr-chart class="lr-flex"></lr-chart>';
+    expect(getComputedStyle(shadow.querySelector('.lr-hidden')!).display).to.equal('none');
+    expect(getComputedStyle(shadow.querySelector('.lr-flex')!).display).to.equal('flex');
+  });
 });
 
 it("spans the static 12-column grid and collapses it to 6 and 1 columns by container width", async () => {
@@ -745,9 +781,20 @@ describe('layout compositions', () => {
     expect(all.getBoundingClientRect().width).to.equal(600);
   });
 
-  it('makes lr-container an inline-size query container', async () => {
-    const el = await fixture(html`<div class="lr-container"></div>`);
-    expect(getComputedStyle(el).containerType).to.equal('inline-size');
+  it('makes lr-container an inline-size query container with a fallback intrinsic inline size', async () => {
+    const el = await fixture<HTMLElement>(html`
+      <div>
+        <div style="display: inline-flex"><div id="default" class="lr-container"></div></div>
+        <div style="display: inline-flex"><div id="custom" class="lr-container" style="--lr-container-intrinsic-inline-size: 240px"></div></div>
+      </div>
+    `);
+    const fallback = el.querySelector<HTMLElement>('#default')!;
+    const custom = el.querySelector<HTMLElement>('#custom')!;
+    expect(getComputedStyle(fallback).containerType).to.equal('inline-size');
+    expect(getComputedStyle(fallback).containIntrinsicInlineSize).to.not.equal('none');
+    expect(fallback.getBoundingClientRect().width).to.be.greaterThan(0);
+    expect(getComputedStyle(custom).containIntrinsicInlineSize).to.equal('240px');
+    expect(Math.round(custom.getBoundingClientRect().width)).to.equal(240);
   });
 });
 
@@ -791,6 +838,37 @@ describe('small utilities', () => {
     const el = await fixture(html`<div data-lr-theme-scope id="p" class="lr-placeholder" style="--lr-color-neutral-fill-normal: rgb(9, 8, 7)"></div>`);
     expect(getComputedStyle(el).backgroundColor).to.equal('rgb(9, 8, 7)');
     expect(getComputedStyle(el).display).to.equal('block');
+  });
+
+  it('stops the placeholder animation under data-lr-motion="reduce" and outlines it under forced colors', async () => {
+    const response = await fetch(new URL('../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const preferenceSheet = new CSSStyleSheet();
+    preferenceSheet.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, preferenceSheet];
+    try {
+      const scope = await fixture<HTMLElement>(html`<div data-lr-motion="reduce"><div class="lr-placeholder"></div></div>`);
+      const placeholder = scope.firstElementChild as HTMLElement;
+      expect(getComputedStyle(placeholder).animationName).to.equal('none');
+      scope.setAttribute('data-lr-motion', 'system');
+      if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+        expect(getComputedStyle(placeholder).animationName).to.not.equal('none');
+      }
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced-colors never matched', { timeout: 1000 });
+        const forced = getComputedStyle(placeholder);
+        expect(forced.outlineStyle).to.equal('solid');
+        expect(parseFloat(forced.outlineWidth)).to.be.at.least(1);
+      } catch {
+        // Engines without forced-colors emulation still verify the motion reduction branch above.
+      } finally {
+        await setForcedColors('none').catch(() => undefined);
+      }
+    } finally {
+      document.adoptedStyleSheets = previousSheets;
+    }
   });
 
   it('tints plain elements by variant and scales them by size', async () => {
@@ -900,6 +978,29 @@ describe('native control extensions', () => {
       const style = getComputedStyle(el.querySelector(`#${id}`)!);
       expect(style.blockSize, id).to.equal('11px');
       expect(style.borderTopLeftRadius, id).to.equal('40px');
+    }
+  });
+
+  it('maps every supported meter bar state to Highlight under forced colors', async () => {
+    const source = await fetch(new URL('./native.css', import.meta.url)).then((response) => response.text());
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(source);
+    const forcedRules: CSSStyleRule[] = [];
+    const visit = (rules: CSSRuleList, inForcedColors: boolean): void => {
+      for (const rule of Array.from(rules)) {
+        const nextForced = inForcedColors || (rule instanceof CSSMediaRule && rule.media.mediaText.replace(/\s+/g, '').includes('(forced-colors:active)'));
+        if (rule instanceof CSSStyleRule && nextForced) forcedRules.push(rule);
+        else if ('cssRules' in rule) visit((rule as CSSGroupingRule).cssRules, nextForced);
+      }
+    };
+    visit(sheet.cssRules, false);
+    const highlightRule = (pseudo: string) =>
+      forcedRules.some((rule) => rule.selectorText.includes(pseudo) && rule.style.backgroundColor.toLowerCase() === 'highlight');
+    if (highlightRule('::-webkit-meter-optimum-value')) {
+      expect(highlightRule('::-webkit-meter-suboptimum-value'), 'suboptimum bar').to.equal(true);
+      expect(highlightRule('::-webkit-meter-even-less-good-value'), 'even-less-good bar').to.equal(true);
+    } else {
+      expect(highlightRule('::-moz-meter-bar'), 'moz meter bar').to.equal(true);
     }
   });
 

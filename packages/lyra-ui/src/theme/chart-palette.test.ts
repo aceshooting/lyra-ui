@@ -68,6 +68,14 @@ describe('optional chart palettes', () => {
     try {
       const samples = Array.from({ length: 50 }, (_, point) => sampleLyraChartScale(scope, palette.sequential, (point + 0.5) / 50));
       expect(new Set(samples).size).to.be.greaterThan(10);
+      for (const scale of [palette.sequential, ['#112233', '#445566', '#778899'] as const]) {
+        expect(sampleLyraChartScale(scope, scale, 0)).to.equal(scale[0]);
+        expect(sampleLyraChartScale(scope, scale, 0.5)).to.equal(scale[1]);
+        expect(sampleLyraChartScale(scope, scale, 1)).to.equal(scale[2]);
+        expect(sampleLyraChartScale(scope, scale, -1)).to.equal(scale[0]);
+        expect(sampleLyraChartScale(scope, scale, 2)).to.equal(scale[2]);
+        expect(sampleLyraChartScale(scope, scale, NaN)).to.equal(scale[0]);
+      }
     } finally {
       window.getComputedStyle = original;
     }
@@ -203,5 +211,14 @@ describe('chart palette resolution without a token layer or with non-concrete st
     expect(sampleLyraChartScale(scope, scale, 0.5)).to.equal(computedColor(scope, 'lime'));
     expect(sampleLyraChartScale(scope, scale, 1)).to.equal(computedColor(scope, 'blue'));
     expect(sampleLyraChartScale(null, scale, 0), 'without a scope the authored stop is returned verbatim').to.equal('var(--stop)');
+  });
+
+  it('rejects out-of-range rgb() channels from the concrete fast path', async () => {
+    const scope = await fixture<HTMLElement>(html`<section></section>`);
+    const scale = ['rgb(300, 0, 0)', '#000000', 'rgb(256 0 0)'] as const;
+    expect(sampleLyraChartScale(scope, scale, 0)).to.equal('rgb(255, 0, 0)');
+    expect(sampleLyraChartScale(scope, scale, 1)).to.equal('rgb(255, 0, 0)');
+    expect(sampleLyraChartScale(scope, scale, 0.25)).to.equal(computedColor(scope, 'color-mix(in srgb, rgb(300, 0, 0) 50%, #000000)'));
+    expect(sampleLyraChartScale(null, scale, 0.25)).to.equal('rgb(300, 0, 0)');
   });
 });

@@ -414,16 +414,23 @@ export function renderNativeChrome(data = JSON.parse(readFileSync(new URL('../to
     ['--_lr-surface-default-blur', data.blur],
     ['--_lr-surface-default-maximum-blur', data.maximumBlur],
     ['--_lr-surface-default-highlight', data.highlight],
+    ['--lr-focus-ring-width', 'max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px))'],
+    ['--lr-focus-ring-offset', 'var(--lr-theme-focus-ring-offset, 2px)'],
+    ['--lr-focus-ring', 'var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)'],
+  ])}  @media (forced-colors: none) {\n${rule(selector, [
     ['--lr-color-text', 'var(--lr-theme-color-text-normal, CanvasText)'],
     ['--_lr-glass-original-text-quiet', 'var(--_lr-preference-quiet-color, var(--lr-theme-color-text-quiet, CanvasText))'],
     ['--_lr-glass-original-border', 'var(--_lr-preference-control-color, var(--lr-theme-color-surface-border, CanvasText))'],
     ['--_lr-glass-original-border-strong', 'var(--_lr-preference-control-color, var(--lr-theme-color-border-strong, CanvasText))'],
     ['--_lr-glass-original-focus-ring-color', 'var(--lr-theme-color-focus, Highlight)'],
-    ['--lr-focus-ring-width', 'max(var(--lr-theme-focus-ring-width, 2px), var(--_lr-preference-focus-min, 0px))'],
     ['--lr-focus-ring-color', 'var(--_lr-glass-qualified-focus-ring-color, var(--_lr-glass-original-focus-ring-color))'],
-    ['--lr-focus-ring-offset', 'var(--lr-theme-focus-ring-offset, 2px)'],
-    ['--lr-focus-ring', 'var(--lr-focus-ring-width) solid var(--lr-focus-ring-color)'],
-  ])}${recipe}\n${rule(`${selector}:popover-open, ${selector}:modal`, [['--_lr-glass-parent-opacity', 'initial !important'], ['--_lr-glass-blocker', 'var(--_lr-surface-root-filter, initial) !important']])}}\n`;
+  ])}  }\n${recipe}\n  @media (forced-colors: active) {\n${rule(selector, [
+    ['--lr-color-text', 'CanvasText'],
+    ['--lr-color-text-quiet', 'CanvasText'],
+    ['--lr-color-border', 'ButtonText'],
+    ['--lr-color-border-strong', 'ButtonText'],
+    ['--lr-focus-ring-color', 'Highlight'],
+  ])}  }\n${rule(`${selector}:popover-open, ${selector}:modal`, [['--_lr-glass-parent-opacity', 'initial !important'], ['--_lr-glass-blocker', 'var(--_lr-surface-root-filter, initial) !important']])}}\n`;
 }
 
 const SOLID_SURFACE_DECLARATIONS = [['--_lr-surface-installed', STYLE_VERSION], ['--_lr-surface-enabled', '0'], ['--_lr-surface-root-filter', 'none'], ['--_lr-glass-blocker', 'none'], ['--_lr-surface-maximum-blur', 'initial'], ['--_lr-surface-content', 'none'], ['--_lr-surface-isolation', 'auto'], ['--_lr-surface-child-filter', 'initial'], ['--_lr-surface-child-opacity', '0'], ['--_lr-glass-parent-opacity', '0'], ['--_lr-next-glass-opacity', '0']];

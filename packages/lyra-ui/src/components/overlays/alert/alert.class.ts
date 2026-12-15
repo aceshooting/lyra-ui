@@ -310,7 +310,7 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
   private pendingFocusRepair?: ComposedFocusRepairSnapshot;
   private toastPromise?: Promise<void>;
   private toastResolve?: () => void;
-  private toastAfterHide?: () => void;
+  private toastAfterHide?: (event: Event) => void;
   private toastConnectionGeneration = 0;
   private toastLifecycleGeneration = 0;
   private toastRegionOwner?: ToastRegionController;
@@ -486,12 +486,13 @@ export class LyraAlert extends LyraElement<LyraAlertEventMap> {
     this.toastLifecycleGeneration += 1;
     this.toastActivationStarted = false;
 
-    const onAfterHide = (): void => {
+    const onAfterHide = (event: Event): void => {
+      if (event.target !== this) return;
       if (this.toastRegionOwner && this.parentElement === this.toastRegionOwner) this.remove();
       this.finishToast();
     };
     this.toastAfterHide = onAfterHide;
-    this.addEventListener('lr-after-hide', onAfterHide, { once: true });
+    this.addEventListener('lr-after-hide', onAfterHide);
     const enqueue = (): void => {
       if (this.toastPromise !== completion) return;
       const region = getToastRegion(undefined, this.ownerDocument);

@@ -63,7 +63,7 @@ export function installJsdomAdoptedStyleSheetsShim(targets: JsdomAdoptedStyleShe
   const documentPrototype = targets.documentPrototype ?? globalThis.Document?.prototype;
   const shadowRootPrototype = targets.shadowRootPrototype ?? globalThis.ShadowRoot?.prototype;
   const sheetPrototype = (targets.styleSheetPrototype ?? globalThis.CSSStyleSheet?.prototype) as
-    (SheetTextMethods & { [INSTALLED]?: boolean }) | undefined;
+    (SheetTextMethods & { [INSTALLED]?: symbol }) | undefined;
   const isJsdom = targets.isJsdom ?? runningUnderJsdom;
   if (!documentPrototype || !shadowRootPrototype || !sheetPrototype) return () => {};
   if (sheetPrototype[INSTALLED] || 'adoptedStyleSheets' in documentPrototype || !isJsdom()) return () => {};
@@ -91,15 +91,16 @@ export function installJsdomAdoptedStyleSheetsShim(targets: JsdomAdoptedStyleShe
     patched.push(proto);
   }
 
-  const added: (keyof SheetTextMethods)[] = [];
+  const added: Array<readonly [keyof SheetTextMethods, unknown]> = [];
   if (typeof sheetPrototype.replaceSync !== 'function') {
-    sheetPrototype.replaceSync = function (this: Record<symbol, unknown>, text: string): void {
+    const replaceSync = function (this: Record<symbol, unknown>, text: string): void {
       this[SHEET_TEXT] = String(text);
     };
-    added.push('replaceSync');
+    sheetPrototype.replaceSync = replaceSync;
+    added.push(['replaceSync', replaceSync]);
   }
   if (typeof sheetPrototype.replace !== 'function') {
-    sheetPrototype.replace = function (this: Record<symbol, unknown> & SheetTextMethods, text: string): Promise<unknown> {
+    const replace = function (this: Record<symbol, unknown> & SheetTextMethods, text: string): Promise<unknown> {
       try {
         this.replaceSync!(text);
       } catch (error) {
@@ -107,14 +108,25 @@ export function installJsdomAdoptedStyleSheetsShim(targets: JsdomAdoptedStyleShe
       }
       return Promise.resolve(this);
     };
-    added.push('replace');
+    sheetPrototype.replace = replace;
+    added.push(['replace', replace]);
   }
-  sheetPrototype[INSTALLED] = true;
+  const token = Symbol();
+  sheetPrototype[INSTALLED] = token;
 
+  let restored = false;
   return () => {
-    for (const proto of patched) delete (proto as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
-    for (const name of added) delete sheetPrototype[name];
-    delete sheetPrototype[INSTALLED];
+    if (restored) return;
+    restored = true;
+    for (const proto of patched) {
+      if (Object.getOwnPropertyDescriptor(proto, 'adoptedStyleSheets')?.get === descriptor.get) {
+        delete (proto as { adoptedStyleSheets?: unknown }).adoptedStyleSheets;
+      }
+    }
+    for (const [name, fn] of added) {
+      if (sheetPrototype[name] === fn) delete sheetPrototype[name];
+    }
+    if (sheetPrototype[INSTALLED] === token) delete sheetPrototype[INSTALLED];
   };
 }
 
@@ -153,7 +165,7 @@ interface InternalsRecord {
  */
 export function installJsdomFormAssociatedShim(targets: JsdomFormAssociatedTargets = {}): () => void {
   const internalsPrototype = (targets.internalsPrototype ?? globalThis.ElementInternals?.prototype) as
-    (Record<PropertyKey, unknown> & { [FORM_INSTALLED]?: boolean }) | undefined;
+    (Record<PropertyKey, unknown> & { [FORM_INSTALLED]?: symbol }) | undefined;
   const elementPrototype = (targets.elementPrototype ?? globalThis.HTMLElement?.prototype) as
     { attachInternals?: (this: Element) => object } | undefined;
   const isJsdom = targets.isJsdom ?? runningUnderJsdom;
@@ -189,24 +201,36 @@ export function installJsdomFormAssociatedShim(targets: JsdomFormAssociatedTarge
     form: { get(this: object): Element | null { return record(this).host?.closest('form') ?? null; } },
     states: { get(this: object): Set<string> { const known = record(this); return (known.states ??= new Set()); } },
   };
-  const added: string[] = [];
+  const added: Array<readonly [string, PropertyDescriptor]> = [];
   for (const [name, descriptor] of Object.entries(members)) {
     if (name in internalsPrototype) continue;
     Object.defineProperty(internalsPrototype, name, { configurable: true, ...descriptor });
-    added.push(name);
+    added.push([name, descriptor]);
   }
   const attachInternals = elementPrototype.attachInternals;
-  elementPrototype.attachInternals = function (this: Element): object {
+  const wrappedAttachInternals = function (this: Element): object {
     const internals = attachInternals.call(this);
     record(internals).host = this;
     return internals;
   };
-  internalsPrototype[FORM_INSTALLED] = true;
+  elementPrototype.attachInternals = wrappedAttachInternals;
+  const token = Symbol();
+  internalsPrototype[FORM_INSTALLED] = token;
 
+  let restored = false;
   return () => {
-    for (const name of added) delete internalsPrototype[name];
-    elementPrototype.attachInternals = attachInternals;
-    delete internalsPrototype[FORM_INSTALLED];
+    if (restored) return;
+    restored = true;
+    for (const [name, descriptor] of added) {
+      const current = Object.getOwnPropertyDescriptor(internalsPrototype, name);
+      if (current && current.value === descriptor.value && current.get === descriptor.get) {
+        delete internalsPrototype[name];
+      }
+    }
+    if (elementPrototype.attachInternals === wrappedAttachInternals) {
+      elementPrototype.attachInternals = attachInternals;
+    }
+    if (internalsPrototype[FORM_INSTALLED] === token) delete internalsPrototype[FORM_INSTALLED];
   };
 }
 

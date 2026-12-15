@@ -1,10 +1,11 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { css } from 'lit';
+import { glassSurface } from '../internal/glass-surface.styles.js';
 import { LyraElement } from '../internal/lyra-element.js';
 import { tag } from '../internal/prefix.js';
 import { applyLyraPreferences, getLyraPreferences, lyraPreferenceAttributes, type LyraPreferences } from './preferences.js';
 import { applyLyraStyleScope } from './theme.js';
-import { setReducedMotion } from '../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../test/wtr-media.js';
 import '../components/lr-spinner.js';
 import '../components/lr-animated-image.js';
 import type { LyraSpinner } from '../components/overlays/spinner/spinner.class.js';
@@ -23,6 +24,18 @@ class PreferenceProbe extends LyraElement {
   }
 }
 customElements.define(tag('preference-probe'), PreferenceProbe);
+
+class GlassPreferenceProbe extends LyraElement {
+  static override styles = [LyraElement.styles, css`
+    :host { display: block; }
+    .surface { position: relative; min-block-size: 2rem; }
+    ${glassSurface('.surface', css`var(--lr-color-surface-overlay)`)}
+  `];
+  override render() {
+    return html`<div class="surface">Glass</div>`;
+  }
+}
+customElements.define(tag('glass-preference-probe'), GlassPreferenceProbe);
 
 describe('independent accessibility preferences', () => {
   let sheets: CSSStyleSheet[];
@@ -231,5 +244,54 @@ describe('independent accessibility preferences', () => {
     applyLyraPreferences(scope, { motion: 'reduce' });
     await animated.updateComplete;
     expect(animated.playing).to.equal(true);
+  });
+
+  it('suppresses decorative glass pseudo-elements under explicit increased contrast', async function () {
+    if (!CSS.supports('backdrop-filter', 'blur(1px)')) this.skip();
+    const scope = await fixture<HTMLElement>(html`<section data-lr-surface="glass">
+      <lr-glass-preference-probe></lr-glass-preference-probe>
+      <div class="lr-surface-chrome">Chrome</div>
+    </section>`);
+    const probe = scope.querySelector<GlassPreferenceProbe>(tag('glass-preference-probe'))!;
+    await probe.updateComplete;
+    const surface = probe.shadowRoot!.querySelector<HTMLElement>('.surface')!;
+    const chrome = scope.querySelector<HTMLElement>('.lr-surface-chrome')!;
+    expect(getComputedStyle(surface, '::before').content).to.not.equal('none');
+    expect(getComputedStyle(chrome, '::before').content).to.not.equal('none');
+    applyLyraPreferences(scope, { contrast: 'more' });
+    expect(getComputedStyle(surface, '::before').content).to.equal('none');
+    expect(getComputedStyle(chrome, '::before').content).to.equal('none');
+    applyLyraPreferences(scope, { contrast: 'system' });
+    expect(getComputedStyle(surface, '::before').content).to.not.equal('none');
+    expect(getComputedStyle(chrome, '::before').content).to.not.equal('none');
+  });
+
+  it('preserves forced-colors system tokens on glass surfaces and native chrome', async function () {
+    try {
+      try {
+        await setForcedColors('active');
+        await waitUntil(() => matchMedia('(forced-colors: active)').matches, 'forced-colors never matched', { timeout: 1000 });
+      } catch {
+        this.skip();
+      }
+      const scope = await fixture<HTMLElement>(html`<section data-lr-surface="glass">
+        <lr-glass-preference-probe></lr-glass-preference-probe>
+        <div class="lr-surface-chrome">Chrome</div>
+      </section>`);
+      const probe = scope.querySelector<GlassPreferenceProbe>(tag('glass-preference-probe'))!;
+      await probe.updateComplete;
+      const surface = getComputedStyle(probe.shadowRoot!.querySelector<HTMLElement>('.surface')!);
+      const chrome = getComputedStyle(scope.querySelector<HTMLElement>('.lr-surface-chrome')!);
+      expect(surface.getPropertyValue('--lr-color-text-quiet').trim()).to.equal('CanvasText');
+      expect(surface.getPropertyValue('--lr-color-border').trim()).to.equal('ButtonText');
+      expect(surface.getPropertyValue('--lr-color-border-strong').trim()).to.equal('ButtonText');
+      expect(chrome.getPropertyValue('--lr-color-text').trim()).to.equal('CanvasText');
+      expect(chrome.getPropertyValue('--lr-color-text-quiet').trim()).to.equal('CanvasText');
+      expect(chrome.getPropertyValue('--lr-color-border').trim()).to.equal('ButtonText');
+      expect(chrome.getPropertyValue('--lr-color-border-strong').trim()).to.equal('ButtonText');
+      expect(chrome.getPropertyValue('--lr-focus-ring-color').trim()).to.equal('Highlight');
+    } finally {
+      await setForcedColors('none').catch(() => undefined);
+    }
   });
 });

@@ -454,4 +454,50 @@ describe('native modal interoperability', () => {
     }
   });
 
+  for (const tag of ['lr-dialog', 'lr-drawer'] as const) {
+    it(`re-prepares native modality when an open ${tag} reconnects across a native dialog boundary`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div></div>`);
+      const native = document.createElement('dialog');
+      wrapper.append(native);
+      const overlay = document.createElement(tag) as LyraDialog;
+      overlay.label = 'Details';
+      overlay.style.cssText = '--show-duration: 0ms; --hide-duration: 0ms;';
+      const action = document.createElement('button');
+      action.textContent = 'Apply';
+      overlay.append(action);
+      native.append(overlay);
+      let clicks = 0;
+      action.addEventListener('click', () => clicks++);
+      try {
+        native.showModal();
+        await overlay.show();
+        expect(overlay.shadowRoot!.querySelector('dialog[data-native-modal-carrier]') === null).to.equal(true);
+        expect(overlay.matches(':popover-open')).to.equal(true);
+
+        // Moving outside the open native modal switches to the native modal carrier.
+        wrapper.append(overlay);
+        await waitUntil(
+          () => overlay.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]')?.matches(':modal') === true,
+          'reconnecting outside a native modal promotes the native carrier',
+        );
+        await waitUntil(() => deepActiveElement(document) === action, 'focus lands inside the promoted carrier');
+        await click(action);
+        expect(clicks).to.equal(1);
+
+        // Moving back inside the open native modal returns to the ordinary popover path.
+        native.append(overlay);
+        await waitUntil(
+          () => overlay.shadowRoot!.querySelector('dialog[data-native-modal-carrier]') === null && overlay.matches(':popover-open'),
+          'reconnecting inside the native modal returns to the ordinary popover path',
+        );
+        await waitUntil(() => deepActiveElement(document) === action, 'focus lands inside the ordinary panel');
+        await click(action);
+        expect(clicks).to.equal(2);
+      } finally {
+        overlay.remove();
+        if (native.open) native.close();
+      }
+    });
+  }
+
 });

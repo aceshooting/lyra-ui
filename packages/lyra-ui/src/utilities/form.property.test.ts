@@ -29,4 +29,29 @@ describe('serializeFormData properties', () => {
     form.innerHTML = '<input name="a" value="1"><input name="a" value="2"><input name="b" value="x"><input name="c" disabled value="no">';
     expect(serialize(form)).to.deep.equal({ a: ['1', '2'], b: 'x' });
   });
+
+  it('uses the form owner window FormData constructor across documents', () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const frameWin = iframe.contentWindow! as Window & typeof globalThis;
+      const NativeFormData = frameWin.FormData;
+      let frameConstructions = 0;
+      class TrackedFormData extends NativeFormData {
+        constructor(...args: ConstructorParameters<typeof FormData>) {
+          super(...args);
+          frameConstructions += 1;
+        }
+      }
+      frameWin.FormData = TrackedFormData;
+      const form = frameDoc.createElement('form');
+      form.innerHTML = '<input name="realm" value="iframe">';
+      frameDoc.body.append(form);
+      expect(serialize(form)).to.deep.equal({ realm: 'iframe' });
+      expect(frameConstructions).to.equal(1);
+    } finally {
+      iframe.remove();
+    }
+  });
 });

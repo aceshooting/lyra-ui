@@ -1,6 +1,7 @@
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { hostAriaLabel } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { bdi, isolateText } from '../../../internal/bidi.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -405,8 +406,8 @@ export class LyraChart3d extends LyraElement<LyraChart3dEventMap> {
 
   /** The chart's accessible name: a host aria-label, else `label`, else the localized default. */
   private get chartName(): string {
-    const host = this.getAttribute('aria-label')?.trim();
-    if (host) return host;
+    const host = hostAriaLabel(this);
+    if (host !== null) return host.trim();
     return this.label === '' ? '' : normalizeLabel(this.label) ?? this.localize('chart3dLabel');
   }
 

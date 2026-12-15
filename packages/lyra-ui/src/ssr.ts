@@ -633,6 +633,19 @@ export interface LyraSsrStaticSafetyResult {
   unaudited: readonly string[];
 }
 
+function defineClassificationEntry(
+  classification: Record<string, LyraSsrStaticSafety>,
+  tagName: string,
+  safety: LyraSsrStaticSafety,
+): void {
+  Object.defineProperty(classification, tagName, {
+    value: safety,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+}
+
 /**
  * Classifies every supplied tag as `'static-safe'` or `'hydration-required'`, fail-closed: a tag
  * present in neither `tagCapabilities` (non-empty record) nor `auditedStaticSafeTags` is reported
@@ -645,14 +658,19 @@ export function buildLyraSsrStaticSafety(
   auditedStaticSafeTags: readonly string[],
 ): LyraSsrStaticSafetyResult {
   const auditedSet = new Set(auditedStaticSafeTags);
-  const classification: Record<string, LyraSsrStaticSafety> = {};
+  const classification: Record<string, LyraSsrStaticSafety> = Object.create(null) as Record<
+    string,
+    LyraSsrStaticSafety
+  >;
   const unaudited: string[] = [];
   for (const tagName of tags) {
-    const capabilities = tagCapabilities[tagName];
+    const capabilities = Object.hasOwn(tagCapabilities, tagName)
+      ? tagCapabilities[tagName]
+      : undefined;
     if (capabilities && Object.keys(capabilities).length > 0) {
-      classification[tagName] = deriveLyraSsrStaticSafety(capabilities);
+      defineClassificationEntry(classification, tagName, deriveLyraSsrStaticSafety(capabilities));
     } else if (auditedSet.has(tagName)) {
-      classification[tagName] = 'static-safe';
+      defineClassificationEntry(classification, tagName, 'static-safe');
     } else {
       unaudited.push(tagName);
     }
@@ -675,7 +693,9 @@ export const LYRA_SSR_STATIC_SAFETY: Readonly<Record<string, LyraSsrStaticSafety
  *  for a tag outside that tier (including every `client-render` tag, which is hydration-dependent
  *  by construction and carries no separate classification here). */
 export function getLyraSsrStaticSafety(tagName: string): LyraSsrStaticSafety | undefined {
-  return LYRA_SSR_STATIC_SAFETY[tagName];
+  return Object.hasOwn(LYRA_SSR_STATIC_SAFETY, tagName)
+    ? LYRA_SSR_STATIC_SAFETY[tagName]
+    : undefined;
 }
 
 /** Machine-readable support contract for server renderers and integration diagnostics. */
@@ -731,6 +751,11 @@ export class LyraSsrFallbackRenderer {
   }
 
   readonly tagName: string;
+  // Inert element placeholder so `@lit-labs/ssr` balances `eventTargetStack` pushes and pops
+  // without instantiating browser-dependent custom elements.
+  readonly element: HTMLElement = {
+    getRootNode: () => undefined,
+  } as unknown as HTMLElement;
   private readonly attributes = new Map<string, string>();
 
   constructor(tagName: string) {
@@ -753,7 +778,16 @@ export class LyraSsrFallbackRenderer {
     return { mode: 'open' };
   }
 
-  renderShadow(_renderInfo: unknown): undefined {
+  renderShadow(renderInfo: unknown): undefined {
+    // `@lit-labs/ssr` pushes the renderer onto `customElementHostStack` before calling
+    // `renderShadow` and only pops it when a shadow template is returned. Pop `this` here so
+    // following sibling elements do not inherit a leaked host context.
+    if (renderInfo !== null && typeof renderInfo === 'object') {
+      const stack = (renderInfo as { customElementHostStack?: unknown }).customElementHostStack;
+      if (Array.isArray(stack) && stack.at(-1) === this) {
+        stack.pop();
+      }
+    }
     return undefined;
   }
 

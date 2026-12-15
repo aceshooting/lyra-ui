@@ -4,6 +4,7 @@ import '../../lr-drawer.js';
 import type { DialogCloseReason, LyraDialog } from '../../lr-dialog.js';
 import type { LyraDrawer } from '../../lr-drawer.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 const MOTIONLESS = '--lr-duration-base: 0ms; --lr-duration-fast: 0ms; --show-duration: 0ms; --hide-duration: 0ms';
 
@@ -318,5 +319,71 @@ it('rebinds declarative actions and fullscreen-narrow query across document adop
     expect(reasons).to.deep.equal([expected]);
   } finally {
     dialog.remove();
+  }
+});
+
+it('reads body overflow styles from ownerDocument.defaultView and tolerates a viewless document', async () => {
+  const frame = await fixture<HTMLIFrameElement>(
+    html`<iframe title="Scroll realm" style="width: 480px; height: 320px; border: 0"></iframe>`,
+  );
+  const frameDoc = frame.contentDocument!;
+  const frameView = frameDoc.defaultView!;
+  const tall = Array.from({ length: 80 }, (_, index) => `Line ${index + 1}`).join('<br>');
+  const dialog = await fixture<LyraDialog>(
+    `<lr-dialog label="Long" style="${MOTIONLESS}; --lr-dialog-max-height: 160px">${tall}</lr-dialog>`,
+  );
+  const originalAmbientGetComputedStyle = window.getComputedStyle;
+  const originalFrameGetComputedStyle = frameView.getComputedStyle;
+  let ambientBodyCalls = 0;
+  let frameBodyCalls = 0;
+  try {
+    frameDoc.body.append(frameDoc.adoptNode(dialog));
+    await dialog.show();
+    const body = dialog.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+    await waitUntil(() => body.tabIndex === 0, 'the adopted overflowing body joins the Tab order');
+
+    window.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      if (element === body) ambientBodyCalls += 1;
+      return originalAmbientGetComputedStyle.call(window, element, pseudo);
+    }) as typeof window.getComputedStyle;
+    frameView.getComputedStyle = ((element: Element, pseudo?: string | null) => {
+      if (element === body) frameBodyCalls += 1;
+      return originalFrameGetComputedStyle.call(frameView, element, pseudo);
+    }) as typeof frameView.getComputedStyle;
+
+    dialog.adoptedCallback();
+    expect(ambientBodyCalls, 'syncBodyTabIndex does not use ambient getComputedStyle').to.equal(0);
+    expect(frameBodyCalls, 'syncBodyTabIndex uses ownerDocument.defaultView.getComputedStyle').to.be.at.least(1);
+
+    const detachedDoc = document.implementation.createHTMLDocument('');
+    Object.defineProperty(dialog, 'ownerDocument', { value: detachedDoc, configurable: true });
+    try {
+      expect(() => dialog.adoptedCallback()).not.to.throw();
+      expect(body.tabIndex).to.equal(-1);
+    } finally {
+      Reflect.deleteProperty(dialog, 'ownerDocument');
+      dialog.adoptedCallback();
+    }
+    await dialog.hide();
+  } finally {
+    window.getComputedStyle = originalAmbientGetComputedStyle;
+    frameView.getComputedStyle = originalFrameGetComputedStyle;
+    dialog.remove();
+  }
+});
+
+it('renders no template indentation inside body or footer under an inherited preserving white-space', async () => {
+  const dialog = await fixture<LyraDialog>(
+    `<lr-dialog open label="Title" style="${MOTIONLESS}; white-space: pre-wrap">Body text<span slot="footer" style="display: contents">Footer text</span></lr-dialog>`,
+  );
+  try {
+    await dialog.updateComplete;
+    expect(
+      renderedTemplateWhitespace(dialog.shadowRoot!, {
+        allow: (text) => text.getRootNode() !== dialog.shadowRoot,
+      }),
+    ).to.deep.equal([]);
+  } finally {
+    await dialog.hide();
   }
 });

@@ -318,4 +318,57 @@ describe('createMapCustomLayerController', () => {
       iframe.remove();
     }
   });
+
+  it('aborts context signal before disposing and restores loading status when style invalidates synchronously during createSceneLayer', async () => {
+    const element = document.body.appendChild(document.createElement('div'));
+    const map = createFakeMap();
+    const harness = createHostHarness(element, map);
+    let capturedSignal: AbortSignal | undefined;
+    let abortedBeforeDispose: boolean | undefined;
+    let disposeCalls = 0;
+    let staleOnState: ((state: 'loading' | 'ready' | 'unavailable') => void) | undefined;
+    let creates = 0;
+    const statuses: LyraMapCustomLayerStatus[] = [];
+    setOptionalNamespaceImporter(loadMapSceneLayerRuntime, resolveMapSceneLayerRuntime, async (): Promise<MapSceneLayerRuntime> => ({
+      createSceneLayer: (_map, _layer, host) => {
+        creates += 1;
+        if (creates === 1) {
+          capturedSignal = host.signal;
+          staleOnState = host.onState;
+          host.onState?.('ready');
+          harness.callbacks.styleInvalidated();
+          return createLayerHandle({
+            dispose() {
+              abortedBeforeDispose = host.signal.aborted;
+              disposeCalls += 1;
+            },
+          });
+        }
+        host.onState?.('ready');
+        return createLayerHandle();
+      },
+    }));
+    try {
+      const handle = createMapCustomLayerController(element, sampleLayer(), {
+        onStateChange(status) { statuses.push(status); },
+      });
+      await waitUntil(() => disposeCalls === 1);
+      expect(capturedSignal?.aborted).to.equal(true);
+      expect(abortedBeforeDispose).to.equal(true);
+      expect(handle.status).to.deep.equal({ state: 'loading' });
+      expect(statuses.map((entry) => entry.state)).to.deep.equal(['ready', 'loading']);
+
+      // Late callbacks from the discarded attempt must not flip status back to ready.
+      staleOnState?.('ready');
+      expect(handle.status).to.deep.equal({ state: 'loading' });
+
+      // Subsequent styleReady installs cleanly on a fresh attempt.
+      harness.callbacks.styleReady(map);
+      await waitUntil(() => creates === 2 && handle.status.state === 'ready');
+      handle.remove();
+    } finally {
+      harness.unregister();
+      element.remove();
+    }
+  });
 });

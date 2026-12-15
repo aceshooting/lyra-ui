@@ -35,12 +35,14 @@ function freezeScale(colors: readonly string[]): LyraChartScale {
   return Object.freeze([colors[0]!, colors[1]!, colors[2]!]);
 }
 
-const CONCRETE_RGB = /^(?:#([\da-f]{2})([\da-f]{2})([\da-f]{2})|rgb\((\d+)(?:, | )(\d+)(?:, | )(\d+)\))$/i;
+const CONCRETE_RGB = /^(?:#([\da-f]{2})([\da-f]{2})([\da-f]{2})|rgb\((\d+)(, | )(\d+)\5(\d+)\))$/i;
 
 function rgbChannels(color: string): number[] | undefined {
   const match = CONCRETE_RGB.exec(color);
   if (!match) return undefined;
-  return match[1] ? [1, 2, 3].map(index => Number.parseInt(match[index]!, 16)) : [4, 5, 6].map(index => Number(match[index]));
+  if (match[1]) return [1, 2, 3].map(index => Number.parseInt(match[index]!, 16));
+  const channels = [4, 6, 7].map(index => Number(match[index]!));
+  return channels.every(channel => channel <= 255) ? channels : undefined;
 }
 
 /**
@@ -54,7 +56,7 @@ export function sampleLyraChartScale(scope: Element | null, scale: LyraChartScal
   const t = finiteRange(position, 0, 0, 1) * 2;
   if (t === 0 || t === 1 || t === 2) {
     const stop = scale[t]!;
-    return scope ? resolveCanvasColor(scope, stop, stop) : stop;
+    return !scope || rgbChannels(stop) ? stop : resolveCanvasColor(scope, stop, stop);
   }
   const index = Math.floor(t);
   const fraction = t - index;

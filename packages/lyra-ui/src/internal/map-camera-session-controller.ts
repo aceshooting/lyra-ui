@@ -135,6 +135,14 @@ function transitionOption(input: unknown): Transition {
   return Object.freeze({ kind, ...(duration === undefined ? {} : { duration }) });
 }
 
+function isHostConnected(host: HTMLElement): boolean | undefined {
+  try {
+    return typeof host.isConnected === 'boolean' ? host.isConnected : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Internal saved-view and shared-clock owner. Native attachment and clock instances remain opaque. */
 export function createMapCameraSessionController(host: HTMLElement, options?: MapCameraSessionOptions) {
   const signal = signalOption(options);
@@ -309,8 +317,9 @@ export function createMapCameraSessionController(host: HTMLElement, options?: Ma
   };
   if (signal?.aborted) { disposed = true; snapshot = Object.freeze({ mode: 'idle', active: false, reason: 'disposed' }); }
   else {
+    if (typeof host !== 'object' || host === null) return fail('unsupported-map');
     const attachment = mapCameraSessionAttachment(host);
-    if (!attachment) return fail(host.isConnected ? 'unsupported-map' : 'inactive-map');
+    if (!attachment) return fail(isHostConnected(host) === false ? 'inactive-map' : 'unsupported-map');
     let acquired: MapCameraSessionLease;
     try {
       acquired = attachment.acquire({
@@ -343,8 +352,9 @@ export function createMapCameraSessionController(host: HTMLElement, options?: Ma
         },
       });
     } catch (error) {
-      const code = (error as { readonly code?: unknown } | null)?.code;
-      return fail(code === 'already-bound' ? 'already-bound' : host.isConnected ? 'unavailable' : 'inactive-map');
+      let code: unknown;
+      try { code = (error as { readonly code?: unknown } | null)?.code; } catch { /* Hostile error code falls back to connection status. */ }
+      return fail(code === 'already-bound' ? 'already-bound' : isHostConnected(host) === false ? 'inactive-map' : 'unavailable');
     }
     lease = acquired;
     if (disposed) lease.release();

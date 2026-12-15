@@ -60,6 +60,26 @@ describe('buildLyraSsrStaticSafety', () => {
     expect(result.unaudited).to.deep.equal([]);
     expect(result.classification['lr-fixture-reviewed']).to.equal('static-safe');
   });
+
+  it('ignores inherited prototype capabilities and safely stores own entries for prototype property names', () => {
+    const inheritedCapabilities = Object.create({
+      'lr-fixture-inherited': { canvas: 'after-hydration' },
+    }) as Readonly<Record<string, { canvas?: 'after-hydration' }>>;
+    const inherited = buildLyraSsrStaticSafety(
+      ['lr-fixture-inherited', 'toString', 'constructor', '__proto__'],
+      inheritedCapabilities,
+      [],
+    );
+    expect(inherited.unaudited).to.deep.equal(['lr-fixture-inherited', 'toString', 'constructor', '__proto__']);
+    expect(inherited.classification['toString']).to.equal(undefined);
+    expect(inherited.classification['constructor']).to.equal(undefined);
+    expect(inherited.classification['__proto__']).to.equal(undefined);
+
+    const ownProto = buildLyraSsrStaticSafety(['__proto__'], {}, ['__proto__']);
+    expect(ownProto.unaudited).to.deep.equal([]);
+    expect(Object.hasOwn(ownProto.classification, '__proto__')).to.equal(true);
+    expect(ownProto.classification['__proto__']).to.equal('static-safe');
+  });
 });
 
 describe('LYRA_SSR_STATIC_SAFETY', () => {
@@ -221,6 +241,9 @@ describe('LYRA_SSR_STATIC_SAFETY', () => {
 
   it('returns undefined for a name that is not a Lyra tag at all', () => {
     expect(getLyraSsrStaticSafety('div')).to.equal(undefined);
+    for (const key of ['toString', 'constructor', 'valueOf', '__proto__', 'hasOwnProperty']) {
+      expect(getLyraSsrStaticSafety(key), key).to.equal(undefined);
+    }
   });
 
   it('is exposed on LYRA_SSR_SUPPORT_MATRIX.declarativeShadowDom.staticSafety', () => {
@@ -586,6 +609,29 @@ describe('LyraSsrFallbackRenderer', () => {
     renderer.setAttribute('Value', 'a');
     renderer.setAttribute('Disabled', '');
     expect(renderer.renderAttributes()).to.deep.equal([' value="a"', ' disabled']);
+  });
+
+  it('exposes an inert per-instance element placeholder for event-target stack balancing', () => {
+    const first = new LyraSsrFallbackRenderer('lr-radio');
+    const second = new LyraSsrFallbackRenderer('lr-radio');
+    expect(typeof first.element.getRootNode).to.equal('function');
+    expect(first.element.getRootNode()).to.equal(undefined);
+    expect(first.element === second.element).to.equal(false);
+  });
+
+  it('pops itself from customElementHostStack in renderShadow without disturbing unrelated hosts', () => {
+    const outer = { tagName: 'lr-outer' };
+    const renderer = new LyraSsrFallbackRenderer('lr-radio');
+    const hostStack: unknown[] = [outer, renderer];
+
+    expect(renderer.renderShadow({ customElementHostStack: hostStack })).to.equal(undefined);
+    expect(hostStack.length).to.equal(1);
+    expect(hostStack[0] === outer).to.equal(true);
+
+    // Calling renderShadow again when another host is on top leaves that host intact.
+    expect(renderer.renderShadow({ customElementHostStack: hostStack })).to.equal(undefined);
+    expect(hostStack.length).to.equal(1);
+    expect(hostStack[0] === outer).to.equal(true);
   });
 });
 

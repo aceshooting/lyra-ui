@@ -29,4 +29,20 @@ describe('locale-names', () => {
       expect(localeDefaultRegion(id), id).to.be.a('string');
     }
   });
+
+  it('normalizes underscore and padded tags and rejects non-string or overlong inputs', () => {
+    expect(localeNativeName('fr_CA')).to.equal('français canadien');
+    expect(localeEnglishName('  FR_ca  ')).to.equal('Canadian French');
+    expect(localeDefaultRegion('en_GB')).to.equal('GB');
+    expect(localeNativeName('pt_BR')).to.equal(localeNativeName('pt-BR'));
+
+    let coerced = 0;
+    const hostile = { toString() { coerced += 1; return 'fr-CA'; } };
+    for (const invalid of [null, undefined, 42, ['fr-CA'], hostile, '   ', `fr-CA${' '.repeat(251)}`]) {
+      expect(localeNativeName(invalid as unknown as string)).to.equal(undefined);
+      expect(localeEnglishName(invalid as unknown as string)).to.equal(undefined);
+      expect(localeDefaultRegion(invalid as unknown as string)).to.equal(undefined);
+    }
+    expect(coerced).to.equal(0);
+  });
 });

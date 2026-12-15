@@ -172,36 +172,44 @@ export function bridgeLyraLocale(options: LyraLocaleBridgeOptions = {}): LyraLoc
   }
   const mirrorDirection = options.direction !== false;
   let state = localeBridgeStates.get(target);
+  const hadState = state !== undefined;
+  const initialLang = hadState ? null : target.getAttribute('lang');
+  const initialDir = mirrorDirection && (!state || state.previousDir === undefined) ? target.getAttribute('dir') : undefined;
+  state = localeBridgeStates.get(target);
   if (!state) {
-    state = {
-      unsubscribe: subscribeLyraLocale(() => applyLocaleBridge(target, state!)),
-      previousLang: target.getAttribute('lang'),
+    const previousLang = hadState ? target.getAttribute('lang') : initialLang;
+    const created: LocaleBridgeState = {
+      previousLang,
       count: 0,
       directionCount: 0,
       revision: 0,
+      unsubscribe: () => undefined,
     };
-    localeBridgeStates.set(target, state);
+    created.unsubscribe = subscribeLyraLocale(() => applyLocaleBridge(target, created));
+    localeBridgeStates.set(target, created);
     // A registration reachable from the active locale also notifies: a declared `dir` arrives
     // with its catalog, so direction can only resolve correctly once that import has landed.
     // Unrelated registrations are filtered, and every handle shares this one subscription.
+    state = created;
   }
-  const previousDir = state.previousDir;
-  state.count += 1;
+  const bridgeState = state;
+  const previousDir = bridgeState.previousDir;
+  bridgeState.count += 1;
   if (mirrorDirection) {
-    if (state.previousDir === undefined) state.previousDir = target.getAttribute('dir');
-    state.directionCount += 1;
+    if (bridgeState.previousDir === undefined) bridgeState.previousDir = initialDir;
+    bridgeState.directionCount += 1;
   }
   try {
-    applyLocaleBridge(target, state);
+    applyLocaleBridge(target, bridgeState);
   } catch (error) {
     // A handle that is never returned must not keep its count or the shared subscription alive.
-    state.count -= 1;
+    bridgeState.count -= 1;
     if (mirrorDirection) {
-      state.directionCount -= 1;
-      if (!state.directionCount) state.previousDir = previousDir;
+      bridgeState.directionCount -= 1;
+      if (!bridgeState.directionCount) bridgeState.previousDir = previousDir;
     }
-    if (!state.count && localeBridgeStates.get(target) === state) {
-      state.unsubscribe();
+    if (!bridgeState.count && localeBridgeStates.get(target) === bridgeState) {
+      bridgeState.unsubscribe();
       localeBridgeStates.delete(target);
     }
     throw error;
@@ -211,14 +219,17 @@ export function bridgeLyraLocale(options: LyraLocaleBridgeOptions = {}): LyraLoc
   return () => {
     if (disposed) return;
     disposed = true;
-    if (localeBridgeStates.get(target) !== state) return;
-    if (mirrorDirection) state.directionCount -= 1;
-    state.count -= 1;
-    applyLocaleBridge(target, state);
-    // Preserve the original authored snapshot and subscription if restoration acquired a handle.
-    if (!state.count && localeBridgeStates.get(target) === state) {
-      state.unsubscribe();
-      localeBridgeStates.delete(target);
+    if (localeBridgeStates.get(target) !== bridgeState) return;
+    if (mirrorDirection) bridgeState.directionCount -= 1;
+    bridgeState.count -= 1;
+    try {
+      applyLocaleBridge(target, bridgeState);
+    } finally {
+      // Preserve the original authored snapshot and subscription if restoration acquired a handle.
+      if (!bridgeState.count && localeBridgeStates.get(target) === bridgeState) {
+        bridgeState.unsubscribe();
+        localeBridgeStates.delete(target);
+      }
     }
   };
 }

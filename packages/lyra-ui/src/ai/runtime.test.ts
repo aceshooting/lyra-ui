@@ -1416,3 +1416,87 @@ it('leaves shared state untouched when a patch path runs through a missing key',
   expect(applySharedStatePatch(original, [{ op: 'replace', path: '/missing/year', value: 2026 }])).to.deep.equal(original);
   expect(applySharedStatePatch(original, [{ op: 'add', path: '/filters/month', value: 7 }])).to.deep.equal({ filters: { year: 2025, month: 7 } });
 });
+
+it('keeps prior generation and cursor intact when an invalid run-start fails', () => {
+  const running = reduceAgentStreamEvents(createAgentStreamState(), [
+    { type: 'run-start', generation: 1, sequence: 1, runId: 'run-1' },
+    {
+      type: 'message-start', generation: 1, sequence: 5,
+      message: { id: 'm1', role: 'assistant', text: 'Prior output' },
+    },
+  ]);
+
+  const invalidStart = reduceAgentStream(running, {
+    type: 'run-start', generation: 2, sequence: 1, runId: '',
+  });
+  expect(invalidStart.error?.code).to.equal('invalid_stream_event');
+  expect(invalidStart.generation).to.equal(1);
+  expect(invalidStart.cursor).to.equal(5);
+  expect(invalidStart.runId).to.equal('run-1');
+  expect(invalidStart.messages).to.deep.equal(running.messages);
+
+  // Because generation did not advance on the invalid run-start, a valid run-start for generation 2 succeeds.
+  const validStart = reduceAgentStream(invalidStart, {
+    type: 'run-start', generation: 2, sequence: 1, runId: 'run-2',
+  });
+  expect(validStart.error).to.equal(undefined);
+  expect(validStart.generation).to.equal(2);
+  expect(validStart.cursor).to.equal(1);
+  expect(validStart.runId).to.equal('run-2');
+  expect(validStart.messages).to.deep.equal([]);
+});
+
+it('honors custom limits passed to applySharedStatePatch', () => {
+  const nested = { a: { b: { c: 1 } } };
+  expect(applySharedStatePatch(
+    nested,
+    [{ op: 'replace', path: '/a/b/c', value: 2 }],
+    { maxSnapshotDepth: 2 },
+  )).to.equal(null);
+
+  let deep: Record<string, unknown> = { leaf: 1 };
+  let path = '/leaf';
+  for (let depth = 0; depth < 34; depth += 1) {
+    deep = { next: deep };
+    path = `/next${path}`;
+  }
+  expect(applySharedStatePatch(deep, [{ op: 'replace', path, value: 2 }])).to.equal(null);
+  const patched = applySharedStatePatch(
+    deep,
+    [{ op: 'replace', path, value: 2 }],
+    { maxSnapshotDepth: 40 },
+  );
+  expect(patched).to.not.equal(null);
+  let cursor: unknown = patched;
+  for (let depth = 0; depth < 34; depth += 1) {
+    cursor = (cursor as Record<string, unknown>)['next'];
+  }
+  expect((cursor as Record<string, unknown>)['leaf']).to.equal(2);
+});
+
+it('reuses unchanged messages during stream-interrupt and stream-resume', () => {
+  const initial = reduceAgentStreamEvents(createAgentStreamState(), [
+    { type: 'run-start', generation: 1, sequence: 1, runId: 'run-1' },
+    {
+      type: 'message-start', generation: 1, sequence: 2,
+      message: { id: 'completed', role: 'assistant', status: 'sent', parts: [{ id: 'p1', type: 'text', text: 'Done', state: 'complete' }] },
+    },
+    {
+      type: 'message-start', generation: 1, sequence: 3,
+      message: { id: 'active', role: 'assistant', status: 'streaming', parts: [{ id: 'p2', type: 'text', text: 'Working', state: 'streaming' }] },
+    },
+  ]);
+
+  const interrupted = reduceAgentStream(initial, {
+    type: 'stream-interrupt', generation: 1, sequence: 4, runId: 'run-1',
+    interruption: { resumable: true, reason: 'Paused' },
+  });
+  expect(interrupted.messages[0] === initial.messages[0]).to.equal(true);
+  expect(interrupted.messages[1] === initial.messages[1]).to.equal(false);
+
+  const resumed = reduceAgentStream(interrupted, {
+    type: 'stream-resume', generation: 1, sequence: 5, runId: 'run-1',
+  });
+  expect(resumed.messages[0] === initial.messages[0]).to.equal(true);
+  expect(resumed.messages[1] === interrupted.messages[1]).to.equal(false);
+});

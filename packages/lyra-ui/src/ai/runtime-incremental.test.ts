@@ -28,7 +28,7 @@ describe('incremental text deltas', () => {
       id: 'answer', role: 'assistant', metadata: { context: ['retained'] },
       attachments: [{ id: 'doc', name: 'Reference' }],
       parts: [
-        { id: 'text', type: 'text', text: 'Before', metadata: { discarded: true } },
+        { id: 'text', type: 'text', text: 'Before', metadata: { retained: true } },
         { id: 'data', type: 'data', data: { rows: [1, 2, 3] } },
       ],
     };
@@ -42,8 +42,11 @@ describe('incremental text deltas', () => {
     expect(next.messages[0]?.metadata === initial.messages[0]?.metadata).to.equal(true);
     expect(next.messages[0]?.attachments === initial.messages[0]?.attachments).to.equal(true);
     expect(next.messages[0]?.metadata === message.metadata).to.equal(false);
-    expect(next.messages[0]?.parts?.[0]).to.deep.equal({ id: 'text', type: 'text', text: 'Before after', state: 'streaming' });
-    expect(initial.messages[0]?.parts?.[0]).to.deep.include({ text: 'Before', metadata: { discarded: true } });
+    expect(next.messages[0]?.parts?.[0]).to.deep.equal({
+      id: 'text', type: 'text', text: 'Before after', state: 'streaming', metadata: { retained: true },
+    });
+    expect(next.messages[0]?.parts?.[0]?.metadata === initial.messages[0]?.parts?.[0]?.metadata).to.equal(true);
+    expect(initial.messages[0]?.parts?.[0]).to.deep.include({ text: 'Before', metadata: { retained: true } });
     expect(next.tools === initial.tools).to.equal(true);
     expect(next.sharedState === initial.sharedState).to.equal(true);
   });
@@ -84,7 +87,7 @@ describe('incremental text deltas', () => {
     expect(initial.error).to.equal(undefined);
     expect(high.error).to.equal(undefined);
     expect(pair.error).to.equal(undefined);
-    expect(append(pair, 'x').error?.code).to.equal('invalid_stream_event');
+    expect(append(pair, 'x').error?.code).to.equal('stream_limit_exceeded');
     expect(append(high, 'x').error).to.equal(undefined);
     expect(append(initial, 'abcd').error).to.equal(undefined);
     expect(pair.messages[0]?.parts?.[0]).to.deep.include({ text: `${'x'.repeat(300)}😀` });
@@ -109,7 +112,7 @@ describe('incremental text deltas', () => {
       const initial = start({ id: 'answer', role: 'assistant', text: 'legacy' }, limits);
       expect(initial.error).to.equal(undefined);
       const next = append(initial, 'new');
-      expect(next.error?.code).to.equal('invalid_stream_event');
+      expect(next.error?.code).to.equal('stream_limit_exceeded');
       expect(next.messages === initial.messages).to.equal(true);
       expect(initial.messages[0]?.parts).to.equal(undefined);
     }
@@ -131,7 +134,7 @@ describe('incremental text deltas', () => {
   it('replaces cached accounting after snapshots and upserts, and resets it for a new generation', () => {
     let state = start({ id: 'answer', role: 'assistant', parts: [{ id: 'text', type: 'text', text: '\ud83d' }] });
     state = reduceAgentStream(state, { type: 'messages-snapshot', generation: 0, sequence: 2, messages: [
-      { id: 'answer', role: 'assistant', parts: [{ id: 'text', type: 'reasoning', text: 'replacement' }] },
+      { id: 'answer', role: 'assistant', parts: [{ id: 'text', type: 'text', text: 'replacement' }] },
     ] });
     state = append(state, '\ude00');
     expect(state.messages[0]?.parts?.[0]).to.deep.include({ text: 'replacement\ude00', type: 'text' });
@@ -151,5 +154,76 @@ describe('incremental text deltas', () => {
     expect(reduceAgentStream(fresh, {
       type: 'message-part-delta', generation: 1, sequence: fresh.cursor, messageId: 'answer', partId: 'text', partType: 'text', delta: 'replayed',
     }) === fresh).to.equal(true);
+  });
+
+  it('rejects text/reasoning morphing and preserves reasoning metadata and collapsed state on deltas', () => {
+    const initial = start({
+      id: 'answer',
+      role: 'assistant',
+      parts: [
+        { id: 'think', type: 'reasoning', text: 'Step 1', collapsed: false, metadata: { trace: 'r1' } },
+        { id: 'reply', type: 'text', text: 'Hello', metadata: { tone: 'calm' } },
+      ],
+    });
+
+    const morphReasoningToText = reduceAgentStream(initial, {
+      type: 'message-part-delta', generation: 0, sequence: 2,
+      messageId: 'answer', partId: 'think', partType: 'text', delta: ' oops',
+    });
+    expect(morphReasoningToText.error?.code).to.equal('invalid_stream_event');
+    expect(morphReasoningToText.messages === initial.messages).to.equal(true);
+
+    const morphTextToReasoning = reduceAgentStream(initial, {
+      type: 'message-part-delta', generation: 0, sequence: 2,
+      messageId: 'answer', partId: 'reply', partType: 'reasoning', delta: ' oops',
+    });
+    expect(morphTextToReasoning.error?.code).to.equal('invalid_stream_event');
+    expect(morphTextToReasoning.messages === initial.messages).to.equal(true);
+
+    const updatedReasoning = reduceAgentStream(initial, {
+      type: 'message-part-delta', generation: 0, sequence: 2,
+      messageId: 'answer', partId: 'think', partType: 'reasoning', delta: ', Step 2',
+    });
+    expect(updatedReasoning.error).to.equal(undefined);
+    expect(updatedReasoning.messages[0]?.parts?.[0]).to.deep.equal({
+      id: 'think',
+      type: 'reasoning',
+      text: 'Step 1, Step 2',
+      state: 'streaming',
+      collapsed: false,
+      metadata: { trace: 'r1' },
+    });
+    expect(updatedReasoning.messages[0]?.parts?.[0]?.metadata === initial.messages[0]?.parts?.[0]?.metadata).to.equal(true);
+  });
+
+  it('updates message-part-upsert incrementally without re-copying untouched parts and enforces limits', () => {
+    const initial = start({
+      id: 'answer',
+      role: 'assistant',
+      metadata: { context: ['retained'] },
+      parts: [{ id: 'first', type: 'data', data: { rows: [1, 2, 3] } }],
+    });
+    const added = reduceAgentStream(initial, {
+      type: 'message-part-upsert', generation: 0, sequence: 2,
+      messageId: 'answer',
+      part: { id: 'second', type: 'text', text: 'Hello', state: 'streaming' },
+    });
+    expect(added.error).to.equal(undefined);
+    expect(added.messages[0]?.parts?.[0] === initial.messages[0]?.parts?.[0]).to.equal(true);
+    expect(added.messages[0]?.metadata === initial.messages[0]?.metadata).to.equal(true);
+
+    const limited = start({
+      id: 'answer',
+      role: 'assistant',
+      parts: [{ id: 'first', type: 'text', text: 'x'.repeat(100) }],
+    }, { maxSnapshotBytes: 320 });
+    expect(limited.error).to.equal(undefined);
+    const rejected = reduceAgentStream(limited, {
+      type: 'message-part-upsert', generation: 0, sequence: 2,
+      messageId: 'answer',
+      part: { id: 'second', type: 'text', text: 'y'.repeat(100) },
+    });
+    expect(rejected.error?.code).to.equal('stream_limit_exceeded');
+    expect(rejected.messages === limited.messages).to.equal(true);
   });
 });

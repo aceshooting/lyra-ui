@@ -1621,3 +1621,20 @@ it('keeps plaintext-isolated Latin messages aligned beside the leading icon unde
   const messageRect = message.getBoundingClientRect();
   expect(messageRect.right - textRect.right).to.be.at.most(4);
 });
+
+it('hides the countdown bar under an application reduced-motion preference', async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div data-lr-motion="reduce" style="--_lr-motion-animation: none"><lr-alert open countdown="ltr" duration="60000">Reduced motion</lr-alert></div>`,
+  );
+  const el = wrapper.querySelector('lr-alert') as LyraAlert;
+  await el.updateComplete;
+  const bar = el.shadowRoot!.querySelector<HTMLElement>('.countdown')!;
+  expect(getComputedStyle(bar).display).to.equal('none');
+  expect(bar.getAnimations().length).to.equal(0);
+
+  wrapper.removeAttribute('data-lr-motion');
+  wrapper.style.removeProperty('--_lr-motion-animation');
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    expect(getComputedStyle(bar).display).to.equal('block');
+  }
+});

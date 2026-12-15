@@ -79,7 +79,9 @@
   if (document[key]) return;
   document[key] = loader;
 
-  const restore = (script.getAttribute('data-lr-theme-restore') ?? 'all').split(/\s+/);
+  const knownRestore = ['all', 'look', 'surface', 'density', 'mode', 'accent', 'contrast', 'motion', 'shape', 'elevation', 'typography', 'chartPalette'];
+  const parsedRestore = (script.getAttribute('data-lr-theme-restore') ?? '').trim().split(/\s+/).filter(token => knownRestore.includes(token));
+  const restore = parsedRestore.length ? parsedRestore : ['all'];
   const fallback = { look: axes.includes('look') ? 'lyra' : 'shadcn', surface: 'solid', density: 'comfortable', accent: 'none' };
   const jobs = [];
   for (const [field, safeValue] of Object.entries(fallback)) {

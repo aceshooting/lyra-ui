@@ -81,3 +81,30 @@ it('re-homes its announcement sink and slot observer on document adoption', asyn
     el.remove();
   }
 });
+
+it('does not replay initial content on reconnect when announce is enabled after mount', async () => {
+  const SINK = `[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`;
+  const el = await fixture<LyraEmpty>(html`<lr-empty heading="No results"></lr-empty>`);
+  await el.updateComplete;
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(document.querySelector<HTMLElement>(SINK)?.childElementCount ?? 0).to.equal(0);
+
+  el.announce = true;
+  await el.updateComplete;
+  expect(document.querySelector<HTMLElement>(SINK)?.childElementCount ?? 0).to.equal(0);
+
+  const parent = el.parentNode!;
+  el.remove();
+  parent.appendChild(el);
+  await el.updateComplete;
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(document.querySelector<HTMLElement>(SINK)?.childElementCount ?? 0).to.equal(0);
+
+  el.heading = 'Still no results';
+  await el.updateComplete;
+  expect(
+    Array.from(document.querySelector<HTMLElement>(SINK)?.children ?? [], (child) => child.textContent),
+  ).to.deep.equal(['Still no results']);
+});

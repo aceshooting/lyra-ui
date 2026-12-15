@@ -79,6 +79,11 @@ export function glassSurface(selector: string, fill: CSSResult, restingFill: CSS
         :host {
           ${glassFocusRing};
         }
+        ${surface} {
+          --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet));
+          --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border));
+          --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong));
+        }
       }
       ${surface} {
         isolation: var(--_lr-surface-isolation, isolate);
@@ -86,11 +91,8 @@ export function glassSurface(selector: string, fill: CSSResult, restingFill: CSS
         --_lr-glass-border-weight: clamp(0%, calc(var(--_lr-surface-border-weight, 285%) * var(--_lr-surface-enabled, 1) * (1 - var(--_lr-glass-effective-opacity))), var(--_lr-surface-foreground-weight, 99%));
         --_lr-glass-foreground-weight: calc(var(--_lr-surface-foreground-weight, 99%) * var(--_lr-surface-enabled, 1) * (1 - var(--_lr-glass-parent-opacity, 0)) * (1 - var(--_lr-preference-glass-opacity, 0)));
         --_lr-glass-qualified-text-quiet: color-mix(in srgb, var(--_lr-glass-original-text-quiet, var(--lr-color-text)), var(--lr-color-text) var(--_lr-glass-foreground-weight));
-        --lr-color-text-quiet: var(--_lr-glass-qualified-text-quiet, var(--_lr-glass-original-text-quiet));
         --_lr-glass-qualified-border: color-mix(in srgb, var(--_lr-glass-original-border, var(--lr-color-text)), var(--lr-color-text) var(--_lr-glass-border-weight));
-        --lr-color-border: var(--_lr-glass-qualified-border, var(--_lr-glass-original-border));
         --_lr-glass-qualified-border-strong: color-mix(in srgb, var(--_lr-glass-original-border-strong, var(--_lr-glass-original-border, var(--lr-color-text))), var(--lr-color-text) var(--_lr-glass-border-weight));
-        --lr-color-border-strong: var(--_lr-glass-qualified-border-strong, var(--_lr-glass-original-border-strong));
         --_lr-glass-brand-text: color-mix(in srgb, var(--lr-color-brand), var(--lr-color-text) var(--_lr-glass-foreground-weight));
         --_lr-glass-danger-text: color-mix(in srgb, var(--lr-color-danger), var(--lr-color-text) var(--_lr-glass-foreground-weight));
       }
@@ -116,7 +118,7 @@ export function glassSurface(selector: string, fill: CSSResult, restingFill: CSS
         }
       }
       ${layer} {
-        content: var(--_lr-surface-content, '');
+        content: var(--_lr-preference-glass-content, var(--_lr-surface-content, ''));
         position: absolute;
         inset: 0;
         inline-size: ${scrolling ? css`var(--_lr-glass-viewport-width, 100%)` : css`auto`};

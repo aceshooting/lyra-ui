@@ -82,16 +82,30 @@ export const styles = css`
     opacity: 0;
     transform: translateY(var(--lr-size-neg-8px));
     transition: opacity
-        var(--lr-toast-show-duration, var(--_lr-toast-show-duration)),
-      transform var(--lr-toast-show-duration, var(--_lr-toast-show-duration));
+        var(
+          --_lr-motion-transition,
+          var(--lr-toast-show-duration, var(--_lr-toast-show-duration))
+        ),
+      transform
+        var(
+          --_lr-motion-transition,
+          var(--lr-toast-show-duration, var(--_lr-toast-show-duration))
+        );
   }
   [part="toast-item"][hidden] {
     display: none;
   }
   :host([data-hiding]) [part="toast-item"] {
     transition: opacity
-        var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration)),
-      transform var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration));
+        var(
+          --_lr-motion-transition,
+          var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration))
+        ),
+      transform
+        var(
+          --_lr-motion-transition,
+          var(--lr-toast-hide-duration, var(--_lr-toast-hide-duration))
+        );
   }
   :host([data-visible]) [part="toast-item"] {
     opacity: 1;
@@ -254,7 +268,7 @@ export const styles = css`
     stroke: var(--lr-toast-accent-color, var(--_lr-toast-accent-color));
     stroke-linecap: round;
     stroke-dasharray: 1;
-    stroke-dashoffset: 0;
+    stroke-dashoffset: 1;
     animation-timing-function: linear;
     animation-fill-mode: forwards;
   }
@@ -290,6 +304,9 @@ export const styles = css`
   }
 
   @keyframes lr-toast-progress {
+    from {
+      stroke-dashoffset: 0;
+    }
     to {
       stroke-dashoffset: 1;
     }

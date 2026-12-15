@@ -1,6 +1,6 @@
 import { css } from 'lit';
 import { compactContainerQuery } from '../../../internal/container-breakpoints.styles.js';
-import { focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, hoverFill, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { nativeControlSurface } from '../../../internal/native-control-surface.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
@@ -107,6 +107,10 @@ export const styles = css`
 
   [part='row-button']:where([aria-pressed='true']):hover {
     background: ${hoverFill('var(--lr-chart-3d-selected-bg, var(--lr-color-brand))')};
+  }
+
+  [part='row-button']:where([aria-pressed='true']):active {
+    background: ${activeFill('var(--lr-chart-3d-selected-bg, var(--lr-color-brand))')};
   }
 
   [part='cursor'] {

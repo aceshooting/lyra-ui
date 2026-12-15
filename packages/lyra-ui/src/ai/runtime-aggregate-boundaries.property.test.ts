@@ -134,7 +134,8 @@ describe('agent stream ownership across accepted events', () => {
       expect(reduceAgentStream(createAgentStreamState(limits), event).error,
         'the incoming content fits when no earlier metadata is retained').to.equal(undefined);
       const rejected = reduceAgentStream(initial, event);
-      expect(rejected.error?.code).to.equal('invalid_stream_event');
+      const expectedCode = event.type === 'message-start' ? 'invalid_stream_event' : 'stream_limit_exceeded';
+      expect(rejected.error?.code).to.equal(expectedCode);
       expect(rejected.messages === initial.messages).to.equal(true);
       expect(rejected.messages[0]?.metadata).to.deep.equal({ context: payload });
       expect(rejected.messages[0]?.parts).to.deep.equal([]);

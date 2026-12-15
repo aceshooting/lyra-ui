@@ -29,6 +29,7 @@ import {
   isLibraryPromotedAndShowing,
   needsTopLayerEscape,
   promoteToTopLayer,
+  releaseTopLayer,
   stripStaleTopLayer,
 } from './top-layer-escape.js';
 import {
@@ -39,7 +40,7 @@ import {
 } from './positioner-geometry.js';
 
 export { virtualAnchorFromRect, type VirtualAnchor } from './positioner-geometry.js';
-export { releaseTopLayer } from './top-layer-escape.js';
+export { releaseTopLayer };
 
 /** What `place()` reports back after each recomputation, for a caller that renders an arrow or
  *  reflects the resolved side (which `flip()` may have changed) into a part name or attribute. */
@@ -1073,6 +1074,9 @@ export function placeAnchoredSurfaceSession(
   // another top-layer surface (a submenu's parent item) is not clipped by the scrollers beyond it.
   const referenceMeasurable = (): boolean =>
     referenceElement !== null && !hasTopLayerAncestor(referenceElement);
+  if (!fixed && !opts.topLayer && isLibraryPromotedAndShowing(popup)) {
+    releaseTopLayer(popup);
+  }
   // Shown first, so the bridge stacks under the popup.
   if (bridge) escape(bridge, true);
   escape(popup, fixed);

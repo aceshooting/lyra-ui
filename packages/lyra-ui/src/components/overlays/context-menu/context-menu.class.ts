@@ -821,37 +821,35 @@ export class LyraContextMenu extends LyraElement<LyraContextMenuEventMap> {
   }
 
   override render(): TemplateResult {
-    return html`
-      <span
-        class="trigger"
-        @contextmenu=${this.onRegionContextMenu}
-        @keydown=${this.onRegionKeyDown}
-        @pointerdown=${this.onRegionPointerDown}
-        @click=${{ handleEvent: this.onRegionClick, capture: true }}
-        ><slot name="trigger"></slot
-      ></span>
-      <lr-dropdown without-arrow
-        class="shell"
-        exportparts="popup, content"
-        trigger="manual"
-        placement="right-start"
-        positioning-strategy="fixed"
-        .topLayer=${this.topLayer}
-        .distance=${POINTER_GAP_PX}
-        .size=${this.size}
-        .disabled=${this.disabled}
-        .accessibleLabel=${this.resolvedLabel}
-        @lr-show=${this.onInnerShow}
-        @lr-after-show=${this.onInnerAfterShow}
-        @lr-hide=${this.onInnerHide}
-        @lr-after-hide=${this.onInnerAfterHide}
-        @pointerdown=${this.onSurfacePointerDown}
-        @keydown=${this.onSurfaceKeyDown}
-        @contextmenu=${this.onSurfaceContextMenu}
-        @focusout=${this.onSurfaceFocusOut}
-        ><slot></slot
-      ></lr-dropdown>
-    `;
+    return html`<span
+      class="trigger"
+      @contextmenu=${this.onRegionContextMenu}
+      @keydown=${this.onRegionKeyDown}
+      @pointerdown=${this.onRegionPointerDown}
+      @click=${{ handleEvent: this.onRegionClick, capture: true }}
+      ><slot name="trigger"></slot></span
+    ><lr-dropdown
+      without-arrow
+      class="shell"
+      exportparts="popup, content"
+      trigger="manual"
+      placement="right-start"
+      positioning-strategy="fixed"
+      .topLayer=${this.topLayer}
+      .distance=${POINTER_GAP_PX}
+      .size=${this.size}
+      .disabled=${this.disabled}
+      .accessibleLabel=${this.resolvedLabel}
+      @lr-show=${this.onInnerShow}
+      @lr-after-show=${this.onInnerAfterShow}
+      @lr-hide=${this.onInnerHide}
+      @lr-after-hide=${this.onInnerAfterHide}
+      @pointerdown=${this.onSurfacePointerDown}
+      @keydown=${this.onSurfaceKeyDown}
+      @contextmenu=${this.onSurfaceContextMenu}
+      @focusout=${this.onSurfaceFocusOut}
+      ><slot></slot></lr-dropdown
+    >`;
   }
 }
 

@@ -10,8 +10,8 @@ import { ChartSyncController, type ChartSyncPresentation } from './chart-sync.js
 import { LazyChartSyncController } from './chart-sync-lazy.js';
 import { adoptChartSyncStyles } from './chart-sync-style-adoption.js';
 import { preloadCharts } from './chart-preload.js';
-import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { resetMouse, hoverUntilMatched } from '../../../../test/wtr-mouse.js';
+import { focusAfterPointer, focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { resetMouse, hoverUntilMatched, sendMouse } from '../../../../test/wtr-mouse.js';
 import { twoFrames } from '../../../../test/frames.js';
 
 type SyncChart = LyraChart | LyraLiteChart;
@@ -887,5 +887,200 @@ describe('chart synchronization style nonce', () => {
       else Reflect.deleteProperty(globalThis, 'litNonce');
       host.remove();
     }
+  });
+});
+
+describe('chart synchronization pointer focus, reentrancy and same-task moves', () => {
+  afterEach(async () => { await resetMouse(); });
+
+  it('does not publish datum 0 on pointer focus while preserving keyboard focus sync', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="width:600px">
+      <lr-chart height="8rem" sync-group="pointer-focus" without-animation
+        .labels=${['A', 'B']} .datasets=${[{ label: 'Core', data: [2, 8] }]}></lr-chart>
+      <lr-lite-chart height="8rem" sync-group="pointer-focus"
+        .labels=${['A', 'B']} .datasets=${[{ label: 'Lite', data: [10, 20] }]}></lr-lite-chart>
+    </div>`);
+    const core = host.querySelector<LyraChart>('lr-chart')!;
+    const lite = host.querySelector<LyraLiteChart>('lr-lite-chart')!;
+    await ready(core);
+    await ready(lite);
+
+    const canvas = core.shadowRoot!.querySelector('canvas')!;
+    await focusAfterPointer(canvas);
+    await twoFrames();
+    expect(crosshair(lite)).to.equal(false);
+
+    canvas.blur();
+    const meta = core.chart!.getDatasetMeta!(0) as unknown as { data: { x: number; y: number; base: number }[] };
+    const bar = meta.data[1]!;
+    await hoverUntilMatched(canvas, 'hover second bar', (bounds) => [
+      bounds.left + bar.x,
+      bounds.top + (bar.y + bar.base) / 2,
+    ]);
+    await waitUntil(() => tooltip(lite).includes('20'));
+    const bounds = canvas.getBoundingClientRect();
+    await sendMouse({
+      type: 'click',
+      position: [Math.round(bounds.left + bar.x), Math.round(bounds.top + (bar.y + bar.base) / 2)],
+    });
+    await twoFrames();
+    expect(tooltip(lite)).to.contain('20');
+    expect(tooltip(lite)).not.to.contain('10');
+
+    await resetMouse();
+    canvas.blur();
+    await waitUntil(() => !crosshair(lite));
+    await focusByKeyboard(canvas);
+    await waitUntil(() => crosshair(lite));
+  });
+
+  it('aborts reentrant publish disconnects without leaking Escape overlays', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow!;
+    const doc = frame.contentDocument!;
+    const requestFrame = view.requestAnimationFrame;
+    const cancelFrame = view.cancelAnimationFrame;
+    const queued = new Map<number, FrameRequestCallback>();
+    let nextId = 0;
+    view.requestAnimationFrame = (callback) => {
+      const id = ++nextId;
+      queued.set(id, callback);
+      return id;
+    };
+    view.cancelAnimationFrame = (id) => { queued.delete(id); };
+    const tick = () => {
+      const callbacks = [...queued.values()];
+      queued.clear();
+      for (const callback of callbacks) callback(0);
+    };
+    const makeHost = () => {
+      const host = doc.createElement('div');
+      const root = host.attachShadow({ mode: 'open' });
+      const container = doc.createElement('div');
+      container.style.cssText = 'position:relative;inline-size:200px;block-size:100px';
+      root.append(container);
+      doc.body.append(host);
+      return { host, container };
+    };
+    const aStage = makeHost();
+    const bStage = makeHost();
+    const cStage = makeHost();
+    const resets: string[] = [];
+    let controllerA!: ChartSyncController;
+    let controllerB!: ChartSyncController;
+    let controllerC!: ChartSyncController;
+    let disconnectOwnerInB = true;
+    let disconnectBInC = false;
+    controllerA = new ChartSyncController(
+      aStage.host,
+      () => ({ container: aStage.container, x: 10, top: 0, height: 50 }),
+      () => { resets.push('a'); },
+    );
+    controllerB = new ChartSyncController(
+      bStage.host,
+      () => {
+        if (disconnectOwnerInB) {
+          disconnectOwnerInB = false;
+          controllerA.disconnect();
+        }
+        return { container: bStage.container, x: 10, top: 0, height: 50 };
+      },
+      () => { resets.push('b'); },
+    );
+    controllerC = new ChartSyncController(
+      cStage.host,
+      () => {
+        if (disconnectBInC) {
+          disconnectBInC = false;
+          controllerB.disconnect();
+        }
+        return { container: cStage.container, x: 10, top: 0, height: 50 };
+      },
+      () => { resets.push('c'); },
+    );
+    try {
+      controllerA.update('reentrant-owner', true);
+      controllerB.update('reentrant-owner', true);
+      controllerA.publish('Q1', 0);
+      tick();
+      expect(aStage.container.querySelectorAll('[part="sync-crosshair"]').length).to.equal(0);
+      expect(bStage.container.querySelectorAll('[part="sync-crosshair"]').length).to.equal(0);
+      expect(resets).to.deep.equal(['a', 'b']);
+      const escapeAfterOwner = new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+      doc.body.dispatchEvent(escapeAfterOwner);
+      expect(escapeAfterOwner.defaultPrevented).to.equal(false);
+
+      resets.length = 0;
+      disconnectBInC = true;
+      controllerA.update('reentrant-peer', true);
+      controllerB.update('reentrant-peer', true);
+      controllerC.update('reentrant-peer', true);
+      controllerA.publish('Q2', 1);
+      tick();
+      expect(aStage.container.querySelectorAll('[part="sync-crosshair"]').length).to.equal(1);
+      expect(bStage.container.querySelectorAll('[part="sync-crosshair"]').length).to.equal(0);
+      expect(cStage.container.querySelectorAll('[part="sync-crosshair"]').length).to.equal(1);
+      expect(resets).to.deep.equal(['b']);
+      controllerA.clear();
+      const escapeAfterPeer = new view.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true });
+      doc.body.dispatchEvent(escapeAfterPeer);
+      expect(escapeAfterPeer.defaultPrevented).to.equal(false);
+    } finally {
+      controllerA.disconnect();
+      controllerB.disconnect();
+      controllerC.disconnect();
+      view.requestAnimationFrame = requestFrame;
+      view.cancelAnimationFrame = cancelFrame;
+    }
+  });
+
+  it('rebinds scroll targets when a synchronized core chart moves across shadow roots in the same task', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div style="width:600px"><div id="from"></div><div id="to"></div></div>`);
+    const fromRoot = host.querySelector('#from')!.attachShadow({ mode: 'open' });
+    const toRoot = host.querySelector('#to')!.attachShadow({ mode: 'open' });
+    const fromScroller = document.createElement('div');
+    fromScroller.style.cssText = 'height:240px;overflow:auto;';
+    const fromSpacer = document.createElement('div');
+    fromSpacer.style.height = '400px';
+    fromRoot.append(fromScroller);
+    const toScroller = document.createElement('div');
+    toScroller.style.cssText = 'height:240px;overflow:auto;';
+    const toSpacer = document.createElement('div');
+    toSpacer.style.height = '400px';
+    toRoot.append(toScroller);
+
+    const core = document.createElement('lr-chart') as LyraChart;
+    core.syncGroup = 'same-task-shadow';
+    core.withoutAnimation = true;
+    core.height = '120px';
+    core.labels = ['A', 'B'];
+    core.datasets = [{ label: 'Core', data: [2, 8] }];
+    fromScroller.append(core, fromSpacer);
+    toScroller.append(toSpacer);
+
+    const peer = document.createElement('lr-lite-chart') as LyraLiteChart;
+    peer.syncGroup = 'same-task-shadow';
+    peer.height = '8rem';
+    peer.labels = ['A', 'B'];
+    peer.datasets = [{ label: 'Peer', data: [4, 9] }];
+    host.append(peer);
+
+    await ready(core);
+    await ready(peer);
+    const originalChart = core.chart;
+    toScroller.prepend(core);
+    expect(core.chart === originalChart).to.equal(true);
+
+    await focusByKeyboard(core.shadowRoot!.querySelector('canvas')!);
+    await waitUntil(() => crosshair(peer), 'peer shows crosshair after same-task shadow move');
+
+    fromScroller.scrollTop = 50;
+    await waitUntil(() => fromScroller.scrollTop === 50);
+    await twoFrames();
+    expect(crosshair(peer)).to.equal(true);
+
+    toScroller.scrollTop = 50;
+    await waitUntil(() => toScroller.scrollTop === 50);
+    await waitUntil(() => !crosshair(peer), 'scrolling the new shadow ancestor clears sync');
   });
 });

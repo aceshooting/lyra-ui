@@ -110,3 +110,43 @@ describe('lr-chip-group focus repair after the overflow control leaves', () => {
     expect(document.activeElement === next).to.equal(true);
   });
 });
+
+describe('lr-chip-group focus repair with direct focusable children', () => {
+  it('repairs focus onto a surviving direct focusable child when the focused child leaves', async () => {
+    const el = await fixture<LyraChipGroup>(html`
+      <lr-chip-group>
+        <button id="removed" type="button">Removed</button>
+        <button id="disabled" type="button" disabled>Disabled</button>
+        <div id="passive" tabindex="-1">Passive</div>
+        <button id="next" type="button">Next</button>
+      </lr-chip-group>
+    `);
+    await el.updateComplete;
+    const removed = el.querySelector<HTMLButtonElement>('#removed')!;
+    const next = el.querySelector<HTMLButtonElement>('#next')!;
+    await focusByKeyboard(removed);
+    expect(document.activeElement === removed).to.equal(true);
+
+    removed.remove();
+
+    await waitUntil(() => document.activeElement === next, 'focus repairs onto the next actionable direct child');
+  });
+
+  it('repairs focus onto a direct focusable child when the overflow indicator leaves', async () => {
+    const el = await fixture<LyraChipGroup>(html`
+      <lr-chip-group max-visible="1">
+        <button id="one" type="button">One</button>
+        <button id="two" type="button">Two</button>
+      </lr-chip-group>
+    `);
+    await el.updateComplete;
+    const overflow = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="overflow-indicator"]')!;
+    const two = el.querySelector<HTMLButtonElement>('#two')!;
+    await focusByKeyboard(overflow);
+
+    el.maxVisible = 2;
+
+    await waitUntil(() => !overflow.isConnected, 'the overflow action left the group');
+    expect(document.activeElement === two, 'focus repairs onto the nearest surviving direct button').to.equal(true);
+  });
+});

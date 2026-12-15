@@ -54,7 +54,12 @@ export function createLyraEvent<
   name: Name,
   detail?: LyraFactoryDetail<LyraTagEventTypes[Tag][Name]>,
 ): LyraTagEventTypes[Tag][Name] {
-  const cancelable = LYRA_EVENT_CANCELABLE[tag]?.[name] ?? false;
+  const tagEvents = Object.hasOwn(LYRA_EVENT_CANCELABLE, tag)
+    ? LYRA_EVENT_CANCELABLE[tag]
+    : undefined;
+  const cancelable = tagEvents !== undefined && Object.hasOwn(tagEvents, name)
+    ? (tagEvents[name] ?? false)
+    : false;
   return new CustomEvent(name, {
     detail: detail === undefined ? null : detail,
     bubbles: true,

@@ -1,4 +1,5 @@
 import { positiveInteger } from '../internal/numbers.js';
+import { isCrossRealmPlainRecord } from '../internal/object-guards.js';
 
 /** Overrides for resource ceilings. An omitted or undefined value selects its default. */
 export type LimitOverrides<Limits> = { [Key in keyof Limits]?: Limits[Key] | undefined };
@@ -54,7 +55,52 @@ export function createProviderSnapshotBudget(
   return { limits: resolveProviderSnapshotLimits(limits), bytes: 0, nodes: 0 };
 }
 
-const encoder = new TextEncoder();
+const dateGetTime = Date.prototype.getTime;
+const dateToIsoString = Date.prototype.toISOString;
+
+/**
+ * Computes the exact UTF-8 byte length matching `TextEncoder.encode(value).byteLength` without
+ * allocating a buffer. Valid surrogate pairs encode to 4 bytes; lone surrogates encode as U+FFFD
+ * (3 bytes).
+ * @internal
+ */
+export function utf8ByteLength(value: string): number {
+  let bytes = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff && index + 1 < value.length) {
+      const next = value.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        bytes += 4;
+        index += 1;
+      } else {
+        bytes += 3;
+      }
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+/**
+ * Deeply clones a value already produced by {@link snapshotProviderValue} into independent
+ * arrays and null-prototype records.
+ * @internal
+ */
+export function cloneOwnedValue<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => cloneOwnedValue(item)) as unknown as T;
+  const copy: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+  for (const [key, entry] of Object.entries(value)) {
+    copy[key] = cloneOwnedValue(entry);
+  }
+  return copy as T;
+}
 
 function fail(failure: ProviderSnapshotFailure, reason: string): ProviderSnapshotResult<never> {
   return { ok: false, failure, reason };
@@ -72,7 +118,7 @@ function consumeString(value: string, budget: ProviderSnapshotBudget): ProviderS
   if (value.length > budget.limits.maxStringCharacters) {
     return fail('limit', 'provider snapshot string limit exceeded');
   }
-  const bytes = encoder.encode(value).byteLength;
+  const bytes = utf8ByteLength(value);
   if (bytes > budget.limits.maxBytes - budget.bytes) {
     return fail('limit', 'provider snapshot byte limit exceeded');
   }
@@ -80,13 +126,41 @@ function consumeString(value: string, budget: ProviderSnapshotBudget): ProviderS
   return { ok: true, value: undefined, bytes: budget.bytes, nodes: budget.nodes };
 }
 
-function isPlainRecord(value: object): boolean {
+function isCrossRealmDatePrototype(prototype: object): boolean {
+  const parent = Object.getPrototypeOf(prototype);
+  if (parent === null || Object.getPrototypeOf(parent) !== null) return false;
+  const getTime = Object.getOwnPropertyDescriptor(prototype, 'getTime');
+  const toIsoString = Object.getOwnPropertyDescriptor(prototype, 'toISOString');
+  return Boolean(
+    getTime && 'value' in getTime && typeof getTime.value === 'function'
+    && toIsoString && 'value' in toIsoString && typeof toIsoString.value === 'function'
+    && !Object.hasOwn(prototype, Symbol.toStringTag)
+    && !Object.hasOwn(parent, Symbol.toStringTag),
+  );
+}
+
+function trySnapshotDate(
+  value: object,
+  budget: ProviderSnapshotBudget,
+): ProviderSnapshotResult | undefined {
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype === null) return undefined;
+  if (prototype !== Date.prototype && !isCrossRealmDatePrototype(prototype)) return undefined;
+
+  let timestamp: number;
   try {
-    const prototype = Object.getPrototypeOf(value);
-    return prototype === null || Object.getPrototypeOf(prototype) === null;
+    timestamp = dateGetTime.call(value);
   } catch {
-    return false;
+    return fail('invalid', 'provider snapshot contains an invalid date');
   }
+  if (Reflect.ownKeys(value).length > 0 || !Number.isFinite(timestamp)) {
+    return fail('invalid', 'provider snapshot contains an invalid date');
+  }
+  const iso = dateToIsoString.call(value);
+  const copied = consumeString(iso, budget);
+  return copied.ok
+    ? { ok: true, value: iso, bytes: budget.bytes, nodes: budget.nodes }
+    : copied;
 }
 
 function copyValue(
@@ -120,16 +194,6 @@ function copyValue(
 
   ancestors.add(value);
   try {
-    if (value instanceof Date) {
-      const timestamp = value.getTime();
-      if (!Number.isFinite(timestamp)) return fail('invalid', 'provider snapshot contains an invalid date');
-      const iso = value.toISOString();
-      const copied = consumeString(iso, budget);
-      return copied.ok
-        ? { ok: true, value: iso, bytes: budget.bytes, nodes: budget.nodes }
-        : copied;
-    }
-
     if (Array.isArray(value)) {
       if (value.length > budget.limits.maxNodes - budget.nodes) {
         return fail('limit', 'provider snapshot array limit exceeded');
@@ -154,7 +218,10 @@ function copyValue(
       return { ok: true, value: output, bytes: budget.bytes, nodes: budget.nodes };
     }
 
-    if (!isPlainRecord(value)) return fail('invalid', 'provider snapshot contains a non-plain object');
+    const dateResult = trySnapshotDate(value, budget);
+    if (dateResult !== undefined) return dateResult;
+
+    if (!isCrossRealmPlainRecord(value)) return fail('invalid', 'provider snapshot contains a non-plain object');
     const keys = Reflect.ownKeys(value);
     if (keys.length > budget.limits.maxNodes - budget.nodes) {
       return fail('limit', 'provider snapshot object-property limit exceeded');
