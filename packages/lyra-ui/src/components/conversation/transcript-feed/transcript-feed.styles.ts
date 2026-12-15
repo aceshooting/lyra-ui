@@ -1,9 +1,7 @@
 import { activeFill, focusRing, focusRingInwardMax, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
-import { srOnly } from '../../../internal/a11y.js';
 
-export const styles = [
-  css`
+export const styles = css`
     :host {
       display: block;
       inline-size: 100%;
@@ -116,6 +114,13 @@ export const styles = [
     [part='jump-button']:active {
       background: ${activeFill('var(--lr-transcript-feed-jump-hover-bg, var(--lr-color-brand-quiet))')};
     }
+    @media (forced-colors: active) {
+      [part='jump-button']:hover,
+      [part='jump-button']:active {
+        background: Highlight;
+        color: HighlightText;
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       [part='jump-button'] { transition: none; }
     }
@@ -127,6 +132,4 @@ export const styles = [
       font-size: var(--lr-font-size-sm);
       overflow-wrap: anywhere;
     }
-  `,
-  srOnly,
-];
+  `;

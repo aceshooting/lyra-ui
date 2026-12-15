@@ -177,7 +177,8 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
 
   /** Source text read from the light DOM (`code` wins while it is non-empty). */
   @state() protected slottedCode = '';
-  private readonly slottedObserver = new OwnedMutationObserver(this, () => {
+  private readonly slottedObserver = new OwnedMutationObserver(this, (records) => {
+    if ((this.code ?? '') !== '' || records.every((record) => this.isNamedSlotMutation(record))) return;
     this.updateBrowserDerivedState(() => this.syncSlottedCode());
   });
   private withoutDedentValue = false;
@@ -243,8 +244,32 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     return this.withoutDedentValue ? stripLeadingNewline(text) : dedent(text);
   }
 
+  private isInsideNamedSlotChild(node: Node): boolean {
+    let current: Node | null = node;
+    while (current && current !== this) {
+      if (current.parentNode === this) {
+        return current.nodeType === 1 && (current as Element).hasAttribute('slot');
+      }
+      current = current.parentNode;
+    }
+    return false;
+  }
+
+  private isNamedSlotMutation(record: MutationRecord): boolean {
+    if (record.target === this) {
+      if (record.type !== 'childList') return false;
+      const isSlottedElement = (node: Node): boolean =>
+        node.nodeType === 1 && (node as Element).hasAttribute('slot');
+      return (
+        Array.from(record.addedNodes).every(isSlottedElement) &&
+        Array.from(record.removedNodes).every(isSlottedElement)
+      );
+    }
+    return this.isInsideNamedSlotChild(record.target);
+  }
+
   private syncSlottedCode(): void {
-    if (!this.isConnected) return;
+    if (!this.isConnected || (this.code ?? '') !== '') return;
     const next = this.readSlottedCode();
     if (next !== this.slottedCode) this.slottedCode = next;
   }
@@ -395,7 +420,11 @@ export abstract class LyraCodeBlockBase extends LyraElement<LyraCodeBlockBaseEve
     if (changed.has('withoutCopyButton')) this.requestUpdate('withoutCopy', changed.get('withoutCopyButton'));
     this.seedFirstRenderState(() => this.refreshTheme());
     this.restoreFocusedLineAfterUpdate = codeBlockLineHasFocus(this);
-    if (changed.has('code') || changed.has('slottedCode')) {
+    const usesSlottedCode = (this.code ?? '') === '';
+    if (changed.has('code') && usesSlottedCode) {
+      this.updateBrowserDerivedState(() => this.syncSlottedCode());
+    }
+    if (changed.has('code') || (usesSlottedCode && changed.has('slottedCode'))) {
       this.plainTemplate = undefined;
       this.plainKey = [];
       this.focusedLine = clampCodeBlockFocusedLine(this.focusedLine, this.lineCount());

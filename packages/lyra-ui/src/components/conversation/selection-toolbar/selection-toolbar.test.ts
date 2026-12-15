@@ -2097,3 +2097,185 @@ it('keeps the edge actions focus rings inside the scrolling toolbar surface', as
     expectOutlineInsideClip(base, toolbar);
   }
 });
+
+it('lets slotted action relayed focus and blur events reach host and ancestor listeners while containing built-ins', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-selection-toolbar open text="selected">
+        <lr-button slot="actions" id="slotted-action" size="xs">Translate</lr-button>
+      </lr-selection-toolbar>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraSelectionToolbar>('lr-selection-toolbar')!;
+  const slotted = el.querySelector<
+    HTMLElement & { focus(): void; blur(): void; updateComplete: Promise<unknown> }
+  >('#slotted-action')!;
+  await el.updateComplete;
+  await slotted.updateComplete;
+  const builtIn = el.shadowRoot!.querySelector<
+    HTMLElement & { focus(): void; blur(): void; updateComplete: Promise<unknown> }
+  >('[data-action="quote"]')!;
+  await builtIn.updateComplete;
+
+  const hostEvents: string[] = [];
+  const ancestorEvents: string[] = [];
+  for (const type of ['focus', 'blur']) {
+    el.addEventListener(type, () => hostEvents.push(type));
+    wrapper.addEventListener(type, () => ancestorEvents.push(type));
+  }
+
+  slotted.focus();
+  slotted.blur();
+  expect(hostEvents).to.deep.equal(['focus', 'blur']);
+  expect(ancestorEvents).to.deep.equal(['focus', 'blur']);
+
+  builtIn.focus();
+  builtIn.blur();
+  expect(hostEvents).to.deep.equal(['focus', 'blur']);
+  expect(ancestorEvents).to.deep.equal(['focus', 'blur']);
+});
+
+it('repositions an open toolbar when host or ancestor direction changes dynamically', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-selection-toolbar
+        open
+        text="selected"
+        .rect=${new DOMRect(120, 200, 40, 20)}
+      ></lr-selection-toolbar>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraSelectionToolbar>('lr-selection-toolbar')!;
+  await el.updateComplete;
+  const toolbar = el.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!;
+  await waitUntil(() => toolbar.hasAttribute('data-positioned'));
+  const centerX = (): number => {
+    const box = toolbar.getBoundingClientRect();
+    return box.left + box.width / 2;
+  };
+  expect(centerX()).to.be.closeTo(140, 2);
+
+  el.dir = 'rtl';
+  await el.updateComplete;
+  expect(centerX()).to.be.closeTo(140, 2);
+
+  el.removeAttribute('dir');
+  await el.updateComplete;
+  expect(centerX()).to.be.closeTo(140, 2);
+
+  const expectedRtlStart = `${window.innerWidth - 140}px`;
+  wrapper.dir = 'rtl';
+  await waitUntil(
+    () => toolbar.style.getPropertyValue('--_lr-selection-toolbar-inline-start') === expectedRtlStart,
+    'ancestor dir change updates inline placement',
+  );
+  await el.updateComplete;
+  expect(centerX()).to.be.closeTo(140, 2);
+
+  wrapper.dir = 'ltr';
+  await waitUntil(
+    () => toolbar.style.getPropertyValue('--_lr-selection-toolbar-inline-start') === '140px',
+    'ancestor dir change back to ltr restores inline placement',
+  );
+  await el.updateComplete;
+  expect(centerX()).to.be.closeTo(140, 2);
+});
+
+it('does not steal focus into a reopened toolbar after closing while a built-in or slotted action had focus', async () => {
+  const el = await fixture<LyraSelectionToolbar>(html`
+    <lr-selection-toolbar open text="selected" .actions=${['ask', 'quote', 'copy']}>
+      <span slot="actions" id="slotted-tab" role="button" tabindex="0">Custom</span>
+    </lr-selection-toolbar>
+  `);
+  const slotted = el.querySelector<HTMLElement>('#slotted-tab')!;
+  await waitUntil(() => slotted.getAttribute('tabindex') === '-1');
+
+  const quote = el.shadowRoot!.querySelector<HTMLElement>('[data-action="quote"]')!;
+  const quoteBase = quote.shadowRoot!.querySelector<HTMLElement>('[part~="base"]')!;
+  await focusByKeyboard(quoteBase);
+  await aTimeout(0);
+  expect(el.shadowRoot!.activeElement === quote).to.equal(true);
+
+  el.open = false;
+  await el.updateComplete;
+  expect(slotted.getAttribute('tabindex')).to.equal('0');
+
+  el.actions = ['ask', 'copy'];
+  el.open = true;
+  await el.updateComplete;
+  await waitUntil(() => slotted.getAttribute('tabindex') === '-1');
+  await aTimeout(0);
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(document.activeElement === el || el.contains(document.activeElement)).to.equal(false);
+
+  await focusByKeyboard(slotted);
+  await aTimeout(0);
+  expect(document.activeElement === slotted).to.equal(true);
+
+  el.open = false;
+  await el.updateComplete;
+  expect(slotted.getAttribute('tabindex')).to.equal('0');
+
+  slotted.remove();
+  el.actions = ['cite'];
+  el.open = true;
+  await el.updateComplete;
+  await waitUntil(
+    () =>
+      el.shadowRoot!
+        .querySelector('lr-button[data-action="cite"]')
+        ?.shadowRoot?.querySelector<HTMLElement>('[part~="base"]')?.tabIndex === 0,
+  );
+  await aTimeout(0);
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(document.activeElement === el || el.contains(document.activeElement)).to.equal(false);
+});
+
+it('disconnects roving observation while closed so light-DOM mutations and reconnects do not invoke syncRovingStops', async () => {
+  const el = await fixture<LyraSelectionToolbar>(html`
+    <lr-selection-toolbar open text="selected" .actions=${[]}>
+      <span slot="actions" id="closed-slotted-action" role="button" tabindex="0">Action</span>
+    </lr-selection-toolbar>
+  `);
+  const slotted = el.querySelector<HTMLElement>('#closed-slotted-action')!;
+  await waitUntil(() => {
+    const observer = (el as unknown as { actionObserver?: MutationObserver }).actionObserver;
+    return observer !== undefined;
+  });
+
+  el.open = false;
+  await el.updateComplete;
+  expect(slotted.getAttribute('tabindex')).to.equal('0');
+
+  const access = el as unknown as {
+    syncRovingStops(index?: number): Promise<HTMLElement | undefined>;
+  };
+  const ownDescriptor = Object.getOwnPropertyDescriptor(el, 'syncRovingStops');
+  const originalSync = access.syncRovingStops;
+  let syncCalls = 0;
+  Object.defineProperty(el, 'syncRovingStops', {
+    configurable: true,
+    value(index?: number): Promise<HTMLElement | undefined> {
+      syncCalls += 1;
+      return originalSync.call(el, index);
+    },
+  });
+  try {
+    slotted.setAttribute('aria-disabled', 'true');
+    const extra = document.createElement('button');
+    extra.slot = 'actions';
+    extra.textContent = 'Extra';
+    el.append(extra);
+    const parent = el.parentElement!;
+    el.remove();
+    parent.append(el);
+    await aTimeout(0);
+    await aTimeout(0);
+
+    expect(syncCalls).to.equal(0);
+    expect(slotted.getAttribute('tabindex')).to.equal('0');
+  } finally {
+    if (ownDescriptor) Object.defineProperty(el, 'syncRovingStops', ownDescriptor);
+    else Reflect.deleteProperty(el, 'syncRovingStops');
+  }
+});

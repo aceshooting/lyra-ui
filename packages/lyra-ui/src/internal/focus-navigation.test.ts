@@ -10,6 +10,8 @@ import {
   focusFirstAvailable,
   isActionableElement,
   isComposedFocusAvailable,
+  isComposedSubtreeAvailable,
+  isComposedSubtreeExcluded,
   isSemanticActionElement,
   nearestExternalFocusTarget,
   nextHostUpdateOpportunity,
@@ -1517,4 +1519,72 @@ it('abandons a deferred focus return once its host is adopted into another docum
     next.remove();
     iframe.remove();
   }
+});
+
+describe('isComposedSubtreeAvailable and isComposedSubtreeExcluded', () => {
+  it('admits display:contents hosts while excluding hidden, inert, ARIA-excluded, unrendered, and closed-details branches', async () => {
+    const root = await fixture<HTMLElement>(html`
+      <div>
+        <div id="visible"><button>Visible</button></div>
+        <div id="contents" style="display: contents"><button>Contents</button></div>
+        <div id="hidden" hidden><span>Hidden</span></div>
+        <div id="inert" inert><span>Inert</span></div>
+        <div id="aria-hidden" aria-hidden="true"><span>Aria hidden</span></div>
+        <div id="aria-disabled" aria-disabled="true"><span>Aria disabled</span></div>
+        <div id="display-none" style="display: none"><span>Display none</span></div>
+        <div id="cv-hidden" style="content-visibility: hidden"><span>Content visibility hidden</span></div>
+        <div id="vis-hidden" style="visibility: hidden">
+          <span id="vis-inherited">Inherited</span>
+          <span id="vis-visible" style="visibility: visible">Visible child</span>
+          <span id="vis-contents-visible" style="display: contents; visibility: visible">Contents visible</span>
+        </div>
+        <div id="vis-collapse" style="visibility: collapse"><span>Collapsed</span></div>
+        <details id="closed-details">
+          <summary id="closed-summary">Summary</summary>
+          <div id="closed-body">Body</div>
+        </details>
+      </div>
+    `);
+    const q = (selector: string): HTMLElement => root.querySelector<HTMLElement>(selector)!;
+
+    expect(isComposedSubtreeAvailable(q('#visible'))).to.equal(true);
+    expect(isComposedSubtreeAvailable(q('#contents'))).to.equal(true);
+    expect(isComposedSubtreeExcluded(q('#contents'))).to.equal(false);
+
+    for (const id of ['#hidden', '#inert', '#aria-hidden', '#aria-disabled', '#display-none', '#cv-hidden']) {
+      expect(isComposedSubtreeAvailable(q(id)), id).to.equal(false);
+      expect(isComposedSubtreeExcluded(q(id)), `${id} excluded`).to.equal(true);
+    }
+
+    expect(isComposedSubtreeExcluded(q('#vis-hidden'))).to.equal(false);
+    expect(isComposedSubtreeAvailable(q('#vis-hidden'))).to.equal(false);
+    expect(isComposedSubtreeAvailable(q('#vis-inherited'))).to.equal(false);
+    expect(isComposedSubtreeAvailable(q('#vis-visible'))).to.equal(true);
+    expect(isComposedSubtreeAvailable(q('#vis-contents-visible'))).to.equal(true);
+    expect(isComposedSubtreeAvailable(q('#vis-collapse'))).to.equal(false);
+
+    expect(isComposedSubtreeAvailable(q('#closed-summary'))).to.equal(true);
+    expect(isComposedSubtreeAvailable(q('#closed-body'))).to.equal(false);
+    (q('#closed-details') as HTMLDetailsElement).open = true;
+    expect(isComposedSubtreeAvailable(q('#closed-body'))).to.equal(true);
+
+    const detached = document.createElement('div');
+    expect(isComposedSubtreeAvailable(detached)).to.equal(false);
+
+    const unslottedHost = document.createElement('div');
+    unslottedHost.attachShadow({ mode: 'open' });
+    const unslottedContents = document.createElement('div');
+    unslottedContents.style.display = 'contents';
+    unslottedHost.append(unslottedContents);
+    root.append(unslottedHost);
+    expect(isComposedSubtreeAvailable(unslottedContents)).to.equal(false);
+
+    const slottedHost = document.createElement('div');
+    slottedHost.attachShadow({ mode: 'open' }).append(document.createElement('slot'));
+    const slottedContents = document.createElement('div');
+    slottedContents.style.display = 'contents';
+    slottedHost.append(slottedContents);
+    root.append(slottedHost);
+    expect(isComposedSubtreeAvailable(slottedContents)).to.equal(true);
+  });
 });

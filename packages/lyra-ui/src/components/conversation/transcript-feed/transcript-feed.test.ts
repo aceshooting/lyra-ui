@@ -1,9 +1,11 @@
 import { sinkTexts } from '../../../../test/announcements.js';
 import { fixture, expect, html, waitUntil, aTimeout } from '@open-wc/testing';
-import '../../lr-transcript-feed.js';
-import type { LyraTranscriptFeed, LyraTranscriptEntry } from '../../lr-transcript-feed.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { LyraTranscriptFeed, type LyraTranscriptEntry } from '../../lr-transcript-feed.js';
+import { srOnly } from '../../../internal/a11y.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 
 function entryEls(el: LyraTranscriptFeed): HTMLElement[] {
   return [...el.shadowRoot!.querySelectorAll('[part~="entry"]')] as HTMLElement[];
@@ -854,4 +856,195 @@ it('resolves whitespace names on the role owner and preserves an explicitly empt
   el.setAttribute('aria-label', '');
   await el.updateComplete;
   expect(owner()).to.equal('');
+});
+
+it('announces input-limit truncation once even as entries grow past 10,000, strings change, or the feed reconnects', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-transcript-feed', 'entries'));
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-transcript-feed
+      locale="en"
+      max-rendered-entries="5"
+      .follow=${false}
+      .entries=${Array.from({ length: 6 }, (_, i) => ({ id: `init-${i}`, text: '' }))}
+    ></lr-transcript-feed>
+  </div>`);
+  const el = wrapper.querySelector<LyraTranscriptFeed>('lr-transcript-feed')!;
+  await el.updateComplete;
+  expect(sinkMessages()).to.deep.equal([]);
+
+  const base = Array.from({ length: 10_001 }, (_, i) => ({ id: `e-${i}`, text: '' }));
+  el.entries = base;
+  await el.updateComplete;
+  const firstNotice = 'Only the newest 10,000 of 10,001 entries are retained.';
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal(firstNotice);
+  expect(sinkMessages()).to.deep.equal([firstNotice]);
+
+  el.entries = [...base, { id: 'e-10001', text: '' }];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal(
+    'Only the newest 10,000 of 10,002 entries are retained.',
+  );
+  expect(sinkMessages()).to.deep.equal([firstNotice]);
+
+  el.strings = { transcriptFeedInputLimit: 'Retained {count}/{total}' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')?.textContent).to.equal('Retained 10,000/10,002');
+  expect(sinkMessages()).to.deep.equal([firstNotice]);
+
+  // Reconnecting while still over the limit re-seeds the baseline without re-announcing.
+  wrapper.removeChild(el);
+  wrapper.appendChild(el);
+  el.entries = [...base, { id: 'e-10001', text: '' }, { id: 'e-10002', text: '' }];
+  await el.updateComplete;
+  expect(sinkMessages()).to.deep.equal([]);
+
+  // Leaving and re-entering the truncated state announces once again.
+  el.entries = Array.from({ length: 6 }, (_, i) => ({ id: `drop-${i}`, text: '' }));
+  await el.updateComplete;
+  el.entries = base;
+  await el.updateComplete;
+  expect(sinkMessages()).to.deep.equal(['Retained 10,000/10,001']);
+});
+
+it('projects host aria-describedby onto base while empty and moves it onto log when populated', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <p id="feed-hint">Live captions</p>
+    <lr-transcript-feed aria-describedby="feed-hint"></lr-transcript-feed>
+  </div>`);
+  const el = wrapper.querySelector<LyraTranscriptFeed>('lr-transcript-feed')!;
+  await el.updateComplete;
+  const idsOf = (target: (HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }) | null): string[] => {
+    if (!target) return [];
+    return Reflect.has(target, 'ariaDescribedByElements')
+      ? Array.from(target.ariaDescribedByElements ?? []).map((node) => node.id)
+      : target.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
+  };
+  const base = () => el.shadowRoot!.querySelector<HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }>('[part="base"][role="region"]');
+  const log = () => el.shadowRoot!.querySelector<HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }>('[part="log"][role="log"]');
+
+  await waitUntil(() => idsOf(base()).includes('feed-hint'), 'empty feed projects host description onto base');
+  expect(log() === null).to.equal(true);
+
+  el.entries = [{ id: '1', text: 'Hello' }];
+  await el.updateComplete;
+  await waitUntil(() => idsOf(log()).includes('feed-hint'), 'populated feed moves host description onto log');
+  expect(idsOf(base())).to.not.include('feed-hint');
+
+  el.entries = [];
+  await el.updateComplete;
+  await waitUntil(() => idsOf(base()).includes('feed-hint'), 'clearing entries returns host description to base');
+
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const frameDoc = frame.contentDocument!;
+    const frameHint = frameDoc.createElement('p');
+    frameHint.id = 'feed-hint';
+    frameHint.textContent = 'Frame captions';
+    frameDoc.body.append(frameHint);
+    frameDoc.body.append(frameDoc.adoptNode(el));
+    await el.updateComplete;
+    await waitUntil(() => idsOf(base()).includes('feed-hint'), 'adopted feed keeps projecting host description');
+    el.removeAttribute('aria-describedby');
+    await waitUntil(() => !idsOf(base()).includes('feed-hint'), 'removing aria-describedby clears the target');
+  } finally {
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('paints the jump button with system highlight colors on hover and active under forced colors', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-transcript-feed style="block-size: 120px" follow="false" .entries=${[{ id: '1', text: 'Caption' }]}></lr-transcript-feed>
+    <div style="background-color: Highlight; color: HighlightText"></div>
+  </div>`);
+  const el = wrapper.querySelector<LyraTranscriptFeed>('lr-transcript-feed')!;
+  await el.updateComplete;
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  let pressed = false;
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probeStyle = getComputedStyle(wrapper.lastElementChild!);
+    const highlight = probeStyle.backgroundColor;
+    const highlightText = probeStyle.color;
+    const button = el.shadowRoot!.querySelector<HTMLElement>('[part="jump-button"]')!;
+    await hoverUntilMatched(button, 'pointer reaches jump button');
+    await waitUntil(
+      () => getComputedStyle(button).backgroundColor === highlight && getComputedStyle(button).color === highlightText,
+      'hovered jump button paints system highlight colors',
+    );
+    await sendMouse({ type: 'down' });
+    pressed = true;
+    await waitUntil(
+      () => getComputedStyle(button).backgroundColor === highlight && getComputedStyle(button).color === highlightText,
+      'active jump button paints system highlight colors',
+    );
+  } finally {
+    if (pressed) await sendMouse({ type: 'up' });
+    await resetMouse();
+    await setForcedColors('none');
+  }
+});
+
+it('evicts final-announcement history past 10,000 entries without mapping normalizedEntries', async () => {
+  const initial = Array.from({ length: 10_000 }, (_, i) => ({ id: `e-${i}`, text: '' }));
+  const el = await fixture<LyraTranscriptFeed>(html`
+    <lr-transcript-feed max-rendered-entries="5" .follow=${false} .entries=${initial}></lr-transcript-feed>
+  `);
+  await el.updateComplete;
+
+  const internals = el as unknown as {
+    normalizedEntries: LyraTranscriptEntry[];
+    announcedFinalIds: Set<string>;
+  };
+  expect(internals.announcedFinalIds.size).to.equal(10_000);
+
+  const next = [...initial.slice(1), { id: 'e-10000', text: '' }];
+  el.entries = next;
+  const normalized = internals.normalizedEntries;
+
+  const originalArrayMap = Array.prototype.map;
+  let mapCallsOnNormalized = 0;
+  const trackedArrayMap = function (
+    this: unknown[],
+    ...args: Parameters<typeof Array.prototype.map>
+  ): unknown[] {
+    if (this === normalized) mapCallsOnNormalized += 1;
+    return originalArrayMap.apply(this, args);
+  };
+  Array.prototype.map = trackedArrayMap as typeof Array.prototype.map;
+  try {
+    await el.updateComplete;
+  } finally {
+    Array.prototype.map = originalArrayMap;
+  }
+
+  expect(mapCallsOnNormalized).to.equal(0);
+  expect(internals.announcedFinalIds.size).to.equal(10_000);
+  expect(internals.announcedFinalIds.has('e-0')).to.equal(false);
+  expect(internals.announcedFinalIds.has('e-1')).to.equal(true);
+  expect(internals.announcedFinalIds.has('e-10000')).to.equal(true);
+
+  // Confirm eviction took effect: the evicted id announces again, while a retained id does not.
+  el.entries = [
+    { id: 'e-1', text: 'Still retained' },
+    { id: 'e-0', text: 'Evicted caption returns' },
+  ];
+  await el.updateComplete;
+  expect(sinkMessages()).to.deep.equal(['Evicted caption returns']);
+});
+
+it('adopts the shared srOnly stylesheet only once', async () => {
+  const el = await fixture<LyraTranscriptFeed>(html`<lr-transcript-feed></lr-transcript-feed>`);
+  await el.updateComplete;
+  expect(LyraTranscriptFeed.elementStyles.filter((sheet) => sheet === srOnly).length).to.equal(1);
+  const adopted = el.shadowRoot!.adoptedStyleSheets;
+  expect(new Set(adopted).size).to.equal(adopted.length);
+  if (srOnly.styleSheet) {
+    expect(adopted.filter((sheet) => sheet === srOnly.styleSheet).length).to.equal(1);
+  }
 });

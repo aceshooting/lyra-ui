@@ -300,11 +300,35 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     super.connectedCallback();
     if (this.resumedMove) return;
     this.ensureDefaultHighlighter();
-    if (this.hasPreSuppliedGrammar() || this.highlighter) this.syncHighlight();
+    if (this.hasPreSuppliedGrammar() || this.highlighter !== undefined) this.syncHighlight();
+  }
+
+  protected override releaseHighlight(): void {
+    super.releaseHighlight();
+    if (this.highlighter === null) {
+      this.highlighter = undefined;
+      this.shikiReady = false;
+      this.grammarUnavailable = false;
+    }
   }
 
   protected override beforeHighlightUpdate(changed: PropertyValues): void {
-    if (changed.has('code') || changed.has('slottedCode') || changed.has('language') || changed.has('languages') || changed.has('languageLoaders')) {
+    if (
+      changed.has('language') &&
+      this.highlighter === null &&
+      this.language &&
+      !this.highlightLimited &&
+      !this.hasPreSuppliedGrammar()
+    ) {
+      this.highlighter = undefined;
+    }
+    if (
+      changed.has('code') ||
+      (changed.has('slottedCode') && (this.code ?? '') === '') ||
+      changed.has('language') ||
+      changed.has('languages') ||
+      changed.has('languageLoaders')
+    ) {
       this.ensureDefaultHighlighter();
     }
   }
@@ -313,7 +337,7 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
     if (
       !this.isConnected ||
       !this.language || this.highlightLimited || this.hasPreSuppliedGrammar() ||
-      this.highlighter ||
+      this.highlighter !== undefined ||
       this.defaultHighlighterLoading
     )
       return;
@@ -352,7 +376,7 @@ export class LyraCodeBlock extends LyraCodeBlockBase {
 
   protected override refreshRegisteredGrammar(): void {
     this.ensureDefaultHighlighter();
-    if (this.hasPreSuppliedGrammar() || this.highlighter) this.syncHighlight();
+    if (this.hasPreSuppliedGrammar() || this.highlighter !== undefined) this.syncHighlight();
     else {
       this.highlightToken++;
       this.highlightedHtml = null;

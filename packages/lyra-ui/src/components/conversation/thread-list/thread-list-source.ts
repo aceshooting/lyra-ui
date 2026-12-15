@@ -133,7 +133,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
   constructor(host: HTMLElement & ReactiveControllerHost, onChange: () => void) {
     super(host, {
       normalizeRecord: (record, isCurrent) => this.projectSourceThread(record, isCurrent),
-      validateMetadata: (result, query) => this.validateSourceGroups(result, query),
+      validateMetadata: (result, query, page) => this.validateSourceGroups(result, query, page),
       onChange,
     });
   }
@@ -172,7 +172,7 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     return { key: record.key, order: record.order, value };
   }
 
-  private validateSourceGroups(result: LyraPageResult<LyraChatThread>, query: Q): void {
+  private validateSourceGroups(result: LyraPageResult<LyraChatThread>, query: Q, page: number): void {
     if (query.grouping === 'none') {
       if (result.groups?.length) throw new TypeError('Unexpected source groups');
       return;
@@ -180,7 +180,6 @@ export class ThreadListPageController<Q extends { readonly grouping: ThreadListG
     if (!result.groups) throw new TypeError('Missing source groups');
     if (!result.rows.length) return;
     const size = this.state.pageSize;
-    const page = Math.min(this.state.page, Math.floor((result.total - 1) / size));
     const start = page * size;
     const end = start + result.rows.length;
     let covered = start;

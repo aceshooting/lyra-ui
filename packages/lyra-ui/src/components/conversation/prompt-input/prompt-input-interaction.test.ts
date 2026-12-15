@@ -164,8 +164,9 @@ it('locks the built-in prompt controls while preserving attachment previews in r
   for (const locked of [false, true]) {
     el.readOnly = locked;
     await el.updateComplete;
-    expect([model.readonly, voice.readonly, queue.readonly, source.inert, trigger.disabled, chip.withoutRemoveButton])
+    expect([model.readonly, voice.readonly, queue.readonly, source.readonly, trigger.disabled, chip.withoutRemoveButton])
       .to.deep.equal(Array(6).fill(locked));
+    expect(source.inert).to.equal(false);
   }
   for (const [child, name] of [[model, 'lr-change'], [voice, 'lr-change'], [queue, 'lr-queue-change'],
     [source, 'lr-selection-change'], [chip, 'lr-remove'], [trigger, 'lr-files']] as const) {

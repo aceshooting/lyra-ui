@@ -157,26 +157,37 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     if (!Array.isArray(items)) return [];
     const seen = new Set<string>();
     const normalized: LyraChatSuggestion[] = [];
-    for (const suggestion of items as readonly LyraChatSuggestion[]) {
-      let suggestionId: unknown;
-      let label: unknown;
+    for (const suggestion of items as readonly unknown[]) {
+      if (suggestion === null || (typeof suggestion !== 'object' && typeof suggestion !== 'function')) continue;
+      const candidate = suggestion as Record<string, unknown>;
       try {
-        suggestionId = suggestion?.suggestionId;
-        label = suggestion?.label;
+        const suggestionId = candidate['suggestionId'];
+        const label = candidate['label'];
+        if (
+          typeof suggestionId !== 'string' ||
+          suggestionId.trim() === '' ||
+          typeof label !== 'string' ||
+          label.trim() === '' ||
+          seen.has(suggestionId)
+        ) continue;
+        const detail = candidate['detail'];
+        const icon = candidate['icon'];
+        const iconName = candidate['iconName'];
+        const iconLibrary = candidate['iconLibrary'];
+        const disabled = candidate['disabled'];
+        const record: LyraChatSuggestion = { suggestionId, label };
+        if (typeof detail === 'string' && detail !== '') record.detail = detail;
+        if (typeof icon === 'string' && icon !== '') record.icon = icon;
+        if (typeof iconName === 'string' && iconName.trim() !== '') record.iconName = iconName;
+        if (typeof iconLibrary === 'string' && iconLibrary !== '') record.iconLibrary = iconLibrary;
+        if (disabled === true) record.disabled = true;
+        seen.add(suggestionId);
+        normalized.push(Object.freeze(record));
       } catch {
         continue;
       }
-      if (
-        typeof suggestionId !== 'string' ||
-        suggestionId.trim() === '' ||
-        typeof label !== 'string' ||
-        label.trim() === '' ||
-        seen.has(suggestionId)
-      ) continue;
-      seen.add(suggestionId);
-      normalized.push(suggestion);
     }
-    return normalized;
+    return Object.freeze(normalized);
   }
 
   /** The normalized list for one assigned snapshot, reused until a new array is assigned. */
@@ -306,7 +317,7 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
     const target = this.rovingToolbar.move(
       e,
       suggestions.length,
-      this.activeIndex,
+      this.effectiveActiveIndex(suggestions),
       this.effectiveDirection,
       (index) => !this.isSuggestionDisabled(suggestions[index]),
     );
@@ -350,11 +361,11 @@ export class LyraSuggestionChips extends LyraElement<LyraSuggestionChipsEventMap
   /** Slot, then `iconName`, then literal `icon`; renders no wrapper when none applies. */
   private renderChipIcon(suggestion: LyraChatSuggestion): TemplateResult | typeof nothing {
     const slotName = `icon-${suggestion.suggestionId}`;
-    const iconName = typeof suggestion.iconName === 'string' && suggestion.iconName.trim() !== '' ? suggestion.iconName : undefined;
-    const literal = typeof suggestion.icon === 'string' && suggestion.icon !== '' ? suggestion.icon : undefined;
+    const iconName = suggestion.iconName;
+    const literal = suggestion.icon;
     if (!this.slots.has(slotName) && !iconName && !literal) return nothing;
     const fallback = iconName
-      ? html`<lr-icon name=${iconName} library=${ifDefined(suggestion.iconLibrary || undefined)}></lr-icon>`
+      ? html`<lr-icon name=${iconName} library=${ifDefined(suggestion.iconLibrary)}></lr-icon>`
       : literal ?? nothing;
     return html`<span part="chip-icon" aria-hidden="true"><slot name=${slotName}>${fallback}</slot></span>`;
   }

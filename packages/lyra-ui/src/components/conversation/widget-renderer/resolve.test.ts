@@ -916,3 +916,128 @@ describe("resolver boundaries", () => {
     expect(messages.at(-1)).to.include("suppressed further diagnostics");
   });
 });
+
+describe('bound nullish state and non-finite numeric filtering', () => {
+  const fieldRegistry = () =>
+    createWidgetTypeRegistry([
+      [
+        'field',
+        {
+          tag: 'lr-input',
+          props: { value: 'string', count: 'number' },
+          interaction: 'control',
+          bindings: {
+            value: { event: 'lr-input' },
+            count: { event: 'lr-change' },
+          },
+        },
+      ],
+    ]);
+
+  it('requires a stable id for a bound mapped control even when bound state is absent or null', () => {
+    const registry = fieldRegistry();
+    for (const bindingState of [{}, { name: null }, { name: 42 }]) {
+      expect(() =>
+        resolveTree(
+          { type: 'field', props: { value: { $bind: '/name' } } },
+          ctx(registry, [], bindingState),
+        ),
+      ).to.throw(TypeError);
+    }
+  });
+
+  it('retains mapped bindings without mistyped warnings for absent or null state, while warning on non-nullish mismatches', () => {
+    const registry = fieldRegistry();
+    for (const bindingState of [{}, { name: null }]) {
+      const warnings: string[] = [];
+      const resolved = resolvedElement(
+        resolveTree(
+          { type: 'field', id: 'name-field', props: { value: { $bind: '/name' } } },
+          ctx(registry, warnings, bindingState),
+        ),
+      );
+      expect(warnings).to.deep.equal([]);
+      expect(resolved.props).to.deep.equal({});
+      expect(resolved.bindings).to.deep.equal([
+        { prop: 'value', path: '/name', event: 'lr-input' },
+      ]);
+    }
+
+    const mismatchWarnings: string[] = [];
+    const mismatched = resolvedElement(
+      resolveTree(
+        { type: 'field', id: 'name-field', props: { value: { $bind: '/name' } } },
+        ctx(registry, mismatchWarnings, { name: 42 }),
+      ),
+    );
+    expect(mismatchWarnings.some((warning) => warning.includes('mistyped'))).to.equal(true);
+    expect(mismatched.props).to.deep.equal({});
+    expect(mismatched.bindings).to.deep.equal([
+      { prop: 'value', path: '/name', event: 'lr-input' },
+    ]);
+  });
+
+  it('rejects non-finite numbers in mapped number props (literal and bound) while retaining bindings', () => {
+    const registry = fieldRegistry();
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const literalWarnings: string[] = [];
+      const literal = resolvedElement(
+        resolveTree(
+          { type: 'field', id: 'count-literal', props: { count: bad } },
+          ctx(registry, literalWarnings),
+        ),
+      );
+      expect(literal.props).to.deep.equal({});
+      expect(literalWarnings.some((warning) => warning.includes('mistyped'))).to.equal(true);
+
+      const boundWarnings: string[] = [];
+      const bound = resolvedElement(
+        resolveTree(
+          { type: 'field', id: 'count-bound', props: { count: { $bind: '/count' } } },
+          ctx(registry, boundWarnings, { count: bad }),
+        ),
+      );
+      expect(bound.props).to.deep.equal({});
+      expect(bound.bindings).to.deep.equal([
+        { prop: 'count', path: '/count', event: 'lr-change' },
+      ]);
+      expect(boundWarnings.some((warning) => warning.includes('mistyped'))).to.equal(true);
+    }
+
+    const validWarnings: string[] = [];
+    const valid = resolvedElement(
+      resolveTree(
+        { type: 'field', id: 'count-ok', props: { count: 0 } },
+        ctx(registry, validWarnings),
+      ),
+    );
+    expect(valid.props).to.deep.equal({ count: 0 });
+    expect(validWarnings).to.deep.equal([]);
+  });
+
+  it('drops non-finite numbers from built-in text value (literal and bound)', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+      const literal = resolvedElement(
+        resolveTree({ type: 'text', props: { value: bad } }, ctx()),
+      );
+      expect(literal.props).to.deep.equal({});
+
+      const bound = resolvedElement(
+        resolveTree(
+          { type: 'text', id: 'metric', props: { value: { $bind: '/metric' } } },
+          ctx(createWidgetTypeRegistry(), [], { metric: bad }),
+        ),
+      );
+      expect(bound.props).to.deep.equal({});
+      expect(bound.bindings).to.deep.equal([{ prop: 'value', path: '/metric' }]);
+    }
+
+    const finite = resolvedElement(
+      resolveTree(
+        { type: 'text', id: 'metric-ok', props: { value: { $bind: '/metric' } } },
+        ctx(createWidgetTypeRegistry(), [], { metric: 0 }),
+      ),
+    );
+    expect(finite.props).to.deep.equal({ value: '0' });
+  });
+});

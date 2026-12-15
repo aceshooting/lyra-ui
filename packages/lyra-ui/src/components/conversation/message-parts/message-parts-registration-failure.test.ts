@@ -102,3 +102,47 @@ it('suppresses detached lr-render-error when disconnected while a lazy renderer 
     customElements.define = original;
   }
 });
+
+it('preserves updateComplete identity while idle and pending, clears settled loads, and does not retry failed loads before reconnect', async () => {
+  const original = customElements.define;
+  const failure = new Error('JSON viewer registration failure');
+  let jsonAttempts = 0;
+  customElements.define = function (name, constructor, options) {
+    if (name === 'lr-json-viewer') {
+      jsonAttempts += 1;
+      throw failure;
+    }
+    original.call(this, name, constructor, options);
+  };
+  try {
+    const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain"></lr-message-parts>`);
+    expect(el.updateComplete === el.updateComplete).to.equal(true);
+
+    el.parts = [{ id: 'thought', type: 'reasoning', text: 'Checking' }];
+    const pendingFirst = el.updateComplete;
+    const pendingSecond = el.updateComplete;
+    expect(pendingFirst === pendingSecond).to.equal(true);
+    await pendingFirst;
+
+    const loads = (el as unknown as { rendererLoads: Map<string, Promise<void>> }).rendererLoads;
+    expect(el.shadowRoot!.querySelector('lr-thinking-panel') !== null).to.equal(true);
+    expect(loads.size).to.equal(0);
+    expect(el.updateComplete === el.updateComplete).to.equal(true);
+
+    const failed = oneEvent(el, 'lr-render-error');
+    el.parts = [{ id: 'payload', type: 'data', data: { ok: true } }];
+    await failed;
+    await el.updateComplete;
+    expect(jsonAttempts).to.equal(1);
+    expect(loads.size).to.equal(0);
+    expect(el.shadowRoot!.querySelector('[aria-busy="false"]') !== null).to.equal(true);
+
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(jsonAttempts).to.equal(1);
+    expect(loads.size).to.equal(0);
+    expect(el.updateComplete === el.updateComplete).to.equal(true);
+  } finally {
+    customElements.define = original;
+  }
+});

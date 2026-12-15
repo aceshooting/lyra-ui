@@ -318,3 +318,19 @@ it('checks HTML balance across void tags, raw-text elements, SVG self-closing, a
   const largeTable = `<table><tbody>${'<tr><td>a</td><td>b</td></tr>'.repeat(400)}</tbody></table>`;
   expect(markdownHtmlBalanced(largeTable)).to.equal(true);
 });
+
+it('strips the opening fence indent from open-fence tails for both backtick and tilde fences', () => {
+  for (const opener of ['```', '~~~']) {
+    const value = session();
+    value.update(`  ${opener}js\n  line\n`);
+    drain(value);
+    expect(value.tail, opener).to.deep.equal({ kind: 'open-fence', text: 'line\n' });
+
+    value.update(`  ${opener}js\n  line\n    nested\n a\n`);
+    drain(value);
+    expect(value.tail, `${opener} multiline`).to.deep.equal({
+      kind: 'open-fence',
+      text: 'line\n  nested\na\n',
+    });
+  }
+});

@@ -26,6 +26,7 @@ import { sanitizeCssLength } from '../../../internal/safe-css.js';
 import { rangeFromTextQuoteMatch } from '../../../internal/text-quote.js';
 import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
 import { resolveGuardedRel } from '../../../internal/link-rel.js';
+import { isHtmlElement } from '../../../internal/dom-guards.js';
 import { safeLinkHref, safeLinkHrefWithin, safeMediaSrc } from '../../../internal/safe-url.js';
 import type { LyraAnchor } from '../../../internal/document-anchors.js';
 import { normalizeShikiLanguage, SHIKI_THEMES, type ShikiHighlighter } from '../code-block/shiki-types.js';
@@ -971,27 +972,26 @@ function encodeMarkdownHighlightStyles(markup: string): string {
   );
 }
 
-/** Rehydrates only the inert, strict-color Shiki palette after DOMPurify has removed every style
- * attribute. Authored markup can imitate these data attributes, but the strict value/property map
- * can produce only color declarations -- never a resource fetch, overlay, or layout mutation. */
-function restoreMarkdownHighlightStyles(markup: string): string {
-  if (!markup.includes('data-lr-shiki-')) return markup;
-  return markup.replace(/<[a-z][^<>]*>/gi, (openingTag) => {
-    const declarations: string[] = [];
-    const cleanTag = openingTag.replace(
-      /\s(data-lr-shiki-(?:light-bg|dark-bg|light|dark))=([\x22\x27])(#[\da-f]+)\2/gi,
-      (attribute, name: string, _quote: string, color: string) => {
-        const property = SHIKI_DATA_TO_STYLE[name.toLowerCase()];
-        if (!property || !SHIKI_COLOR.test(color)) return attribute;
-        declarations.push(`${property}:${color}`);
-        return '';
-      },
-    );
-    if (declarations.length === 0) return cleanTag;
-    // policy-allow(inline-style): Shiki's generated token palette, rebuilt as strict hex colour
-    // declarations after sanitizing; documented as the code highlighting CSP exception.
-    return `${cleanTag.slice(0, -1)} style="${declarations.join(';')}">`;
-  });
+const SHIKI_DATA_ATTRIBUTES = Object.entries(SHIKI_DATA_TO_STYLE);
+const SHIKI_HIGHLIGHT_SELECTOR = 'pre[part="code-block"], pre[part="code-block"] span';
+
+/** Rehydrates only the inert, strict-color Shiki palette inside rendered code blocks via DOM APIs
+ *  after DOMPurify has removed every style attribute. Operating on parsed elements rather than raw
+ *  HTML strings ensures attribute values and text nodes can never be rewritten into live markup,
+ *  and authored elements outside `[part="code-block"]` never gain inline styles. */
+function restoreMarkdownHighlightStylesInRoot(root: DocumentFragment): boolean {
+  let changed = false;
+  for (const element of root.querySelectorAll(SHIKI_HIGHLIGHT_SELECTOR)) {
+    if (!isHtmlElement(element)) continue;
+    for (const [attribute, property] of SHIKI_DATA_ATTRIBUTES) {
+      const color = element.getAttribute(attribute);
+      if (color === null || !SHIKI_COLOR.test(color)) continue;
+      element.removeAttribute(attribute);
+      element.style.setProperty(property, color);
+      changed = true;
+    }
+  }
+  return changed;
 }
 
 const MARKDOWN_IMAGE_MARKUP = /<(?:img|image|feimage|input|source|video)\b/i;
@@ -1002,11 +1002,7 @@ const MARKDOWN_IMAGE_MARKUP = /<(?:img|image|feimage|input|source|video)\b/i;
  * `<img>` and `<input type="image">` become their alt text (as a refused Markdown image does),
  * `<picture>` sources and SVG `<image>`/`<feImage>` are removed, and `<video poster>` is dropped.
  */
-function stripMarkdownImages(markup: string): string {
-  if (!MARKDOWN_IMAGE_MARKUP.test(markup)) return markup;
-  const template = document.createElement('template');
-  template.innerHTML = markup;
-  const root = template.content;
+function stripMarkdownImagesInRoot(root: DocumentFragment): boolean {
   const doc = root.ownerDocument;
   let changed = false;
   for (const element of root.querySelectorAll('img, input')) {
@@ -1022,7 +1018,7 @@ function stripMarkdownImages(markup: string): string {
     element.removeAttribute('poster');
     changed = true;
   }
-  return changed ? template.innerHTML : markup;
+  return changed;
 }
 
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
@@ -1033,34 +1029,28 @@ const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
  * whose `href`/`xlink:href` falls outside the allowlist is replaced by its own children, so its
  * text stays and no anchor survives; such an `<area>` is removed.
  */
-function enforceMarkdownLinkSchemes(markup: string, allowed: ReadonlySet<string>): string {
-  if (!/<(?:a|area)[\s/>]/i.test(markup)) return markup;
-  const template = document.createElement('template');
-  template.innerHTML = markup;
+function enforceMarkdownLinkSchemesInRoot(root: DocumentFragment, allowed: ReadonlySet<string>): boolean {
   let changed = false;
-  for (const link of template.content.querySelectorAll('a, area')) {
+  for (const link of root.querySelectorAll('a, area')) {
     const hrefs = [link.getAttribute('href'), link.getAttributeNS(XLINK_NAMESPACE, 'href')];
     if (hrefs.every((href) => href === null || safeLinkHrefWithin(href, allowed) !== null)) continue;
     if (link.localName === 'area') link.remove();
     else link.replaceWith(...link.childNodes);
     changed = true;
   }
-  return changed ? template.innerHTML : markup;
+  return changed;
 }
 
 /** Applies the target policy to navigation elements authored as raw HTML. */
-function enforceMarkdownAnchorRelGuard(markup: string): string {
-  if (!/target/i.test(markup)) return markup;
-  const template = document.createElement('template');
-  template.innerHTML = markup;
+function enforceMarkdownAnchorRelGuardInRoot(root: DocumentFragment): boolean {
   let changed = false;
-  for (const link of template.content.querySelectorAll('a[target],area[target],form[target]')) {
+  for (const link of root.querySelectorAll('a[target],area[target],form[target]')) {
     const rel = resolveGuardedRel(link.getAttribute('rel'), 'target')!;
     if (rel === link.getAttribute('rel')) continue;
     link.setAttribute('rel', rel);
     changed = true;
   }
-  return changed ? template.innerHTML : markup;
+  return changed;
 }
 
 /**
@@ -1211,7 +1201,7 @@ interface RenderMarkdownOptions {
  * that page's own origin with the viewer's credentials. Markdown never produces form controls, so
  * authored ones are removed (their text content stays) along with the attributes that retarget a
  * submission. `<input>` survives the policy only because GFM task items render a disabled checkbox;
- * `neutralizeMarkdownInputs()` removes every other input after sanitizing.
+ * `neutralizeMarkdownInputsInRoot()` removes every other input after sanitizing.
  */
 const MARKDOWN_FORBIDDEN_FORM_TAGS = ['form', 'button', 'select', 'option', 'optgroup', 'datalist', 'textarea'];
 const MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES = [
@@ -1219,16 +1209,14 @@ const MARKDOWN_FORBIDDEN_FORM_ATTRIBUTES = [
 ];
 
 /** Keeps only inert checkboxes (the GFM task-item shape) among sanitized `<input>` elements. */
-function neutralizeMarkdownInputs(markup: string): string {
-  if (!/<input\b/i.test(markup)) return markup;
-  const template = document.createElement('template');
-  template.innerHTML = markup;
+function neutralizeMarkdownInputsInRoot(root: DocumentFragment): boolean {
+  const doc = root.ownerDocument;
   let changed = false;
-  for (const input of template.content.querySelectorAll('input')) {
+  for (const input of root.querySelectorAll('input')) {
     const type = input.getAttribute('type')?.trim().toLowerCase();
     if (type === 'image') {
       // Same outcome as `withoutImages`: an image button reads as its alt text.
-      input.replaceWith(input.ownerDocument.createTextNode(input.getAttribute('alt') ?? ''));
+      input.replaceWith(doc.createTextNode(input.getAttribute('alt') ?? ''));
       changed = true;
     } else if (type !== 'checkbox') {
       input.remove();
@@ -1238,7 +1226,7 @@ function neutralizeMarkdownInputs(markup: string): string {
       changed = true;
     }
   }
-  return changed ? template.innerHTML : markup;
+  return changed;
 }
 
 /**
@@ -1336,7 +1324,6 @@ export function renderMarkdownDocument(options: RenderMarkdownOptions): Markdown
   };
 }
 
-/** The `lr-render-error` payload for a permanently-missing `katex` peer while `math` is set. */
 /** Applies the same sanitizer, Shiki palette restoration, and link guards to every render path. */
 export function finishMarkdownHtml(
   deps: MarkdownDeps, policy: Record<string, unknown> | null, rawHtml: string, hasRawHtml = true, withoutImages = false,
@@ -1348,14 +1335,36 @@ export function finishMarkdownHtml(
     if (!deps.DOMPurify) throw new Error('The HTML sanitizer is unavailable.');
     const sanitized = deps.DOMPurify.sanitize(rawHtml, policy);
     if (typeof sanitized !== 'string') throw new TypeError('The HTML sanitizer returned non-string markup.');
-    result = neutralizeMarkdownInputs(sanitized);
+    result = sanitized;
   }
-  const styled = restoreMarkdownHighlightStyles(result);
-  const guarded = hasRawHtml ? enforceMarkdownAnchorRelGuard(styled) : styled;
-  const narrowed = linkSchemes ? enforceMarkdownLinkSchemes(guarded, linkSchemes) : guarded;
-  return withoutImages ? stripMarkdownImages(narrowed) : narrowed;
+  const needInputs = policy !== null && /<input\b/i.test(result);
+  const needHighlights = /data-lr-shiki-/i.test(result);
+  const needRelGuard = hasRawHtml && /target/i.test(result);
+  const needLinkSchemes = linkSchemes !== null && /<(?:a|area)[\s/>]/i.test(result);
+  const needStripImages = withoutImages && MARKDOWN_IMAGE_MARKUP.test(result);
+  if (!needInputs && !needHighlights && !needRelGuard && !needLinkSchemes && !needStripImages) {
+    return result;
+  }
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+    if (needInputs || needRelGuard || needLinkSchemes || needStripImages) {
+      throw new Error('Markdown HTML post-processing requires a document.');
+    }
+    // Fail closed without a DOM parser: keep data-lr-shiki-* inert instead of rewriting HTML via regex.
+    return result;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = result;
+  const root = template.content;
+  let changed = false;
+  if (needInputs && neutralizeMarkdownInputsInRoot(root)) changed = true;
+  if (needHighlights && restoreMarkdownHighlightStylesInRoot(root)) changed = true;
+  if (needRelGuard && enforceMarkdownAnchorRelGuardInRoot(root)) changed = true;
+  if (needLinkSchemes && linkSchemes && enforceMarkdownLinkSchemesInRoot(root, linkSchemes)) changed = true;
+  if (needStripImages && stripMarkdownImagesInRoot(root)) changed = true;
+  return changed ? template.innerHTML : result;
 }
 
+/** The `lr-render-error` payload for a permanently-missing `katex` peer while `math` is set. */
 export function markdownMathPeerError(tag: 'lr-markdown' | 'lr-markdown-core'): Error {
   return new Error(
     `<${tag}> needs the optional peer dependency \`katex\` to render math (the \`math\` property is set) — install it with \`pnpm add katex\`.`,
@@ -1537,14 +1546,7 @@ export function renderMarkdownContent(options: MarkdownContentOptions): Template
         ?data-fallback=${isFallback}
         ?data-unsanitized=${!options.sanitized}
         data-dark-theme=${options.isDarkTheme ? 'true' : nothing}
-        style=${styleMap(sanitizedMaxHeight ? {
-              '--lr-markdown-max-height': sanitizedMaxHeight,
-              // Overrides the base stylesheet's overflow-block: hidden (see markdown.styles.ts'
-              // comment on [part='content']) only once a cap is actually in effect, so the
-              // sub-pixel-mismatch spurious-scrollbar risk that rule guards against never returns
-              // for the unset (default 'none') case.
-              'overflow-block': 'auto',
-            } : {})}
+        style=${styleMap(sanitizedMaxHeight ? { '--lr-markdown-max-height': sanitizedMaxHeight } : {})}
         @click=${options.onClick}
       >${options.progressive
         ? html`${progressiveMarkdownBlocks(options.progressive.blocks, options.progressive.revision ?? 0, options.progressive.changedFrom ?? 0)}${!tail ? nothing

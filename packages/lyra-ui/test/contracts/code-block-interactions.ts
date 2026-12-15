@@ -191,4 +191,72 @@ export function assertCodeBlockSelection(tag: CodeBlockTag): void {
     }
   });
 
+  it('emits lr-text-select for selectNodeContents(code) and excludes a trailing line at endOffset === 0', async () => {
+    const el = await mount(tag, 'alpha\nbeta\ngamma');
+    await el.updateComplete;
+    const body = el.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
+    const code = el.shadowRoot!.querySelector('[part="code"]')!;
+    const line1 = el.shadowRoot!.querySelector('[data-line="1"]')!;
+    const line2 = el.shadowRoot!.querySelector('[data-line="2"]')!;
+    const firstTextNode = (line: Element): Text =>
+      Array.from(line.querySelector('.line-source')!.childNodes).find(
+        (node): node is Text => node.nodeType === Node.TEXT_NODE,
+      )!;
+
+    const selectAndEmit = async (range: Range): Promise<unknown> => {
+      const shadowSelection = (
+        el.shadowRoot as unknown as { getSelection?: () => Selection | null }
+      ).getSelection?.();
+      const selection = shadowSelection ?? window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const needsFacade = selection.rangeCount === 0 || selection.isCollapsed;
+      const ownDescriptor = Object.getOwnPropertyDescriptor(window, 'getSelection');
+      if (needsFacade) {
+        const composedRange = {
+          startContainer: range.startContainer,
+          startOffset: range.startOffset,
+          endContainer: range.endContainer,
+          endOffset: range.endOffset,
+        } as StaticRange;
+        const facade = {
+          getComposedRanges: () => [composedRange],
+        } as unknown as Selection;
+        Object.defineProperty(window, 'getSelection', {
+          configurable: true,
+          value: () => facade,
+        });
+      }
+      try {
+        const listener = oneEvent(el, 'lr-text-select');
+        body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, composed: true }));
+        const event = (await listener) as CustomEvent<{ anchor: unknown }>;
+        return event.detail.anchor;
+      } finally {
+        selection.removeAllRanges();
+        if (needsFacade) {
+          if (ownDescriptor) Object.defineProperty(window, 'getSelection', ownDescriptor);
+          else Reflect.deleteProperty(window, 'getSelection');
+        }
+      }
+    };
+
+    const allRange = document.createRange();
+    allRange.selectNodeContents(code);
+    expect(await selectAndEmit(allRange)).to.deep.equal({
+      kind: 'line-range',
+      start: 1,
+      end: 3,
+    });
+
+    const tripleClickRange = document.createRange();
+    tripleClickRange.setStart(firstTextNode(line1), 0);
+    tripleClickRange.setEnd(firstTextNode(line2), 0);
+    expect(await selectAndEmit(tripleClickRange)).to.deep.equal({
+      kind: 'line-range',
+      start: 1,
+      end: 1,
+    });
+  });
+
 }

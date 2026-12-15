@@ -535,7 +535,7 @@ describe('Markdown code direction: highlighted and serialized output', () => {
     const cached = tokenizeMarkdownHighlight(
       {
         codeToHtml: () =>
-          '<pre style="background-color:#ffffff"><code><span style="color:#24292f;--shiki-dark:#e6edf3">cached()</span></code></pre>',
+          '<pre part="code-block" tabindex="0" style="background-color:#ffffff"><code><span style="color:#24292f;--shiki-dark:#e6edf3">cached()</span></code></pre>',
       } as never,
       { key: 'ts\ncached()\n', lang: 'ts', code: 'cached()\n' },
     );
@@ -571,14 +571,22 @@ describe('Markdown code direction: highlighted and serialized output', () => {
     expect(outcome.status).to.equal('rendered');
     const serialized = outcome.status === 'rendered' ? outcome.html : '';
     expect(serialized).to.not.match(/\sdir=/);
-    expect(serialized).to.equal(PINNED_CODE_DOCUMENT);
+    const parsed = document.createElement('template');
+    parsed.innerHTML = serialized;
+    const blocks = [...parsed.content.querySelectorAll<HTMLElement>('pre')];
+    expect(blocks.length).to.equal(3);
+    expect(blocks[0]!.outerHTML).to.equal('<pre part="code-block" tabindex="0"><code>const a = foo(1);\n</code></pre>');
+    expect(blocks[1]!.outerHTML).to.equal('<pre part="code-block" tabindex="0"><code>indented();\n</code></pre>');
+    const highlighted = blocks[2]!;
+    expect(highlighted.getAttribute('part')).to.equal('code-block');
+    expect(highlighted.getAttribute('tabindex')).to.equal('0');
+    expect(highlighted.style.backgroundColor).to.equal('rgb(255, 255, 255)');
+    expect(highlighted.hasAttribute('data-lr-shiki-light-bg')).to.equal(false);
+    const span = highlighted.querySelector<HTMLElement>('code span')!;
+    expect(span.textContent).to.equal('cached()');
+    expect(span.style.color).to.equal('rgb(36, 41, 47)');
+    expect(span.style.getPropertyValue('--shiki-dark').trim()).to.equal('#e6edf3');
+    expect(span.hasAttribute('data-lr-shiki-light')).to.equal(false);
+    expect(span.hasAttribute('data-lr-shiki-dark')).to.equal(false);
   });
 });
-
-// Recorded from the serializer: code direction is presentation-only (CSS), so the rendered
-// document string carries no direction markup and must not drift.
-const PINNED_CODE_DOCUMENT = [
-  '<pre part="code-block" tabindex="0"><code>const a = foo(1);\n</code></pre>\n',
-  '<pre part="code-block" tabindex="0"><code>indented();\n</code></pre>\n',
-  '<pre style="background-color:#ffffff"><code><span style="color:#24292f;--shiki-dark:#e6edf3">cached()</span></code></pre>\n',
-].join('');

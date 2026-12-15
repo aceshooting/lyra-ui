@@ -3030,3 +3030,227 @@ it('streams chunks without retaining the take when stream-only is enabled', asyn
     expect(intervals).to.deep.equal([1000, 100]);
   } finally { restore(); }
 });
+
+describe('keyboard hold release suppression after early end', () => {
+  for (const interruption of ['escape', 'max-duration', 'mode-switch'] as const) {
+    it(`does not start a second take on Space release after ${interruption}`, async () => {
+      const originalGetUserMedia = navigator.mediaDevices.getUserMedia;
+      const originalMediaRecorder = window.MediaRecorder;
+      let getUserMediaCalls = 0;
+      navigator.mediaDevices.getUserMedia = (async () => {
+        getUserMediaCalls += 1;
+        return new FakeStream() as unknown as MediaStream;
+      }) as typeof navigator.mediaDevices.getUserMedia;
+      window.MediaRecorder = FakeMediaRecorder as unknown as typeof MediaRecorder;
+      let el: LyraPushToTalk | undefined;
+      try {
+        el = await fixture<LyraPushToTalk>(
+          html`<lr-push-to-talk
+            mode="hold"
+            max-duration-ms=${interruption === 'max-duration' ? 30 : 0}
+          ></lr-push-to-talk>`,
+        );
+        const button = trigger(el);
+        const started = oneEvent(el, 'lr-record-start');
+        const keyDown = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+        button.dispatchEvent(keyDown);
+        expect(keyDown.defaultPrevented).to.equal(true);
+        await started;
+        expect(getUserMediaCalls).to.equal(1);
+        expect(el.state).to.equal('recording');
+
+        if (interruption === 'escape') {
+          const cancelled = oneEvent(el, 'lr-record-cancel');
+          button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+          await cancelled;
+        } else if (interruption === 'max-duration') {
+          const stopped = oneEvent(el, 'lr-record-stop');
+          await stopped;
+        } else {
+          const stopped = oneEvent(el, 'lr-record-stop');
+          el.mode = 'toggle';
+          await el.updateComplete;
+          await stopped;
+        }
+        expect(el.state).to.equal('idle');
+
+        const keyUp = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+        button.dispatchEvent(keyUp);
+        expect(keyUp.defaultPrevented).to.equal(true);
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+        await aTimeout(0);
+
+        expect(getUserMediaCalls).to.equal(1);
+        expect(el.state).to.equal('idle');
+      } finally {
+        el?.remove();
+        navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+        window.MediaRecorder = originalMediaRecorder;
+      }
+    });
+  }
+});
+
+it('does not arm elapsed or max-duration timers when an lr-level listener stops the take during start', async () => {
+  const restore = stubSuccessfulCapture();
+  let finishStop: (() => void) | undefined;
+  window.MediaRecorder = class extends FakeMediaRecorder {
+    override stop(): void {
+      this.state = 'inactive';
+      finishStop = () => {
+        this.ondataavailable?.({ data: new Blob(['x'], { type: this.mimeType }) });
+        this.onstop?.();
+      };
+    }
+  } as unknown as typeof MediaRecorder;
+  let el: LyraPushToTalk | undefined;
+  try {
+    el = await fixture<LyraPushToTalk>(
+      html`<lr-push-to-talk level-events max-duration-ms="5000"></lr-push-to-talk>`,
+    );
+    const host = el;
+    const runtime = host as unknown as {
+      tickTimer: { pending: boolean };
+      maxDurationTimer: { pending: boolean };
+      levelFrame: { pending: boolean };
+    };
+    let levelCount = 0;
+    host.addEventListener('lr-level', () => {
+      levelCount += 1;
+      host.stop();
+    }, { once: true });
+
+    expect(await host.start()).to.equal(true);
+    expect(levelCount).to.equal(1);
+    expect(host.state).to.equal('recording');
+    expect(runtime.tickTimer.pending).to.equal(false);
+    expect(runtime.maxDurationTimer.pending).to.equal(false);
+    expect(runtime.levelFrame.pending).to.equal(false);
+
+    const stopped = oneEvent(host, 'lr-record-stop');
+    finishStop?.();
+    await stopped;
+    expect(host.state).to.equal('idle');
+  } finally {
+    finishStop?.();
+    el?.remove();
+    restore();
+  }
+});
+
+it('does not re-arm timers or level sampling when options change while recorder stop is pending', async () => {
+  const restore = stubSuccessfulCapture();
+  let finishStop: (() => void) | undefined;
+  let audioContextConstructions = 0;
+  window.MediaRecorder = class extends FakeMediaRecorder {
+    override stop(): void {
+      this.state = 'inactive';
+      finishStop = () => {
+        this.ondataavailable?.({ data: new Blob(['x'], { type: this.mimeType }) });
+        this.onstop?.();
+      };
+    }
+  } as unknown as typeof MediaRecorder;
+  (window as unknown as { AudioContext: unknown }).AudioContext = class extends FakeAudioContext {
+    constructor() {
+      super();
+      audioContextConstructions += 1;
+    }
+  };
+  let el: LyraPushToTalk | undefined;
+  try {
+    el = await fixture<LyraPushToTalk>(
+      html`<lr-push-to-talk without-timer></lr-push-to-talk>`,
+    );
+    const runtime = el as unknown as {
+      tickTimer: { pending: boolean };
+      maxDurationTimer: { pending: boolean };
+      levelFrame: { pending: boolean };
+    };
+    let levelEvents = 0;
+    el.addEventListener('lr-level', () => {
+      levelEvents += 1;
+    });
+
+    expect(await el.start()).to.equal(true);
+    expect(audioContextConstructions).to.equal(0);
+    el.stop();
+    expect(el.state).to.equal('recording');
+
+    el.levelEvents = true;
+    el.withoutTimer = false;
+    el.maxDurationMs = 50;
+    await el.updateComplete;
+
+    expect(audioContextConstructions).to.equal(0);
+    expect(levelEvents).to.equal(0);
+    expect(runtime.tickTimer.pending).to.equal(false);
+    expect(runtime.maxDurationTimer.pending).to.equal(false);
+    expect(runtime.levelFrame.pending).to.equal(false);
+
+    const stopped = oneEvent(el, 'lr-record-stop');
+    finishStop?.();
+    await stopped;
+    expect(el.state).to.equal('idle');
+  } finally {
+    finishStop?.();
+    el?.remove();
+    restore();
+  }
+});
+
+it('projects host ariaDescribedByElements, resolves late-inserted descriptions, and re-resolves after adoption', async () => {
+  type Described = HTMLElement & { ariaDescribedByElements?: readonly Element[] | null };
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <p id="direct-hint">Direct hint</p>
+      <lr-push-to-talk></lr-push-to-talk>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraPushToTalk>('lr-push-to-talk')! as LyraPushToTalk & Described;
+  const directHint = wrapper.querySelector<HTMLParagraphElement>('#direct-hint')!;
+  await el.updateComplete;
+  const button = trigger(el) as HTMLButtonElement & Described;
+  if (!('ariaDescribedByElements' in button)) return;
+
+  el.ariaDescribedByElements = [directHint];
+  await waitUntil(
+    () => (button.ariaDescribedByElements ?? []).includes(directHint),
+    'ariaDescribedByElements reaches the internal trigger',
+  );
+  expect(button.ariaDescribedByElements?.[0] === directHint).to.equal(true);
+
+  el.setAttribute('aria-describedby', 'late-hint');
+  await el.updateComplete;
+  expect((button.ariaDescribedByElements ?? []).length).to.equal(0);
+
+  const lateHint = document.createElement('p');
+  lateHint.id = 'late-hint';
+  lateHint.textContent = 'Inserted later';
+  wrapper.append(lateHint);
+  await waitUntil(
+    () => (button.ariaDescribedByElements ?? []).includes(lateHint),
+    'late-inserted description resolves without a property write',
+  );
+  expect(button.ariaDescribedByElements?.[0] === lateHint).to.equal(true);
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const frameDoc = iframe.contentDocument!;
+    const frameHint = frameDoc.createElement('p');
+    frameHint.id = 'late-hint';
+    frameHint.textContent = 'Adopted document hint';
+    frameDoc.body.append(frameHint);
+
+    frameDoc.body.append(frameDoc.adoptNode(el));
+    await waitUntil(
+      () => (button.ariaDescribedByElements ?? []).includes(frameHint),
+      'description re-resolves against the destination document after adoption',
+    );
+    expect(button.ariaDescribedByElements?.[0] === frameHint).to.equal(true);
+  } finally {
+    el.remove();
+    iframe.remove();
+  }
+});

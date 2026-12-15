@@ -15,7 +15,7 @@ import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { isNonBlankIdentity } from '../retrieval-identity.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
+import { focusFirstAvailable, repairUnavailableControlFocus } from '../../../internal/focus-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { createHaystackMemo, foldSearchText, prepareNeedle } from '../../../internal/search-haystack.js';
@@ -26,7 +26,7 @@ import {
   type LyraSize,
 } from '../../../internal/variants.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
 import {
   AnnouncementSinkController,
 } from '../../../internal/announcer.js';
@@ -95,9 +95,11 @@ const EMPTY_SOURCE_IDS: readonly string[] = Object.freeze([]);
  * collection and reassign it after changes; mutating the assigned array does not update the view.
  *
  * @customElement lr-source-picker
+ * @attr readonly - Locks selection while keeping search, folder expansion, and keyboard inspection
+ *   usable.
  * @event lr-selection-change-request - A user toggle (a row click, Space or Enter, or select-all) is about
  * to change the selection; `detail: { selectedSourceIds, previousSelectedSourceIds }` carries the
- * proposed and current leaf-id arrays. Cancelable: calling `preventDefault()` keeps the current
+ * proposed and current leaf-id arrays. Ignored while `readonly` is set. Cancelable: calling `preventDefault()` keeps the current
  * selection (select-all included) and emits no `lr-selection-change`. A listener may instead
  * resolve the request by assigning a new `selectedSourceIds` array itself, which also suppresses
  * the built-in commit. A `sources` reassignment that prunes the selection does not ask.
@@ -195,6 +197,11 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
    *  visible tree entry available whenever rows remain. */
   @property({ type: Boolean, attribute: 'without-search' })
   withoutSearch = false;
+  /** Locks source selection while keeping search, folder expansion, and keyboard inspection
+   *  usable. Reflects to the `readonly` attribute.
+   *  @default false */
+  @property({ type: Boolean, reflect: true })
+  readonly = false;
 
   private _size?: LyraSize;
 
@@ -530,16 +537,30 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
     }
     const chrome = this.focusedChrome;
     this.focusedChrome = undefined;
-    if (pending === undefined && chrome && !chrome.isConnected) {
-      // The focused search or select-all control was just removed: hand focus to the next control
-      // that remains, then the root, only while focus has really fallen out of the picker.
+    if (pending === undefined && chrome) {
       const root = this.renderRoot;
-      repairUnavailableControlFocus(chrome, [
+      const fallbacks = [
         root.querySelector<HTMLElement>('[part~="select-all-control"]'),
         root.querySelector<HTMLElement>('[part~="item"][tabindex="0"]'),
         root.querySelector<HTMLElement>('[part~="search"]'),
         root.querySelector<HTMLElement>('[part="base"]'),
-      ]);
+      ];
+      if (!chrome.isConnected) {
+        // The focused search or select-all control was just removed: hand focus to the next
+        // control that remains, then the root, only while focus has really fallen out of the picker.
+        repairUnavailableControlFocus(chrome, fallbacks);
+      } else if (chrome.matches(':disabled')) {
+        // The focused select-all control was just disabled (e.g. readonly turned on): move focus
+        // to the next available control when focus stayed inside it or fell to the document root.
+        const current = deepActiveElementIn(this.ownerDocument);
+        const lost =
+          !current ||
+          current === this.ownerDocument.body ||
+          current === this.ownerDocument.documentElement;
+        if (shadowFocusTarget(this) === chrome || lost) {
+          focusFirstAvailable(fallbacks);
+        }
+      }
     }
 
     const wasMounting = this.isMounting;
@@ -590,6 +611,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private toggleEntry(entry: LyraSourceEntry): void {
+    if (this.readonly) return;
     const leaves = this.descendantLeafIds(entry);
     // An empty folder has nothing to select, so there is no change to ask about or report.
     if (leaves.length === 0) return;
@@ -617,6 +639,10 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
   }
 
   private toggleSelectAll(): void {
+    if (this.readonly) {
+      this.requestUpdate();
+      return;
+    }
     const targets = this.selectAllTargets(this.visibleRows());
     if (!targets.length) {
       // The box has already flipped itself; re-render so live() puts it back.
@@ -715,7 +741,7 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
       case 'Enter':
       case ' ':
         e.preventDefault();
-        if (!e.repeat) this.toggleEntry(current.entry);
+        if (!e.repeat && !this.readonly) this.toggleEntry(current.entry);
         break;
       default:
         return;
@@ -838,9 +864,13 @@ export class LyraSourcePicker extends LyraElement<LyraSourcePickerEventMap> {
               <lr-checkbox .strings=${this.strings}
                 part="select-all-control"
                 aria-label=${this.localize('selectAllSources')}
+                ?disabled=${this.readonly}
                 .checked=${live(selectAllState === 'true')}
                 .indeterminate=${live(selectAllState === 'mixed')}
-                @lr-checkbox-toggle-request=${this.stopOwnedEvent}
+                @lr-checkbox-toggle-request=${(event: Event) => {
+                  event.stopPropagation();
+                  if (this.readonly) event.preventDefault();
+                }}
                 @input=${this.stopOwnedEvent}
                 @lr-input=${this.stopOwnedEvent}
                 @change=${this.stopOwnedEvent}

@@ -1,3 +1,5 @@
+import { hostAriaLabel } from '../../../internal/a11y.js';
+import { isPlainDataRecord } from '../../../internal/data-descriptors.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { newestCollectionWindow } from '../../../internal/collection-window.js';
 import { createInputMemo } from '../../../internal/input-memo.js';
@@ -98,22 +100,25 @@ const PART_RENDERER_LOADERS = {
 };
 type PartRenderer = keyof typeof PART_RENDERER_LOADERS;
 
+const MAX_WIDGET_SNAPSHOT_NODES = 50_000;
+const wrappedUpdateCompletes = new WeakMap<Promise<boolean>, Promise<boolean>>();
+
 /** Collection ownership clones nested records on array replacement. Compare those bounded,
  * data-only snapshots so an unchanged widget keeps its document across unrelated text writes. */
 function sameWidgetSnapshot(left: unknown, right: unknown): boolean {
   const pending: [unknown, unknown][] = [[left, right]];
   const seen = new WeakMap<object, object>();
   const seenRight = new WeakSet<object>();
+  let inspected = 0;
   while (pending.length > 0) {
     const [a, b] = pending.pop()!;
     if (Object.is(a, b)) continue;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
     if (Array.isArray(a) !== Array.isArray(b)) return false;
-    if (!Array.isArray(a)) {
-      const aPrototype: unknown = Object.getPrototypeOf(a);
-      const bPrototype: unknown = Object.getPrototypeOf(b);
-      if ((aPrototype !== Object.prototype && aPrototype !== null) ||
-        (bPrototype !== Object.prototype && bPrototype !== null)) return false;
+    if (Array.isArray(a)) {
+      if (a.length !== (b as unknown[]).length) return false;
+    } else if (!isPlainDataRecord(a) || !isPlainDataRecord(b)) {
+      return false;
     }
     const paired = seen.get(a);
     if (paired) {
@@ -123,12 +128,27 @@ function sameWidgetSnapshot(left: unknown, right: unknown): boolean {
     if (seenRight.has(b)) return false;
     seen.set(a, b);
     seenRight.add(b);
-    const aKeys = Object.keys(a);
-    if (aKeys.length !== Object.keys(b).length) return false;
+    let aKeys: string[];
+    let bKeys: string[];
+    try {
+      aKeys = Object.keys(a);
+      bKeys = Object.keys(b);
+    } catch {
+      return false;
+    }
+    if (aKeys.length !== bKeys.length) return false;
+    inspected += aKeys.length + 1;
+    if (inspected > MAX_WIDGET_SNAPSHOT_NODES) return false;
     for (const key of aKeys) {
-      const aField = Object.getOwnPropertyDescriptor(a, key);
-      const bField = Object.getOwnPropertyDescriptor(b, key);
-      if (!aField || !bField || !('value' in aField) || !('value' in bField)) return false;
+      let aField: PropertyDescriptor | undefined;
+      let bField: PropertyDescriptor | undefined;
+      try {
+        aField = Object.getOwnPropertyDescriptor(a, key);
+        bField = Object.getOwnPropertyDescriptor(b, key);
+      } catch {
+        return false;
+      }
+      if (!aField || !bField || !Object.hasOwn(aField, 'value') || !Object.hasOwn(bField, 'value')) return false;
       pending.push([aField.value, bField.value]);
     }
   }
@@ -423,32 +443,56 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
 
   private rendererReady(name: PartRenderer): boolean {
     if (typeof customElements === 'undefined' || customElements.get(tag(name))) return true;
-    if (!this.rendererLoads.has(name)) {
-      const loading = PART_RENDERER_LOADERS[name]().then(() => {
-        if (this.isConnected) this.requestUpdate();
-      }).catch((error: unknown) => {
-        this.failedRendererLoads.add(name);
-        if (this.isConnected) {
-          this.requestUpdate();
-          this.emit('lr-render-error', { error });
-        }
-      });
+    if (!this.rendererLoads.has(name) && !this.failedRendererLoads.has(name)) {
+      const loading: Promise<void> = PART_RENDERER_LOADERS[name]()
+        .then(() => {
+          if (typeof customElements !== 'undefined' && !customElements.get(tag(name))) {
+            this.failedRendererLoads.add(name);
+          }
+          if (this.isConnected) this.requestUpdate();
+        })
+        .catch((error: unknown) => {
+          this.failedRendererLoads.add(name);
+          if (this.isConnected) {
+            this.requestUpdate();
+            this.emit('lr-render-error', { error });
+          }
+        })
+        .finally(() => {
+          if (this.rendererLoads.get(name) === loading) {
+            this.rendererLoads.delete(name);
+          }
+        });
       this.rendererLoads.set(name, loading);
     }
     return false;
   }
 
   /** Settles after every renderer registration in flight and the render it requested. */
-  protected override async getUpdateComplete(): Promise<boolean> {
-    let complete = await super.getUpdateComplete();
-    let settled = new Set<Promise<void>>();
-    for (;;) {
-      const pending = [...this.rendererLoads.values()].filter((load) => !settled.has(load));
-      if (pending.length === 0) return complete;
-      await Promise.all(pending);
-      settled = new Set([...settled, ...pending]);
-      complete = await super.getUpdateComplete();
-    }
+  protected override getUpdateComplete(): Promise<boolean> {
+    const base = super.getUpdateComplete();
+    if (!this.isUpdatePending && this.rendererLoads.size === 0) return base;
+    const cached = wrappedUpdateCompletes.get(base);
+    if (cached) return cached;
+    const wrapped: Promise<boolean> = (async () => {
+      try {
+        let complete = await base;
+        const settled = new Set<Promise<void>>();
+        for (;;) {
+          const pending = [...this.rendererLoads.values()].filter((load) => !settled.has(load));
+          if (pending.length === 0) return complete;
+          await Promise.all(pending);
+          for (const load of pending) settled.add(load);
+          complete = await super.getUpdateComplete();
+        }
+      } finally {
+        if (wrappedUpdateCompletes.get(base) === wrapped) {
+          wrappedUpdateCompletes.delete(base);
+        }
+      }
+    })();
+    wrappedUpdateCompletes.set(base, wrapped);
+    return wrapped;
   }
 
   private rendererFallback(name: PartRenderer): TemplateResult {
@@ -656,6 +700,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .errorText=${error}
       .durationMs=${invocationDuration(invocation)}
       .redactedFields=${redactedFields}
+      .strings=${this.strings}
       exportparts=${TOOL_BLOCK_EXPORTPARTS}
     ></lr-tool-call-block>`;
   }
@@ -692,6 +737,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
       .linkTarget=${this.linkTarget}
       .linkSchemes=${this.linkSchemes}
       .maxHeight=${this.maxHeight}
+      .strings=${this.strings}
       @lr-error=${this.stopGenericError}></lr-markdown>`;
   }
 
@@ -707,6 +753,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           .label=${this.localize('thinkingPanelLabel')}
           .mode=${part.state === 'streaming' ? 'live' : 'post-hoc'}
           ?expanded=${part.collapsed === false}
+          .strings=${this.strings}
           >${this.contentMode === 'markdown'
             ? this.renderPartMarkdown(part)
             : isolateText(part.text)}</lr-thinking-panel
@@ -726,6 +773,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           .displayName=${invocationDisplayName(part.invocation)}
           .status=${part.invocation.status}
           .summary=${typeof summary === 'string' ? summary : ''}
+          .strings=${this.strings}
         ></lr-tool-call-chip>`;
       }
       case 'tool-result': {
@@ -744,6 +792,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
               ? html`<lr-tool-result-view
                   .toolName=${part.name ?? ''}
                   .result=${result}
+                  .strings=${this.strings}
                 ></lr-tool-result-view>`
               : nothing}
           </div>`;
@@ -751,6 +800,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         return html`<lr-tool-result-view
           .toolName=${part.name ?? ''}
           .result=${result}
+          .strings=${this.strings}
         ></lr-tool-result-view>`;
       }
       case 'citation':
@@ -759,6 +809,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           .index=${citationRank}
           .sourceId=${part.citation.sourceId ?? ''}
           .label=${part.citation.label ?? ''}
+          .strings=${this.strings}
           @lr-citation-activate=${(event: Event) => this.selectCitation(event, part)}
           >${part.citation.quote ?? nothing}</lr-citation-badge
         >`;
@@ -770,6 +821,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
           .mimeType=${part.document.mimeType ?? ''}
           .previewSrc=${part.document.uri ?? ''}
           .withoutPreview=${!part.document.uri}
+          .strings=${this.strings}
           without-remove-button
           status="success"
           size="s"
@@ -778,19 +830,18 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
         if (part.widget && typeof part.widget === 'object') {
           if (!this.rendererReady('widget-renderer')) return this.rendererFallback('widget-renderer');
           return html`<lr-widget-renderer .document=${this.widgetDocument(part as MessagePart & { widget: unknown })}
-            .registry=${this.widgetRegistry} .bindingState=${this.widgetBindingState}></lr-widget-renderer>`;
+            .registry=${this.widgetRegistry} .bindingState=${this.widgetBindingState} .strings=${this.strings}></lr-widget-renderer>`;
         }
         if (!this.rendererReady('json-viewer')) return this.rendererFallback('json-viewer');
-        return html`<lr-json-viewer .data=${part.data} @lr-error=${this.stopGenericError}></lr-json-viewer>`;
+        return html`<lr-json-viewer .data=${part.data} .strings=${this.strings} @lr-error=${this.stopGenericError}></lr-json-viewer>`;
       }
       case 'audio': {
-        const src = safeMediaSrc(part.src);
+        const src = safeMediaSrc(part.src, this.ownerDocument?.defaultView?.URL ?? URL, this.ownerDocument?.location);
         const transcriptId = `audio-transcript-${index}`;
         return html`${src
           ? html`<audio part="audio-control" controls src=${src} aria-label=${this.localize('fileTypeAudio')}
               aria-describedby=${part.transcript ? transcriptId : nothing}></audio>`
-          : nothing}
-        ${part.transcript ? html`<p part="audio-transcript" id=${transcriptId}>${part.transcript}</p>` : nothing}`;
+          : nothing}${part.transcript ? html`<p part="audio-transcript" id=${transcriptId}>${part.transcript}</p>` : nothing}`;
       }
       case 'error': {
         const message = normalizeLabel(part.message) ?? this.localize('messagePartError');
@@ -804,6 +855,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
                   action: this.localize('messagePartRetry'),
                   title: message,
                 })}
+                .strings=${this.strings}
                 ?disabled=${this.disabled}
                 @click=${() => this.requestRetry(part)}
                 >${this.localize('retry')}</lr-button
@@ -841,6 +893,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
             wrap aria-label=${reason
               ? this.localize('conversationActionWithTitle', undefined, { action: this.localize('streamResume'), title: reason })
               : nothing}
+            .strings=${this.strings}
             ?disabled=${this.disabled} @click=${() => this.requestResume(part)}>${this.localize('streamResume')}</lr-button>`
         : this.rendererFallback('button');
     }
@@ -862,7 +915,7 @@ export class LyraMessageParts extends LyraElement<LyraMessagePartsEventMap> {
   }
 
   override render(): TemplateResult {
-    const authoredLabel = this.getAttribute('aria-label') ?? this.label;
+    const authoredLabel = hostAriaLabel(this) ?? this.label;
     const label = authoredLabel === '' ? '' : normalizeLabel(authoredLabel) ?? this.localize('messagePartsLabel');
     const { items: parts, omitted } = this.renderWindow;
     // One `renderPart` call per rendered part, in order, before anything renders: block display

@@ -2,7 +2,6 @@ import { countLines, splitLines } from '../../../internal/text-lines.js';
 import { isRepeatedActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { RecordCopyFeedback, type CopyOutcome } from '../../../internal/record-copy-feedback.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
-import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 /**
  * Everything `<lr-code-block>` and `<lr-code-block-core>` render and compute identically:
@@ -25,7 +24,7 @@ import { highlightToHtml } from '../../../internal/shiki/tokenize.js';
 
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { captureFocusContinuity, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { devWarnOnce } from '../../../internal/dev-mode-attribute-warning.js';
 import { checkIcon, chevronIcon, copyIcon, errorCircleIcon } from '../../../internal/icons.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
@@ -369,29 +368,88 @@ interface CodeBlockSelection {
   readonly rects: readonly TextSelectRect[];
 }
 
-function codeBlockLineAnchor(range: Range): LyraAnchor | null {
-  const lineOf = (node: Node): number | null => {
-    const el =
-      node.nodeType === Node.ELEMENT_NODE
-        ? (node as Element)
-        : node.parentElement;
-    const lineEl = el?.closest('[data-line]');
-    const attr = lineEl?.getAttribute('data-line');
-    return attr === null || attr === undefined ? null : Number(attr);
-  };
-  const start = lineOf(range.startContainer);
-  const end = lineOf(range.endContainer);
+function lineElementOf(node: Node): Element | null {
+  const el =
+    node.nodeType === Node.ELEMENT_NODE
+      ? (node as Element)
+      : node.parentElement;
+  return el?.closest('.line[data-line]') ?? el?.closest('[data-line]') ?? null;
+}
+
+function lineNumberOf(el: Element | null): number | null {
+  const attr = el?.getAttribute('data-line');
+  if (attr === null || attr === undefined || attr === '') return null;
+  const line = Number(attr);
+  return Number.isInteger(line) && line >= 1 ? line : null;
+}
+
+function endsBeforeLineContent(lineEl: Element, container: Node, offset: number): boolean {
+  const source = lineEl.querySelector('.line-source') ?? lineEl;
+  const probe = lineEl.ownerDocument.createRange();
+  probe.setStart(source, 0);
+  if (probe.comparePoint(container, offset) <= 0) return true;
+  if (offset !== 0) return false;
+  probe.setEnd(container, offset);
+  return probe.toString().length === 0;
+}
+
+/** Resolves a non-collapsed DOM `Range` inside a code block to its 1-based `line-range` anchor. */
+export function codeBlockLineAnchor(range: Range): LyraAnchor | null {
+  if (range.collapsed) return null;
+  const startLineEl = lineElementOf(range.startContainer);
+  const endLineEl = lineElementOf(range.endContainer);
+
+  let start: number | null;
+  let end: number | null;
+  let resolvedEndEl: Element | null = endLineEl;
+
+  if (startLineEl && endLineEl) {
+    start = lineNumberOf(startLineEl);
+    end = lineNumberOf(endLineEl);
+  } else {
+    const ancestor = range.commonAncestorContainer;
+    const root =
+      ancestor.nodeType === Node.ELEMENT_NODE
+        ? (ancestor as Element)
+        : ancestor.parentElement;
+    if (!root) return null;
+    const lineWrappers = root.querySelectorAll('.line[data-line]');
+    const candidates = lineWrappers.length > 0 ? lineWrappers : root.querySelectorAll('[data-line]');
+    start = lineNumberOf(startLineEl);
+    end = lineNumberOf(endLineEl);
+    for (const candidate of candidates) {
+      if (!range.intersectsNode(candidate)) continue;
+      const line = lineNumberOf(candidate);
+      if (line === null) continue;
+      if (start === null || line < start) start = line;
+      if (end === null || line > end) {
+        end = line;
+        resolvedEndEl = candidate;
+      }
+    }
+  }
+
   if (start === null || end === null) return null;
-  return { kind: 'line-range', start: Math.min(start, end), end: Math.max(start, end) };
+  if (end < start) [start, end] = [end, start];
+  if (
+    end > start &&
+    endLineEl !== null &&
+    resolvedEndEl === endLineEl &&
+    endsBeforeLineContent(endLineEl, range.endContainer, range.endOffset)
+  ) {
+    end = Math.max(start, end - 1);
+  }
+  return { kind: 'line-range', start, end };
 }
 
 /** Every property whose change invalidates the cached `highlightedHtml`. */
 function codeBlockNeedsHighlightResync(
-  changed: PropertyValues
+  changed: PropertyValues,
+  usesSlottedCode: boolean
 ): boolean {
   return (
     changed.has('code') ||
-    changed.has('slottedCode') ||
+    (usesSlottedCode && changed.has('slottedCode')) ||
     changed.has('language') ||
     changed.has('languages') ||
     changed.has('languageLoaders') ||
@@ -697,8 +755,6 @@ interface CodeBlockPlainCodeOptions {
   activeLines: Set<number>;
   lineLabel: (line: number) => string;
   lineNumberText: (line: number) => string;
-  onLineActivate?: (line: number) => void;
-  onLineKeyDown?: (e: KeyboardEvent, line: number) => void;
 }
 
 /**
@@ -732,18 +788,14 @@ export function renderCodeBlockPlainCode(
       const isHighlighted = options.highlightedLines.has(lineNumber);
       const isActive = options.activeLines.has(lineNumber);
       const part = isHighlighted ? 'line-highlight' : nothing;
-      const hasInlineHandlers = Boolean(options.onLineActivate || options.onLineKeyDown);
       const gutter = interactive
         ? html`<button
             type="button"
             class="line-gutter"
             part="line-button"
             data-line=${lineNumber}
-            ?data-inline-handler=${hasInlineHandlers}
             aria-label=${options.lineLabel(lineNumber)}
             tabindex=${options.focusedLine === lineNumber ? 0 : -1}
-            @click=${options.onLineActivate ? () => options.onLineActivate!(lineNumber) : nothing}
-            @keydown=${options.onLineKeyDown ? (e: KeyboardEvent) => options.onLineKeyDown!(e, lineNumber) : nothing}
           >${options.lineNumberText(lineNumber)}</button>`
         : options.lineNumbers
         ? html`<span class="line-number" aria-hidden="true"
@@ -999,7 +1051,7 @@ export class CodeBlockInteractionController {
     const localizationChanged = this.highlightedLocale !== locale || this.highlightedLineLabel !== lineLabel;
     this.highlightedLocale = locale;
     this.highlightedLineLabel = lineLabel;
-    return localizationChanged || codeBlockNeedsHighlightResync(changed);
+    return localizationChanged || codeBlockNeedsHighlightResync(changed, (this.options.host.code ?? '') === '');
   }
 
   private readonly feedback: RecordCopyFeedback;
@@ -1012,10 +1064,6 @@ export class CodeBlockInteractionController {
   }
 
   copy = (): Promise<void> => this.feedback.write(this.options.host.sourceCode ?? '');
-
-  cancelCopyTimer(): void {
-    this.feedback.cancelTimer();
-  }
 
   disconnect(): void {
     this.feedback.reset();
@@ -1084,29 +1132,19 @@ export class CodeBlockInteractionController {
     }
     const next = action.line;
     this.setFocusedLine(next);
+    const mayFocus = captureFocusContinuity(host);
     void host.updateComplete.then(() => {
+      if (!host.isConnected || this.focusedLine !== next || !mayFocus()) return;
       this.lineButtons.get(next)?.focus();
     });
   };
 
   onBodyClick = (e: MouseEvent): void => {
-    if (
-      (e.composedPath()[0] as Element | undefined)?.closest?.(
-        'button[data-inline-handler]'
-      )
-    )
-      return;
     const line = codeBlockEventLine(e);
     if (line !== null) this.onLineActivate(line);
   };
 
   onBodyKeyDown = (e: KeyboardEvent): void => {
-    if (
-      (e.composedPath()[0] as Element | undefined)?.closest?.(
-        'button[data-inline-handler]'
-      )
-    )
-      return;
     const line = codeBlockEventLine(e);
     if (line !== null) this.onLineKeyDown(e, line);
   };
@@ -1126,54 +1164,4 @@ export class CodeBlockInteractionController {
     }, undefined, { mouseup: true, legacyFallback: true });
   };
 
-}
-
-/** The reactive write {@linkcode CodeBlockHeaderActionsController} cannot perform itself: each
- *  component keeps `hasHeaderActions` as its own `@state()` (it reaches the shared render
- *  options this module's `renderCodeBlockShell()` accepts) and hands the setter in as a
- *  callback, like the focused-line setter in `CodeBlockInteractionOptions`. */
-interface CodeBlockHeaderActionsOptions {
-  host: HTMLElement;
-  setHasHeaderActions: (value: boolean) => void;
-}
-
-/** Whether a light-DOM child of `host` claims the `header-actions` slot. Read from `children`
- *  rather than a `slotchange`, because the slot only exists once the header renders -- and
- *  whether the header renders at all is exactly what this answers for a code block with no
- *  filename, language, copy control or collapse toggle. */
-function codeBlockHasHeaderActions(host: HTMLElement): boolean {
-  return Array.from(host.children).some(
-    (child) => child.getAttribute('slot') === 'header-actions'
-  );
-}
-
-/** Tracks slot claims before the header and its slot exist. */
-export class CodeBlockHeaderActionsController {
-  private readonly observer: OwnedMutationObserver;
-  private observing = false;
-
-  constructor(private readonly options: CodeBlockHeaderActionsOptions) {
-    this.observer = new OwnedMutationObserver(options.host, () => this.sync());
-  }
-
-  sync(): void {
-    this.options.setHasHeaderActions(codeBlockHasHeaderActions(this.options.host));
-  }
-
-  observe(): void {
-    if (this.observing) return;
-    this.observing = true;
-    this.sync();
-    this.observer.observe(this.options.host, {
-      childList: true,
-      attributes: true,
-      attributeFilter: ['slot'],
-      subtree: true,
-    });
-  }
-
-  disconnect(): void {
-    this.observer.clear();
-    this.observing = false;
-  }
 }

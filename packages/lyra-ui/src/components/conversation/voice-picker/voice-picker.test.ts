@@ -2,8 +2,10 @@ import { resolvedColorIn } from '../../../../test/shadow-style.js';
 import { measureListboxRow } from '../../../../test/row-style.js';
 import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
-import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import '../../lr-voice-picker.js';
 import type { LyraVoicePicker } from '../../lr-voice-picker.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
@@ -675,6 +677,10 @@ describe('open and synthetic stale-row theme cssprops', () => {
     const stale = syntheticRow(el);
     const label = stale.querySelector('[part="option-label"]') as HTMLElement;
 
+    await waitUntil(
+      () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(1, 2, 3)',
+      'open trigger border never settled',
+    );
     expect(getComputedStyle(trigger(el)).borderTopColor).to.equal('rgb(1, 2, 3)');
     expect(getComputedStyle(stale).borderTopStyle).to.equal('dotted');
     expect(getComputedStyle(stale).borderTopColor).to.equal('rgb(4, 5, 6)');
@@ -689,10 +695,13 @@ describe('open and synthetic stale-row theme cssprops', () => {
     await el.updateComplete;
     const stale = syntheticRow(el);
     const label = stale.querySelector('[part="option-label"]') as HTMLElement;
+    const expectedBrand = resolvedColor(el, 'var(--lr-color-brand)');
 
-    expect(getComputedStyle(trigger(el)).borderTopColor).to.equal(
-      resolvedColor(el, 'var(--lr-color-brand)'),
+    await waitUntil(
+      () => getComputedStyle(trigger(el)).borderTopColor === expectedBrand,
+      'open trigger border never settled to brand token',
     );
+    expect(getComputedStyle(trigger(el)).borderTopColor).to.equal(expectedBrand);
     expect(getComputedStyle(stale).borderTopStyle).to.equal('dashed');
     expect(getComputedStyle(stale).borderTopColor).to.equal(
       resolvedColor(el, 'var(--lr-color-border)', stale),
@@ -726,14 +735,19 @@ describe('open and synthetic stale-row theme cssprops', () => {
     const defaultedStale = syntheticRow(defaulted);
     const themedLabel = themedStale.querySelector('[part="option-label"]') as HTMLElement;
     const defaultedLabel = defaultedStale.querySelector('[part="option-label"]') as HTMLElement;
+    const expectedDefaultBrand = resolvedColor(defaulted, 'var(--lr-color-brand)');
 
+    await waitUntil(
+      () =>
+        getComputedStyle(trigger(themed)).borderTopColor === 'rgb(1, 2, 3)' &&
+        getComputedStyle(trigger(defaulted)).borderTopColor === expectedDefaultBrand,
+      'open trigger borders never settled',
+    );
     expect(getComputedStyle(trigger(themed)).borderTopColor).to.equal('rgb(1, 2, 3)');
     expect(getComputedStyle(themedStale).borderTopStyle).to.equal('dotted');
     expect(getComputedStyle(themedStale).borderTopColor).to.equal('rgb(4, 5, 6)');
     expect(getComputedStyle(themedLabel).fontStyle).to.equal('normal');
-    expect(getComputedStyle(trigger(defaulted)).borderTopColor).to.equal(
-      resolvedColor(defaulted, 'var(--lr-color-brand)'),
-    );
+    expect(getComputedStyle(trigger(defaulted)).borderTopColor).to.equal(expectedDefaultBrand);
     expect(getComputedStyle(defaultedStale).borderTopStyle).to.equal('dashed');
     expect(getComputedStyle(defaultedStale).borderTopColor).to.equal(
       resolvedColor(defaulted, 'var(--lr-color-border)', defaultedStale),
@@ -3666,5 +3680,262 @@ it('preserves the playing preview color and border while hovered and pressed', a
   } finally {
     await resetMouse();
     restore();
+  }
+});
+
+it('rebases typed filter queries on close, form reset, and non-typing reopen', async () => {
+  const form = await fixture<HTMLFormElement>(html`
+    <form>
+      <lr-voice-picker name="voice" allow-custom value="aria" .catalog=${OBJECT_CATALOG}></lr-voice-picker>
+    </form>
+  `);
+  const el = form.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+  await el.updateComplete;
+
+  input(el).value = 'stale-voice';
+  input(el).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(rows(el).length).to.equal(0);
+
+  el.open = false;
+  await el.updateComplete;
+  el.open = true;
+  await el.updateComplete;
+  expect(input(el).value).to.equal('Aria');
+  expect(Array.from(rows(el), (row) => row.dataset['value'])).to.include('aria');
+
+  input(el).value = 'unsaved-voice';
+  input(el).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  form.reset();
+  await el.updateComplete;
+  expect(input(el).value).to.equal('Aria');
+});
+
+it('syncs data-invalid when disabled, fieldset disabled, or custom validity flips', async () => {
+  const fieldset = await fixture<HTMLFieldSetElement>(html`
+    <fieldset>
+      <lr-voice-picker required .catalog=${CATALOG}></lr-voice-picker>
+    </fieldset>
+  `);
+  const el = fieldset.querySelector<LyraVoicePicker>('lr-voice-picker')!;
+  await el.updateComplete;
+
+  el.reportValidity();
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+  el.disabled = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+  fieldset.disabled = true;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+  fieldset.disabled = false;
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+  el.value = 'alloy';
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+  el.setCustomValidity('Rejected');
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+  el.setCustomValidity('');
+  await el.updateComplete;
+  expect(el.hasAttribute('data-invalid')).to.equal(false);
+});
+
+it('applies interactive transitions and paints the user-invalid resting border on trigger and combobox', async () => {
+  const el = await fixture<LyraVoicePicker>(html`
+    <lr-voice-picker
+      data-lr-theme-scope
+      required
+      .catalog=${CATALOG}
+      style="--lr-transition-fast: 0s; --lr-form-control-invalid-border-color: rgb(201, 21, 31);"
+    ></lr-voice-picker>
+  `);
+  el.open = true;
+  await el.updateComplete;
+  const option = rows(el)[0]!;
+  for (const part of [trigger(el), option]) {
+    const properties = getComputedStyle(part).transitionProperty;
+    expect(properties).to.include('background-color');
+    expect(properties).to.include('border-color');
+    expect(properties).to.include('color');
+  }
+
+  el.open = false;
+  await el.updateComplete;
+  if (!supportsCustomStates || !supportsStateSelector) return;
+
+  expect(getComputedStyle(trigger(el)).borderTopColor).to.not.equal('rgb(201, 21, 31)');
+  el.reportValidity();
+  el.blur();
+  await el.updateComplete;
+  await waitUntil(
+    () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(201, 21, 31)',
+    'user-invalid trigger border never painted',
+  );
+
+  el.allowCustom = true;
+  await el.updateComplete;
+  const combobox = el.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+  await waitUntil(
+    () => getComputedStyle(combobox).borderTopColor === 'rgb(201, 21, 31)',
+    'user-invalid combobox border never painted',
+  );
+  await focusByKeyboard(input(el));
+  expect(getComputedStyle(combobox).borderTopColor).to.not.equal('rgb(201, 21, 31)');
+});
+
+for (const mutation of ['close-popup', 'change-value'] as const) {
+  it(`starts no orphaned preview when an uncanceled lr-preview-request listener executes ${mutation}`, async () => {
+    let playCalls = 0;
+    const restore = stubMediaPlay(() => {
+      playCalls += 1;
+      return Promise.resolve();
+    });
+    try {
+      const el = await fixture<LyraVoicePicker>(
+        html`<lr-voice-picker .catalog=${PREVIEW_CATALOG} value="aria"></lr-voice-picker>`,
+      );
+      const changes: Array<string | null> = [];
+      el.addEventListener('lr-preview-change', (event) => changes.push(event.detail.voiceId));
+
+      if (mutation === 'close-popup') {
+        el.open = true;
+        await el.updateComplete;
+        el.addEventListener('lr-preview-request', () => {
+          el.open = false;
+        }, { once: true });
+        const novaPreview = rows(el)[2]!.querySelector<HTMLElement>('[part="option-preview"]')!;
+        novaPreview.click();
+      } else {
+        el.addEventListener('lr-preview-request', () => {
+          el.value = 'sage';
+        }, { once: true });
+        previewButton(el).click();
+      }
+
+      await Promise.resolve();
+      await el.updateComplete;
+      expect(playCalls).to.equal(0);
+      expect(changes).to.deep.equal([]);
+      expect((el as unknown as { audioEl?: HTMLAudioElement }).audioEl === undefined).to.equal(true);
+    } finally {
+      restore();
+    }
+  });
+}
+
+for (const invalidation of ['withoutPreview', 'catalog'] as const) {
+  for (const outcome of ['resolve', 'reject', 'dom-error'] as const) {
+    it(`silently retires a pending preview on ${outcome} when ${invalidation} changes before update`, async () => {
+      let releasePending: (() => void) | undefined;
+      const restore = stubMediaPlay(() => {
+        if (outcome === 'resolve') return Promise.resolve();
+        if (outcome === 'reject') return Promise.reject(new Error('play blocked'));
+        return new Promise<void>((resolve) => {
+          releasePending = resolve;
+        });
+      });
+      try {
+        const el = await fixture<LyraVoicePicker>(
+          html`<lr-voice-picker .catalog=${PREVIEW_CATALOG} value="aria"></lr-voice-picker>`,
+        );
+        const changes: Array<string | null> = [];
+        el.addEventListener('lr-preview-change', (event) => changes.push(event.detail.voiceId));
+        const beforeFailures = sinkTexts().filter((text) => text === 'Voice preview unavailable.').length;
+
+        previewButton(el).click();
+        const audio = (el as unknown as { audioEl?: HTMLAudioElement }).audioEl;
+        expect(audio !== undefined).to.equal(true);
+
+        if (invalidation === 'withoutPreview') el.withoutPreview = true;
+        else el.catalog = [{ ...PREVIEW_CATALOG[0]! }];
+
+        if (outcome === 'dom-error') audio!.dispatchEvent(new Event('error'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await el.updateComplete;
+
+        expect(changes).to.deep.equal([]);
+        expect((el as unknown as { audioEl?: HTMLAudioElement }).audioEl === undefined).to.equal(true);
+        expect(audio!.hasAttribute('src')).to.equal(false);
+        expect(sinkTexts().filter((text) => text === 'Voice preview unavailable.').length).to.equal(beforeFailures);
+      } finally {
+        releasePending?.();
+        restore();
+      }
+    });
+  }
+}
+
+it('inherits HighlightText on active and selected option metadata, badge, and preview action under forced colors', async () => {
+  const el = await fixture<LyraVoicePicker>(
+    html`<lr-voice-picker value="retired-voice" .catalog=${PREVIEW_CATALOG}></lr-voice-picker>`,
+  );
+  el.open = true;
+  await el.updateComplete;
+  await waitUntil(() => {
+    const box = el.shadowRoot!.querySelector<HTMLElement>('[part="listbox"]');
+    return box !== null && box.style.left !== '' && box.getBoundingClientRect().height > 0;
+  }, 'listbox was never placed');
+  trigger(el).dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+
+  const active = el.shadowRoot!.querySelector<HTMLElement>('[part="option"][data-active]')!;
+  const meta = active.querySelector<HTMLElement>('[part="option-meta"]')!;
+  const rowPreview = active.querySelector<HTMLElement>('[part="option-preview"]')!;
+  const selected = el.shadowRoot!.querySelector<HTMLElement>('[part="option"][aria-selected="true"]')!;
+  const badge = selected.querySelector<HTMLElement>('[part="option-badge"]')!;
+  expect([active !== null, meta !== null, rowPreview !== null, selected !== null, badge !== null]).to.deep.equal([
+    true, true, true, true, true,
+  ]);
+  expect(active === selected).to.equal(false);
+
+  await setForcedColors('active');
+  const probe = document.createElement('span');
+  probe.style.backgroundColor = 'Highlight';
+  probe.style.color = 'HighlightText';
+  el.parentElement!.append(probe);
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const highlight = getComputedStyle(probe).backgroundColor;
+    const highlightText = getComputedStyle(probe).color;
+    await waitUntil(
+      () =>
+        getComputedStyle(active).backgroundColor === highlight &&
+        getComputedStyle(meta).color === highlightText &&
+        getComputedStyle(rowPreview).color === highlightText &&
+        getComputedStyle(selected).backgroundColor === highlight &&
+        getComputedStyle(badge).color === highlightText,
+      'active and selected option children never inherited HighlightText under forced colors',
+    );
+
+    await hoverUntilMatched(rowPreview, 'row preview never matched :hover under forced colors');
+    await waitUntil(
+      () =>
+        getComputedStyle(rowPreview).color === highlightText &&
+        getComputedStyle(rowPreview).backgroundColor === 'rgba(0, 0, 0, 0)',
+      'hovered row preview did not preserve HighlightText contrast under forced colors',
+    );
+    await sendMouse({ type: 'down' });
+    await settlePointer();
+    expect(getComputedStyle(rowPreview).color).to.equal(highlightText);
+    expect(getComputedStyle(rowPreview).backgroundColor).to.equal('rgba(0, 0, 0, 0)');
+  } finally {
+    probe.remove();
+    el.remove();
+    await resetMouse();
+    await setForcedColors('none');
   }
 });

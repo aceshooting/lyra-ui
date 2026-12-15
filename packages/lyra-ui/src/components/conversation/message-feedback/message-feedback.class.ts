@@ -1,7 +1,7 @@
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { relayNativeEvent } from '../../../internal/native-event-relay.js';
 import { normalizeLengthLimit } from '../../../internal/length-constraints.js';
-import { nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
+import { AutocorrectState, nativeAutocorrectAttribute } from '../../../internal/native-text-control.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import {
@@ -12,10 +12,11 @@ import {
   type TemplateResult,
 } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { thumbIcon } from '../../../internal/icons.js';
 import { nextId } from '../../../internal/a11y.js';
-import { deepActiveElementIn } from '../../../internal/active-element.js';
+import { activeElementIn, deepActiveElementIn } from '../../../internal/active-element.js';
 import { composedContains } from '../../../internal/overlay-stack.js';
 import {
   getOwnDataDescriptor,
@@ -26,7 +27,6 @@ import {
 import {
   autocorrectConverter,
   declaredDefaultConverter,
-  normalizeAutocorrect,
   omittedEmptyStringConverter,
   trueDefaultSpellcheckConverter,
 } from '../../../internal/converters.js';
@@ -183,6 +183,8 @@ interface PendingMessageFeedbackSubmission {
   readonly detail: MessageFeedbackDetailConfiguration | undefined;
   readonly detailFor: MessageFeedbackDetailFor;
   readonly previousRating: MessageFeedbackValue;
+  readonly previousReasonIds: readonly string[];
+  readonly previousCommentDraft: string;
   readonly panelWasOpen: boolean;
   settlement?: PendingSubmissionSettlement;
 }
@@ -328,18 +330,18 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   /** Native autocapitalization hint for the optional comment textarea. Empty preserves its default. */
   @property({ converter: omittedEmptyStringConverter }) override autocapitalize = '';
 
-  private autocorrectValue = true;
+  private readonly autocorrectState = new AutocorrectState(this, true);
 
   /** Native autocorrect state for the optional comment textarea. Reads are boolean; writes also
-   *  accept the legacy `'off'` and `'false'` string forms. */
+   *  accept the legacy `'off'` and `'false'` string forms.
+   * @default true
+   */
   @property({ converter: autocorrectConverter })
   override get autocorrect(): boolean {
-    return this.autocorrectValue;
+    return this.autocorrectState.value;
   }
   override set autocorrect(next: boolean | string) {
-    const previous = this.autocorrectValue;
-    this.autocorrectValue = normalizeAutocorrect(next);
-    this.requestUpdate('autocorrect', previous);
+    this.autocorrectState.set(next);
   }
 
   /** Native wrapping mode for the optional comment textarea. Removing `wrap` restores `'soft'`. */
@@ -411,9 +413,14 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     (this.rating === 'down' ? this.downButtonEl : this.upButtonEl)?.focus(options);
   }
 
+  /** Blurs whichever internal thumb or open-panel control currently holds focus. */
   override blur(): void {
-    this.upButtonEl?.blur();
-    this.downButtonEl?.blur();
+    const active = this.isConnected ? activeElementIn(this.shadowRoot) : null;
+    if (active && 'blur' in active && typeof active.blur === 'function') {
+      (active as HTMLElement).blur();
+      return;
+    }
+    super.blur();
   }
 
   /** Activates the thumb matching the current rating (the up thumb when unset). */
@@ -470,6 +477,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       (name === 'rating' || name === 'detail' || name === 'detailFor' || name === 'pending') &&
       !(name === 'rating' && internalRatingWrite)
     ) {
+      if (name === 'rating') this.pendingInternalRating = undefined;
       this.focusGeneration = (this.focusGeneration ?? 0) + 1;
       if (
         this.pendingSubmission &&
@@ -481,22 +489,24 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     super.requestUpdate(name, oldValue, options);
   }
 
-
-  override disconnectedCallback(): void {
+  private resetTransientState(): void {
     this.lifecycleGeneration += 1;
     this.invalidatePendingSubmission();
+    this.panelOpen = false;
+    this.commentLengthError = false;
     this.upToolbarAction.releaseTabIndex?.();
     this.downToolbarAction.releaseTabIndex?.();
+  }
+
+  override disconnectedCallback(): void {
+    this.resetTransientState();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.sink.adopted();
-    this.lifecycleGeneration += 1;
-    this.invalidatePendingSubmission();
-    this.upToolbarAction.releaseTabIndex?.();
-    this.downToolbarAction.releaseTabIndex?.();
+    this.resetTransientState();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -553,6 +563,10 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   }
 
   private setRatingFromInteraction(rating: MessageFeedbackValue): void {
+    if (rating === this.rating) {
+      if (this.pendingInternalRating?.rating !== rating) this.pendingInternalRating = undefined;
+      return;
+    }
     this.pendingInternalRating = { rating };
     this.rating = rating;
   }
@@ -560,6 +574,9 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
   private activateThumb(next: MessageFeedbackRating): void {
     if (this.disabled || this.pending) return;
     const previousRating = this.rating;
+    const previousPanelOpen = this.panelOpen;
+    const previousReasonIds = [...this.selectedReasonIds];
+    const previousCommentDraft = this.commentDraft;
     if (this.rating === next) {
       if (this.panelOpen) {
         this.setRatingFromInteraction(null);
@@ -568,7 +585,13 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         this.commentDraft = '';
         this.emit('lr-feedback-change', { rating: null });
         if (!this.feedbackIsCurrent(null)) return;
-        this.requestSubmission({ rating: null, reasonIds: [], comment: '' }, previousRating, true);
+        this.requestSubmission(
+          { rating: null, reasonIds: [], comment: '' },
+          previousRating,
+          true,
+          previousReasonIds,
+          previousCommentDraft,
+        );
         return;
       }
       if (this.detailApplies(next) && this.hasDetailContent) {
@@ -580,7 +603,13 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       this.setRatingFromInteraction(null);
       this.emit('lr-feedback-change', { rating: null });
       if (!this.feedbackIsCurrent(null)) return;
-      this.requestSubmission({ rating: null, reasonIds: [], comment: '' }, previousRating, false);
+      this.requestSubmission(
+        { rating: null, reasonIds: [], comment: '' },
+        previousRating,
+        false,
+        previousReasonIds,
+        previousCommentDraft,
+      );
       return;
     }
     this.selectedReasonIds = [];
@@ -589,7 +618,13 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.panelOpen = this.detailApplies(next) && this.hasDetailContent;
     this.emit('lr-feedback-change', { rating: next });
     if (!this.panelOpen && this.feedbackIsCurrent(next)) {
-      this.requestSubmission({ rating: next, reasonIds: [], comment: '' }, previousRating, false);
+      this.requestSubmission(
+        { rating: next, reasonIds: [], comment: '' },
+        previousRating,
+        previousPanelOpen,
+        previousReasonIds,
+        previousCommentDraft,
+      );
     }
   }
 
@@ -609,10 +644,16 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     this.closePanel();
   };
 
+  private stopReasonChipEvent = (event: Event): void => {
+    event.stopPropagation();
+  };
+
   private toggleReason(id: string, event: Event, detail: MessageFeedbackDetailConfiguration | undefined): void {
-    if (this.disabled || this.pending || event.defaultPrevented || detail !== this.detail || !this.panelOpen ||
+    const vetoed = event.defaultPrevented;
+    event.stopPropagation();
+    event.preventDefault();
+    if (this.disabled || this.pending || vetoed || detail !== this.detail || !this.panelOpen ||
       !this.detailReasons.some(reason => reason.id === id)) {
-      event.preventDefault();
       return;
     }
     this.reconcileReasons();
@@ -771,6 +812,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       return;
     }
     this.setRatingFromInteraction(transaction.previousRating);
+    this.selectedReasonIds = [...transaction.previousReasonIds];
+    this.commentDraft = transaction.previousCommentDraft;
     this.panelOpen = transaction.panelWasOpen;
     this.scheduleSettlementFocus(
       transaction,
@@ -784,7 +827,7 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     return this.settlePendingSubmission('finalize', submissionId);
   }
 
-  /** Reverts a live held submit to the rating preceding it. Pass its event `submissionId`; the
+  /** Reverts a live held submit to the rating and draft preceding it. Pass its event `submissionId`; the
    *  restricted legacy no-argument form follows `finalizePendingSubmit()`. Returns whether it won. */
   revertPendingSubmit(submissionId?: string): boolean {
     return this.settlePendingSubmission('revert', submissionId);
@@ -795,6 +838,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
     detail: Omit<MessageFeedbackSubmitDetail, 'submissionId'>,
     previousRating: MessageFeedbackValue,
     panelWasOpen: boolean,
+    previousReasonIds: readonly string[],
+    previousCommentDraft: string,
   ): void {
     if (this.submissionRequestDispatching) return;
     this.submissionRequestDispatching = true;
@@ -810,6 +855,8 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
         detail: this.detail,
         detailFor: this.detailFor,
         previousRating,
+        previousReasonIds: [...previousReasonIds],
+        previousCommentDraft,
         panelWasOpen,
       };
       // Install before dispatch: a listener can synchronously select the first matching outcome.
@@ -839,14 +886,17 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
       return;
     }
     this.reconcileReasons();
+    const reasonIds = [...this.selectedReasonIds];
     this.requestSubmission(
       {
         rating: this.rating,
-        reasonIds: [...this.selectedReasonIds],
+        reasonIds,
         comment: this.detailCommentable ? this.commentDraft.trim() : '',
       },
       this.rating,
       true,
+      reasonIds,
+      this.commentDraft,
     );
   };
 
@@ -897,12 +947,12 @@ export class LyraMessageFeedback extends LyraElement<LyraMessageFeedbackEventMap
                             (reason) => html`
                               <lr-chip
                                 toggleable
-                                .selected=${selectedReasons.has(reason.id)}
+                                .selected=${live(selectedReasons.has(reason.id))}
                                 .disabled=${this.disabled || this.pending}
                                 @lr-chip-toggle-request=${(event: Event) => {
-                                  event.stopPropagation();
                                   this.toggleReason(reason.id, event, renderedDetail);
                                 }}
+                                @lr-chip-change=${this.stopReasonChipEvent}
                                 >${reason.label}</lr-chip
                               >
                             `

@@ -9,13 +9,13 @@ import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentRef } from '../../../ai/types.js';
 import { mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
+import { isComposedFocusAvailable } from '../../../internal/focus-navigation.js';
 import {
-  getOwnDataDescriptor,
-  projectFrozenRows,
-  readOwnArrayLength,
-  MISSING_OWN_DATA_DESCRIPTOR,
-  UNSAFE_OWN_DATA_DESCRIPTOR,
-} from '../../../internal/data-descriptors.js';
+  EMPTY_CANONICAL_PROMPT_QUEUE_ITEMS,
+  projectPromptQueueItems,
+  toPromptQueueItem,
+  type CanonicalPromptQueueItem,
+} from '../../../internal/prompt-queue-projection.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
@@ -48,173 +48,8 @@ export interface LyraPromptQueueEventMap {
   'lr-send-now': CustomEvent<LyraEventDetailSnapshot<{ item: PromptQueueItem }>>;
 }
 
-const MAX_PROJECTED_QUEUE_ITEMS = 10_000;
-const MAX_PROJECTED_QUEUE_ATTACHMENTS = 10_000;
 const QUEUE_PAGE_SIZE = 20;
 const ATTACHMENT_PREVIEW_SIZE = 50;
-interface QueueAttachmentBudget { remaining: number; readonly onTruncate: (omitted: number) => void; }
-
-interface CanonicalPromptQueueAttachment {
-  readonly id: string;
-  readonly name: string;
-  readonly mimeType?: string;
-  readonly uri?: string;
-  readonly version?: string;
-}
-
-/** An admitted row keeps its source only as an opaque identity. All later reads use copied data. */
-interface CanonicalPromptQueueItem {
-  readonly source: PromptQueueItem;
-  readonly id: string;
-  readonly value: string;
-  readonly attachments?: readonly CanonicalPromptQueueAttachment[];
-  readonly createdAt?: number;
-  readonly metadata?: unknown;
-}
-
-const canonicalByExportedItem = new WeakMap<object, CanonicalPromptQueueItem>();
-
-const EMPTY_CANONICAL_PROMPT_QUEUE_ITEMS: readonly CanonicalPromptQueueItem[] = Object.freeze([]);
-
-function valueOfDescriptor(descriptor: ReturnType<typeof getOwnDataDescriptor>): unknown {
-  return descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-    ? undefined
-    : descriptor.value;
-}
-
-function projectPromptQueueAttachment(value: unknown): CanonicalPromptQueueAttachment | undefined {
-  try {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    const idDescriptor = getOwnDataDescriptor(value, 'id');
-    const nameDescriptor = getOwnDataDescriptor(value, 'name');
-    const mimeTypeDescriptor = getOwnDataDescriptor(value, 'mimeType');
-    const uriDescriptor = getOwnDataDescriptor(value, 'uri');
-    const versionDescriptor = getOwnDataDescriptor(value, 'version');
-    if (
-      [idDescriptor, nameDescriptor, mimeTypeDescriptor, uriDescriptor, versionDescriptor]
-        .some((descriptor) => descriptor === UNSAFE_OWN_DATA_DESCRIPTOR)
-    ) return undefined;
-
-    const id = valueOfDescriptor(idDescriptor);
-    const name = valueOfDescriptor(nameDescriptor);
-    if (typeof id !== 'string' || id.trim().length === 0 || typeof name !== 'string') return undefined;
-
-    const mimeType = valueOfDescriptor(mimeTypeDescriptor);
-    const uri = valueOfDescriptor(uriDescriptor);
-    const version = valueOfDescriptor(versionDescriptor);
-    return Object.freeze({
-      id,
-      name,
-      ...(typeof mimeType === 'string' ? { mimeType } : {}),
-      ...(typeof uri === 'string' ? { uri } : {}),
-      ...(typeof version === 'string' ? { version } : {}),
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function projectPromptQueueAttachments(value: unknown, budget: QueueAttachmentBudget): readonly CanonicalPromptQueueAttachment[] | undefined {
-  try {
-    if (!Array.isArray(value)) return undefined;
-    const sourceLength = readOwnArrayLength(value);
-    if (sourceLength === undefined) return undefined;
-
-    const attachments: CanonicalPromptQueueAttachment[] = [];
-    const length = Math.min(sourceLength, budget.remaining);
-    if (length < sourceLength) budget.onTruncate(sourceLength - length);
-    for (let index = 0; index < length; index += 1) {
-      budget.remaining--;
-      const descriptor = getOwnDataDescriptor(value, String(index));
-      if (
-        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
-        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR
-      ) continue;
-      const attachment = projectPromptQueueAttachment(descriptor.value);
-      if (attachment) attachments.push(attachment);
-    }
-    return Object.freeze(attachments);
-  } catch {
-    return undefined;
-  }
-}
-
-function projectPromptQueueItem(value: unknown, budget: QueueAttachmentBudget): CanonicalPromptQueueItem | undefined {
-  try {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    const owned = canonicalByExportedItem.get(value);
-    if (owned && (owned.attachments?.length ?? 0) <= budget.remaining) {
-      budget.remaining -= owned.attachments?.length ?? 0;
-      return owned;
-    }
-    const idDescriptor = getOwnDataDescriptor(value, 'id');
-    const valueDescriptor = getOwnDataDescriptor(value, 'value');
-    const attachmentsDescriptor = getOwnDataDescriptor(value, 'attachments');
-    const createdAtDescriptor = getOwnDataDescriptor(value, 'createdAt');
-    const metadataDescriptor = getOwnDataDescriptor(value, 'metadata');
-    if (
-      [idDescriptor, valueDescriptor, attachmentsDescriptor, createdAtDescriptor, metadataDescriptor]
-        .some((descriptor) => descriptor === UNSAFE_OWN_DATA_DESCRIPTOR)
-    ) return undefined;
-
-    const id = valueOfDescriptor(idDescriptor);
-    const prompt = valueOfDescriptor(valueDescriptor);
-    if (typeof id !== 'string' || id.trim().length === 0 || typeof prompt !== 'string') return undefined;
-
-    const attachmentsValue = valueOfDescriptor(attachmentsDescriptor);
-    const attachments = attachmentsDescriptor === MISSING_OWN_DATA_DESCRIPTOR || attachmentsValue === undefined
-      ? undefined
-      : projectPromptQueueAttachments(attachmentsValue, budget);
-    const createdAt = valueOfDescriptor(createdAtDescriptor);
-    const metadata = valueOfDescriptor(metadataDescriptor);
-    return Object.freeze({
-      source: value as PromptQueueItem,
-      id,
-      value: prompt,
-      ...(attachments === undefined ? {} : { attachments }),
-      ...(typeof createdAt === 'number' && Number.isFinite(createdAt) ? { createdAt } : {}),
-      ...(metadata !== undefined ? { metadata } : {}),
-    });
-  } catch {
-    return undefined;
-  }
-}
-
-function projectPromptQueueItems(value: unknown, onTruncate: (omitted: number) => void): readonly CanonicalPromptQueueItem[] {
-  const budget: QueueAttachmentBudget = { remaining: MAX_PROJECTED_QUEUE_ATTACHMENTS, onTruncate };
-  return projectFrozenRows(
-    value,
-    entry => projectPromptQueueItem(entry, budget),
-    MAX_PROJECTED_QUEUE_ITEMS,
-    EMPTY_CANONICAL_PROMPT_QUEUE_ITEMS,
-    item => item.id,
-  );
-}
-
-const exportedItems = new WeakMap<CanonicalPromptQueueItem, PromptQueueItem>();
-
-/** Canonical attachment records already implement the closed DocumentRef schema and are frozen.
- * Keep those arrays and unchanged exported rows stable across complete controlled proposals. */
-function toPromptQueueItem(item: CanonicalPromptQueueItem, value = item.value): PromptQueueItem {
-  let exported = exportedItems.get(item);
-  if (!exported) {
-    exported = Object.freeze({
-      id: item.id,
-      value: item.value,
-      ...(item.attachments === undefined ? {} : { attachments: item.attachments }),
-      ...(item.createdAt === undefined ? {} : { createdAt: item.createdAt }),
-      ...(item.metadata === undefined ? {} : { metadata: item.metadata as Record<string, unknown> }),
-    });
-    exportedItems.set(item, exported);
-    canonicalByExportedItem.set(exported, item);
-  }
-  if (value === item.value) return exported;
-  const edited = Object.freeze({ ...exported, value });
-  const canonical = Object.freeze({ ...item, source: edited, value });
-  canonicalByExportedItem.set(edited, canonical);
-  exportedItems.set(canonical, edited);
-  return edited;
-}
 
 /**
  * `<lr-prompt-queue>` — a controlled queue of follow-up prompts that can be edited, reordered,
@@ -414,9 +249,12 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const currentItems = this.effectiveItems;
     this.page = Math.min(this.page, Math.max(0, Math.ceil(currentItems.length / QUEUE_PAGE_SIZE) - 1));
     if (changed.has('items')) {
-      const byId = new Map(currentItems.map(item => [item.id, item]));
-      for (const [id, draft] of this.drafts) {
-        if (byId.get(id)?.value !== draft.sourceValue) this.drafts.delete(id);
+      if (this.drafts.size > 0) {
+        const byId = new Map<string, CanonicalPromptQueueItem>();
+        for (const item of currentItems) byId.set(item.id, item);
+        for (const [id, draft] of this.drafts) {
+          if (byId.get(id)?.value !== draft.sourceValue) this.drafts.delete(id);
+        }
       }
       this.resolveRequestedChange(currentItems);
     }
@@ -501,8 +339,9 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
     const internalActive = shadowFocusTarget(this);
     if (!mayRestoreHostFocus(this, pending.origin)) return;
     if (pending.pageAction) {
-      const pages = [...(this.renderRoot.querySelectorAll<HTMLElement>('[data-page-action]:not(:disabled)'))];
-      const page = pages.find(button => button.dataset['pageAction'] === pending.pageAction) ?? pages[0];
+      const pages = [...(this.renderRoot.querySelectorAll<HTMLElement>('[data-page-action]:not(:disabled)'))]
+        .filter((button) => isComposedFocusAvailable(button));
+      const page = pages.find((button) => button.dataset['pageAction'] === pending.pageAction) ?? pages[0];
       if (page) { if (internalActive !== page) page.focus(); return; }
     }
     if (!pending.targetId) {
@@ -513,12 +352,13 @@ export class LyraPromptQueue extends LyraElement<LyraPromptQueueEventMap> {
       .find((item) => item.dataset['id'] === pending.targetId);
     if (pending.editor && !this.readonly && !this.disabled) {
       const editor = targetItem?.querySelector<HTMLElement>('[part="editor"]');
-      if (editor) { editor.focus(); return; }
+      if (editor && isComposedFocusAvailable(editor)) { editor.focus(); return; }
     }
     const actions = [...(targetItem?.querySelectorAll<HTMLElement>('[data-action]') ?? [])];
     const isEnabled = (candidate: HTMLElement): boolean =>
       (candidate as HTMLElement & { disabled?: boolean }).disabled !== true &&
-      candidate.getAttribute('aria-disabled') !== 'true';
+      candidate.getAttribute('aria-disabled') !== 'true' &&
+      isComposedFocusAvailable(candidate);
     const equivalentAction = pending.action
       ? actions.find(
           (candidate) => candidate.dataset['action'] === pending.action && isEnabled(candidate),

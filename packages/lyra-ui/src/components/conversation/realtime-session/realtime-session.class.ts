@@ -19,6 +19,7 @@ import type { BadgeVariant } from '../../overlays/badge/badge.class.js';
 import { styles } from './realtime-session.styles.js';
 import { activeFocusFromHost, mayRestoreHostFocus, shadowFocusTarget } from '../../../internal/active-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { containShadowChildEvents, stopChildEvent } from '../../../internal/child-event-containment.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_realtimeSessionConnect, LYRA_DEFAULT_realtimeSessionConnected, LYRA_DEFAULT_realtimeSessionConnecting, LYRA_DEFAULT_realtimeSessionConnectionFailed, LYRA_DEFAULT_realtimeSessionDisconnect, LYRA_DEFAULT_realtimeSessionDisconnected, LYRA_DEFAULT_realtimeSessionError, LYRA_DEFAULT_realtimeSessionInterrupt, LYRA_DEFAULT_realtimeSessionLabel, LYRA_DEFAULT_realtimeSessionMute, LYRA_DEFAULT_realtimeSessionReconnecting, LYRA_DEFAULT_realtimeSessionUnmute, LYRA_DEFAULT_transcriptFeedInputLimit } from '../../../internal/default-strings/conversation.generated.js';
@@ -118,6 +119,12 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
 
   static override styles = [LyraElement.styles, styles];
 
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, ['input', 'change']);
+    return root;
+  }
+
   private _state: RealtimeConnectionState = 'disconnected';
   /** Connection state shown by the status badge and gating the connect/disconnect actions; unrecognized values fall back to `disconnected`. Reflects to the `state` attribute. */
   @property({ reflect: true, converter: CONNECTION_STATE })
@@ -211,12 +218,14 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.transferActionFocus = undefined;
     this.hostDescription.adopted();
     this.announcements.adopted();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    this.transferActionFocus = undefined;
     this.inputNotice = this.inputLimitMessage();
     const stateChanged = changed.has('state');
     const captureHidden =
@@ -224,21 +233,24 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     const captureDisabled = changed.has('muted') && changed.get('muted') === false && this.muted;
     if (!stateChanged && !captureHidden && !captureDisabled) return;
     const focused = (this.shadowRoot ? shadowFocusTarget(this) : activeFocusFromHost(this));
-    const focusedPart = focused?.getAttribute('part') ?? null;
     if (!focused) return;
-    if (captureDisabled && !stateChanged && !captureHidden && focusedPart === 'capture') {
-      this.transferActionFocus = { target: 'mute', origin: focused };
+    const focusedPart = focused.getAttribute('part');
+    if (!stateChanged) {
+      if (focusedPart === 'capture') {
+        this.transferActionFocus = {
+          target: captureHidden || this.state !== 'connected' ? 'connection' : 'mute',
+          origin: focused,
+        };
+      }
       return;
     }
     const shouldTransfer =
-      captureHidden && !stateChanged
-        ? focusedPart === 'capture'
-        : focused.closest('[part="controls"]') !== null ||
-          focusedPart === 'connect' ||
-          focusedPart === 'disconnect' ||
-          focusedPart === 'mute' ||
-          focusedPart === 'interrupt' ||
-          focusedPart === 'capture';
+      focused.closest('[part="controls"]') !== null ||
+      focusedPart === 'connect' ||
+      focusedPart === 'disconnect' ||
+      focusedPart === 'mute' ||
+      focusedPart === 'interrupt' ||
+      focusedPart === 'capture';
     if (shouldTransfer) this.transferActionFocus = { target: 'connection', origin: focused };
   }
 
@@ -273,12 +285,16 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
       }
     }
     const pending = this.transferActionFocus;
-    if ((stateChanged || changed.has('withoutCapture') || changed.has('muted')) && pending) {
-      this.transferActionFocus = undefined;
-      if (mayRestoreHostFocus(this, pending.origin)) {
-        const selector = pending.target === 'mute' ? '[part="mute"]' : '[part="connect"], [part="disconnect"]';
-        (this.renderRoot.querySelector(selector) as HTMLElement | null)?.focus();
-      }
+    this.transferActionFocus = undefined;
+    if (
+      pending &&
+      this.isConnected &&
+      pending.origin.ownerDocument === this.ownerDocument &&
+      (stateChanged || changed.has('withoutCapture') || changed.has('muted')) &&
+      mayRestoreHostFocus(this, pending.origin)
+    ) {
+      const selector = pending.target === 'mute' ? '[part="mute"]' : '[part="connect"], [part="disconnect"]';
+      (this.renderRoot.querySelector(selector) as HTMLElement | null)?.focus();
     }
     this.suppressNextStateAnnouncement = false;
   }
@@ -298,10 +314,6 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
     }
   }
 
-  private containNativeEvent = (event: Event): void => {
-    event.stopPropagation();
-  };
-
   override render(): TemplateResult {
     const hostLabel = this.getAttribute('aria-label');
     const label = hostLabel === '' ? '' : normalizeLabel(hostLabel) ??
@@ -313,8 +325,6 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
         ${ref(this.labelRegion)} part="base"
         aria-label=${label}
         aria-busy=${this.state === 'connecting' || this.state === 'reconnecting' ? 'true' : 'false'}
-        @input=${this.containNativeEvent}
-        @change=${this.containNativeEvent}
       >
         <header part="header">
           <lr-badge part="status" variant=${STATE_VARIANT[this.state]}>${this.stateLabel()}</lr-badge>
@@ -375,7 +385,7 @@ export class LyraRealtimeSession extends LyraElement<LyraRealtimeSessionEventMap
           .maxRenderedEntries=${this.transcriptOptions?.maxRenderedEntries ?? 500}
           .sessionId=${this.sessionId}
           .entries=${this.entries}
-          @lr-follow-change=${this.containNativeEvent}
+          @lr-follow-change=${stopChildEvent}
         ></lr-transcript-feed>
       </section>
     `;

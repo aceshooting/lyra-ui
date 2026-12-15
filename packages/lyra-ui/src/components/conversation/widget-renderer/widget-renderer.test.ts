@@ -1,4 +1,6 @@
 import { fixture, expect, html, oneEvent } from "@open-wc/testing";
+import { ReactiveElement } from 'lit';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import "../../lr-input.js";
 import "../../lr-widget-renderer.js";
 import { createWidgetDocument, type LyraWidgetNode } from "./resolve.js";
@@ -882,4 +884,160 @@ it('stops obsolete binding events after a synchronous document or state replacem
     get value() { el.document = null; return 'obsolete'; }
   } }));
   expect(changes).to.equal(0);
+});
+
+it('fails closed for a bound mapped control without a stable id even when bound state is absent or null', async () => {
+  const registry = createWidgetTypeRegistry([
+    [
+      'field',
+      {
+        tag: 'lr-input',
+        props: { value: 'string' },
+        interaction: 'control',
+        bindings: { value: { event: 'lr-input' } },
+      },
+    ],
+  ]);
+  for (const bindingState of [{}, { name: null }]) {
+    const el = await fixture<LyraWidgetRenderer>(
+      html`<lr-widget-renderer .registry=${registry} .bindingState=${bindingState}></lr-widget-renderer>`,
+    );
+    const errorEvent = oneEvent(el, 'lr-render-error');
+    const warnings = await captureWarnings(async () => {
+      el.document = documentFor({
+        type: 'field',
+        props: { value: { $bind: '/name' } },
+      });
+      await el.updateComplete;
+      const event = (await errorEvent) as CustomEvent<{ error: Error }>;
+      expect(event.detail.error).to.be.instanceOf(TypeError);
+    });
+    expect(warnings).to.deep.equal([
+      '[lr-widget-renderer] rejected stateful or actionable type "field" without a stable id',
+    ]);
+    expect(el.shadowRoot!.querySelector('lr-input') === null).to.equal(true);
+  }
+});
+
+it('keeps bound mapped controls quiet and interactive when bound state is absent or null', async () => {
+  const registry = createWidgetTypeRegistry([
+    [
+      'field',
+      {
+        tag: 'lr-input',
+        props: { value: 'string' },
+        interaction: 'control',
+        bindings: { value: { event: 'lr-input' } },
+      },
+    ],
+  ]);
+  for (const bindingState of [{}, { name: null }]) {
+    let el!: LyraWidgetRenderer;
+    const warnings = await captureWarnings(async () => {
+      el = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+        .registry=${registry}
+        .bindingState=${bindingState}
+        .document=${documentFor({
+          id: 'name-field',
+          type: 'field',
+          props: { value: { $bind: '/name' } },
+        })}
+      ></lr-widget-renderer>`);
+    });
+    expect(warnings).to.deep.equal([]);
+    const input = el.shadowRoot!.querySelector('lr-input') as HTMLElement & { value: string };
+    expect(input.value).to.equal('');
+    const changed = oneEvent(el, 'lr-widget-state-change');
+    input.dispatchEvent(
+      new CustomEvent('lr-input', {
+        bubbles: true,
+        composed: true,
+        detail: { value: 'Grace' },
+      }),
+    );
+    expect((await changed).detail).to.deep.equal({
+      path: '/name',
+      value: 'Grace',
+      nodeId: 'name-field',
+      nodeKey: 'id:name-field',
+      nodePath: '0',
+      prop: 'value',
+    });
+  }
+});
+
+it('restores upgraded defaults without cross-document poisoning after adopting a lazily upgraded widget', async () => {
+  const tag = 'widget-adopted-late-probe';
+  const registry = createWidgetTypeRegistry([
+    ['late', { tag, interaction: 'none', props: { label: 'string' } }],
+  ]);
+  const adoptedEl = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+    .registry=${registry}
+    .document=${documentFor({ type: 'late', props: { label: 'AdoptedAssigned' } })}
+  ></lr-widget-renderer>`);
+  const mainEl = await fixture<LyraWidgetRenderer>(html`<lr-widget-renderer
+    .registry=${registry}
+    .document=${documentFor({ type: 'late', props: { label: 'MainAssigned' } })}
+  ></lr-widget-renderer>`);
+
+  class AdoptedLateProbe extends ReactiveElement {
+    static override properties = { label: {} };
+    declare label: string;
+    constructor() {
+      super();
+      this.label = 'Default';
+    }
+  }
+  customElements.define(tag, AdoptedLateProbe);
+  const adoptedProbe = adoptedEl.shadowRoot!.querySelector(tag) as AdoptedLateProbe;
+  const mainProbe = mainEl.shadowRoot!.querySelector(tag) as AdoptedLateProbe;
+  await adoptedProbe.updateComplete;
+  await mainProbe.updateComplete;
+  expect(adoptedProbe.label).to.equal('AdoptedAssigned');
+  expect(mainProbe.label).to.equal('MainAssigned');
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const frameDoc = iframe.contentDocument!;
+  try {
+    expect(iframe.contentWindow!.customElements.get(tag)).to.equal(undefined);
+    frameDoc.adoptNode(adoptedEl);
+    frameDoc.body.append(adoptedEl);
+    await adoptedEl.updateComplete;
+
+    adoptedEl.document = documentFor({ type: 'late' });
+    await adoptedEl.updateComplete;
+    expect(adoptedEl.shadowRoot!.querySelector(tag) === adoptedProbe).to.equal(true);
+    expect(adoptedProbe.label).to.equal('Default');
+
+    mainEl.document = documentFor({ type: 'late' });
+    await mainEl.updateComplete;
+    expect(mainEl.shadowRoot!.querySelector(tag) === mainProbe).to.equal(true);
+    expect(mainProbe.label).to.equal('Default');
+  } finally {
+    adoptedEl.remove();
+    iframe.remove();
+  }
+});
+
+it('renders no template whitespace under white-space: pre-wrap', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"><lr-widget-renderer
+    .document=${documentFor({
+      type: 'col',
+      props: { gap: 's' },
+      children: [
+        {
+          type: 'row',
+          props: { gap: 's' },
+          children: [
+            { type: 'text', props: { value: 'Heading' }, children: ['Subtitle'] },
+            'Plain text child',
+          ],
+        },
+      ],
+    })}
+  ></lr-widget-renderer></div>`);
+  const renderer = container.querySelector<LyraWidgetRenderer>('lr-widget-renderer')!;
+  await renderer.updateComplete;
+  expect(renderedTemplateWhitespace(container)).to.deep.equal([]);
 });

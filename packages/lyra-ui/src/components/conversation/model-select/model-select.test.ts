@@ -1028,11 +1028,15 @@ describe("open and synthetic-row theme cssprops", () => {
       row.hasAttribute("data-synthetic")
     ) as HTMLElement;
 
-    expect(getComputedStyle(trigger(el)).borderTopColor).to.equal(
-      "rgb(1, 2, 3)"
+    await waitUntil(
+      () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(1, 2, 3)',
+      'open trigger border never settled'
     );
-    expect(getComputedStyle(synthetic).borderTopStyle).to.equal("dotted");
-    expect(getComputedStyle(synthetic).borderTopColor).to.equal("rgb(4, 5, 6)");
+    expect(getComputedStyle(trigger(el)).borderTopColor).to.equal(
+      'rgb(1, 2, 3)'
+    );
+    expect(getComputedStyle(synthetic).borderTopStyle).to.equal('dotted');
+    expect(getComputedStyle(synthetic).borderTopColor).to.equal('rgb(4, 5, 6)');
   });
 });
 
@@ -2771,8 +2775,12 @@ describe("--lr-model-select-option-active-bg", () => {
     const active = el.shadowRoot!.querySelector<HTMLElement>(
       '[part="option"][data-active]'
     )!;
-    expect(active).to.exist;
-    expect(getComputedStyle(active).backgroundColor).to.equal("rgb(10, 20, 30)");
+    expect(active !== null).to.equal(true);
+    await waitUntil(
+      () => getComputedStyle(active).backgroundColor === 'rgb(10, 20, 30)',
+      'active option background never settled'
+    );
+    expect(getComputedStyle(active).backgroundColor).to.equal('rgb(10, 20, 30)');
   });
 
   it("renders byte-identically to the shared token default when unset", async () => {
@@ -2781,12 +2789,17 @@ describe("--lr-model-select-option-active-bg", () => {
     )) as LyraModelSelect;
     el.open = true;
     await el.updateComplete;
-      const row = rows(el)[0]!;
-    row.setAttribute("data-active", "");
+    const row = rows(el)[0]!;
+    const expected = resolvedColorIn(el.shadowRoot!, 'var(--lr-color-brand-quiet)');
+    row.setAttribute('data-active', '');
+    await waitUntil(
+      () => getComputedStyle(row).backgroundColor === expected,
+      'active option background never settled to shared token default'
+    );
     const before = getComputedStyle(row).backgroundColor;
     el.style.setProperty(
-      "--lr-model-select-option-active-bg",
-      "var(--lr-color-brand-quiet)"
+      '--lr-model-select-option-active-bg',
+      'var(--lr-color-brand-quiet)'
     );
     expect(getComputedStyle(row).backgroundColor).to.equal(before);
   });
@@ -3802,6 +3815,12 @@ it("paints the selected and keyboard-active options with the system highlight un
   try {
     if (!matchMedia("(forced-colors: active)").matches) return;
     const highlight = getComputedStyle(probe).backgroundColor;
+    await waitUntil(
+      () =>
+        getComputedStyle(selected!).backgroundColor === highlight &&
+        getComputedStyle(active!).backgroundColor === highlight,
+      'selected and active options never settled to Highlight'
+    );
     expect([getComputedStyle(selected!).backgroundColor, getComputedStyle(active!).backgroundColor])
       .to.deep.equal([highlight, highlight]);
   } finally {
@@ -3904,5 +3923,216 @@ describe('catalog picker reflection, mode focus, and RTL alignment', () => {
     const nested = ancestor.querySelector<LyraModelSelect>('lr-model-select')!;
     await nested.updateComplete;
     expect(getComputedStyle(input(nested)).textAlign).to.equal('right');
+  });
+
+  it('clears the value attribute without re-reflecting when defaultValue is set to empty or nullish', async () => {
+    const el = await fixture<LyraModelSelect>(
+      html`<lr-model-select value="llama3.1" .catalog=${CATALOG}></lr-model-select>`,
+    );
+    await el.updateComplete;
+
+    el.defaultValue = '';
+    expect(el.hasAttribute('value')).to.equal(false);
+    await el.updateComplete;
+    expect(el.defaultValue).to.equal('');
+    expect(el.value).to.equal('');
+    expect(el.hasAttribute('value')).to.equal(false);
+
+    el.defaultValue = 'mistral';
+    await el.updateComplete;
+    expect(el.getAttribute('value')).to.equal('mistral');
+
+    (el as unknown as { defaultValue: string | null }).defaultValue = null;
+    await el.updateComplete;
+    expect(el.defaultValue).to.equal('');
+    expect(el.value).to.equal('');
+    expect(el.hasAttribute('value')).to.equal(false);
+  });
+
+  it('rebases typed filter queries on close, form reset, and non-typing reopen in free-text and searchable modes', async () => {
+    const freeForm = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-model-select name="model" allow-custom value="gpt-4.1" .catalog=${OBJECT_CATALOG}></lr-model-select>
+      </form>
+    `);
+    const free = freeForm.querySelector<LyraModelSelect>('lr-model-select')!;
+    await free.updateComplete;
+    input(free).value = 'stale-filter';
+    input(free).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await free.updateComplete;
+    expect(rows(free).length).to.equal(0);
+
+    free.open = false;
+    await free.updateComplete;
+    free.open = true;
+    await free.updateComplete;
+    expect(input(free).value).to.equal('GPT-4.1');
+    expect(Array.from(rows(free), (row) => row.dataset['value'])).to.include('gpt-4.1');
+
+    input(free).value = 'unsaved-draft';
+    input(free).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await free.updateComplete;
+    freeForm.reset();
+    await free.updateComplete;
+    expect(input(free).value).to.equal('GPT-4.1');
+    free.open = false;
+    await free.updateComplete;
+
+    const searchableForm = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-model-select name="model" searchable value="gpt-4.1" .catalog=${OBJECT_CATALOG}></lr-model-select>
+      </form>
+    `);
+    const searchable = searchableForm.querySelector<LyraModelSelect>('lr-model-select')!;
+    await searchable.updateComplete;
+    input(searchable).value = 'zzz';
+    input(searchable).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await searchable.updateComplete;
+    expect(Array.from(rows(searchable), (row) => row.dataset['value'])).to.deep.equal(['gpt-4.1']);
+
+    searchable.open = false;
+    await searchable.updateComplete;
+    searchable.open = true;
+    await searchable.updateComplete;
+    expect(input(searchable).value).to.equal('');
+    expect(Array.from(rows(searchable), (row) => row.dataset['value'])).to.deep.equal(['gpt-4.1', 'gpt-4.1-mini']);
+
+    input(searchable).value = 'zzz';
+    input(searchable).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await searchable.updateComplete;
+    searchableForm.reset();
+    await searchable.updateComplete;
+    expect(input(searchable).value).to.equal('');
+    expect(Array.from(rows(searchable), (row) => row.dataset['value'])).to.deep.equal(['gpt-4.1', 'gpt-4.1-mini']);
+
+    input(searchable).value = 'zzz';
+    input(searchable).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await searchable.updateComplete;
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true }));
+    await searchable.updateComplete;
+    expect(searchable.open).to.equal(false);
+    input(searchable).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    await searchable.updateComplete;
+    expect(searchable.open).to.equal(true);
+    expect(input(searchable).value).to.equal('');
+    expect(Array.from(rows(searchable), (row) => row.dataset['value'])).to.deep.equal(['gpt-4.1', 'gpt-4.1-mini']);
+  });
+
+  it('syncs data-invalid when disabled, fieldset disabled, or custom validity flips', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset>
+        <lr-model-select required .catalog=${CATALOG}></lr-model-select>
+      </fieldset>
+    `);
+    const el = fieldset.querySelector<LyraModelSelect>('lr-model-select')!;
+    await el.updateComplete;
+
+    el.reportValidity();
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+    el.disabled = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+    el.disabled = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+    fieldset.disabled = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+    fieldset.disabled = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+    el.value = 'llama3.1';
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+
+    el.setCustomValidity('Rejected');
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+    el.setCustomValidity('');
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('applies interactive transitions and paints the user-invalid resting border on trigger and combobox', async () => {
+    const el = await fixture<LyraModelSelect>(html`
+      <lr-model-select
+        data-lr-theme-scope
+        required
+        .catalog=${CATALOG}
+        style="--lr-transition-fast: 0s; --lr-form-control-invalid-border-color: rgb(201, 21, 31);"
+      ></lr-model-select>
+    `);
+    el.open = true;
+    await el.updateComplete;
+    const option = rows(el)[0]!;
+    for (const part of [trigger(el), option]) {
+      const properties = getComputedStyle(part).transitionProperty;
+      expect(properties).to.include('background-color');
+      expect(properties).to.include('border-color');
+      expect(properties).to.include('color');
+    }
+
+    el.open = false;
+    await el.updateComplete;
+    if (!supportsCustomStates || !supportsStateSelector) return;
+
+    expect(getComputedStyle(trigger(el)).borderTopColor).to.not.equal('rgb(201, 21, 31)');
+    el.reportValidity();
+    el.blur();
+    await el.updateComplete;
+    await waitUntil(
+      () => getComputedStyle(trigger(el)).borderTopColor === 'rgb(201, 21, 31)',
+      'user-invalid trigger border never painted',
+    );
+
+    el.allowCustom = true;
+    await el.updateComplete;
+    const combobox = el.shadowRoot!.querySelector<HTMLElement>('[part="combobox"]')!;
+    await waitUntil(
+      () => getComputedStyle(combobox).borderTopColor === 'rgb(201, 21, 31)',
+      'user-invalid combobox border never painted',
+    );
+    await focusByKeyboard(input(el));
+    expect(getComputedStyle(combobox).borderTopColor).to.not.equal('rgb(201, 21, 31)');
+  });
+
+  it('inherits HighlightText onto the synthetic option badge under forced colors', async () => {
+    const el = await fixture<LyraModelSelect>(
+      html`<lr-model-select value="retired-model" .catalog=${CATALOG}></lr-model-select>`,
+    );
+    el.open = true;
+    await el.updateComplete;
+    const synthetic = Array.from(rows(el)).find((row) => row.hasAttribute('data-synthetic'))!;
+    const badge = synthetic.querySelector<HTMLElement>('[part="option-badge"]')!;
+    expect(synthetic.getAttribute('aria-selected')).to.equal('true');
+    expect(badge !== null).to.equal(true);
+
+    await setForcedColors('active');
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'HighlightText';
+    el.parentElement!.append(probe);
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const highlight = getComputedStyle(probe).backgroundColor;
+      const highlightText = getComputedStyle(probe).color;
+      await waitUntil(
+        () =>
+          getComputedStyle(synthetic).backgroundColor === highlight &&
+          getComputedStyle(badge).color === highlightText,
+        'synthetic option badge never inherited HighlightText under forced colors',
+      );
+      expect(getComputedStyle(badge).color).to.equal(highlightText);
+    } finally {
+      probe.remove();
+      await setForcedColors('none');
+    }
   });
 });

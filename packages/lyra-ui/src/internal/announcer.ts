@@ -187,12 +187,14 @@ export interface AnnouncementSink {
   /** Sweep delay for nodes this handle appends; see `AnnouncementSinkOptions.messageTtlMs`. */
   messageTtlMs: number;
   /** Append `text` as a new child node — an *addition*, which is what assistive tech is asked to
-   *  read. Empty text is ignored. No-op once `release()` has been called. A handle retains only
-   *  its latest 32 pending additions, and the shared region retains only the latest 128 across all
-   *  handles; older nodes have already been exposed as additions and are removed without
-   *  fabricating or concatenating announcement text. All pending nodes share one batched sweep
-   *  timer per document/politeness region. */
-  announce(text: string): void;
+   *  read. Returns `true` when the message is accepted (appended or queued for a modal-transition
+   *  mount) and `false` when dropped (empty, released, no mount target, invisible source, or
+   *  suppressed behind an active native modal). A handle retains only its latest 32 pending
+   *  additions, and the shared region retains only the latest 128 across all handles; older nodes
+   *  have already been exposed as additions and are removed without fabricating or concatenating
+   *  announcement text. All pending nodes share one batched sweep timer per document/politeness
+   *  region. */
+  announce(text: string): boolean;
   /** Drop this handle: its still-pending nodes are removed, their sweeps canceled, and the shared
    *  region is unmounted once the last handle releases. Idempotent. */
   release(): void;
@@ -246,14 +248,14 @@ export class AnnouncementSinkController implements ReactiveController {
     if (resolved) this.announce(message, resolved);
   }
 
-  announce(message: string, politeness: AnnouncementPoliteness = 'polite'): void {
-    if (!message || !this.host.isConnected) return;
+  announce(message: string, politeness: AnnouncementPoliteness = 'polite'): boolean {
+    if (!message || !this.host.isConnected) return false;
     this.syncSinks();
-    this.sink(politeness).announce(message);
+    return this.sink(politeness).announce(message);
   }
 
-  announcePolite(message: string): void { this.announce(message, 'polite'); }
-  announceAssertive(message: string): void { this.announce(message, 'assertive'); }
+  announcePolite(message: string): boolean { return this.announce(message, 'polite'); }
+  announceAssertive(message: string): boolean { return this.announce(message, 'assertive'); }
 
   /** The mounted channel for components that schedule messages through a retained handle. */
   current(politeness: AnnouncementPoliteness): AnnouncementSink | undefined {
@@ -443,7 +445,7 @@ const inertSink = (politeness: AnnouncementPoliteness): AnnouncementSink => ({
   element: undefined as unknown as HTMLElement,
   politeness,
   messageTtlMs: DEFAULT_MESSAGE_TTL_MS,
-  announce: () => {},
+  announce: () => false,
   release: () => {},
 });
 
@@ -501,18 +503,18 @@ export function acquireAnnouncementSink(
     get element() { return record.element; },
     politeness,
     messageTtlMs: finiteDuration(options.messageTtlMs ?? DEFAULT_MESSAGE_TTL_MS, DEFAULT_MESSAGE_TTL_MS),
-    announce(text: string): void {
+    announce(text: string): boolean {
       if (
         released ||
         text === '' ||
         (options.source && (options.source.ownerDocument !== doc || !isAccessibilityVisible(options.source)))
       ) {
-        return;
+        return false;
       }
       const modal = getActiveNativeModal(doc);
-      if (modal && options.source && !isInNativeModalContext(options.source, modal)) return;
+      if (modal && options.source && !isInNativeModalContext(options.source, modal)) return false;
       const parent = modal ? getNativeModalMountTarget(modal) : doc.body ?? doc.documentElement;
-      if (!parent) return;
+      if (!parent) return false;
       if (record.parent !== parent) {
         releaseRecord();
         record = sinkRecord(doc, politeness, parent);
@@ -531,7 +533,7 @@ export function acquireAnnouncementSink(
       if (deferredTimer !== undefined) {
         deferredMessages.push(text);
         if (deferredMessages.length > MAX_PENDING_MESSAGES_PER_HANDLE) deferredMessages.shift();
-        return;
+        return true;
       }
       // A still-held handle must recover if application-level body reconciliation detached the
       // shared marker since acquisition; otherwise every later message would land off-document.
@@ -564,6 +566,7 @@ export function acquireAnnouncementSink(
         removePendingAnnouncement(record, oldest);
       }
       scheduleSinkSweep(record);
+      return true;
     },
     release(): void {
       if (released) return;

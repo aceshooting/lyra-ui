@@ -12,13 +12,11 @@ import { shadowFocusTarget } from '../../../internal/active-element.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_elapsedMinutesSecondsTemplate, LYRA_DEFAULT_generationStatusElapsedSeconds, LYRA_DEFAULT_generationStatusThroughput, LYRA_DEFAULT_generationStatusTokens, LYRA_DEFAULT_stopGenerating } from '../../../internal/default-strings/conversation.generated.js';
-import { LYRA_DEFAULT_map } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
-interface FormattedElapsed {
-  key: 'generationStatusElapsedSeconds' | 'elapsedMinutesSecondsTemplate';
-  values: Record<string, string>;
-}
+type FormattedElapsed =
+  | { kind: 'seconds'; values: { seconds: string } }
+  | { kind: 'minutes'; values: { minutes: string; seconds: string } };
 
 /** `4200` produces a localized seconds message; `65000` produces a localized
  *  minutes-and-seconds message. Sub-minute durations get one
@@ -29,8 +27,9 @@ interface FormattedElapsed {
  *  a plain `60`) exists so a value that *rounds* to `"60.0s"` at one-decimal
  *  precision is displayed as `"1m 0s"` instead -- without it, the two
  *  branches could each independently round the same instant to a different
- *  minute. Returning a message key and values keeps all library-owned words
- *  and punctuation inside the localized template. */
+ *  minute. Returning a tagged payload lets `render()` branch onto literal
+ *  message keys while keeping all library-owned words and punctuation inside
+ *  the localized template. */
 function formatElapsed(ms: number, locale: string): FormattedElapsed {
   const totalSeconds = Math.max(0, ms) / 1000;
   if (totalSeconds < 59.95) {
@@ -38,16 +37,24 @@ function formatElapsed(ms: number, locale: string): FormattedElapsed {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     }).format(Math.round(totalSeconds * 10) / 10);
-    return { key: 'generationStatusElapsedSeconds', values: { seconds } };
+    return { kind: 'seconds', values: { seconds } };
   }
   const wholeSeconds = Math.round(totalSeconds);
   const minutes = Math.floor(wholeSeconds / 60);
   const seconds = wholeSeconds % 60;
   const numberFormat = getNumberFormat(locale, { maximumFractionDigits: 0 });
   return {
-    key: 'elapsedMinutesSecondsTemplate',
+    kind: 'minutes',
     values: { minutes: numberFormat.format(minutes), seconds: numberFormat.format(seconds) },
   };
+}
+
+function normalizeStartedAt(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
+  // Clamped to non-negative -- any finite epoch-ms instant is otherwise accepted as-is (no
+  // upper bound: a slightly future, clock-skewed timestamp is still a real instant); only a
+  // negative value (nonsensical for "when generation began") is floored to 0.
+  return finiteRange(value, value, 0);
 }
 
 /** Locale-formats a token count after applying the component's documented
@@ -179,7 +186,6 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     generationStatusElapsedSeconds: LYRA_DEFAULT_generationStatusElapsedSeconds,
     generationStatusThroughput: LYRA_DEFAULT_generationStatusThroughput,
     generationStatusTokens: LYRA_DEFAULT_generationStatusTokens,
-    map: LYRA_DEFAULT_map,
     stopGenerating: LYRA_DEFAULT_stopGenerating,
   };
   // GENERATED DEFAULT-STRING SLICE: END
@@ -288,11 +294,18 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     this.stopFocused = shadowFocusTarget(this)?.getAttribute('part') === 'stop-button';
     if (changed.has('status')) {
       if (this.status === 'running') {
-        if (this.validStartedAt == null) this.fallbackStartMs = Date.now();
+        this.fallbackStartMs = this.validStartedAt == null ? Date.now() : undefined;
         this.elapsedMs = this.computeElapsedMs();
       } else if (this.status === 'complete' && changed.get('status') === 'running') {
         // Freeze the final reading at the instant the run completes, not at the last 1s tick.
-        this.elapsedMs = this.computeElapsedMs();
+        // If `startedAt` was cleared in the same update as `status = 'complete'`, resolve from the
+        // previous valid `startedAt` before keeping the last recorded reading.
+        const start =
+          this.validStartedAt ??
+          this.fallbackStartMs ??
+          normalizeStartedAt(changed.get('startedAt'));
+        if (start != null) this.elapsedMs = Math.max(0, Date.now() - start);
+        this.fallbackStartMs = undefined;
       } else if (this.status === 'idle') {
         this.fallbackStartMs = undefined;
         this.elapsedMs = 0;
@@ -353,11 +366,7 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
   // Treating an invalid value the same as "unset" here restores this
   // property's own documented fallback-clock behavior instead.
   private get validStartedAt(): number | undefined {
-    if (this.startedAt == null || !Number.isFinite(this.startedAt)) return undefined;
-    // Clamped to non-negative -- any finite epoch-ms instant is otherwise accepted as-is (no
-    // upper bound: a slightly future, clock-skewed timestamp is still a real instant); only a
-    // negative value (nonsensical for "when generation began") is floored to 0.
-    return finiteRange(this.startedAt, this.startedAt, 0);
+    return normalizeStartedAt(this.startedAt);
   }
 
   private computeElapsedMs(): number {
@@ -400,10 +409,14 @@ export class LyraGenerationMetrics extends LyraElement<LyraGenerationMetricsEven
     const hasThroughput = throughput !== undefined;
     const locale = this.effectiveLocale;
     const elapsed = formatElapsed(this.elapsedMs, locale);
+    const elapsedText =
+      elapsed.kind === 'seconds'
+        ? this.localize('generationStatusElapsedSeconds', undefined, elapsed.values)
+        : this.localize('elapsedMinutesSecondsTemplate', undefined, elapsed.values);
     const tokenCount = hasTokens ? formatTokenCount(validTokenCount!, locale) : undefined;
     return html`
       <div part="base" tabindex="-1">
-        <span part="elapsed">${this.localize(elapsed.key, undefined, elapsed.values)}</span>
+        <span part="elapsed">${elapsedText}</span>
         ${hasTokens
           ? html`<span part="tokens"
               >${this.localize('generationStatusTokens', undefined, {

@@ -24,7 +24,6 @@ it('renders subclass-written clipboard feedback and resets it through the intera
     }
 
     resetFeedback(): void {
-      this.interactions.cancelCopyTimer();
       this.interactions.disconnect();
     }
   }

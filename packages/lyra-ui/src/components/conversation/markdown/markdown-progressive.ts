@@ -607,7 +607,7 @@ export class MarkdownProgressiveSession {
     const closed = this.fenceScan?.start === this.committedEnd ? this.fenceScan.closed : hasFenceClose(tail);
     if (opening && !closed) {
       let text = tail.slice(opening.end);
-      if (opening.char === '`' && opening.indent) text = text.replace(new RegExp(`^ {0,${opening.indent}}`, 'gm'), '');
+      if (opening.indent) text = text.replace(new RegExp(`^ {0,${opening.indent}}`, 'gm'), '');
       return { kind: 'open-fence', text };
     }
     const text = this.normalized.text.slice(this.committedEnd, Math.max(this.committedEnd, this.normalized.displayEnd));

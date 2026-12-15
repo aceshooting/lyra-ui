@@ -1,5 +1,6 @@
 import { composedParentElement, deepActiveElementIn } from './active-element.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { assignedSlotOf } from './composed-tree.js';
 import {
   cachedImageMapImageFor,
   consumeBoundedNodeWork as consumeFocusWork,
@@ -367,6 +368,74 @@ export function isSemanticActionElement(element: Element): element is HTMLElemen
 export function isActionableElement(element: Element): element is HTMLElement {
   return isSemanticActionElement(element) ||
     (isBrowserFocusElement(element) && element.hasAttribute('tabindex') && element.tabIndex >= 0);
+}
+
+function isRenderedComposedBox(
+  element: Element,
+  context: FocusTraversalContext,
+): boolean {
+  if (!element.isConnected) return false;
+  const state = cachedRenderedElementState(context, element);
+  if (state.visibility === 'hidden' || state.visibility === 'collapse') return false;
+  if (state.display !== 'contents') {
+    return rendersAsFocusTarget(element, state.visibility, !context.browserTabOrder);
+  }
+  let branch: Element | null = element;
+  let depth = 0;
+  while (branch) {
+    if (branch.parentElement?.shadowRoot && !assignedSlotOf(branch)) return false;
+    const ancestor = composedParentElement(branch);
+    if (!ancestor) return true;
+    if (!consumeFocusWork(context)) return false;
+    depth += 1;
+    if (depth > context.maxDepth) {
+      context.reasons.add('depth');
+      return false;
+    }
+    const ancestorState = cachedRenderedElementState(context, ancestor);
+    if (
+      ancestorState.subtreeUnavailable ||
+      isClosedDetailsBranchBounded(ancestor, branch, () => consumeFocusWork(context))
+    ) {
+      return false;
+    }
+    if (ancestorState.display !== 'contents') {
+      return rendersAsFocusTarget(ancestor, undefined, !context.browserTabOrder);
+    }
+    branch = ancestor;
+  }
+  return true;
+}
+
+/**
+ * Whether `element`'s own authored attributes or computed style exclude its entire descendant
+ * subtree from interactive availability (`hidden`, `inert`, `aria-hidden="true"`,
+ * `aria-disabled="true"`, `display: none`, or `content-visibility: hidden`). Does not exclude
+ * `visibility: hidden` (descendants may override `visibility: visible`) or `display: contents`
+ * (children still participate in layout).
+ */
+export function isComposedSubtreeExcluded(element: Element): boolean {
+  return renderedElementState(element, null, false).subtreeUnavailable;
+}
+
+/**
+ * Whether a composed host or element is available as a rendered interactive subtree. Unlike
+ * {@link isComposedFocusAvailable}, a `display: contents` host remains available when its
+ * composed box ancestor is rendered, while `hidden`, `inert`, `aria-hidden="true"`,
+ * `aria-disabled="true"`, `display: none`, `content-visibility: hidden`, `visibility:
+ * hidden|collapse`, unrendered hosts, and closed `<details>` non-`<summary>` branches are
+ * excluded.
+ */
+export function isComposedSubtreeAvailable(
+  element: Element,
+  options: Pick<ComposedFocusCollectionOptions, 'maxDepth' | 'maxNodes'> = {},
+): boolean {
+  if (!isBrowserFocusElement(element)) return false;
+  const context = createFocusTraversalContext(options);
+  if (!consumeFocusWork(context) || !composedAncestorsAvailable(element, context)) return false;
+  const state = cachedRenderedElementState(context, element);
+  if (state.subtreeUnavailable) return false;
+  return isRenderedComposedBox(element, context);
 }
 
 /** Whether a genuine HTML element can currently receive focus through its composed branch. */

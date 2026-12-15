@@ -98,14 +98,20 @@ export const styles = css`
   [part="disclosure"]:active {
     background: ${activeFill('transparent')};
   }
-  [part="item"]:hover {
+  :host(:not([readonly])) [part="item"]:hover {
     background: var(--lr-source-picker-item-hover-bg, ${hoverFill('transparent')});
   }
   /* The row itself is the control -- clicking anywhere in it toggles the source, and the
      [part='checkbox'] inside is a painted div, not a focusable target -- so the row earns its own
      pressed state rather than deferring to something nested. */
-  [part="item"]:active {
+  :host(:not([readonly])) [part="item"]:active {
     background: var(--lr-source-picker-item-active-bg, ${activeFill('var(--lr-source-picker-item-hover-bg, transparent)')});
+  }
+  :host([readonly]) [part="item"] {
+    cursor: default;
+  }
+  :host([readonly]) [part="checkbox"] {
+    opacity: var(--lr-opacity-disabled);
   }
   [part="item"]:focus-visible {
     ${focusRingInset}

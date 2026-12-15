@@ -49,4 +49,54 @@ describe('lr-thread-list provider paging', () => {
     await waitUntil(() => pages.length === 3, 'the query reset is reported');
     expect([el.sourcePage, pages[2]]).to.deep.equal([0, 0]);
   });
+
+  it('validates group coverage against the retried page index when total grows between clamp attempts', async () => {
+    let validAttempt = 0;
+    const growingValidSource: ThreadListSource = {
+      revision: 1,
+      query: async ({ page, pageSize }) => {
+        validAttempt++;
+        if (validAttempt === 1) return { total: 3, rows: [], groups: [] };
+        const start = page * pageSize;
+        return {
+          total: 8,
+          rows: [entry(start), entry(start + 1)],
+          groups: [{ key: 'g-valid', label: 'Retried group', startIndex: start, itemCount: pageSize }],
+        };
+      },
+      lookup: async () => [],
+      locate: async () => null,
+    };
+
+    const validEl = await fixture<LyraThreadList>(html`
+      <lr-thread-list grouping="custom" .sourcePageSize=${2} .sourcePage=${5} .dataSource=${growingValidSource}></lr-thread-list>
+    `);
+    await waitUntil(() => validEl.sourcePage === 1 && validEl.sourceTotal === 8, 'the retried page is accepted');
+    await waitUntil(() => validEl.itemElement('t2') !== null && validEl.itemElement('t3') !== null, 'retried rows render');
+    expect(validEl.shadowRoot!.querySelector('[part="retry-button"]') === null).to.equal(true);
+
+    let malformedAttempt = 0;
+    const growingMalformedSource: ThreadListSource = {
+      revision: 1,
+      query: async ({ page, pageSize }) => {
+        malformedAttempt++;
+        if (malformedAttempt === 1) return { total: 3, rows: [], groups: [] };
+        const start = page * pageSize;
+        return {
+          total: 8,
+          rows: [entry(start), entry(start + 1)],
+          groups: [{ key: 'g-missing-lead', label: 'Missing lead', startIndex: start + 1, itemCount: 5 }],
+        };
+      },
+      lookup: async () => [],
+      locate: async () => null,
+    };
+
+    const malformedEl = await fixture<LyraThreadList>(html`
+      <lr-thread-list grouping="custom" .sourcePageSize=${2} .sourcePage=${5} .dataSource=${growingMalformedSource}></lr-thread-list>
+    `);
+    await waitUntil(() => malformedEl.shadowRoot!.querySelector('[part="retry-button"]') !== null, 'malformed retried groups fail closed');
+    expect(malformedEl.sourceTotal).to.equal(null);
+    expect(malformedEl.shadowRoot!.querySelector('lr-virtual-list') === null).to.equal(true);
+  });
 });

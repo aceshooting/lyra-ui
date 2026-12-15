@@ -1,5 +1,7 @@
 import { decimalPlaces, finiteNumber, finiteRange } from './numbers.js';
 
+const normalizeZero = (value: number): number => (value === 0 ? 0 : value);
+
 /**
  * Snaps a finite value to a low-end-anchored step grid, then applies the
  * finite inclusive range clamp. The final clamp deliberately follows the
@@ -16,13 +18,13 @@ export function clampSteppedValue(raw: number, min: number, max: number, step: n
   // A range endpoint remains a valid terminal value even when it is not an
   // exact member of the step grid. This also keeps normalization idempotent
   // when a final clamp has already reached that endpoint.
-  if (safeRaw === lo || safeRaw === hi) return safeRaw;
+  if (safeRaw === lo || safeRaw === hi) return normalizeZero(safeRaw);
 
   // A step below the local floating-point resolution cannot stay on a stable
   // grid through another normalization, so retain the finite clamped value.
   const resolutionFloor =
     Number.EPSILON * Math.max(Math.abs(lo), Math.abs(safeRaw), safeStep) * 4;
-  if (safeStep <= resolutionFloor) return finiteRange(safeRaw, lo, lo, hi);
+  if (safeStep <= resolutionFloor) return normalizeZero(finiteRange(safeRaw, lo, lo, hi));
 
   let stepped = safeRaw;
 
@@ -54,5 +56,5 @@ export function clampSteppedValue(raw: number, min: number, max: number, step: n
     }
   }
 
-  return finiteRange(stepped, lo, lo, hi);
+  return normalizeZero(finiteRange(stepped, lo, lo, hi));
 }

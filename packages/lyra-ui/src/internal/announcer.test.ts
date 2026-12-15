@@ -835,3 +835,56 @@ it('cancels pending bursts and resets to the ambient timer host when setTimerHos
   await waitUntil(() => flushed.includes('ambient'));
   expect(flushed).to.deep.equal(['ambient']);
 });
+
+it('reports whether an announcement sink or controller accepted or dropped a message', async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div><button id="bg">Background</button><dialog><button id="fg">Modal</button></dialog></div>`,
+  );
+  const bg = wrapper.querySelector<HTMLButtonElement>('#bg')!;
+  const dialog = wrapper.querySelector('dialog')!;
+  const fg = wrapper.querySelector<HTMLButtonElement>('#fg')!;
+  const bgSink = acquireAnnouncementSink('polite', { source: bg });
+  const fgSink = acquireAnnouncementSink('polite', { source: fg });
+  const host = document.createElement('div');
+  const controller = new AnnouncementSinkController(host, { register: false, eager: ['polite'] });
+  const emptyDoc = document.implementation.createHTMLDocument('empty');
+  emptyDoc.documentElement.remove();
+  const inert = acquireAnnouncementSink('polite', { document: emptyDoc });
+  try {
+    expect(inert.announce('Nowhere')).to.equal(false);
+    expect(bgSink.announce('')).to.equal(false);
+    bg.hidden = true;
+    expect(bgSink.announce('Hidden')).to.equal(false);
+    bg.hidden = false;
+    expect(bgSink.announce('Visible')).to.equal(true);
+
+    dialog.showModal();
+    expect(bgSink.announce('Suppressed behind modal')).to.equal(false);
+    expect(fgSink.announce('Modal queued')).to.equal(true);
+    await waitUntil(() => dialog.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`)?.textContent === 'Modal queued');
+    dialog.close();
+
+    bgSink.release();
+    expect(bgSink.announce('After release')).to.equal(false);
+
+    expect(controller.announce('Detached')).to.equal(false);
+    expect(controller.announcePolite('Detached')).to.equal(false);
+    expect(controller.announceAssertive('Detached')).to.equal(false);
+    wrapper.append(host);
+    controller.connect();
+    expect(controller.announce('')).to.equal(false);
+    host.hidden = true;
+    expect(controller.announcePolite('Hidden host')).to.equal(false);
+    expect(controller.announceAssertive('Hidden host')).to.equal(false);
+    host.hidden = false;
+    expect(controller.announcePolite('Polite ready')).to.equal(true);
+    expect(controller.announceAssertive('Assertive ready')).to.equal(true);
+  } finally {
+    inert.release();
+    fgSink.release();
+    bgSink.release();
+    controller.disconnect();
+    host.remove();
+    dialog.close();
+  }
+});

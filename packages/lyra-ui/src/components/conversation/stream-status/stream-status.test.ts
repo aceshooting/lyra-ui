@@ -953,12 +953,25 @@ it('prevents synchronous resume reentry while permitting later host retries', as
   expect(calls).to.equal(2);
 });
 
-it('moves focus from Resume to the status when the stream reconnects', async () => {
-  const el = (await fixture(html`<lr-stream-status connection-state="interrupted" resumable></lr-stream-status>`)) as LyraStreamStatus;
+it('moves focus from Resume to the status with the themed focus ring when the stream reconnects', async () => {
+  const el = (await fixture(html`
+    <lr-stream-status
+      connection-state="interrupted"
+      resumable
+      style="--lr-focus-ring-width: 5px; --lr-focus-ring-color: rgb(4, 5, 6); --lr-focus-ring-offset: 2px;"
+    ></lr-stream-status>
+  `)) as LyraStreamStatus;
   await focusByKeyboard(el.shadowRoot!.querySelector<HTMLElement>('[part="resume"]')!);
   el.connectionState = 'connecting';
   await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+  expect(base.matches(':focus-visible')).to.equal(true);
+  const style = getComputedStyle(base);
+  expect(style.outlineStyle).to.equal('solid');
+  expect(style.outlineWidth).to.equal('5px');
+  expect(style.outlineColor).to.equal('rgb(4, 5, 6)');
+  expect(style.outlineOffset).to.equal('2px');
 });
 
 it('restores the default stall threshold when stall-threshold-ms is removed', async () => {

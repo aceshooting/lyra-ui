@@ -875,3 +875,61 @@ it('renders the themed focus ring on [part="base"] when focus falls back after S
   expect(style.outlineWidth).to.equal('3px');
   expect(style.outlineColor).to.equal('rgb(11, 22, 33)');
 });
+
+it('preserves elapsed reading when status becomes complete and startedAt clears in the same update', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics></lr-generation-metrics>`);
+  el.startedAt = Date.now() - 4000;
+  el.status = 'running';
+  await el.updateComplete;
+  expect(parseElapsedSeconds(elapsedText(el))).to.be.closeTo(4.0, 0.5);
+
+  el.status = 'complete';
+  el.startedAt = undefined;
+  await el.updateComplete;
+  expect(elapsedText(el)).to.not.equal('0.0s');
+  expect(parseElapsedSeconds(elapsedText(el))).to.be.closeTo(4.0, 0.5);
+});
+
+it('clears the prior run fallback clock so a subsequent startedAt run does not leak it on completion', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`<lr-generation-metrics></lr-generation-metrics>`);
+  // Run 1 without startedAt seeds the fallback clock near now.
+  el.status = 'running';
+  await el.updateComplete;
+  el.status = 'complete';
+  await el.updateComplete;
+
+  // Run 2 starts with an explicit earlier startedAt, then clears startedAt alongside completion.
+  el.startedAt = Date.now() - 5000;
+  el.status = 'running';
+  await el.updateComplete;
+  expect(parseElapsedSeconds(elapsedText(el))).to.be.closeTo(5.0, 0.5);
+
+  el.status = 'complete';
+  el.startedAt = undefined;
+  await el.updateComplete;
+  expect(parseElapsedSeconds(elapsedText(el))).to.be.closeTo(5.0, 0.5);
+});
+
+it('localizes sub-minute and minute-plus elapsed templates via literal catalog keys without unrelated default strings', async () => {
+  const el = await fixture<LyraGenerationMetrics>(html`
+    <lr-generation-metrics
+      .strings=${{
+        generationStatusElapsedSeconds: '{seconds} sec',
+        elapsedMinutesSecondsTemplate: '{minutes} min {seconds} sec',
+      }}
+    ></lr-generation-metrics>
+  `);
+  const defaults = (el.constructor as unknown as { defaultStrings: Record<string, unknown> }).defaultStrings;
+  expect(Object.hasOwn(defaults, 'map')).to.equal(false);
+  expect(defaults['generationStatusElapsedSeconds']).to.equal('{seconds}s');
+  expect(defaults['elapsedMinutesSecondsTemplate']).to.equal('{minutes}m {seconds}s');
+
+  el.startedAt = Date.now() - 4200;
+  el.status = 'running';
+  await el.updateComplete;
+  expect(elapsedText(el)).to.match(/^4\.[0-5] sec$/);
+
+  el.startedAt = Date.now() - 65_000;
+  await el.updateComplete;
+  expect(elapsedText(el)).to.equal('1 min 5 sec');
+});

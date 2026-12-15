@@ -197,12 +197,13 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
   }
 
   private readonly formatTemperature = (value: number): string => {
-    const expanded = getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 20 }).format(value);
+    const normalized = value === 0 ? 0 : value;
+    const expanded = getNumberFormat(this.effectiveLocale, { maximumFractionDigits: 20 }).format(normalized);
     if (expanded.length <= 24) return expanded;
     return getNumberFormat(this.effectiveLocale, {
       notation: 'scientific',
       maximumSignificantDigits: 6,
-    }).format(value);
+    }).format(normalized);
   };
 
   private emitChange(): void {
@@ -251,9 +252,12 @@ export class LyraModelSettingsPanel extends LyraElement<LyraModelSettingsPanelEv
       changed.has('temperatureStep')
     ) {
       const clamped = this.clampTemperature(this.temperature);
-      if (clamped !== this.temperature) {
+      if (!Object.is(clamped, this.temperature)) {
+        const numericChange = clamped !== this.temperature;
         this.temperature = clamped;
-        if (this.hasUpdated) this.scheduleAfterUpdate(() => this.emitChange(), 'temperature-clamp');
+        if (numericChange && this.hasUpdated) {
+          this.scheduleAfterUpdate(() => this.emitChange(), 'temperature-clamp');
+        }
       }
     }
   }

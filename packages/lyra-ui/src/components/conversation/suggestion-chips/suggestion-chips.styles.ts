@@ -1,4 +1,4 @@
-import { activeFill, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
+import { activeFill, focusRing, focusRingInset, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 
 export const styles = css`
@@ -36,7 +36,7 @@ export const styles = css`
     text-align: start;
     cursor: pointer;
     min-block-size: var(--lr-size-2-5rem);
-    transition: background-color var(--lr-transition-fast), border-color var(--lr-transition-fast);
+    ${interactiveTransition}
   }
   .content {
     display: flex;

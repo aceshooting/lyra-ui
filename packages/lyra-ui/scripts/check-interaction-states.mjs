@@ -829,8 +829,6 @@ function templateSourcesFor(styleFile) {
  * part cannot leave its line behind. Delete the line in the same change that adds the transition.
  */
 const PRE_TOKEN_TRANSITION_GAPS = new Set([
-  'src/components/conversation/catalog-picker-trigger.styles.ts:trigger',
-  'src/components/conversation/catalog-picker-trigger.styles.ts:option',
   'src/components/forms/color-picker/color-picker.styles.ts:slider',
   'src/components/forms/combobox/combobox.styles.ts:clear-button',
   'src/components/forms/combobox/combobox.styles.ts:option',

@@ -6,6 +6,8 @@ import {
   oneEvent,
   waitUntil,
 } from "@open-wc/testing";
+import { sendKeys } from '@web/test-runner-commands';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import "../../lr-message-actions.js";
 import "../../lr-branch-picker.js";
 import type { LyraMessageActions } from "../../lr-message-actions.js";
@@ -1727,5 +1729,168 @@ it('unbinds hover-target listeners on document adoption and guards missing close
     expect((probe as unknown as { hoverTarget: HTMLElement | null }).hoverTarget === null).to.equal(true);
   } finally {
     host.remove();
+  }
+});
+
+describe('slotted provider availability and focus repair', () => {
+  type UpdatingElement = HTMLElement & { updateComplete: Promise<unknown> };
+
+  async function waitForProviders(elements: readonly HTMLElement[]): Promise<void> {
+    await Promise.all(elements.map((element) => (element as UpdatingElement).updateComplete));
+    const innerButtons = elements
+      .map((element) => element.shadowRoot?.querySelector<UpdatingElement>('[part~="base"]'))
+      .filter((element): element is UpdatingElement => element != null);
+    await Promise.all(innerButtons.map((element) => element.updateComplete));
+  }
+
+  it('excludes inert, hidden, aria-hidden, aria-disabled, and closed-details providers from roving navigation', async () => {
+    const el = await fixture<LyraMessageActions>(html`
+      <lr-message-actions .controls=${[]}>
+        <lr-copy-button id="inert-copy" inert value="a"></lr-copy-button>
+        <div hidden><lr-icon-button id="hidden-icon" aria-label="Hidden"></lr-icon-button></div>
+        <span aria-hidden="true"><lr-copy-button id="aria-hidden-copy" value="b"></lr-copy-button></span>
+        <lr-icon-button id="aria-disabled-icon" aria-disabled="true" aria-label="Disabled"></lr-icon-button>
+        <details id="closed-details"><lr-icon-button id="closed-icon" aria-label="Closed"></lr-icon-button></details>
+        <div style="display: contents"><lr-copy-button id="visible-first" value="first"></lr-copy-button></div>
+        <details id="closed-with-summary">
+          <summary id="details-summary">More</summary>
+          <lr-icon-button id="closed-body-icon" aria-label="Closed body"></lr-icon-button>
+        </details>
+        <button id="visible-last" type="button">Last</button>
+      </lr-message-actions>
+    `);
+
+    const inertCopy = el.querySelector<HTMLElement>('#inert-copy')!;
+    const hiddenIcon = el.querySelector<HTMLElement>('#hidden-icon')!;
+    const ariaHiddenCopy = el.querySelector<HTMLElement>('#aria-hidden-copy')!;
+    const ariaDisabledIcon = el.querySelector<HTMLElement>('#aria-disabled-icon')!;
+    const closedIcon = el.querySelector<HTMLElement>('#closed-icon')!;
+    const closedBodyIcon = el.querySelector<HTMLElement>('#closed-body-icon')!;
+    const visibleFirst = el.querySelector<HTMLElement>('#visible-first')!;
+    const summary = el.querySelector<HTMLElement>('#details-summary')!;
+    const visibleLast = el.querySelector<HTMLButtonElement>('#visible-last')!;
+
+    await waitForProviders([
+      inertCopy,
+      hiddenIcon,
+      ariaHiddenCopy,
+      ariaDisabledIcon,
+      closedIcon,
+      closedBodyIcon,
+      visibleFirst,
+    ]);
+
+    await waitUntil(() => copyControl(visibleFirst).getAttribute('tabindex') === '0', 'first visible stop gets tabindex 0');
+    expect(summary.getAttribute('tabindex')).to.equal('-1');
+    expect(visibleLast.getAttribute('tabindex')).to.equal('-1');
+
+    for (const control of [
+      copyControl(inertCopy),
+      composedControl(hiddenIcon),
+      copyControl(ariaHiddenCopy),
+      composedControl(ariaDisabledIcon),
+      composedControl(closedIcon),
+      composedControl(closedBodyIcon),
+    ]) {
+      expect(control.getAttribute('tabindex')).to.equal(null);
+    }
+
+    await focusByKeyboard(visibleFirst);
+    expect(
+      visibleFirst.shadowRoot!.querySelector('[part~="base"]')!.shadowRoot!.activeElement ===
+        copyControl(visibleFirst),
+    ).to.equal(true);
+
+    await sendKeys({ press: 'ArrowRight' });
+    expect(document.activeElement === summary).to.equal(true);
+    expect(summary.getAttribute('tabindex')).to.equal('0');
+
+    await sendKeys({ press: 'ArrowRight' });
+    expect(document.activeElement === visibleLast).to.equal(true);
+    expect(visibleLast.getAttribute('tabindex')).to.equal('0');
+
+    await sendKeys({ press: 'ArrowRight' });
+    expect(
+      visibleFirst.shadowRoot!.querySelector('[part~="base"]')!.shadowRoot!.activeElement ===
+        copyControl(visibleFirst),
+    ).to.equal(true);
+    expect(copyControl(visibleFirst).getAttribute('tabindex')).to.equal('0');
+  });
+
+  it('repairs focus to the surviving stop when inert or hidden is toggled on a focused slotted provider', async () => {
+    const el = await fixture<LyraMessageActions>(html`
+      <lr-message-actions .controls=${[]}>
+        <lr-copy-button id="copy-a" value="a"></lr-copy-button>
+        <div id="wrap-b"><lr-icon-button id="icon-b" aria-label="Action B"></lr-icon-button></div>
+        <button id="survivor" type="button">Survivor</button>
+      </lr-message-actions>
+    `);
+
+    const copyA = el.querySelector<HTMLElement>('#copy-a')!;
+    const wrapB = el.querySelector<HTMLElement>('#wrap-b')!;
+    const iconB = el.querySelector<HTMLElement>('#icon-b')!;
+    const survivor = el.querySelector<HTMLButtonElement>('#survivor')!;
+
+    await waitForProviders([copyA, iconB]);
+    await waitUntil(() => copyControl(copyA).getAttribute('tabindex') === '0');
+    await focusByKeyboard(copyA);
+    expect(
+      copyA.shadowRoot!.querySelector('[part~="base"]')!.shadowRoot!.activeElement ===
+        copyControl(copyA),
+    ).to.equal(true);
+
+    copyA.inert = true;
+    await waitUntil(
+      () =>
+        composedControl(iconB).getAttribute('tabindex') === '0' &&
+        iconB.shadowRoot!.activeElement === composedControl(iconB),
+      'focus repaired from inert copy button to surviving icon button',
+    );
+    expect(copyControl(copyA).getAttribute('tabindex')).to.equal(null);
+
+    wrapB.hidden = true;
+    await waitUntil(
+      () =>
+        survivor.getAttribute('tabindex') === '0' &&
+        document.activeElement === survivor,
+      'focus repaired from hidden wrapper to surviving button',
+    );
+    expect(composedControl(iconB).getAttribute('tabindex')).to.equal(null);
+  });
+});
+
+it('contains lr-toolbar-actions-change from built-in copy, feedback, and slotted controls', async () => {
+  let documentEvents = 0;
+  let hostEvents = 0;
+  const onDocumentEvent = (): void => { documentEvents += 1; };
+  const onHostEvent = (): void => { hostEvents += 1; };
+  document.addEventListener('lr-toolbar-actions-change', onDocumentEvent);
+  try {
+    const el = await fixture<LyraMessageActions>(html`
+      <lr-message-actions .controls=${['copy', 'feedback']} copy-text="hello">
+        <lr-copy-button id="slotted-copy" value="world"></lr-copy-button>
+      </lr-message-actions>
+    `);
+    el.addEventListener('lr-toolbar-actions-change', onHostEvent);
+    const builtInCopy = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="copy-button"]')!;
+    const builtInFeedback = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="feedback"]')!;
+    const slottedCopy = el.querySelector<HTMLElement & { disabled: boolean; updateComplete: Promise<unknown> }>('#slotted-copy')!;
+    await Promise.all([el.updateComplete, builtInCopy.updateComplete, builtInFeedback.updateComplete, slottedCopy.updateComplete]);
+
+    el.disabled = true;
+    await Promise.all([el.updateComplete, builtInCopy.updateComplete, builtInFeedback.updateComplete]);
+    el.disabled = false;
+    await Promise.all([el.updateComplete, builtInCopy.updateComplete, builtInFeedback.updateComplete]);
+
+    slottedCopy.disabled = true;
+    await slottedCopy.updateComplete;
+    slottedCopy.disabled = false;
+    await slottedCopy.updateComplete;
+    await aTimeout(0);
+
+    expect(hostEvents).to.equal(0);
+    expect(documentEvents).to.equal(0);
+  } finally {
+    document.removeEventListener('lr-toolbar-actions-change', onDocumentEvent);
   }
 });

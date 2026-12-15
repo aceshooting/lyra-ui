@@ -728,6 +728,27 @@ it('settles a scope revoked before its queued page starts without calling the pr
   } finally { obsolete.disconnect(); current.disconnect(); }
 });
 
+it('passes the queried page index into validateMetadata across an out-of-range retry when total grows', async () => {
+  const validatedPages: number[] = [];
+  const test = setup({
+    validateMetadata: (_result, _query, page) => { validatedPages.push(page); },
+  });
+  const source = provider();
+  let attempt = 0;
+  source.query = async request => {
+    attempt++;
+    if (attempt === 1) return { total: 3, rows: [] };
+    return { total: 8, rows: [record(request.page * request.pageSize), record(request.page * request.pageSize + 1)] };
+  };
+  test.bind(source);
+  try {
+    expect(await test.control.request({ search: '' }, 5, 2)).to.equal(true);
+    expect(validatedPages).to.deep.equal([5, 1]);
+    expect(test.control.state.page).to.equal(1);
+    expect(test.control.state.result?.rows.map(item => item.key)).to.deep.equal(['key-2', 'key-3']);
+  } finally { test.disconnect(); }
+});
+
 describe('readOwnSourceField', () => {
   const always = (): boolean => true;
   const message = (read: () => unknown): string => {

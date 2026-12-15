@@ -258,7 +258,7 @@ export class LyraChatComposer extends FormAssociated(LyraChatComposerBase) {
   /** Minimum visible rows of the internal textarea (default `1`). */
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
   /** Maximum rows the internal textarea grows to before scrolling (default `8`). */
-  @property({ converter: lengthLimitConverter, useDefault: true, attribute: 'max-rows' }) maxRows = 8;
+  @property({ converter: blankNumberConverter(8), attribute: 'max-rows' }) maxRows = 8;
   private statusValue: ChatComposerStatus = 'idle';
   /** Sending state. Invalid direct or attribute writes normalize and reflect as `idle`. */
   @property({ reflect: true })

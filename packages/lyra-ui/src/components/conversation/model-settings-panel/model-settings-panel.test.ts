@@ -905,3 +905,44 @@ it('honors --lr-model-settings-panel-padding in compact layout and allows flex s
   expect(getComputedStyle(base).paddingTop).to.equal('19px');
   expect(getComputedStyle(el).minInlineSize).to.equal('0px');
 });
+
+it('normalizes negative zero temperature without rendering -0 or emitting a spurious lr-change', async () => {
+  const el = await fixture<LyraModelSettingsPanel>(
+    html`<lr-model-settings-panel temperature="-0"></lr-model-settings-panel>`,
+  );
+  const child = slider(el);
+  await child.updateComplete;
+  const readout = el.shadowRoot!.querySelector<HTMLElement>('[part="temperature-value"]')!;
+  const thumb = child.shadowRoot!.querySelector<HTMLElement>('[part~="thumb"]')!;
+
+  expect(Object.is(el.temperature, 0)).to.equal(true);
+  expect(readout.textContent).to.equal('0');
+  expect(thumb.getAttribute('aria-valuetext')).to.equal('0');
+
+  let changes = 0;
+  el.addEventListener('lr-change', () => {
+    changes += 1;
+  });
+
+  el.temperature = 1;
+  await el.updateComplete;
+  await child.updateComplete;
+  el.temperature = -0;
+  await el.updateComplete;
+  await child.updateComplete;
+
+  expect(Object.is(el.temperature, 0)).to.equal(true);
+  expect(readout.textContent).to.equal('0');
+  expect(thumb.getAttribute('aria-valuetext')).to.equal('0');
+  expect(changes).to.equal(0);
+
+  // Assigning -0 when temperature is already 0 also normalizes cleanly without emitting lr-change.
+  el.temperature = -0;
+  await el.updateComplete;
+  await child.updateComplete;
+
+  expect(Object.is(el.temperature, 0)).to.equal(true);
+  expect(readout.textContent).to.equal('0');
+  expect(thumb.getAttribute('aria-valuetext')).to.equal('0');
+  expect(changes).to.equal(0);
+});

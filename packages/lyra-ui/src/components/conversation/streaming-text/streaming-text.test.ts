@@ -11,7 +11,7 @@ import { setForcedColors, setReducedMotion } from "../../../../test/wtr-media.js
 
 type Internals = {
   displayedContent: string;
-  coalescer: { throttleMs: number; announce(text: string): void };
+  coalescer: { throttleMs: number; announce(text: string, options?: { force?: boolean }): void; cancel(): void };
 };
 
 function plainText(el: LyraStreamingText): string {
@@ -148,6 +148,90 @@ it("schedules and cancels coalescing with the adopted document window", async ()
     ownerWindow.clearTimeout = originalClearTimeout;
     iframe.remove();
   }
+});
+
+async function withIframeCoalescerSpy(
+  run: (ctx: {
+    el: LyraStreamingText;
+    iframe: HTMLIFrameElement;
+    callbacks: Map<number, () => void>;
+    scheduled: number[];
+    clears: number[];
+  }) => void | Promise<void>,
+): Promise<void> {
+  const el = await fixture<LyraStreamingText>(
+    html`<lr-streaming-text coalesce-ms="5000"></lr-streaming-text>`,
+  );
+  const iframe = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const ownerWindow = iframe.contentWindow!;
+  const originalSetTimeout = ownerWindow.setTimeout;
+  const originalClearTimeout = ownerWindow.clearTimeout;
+  const callbacks = new Map<number, () => void>();
+  const scheduled: number[] = [];
+  const clears: number[] = [];
+  let nextHandle = 80;
+  ownerWindow.setTimeout = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
+    if (typeof handler !== 'function') return originalSetTimeout.call(ownerWindow, handler, delay);
+    if (delay !== 5000) return originalSetTimeout.call(ownerWindow, () => handler(...args), delay);
+    const handle = ++nextHandle;
+    scheduled.push(handle);
+    callbacks.set(handle, () => handler(...args));
+    return handle;
+  }) as typeof ownerWindow.setTimeout;
+  ownerWindow.clearTimeout = ((handle?: number) => {
+    if (handle !== undefined && callbacks.has(handle)) {
+      clears.push(handle);
+      callbacks.delete(handle);
+    } else {
+      originalClearTimeout.call(ownerWindow, handle);
+    }
+  }) as typeof ownerWindow.clearTimeout;
+
+  try {
+    await run({ el, iframe, callbacks, scheduled, clears });
+  } finally {
+    (el as unknown as Internals).coalescer.cancel();
+    el.remove();
+    ownerWindow.setTimeout = originalSetTimeout;
+    ownerWindow.clearTimeout = originalClearTimeout;
+    iframe.remove();
+  }
+}
+
+it('releases the former iframe window from the coalescer on disconnect', async () => {
+  await withIframeCoalescerSpy(async ({ el, iframe, callbacks, scheduled, clears }) => {
+    iframe.contentDocument!.body.append(el);
+    el.content = 'queued in frame';
+    await el.updateComplete;
+    expect(scheduled.length, 'the iframe window owns the pending coalescer timer').to.equal(1);
+    const pendingHandle = scheduled[0]!;
+
+    el.remove();
+    expect(clears).to.include(pendingHandle);
+    expect(callbacks.size).to.equal(0);
+
+    (el as unknown as Internals).coalescer.announce('after disconnect');
+    expect(scheduled.length, 'disconnect releases the former iframe window').to.equal(1);
+    expect(callbacks.size).to.equal(0);
+  });
+});
+
+it('releases the former iframe window from the coalescer when adopted into a windowless document', async () => {
+  await withIframeCoalescerSpy(({ el, iframe, callbacks, scheduled, clears }) => {
+    el.remove();
+    iframe.contentDocument!.adoptNode(el);
+    (el as unknown as Internals).coalescer.announce('queued in iframe');
+    expect(scheduled.length, 'the adopted iframe window schedules the coalescer').to.equal(1);
+    const pendingHandle = scheduled[0]!;
+
+    document.implementation.createHTMLDocument('windowless').adoptNode(el);
+    expect(clears).to.include(pendingHandle);
+    expect(callbacks.size).to.equal(0);
+
+    (el as unknown as Internals).coalescer.announce('after windowless adoption');
+    expect(scheduled.length, 'windowless adoption releases the former iframe window').to.equal(1);
+    expect(callbacks.size).to.equal(0);
+  });
 });
 
 describe("content mode", () => {
@@ -993,6 +1077,35 @@ describe("lr-content-settled", () => {
     await el.updateComplete;
     expect(count).to.equal(0);
   });
+
+  it('does not fire lr-content-settled when disconnected before an update completes in plain mode', async () => {
+    const host = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-streaming-text') as LyraStreamingText;
+    el.contentMode = 'plain';
+    let settled = 0;
+    el.addEventListener('lr-content-settled', () => {
+      settled += 1;
+    });
+    host.append(el);
+    el.content = 'detached before update';
+    el.remove();
+    await el.updateComplete;
+    expect((el as unknown as Internals).displayedContent).to.equal('detached before update');
+    expect(settled, 'first update finishing while disconnected must not emit lr-content-settled').to.equal(0);
+
+    const mounted = await fixture<LyraStreamingText>(
+      html`<lr-streaming-text content-mode="plain" content="initial"></lr-streaming-text>`,
+    );
+    let mountedSettled = 0;
+    mounted.addEventListener('lr-content-settled', () => {
+      mountedSettled += 1;
+    });
+    (mounted as unknown as Internals).coalescer.announce('flushed before disconnect', { force: true });
+    mounted.remove();
+    await mounted.updateComplete;
+    expect((mounted as unknown as Internals).displayedContent).to.equal('flushed before disconnect');
+    expect(mountedSettled, 'subsequent flush finishing while disconnected must not emit lr-content-settled').to.equal(0);
+  });
 });
 
 it("is accessible in the default (empty, not streaming) state", async () => {
@@ -1120,6 +1233,44 @@ describe('canonical code-block-header spelling', () => {
     );
     await waitUntil(() => headerCount(el) === 1, 'the code-block header never rendered', { timeout: 5000 });
     expect(headerCount(el)).to.equal(1);
+  });
+
+  it('forwards .strings overrides for copyCode and markdownTableRegion to the composed lr-markdown', async () => {
+    const markdownContent = `${fenced}\n\n| A | B |\n| - | - |\n| 1 | 2 |`;
+    const el = await fixture<LyraStreamingText>(
+      html`<lr-streaming-text content-mode="markdown" code-block-header .content=${markdownContent}></lr-streaming-text>`,
+    );
+    const markdown = innerMarkdown(el);
+    const copyButton = (): HTMLButtonElement | null =>
+      markdown.shadowRoot?.querySelector<HTMLButtonElement>('[part="code-block-copy"]') ?? null;
+    const tableWrapper = (): HTMLElement | null =>
+      markdown.shadowRoot?.querySelector<HTMLElement>('[part="table-wrapper"][role="group"]') ?? null;
+
+    await waitUntil(
+      () => copyButton()?.getAttribute('aria-label') != null && tableWrapper()?.getAttribute('aria-label') != null,
+      'composed lr-markdown never rendered the code-block copy button and table wrapper',
+      { timeout: 5000 },
+    );
+    expect(copyButton()!.getAttribute('aria-label')).to.equal('Copy code');
+    expect(copyButton()!.getAttribute('title')).to.equal('Copy code');
+    expect(tableWrapper()!.getAttribute('aria-label')).to.equal('Table');
+
+    el.strings = {
+      copyCode: 'Copier le code',
+      markdownTableRegion: 'Tableau de données',
+    };
+    await el.updateComplete;
+    await markdown.updateComplete;
+    await waitUntil(
+      () =>
+        copyButton()?.getAttribute('aria-label') === 'Copier le code' &&
+        tableWrapper()?.getAttribute('aria-label') === 'Tableau de données',
+      'forwarded .strings overrides never reached the composed lr-markdown DOM',
+      { timeout: 3000 },
+    );
+    expect(copyButton()!.getAttribute('aria-label')).to.equal('Copier le code');
+    expect(copyButton()!.getAttribute('title')).to.equal('Copier le code');
+    expect(tableWrapper()!.getAttribute('aria-label')).to.equal('Tableau de données');
   });
 
 });

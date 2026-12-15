@@ -14,7 +14,7 @@ import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { pencilIcon } from '../../../internal/icons.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import { formatTimeOfDay, getDateTimeFormat } from '../../../internal/intl-cache.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { isRepeatedActivationKey, shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './conversation-item.styles.js';
 import { autocorrectConverter, spellcheckConverter } from '../../../internal/converters.js';
 import { captureFocusContinuity, shadowFocusTarget } from '../../../internal/active-element.js';
@@ -297,6 +297,10 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     if (this.renaming && (this.withoutRename || this.disabled || (changed.has('conversationId') && this.hasUpdated))) {
       this.cancelRename();
     }
+    if (changed.has('disabled') && this.disabled) {
+      const focused = shadowFocusTarget(this);
+      if (focused?.getAttribute('part') === 'select-button') (focused as HTMLElement).blur();
+    }
     setCustomState(this.internals, 'menu-open', this.actionsOverlay.open);
   }
 
@@ -321,8 +325,9 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
     this.emit('lr-select', { conversationId: this.conversationId });
   }
 
-  /** Activates the selectable row, matching a native button host. */
+  /** Activates the selectable row when enabled, matching a native button host. */
   override click(): void {
+    if (this.disabled) return;
     if (this.renaming) this.labelInput?.click();
     else
       (
@@ -332,8 +337,9 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
       )?.click();
   }
 
-  /** Focuses the rename input while renaming, otherwise the selectable row. */
+  /** Focuses the rename input while renaming, otherwise the selectable row, when enabled. */
   override focus(options?: FocusOptions): void {
+    if (this.disabled) return;
     if (this.deferFocusUntilRendered(options)) return;
     if (this.renaming) this.labelInput?.focus(options);
     else this.renderRoot?.querySelector<HTMLElement>('[part="select-button"]')?.focus(options);
@@ -353,7 +359,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   private restoreOptionFocus(): void {
     const retainsFocus = captureFocusContinuity(this);
     void this.updateComplete.then(() => {
-      if (!retainsFocus()) return;
+      if (this.disabled || !retainsFocus()) return;
       (
         this.renderRoot.querySelector(
           '[part="select-button"]'
@@ -410,9 +416,11 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
   };
 
   private onLabelInputKeyDown = (e: KeyboardEvent): void => {
-    if (shouldIgnoreActivationKey(e)) return;
-    // Committing the edit also re-enables the selection handler on the parent.
+    if (shouldIgnoreNavigationKey(e)) return;
+    // Keep navigation and editing keys (including auto-repeat) inside the rename input so a
+    // surrounding list cannot steal focus mid-edit, and committing cannot re-trigger selection.
     e.stopPropagation();
+    if (isRepeatedActivationKey(e)) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       this.commitRename(true);
@@ -486,7 +494,7 @@ export class LyraConversationItem extends LyraElement<LyraConversationItemEventM
         <div
           part="select-button"
           role=${this.renaming ? nothing : 'button'}
-          tabindex=${this.renaming ? nothing : this.disabled ? '-1' : '0'}
+          tabindex=${this.renaming || this.disabled ? nothing : '0'}
           aria-disabled=${this.disabled ? 'true' : nothing}
           aria-current=${this.renaming
             ? nothing

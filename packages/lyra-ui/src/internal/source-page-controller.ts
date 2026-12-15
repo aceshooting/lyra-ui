@@ -15,7 +15,7 @@ export interface SourcePageOptions<T, Q, S = undefined> {
    * Retain original provider identity only where the host contract requires it. */
   readonly normalizeRecord: (record: LyraSourceRecord<unknown>, isCurrent: () => boolean) => LyraSourceRecord<T>;
   /** Enforce required summary/facets, at most 500 active facets, unavailable-key membership and active-facet reservation. */
-  readonly validateMetadata: (result: LyraPageResult<T, S>, query: Q) => void;
+  readonly validateMetadata: (result: LyraPageResult<T, S>, query: Q, page: number) => void;
   /** Required for defined summaries; project only bounded domain fields, including validation of missing required summaries. */
   readonly normalizeSummary?: (value: unknown, query: Q) => S;
   /** Update named reactive state; never turn a repaint into a keyless source refresh. */
@@ -301,7 +301,7 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
     if (!current()) throw revoked;
     const result = Object.freeze({ total, rows: Object.freeze(rows), ...(groups === undefined ? {} : { groups }),
       ...(tags === undefined ? {} : { tags }), ...(this.options.normalizeSummary ? { summary } : {}) }) as LyraPageResult<T, S>;
-    this.options.validateMetadata(result, query);
+    this.options.validateMetadata(result, query, page);
     if (!current()) throw revoked;
     return result;
   }

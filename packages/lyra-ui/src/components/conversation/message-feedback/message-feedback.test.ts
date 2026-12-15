@@ -1805,3 +1805,266 @@ it('applies --lr-icon-button-size as the minimum hit target on the panel submit 
   expect(style.minBlockSize).to.equal('44px');
   expect(style.minInlineSize).to.equal('44px');
 });
+
+it('updates the comment textarea autocorrect attribute when toggling an explicit on attribute', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback rating="down" .detail=${{ commentable: true }}></lr-message-feedback>
+  `);
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+  expect(el.autocorrect).to.equal(true);
+  expect(textarea.hasAttribute('autocorrect')).to.equal(false);
+
+  el.setAttribute('autocorrect', 'on');
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(true);
+  expect(textarea.getAttribute('autocorrect')).to.equal('on');
+
+  el.removeAttribute('autocorrect');
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(true);
+  expect(textarea.hasAttribute('autocorrect')).to.equal(false);
+
+  el.autocorrect = 'off';
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(false);
+  expect(textarea.getAttribute('autocorrect')).to.equal('off');
+
+  el.autocorrect = true;
+  await el.updateComplete;
+  expect(el.autocorrect).to.equal(true);
+  expect(textarea.hasAttribute('autocorrect')).to.equal(false);
+});
+
+it('keeps reason chip state authoritative without leaking lr-chip-change events', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback .detail=${{ reasons }}></lr-message-feedback>
+  `);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+  const chip = el.shadowRoot!.querySelector<LyraChip>('[part="reasons"] lr-chip')!;
+  await chip.updateComplete;
+
+  const leaked: string[] = [];
+  el.addEventListener('lr-chip-toggle-request', () => leaked.push('lr-chip-toggle-request'));
+  el.addEventListener('lr-chip-change', () => leaked.push('lr-chip-change'));
+
+  chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(leaked).to.deep.equal([]);
+  expect(chip.selected).to.equal(true);
+
+  chip.selected = false;
+  await chip.updateComplete;
+  el.requestUpdate();
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(chip.selected).to.equal(true);
+
+  chip.dispatchEvent(new CustomEvent('lr-chip-change', { bubbles: true, composed: true, detail: { selected: false } }));
+  expect(leaked).to.deep.equal([]);
+});
+
+it('blur() releases focus from open detail panel controls and relays comment blur', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback .detail=${{ reasons, commentable: true }}></lr-message-feedback>
+  `);
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!.click();
+  await el.updateComplete;
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+  const chip = el.shadowRoot!.querySelector<LyraChip>('lr-chip')!;
+  const submit = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
+  await chip.updateComplete;
+
+  textarea.focus();
+  expect(el.shadowRoot!.activeElement === textarea).to.equal(true);
+  const blurred = oneEvent(el, 'blur');
+  el.blur();
+  const blurEvent = await blurred;
+  expect(blurEvent.bubbles && blurEvent.composed).to.equal(true);
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+
+  chip.focus();
+  expect(el.shadowRoot!.activeElement === chip).to.equal(true);
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(chip.shadowRoot!.activeElement === null).to.equal(true);
+
+  submit.focus();
+  expect(el.shadowRoot!.activeElement === submit).to.equal(true);
+  el.blur();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+});
+
+it('resets transient panel open and comment error state on disconnect, same-task move, and adoption', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <div id="slot-a"><lr-message-feedback .detail=${{ commentable: true, commentMaxLength: 3 }}></lr-message-feedback></div>
+      <div id="slot-b"></div>
+    </div>
+  `);
+  const slotA = wrapper.querySelector<HTMLDivElement>('#slot-a')!;
+  const slotB = wrapper.querySelector<HTMLDivElement>('#slot-b')!;
+  const el = wrapper.querySelector<LyraMessageFeedback>('lr-message-feedback')!;
+  const down = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!;
+  const panel = (): HTMLElement => el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  const textarea = (): HTMLTextAreaElement => el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+  const submit = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
+
+  const openWithError = async (): Promise<void> => {
+    down().click();
+    await el.updateComplete;
+    if (textarea().value !== 'abcd') {
+      textarea().value = 'abcd';
+      textarea().dispatchEvent(new Event('input'));
+      await el.updateComplete;
+    }
+    submit().click();
+    await el.updateComplete;
+    expect(panel().hasAttribute('data-open')).to.equal(true);
+    expect(textarea().getAttribute('aria-invalid')).to.equal('true');
+    expect(el.shadowRoot!.querySelector('[part="comment-error"]') !== null).to.equal(true);
+  };
+
+  await openWithError();
+  slotB.append(el);
+  await el.updateComplete;
+  expect(panel().hasAttribute('data-open')).to.equal(false);
+  expect(textarea().getAttribute('aria-invalid')).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[part="comment-error"]') === null).to.equal(true);
+
+  await openWithError();
+  el.remove();
+  await el.updateComplete;
+  slotA.append(el);
+  await el.updateComplete;
+  expect(panel().hasAttribute('data-open')).to.equal(false);
+  expect(textarea().getAttribute('aria-invalid')).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[part="comment-error"]') === null).to.equal(true);
+
+  await openWithError();
+  const inertDoc = document.implementation.createHTMLDocument('inert');
+  inertDoc.adoptNode(el);
+  await el.updateComplete;
+  expect(panel().hasAttribute('data-open')).to.equal(false);
+  expect(textarea().getAttribute('aria-invalid')).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[part="comment-error"]') === null).to.equal(true);
+
+  slotA.append(document.adoptNode(el));
+  await el.updateComplete;
+  await openWithError();
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(el));
+    await el.updateComplete;
+    expect(panel().hasAttribute('data-open')).to.equal(false);
+    expect(textarea().getAttribute('aria-invalid')).to.equal('false');
+    expect(el.shadowRoot!.querySelector('[part="comment-error"]') === null).to.equal(true);
+  } finally {
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('restores selected reasons and comment draft when a clearing or thumb-switch submission reverts', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback .detail=${{ reasons, commentable: true }}></lr-message-feedback>
+  `);
+  const up = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="up-button"]')!;
+  const down = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+
+  down.click();
+  await el.updateComplete;
+  const chip = el.shadowRoot!.querySelector<LyraChip>('[part="reasons"] lr-chip')!;
+  await chip.updateComplete;
+  chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
+  textarea.value = 'Needs sources';
+  textarea.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(chip.selected).to.equal(true);
+
+  let heldId = '';
+  let holdNext = true;
+  el.addEventListener('lr-feedback-submit-request', (event) => {
+    if (!holdNext) return;
+    event.preventDefault();
+    heldId = (event as CustomEvent<{ readonly submissionId: string }>).detail.submissionId;
+  });
+
+  down.click();
+  await el.updateComplete;
+  expect(el.pending).to.equal(true);
+  expect(el.rating).to.equal(null);
+
+  expect(el.revertPendingSubmit(heldId)).to.equal(true);
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(el.rating).to.equal('down');
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  expect(chip.selected).to.equal(true);
+  expect(textarea.value).to.equal('Needs sources');
+
+  up.click();
+  await el.updateComplete;
+  expect(el.pending).to.equal(true);
+  expect(el.rating).to.equal('up');
+
+  expect(el.revertPendingSubmit(heldId)).to.equal(true);
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(el.rating).to.equal('down');
+  expect(panel.hasAttribute('data-open')).to.equal(true);
+  expect(chip.selected).to.equal(true);
+  expect(textarea.value).to.equal('Needs sources');
+
+  holdNext = false;
+  const submitted = oneEvent(el, 'lr-feedback-submit-request');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!.click();
+  expectFeedbackSubmission((await submitted).detail, {
+    rating: 'down',
+    reasonIds: ['wrong'],
+    comment: 'Needs sources',
+  });
+});
+
+it('does not leave pendingInternalRating stale after reverting an in-place panel submit', async () => {
+  const el = await fixture<LyraMessageFeedback>(html`
+    <lr-message-feedback .detail=${{ reasons, commentable: true }}></lr-message-feedback>
+  `);
+  const down = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="down-button"]')!;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="panel"]')!;
+  const textarea = el.shadowRoot!.querySelector<HTMLTextAreaElement>('[part="comment"]')!;
+  const submit = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="submit-button"]')!;
+
+  down.click();
+  await el.updateComplete;
+  const chip = el.shadowRoot!.querySelector<LyraChip>('[part="reasons"] lr-chip')!;
+  await chip.updateComplete;
+  chip.shadowRoot!.querySelector<HTMLButtonElement>('[part="toggle-button"]')!.click();
+  textarea.value = 'Draft for message 1';
+  textarea.dispatchEvent(new Event('input'));
+  await el.updateComplete;
+
+  let submissionId = '';
+  el.addEventListener('lr-feedback-submit-request', (event) => {
+    event.preventDefault();
+    submissionId = (event as CustomEvent<{ readonly submissionId: string }>).detail.submissionId;
+  });
+
+  submit.click();
+  await el.updateComplete;
+  expect(el.revertPendingSubmit(submissionId)).to.equal(true);
+  await el.updateComplete;
+
+  el.rating = null;
+  el.rating = 'down';
+  await el.updateComplete;
+  await chip.updateComplete;
+  expect(panel.hasAttribute('data-open')).to.equal(false);
+  expect(textarea.value).to.equal('');
+  expect(chip.selected).to.equal(false);
+});

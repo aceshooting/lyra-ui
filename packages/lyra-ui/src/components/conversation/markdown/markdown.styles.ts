@@ -25,14 +25,9 @@ export const styles = css`
     max-inline-size: 100%;
     max-block-size: var(--lr-markdown-max-height, var(--_lr-markdown-max-height));
     overflow-inline: auto;
-    /* Paired with overflow-inline above: the CSS overflow spec resolves the other axis to 'auto',
-       never 'visible', once one is pinned non-'visible'. Left implicit, a sub-pixel content/box
-       mismatch on the block axis trips a spurious, non-interactive vertical scrollbar. Mirrors
-       lr-tab-group's tablist fix (overflow-x: auto; overflow-y: hidden). This stays 'hidden' for
-       the unset (default 'none' max-height) case; markdown-shared.ts's renderMarkdownContent()
-       overrides it inline to 'auto' only once a max-height cap is actually in effect, so the
-       spurious-scrollbar risk this rule guards against never returns for the capped case either. */
-    overflow-block: hidden;
+    /* Scrolls vertically whenever a block-size cap is in effect, whether set via
+       --lr-markdown-max-height in CSS or through the max-height attribute. */
+    overflow-block: auto;
     overflow-wrap: anywhere;
     font-size: var(--lr-markdown-font-size, inherit);
     line-height: var(--lr-markdown-line-height, inherit);
@@ -168,7 +163,8 @@ export const styles = css`
     overflow-x: auto;
     overflow-y: hidden;
     overflow-inline: auto;
-    /* See [part='content']'s identical overflow-block above -- same paired-axis rationale. */
+    /* Paired with overflow-inline: pinning the block axis avoids a spurious vertical scrollbar
+       from sub-pixel content/box mismatches on uncapped horizontally scrolling blocks. */
     overflow-block: hidden;
     /* Deliberately the *shared* --lr-code-block-* name, not a --lr-markdown- one: one tab width
        should reach every code surface in the library. A var() fallback rather than a :host
@@ -281,7 +277,8 @@ export const styles = css`
     overflow-x: auto;
     overflow-y: hidden;
     overflow-inline: auto;
-    /* See [part='content']'s identical overflow-block above -- same paired-axis rationale. */
+    /* Paired with overflow-inline: pinning the block axis avoids a spurious vertical scrollbar
+       from sub-pixel content/box mismatches on uncapped horizontally scrolling blocks. */
     overflow-block: hidden;
     text-align: center;
   }

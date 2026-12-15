@@ -195,8 +195,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.coalescer.setTimerHost(ownerWindow);
+    this.coalescer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
     if (this.hasUpdated && this.displayedContent !== this.contentText) {
       this.coalescer.announce(this.contentText, { force: true });
     }
@@ -238,22 +237,20 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     // Markdown announces its own settled content.
-    if (changed.has('displayedContent') && !this.effectiveMarkdown) {
+    if (changed.has('displayedContent') && !this.effectiveMarkdown && this.isConnected) {
       this.emit('lr-content-settled', null);
     }
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.coalescer.cancel();
+    this.coalescer.setTimerHost(undefined);
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    const ownerWindow = this.ownerDocument.defaultView;
-    // A window-less document has no timer host to move a pending window to.
-    if (ownerWindow) this.coalescer.setTimerHost(ownerWindow);
-    else this.coalescer.cancel();
+    // Timers follow the new document's window; a windowless document cancels and releases any prior window.
+    this.coalescer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   /** Whether Markdown mode is actually in effect right now, resolving the
@@ -298,6 +295,7 @@ export abstract class StreamingTextRuntimeBase extends LyraElement<LyraStreaming
       .headingAnchors=${this.headingAnchors}
       .math=${this.math}
       .maxHeight=${this.maxHeight}
+      .strings=${this.strings}
       @lr-highlight-activate=${this.stopOwnedEvent}
       @lr-text-select=${this.stopOwnedEvent}
       @lr-anchor-result=${this.stopOwnedEvent}

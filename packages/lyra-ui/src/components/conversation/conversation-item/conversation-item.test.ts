@@ -2168,3 +2168,111 @@ it('honors --lr-conversation-item-align: center on the timestamp', async () => {
   const timeRect = el.shadowRoot!.querySelector('[part="timestamp"]')!.getBoundingClientRect();
   expect(timeRect.top + timeRect.height / 2).to.be.closeTo(rowRect.top + rowRect.height / 2, 2);
 });
+
+it('blocks click(), focus(), and pointer focus when disabled, and blurs the row when disabled while focused', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <button id="other" type="button">Other</button>
+      <lr-conversation-item disabled conversation-id="c1" label="Locked"></lr-conversation-item>
+    </div>
+  `);
+  const other = wrapper.querySelector<HTMLButtonElement>('#other')!;
+  const el = wrapper.querySelector<LyraConversationItem>('lr-conversation-item')!;
+  const row = selectButtonEl(el);
+  let selects = 0;
+  el.addEventListener('lr-select', () => { selects += 1; });
+
+  expect(row.hasAttribute('tabindex')).to.equal(false);
+  expect(row.tabIndex).to.equal(-1);
+  expect(row.getAttribute('aria-disabled')).to.equal('true');
+
+  other.focus();
+  el.focus();
+  row.focus();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(document.activeElement === other).to.equal(true);
+
+  el.click();
+  expect(selects).to.equal(0);
+
+  try {
+    await hoverUntilMatched(row, 'disabled row hover');
+    await sendMouse({ type: 'down' });
+    await sendMouse({ type: 'up' });
+    await settlePointer();
+    expect(selects).to.equal(0);
+    expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  } finally {
+    await resetMouse();
+  }
+
+  // Pre-first-render focus() must not schedule deferred focus while disabled.
+  const preRender = document.createElement('lr-conversation-item') as LyraConversationItem;
+  preRender.disabled = true;
+  preRender.label = 'Pre-render disabled';
+  wrapper.append(preRender);
+  preRender.focus();
+  await preRender.updateComplete;
+  await Promise.resolve();
+  expect(preRender.shadowRoot!.activeElement === null).to.equal(true);
+  preRender.remove();
+
+  // Disabling a currently focused row blurs it immediately.
+  el.disabled = false;
+  await el.updateComplete;
+  el.focus();
+  expect(el.shadowRoot!.activeElement === row).to.equal(true);
+  el.disabled = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  expect(row.hasAttribute('tabindex')).to.equal(false);
+  expect(row.tabIndex).to.equal(-1);
+
+  // Disabling inside an lr-rename listener prevents restoreOptionFocus() from focusing the disabled row.
+  el.disabled = false;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="rename-button"]')!.click();
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]')!;
+  input.value = 'Renamed';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  el.addEventListener('lr-rename', () => { el.disabled = true; }, { once: true });
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(el.shadowRoot!.activeElement === null).to.equal(true);
+  await expect(el).to.be.accessible();
+});
+
+it('stops repeated navigation and editing keys from propagating out of the rename input', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-conversation-item label="Draft"></lr-conversation-item>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraConversationItem>('lr-conversation-item')!;
+  const leaked: string[] = [];
+  wrapper.addEventListener('keydown', (event) => {
+    leaked.push(event.key);
+  });
+
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="rename-button"]')!.click();
+  await el.updateComplete;
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]')!;
+  input.focus();
+
+  for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', 'Escape']) {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      repeat: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented, `repeated ${key} should not prevent default`).to.equal(false);
+  }
+  await el.updateComplete;
+  expect(leaked).to.deep.equal([]);
+  expect(el.shadowRoot!.querySelector('[part="label-input"]') !== null).to.equal(true);
+});

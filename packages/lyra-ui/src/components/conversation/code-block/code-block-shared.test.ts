@@ -1,10 +1,10 @@
-import { render } from "lit";
-import { expect, waitUntil } from "@open-wc/testing";
+import { render } from 'lit';
+import { expect } from '@open-wc/testing';
 import {
-  CodeBlockHeaderActionsController,
   CodeBlockInteractionController,
   codeBlockActiveHighlightLineSet,
   codeBlockEventLine,
+  codeBlockLineAnchor,
   codeBlockLineHasFocus,
   codeBlockLineHighlightSet,
   codeBlockLineTransformer,
@@ -14,7 +14,7 @@ import {
   restoreCodeBlockLineFocus,
   scrollCodeBlockToAnchor,
   tokenizeCodeBlock,
-} from "./code-block-shared.js";
+} from './code-block-shared.js';
 import { SHIKI_SOURCE_MAX_CODE_UNITS, type ShikiHighlighterCore } from './shiki-types.js';
 import type { LyraHighlight } from '../../../internal/document-anchors.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -282,7 +282,7 @@ describe("renderCodeBlockPlainCode", () => {
 
   it('renders one non-interactive <span class="line"> per line, carrying data-line', () => {
     const container = renderInto({
-      code: "first\nsecond",
+      code: 'first\nsecond',
       lineNumbers: true,
       activatableLines: false,
       focusedLine: 1,
@@ -290,19 +290,17 @@ describe("renderCodeBlockPlainCode", () => {
       activeLines: new Set(),
       lineLabel: (line) => `Line ${line}`,
       lineNumberText: String,
-      onLineActivate: () => {},
-      onLineKeyDown: () => {},
     });
-    const lines = container.querySelectorAll(".line");
+    const lines = container.querySelectorAll('.line');
     expect(lines).to.have.lengthOf(2);
-    expect(lines[0]!.tagName).to.equal("SPAN");
-    expect(lines[0]!.getAttribute("data-line")).to.equal("1");
-    expect(lines[1]!.getAttribute("data-line")).to.equal("2");
+    expect(lines[0]!.tagName).to.equal('SPAN');
+    expect(lines[0]!.getAttribute('data-line')).to.equal('1');
+    expect(lines[1]!.getAttribute('data-line')).to.equal('2');
   });
 
-  it("renders a separately named gutter button and keeps source text outside it", () => {
+  it('renders a separately named gutter button and keeps source text outside it', () => {
     const container = renderInto({
-      code: "a\nb\nc",
+      code: 'a\nb\nc',
       lineNumbers: true,
       activatableLines: true,
       focusedLine: 2,
@@ -310,42 +308,16 @@ describe("renderCodeBlockPlainCode", () => {
       activeLines: new Set(),
       lineLabel: (line) => `Line ${line}`,
       lineNumberText: String,
-      onLineActivate: () => {},
-      onLineKeyDown: () => {},
     });
-    const buttons = container.querySelectorAll("button.line-gutter");
+    const buttons = container.querySelectorAll('button.line-gutter');
     expect(buttons).to.have.lengthOf(3);
-    expect(buttons[0]!.getAttribute("tabindex")).to.equal("-1");
-    expect(buttons[1]!.getAttribute("tabindex")).to.equal("0");
-    expect(buttons[1]!.getAttribute("part")).to.equal("line-button");
-    expect(buttons[1]!.getAttribute("aria-label")).to.equal("Line 2");
-    expect(buttons[1]!.closest(".line")?.getAttribute("part")).to.equal(
-      "line-highlight"
+    expect(buttons[0]!.getAttribute('tabindex')).to.equal('-1');
+    expect(buttons[1]!.getAttribute('tabindex')).to.equal('0');
+    expect(buttons[1]!.getAttribute('part')).to.equal('line-button');
+    expect(buttons[1]!.getAttribute('aria-label')).to.equal('Line 2');
+    expect(buttons[1]!.closest('.line')?.getAttribute('part')).to.equal(
+      'line-highlight'
     );
-  });
-
-  it("invokes onLineActivate/onLineKeyDown with the clicked/pressed line number", () => {
-    const activated: number[] = [];
-    const keyed: Array<{ key: string; line: number }> = [];
-    const container = renderInto({
-      code: "a\nb",
-      lineNumbers: true,
-      activatableLines: true,
-      focusedLine: 1,
-      highlightedLines: new Set(),
-      activeLines: new Set(),
-      lineLabel: (line) => `Line ${line}`,
-      lineNumberText: String,
-      onLineActivate: (line) => activated.push(line),
-      onLineKeyDown: (e, line) => keyed.push({ key: e.key, line }),
-    });
-    const buttons = container.querySelectorAll("button.line-gutter");
-    (buttons[1] as HTMLButtonElement).click();
-    buttons[0]!.dispatchEvent(
-      new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
-    );
-    expect(activated).to.deep.equal([2]);
-    expect(keyed).to.deep.equal([{ key: "ArrowDown", line: 1 }]);
   });
 });
 
@@ -599,114 +571,274 @@ describe("owner-realm line interactions", () => {
   });
 });
 
-describe('CodeBlockHeaderActionsController', () => {
-  function makeHost(): HTMLElement {
-    const host = document.createElement('div');
-    document.body.append(host);
-    return host;
+describe('codeBlockLineAnchor', () => {
+  function renderCodeTree(source: string): { pre: HTMLPreElement; code: HTMLElement } {
+    const pre = document.createElement('pre');
+    render(
+      renderCodeBlockPlainCode({
+        code: source,
+        lineNumbers: true,
+        activatableLines: true,
+        focusedLine: 1,
+        highlightedLines: new Set(),
+        activeLines: new Set(),
+        lineLabel: (line) => `Line ${line}`,
+        lineNumberText: String,
+      }),
+      pre,
+    );
+    document.body.append(pre);
+    return { pre, code: pre.querySelector('code')! };
   }
 
-  function makeController(
-    host: HTMLElement,
-    reported: boolean[]
-  ): CodeBlockHeaderActionsController {
-    return new CodeBlockHeaderActionsController({
-      host,
-      setHasHeaderActions: (value) => reported.push(value),
+  function firstTextNode(element: Element): Text {
+    const text = Array.from(element.childNodes).find(
+      (node): node is Text => node.nodeType === Node.TEXT_NODE,
+    );
+    if (!text) throw new Error('Expected a text node inside line-source');
+    return text;
+  }
+
+  it('resolves Select-All on <code> and <pre>, single-line blocks, and ancestor child offsets', () => {
+    const multi = renderCodeTree('alpha\nbeta\ngamma');
+    const single = renderCodeTree('only');
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(multi.code);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 3 });
+
+      range.selectNodeContents(multi.pre);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 3 });
+
+      range.selectNodeContents(single.code);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 1 });
+
+      const children = Array.from(multi.code.childNodes);
+      const line2 = multi.code.querySelector('.line[data-line="2"]')!;
+      const line3 = multi.code.querySelector('.line[data-line="3"]')!;
+      range.setStart(multi.code, children.indexOf(line2));
+      range.setEnd(multi.code, children.indexOf(line3));
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 2, end: 2 });
+
+      // Start on <pre> padding before <code> and end mid-way through line 2.
+      const line2Text = firstTextNode(line2.querySelector('.line-source')!);
+      range.setStart(multi.pre, 0);
+      range.setEnd(line2Text, 2);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 2 });
+    } finally {
+      multi.pre.remove();
+      single.pre.remove();
+    }
+  });
+
+  it('resolves inter-line newline endpoints and returns null for newline-only or collapsed ranges', () => {
+    const { pre, code } = renderCodeTree('alpha\nbeta\ngamma');
+    try {
+      const newlines = Array.from(code.childNodes).filter(
+        (node): node is Text => node.nodeType === Node.TEXT_NODE && node.nodeValue === '\n',
+      );
+      expect(newlines.length).to.equal(2);
+      const line1Text = firstTextNode(code.querySelector('.line[data-line="1"] .line-source')!);
+      const line2Text = firstTextNode(code.querySelector('.line[data-line="2"] .line-source')!);
+
+      const range = document.createRange();
+      range.setStart(newlines[0]!, 0);
+      range.setEnd(line2Text, 4);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 2, end: 2 });
+
+      range.setStart(line1Text, 0);
+      range.setEnd(newlines[1]!, 1);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 2 });
+
+      range.setStart(newlines[0]!, 0);
+      range.setEnd(newlines[0]!, 1);
+      expect(codeBlockLineAnchor(range)).to.equal(null);
+
+      range.setStart(line1Text, 2);
+      range.collapse(true);
+      expect(codeBlockLineAnchor(range)).to.equal(null);
+    } finally {
+      pre.remove();
+    }
+  });
+
+  it('trims a trailing line when endOffset === 0 selects zero characters on that line, without dropping earlier tokens', () => {
+    const { pre, code } = renderCodeTree('alpha\nbeta\ngamma');
+    try {
+      const line1Text = firstTextNode(code.querySelector('.line[data-line="1"] .line-source')!);
+      const line2 = code.querySelector('.line[data-line="2"]')!;
+      const line2Source = line2.querySelector('.line-source')!;
+      const line2Text = firstTextNode(line2Source);
+      const line3 = code.querySelector('.line[data-line="3"]')!;
+
+      // Triple-click line 1 landing at text offset 0 of line 2.
+      const range = document.createRange();
+      range.setStart(line1Text, 0);
+      range.setEnd(line2Text, 0);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 1 });
+
+      // Landing on line 2's .line-source at offset 0.
+      range.setStart(line1Text, 0);
+      range.setEnd(line2Source, 0);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 1 });
+
+      // Landing on line 3's .line wrapper at offset 0 selects lines 1..2.
+      range.setStart(line1Text, 0);
+      range.setEnd(line3, 0);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 2 });
+
+      // Multi-token highlighted line 2: offset 0 on the second token still selected the first token.
+      line2Source.replaceChildren();
+      const firstToken = document.createElement('span');
+      firstToken.textContent = 'const';
+      const secondToken = document.createElement('span');
+      secondToken.textContent = ' x';
+      line2Source.append(firstToken, secondToken);
+
+      range.setStart(line1Text, 0);
+      range.setEnd(firstToken.firstChild!, 0);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 1 });
+
+      range.setStart(line1Text, 0);
+      range.setEnd(secondToken.firstChild!, 0);
+      expect(codeBlockLineAnchor(range)).to.deep.equal({ kind: 'line-range', start: 1, end: 2 });
+    } finally {
+      pre.remove();
+    }
+  });
+});
+
+describe('CodeBlockInteractionController async focus guard', () => {
+  function setupControllerHost(): {
+    host: HTMLDivElement & {
+      renderRoot: ShadowRoot;
+      updateComplete: Promise<boolean>;
+      code: string;
+      sourceCode: string;
+    };
+    root: ShadowRoot;
+    buttons: HTMLButtonElement[];
+    controller: CodeBlockInteractionController;
+    setNextUpdate: () => (value: boolean) => void;
+  } {
+    const element = document.createElement('div');
+    const root = element.attachShadow({ mode: 'open' });
+    let pending: Promise<boolean> = Promise.resolve(true);
+    const host = Object.assign(element, {
+      renderRoot: root,
+      get updateComplete(): Promise<boolean> {
+        return pending;
+      },
+      set updateComplete(value: Promise<boolean>) {
+        pending = value;
+      },
+      code: 'one\ntwo\nthree',
+      sourceCode: 'one\ntwo\nthree',
     });
+    const code = document.createElement('code');
+    root.append(code);
+    const buttons = [1, 2, 3].map((line) => {
+      const button = document.createElement('button');
+      button.dataset['line'] = String(line);
+      button.setAttribute('part', 'line-button');
+      code.append(button);
+      return button;
+    });
+    const controller = new CodeBlockInteractionController({
+      host,
+      setFocusedLine: () => undefined,
+      setJustCopied: () => undefined,
+      setCopyFailed: () => undefined,
+      setDarkTheme: () => undefined,
+      emitLineActivate: () => undefined,
+      reportCopy: () => undefined,
+      emitTextSelect: () => undefined,
+    });
+    root.addEventListener('keydown', controller.onBodyKeyDown as EventListener);
+    document.body.append(host);
+    controller.syncLineButtons(1);
+    const setNextUpdate = (): ((value: boolean) => void) => {
+      let resolve!: (value: boolean) => void;
+      pending = new Promise<boolean>((r) => {
+        resolve = r;
+      });
+      return resolve;
+    };
+    return { host, root, buttons, controller, setNextUpdate };
   }
 
-  it('reports the current header-actions slot claim on sync()', () => {
-    const host = makeHost();
-    const reported: boolean[] = [];
-    const controller = makeController(host, reported);
+  it('does not steal focus when an external control is focused before updateComplete resolves', async () => {
+    const { host, buttons, setNextUpdate } = setupControllerHost();
+    const external = document.createElement('button');
+    external.textContent = 'Outside';
+    document.body.append(external);
     try {
-      controller.sync();
-      expect(reported).to.deep.equal([false]);
-
-      const action = document.createElement('button');
-      action.slot = 'header-actions';
-      host.append(action);
-      controller.sync();
-      expect(reported).to.deep.equal([false, true]);
-    } finally {
-      host.remove();
-    }
-  });
-
-  it('observes light-DOM mutations so a later append/remove is reported without a manual sync()', async () => {
-    const host = makeHost();
-    const reported: boolean[] = [];
-    const controller = makeController(host, reported);
-    try {
-      controller.observe();
-      expect(reported, 'observe() syncs immediately').to.deep.equal([false]);
-
-      const action = document.createElement('button');
-      action.slot = 'header-actions';
-      host.append(action);
-      await waitUntil(() => reported.length >= 2, 'the append is reported');
-      expect(reported).to.deep.equal([false, true]);
-
-      host.removeChild(action);
-      await waitUntil(() => reported.length >= 3, 'the removal is reported');
-      expect(reported).to.deep.equal([false, true, false]);
-    } finally {
-      controller.disconnect();
-      host.remove();
-    }
-  });
-
-  it('stops reporting mutations once disconnected', async () => {
-    const host = makeHost();
-    const reported: boolean[] = [];
-    const controller = makeController(host, reported);
-    try {
-      controller.observe();
-      controller.disconnect();
-
-      const action = document.createElement('button');
-      action.slot = 'header-actions';
-      host.append(action);
-      // Give any (unexpected) queued MutationObserver microtask a chance to run.
+      await focusByKeyboard(buttons[0]!);
+      const resolveUpdate = setNextUpdate();
+      buttons[0]!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }),
+      );
+      external.focus();
+      expect(document.activeElement === external).to.equal(true);
+      resolveUpdate(true);
       await Promise.resolve();
       await Promise.resolve();
-      expect(reported, 'no further report after disconnect()').to.deep.equal([false]);
+      expect(document.activeElement === external).to.equal(true);
+    } finally {
+      host.remove();
+      external.remove();
+    }
+  });
+
+  it('does not let a superseded navigation move focus back after a newer key press', async () => {
+    const { host, root, buttons, setNextUpdate } = setupControllerHost();
+    try {
+      await focusByKeyboard(buttons[0]!);
+      const resolveFirst = setNextUpdate();
+      buttons[0]!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }),
+      );
+      const resolveSecond = setNextUpdate();
+      buttons[0]!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'End', bubbles: true, composed: true, cancelable: true }),
+      );
+      resolveSecond(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(root.activeElement === buttons[2]).to.equal(true);
+
+      resolveFirst(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(root.activeElement === buttons[2]).to.equal(true);
     } finally {
       host.remove();
     }
   });
 
-  it('drives two independent hosts identically from the same shared implementation', () => {
-    // Regression for R54: <lr-code-block> and <lr-code-block-core> previously each carried their
-    // own hand-copied syncHeaderActions()/observeHeaderActions() pair, free to drift apart. Both
-    // now delegate to this single controller -- exercising it against two separate hosts proves
-    // one shared implementation keeps both variants in sync by construction, not by two copies
-    // someone remembered to keep matching.
-    const leanHost = makeHost();
-    const fullHost = makeHost();
-    const leanReported: boolean[] = [];
-    const fullReported: boolean[] = [];
-    const lean = makeController(leanHost, leanReported);
-    const full = makeController(fullHost, fullReported);
+  it('skips focusing when the host disconnects before updateComplete resolves', async () => {
+    const { host, buttons, setNextUpdate } = setupControllerHost();
+    const line2 = buttons[1]!;
+    const originalFocus = line2.focus;
+    let focusCalls = 0;
+    line2.focus = (...args: Parameters<HTMLElement['focus']>) => {
+      focusCalls += 1;
+      return originalFocus.apply(line2, args);
+    };
     try {
-      lean.sync();
-      full.sync();
-      expect(leanReported).to.deep.equal([false]);
-      expect(fullReported).to.deep.equal([false]);
-
-      for (const host of [leanHost, fullHost]) {
-        const action = document.createElement('button');
-        action.slot = 'header-actions';
-        host.append(action);
-      }
-      lean.sync();
-      full.sync();
-      expect(leanReported).to.deep.equal(fullReported);
-      expect(leanReported).to.deep.equal([false, true]);
+      await focusByKeyboard(buttons[0]!);
+      const resolveUpdate = setNextUpdate();
+      buttons[0]!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true, cancelable: true }),
+      );
+      host.remove();
+      resolveUpdate(true);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(focusCalls).to.equal(0);
     } finally {
-      leanHost.remove();
-      fullHost.remove();
+      delete (line2 as unknown as Record<string, unknown>)['focus'];
+      host.remove();
     }
   });
 });
@@ -829,29 +961,5 @@ describe('tokenizeCodeBlock source ceiling', () => {
     expect(calls).to.equal(0);
     expect(tokenizeCodeBlock(highlighter, { ...options, code: 'x'.repeat(SHIKI_SOURCE_MAX_CODE_UNITS) })).to.equal('<pre></pre>');
     expect(calls).to.equal(1);
-  });
-});
-
-describe('CodeBlockHeaderActionsController repeated observation', () => {
-  it('ignores a second observe() instead of syncing or observing again', async () => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    const reported: boolean[] = [];
-    const controller = new CodeBlockHeaderActionsController({ host, setHasHeaderActions: (value) => reported.push(value) });
-    try {
-      controller.observe();
-      controller.observe();
-      expect(reported).to.deep.equal([false]);
-
-      const action = document.createElement('button');
-      action.slot = 'header-actions';
-      host.append(action);
-      await waitUntil(() => reported.length >= 2, 'the append is reported once');
-      await Promise.resolve();
-      expect(reported).to.deep.equal([false, true]);
-    } finally {
-      controller.disconnect();
-      host.remove();
-    }
   });
 });

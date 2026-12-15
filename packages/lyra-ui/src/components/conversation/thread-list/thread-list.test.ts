@@ -1,7 +1,9 @@
 import { expectLabelInName, reviewComponentLabels } from '../../../../test/reviewed-labels.js';
 import { accessibleName } from '../../../../test/accessible-name.js';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { twoFrames as nextFrame } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { fixture, expect, html, oneEvent, waitUntil } from "@open-wc/testing";
 import { nothing } from "lit";
 import { sendKeys } from "@web/test-runner-commands";
@@ -14,6 +16,7 @@ import "../../lr-menu.js";
 import "../../lr-menu-item.js";
 import "../../lr-dropdown.js";
 import type { LyraThreadList } from "../../lr-thread-list.js";
+import type { ThreadListSource } from './thread-list.class.js';
 import type { LyraConversationItem } from "../conversation-item/conversation-item.class.js";
 import type { LyraVirtualList } from "../../layout/virtual-list/virtual-list.class.js";
 import type { LyraDropdown } from "../../overlays/overlay/dropdown.class.js";
@@ -5214,5 +5217,334 @@ it('collapses the metadata line after a renderer changes or is removed from an e
     await waitUntil(() => getComputedStyle(meta).display === 'none');
     expect(row.querySelectorAll('[slot="meta"]').length).to.equal(0);
     expect(height()).to.equal(originalHeight);
+  }
+});
+
+it('projects host aria-describedby onto [part="list"][role="list"] in slotted mode and transfers it across mode switches', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <p id="slotted-hint">Thread sidebar help</p>
+    <lr-thread-list aria-describedby="slotted-hint">
+      <lr-conversation-item conversation-id="s1" label="Slotted"></lr-conversation-item>
+    </lr-thread-list>
+  </div>`);
+  const host = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+  await host.updateComplete;
+  const idsOf = (target: (HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }) | null): string[] => {
+    if (!target) return [];
+    return Reflect.has(target, 'ariaDescribedByElements')
+      ? Array.from(target.ariaDescribedByElements ?? []).map((node) => node.id)
+      : target.getAttribute('aria-describedby')?.match(/\S+/g) ?? [];
+  };
+  const baseEl = () => host.shadowRoot!.querySelector<HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }>('[part="base"]');
+  const listEl = () => host.shadowRoot!.querySelector<HTMLElement & { ariaDescribedByElements?: readonly Element[] | null }>('[part="list"]');
+
+  await waitUntil(() => listEl()?.getAttribute('role') === 'list' && idsOf(listEl()).includes('slotted-hint'),
+    'slotted mode projects host aria-describedby onto [part="list"][role="list"]');
+  expect(idsOf(baseEl())).to.not.include('slotted-hint');
+
+  const slotted = host.querySelector('lr-conversation-item')!;
+  slotted.remove();
+  await host.updateComplete;
+  await waitUntil(() => baseEl()?.getAttribute('role') === 'region' && idsOf(baseEl()).includes('slotted-hint'),
+    'switching to data mode transfers aria-describedby onto [part="base"][role="region"]');
+  expect(idsOf(listEl())).to.not.include('slotted-hint');
+
+  host.append(slotted);
+  await host.updateComplete;
+  await waitUntil(() => listEl()?.getAttribute('role') === 'list' && idsOf(listEl()).includes('slotted-hint'),
+    'switching back to slotted mode transfers aria-describedby onto [part="list"][role="list"]');
+  expect(idsOf(baseEl())).to.not.include('slotted-hint');
+
+  host.removeAttribute('aria-describedby');
+  await waitUntil(() => !idsOf(listEl()).includes('slotted-hint'), 'removing host aria-describedby clears the list');
+});
+
+it('keeps Home, End, and ArrowDown inside a renderActions input and ignores repeated ArrowDown during inline rename', async () => {
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list
+      grouping="none"
+      style="block-size:300px"
+      .threads=${[{ id: 'a', title: 'Alpha' }, { id: 'b', title: 'Beta' }]}
+      .renderActions=${() => html`<input type="text" value="note" />`}
+    ></lr-thread-list>
+  `);
+  await waitUntil(() => el.itemElement('a') !== null && el.itemElement('b') !== null);
+  const virtual = el.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+  const actionInput = el.itemElement('a')!.querySelector<HTMLInputElement>('input')!;
+  await focusByKeyboard(actionInput);
+  actionInput.setSelectionRange(2, 2);
+  const preventedKeys: string[] = [];
+  el.addEventListener('keydown', (event) => {
+    if (event.defaultPrevented) preventedKeys.push(event.key);
+  });
+
+  for (const key of ['Home', 'End', 'ArrowDown'] as const) {
+    await sendKeys({ press: key });
+    expect(virtual.shadowRoot!.activeElement === actionInput, `${key} keeps focus in action input`).to.equal(true);
+    expect(el.itemElement('a')!.shadowRoot!.activeElement === null, `${key} does not move focus to row a`).to.equal(true);
+    expect(el.itemElement('b')!.shadowRoot!.activeElement === null, `${key} does not move focus to row b`).to.equal(true);
+  }
+  expect(preventedKeys).to.deep.equal([]);
+
+  const renames: unknown[] = [];
+  el.addEventListener('lr-thread-rename', (event) => renames.push(event.detail));
+  const rowA = el.itemElement('a')!;
+  rowA.shadowRoot!.querySelector<HTMLButtonElement>('[part="rename-button"]')!.click();
+  await waitUntil(() => rowA.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]') !== null);
+  const renameInput = rowA.shadowRoot!.querySelector<HTMLInputElement>('[part="label-input"]')!;
+  await waitUntil(() => rowA.shadowRoot!.activeElement === renameInput);
+  renameInput.value = 'Draft title';
+  renameInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+  const repeatedDown = new KeyboardEvent('keydown', {
+    key: 'ArrowDown',
+    repeat: true,
+    bubbles: true,
+    composed: true,
+    cancelable: true,
+  });
+  renameInput.dispatchEvent(repeatedDown);
+  await Promise.resolve();
+  await rowA.updateComplete;
+  expect(repeatedDown.defaultPrevented).to.equal(false);
+  expect(rowA.shadowRoot!.activeElement === renameInput).to.equal(true);
+  expect(rowA.shadowRoot!.querySelector('[part="label-input"]') !== null).to.equal(true);
+  expect(el.itemElement('b')!.shadowRoot!.activeElement === null).to.equal(true);
+  expect(renames).to.deep.equal([]);
+});
+
+it('ignores descendant lr-rename events and malformed rename payloads without throwing or emitting lr-thread-rename', async () => {
+  const el = await fixture<LyraThreadList>(html`
+    <lr-thread-list
+      grouping="none"
+      .threads=${[{ id: 'a', title: 'Alpha' }]}
+      .renderActions=${() => html`<button type="button" class="custom-action">Action</button>`}
+    ></lr-thread-list>
+  `);
+  await waitUntil(() => el.itemElement('a') !== null);
+  const row = el.itemElement('a')!;
+  const descendant = row.querySelector<HTMLButtonElement>('.custom-action')!;
+  const renames: Array<{ conversationId: string; label: string }> = [];
+  const leaked: Event[] = [];
+  el.addEventListener('lr-thread-rename', (event) => renames.push(event.detail));
+  el.addEventListener('lr-rename', (event) => leaked.push(event));
+
+  descendant.dispatchEvent(new CustomEvent('lr-rename', { detail: { label: 'x' }, bubbles: true, composed: true }));
+  descendant.dispatchEvent(new CustomEvent('lr-rename', { detail: null, bubbles: true, composed: true }));
+  row.dispatchEvent(new CustomEvent('lr-rename', { detail: null, bubbles: true, composed: true }));
+  row.dispatchEvent(new CustomEvent('lr-rename', { detail: { label: 42 }, bubbles: true, composed: true }));
+  expect(renames).to.deep.equal([]);
+  expect(leaked.length).to.equal(0);
+
+  row.dispatchEvent(new CustomEvent('lr-rename', {
+    detail: { conversationId: 'a', label: 'Renamed' },
+    bubbles: true,
+    composed: true,
+  }));
+  expect(renames).to.deep.equal([{ conversationId: 'a', label: 'Renamed' }]);
+});
+
+it('toggles aria-busy on [part="list"] during provider requests and lets error suppress loading announcements until cleared', async () => {
+  let calls = 0;
+  let resolveQuery!: (result: { total: number; rows: Array<{ key: string; order: number; value: { id: string; title: string } }> }) => void;
+  let rejectQuery!: (error: unknown) => void;
+  const provider: ThreadListSource = {
+    revision: 1,
+    query: () => {
+      calls++;
+      return new Promise((resolve, reject) => {
+        resolveQuery = resolve;
+        rejectQuery = reject;
+      });
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+
+  const el = await fixture<LyraThreadList>(html`<lr-thread-list grouping="none"></lr-thread-list>`);
+  await el.updateComplete;
+  const listBusy = () => el.shadowRoot!.querySelector('[part="list"]')?.getAttribute('aria-busy');
+  expect(listBusy()).to.equal('false');
+
+  el.dataSource = provider;
+  await waitUntil(() => calls === 1 && listBusy() === 'true', 'pending provider request marks list busy');
+  await waitUntil(() => sinkTexts('polite').includes('Loading…'), 'pending provider request announces loading');
+
+  resolveQuery({ total: 1, rows: [{ key: 'p0', order: 0, value: { id: 'p0', title: 'Loaded' } }] });
+  await waitUntil(() => listBusy() === 'false' && el.itemElement('p0') !== null, 'resolved provider clears aria-busy');
+
+  const loadingCountBeforeError = sinkTexts('polite').filter((text) => text === 'Loading…').length;
+  el.error = true;
+  el.dataSource = provider;
+  await waitUntil(() => calls === 2);
+  await el.updateComplete;
+  expect(listBusy()).to.equal('false');
+  expect(el.shadowRoot!.querySelector('[part="source-status"]') === null).to.equal(true);
+  expect(sinkTexts('polite').filter((text) => text === 'Loading…').length).to.equal(loadingCountBeforeError);
+
+  el.error = false;
+  await el.updateComplete;
+  expect(listBusy()).to.equal('true');
+  expect(sinkTexts('polite').filter((text) => text === 'Loading…').length).to.equal(loadingCountBeforeError + 1);
+
+  rejectQuery(new Error('network failure'));
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="retry-button"]') !== null);
+  expect(listBusy()).to.equal('false');
+  await waitUntil(() => sinkTexts('polite').includes('Could not load data'), 'failed load announces error');
+
+  const failCountBeforeError = sinkTexts('polite').filter((text) => text === 'Could not load data').length;
+  el.error = true;
+  el.dataSource = provider;
+  await waitUntil(() => calls === 3);
+  const suppressedError = new Error('suppressed failure');
+  rejectQuery(suppressedError);
+  await waitUntil(
+    () => (el as unknown as { sourcePages: { state: { error: unknown } } }).sourcePages.state.error === suppressedError,
+    'rejected provider query settled',
+  );
+  await el.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Could not load data').length).to.equal(failCountBeforeError);
+});
+
+it('clears pending source-page-change notifications across disconnect, adoption, and source removal', async () => {
+  const provider: ThreadListSource = {
+    revision: 1,
+    query: async ({ page, pageSize }) => ({
+      total: 10,
+      rows: Array.from({ length: pageSize }, (_, offset) => ({
+        key: `t${page * pageSize + offset}`,
+        order: page * pageSize + offset,
+        value: { id: `t${page * pageSize + offset}`, title: `Thread ${page * pageSize + offset}` },
+      })),
+      groups: [],
+    }),
+    lookup: async () => [],
+    locate: async () => null,
+  };
+
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-thread-list grouping="none" .sourcePageSize=${2} .sourcePage=${2} .dataSource=${provider}></lr-thread-list>
+  </div>`);
+  const el = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+  await waitUntil(() => el.itemElement('t4') !== null);
+  const pageChanges: number[] = [];
+  el.addEventListener('lr-source-page-change', (event) => pageChanges.push(event.detail.page));
+
+  // Disconnect before updated() flushes clears pending page-change emission.
+  el.withArchived = true;
+  el.remove();
+  await el.updateComplete;
+  expect(pageChanges).to.deep.equal([]);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  wrapper.append(el);
+  await waitUntil(() => el.itemElement('t0') !== null);
+  expect(pageChanges).to.deep.equal([]);
+
+  // Clearing and re-binding dataSource before updated() clears pending page-change emission.
+  el.sourcePage = 2;
+  await waitUntil(() => el.itemElement('t4') !== null);
+  el.withArchived = false;
+  el.dataSource = undefined;
+  el.dataSource = provider;
+  await waitUntil(() => el.itemElement('t0') !== null);
+  expect(pageChanges).to.deep.equal([]);
+
+  // Adopting into another document before updated() clears pending page-change emission.
+  el.sourcePage = 2;
+  await waitUntil(() => el.itemElement('t4') !== null);
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const frameDoc = frame.contentDocument!;
+    el.withArchived = true;
+    frameDoc.body.append(frameDoc.adoptNode(el));
+    await waitUntil(() => el.itemElement('t0') !== null);
+    expect(pageChanges).to.deep.equal([]);
+  } finally {
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('aborts group-toggle commit when lr-group-toggle-request disconnects, reattaches, or adopts the list', async () => {
+  for (const mode of ['disconnect', 'reattach', 'adopt'] as const) {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <lr-thread-list
+        style="block-size:200px"
+        grouping="custom"
+        .groupBy=${() => 'team'}
+        .threads=${[{ id: 'a', title: 'Alpha' }]}
+      ></lr-thread-list>
+    </div>`);
+    const el = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+    await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part="group-toggle"]') != null);
+    const toggle = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelector<HTMLButtonElement>('[part="group-toggle"]')!;
+    let commits = 0;
+    el.addEventListener('lr-group-toggle', () => { commits++; });
+    const frame = mode === 'adopt' ? document.createElement('iframe') : null;
+    if (frame) document.body.append(frame);
+    try {
+      el.addEventListener('lr-group-toggle-request', () => {
+        if (mode === 'disconnect') {
+          el.remove();
+        } else if (mode === 'reattach') {
+          el.remove();
+          wrapper.append(el);
+        } else {
+          const frameDoc = frame!.contentDocument!;
+          frameDoc.body.append(frameDoc.adoptNode(el));
+        }
+      }, { once: true });
+      toggle.click();
+      expect(el.collapsedGroupIds, mode).to.deep.equal([]);
+      expect(commits, mode).to.equal(0);
+    } finally {
+      if (frame) {
+        el.remove();
+        frame.remove();
+      }
+    }
+  }
+});
+
+it('paints a hovered and active group toggle with system highlight colors under forced colors', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-thread-list
+      style="block-size:200px"
+      grouping="custom"
+      .groupBy=${() => 'work'}
+      .threads=${[{ id: 'a', title: 'Alpha' }]}
+    ></lr-thread-list>
+    <div style="background-color: Highlight; color: HighlightText"></div>
+  </div>`);
+  const el = wrapper.querySelector<LyraThreadList>('lr-thread-list')!;
+  await waitUntil(() => el.shadowRoot!.querySelector('lr-virtual-list')?.shadowRoot?.querySelector('[part="group-toggle"]') != null);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  let pressed = false;
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const probeStyle = getComputedStyle(wrapper.lastElementChild!);
+    const highlight = probeStyle.backgroundColor;
+    const highlightText = probeStyle.color;
+    const toggle = el.shadowRoot!.querySelector('lr-virtual-list')!.shadowRoot!.querySelector<HTMLElement>('[part="group-toggle"]')!;
+    await hoverUntilMatched(toggle, 'pointer reaches group toggle');
+    await waitUntil(
+      () => getComputedStyle(toggle).backgroundColor === highlight && getComputedStyle(toggle).color === highlightText,
+      'hovered group toggle paints system highlight colors',
+    );
+    await sendMouse({ type: 'down' });
+    pressed = true;
+    await waitUntil(
+      () => getComputedStyle(toggle).backgroundColor === highlight && getComputedStyle(toggle).color === highlightText,
+      'active group toggle paints system highlight colors',
+    );
+  } finally {
+    if (pressed) await sendMouse({ type: 'up' });
+    await resetMouse();
+    await setForcedColors('none');
   }
 });

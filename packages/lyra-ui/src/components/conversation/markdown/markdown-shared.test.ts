@@ -992,12 +992,112 @@ describe('finishMarkdownHtml fail-closed guards', () => {
     expect(() => finishMarkdownHtml(noPeers, { ADD_ATTR: ['target'] }, '<p>unsafe?</p>')).to.throw('The HTML sanitizer is unavailable.');
   });
 
-  it('turns only a well-formed palette color into a style and leaves a malformed one inert', () => {
-    const valid = finishMarkdownHtml(noPeers, null, '<span data-lr-shiki-light="#a1b2c3">x</span>', false);
-    const malformed = finishMarkdownHtml(noPeers, null, '<span data-lr-shiki-light="#12345">x</span>', false);
+  it('turns only a well-formed code-block palette color into a style and leaves malformed or external attributes inert', () => {
+    const valid = finishMarkdownHtml(
+      noPeers,
+      null,
+      '<pre part="code-block"><code><span data-lr-shiki-light="#a1b2c3" data-lr-shiki-dark="#e6edf3">x</span></code></pre>',
+      false,
+    );
+    const malformed = finishMarkdownHtml(
+      noPeers,
+      null,
+      '<pre part="code-block"><code><span data-lr-shiki-light="#12345">x</span></code></pre>',
+      false,
+    );
+    const outsideCodeBlock = finishMarkdownHtml(
+      noPeers,
+      null,
+      '<span data-lr-shiki-light="#a1b2c3">x</span>',
+      false,
+    );
 
-    expect(valid).to.equal('<span style="color:#a1b2c3">x</span>');
-    expect(malformed).to.equal('<span data-lr-shiki-light="#12345">x</span>');
+    const parsed = document.createElement('template');
+    parsed.innerHTML = valid;
+    const span = parsed.content.querySelector('span') as HTMLElement;
+    expect(span.style.color).to.equal('rgb(161, 178, 195)');
+    expect(span.style.getPropertyValue('--shiki-dark').trim()).to.equal('#e6edf3');
+    expect(span.hasAttribute('data-lr-shiki-light')).to.equal(false);
+    expect(span.hasAttribute('data-lr-shiki-dark')).to.equal(false);
+
+    expect(malformed).to.equal('<pre part="code-block"><code><span data-lr-shiki-light="#12345">x</span></code></pre>');
+    expect(outsideCodeBlock).to.equal('<span data-lr-shiki-light="#a1b2c3">x</span>');
+  });
+
+  it('never rewrites attribute values, self-closing SVG tags, or existing trusted styles during highlight restoration', () => {
+    const payload = '<x data-lr-shiki-light=\'#000\'><details open ontoggle="window.__xss=1">';
+    const markup =
+      `<a part="link" href="https://example.com" title="${payload.replaceAll('"', '&quot;')}">click</a>` +
+      `<img part="img" src="https://example.com/a.png" alt="${payload.replaceAll('"', '&quot;')}">` +
+      '<pre part="code-block" style="margin:0"><code><span style="font-weight:700" data-lr-shiki-light="#24292f" data-lr-shiki-dark="#e6edf3">x</span></code></pre>' +
+      '<svg><rect width="10" height="10" data-lr-shiki-light="#ffffff"/></svg>';
+
+    const finished = finishMarkdownHtml(noPeers, null, markup, false);
+    const parsed = document.createElement('template');
+    parsed.innerHTML = finished;
+    const root = parsed.content;
+
+    expect(root.querySelector('details') === null).to.equal(true);
+    const handlers = Array.from(root.querySelectorAll('*')).flatMap((element) =>
+      Array.from(element.attributes).map((attr) => attr.name).filter((name) => name.toLowerCase().startsWith('on')),
+    );
+    expect(handlers).to.deep.equal([]);
+    expect(root.querySelector('a')?.getAttribute('title')).to.equal(payload);
+    expect(root.querySelector('img')?.getAttribute('alt')).to.equal(payload);
+
+    const span = root.querySelector('pre[part="code-block"] span') as HTMLElement;
+    expect(span.style.fontWeight).to.equal('700');
+    expect(span.style.color).to.equal('rgb(36, 41, 47)');
+    expect(span.style.getPropertyValue('--shiki-dark').trim()).to.equal('#e6edf3');
+
+    const rect = root.querySelector('svg rect');
+    expect(rect !== null).to.equal(true);
+    expect(rect!.getAttribute('width')).to.equal('10');
+    expect(rect!.hasAttribute('style')).to.equal(false);
+  });
+
+  it('runs all DOM post-processing passes on a single template parse', () => {
+    const passthroughDeps = {
+      marked: undefined,
+      DOMPurify: { sanitize: (value: string) => value },
+    } as MarkdownDeps;
+    const markup =
+      '<input type="text">' +
+      '<pre part="code-block"><code><span data-lr-shiki-light="#24292f">x</span></code></pre>' +
+      '<a href="https://example.com" target="_blank">keep</a>' +
+      '<a href="http://example.com">drop</a>' +
+      '<img src="https://example.com/a.png" alt="alt-text">';
+
+    let templates = 0;
+    const originalCreateElement = document.createElement.bind(document);
+    document.createElement = ((name: string, options?: ElementCreationOptions) => {
+      if (name === 'template') templates += 1;
+      return originalCreateElement(name, options);
+    }) as typeof document.createElement;
+    let finished = '';
+    try {
+      finished = finishMarkdownHtml(
+        passthroughDeps,
+        { ADD_ATTR: ['target'] },
+        markup,
+        true,
+        true,
+        new Set(['https']),
+      );
+    } finally {
+      document.createElement = originalCreateElement;
+    }
+
+    expect(templates).to.equal(1);
+    const parsed = document.createElement('template');
+    parsed.innerHTML = finished;
+    const root = parsed.content;
+    expect(root.querySelector('input') === null).to.equal(true);
+    expect((root.querySelector('pre[part="code-block"] span') as HTMLElement).style.color).to.equal('rgb(36, 41, 47)');
+    expect(root.querySelector('a')?.getAttribute('rel')).to.equal('noopener noreferrer');
+    expect(root.querySelectorAll('a').length).to.equal(1);
+    expect(root.querySelector('img') === null).to.equal(true);
+    expect(root.textContent).to.include('dropalt-text');
   });
 });
 

@@ -5,9 +5,7 @@ import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import {
-  loadShikiHighlighterCore,
   normalizeShikiLanguage,
-  resolvedShikiLanguages,
   type ShikiLanguageSource,
 } from './shiki-types.js';
 import { withRegisteredCodeGrammars } from './code-grammar-registry.js';
@@ -265,9 +263,9 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
     ShikiLanguageSource
   >> = {};
 
-  // Identifies the active `languages` object across both the eager connected load and
-  // syncHighlight()'s result path. A disconnect/reconnect or map replacement starts a new
-  // generation, so an older cached promise can never mark the current map ready.
+  // Identifies the active `languages` object across syncHighlight() and disconnect/reconnect
+  // cycles. A disconnect/reconnect or map replacement starts a new generation, so an older
+  // cached promise can never mark the current map ready.
   private highlighterGeneration = 0;
   private activeLanguages?: Record<string, ShikiLanguageSource>;
 
@@ -280,30 +278,10 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
     super.connectedCallback();
     if (this.resumedMove) return;
     const languages = this.effectiveLanguages();
-    const generation = this.activateLanguages(languages);
-    if (!this.language || this.highlightLimited || !this.preSuppliedGrammar()) return;
-    void loadShikiHighlighterCore(resolvedShikiLanguages(languages)).then((hl) => {
-      // loadShikiHighlighterCore() is a shared, cached-by-languages promise --
-      // it can resolve well after this element has disconnected (or been torn
-      // down for good). Bail out rather than mutate @state on a dead instance
-      // and kick off syncHighlight()'s own further async grammar load for
-      // nothing. Mirrors chart.class.ts's/markdown.class.ts's/lr-code-block's identical
-      // connectedCallback() guard for the same race.
-      if (
-        !this.isConnected ||
-        generation !== this.highlighterGeneration ||
-        languages !== this.effectiveLanguages()
-      )
-        return;
-      if (!hl) {
-        this.shikiReady = true;
-        this.highlightedHtml = null;
-        this.grammarUnavailable = true;
-        return;
-      }
-      this.shikiReady = true;
+    this.activateLanguages(languages);
+    if (this.hasUpdated && this.language && !this.highlightLimited && this.preSuppliedGrammar()) {
       this.syncHighlight();
-    });
+    }
   }
 
   protected override releaseHighlight(): void {
@@ -311,6 +289,7 @@ export class LyraCodeBlockCore extends LyraCodeBlockBase {
     this.activeLanguages = undefined;
     this.highlighterGeneration += 1;
     this.shikiReady = false;
+    this.grammarUnavailable = false;
   }
 
   // The `languages` entry for the *current* `language`, if any -- shared by

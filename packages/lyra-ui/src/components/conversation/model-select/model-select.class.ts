@@ -2,7 +2,6 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { catalogControlName, renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { guard } from 'lit/directives/guard.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { publicCollectionTruncation, collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -13,9 +12,7 @@ import { emitPopupEvent } from '../../../internal/popup-controller.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon } from '../../../internal/icons.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { styles } from './model-select.styles.js';
 import {
   CatalogPickerController,
@@ -23,7 +20,6 @@ import {
   type LyraCatalogEntry,
   type DisplayCatalogEntry,
 } from '../../../internal/catalog-picker.js';
-import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_model, LYRA_DEFAULT_modelSelectNoModels, LYRA_DEFAULT_modelSelectRequired } from '../../../internal/default-strings/conversation.generated.js';
@@ -141,6 +137,12 @@ export interface LyraModelSelectEventMap {
  * @cssprop [--lr-model-select-trigger-hover-bg=var(--lr-color-brand-quiet)] - Hovered trigger background.
  * @cssprop --lr-model-select-trigger-active-bg - Pressed trigger background. Defaults to a mix from the hover fill.
  * @cssprop [--lr-form-control-font-size] - Size-tier font size for trigger and combobox text.
+ * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the editable text
+ *   surface under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
+ *   disables it.
+ * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Resting border while the
+ *   field matches `:state(user-invalid)`; shared by every field, overridden by a component-specific
+ *   invalid border where one exists.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=inherit] - Text color of the field label.
@@ -290,17 +292,9 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
    *  or Shoelace needs no attribute rewrite. */
   @property({ reflect: true }) size: LyraSize = 'm';
 
+  protected readonly idPrefix = 'model-select';
   private get activeIndex(): number { return this.catalogPicker.activeIndex; }
-  // Free-text mode's live input text. Only meaningful while `open` — the
-  // input is otherwise controlled by the committed value's label (see
-  // `renderFreeText`), so this never needs resetting on commit/hide.
   private get query(): string { return this.catalogPicker.query; }
-  // `[part]:empty` never matches because each wrapper contains a literal slot. The shared
-  // controller keeps label/hint/error presence hydration-safe and progressively visible in SSR.
-  private readonly slotPresence = new SlotPresenceController(this);
-
-  private listId = nextId('model-select-list');
-  private controlId = nextId('model-select-control');
   // Replacing the currently focused trigger/input during a mode switch fires
   // `blur` synchronously while Lit is rendering. That structural blur must not
   // mutate reactive touched/open state from inside the active update cycle.
@@ -326,7 +320,7 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
       this.updateValidity();
       this.requestUpdate('value', oldValue);
     },
-    onDefaultValueChange: (_value, oldValue) => this.requestUpdate('defaultValue', oldValue),
+    onDefaultValueChange: (_value, oldValue) => this.requestUpdate('defaultValue', oldValue, { reflect: false }),
     onStateChange: (state, oldValue) => {
       if (state === 'open') this.requestUpdate('open', oldValue);
       else this.requestUpdate();
@@ -338,17 +332,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     },
     forwardFreeInputClick: true,
   });
-
-  /** @internal */
-  [VALIDITY_ANCHOR](): HTMLElement | null {
-    return this.renderRoot?.querySelector('[part="trigger"], [part="combobox-input"]') ?? null;
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.updateValidity();
-    this.catalogPicker.connected(this.hasUpdated);
-  }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
@@ -372,18 +355,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     }
   }
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.clearModeFocus();
-    this.catalogPicker.disconnected();
-  }
-
-  override adoptedCallback(): void {
-    super.adoptedCallback();
-    this.clearModeFocus();
-    this.catalogPicker.adopted();
-  }
-
   /** The current model id (empty string when nothing is selected). */
   get value(): string {
     return this.catalogPicker.value;
@@ -401,18 +372,8 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     return this.localize('modelSelectRequired');
   }
 
-  formResetCallback(): void {
-    this.touched = false;
-    this.catalogPicker.resetValue();
-  }
-  formStateRestoreCallback(
-    state: string | File | FormData | null,
-    _mode?: 'restore' | 'autocomplete',
-  ): void {
-    this.catalogPicker.restoreState(state);
-  }
-  formDisabledCallback(disabled: boolean): void {
-    this.formDisabledChanged(disabled);
+  override formDisabledCallback(disabled: boolean): void {
+    super.formDisabledCallback(disabled);
   }
 
   /** Closed-dropdown-with-listbox mode vs. free-text filterable mode — see class doc. */
@@ -455,12 +416,12 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
     return publicCollectionTruncation(this, 'catalog') !== undefined;
   }
 
+  protected override shouldRepositionPopup(changed: PropertyValues): boolean {
+    return super.shouldRepositionPopup(changed) || (this.open && changed.has('searchable'));
+  }
+
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncCatalogDescription(this.controlId);
-    const reposition =
-      changed.has('open') || (this.open && (changed.has('catalog') || changed.has('allowCustom') || changed.has('searchable') || changed.has('topLayer')));
-    this.catalogPicker.updated(reposition);
     if (!this.searchable || this.allowCustom || !this.open) this.searchDraftEdited = false;
     if (this.searchDraftEdited) {
       const count = this.catalogPicker.matchCount;
@@ -469,21 +430,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
         this.announcedMatches = { query: this.query, count };
       }
     } else this.announcedMatches = undefined;
-    if (
-      changed.has('required') ||
-      changed.has('readonly') ||
-      changed.has('touched') ||
-      changed.has('value')
-    ) {
-      if (changed.has('readonly')) this.updateValidity();
-      this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
-    }
-    // Unconditional, unlike the data-invalid reflection above: it also has to run on the FIRST
-    // update, so a control that is never touched still publishes `optional`/`valid` (or
-    // `required`/`invalid`) for a consumer's :state() rule to match from the moment it mounts.
-    this.publishValidityStates();
-    this.catalogPicker.suppressControlEvents = false;
-    this.finishModeFocus('model-select-mode-focus');
   }
 
   private renderRows(rows: DisplayEntry[]): TemplateResult[] {
@@ -525,30 +471,6 @@ export class LyraModelSelect extends LyraCatalogPickerElement<LyraModelSelectEve
           : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog')], () => this.renderRows(rows))}
       </div>
     `;
-  }
-
-  private get supportingState() {
-    return formControlSupportingState({
-      presence: this.slotPresence,
-      idPrefix: 'model-select',
-      hint: this.hint,
-      errorText: this.errorText,
-      helpTextSlot: false,
-    });
-  }
-
-  private get hasVisibleLabel(): boolean {
-    return (this.label ?? '').length > 0 || this.slotPresence.has('label');
-  }
-
-  private renderHintError(hasError: boolean, hasHint: boolean): TemplateResult {
-    return renderFormControlHintError({
-      idPrefix: 'model-select',
-      hint: this.hint,
-      errorText: this.errorText,
-      hasHint,
-      hasError,
-    });
   }
 
   private renderClosed(): TemplateResult {

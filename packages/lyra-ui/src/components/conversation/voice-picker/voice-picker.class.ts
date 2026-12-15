@@ -2,19 +2,17 @@ import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { catalogControlName, renderCatalogInput, renderCatalogLabel } from '../../../internal/catalog-picker-template.js';
 import { InputLimitAnnouncement } from '../../../internal/input-limit-announcement.js';
 import { guard } from 'lit/directives/guard.js';
-import { formControlSupportingState, renderFormControlHintError } from '../../../internal/form-control-template.js';
 import { installFormControlLabelSupport } from '../../../internal/form-control-labels.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { LyraCatalogPickerElement } from '../catalog-picker-element.js';
 import { emitPopupEvent } from '../../../internal/popup-controller.js';
+import { isLiveDisabled } from '../../../internal/form-associated.js';
 import type { LyraSize } from '../../../internal/variants.js';
 import type { LyraSelectionDirection } from '../../../internal/shared-unions.js';
 import { sizes } from '../../../internal/sizes.styles.js';
-import { nextId } from '../../../internal/a11y.js';
 import { chevronIcon, playIcon, pauseIcon } from '../../../internal/icons.js';
-import { VALIDITY_ANCHOR } from '../../../internal/anchored-validity.js';
 import { safeMediaSrc } from '../../../internal/safe-url.js';
 import { styles } from './voice-picker.styles.js';
 import {
@@ -23,7 +21,6 @@ import {
   type LyraCatalogEntry,
   type DisplayCatalogEntry,
 } from '../../../internal/catalog-picker.js';
-import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { publicCollectionTruncation, collectionSupport } from '../../../internal/collection-snapshot.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -171,6 +168,12 @@ export interface LyraVoicePickerEventMap {
  * @cssprop [--lr-voice-picker-trigger-hover-bg=var(--lr-color-brand-quiet)] - Hovered trigger background.
  * @cssprop --lr-voice-picker-trigger-active-bg - Pressed trigger background. Defaults to a mix from the hover fill.
  * @cssprop [--lr-form-control-font-size] - Size-tier font size for trigger and combobox text.
+ * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of the editable text
+ *   surface under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
+ *   disables it.
+ * @cssprop [--lr-form-control-invalid-border-color=var(--lr-color-danger)] - Resting border while the
+ *   field matches `:state(user-invalid)`; shared by every field, overridden by a component-specific
+ *   invalid border where one exists.
  * @cssprop [--lr-form-control-label-font-size=var(--lr-font-size-md-sm)] - Font size of the field label.
  * @cssprop [--lr-form-control-label-font-weight=var(--lr-font-weight-semibold)] - Font weight of the field label.
  * @cssprop [--lr-form-control-label-color=inherit] - Text color of the field label.
@@ -342,17 +345,20 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
    *  `s`/`m`/`l`; the preview action keeps the shared --lr-icon-button-size minimum hit area. */
   @property({ reflect: true }) size: LyraSize = 'm';
 
+  protected readonly idPrefix = 'voice-picker';
   private get activeIndex(): number { return this.catalogPicker.activeIndex; }
   private get query(): string { return this.catalogPicker.query; }
-  // Label/hint/error wrappers share one hydration-aware slot-presence authority. On the server,
-  // unknowable authored slots remain progressively visible until the browser reconciles them.
-  private readonly slotPresence = new SlotPresenceController(this);
   /** The voiceId currently playing via the internal `<audio>` (`null` when nothing is). */
   @state() private previewingId: string | null = null;
 
-  private listId = nextId('voice-picker-list');
-  private controlId = nextId('voice-picker-control');
   private audioEl?: HTMLAudioElement;
+  private activePreview?: {
+    readonly audio: HTMLAudioElement;
+    readonly voiceId: string;
+    readonly ownerDocument: Document;
+    readonly catalog: LyraCatalog<LyraVoiceCatalogEntry> | undefined;
+    readonly generation: number;
+  };
   /** The target whose `play()` promise has not fulfilled yet. It never drives public playing
    *  state; it exists solely to cancel/supersede stale async completions. */
   private pendingPreviewId: string | null = null;
@@ -387,7 +393,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       this.updateValidity();
       this.requestUpdate('value', oldValue);
     },
-    onDefaultValueChange: (_value, oldValue) => this.requestUpdate('defaultValue', oldValue),
+    onDefaultValueChange: (_value, oldValue) => this.requestUpdate('defaultValue', oldValue, { reflect: false }),
     onStateChange: (state, oldValue) => {
       if (state === 'open') {
         if (!this.catalogPicker.open) this.reconcilePreviewVisibility(false, []);
@@ -404,17 +410,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     forwardFreeInputClick: true,
   });
 
-  /** @internal */
-  [VALIDITY_ANCHOR](): HTMLElement | null {
-    return this.renderRoot?.querySelector('[part="trigger"], [part="combobox-input"]') ?? null;
-  }
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.updateValidity();
-    this.catalogPicker.connected(this.hasUpdated);
-  }
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     const switchingMode = this.prepareModeFocus(this.closedMode);
@@ -426,13 +421,12 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       const activeValue = (
         this.renderRoot.querySelector('[part="option"][data-active]') as HTMLElement | null
       )?.dataset['value'];
-      const rows = this.closedMode ? this.effectiveEntries : this.filteredEntries;
       this.catalogPicker.reconcileRows(
         activeValue,
         this.open && (changed.has('value') || changed.has('allowCustom') || switchingMode),
         false,
       );
-      this.reconcilePreviewVisibility(this.open, rows);
+      this.reconcilePreviewVisibility(this.open, this.closedMode ? this.effectiveEntries : this.filteredEntries);
     }
     if (changed.has('catalog') && this.internalPreviewTargetId !== null) this.stopInternalPreview();
     if (changed.has('withoutPreview') && this.withoutPreview) this.stopInternalPreview();
@@ -442,8 +436,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     this.previewRequestGeneration++;
     super.disconnectedCallback();
     this.stopInternalPreview();
-    this.clearModeFocus();
-    this.catalogPicker.disconnected();
   }
 
   override adoptedCallback(): void {
@@ -451,8 +443,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     super.adoptedCallback();
     this.announcements.adopted();
     this.stopInternalPreview();
-    this.clearModeFocus();
-    this.catalogPicker.adopted();
   }
 
   /** The current voice id (empty string when nothing is selected). */
@@ -479,15 +469,8 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     this.stopInternalPreview();
   }
 
-  formResetCallback(): void {
-    this.touched = false;
-    this.catalogPicker.resetValue();
-  }
-  formStateRestoreCallback(state: string | File | FormData | null, _mode?: 'restore' | 'autocomplete'): void {
-    this.catalogPicker.restoreState(state);
-  }
-  formDisabledCallback(disabled: boolean): void {
-    this.formDisabledChanged(disabled);
+  override formDisabledCallback(disabled: boolean): void {
+    super.formDisabledCallback(disabled);
   }
 
   /** Closed-dropdown-with-listbox mode vs. free-text filterable mode — see class doc. */
@@ -529,28 +512,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     return publicCollectionTruncation(this, 'catalog') !== undefined;
   }
 
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
-    this.syncCatalogDescription(this.controlId);
-    const reposition = changed.has('open') || (this.open && (changed.has('catalog') || changed.has('allowCustom') || changed.has('topLayer')));
-    this.catalogPicker.updated(reposition);
-    if (
-      changed.has('required') ||
-      changed.has('readonly') ||
-      changed.has('touched') ||
-      changed.has('value')
-    ) {
-      if (changed.has('readonly')) this.updateValidity();
-      this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
-    }
-    // Unconditional, unlike the data-invalid reflection above: it also has to run on the FIRST
-    // update, so a control that is never touched still publishes `optional`/`valid` (or
-    // `required`/`invalid`) for a consumer's :state() rule to match from the moment it mounts.
-    this.publishValidityStates();
-    this.finishModeFocus('voice-picker-mode-focus');
-    this.catalogPicker.suppressControlEvents = false;
-  }
-
   // -- Preview -------------------------------------------------------------
 
   /** Pending playback counts as the current target for cancellation/coherence, but not as public
@@ -559,16 +520,40 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
     return this.pendingPreviewId ?? this.previewingId;
   }
 
+  /** Whether either the standalone preview control or a rendered option preview can represent `voiceId`. */
+  private canRepresentPreview(
+    voiceId: string,
+    open = this.open,
+    rows: readonly DisplayEntry[] = this.closedMode ? this.effectiveEntries : this.filteredEntries,
+  ): boolean {
+    if (!voiceId || !this.previewAvailable) return false;
+    const standaloneCandidate =
+      open && this.activeIndex >= 0 ? rows[this.activeIndex]?.id ?? this.value : this.value;
+    if (voiceId === standaloneCandidate) return true;
+    return open && rows.some((entry) => entry.id === voiceId && optionalText(entry.previewUrl) !== '');
+  }
+
+  /** Whether an in-flight preview or request still belongs to the live picker context. */
+  private isPreviewContextValid(
+    voiceId: string,
+    ownerDocument: Document,
+    catalog: LyraCatalog<LyraVoiceCatalogEntry> | undefined,
+  ): boolean {
+    return (
+      this.previewAvailable &&
+      this.ownerDocument === ownerDocument &&
+      this.catalog === catalog &&
+      this.canRepresentPreview(voiceId)
+    );
+  }
+
   /** Retires a row-owned preview once neither the standalone action nor a still-rendered row can
    *  represent it. `open` is explicit so closing can reconcile before the reactive DOM changes. */
   private reconcilePreviewVisibility(open: boolean, rows: readonly DisplayEntry[]): void {
     const target = this.internalPreviewTargetId;
-    if (target === null) return;
-    const standaloneCandidate =
-      open && this.activeIndex >= 0 ? rows[this.activeIndex]?.id ?? this.value : this.value;
-    const hasVisibleRow =
-      open && rows.some((entry) => entry.id === target && optionalText(entry.previewUrl) !== '');
-    if (target !== standaloneCandidate && !hasVisibleRow) this.stopInternalPreview();
+    if (target !== null && !this.canRepresentPreview(target, open, rows)) {
+      this.stopInternalPreview();
+    }
   }
 
   /** Moves the active descendant and atomically retires playback if that move would otherwise make
@@ -594,17 +579,18 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
 
   /** Whether a preview may start now: connected, enabled and with previews rendered. */
   private get previewAvailable(): boolean {
-    return this.isConnected && !this.effectiveDisabled && !this.withoutPreview;
+    return this.isConnected && !isLiveDisabled(this) && !this.withoutPreview;
   }
 
   private requestPreview(voiceId: string): void {
-    if (!voiceId || !this.previewAvailable) return;
+    if (!voiceId || !this.canRepresentPreview(voiceId)) return;
     // Both the previous preview stop and the new request can call back into the picker.
     const generation = ++this.previewRequestGeneration;
     const currentTarget = this.internalPreviewTargetId;
     if (currentTarget !== null && currentTarget !== voiceId) this.stopInternalPreview();
-    if (generation !== this.previewRequestGeneration) return;
+    if (generation !== this.previewRequestGeneration || !this.canRepresentPreview(voiceId)) return;
     const catalog = this.catalog;
+    const ownerDocument = this.ownerDocument;
     const candidateUrl: unknown = this.catalogPicker.entryFor(voiceId)?.previewUrl;
     const previewUrl = typeof candidateUrl === 'string' ? candidateUrl : undefined;
     const event = this.emit(
@@ -612,11 +598,11 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       { voiceId, previewUrl },
       { cancelable: true },
     );
-    // A listener may disable the picker, turn previews off or replace the catalog; each retires
-    // the request just as it retires a playing preview.
+    // A listener may disable the picker, turn previews off, adopt it, replace the catalog, close
+    // the popup, or change the committed value; any of those retires the request.
     if (
       !event.defaultPrevented && previewUrl && generation === this.previewRequestGeneration &&
-      this.previewAvailable && this.catalog === catalog
+      this.isPreviewContextValid(voiceId, ownerDocument, catalog)
     ) {
       this.playInternal(voiceId, previewUrl);
     }
@@ -625,19 +611,22 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   private playInternal(voiceId: string, url: string): void {
     // Validate against the realm and location of the document the picker lives in.
     const ownerDocument = this.ownerDocument;
+    const catalog = this.catalog;
     const safe = safeMediaSrc(url, ownerDocument.defaultView?.URL ?? URL, ownerDocument.location);
     if (!safe) {
       this.announcements.announcePolite(this.localize('voicePickerPreviewFailed'));
       return;
     }
     this.stopInternalPreview();
-    const audio = this.ownerDocument.createElement('audio');
+    if (!this.isPreviewContextValid(voiceId, ownerDocument, catalog)) return;
+    const audio = ownerDocument.createElement('audio');
     audio.preload = 'none';
     audio.src = safe;
     audio.addEventListener('ended', this.onAudioEnded);
     audio.addEventListener('error', this.onAudioLoadFailure);
     const generation = ++this.previewGeneration;
     this.audioEl = audio;
+    this.activePreview = { audio, voiceId, ownerDocument, catalog, generation };
     this.pendingPreviewId = voiceId;
     let playResult: Promise<void> | undefined;
     try {
@@ -653,6 +642,10 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
           audio !== this.audioEl ||
           this.pendingPreviewId !== voiceId
         ) {
+          return;
+        }
+        if (!this.isPreviewContextValid(voiceId, ownerDocument, catalog)) {
+          this.stopInternalPreview();
           return;
         }
         this.pendingPreviewId = null;
@@ -671,15 +664,21 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   // A native error can arrive before play() resolves. Keep the start/stop events paired.
   private onAudioLoadFailure = (eventOrAudio: Event | HTMLAudioElement): void => {
     const audio = this.audioEl;
-    if (!audio) return;
+    const active = this.activePreview;
+    if (!audio || !active || active.audio !== audio || active.generation !== this.previewGeneration) return;
     const isDomErrorEvent = 'currentTarget' in eventOrAudio;
     const failed = isDomErrorEvent ? eventOrAudio.currentTarget : eventOrAudio;
     if (failed !== audio) return;
+    if (!this.isPreviewContextValid(active.voiceId, active.ownerDocument, active.catalog)) {
+      this.stopInternalPreview();
+      return;
+    }
     this.releasePreviewAudio(audio);
     this.announcements.announcePolite(this.localize('voicePickerPreviewFailed'));
     const pendingVoiceId = this.pendingPreviewId;
     this.previewGeneration++;
     this.audioEl = undefined;
+    this.activePreview = undefined;
     this.pendingPreviewId = null;
     if (isDomErrorEvent && this.previewingId === null && pendingVoiceId !== null) {
       this.previewingId = pendingVoiceId;
@@ -705,6 +704,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
       this.releasePreviewAudio(this.audioEl);
       this.audioEl = undefined;
     }
+    this.activePreview = undefined;
     if (hadTarget) this.previewGeneration++;
     this.pendingPreviewId = null;
     if (this.previewingId !== null) {
@@ -714,6 +714,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
   }
 
   private onPreviewButtonClick = (): void => {
+    if (isLiveDisabled(this)) return;
     const candidate = this.previewCandidateId;
     if (!candidate) return;
     if (this.internalPreviewTargetId === candidate) this.stopInternalPreview();
@@ -722,7 +723,7 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
 
   private onOptionPreviewClick = (e: MouseEvent, entry: DisplayEntry): void => {
     e.stopPropagation(); // don't also select the row -- see onListboxClick
-    if (this.effectiveDisabled) return;
+    if (isLiveDisabled(this)) return;
     if (this.internalPreviewTargetId === entry.id) this.stopInternalPreview();
     else this.requestPreview(entry.id);
   };
@@ -785,30 +786,6 @@ export class LyraVoicePicker extends LyraCatalogPickerElement<LyraVoicePickerEve
           : guard([rows, this.value, this.effectiveLocale, this.strings, this.localize('notInCatalog'), this.withoutPreview, this.previewingId], () => this.renderRows(rows, activeId))}
       </div>
     `;
-  }
-
-  private get supportingState() {
-    return formControlSupportingState({
-      presence: this.slotPresence,
-      idPrefix: 'voice-picker',
-      hint: this.hint,
-      errorText: this.errorText,
-      helpTextSlot: false,
-    });
-  }
-
-  private get hasVisibleLabel(): boolean {
-    return (this.label ?? '').length > 0 || this.slotPresence.has('label');
-  }
-
-  private renderHintError(hasError: boolean, hasHint: boolean): TemplateResult {
-    return renderFormControlHintError({
-      idPrefix: 'voice-picker',
-      hint: this.hint,
-      errorText: this.errorText,
-      hasHint,
-      hasError,
-    });
   }
 
   private renderPreviewButton(): TemplateResult {

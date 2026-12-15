@@ -188,10 +188,9 @@ it("uses logical size containment and an internal overflow surface at a narrow a
   expect(getComputedStyle(content).minBlockSize).to.equal("0px");
   expect(getComputedStyle(content).maxInlineSize).to.equal("100%");
   expect(getComputedStyle(content).overflowInline).to.equal("auto");
-  // Paired-axis overflow: leaving the block axis unset would force it to the browser's own
-  // 'auto' resolution once overflow-inline is pinned non-'visible', which can trip a spurious
-  // scrollbar from a sub-pixel content/box mismatch. See markdown.styles.ts's [part='content'].
-  expect(getComputedStyle(content).overflowBlock).to.equal("hidden");
+  // Allows internal vertical scrolling whenever a consumer caps block size via
+  // --lr-markdown-max-height in CSS or via the max-height attribute.
+  expect(getComputedStyle(content).overflowBlock).to.equal('auto');
 });
 
 it("parses GFM tables, code blocks, links, headings, and blockquotes with part attributes injected, sanitized by default", async () => {
@@ -3430,6 +3429,90 @@ describe('maxHeight', () => {
     expect(getComputedStyle(content).maxBlockSize).to.equal('120px');
     expect(content.getBoundingClientRect().height).to.be.at.most(120);
     expect(content.getBoundingClientRect().height).to.be.lessThan(unclamped);
+  });
+
+  it('scrolls internally when --lr-markdown-max-height is set in CSS without maxHeight', async () => {
+    const manyParagraphs = Array.from({ length: 60 }, (_, index) => `Paragraph ${index}`).join('\n\n');
+    const el = (await fixture(
+      html`<lr-markdown style="--lr-markdown-max-height: 120px" .content=${manyParagraphs}></lr-markdown>`,
+    )) as LyraMarkdown;
+    await waitUntil(() => !el.shadowRoot!.querySelector('[part="content"]')!.hasAttribute('data-fallback'));
+    const content = el.shadowRoot!.querySelector('[part="content"]') as HTMLElement;
+
+    expect(getComputedStyle(content).maxBlockSize).to.equal('120px');
+    expect(getComputedStyle(content).overflowBlock).to.equal('auto');
+    expect(content.getBoundingClientRect().height).to.be.at.most(120);
+    expect(content.scrollHeight).to.be.greaterThan(content.clientHeight);
+    content.scrollTop = 40;
+    expect(content.scrollTop).to.be.greaterThan(0);
+  });
+});
+
+describe('Shiki highlight style restoration hardening', () => {
+  type CacheInternals = { setCachedHighlight(key: string, html: string): void };
+  const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const CACHED =
+    '<pre part="code-block"><code class="language-ts"><span data-lr-shiki-light="#24292f" data-lr-shiki-dark="#e6edf3">x</span></code></pre>\n';
+
+  it('keeps link titles and image alt text containing data-lr-shiki-* inert under default sanitize mode', async () => {
+    const payload = '<x data-lr-shiki-light=\'#000\'><details open ontoggle="window.__xss=1">';
+    const escapedTitlePayload = payload.replaceAll('"', '\\"');
+    const source =
+      `[click](https://example.com "${escapedTitlePayload}")\n\n` +
+      `![${payload}](${PIXEL})\n\n` +
+      '```ts\nx\n```';
+    const marker = window as unknown as { __xss?: unknown };
+    delete marker.__xss;
+    try {
+      const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
+      (el as unknown as CacheInternals).setCachedHighlight(markdownHighlightKey('ts', 'x\n'), CACHED);
+      el.content = source;
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="code-block"] span') !== null);
+      const content = el.shadowRoot!.querySelector('[part="content"]')!;
+      expect(content.querySelector('details') === null).to.equal(true);
+      const handlers = Array.from(content.querySelectorAll('*')).flatMap((element) =>
+        Array.from(element.attributes).map((attr) => attr.name).filter((name) => name.toLowerCase().startsWith('on')),
+      );
+      expect(handlers).to.deep.equal([]);
+      expect(content.querySelector('a')?.getAttribute('title')).to.equal(payload);
+      expect(content.querySelector('img')?.getAttribute('alt')).to.equal(payload);
+      expect(marker.__xss).to.equal(undefined);
+    } finally {
+      delete marker.__xss;
+    }
+  });
+
+  it('ignores authored data-lr-shiki-* attributes outside [part="code-block"] in sanitize mode', async () => {
+    const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
+    el.content = '<span id="authored-shiki" data-lr-shiki-light="#ffffff">x</span>';
+    await waitUntil(() => el.shadowRoot!.querySelector('#authored-shiki') !== null);
+    const span = el.shadowRoot!.querySelector('#authored-shiki') as HTMLElement;
+    expect(span.hasAttribute('style')).to.equal(false);
+    expect(span.style.color).to.equal('');
+  });
+
+  it('restores Shiki palette styles in sanitize, escape, and trusted modes without corrupting trusted SVG', async () => {
+    for (const mode of ['sanitize', 'escape', 'trusted'] as const) {
+      const el = (await fixture(html`<lr-markdown></lr-markdown>`)) as LyraMarkdown;
+      el.htmlMode = mode;
+      (el as unknown as CacheInternals).setCachedHighlight(markdownHighlightKey('ts', 'x\n'), CACHED);
+      el.content =
+        mode === 'trusted'
+          ? '```ts\nx\n```\n\n<svg><rect width="10" height="10" data-lr-shiki-light="#ffffff"/></svg>'
+          : '```ts\nx\n```';
+      await waitUntil(() => el.shadowRoot!.querySelector('[part="code-block"] span') !== null);
+      const span = el.shadowRoot!.querySelector('[part="code-block"] span') as HTMLElement;
+      expect(span.style.color, `${mode} light color`).to.equal('rgb(36, 41, 47)');
+      expect(span.style.getPropertyValue('--shiki-dark').trim(), `${mode} dark color`).to.equal('#e6edf3');
+      expect(span.hasAttribute('data-lr-shiki-light'), `${mode} removes light attr`).to.equal(false);
+      expect(span.hasAttribute('data-lr-shiki-dark'), `${mode} removes dark attr`).to.equal(false);
+      if (mode === 'trusted') {
+        const rect = el.shadowRoot!.querySelector('svg rect');
+        expect(rect !== null).to.equal(true);
+        expect(rect!.getAttribute('width')).to.equal('10');
+        expect(rect!.hasAttribute('style')).to.equal(false);
+      }
+    }
   });
 });
 

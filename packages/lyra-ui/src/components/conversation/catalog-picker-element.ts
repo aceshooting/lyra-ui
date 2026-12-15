@@ -1,5 +1,13 @@
-import type { PropertyDeclarations } from 'lit';
+import type { PropertyDeclarations, PropertyValues, TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import { nextId } from '../../internal/a11y.js';
+import { VALIDITY_ANCHOR } from '../../internal/anchored-validity.js';
+import {
+  formControlSupportingState,
+  renderFormControlHintError,
+  type FormControlSupportingState,
+} from '../../internal/form-control-template.js';
+import { SlotPresenceController } from '../../internal/slot-presence-controller.js';
 import { AutocorrectState } from '../../internal/native-text-control.js';
 import {
   autocorrectConverter,
@@ -33,7 +41,14 @@ import {
 interface CatalogPickerEditing {
   readonly input: HTMLInputElement | null;
   readonly open: boolean;
+  suppressControlEvents: boolean;
   show(): void;
+  resetValue(): void;
+  restoreState(state: string | File | FormData | null): void;
+  connected(hasUpdated: boolean): void;
+  disconnected(): void;
+  adopted(): void;
+  updated(reposition: boolean): void;
   handleControlBlur(event: FocusEvent): void;
   handleControlFocus(event: FocusEvent): void;
   handleTriggerKeyDown(event: KeyboardEvent): void;
@@ -131,11 +146,19 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
 
+  protected abstract readonly idPrefix: string;
   protected abstract get catalogEditing(): CatalogPickerEditing;
   /** The localized `valueMissing` message. */
   protected abstract requiredMessage(): string;
   /** Set on first blur; gates the `data-invalid` reflection so validity styling never flashes. */
   @state() protected touched = false;
+  // `[part]:empty` never matches because each wrapper contains a literal slot. The shared
+  // controller keeps label/hint/error presence hydration-safe and progressively visible in SSR.
+  private readonly slotPresence = new SlotPresenceController(this);
+  private _listId?: string;
+  private _controlId?: string;
+  protected get listId(): string { return (this._listId ??= nextId(`${this.idPrefix}-list`)); }
+  protected get controlId(): string { return (this._controlId ??= nextId(`${this.idPrefix}-control`)); }
   protected internals: ElementInternals;
   private validityController: FormControlController;
   /** Consumer-supplied validation message reflected through `custom-error`. */
@@ -310,15 +333,69 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     this.publishValidityStates();
   }
 
+  /** @internal */
+  [VALIDITY_ANCHOR](): HTMLElement | null {
+    return this.renderRoot?.querySelector('[part="trigger"], [part="combobox-input"]') ?? null;
+  }
+
+  formResetCallback(): void {
+    this.touched = false;
+    this.catalogEditing.resetValue();
+  }
+  formStateRestoreCallback(
+    state: string | File | FormData | null,
+    _mode?: 'restore' | 'autocomplete',
+  ): void {
+    this.catalogEditing.restoreState(state);
+  }
+  formDisabledCallback(disabled: boolean): void {
+    this.formDisabledChanged(disabled);
+  }
+
+  protected get supportingState(): FormControlSupportingState {
+    return formControlSupportingState({
+      presence: this.slotPresence,
+      idPrefix: this.idPrefix,
+      hint: this.hint,
+      errorText: this.errorText,
+      helpTextSlot: false,
+    });
+  }
+
+  protected get hasVisibleLabel(): boolean {
+    return (this.label ?? '').length > 0 || this.slotPresence.has('label');
+  }
+
+  protected renderHintError(hasError: boolean, hasHint: boolean): TemplateResult {
+    return renderFormControlHintError({
+      idPrefix: this.idPrefix,
+      hint: this.hint,
+      errorText: this.errorText,
+      hasHint,
+      hasError,
+    });
+  }
+
+  protected shouldRepositionPopup(changed: PropertyValues): boolean {
+    return (
+      changed.has('open') ||
+      (this.catalogEditing.open &&
+        (changed.has('catalog') || changed.has('allowCustom') || changed.has('topLayer')))
+    );
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) this.syncCatalogDescription();
+    this.updateValidity();
+    this.catalogEditing.connected(this.hasUpdated);
   }
 
   override disconnectedCallback(): void {
     this.releaseCatalogDescription();
     this.clearModeFocus();
     super.disconnectedCallback();
+    this.catalogEditing.disconnected();
   }
 
   override adoptedCallback(): void {
@@ -326,6 +403,20 @@ export abstract class LyraCatalogPickerElement<Events> extends LyraFormControlEl
     this.clearModeFocus();
     super.adoptedCallback();
     if (this.hasUpdated) this.syncCatalogDescription();
+    this.catalogEditing.adopted();
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.syncCatalogDescription(this.controlId);
+    this.catalogEditing.updated(this.shouldRepositionPopup(changed));
+    if (changed.has('readonly')) this.updateValidity();
+    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    // Unconditional so the first update also publishes `optional`/`valid` (or `required`/`invalid`)
+    // and `data-invalid` never goes stale when `disabled`, fieldset state, or `customError` flips.
+    this.publishValidityStates();
+    this.catalogEditing.suppressControlEvents = false;
+    this.finishModeFocus(`${this.idPrefix}-mode-focus`);
   }
 
   private localCatalogDescriptionIds(): string {

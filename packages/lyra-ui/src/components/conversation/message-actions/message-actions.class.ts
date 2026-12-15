@@ -28,6 +28,8 @@ import {
   applyComposedFocusRepair,
   captureComposedFocusRepair,
   isComposedFocusAvailable,
+  isComposedSubtreeAvailable,
+  isComposedSubtreeExcluded,
   isSemanticActionElement,
   type ComposedFocusRepairSnapshot,
 } from '../../../internal/focus-navigation.js';
@@ -619,6 +621,24 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     }
   }
 
+  private isProviderAvailable(element: Element): boolean {
+    try {
+      return isComposedSubtreeAvailable(element);
+    } catch {
+      // Slotted providers may override DOM methods read by the availability predicate.
+      return false;
+    }
+  }
+
+  private isSubtreeExcluded(element: Element): boolean {
+    try {
+      return isComposedSubtreeExcluded(element);
+    } catch {
+      // Fail closed when a slotted wrapper overrides DOM methods read during pruning.
+      return true;
+    }
+  }
+
   private directActionFor(element: Element): DirectToolbarAction {
     let action = this.directActions.get(element);
     if (action) return action;
@@ -699,7 +719,9 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
     const visit = (element: Element): void => {
       if (insideComposite(element, this)) return;
       if (isLyraToolbarActionProvider(element)) {
-        addProvider(element, element);
+        if (this.isProviderAvailable(element)) {
+          addProvider(element, element);
+        }
         return;
       }
       const knownAction = this.directActions.get(element);
@@ -710,6 +732,16 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         const action = this.directActionFor(element);
         if (this.isAvailable(action)) {
           actions.push({ owner: element, action, source: action });
+        }
+        return;
+      }
+      if (this.isSubtreeExcluded(element)) return;
+      if (element.localName === 'details' && !element.hasAttribute('open')) {
+        for (const child of element.children) {
+          if (child.localName === 'summary') {
+            visit(child);
+            break;
+          }
         }
         return;
       }
@@ -923,7 +955,6 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
           part="feedback"
           .disabled=${this.disabled}
           .rating=${this.feedbackRating}
-          @lr-toolbar-actions-change=${this.onToolbarActionsChange}
         ></lr-message-feedback>`;
     }
   }
@@ -940,6 +971,7 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         aria-label=${label}
         tabindex="-1"
         @keydown=${this.onToolbarKeyDown}
+        @lr-toolbar-actions-change=${this.onToolbarActionsChange}
       >
         ${repeat(
           this.effectiveControls,
@@ -949,7 +981,6 @@ export class LyraMessageActions extends LyraElement<LyraMessageActionsEventMap> 
         <slot
           ?inert=${this.disabled}
           @slotchange=${this.onSlotChange}
-          @lr-toolbar-actions-change=${this.onToolbarActionsChange}
           @lr-feedback-change=${this.containSlottedFeedbackEvent}
           @lr-feedback-submit-request=${this.containSlottedFeedbackEvent}
         ></slot>

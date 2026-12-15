@@ -2168,4 +2168,74 @@ describe('code-block-core grammar lookup, loader lifecycle, and stale-token guar
       __setShikiHighlighterCoreLoaderForTesting(undefined);
     }
   });
+
+  it('keeps aria-busy and skeleton while a lazy grammar loader is pending after core settles, and calls core once when it resolves null', async () => {
+    let resolveCore!: (value: import('./shiki-types.js').ShikiHighlighterCore | null) => void;
+    const corePromise = new Promise<import('./shiki-types.js').ShikiHighlighterCore | null>((resolve) => {
+      resolveCore = resolve;
+    });
+    let resolveGrammar!: (grammar: ShikiLanguageInput) => void;
+    const grammarPromise = new Promise<ShikiLanguageInput>((resolve) => {
+      resolveGrammar = resolve;
+    });
+    let coreCalls = 0;
+    __setShikiHighlighterCoreLoaderForTesting(() => {
+      coreCalls += 1;
+      return corePromise;
+    });
+
+    const el = document.createElement('lr-code-block-core') as LyraCodeBlockCore;
+    el.language = 'lazy-core-check';
+    el.code = '{"ok":true}';
+    el.languages = { 'lazy-core-check': () => grammarPromise };
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(el.getAttribute('aria-busy')).to.equal('true');
+      expect(el.shadowRoot!.querySelector('lr-skeleton') !== null).to.equal(true);
+      expect(coreCalls).to.equal(1);
+
+      resolveCore({
+        codeToHtml: (code: string) => `<pre class="shiki" part="pre"><code part="code">${code}</code></pre>`,
+        getLoadedLanguages: () => ['lazy-core-check'],
+        loadLanguage: async () => undefined,
+      });
+      await aTimeout(0);
+      await el.updateComplete;
+
+      // Core settled, but the lazy grammar loader is still pending: skeleton and aria-busy stay.
+      expect(el.getAttribute('aria-busy')).to.equal('true');
+      expect(el.shadowRoot!.querySelector('lr-skeleton') !== null).to.equal(true);
+      expect(coreCalls).to.equal(1);
+
+      resolveGrammar(jsonGrammar);
+      await waitUntil(() => el.shadowRoot!.querySelector('.shiki') !== null, 'lazy grammar highlighted');
+      await el.updateComplete;
+      expect(el.hasAttribute('aria-busy')).to.equal(false);
+      expect(el.shadowRoot!.querySelector('lr-skeleton') === null).to.equal(true);
+    } finally {
+      el.remove();
+      __setShikiHighlighterCoreLoaderForTesting(undefined);
+    }
+
+    // Initial mount when loadShikiHighlighterCore resolves null must invoke it once, not twice.
+    let nullCalls = 0;
+    __setShikiHighlighterCoreLoaderForTesting(async () => {
+      nullCalls += 1;
+      return null;
+    });
+    const nullEl = document.createElement('lr-code-block-core') as LyraCodeBlockCore;
+    nullEl.language = 'json';
+    nullEl.code = '{"a":1}';
+    nullEl.languages = { json: jsonGrammar };
+    document.body.append(nullEl);
+    try {
+      await waitUntil(() => nullEl.matches(':state(error)'), 'null core reaches error state');
+      await aTimeout(20);
+      expect(nullCalls).to.equal(1);
+    } finally {
+      nullEl.remove();
+      __setShikiHighlighterCoreLoaderForTesting(undefined);
+    }
+  });
 });

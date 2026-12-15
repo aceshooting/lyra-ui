@@ -1081,3 +1081,139 @@ it('paints the tokenized focus ring on [part="base"] when fallback-focused via k
   expect(computed.outlineWidth).to.equal('3px');
   expect(computed.outlineOffset).to.equal('2px');
 });
+
+it('falls back to [part="base"] when action buttons are hidden via ::part(actions) or inert', async () => {
+  const hiddenHost = await fixture<HTMLDivElement>(html`
+    <div>
+      <style>
+        lr-prompt-queue::part(actions) {
+          display: none;
+        }
+      </style>
+      <lr-prompt-queue .items=${items}></lr-prompt-queue>
+    </div>
+  `);
+  const hiddenQueue = hiddenHost.querySelector('lr-prompt-queue') as LyraPromptQueue;
+  await hiddenQueue.updateComplete;
+  const hiddenEditor = hiddenQueue.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="editor"]')!;
+  await hiddenEditor.updateComplete;
+  await focusByKeyboard(hiddenEditor.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!);
+  hiddenQueue.readonly = true;
+  await hiddenQueue.updateComplete;
+  const hiddenBase = hiddenQueue.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(hiddenQueue.shadowRoot!.activeElement === hiddenBase).to.equal(true);
+  expect(document.activeElement === document.body).to.equal(false);
+
+  const inertQueue = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const inertActions = inertQueue.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!;
+  inertActions.inert = true;
+  const inertEditor = inertQueue.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="editor"]')!;
+  await inertEditor.updateComplete;
+  await focusByKeyboard(inertEditor.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!);
+  inertQueue.readonly = true;
+  await inertQueue.updateComplete;
+  const inertBase = inertQueue.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(inertQueue.shadowRoot!.activeElement === inertBase).to.equal(true);
+  expect(document.activeElement === document.body).to.equal(false);
+
+  // Unavailable pagination controls also fall back to [part="base"].
+  const many = Array.from({ length: 21 }, (_, index) => ({ id: `q${index}`, value: `Prompt ${index}` }));
+  const pagedHost = await fixture<HTMLDivElement>(html`
+    <div>
+      <style>
+        lr-prompt-queue[readonly]::part(pagination) {
+          display: none;
+        }
+      </style>
+      <lr-prompt-queue .items=${many}></lr-prompt-queue>
+    </div>
+  `);
+  const pagedQueue = pagedHost.querySelector('lr-prompt-queue') as LyraPromptQueue;
+  await pagedQueue.updateComplete;
+  const nextPage = pagedQueue.shadowRoot!.querySelector<HTMLElement>('[data-page-action="next"]')!;
+  await focusByKeyboard(nextPage);
+  expect(pagedQueue.shadowRoot!.activeElement === nextPage).to.equal(true);
+  pagedQueue.readonly = true;
+  await pagedQueue.updateComplete;
+  const pagedBase = pagedQueue.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  await waitUntil(
+    () => pagedQueue.shadowRoot!.activeElement === pagedBase,
+    'hidden pagination falls back to [part="base"]',
+  );
+});
+
+it('skips draft-pruning Map allocation when no drafts exist and prunes active drafts without tuple mapping', async () => {
+  const el = await fixture<LyraPromptQueue>(html`<lr-prompt-queue .items=${items}></lr-prompt-queue>`);
+  const OriginalMap = globalThis.Map;
+  const originalArrayMap = Array.prototype.map;
+  const instance = el as unknown as { willUpdate?: (changed: Map<PropertyKey, unknown>) => void };
+  const originalWillUpdate = instance.willUpdate!;
+  let inWillUpdate = false;
+  let mapConstructions = 0;
+  let arrayMaps = 0;
+
+  globalThis.Map = new Proxy(OriginalMap, {
+    construct(target, args, newTarget) {
+      if (inWillUpdate) mapConstructions += 1;
+      return Reflect.construct(target, args, newTarget) as object;
+    },
+  });
+  const trackedArrayMap = function (
+    this: unknown[],
+    ...args: Parameters<typeof Array.prototype.map>
+  ): unknown[] {
+    if (inWillUpdate) arrayMaps += 1;
+    return originalArrayMap.apply(this, args);
+  };
+  Array.prototype.map = trackedArrayMap as typeof Array.prototype.map;
+  instance.willUpdate = function (this: LyraPromptQueue, changed: Map<PropertyKey, unknown>): void {
+    inWillUpdate = true;
+    try {
+      originalWillUpdate.call(this, changed);
+    } finally {
+      inWillUpdate = false;
+    }
+  };
+
+  try {
+    el.items = [
+      { id: 'one', value: 'Updated first' },
+      { id: 'two', value: 'Updated second' },
+    ];
+    await el.updateComplete;
+    expect(mapConstructions).to.equal(0);
+    expect(arrayMaps).to.equal(0);
+
+    // Create an unaccepted draft on 'one'.
+    const editor = el.shadowRoot!.querySelector('[data-id="one"] [part="editor"]')!;
+    editor.dispatchEvent(new CustomEvent('lr-input', {
+      detail: { value: 'Unsaved draft' },
+      bubbles: true,
+      composed: true,
+    }));
+
+    // Removing 'one' prunes its draft with one Map and zero Array.prototype.map tuple allocations.
+    el.items = [{ id: 'two', value: 'Updated second' }];
+    await el.updateComplete;
+    expect(mapConstructions).to.equal(1);
+    expect(arrayMaps).to.equal(0);
+
+    // Re-adding 'one' reflects the fresh controlled value and allocates no Map while drafts are empty.
+    mapConstructions = 0;
+    arrayMaps = 0;
+    el.items = [
+      { id: 'one', value: 'Updated first' },
+      { id: 'two', value: 'Updated second' },
+    ];
+    await el.updateComplete;
+    expect(mapConstructions).to.equal(0);
+    expect(arrayMaps).to.equal(0);
+    expect(
+      (el.shadowRoot!.querySelector('[data-id="one"] [part="editor"]') as HTMLElement & { value: string }).value,
+    ).to.equal('Updated first');
+  } finally {
+    delete instance.willUpdate;
+    globalThis.Map = OriginalMap;
+    Array.prototype.map = originalArrayMap;
+  }
+});

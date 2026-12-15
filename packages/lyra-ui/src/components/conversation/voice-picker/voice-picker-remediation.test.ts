@@ -207,7 +207,15 @@ it('keeps the keyboard-active row distinct under forced colors and its adornment
     const probe = document.createElement('span');
     probe.style.backgroundColor = 'Highlight';
     el.parentElement!.append(probe);
-    expect(getComputedStyle(active).backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
+    try {
+      await waitUntil(
+        () => getComputedStyle(active).backgroundColor === getComputedStyle(probe).backgroundColor,
+        'active option never settled to Highlight',
+      );
+      expect(getComputedStyle(active).backgroundColor).to.equal(getComputedStyle(probe).backgroundColor);
+    } finally {
+      probe.remove();
+    }
   } finally {
     await setForcedColors('none');
   }

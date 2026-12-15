@@ -1988,7 +1988,7 @@ left-to-right direction inside mixed-direction content.
   Concrete entries win on duplicate keys; only requested loaders execute. The composed element
   reuses its combined map until either property receives a new map object.
 
-The rest of `<lr-markdown>`'s configuration surface forwards verbatim too, each defaulting to
+The rest of `<lr-markdown>`'s configuration surface (along with `.strings` overrides) forwards verbatim too, each defaulting to
 exactly `<lr-markdown>`'s own default so leaving it unset renders with `<lr-markdown>`'s defaults:
 
 - `tabSize: number = 4` (attribute `tab-size`) — forwarded to the composed `<lr-markdown>`'s own
@@ -3235,13 +3235,13 @@ When the optional comment textarea renders, `spellcheck: boolean = true`,
 `MessageFeedbackWrap` is `'soft' | 'hard' | 'off'`, the native textarea wrap vocabulary.
 
 **Methods:** `focus()` focuses the thumb matching the current `rating` (the up thumb when `null`);
-`blur()` blurs both thumbs; `click()` activates that same thumb when enabled.
+`blur()` blurs whichever internal thumb or open detail-panel control currently holds focus; `click()` activates that same thumb when enabled.
 `getToolbarActions()` returns the ordered logical thumb actions used by an enclosing toolbar.
 `finalizePendingSubmit(submissionId?: string): boolean` completes a prevented submit after persistence succeeds, closing the
 panel, announcing success, and returning focus to the active thumb.
 `revertPendingSubmit(submissionId?: string): boolean` releases
 the pending state after failure without clearing the draft or announcing success, restoring the
-prior rating and panel state. A detail-panel submit remains open for retry, while a thumbs-only
+prior rating, panel state, selected reasons, and comment draft. A detail-panel submit remains open for retry, while a thumbs-only
 submit remains panel-free; it likewise accepts an optional `submissionId` and returns `boolean`. The event
 supplies a nonblank, never-reused id; a later/current settlement must use that exact id. Legacy
 no-argument settlement remains available only for the first transaction that has never been
@@ -5000,7 +5000,7 @@ reflected) forwards to each message's `lr-message-parts`. The legacy message tex
 
 ## `lr-message-parts`
 
-Set `label` to name the message-part group. A host `aria-label` takes precedence. An explicit empty value suppresses the default name. When `max-rendered-parts` hides earlier parts, `::part(window-notice)` displays a localized count and exposes the number in `data-omitted`. The Resume control accepts the shared `--lr-button-*` tokens and exposes the operable button through `::part(resume)`.
+Set `label` to name the message-part group. A non-empty host `aria-label` takes precedence (whitespace-only values fall through to `label`; an explicit empty value suppresses the default name). `.strings` forwards to built-in composed children. When `max-rendered-parts` hides earlier parts, `::part(window-notice)` displays a localized count and exposes the number in `data-omitted`. The Resume control accepts the shared `--lr-button-*` tokens and exposes the operable button through `::part(resume)`.
 
 Ordered renderer for provider-neutral `MessagePart[]`: text, reasoning, tool call/result, citation,
 attachment, data/widget, audio, and error parts can interleave without flattening stream order.
@@ -5210,7 +5210,7 @@ its header. `lr-copy-error` passes through the immutable failed clipboard outcom
 
 Whitespace-only name overrides use the same fallback as an omitted name.
 
-In `readonly` mode the built-in pickers and prompt queue preserve their values. Queue pagination and attachment previews remain available.
+In `readonly` mode the built-in pickers and prompt queue preserve their values; the source picker stays inspectable (search, folder expansion, and keyboard navigation remain usable) while blocking selection changes. Queue pagination and attachment previews remain available.
 
 An omitted attachment, attachment capability, source, selected source ID or queue item shows the localized `promptInputCollectionLimit` notice. Moving the caret away from a pending suggestion dismisses the popup without editing the draft. When a suggestion is inserted, the caret moves after it unless an event listener changes the textarea selection.
 
@@ -5263,13 +5263,15 @@ readonly PromptQueueItem[] = []` (all attribute: false); `model: string = ''`; `
 `accessibleLabel: string | null = null` (attribute `aria-label`) — wins over `label` and the
 localized default. A host `aria-describedby` describes the composed textarea.
 Source roots and queued prompts require unique nonblank `id` values; malformed rows and later
-duplicates are omitted first-wins before section gating and child forwarding. Selected source ids
+duplicates are omitted first-wins before section gating and child forwarding, with queued rows
+validated before deduplication. Selected source ids
 use the same unique nonblank projection. A pick in the built-in model, voice or source picker
 writes `model`, `voice` or `selectedSourceIds` before its change event, so a host rejects it by
 reassigning the previous value.
 
-Every array-valued property above is a clone-owned, bounded, frozen readonly snapshot, including
-nested source children and queued attachments. Mutating a previously assigned collection has no
+Every array-valued property above is a bounded, frozen readonly snapshot, including
+nested source children and queued attachments; `queue` preserves each admitted row's opaque
+`metadata` identity while copying its closed schema once. Mutating a previously assigned collection has no
 effect; create and reassign a new array after changes.
 
 The outer snapshot can omit `modelCatalog`, `voiceCatalog`, `mentionItems`, or `commandItems`
@@ -5304,8 +5306,8 @@ remainingFiles, remainingTotalSize }`), `lr-attachment-remove` (`{ attachmentId 
 (`{ items, reason, itemId }`), `lr-send-now` (`{ item }`), `lr-camera-request`,
 `lr-audio-request`, `lr-attachment-retry` (`{ attachmentId }`), and cancelable
 `lr-attachment-preview-request` (`{ attachmentId, name, mimeType, src }`). Child events are stopped
-and re-emitted from `lr-prompt-input`; the embedded model and voice pickers' own `lr-input`,
-`lr-change-request` and popup lifecycle events stay inside it; all composed interactions are suppressed while `disabled`,
+and re-emitted from `lr-prompt-input`; the embedded model, voice and source pickers' own `lr-input`,
+`lr-change-request`, `lr-selection-change-request` and popup lifecycle events stay inside it; all composed interactions are suppressed while `disabled`,
 including a child event dispatched in the same turn that disables the host. The one deliberate
 exception is the built-in voice picker's preview pair: its cancelable `lr-preview-request`
 (`{ voiceId, previewUrl? }`) and `lr-preview-change` (`{ voiceId }`) reach the host unchanged, so a

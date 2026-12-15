@@ -37,6 +37,7 @@ import type {
   LyraVirtualListIndexedSource,
 } from '../../layout/virtual-list/virtual-list.class.js';
 import type { LyraLiveRegion } from '../../utility/live-region/live-region.class.js';
+import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { isRovingTargetAvailable, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { styles } from './thread-list.styles.js';
 import { contextualSizes } from '../../../internal/contextual-vocabulary.styles.js';
@@ -443,11 +444,14 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     this.inputLimitAnnouncements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, 'polite');
   }
   private readonly hostDescription = new HostDescriptionController(
-    this, () => this.renderRoot.querySelector<HTMLElement>('[part="base"][role="region"]'),
+    this, () => this.renderRoot.querySelector<HTMLElement>(this.dataMode ? '[part="base"][role="region"]' : '[part="list"][role="list"]'),
   );
 
   override adoptedCallback(): void {
+    this.lifecycleGeneration++;
+    this.dragGeneration++;
     this.activeRowDrag = undefined;
+    this.sourcePageChangePending = false;
     this.focusTaskGeneration++;
     this.stopPendingFocus?.();
     super.adoptedCallback();
@@ -496,6 +500,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     try {
       if (!this.sourceMode) {
         if (this.sourceInputs) { this.sourceRequestVersion++; this.focusTaskGeneration++; this.sourcePages.bind(undefined); }
+        this.sourcePageChangePending = false;
         this.sourceInputs = undefined; this.sourceQueryInputs.clear();
         this.sourcePages.clearPage(); this.sourceActiveInputs = undefined;
         this.sourceActiveReveal = undefined; this.sourceFilterIntent = undefined; return;
@@ -591,13 +596,21 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   private onSourcePage = (event: CustomEvent<{ page: number }>): void => {
     event.stopPropagation();
     if (!this.sourceMode || this.sourceBlocked) return;
+    const owner = this.ownerDocument;
+    const generation = this.lifecycleGeneration;
     const detail: ThreadListSourcePageChangeDetail = { page: event.detail.page - 1 };
     requestThenCommit({
       requestDetail: detail,
       emitRequest: (requestDetail, init: { cancelable: true }) =>
         this.emit('lr-source-page-change-request', requestDetail, init),
       commit: () => {
-        if (!this.sourceMode || this.sourceBlocked) return;
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.sourceMode ||
+          this.sourceBlocked
+        ) return;
         this.sourcePage = detail.page;
         this.emit('lr-source-page-change', detail);
       },
@@ -910,12 +923,16 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     super.updated(changed);
     if (this.sourcePageChangePending) {
       this.sourcePageChangePending = false;
-      if (this.sourceMode) this.emit('lr-source-page-change', { page: this.sourcePage });
+      if (this.isConnected && this.sourceMode) this.emit('lr-source-page-change', { page: this.sourcePage });
     }
     ensureLazyChildren(this, THREAD_LIST_CHILDREN);
     this.syncInputLimitAnnouncement();
-    const status = this.sourceMode && this.sourcePages.state.pending ? this.localize('loading')
-      : this.sourceMode && this.sourceFailed ? this.localize('tableLoadFailed') : '';
+    const pending = this.sourceMode && this.sourcePages.state.pending && !this.error;
+    const status = pending
+      ? this.localize('loading')
+      : this.sourceMode && !this.error && this.sourceFailed
+        ? this.localize('tableLoadFailed')
+        : '';
     if (this.sourceStatusInitialized && status && status !== this.previousSourceStatus) this.inputLimitAnnouncements.announcePolite(status);
     this.sourceStatusInitialized = true; this.previousSourceStatus = status;
     void this.observeRenderedExcerpts();
@@ -986,7 +1003,10 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.lifecycleGeneration++;
+    this.dragGeneration++;
     this.activeRowDrag = undefined;
+    this.sourcePageChangePending = false;
     this.excerptObservationGeneration++;
     this.excerptObserver.clear();
     this.excerptRoot = undefined;
@@ -1433,6 +1453,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     // between its own items, or a dropdown trigger opening its menu. Row navigation on top of that
     // would pull focus out of the menu it just moved within.
     if (e.defaultPrevented || shouldIgnoreNavigationKey(e)) return;
+    if (keyEventOwnedByInnerControl(e, { container: e.currentTarget as Element })) return;
     const origin = e.composedPath()[0];
     if (
       (origin as Partial<Node> | undefined)?.nodeType === 1 &&
@@ -1560,7 +1581,9 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
   }
 
   private toggleGroupCollapsed(item: Extract<ThreadListItem, { kind: 'group' }>, collapsed: boolean): void {
-    if (!this.canUseGroup(item)) return;
+    if (!this.isConnected || !this.canUseGroup(item)) return;
+    const owner = this.ownerDocument;
+    const generation = this.lifecycleGeneration;
     const groupId = item.id;
     const detail: ThreadGroupToggleDetail = { groupId, expanded: !collapsed };
     requestThenCommit({
@@ -1568,7 +1591,12 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       emitRequest: (requestDetail, init: { cancelable: true }) =>
         this.emit('lr-group-toggle-request', requestDetail, init),
       commit: () => {
-        if (!this.canUseGroup(item)) return;
+        if (
+          !this.isConnected ||
+          this.ownerDocument !== owner ||
+          this.lifecycleGeneration !== generation ||
+          !this.canUseGroup(item)
+        ) return;
         const next = new Set(this.safeCollapsedGroupIds);
         if (collapsed) next.add(groupId);
         else next.delete(groupId);
@@ -1624,6 +1652,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     `;
   }
 
+  private lifecycleGeneration = 0;
+  private dragGeneration = 0;
   private activeRowDrag?: { row: EventTarget; conversationId: string };
 
   private startRowDrag(event: DragEvent, thread: LyraChatThread): void {
@@ -1632,6 +1662,8 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
     if (!row || event.composedPath()[0] !== row || event.defaultPrevented || !transfer ||
       !this.rowsDraggable || !this.canUseThread(thread)) return;
     this.activeRowDrag = undefined;
+    const owner = this.ownerDocument;
+    const generation = ++this.dragGeneration;
     const conversationId = thread.id;
     transfer.setData('application/x-lyra-thread-id', conversationId);
     transfer.setData('text/plain', conversationId);
@@ -1641,7 +1673,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
       event.preventDefault();
       return;
     }
-    if (!this.isConnected) return;
+    if (!this.isConnected || this.ownerDocument !== owner || this.dragGeneration !== generation) return;
     const active = this.activeRowDrag = { row, conversationId };
     queueMicrotask(() => {
       if (event.defaultPrevented && this.activeRowDrag === active) this.activeRowDrag = undefined;
@@ -1713,13 +1745,14 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
           this.emit('lr-select', { conversationId: thread.id });
         }}
         @lr-rename=${(
-          e: CustomEvent<{ conversationId: string; label: string }>
+          e: CustomEvent<{ conversationId: string; label: string } | null | undefined>
         ) => {
           e.stopPropagation();
-          if (!this.canUseThread(thread)) return;
+          const label = e.detail?.label;
+          if (e.target !== e.currentTarget || !this.canUseThread(thread) || typeof label !== 'string') return;
           this.emit('lr-thread-rename', {
             conversationId: thread.id,
-            label: e.detail.label,
+            label,
           });
         }}
       >
@@ -1929,7 +1962,7 @@ export class LyraThreadList extends LyraElement<LyraThreadListEventMap> {
         (this.renderActions ? 1 : 0) >=
         3;
     return html`
-      <div part="list" @keydown=${this.onListKeyDown}>
+      <div part="list" aria-busy=${pending ? 'true' : 'false'} @keydown=${this.onListKeyDown}>
         ${pending ? html`<p part="source-status">${this.localize('loading')}</p>` : failed
           ? renderDataState(
               this,

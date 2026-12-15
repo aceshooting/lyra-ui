@@ -77,3 +77,17 @@ it('retains low-end precision on positive, negative, and subnormal offset grids'
   expect(clampSteppedValue(-0.17, -0.93, 1, 0.1)).to.equal(-0.13);
   expect(clampSteppedValue(2.5e-16, 1.5e-16, 1e-15, 1e-16)).to.equal(2.5e-16);
 });
+
+it('normalizes negative zero results to positive zero across all clamp paths', () => {
+  for (const result of [
+    clampSteppedValue(-0, 0, 2, 0.1),
+    clampSteppedValue(-0, -2, 0, 0.1),
+    clampSteppedValue(Number.NaN, -0, 2, 0.1),
+    clampSteppedValue(-0, -1, 1, 0),
+    clampSteppedValue(-0, -1, 1, 1e-30),
+    clampSteppedValue(-0, -1, 1, 0.1),
+    clampSteppedValue(-0.01, -1, 1, 0.1),
+  ]) {
+    expect(Object.is(result, 0)).to.equal(true);
+  }
+});

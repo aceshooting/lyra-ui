@@ -6,6 +6,7 @@ import { expectStaleAttribute } from '../../../../test/expected-stale-attributes
 import { hoverUntilMatched, resetMouse } from "../../../../test/wtr-mouse.js";
 import { sendKeys } from "@web/test-runner-commands";
 import { focusAfterPointer, focusByKeyboard } from "../../../../test/wtr-focus.js";
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 // Removed-attribute regression tests below deliberately author these; see the helper.
 expectStaleAttribute('lr-usage-badge', 'compact');
@@ -721,4 +722,174 @@ it("falls back to the built-in duration when formatLatency throws", async () => 
   expect(
     el.shadowRoot!.querySelector('[part="latency"]')!.textContent!.trim()
   ).to.equal("312s");
+});
+
+it('renders no template whitespace under white-space: pre-wrap with summary and open tooltip', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"><lr-usage-badge tokens-in="1204" tokens-out="386" cost-text="$0.012" latency-ms="820"><span slot="details">Cache-read: 500</span></lr-usage-badge><lr-usage-badge summary="Additional usage"><span slot="details">Cache-read: 500</span></lr-usage-badge></div>`);
+  const badges = [...container.querySelectorAll<LyraUsageBadge>('lr-usage-badge')];
+  for (const badge of badges) {
+    const base = badge.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    base.dispatchEvent(new Event('mouseenter'));
+    await badge.updateComplete;
+    expect(badge.shadowRoot!.querySelector<HTMLElement>('[part="tooltip"]')!.hidden).to.equal(false);
+  }
+  expect(renderedTemplateWhitespace(container)).to.deep.equal([]);
+});
+
+it('tracks host aria-describedby targets inserted after mount and clears when removed', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-usage-badge tokens-in="12" aria-describedby="ext-dynamic"></lr-usage-badge>
+  </div>`);
+  const badge = wrapper.querySelector<LyraUsageBadge>('lr-usage-badge')!;
+  await badge.updateComplete;
+  const base = badge.shadowRoot!.querySelector('[part="base"]') as HTMLElement & {
+    ariaDescribedByElements?: Element[] | null;
+  };
+  if (!('ariaDescribedByElements' in base)) return;
+  const ids = (): string[] => (base.ariaDescribedByElements ?? []).map((node) => node.id);
+  expect(ids()).to.deep.equal([]);
+
+  const ext = document.createElement('p');
+  ext.id = 'ext-dynamic';
+  ext.textContent = 'Inserted after mount';
+  wrapper.appendChild(ext);
+  await waitUntil(() => ids().join(',') === 'ext-dynamic', 'late aria-describedby target resolves');
+
+  ext.remove();
+  await waitUntil(() => ids().length === 0, 'removed aria-describedby target clears');
+  expect(base.hasAttribute('aria-describedby')).to.equal(false);
+});
+
+it('updates host aria-describedby when adopting a closed badge into another document', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <p id="ext-adopt">Main help</p>
+    <lr-usage-badge tokens-in="12" aria-describedby="ext-adopt"></lr-usage-badge>
+  </div>`);
+  const badge = wrapper.querySelector<LyraUsageBadge>('lr-usage-badge')!;
+  await badge.updateComplete;
+  const base = badge.shadowRoot!.querySelector('[part="base"]') as HTMLElement & {
+    ariaDescribedByElements?: Element[] | null;
+  };
+  if (!('ariaDescribedByElements' in base)) return;
+  const mainExt = wrapper.querySelector('#ext-adopt')!;
+  expect((base.ariaDescribedByElements ?? []).length).to.equal(1);
+  expect(base.ariaDescribedByElements?.[0] === mainExt).to.equal(true);
+
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  const frameDoc = iframe.contentDocument!;
+  try {
+    frameDoc.adoptNode(badge);
+    frameDoc.body.append(badge);
+    await badge.updateComplete;
+    expect(base.ariaDescribedByElements ?? []).to.have.lengthOf(0);
+    expect(base.hasAttribute('aria-describedby')).to.equal(false);
+
+    const frameExt = frameDoc.createElement('p');
+    frameExt.id = 'ext-adopt';
+    frameExt.textContent = 'Frame help';
+    frameDoc.body.append(frameExt);
+    await waitUntil(
+      () => base.ariaDescribedByElements?.[0] === frameExt,
+      'adopted badge resolves aria-describedby target in the new document',
+    );
+  } finally {
+    badge.remove();
+    iframe.remove();
+  }
+});
+
+it('merges host aria-describedby with the tooltip on focus and restores only the host description on blur', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <p id="ext-merge">Billed monthly</p>
+    <lr-usage-badge tokens-in="12" aria-describedby="ext-merge"></lr-usage-badge>
+  </div>`);
+  const badge = wrapper.querySelector<LyraUsageBadge>('lr-usage-badge')!;
+  await badge.updateComplete;
+  const base = badge.shadowRoot!.querySelector('[part="base"]') as HTMLElement & {
+    ariaDescribedByElements?: Element[] | null;
+  };
+  if (!('ariaDescribedByElements' in base)) return;
+  const ids = (): string[] =>
+    (base.ariaDescribedByElements ?? []).map((node) => node.getAttribute('part') ?? node.id);
+  expect(ids()).to.deep.equal(['ext-merge']);
+
+  await focusByKeyboard(base);
+  await badge.updateComplete;
+  expect(ids()).to.deep.equal(['ext-merge', 'tooltip']);
+
+  base.blur();
+  await badge.updateComplete;
+  expect(ids()).to.deep.equal(['ext-merge']);
+});
+
+it('refreshes mirrored details text after detached text and hidden edits on reconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`<div>
+    <lr-usage-badge summary="Additional usage">
+      <span slot="details">Visible <span id="secret">Secret</span></span>
+    </lr-usage-badge>
+  </div>`);
+  const badge = wrapper.querySelector<LyraUsageBadge>('lr-usage-badge')!;
+  const mirror = (): string =>
+    badge.shadowRoot!.querySelector('[part="tooltip"] .sr-only')?.textContent ?? '';
+  await waitUntil(() => mirror() === 'Visible Secret', 'initial details text is mirrored');
+
+  const details = badge.querySelector<HTMLSpanElement>('span[slot="details"]')!;
+  const secret = details.querySelector<HTMLSpanElement>('#secret')!;
+  badge.remove();
+  details.firstChild!.textContent = 'Updated ';
+  secret.hidden = true;
+  wrapper.appendChild(badge);
+  await badge.updateComplete;
+  expect(mirror()).to.equal('Updated');
+
+  badge.remove();
+  secret.hidden = false;
+  secret.textContent = 'Shown';
+  wrapper.appendChild(badge);
+  await badge.updateComplete;
+  expect(mirror()).to.equal('Updated Shown');
+});
+
+it('mirrors plain text forwarded through a shadow slot into the tooltip description', async () => {
+  const host = await fixture<HTMLDivElement>(html`<div>Forwarded cache detail</div>`);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const badge = document.createElement('lr-usage-badge') as LyraUsageBadge;
+  badge.summary = 'Additional usage';
+  const forwardingSlot = document.createElement('slot');
+  forwardingSlot.setAttribute('slot', 'details');
+  badge.appendChild(forwardingSlot);
+  shadow.appendChild(badge);
+  await badge.updateComplete;
+  const mirror = (): string =>
+    badge.shadowRoot!.querySelector('[part="tooltip"] .sr-only')?.textContent ?? '';
+  await waitUntil(() => mirror() === 'Forwarded cache detail', 'forwarded plain text is mirrored');
+  const base = badge.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(base.getAttribute('tabindex')).to.equal('0');
+});
+
+it('preserves full integer precision for tooltip totals above Number.MAX_SAFE_INTEGER and truncates fractional counts safely', async () => {
+  const large = await fixture<LyraUsageBadge>(html`
+    <lr-usage-badge .tokensIn=${Number.MAX_SAFE_INTEGER} .tokensOut=${2}></lr-usage-badge>
+  `);
+  const largeBase = large.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  largeBase.dispatchEvent(new Event('mouseenter'));
+  await large.updateComplete;
+  const largeRows = [...large.shadowRoot!.querySelectorAll<HTMLElement>('[part="tooltip"] .row')];
+  const largeTotalRow = largeRows.find((row) => row.textContent?.includes('Total tokens'));
+  expect(largeTotalRow?.lastElementChild?.textContent).to.equal('9,007,199,254,740,993');
+
+  const fractional = await fixture<LyraUsageBadge>(html`
+    <lr-usage-badge .tokensIn=${1.5} .tokensOut=${2.9}></lr-usage-badge>
+  `);
+  const fractionalBase = fractional.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  fractionalBase.dispatchEvent(new Event('mouseenter'));
+  await fractional.updateComplete;
+  const fractionalRows = [
+    ...fractional.shadowRoot!.querySelectorAll<HTMLElement>('[part="tooltip"] .row'),
+  ];
+  const fractionalTotalRow = fractionalRows.find((row) =>
+    row.textContent?.includes('Total tokens'),
+  );
+  expect(fractionalTotalRow?.lastElementChild?.textContent).to.equal('3');
 });

@@ -5,9 +5,11 @@ import type { LyraChatComposer } from "../chat-composer/chat-composer.class.js";
 import type { LyraMentionPopover } from "../../utility/mention-popover/mention-popover.class.js";
 import { deepActiveElementIn } from '../../../internal/active-element.js';
 import type {
+  LyraPromptQueue,
   PromptQueueChangeDetail,
   PromptQueueItem,
 } from '../prompt-queue/prompt-queue.class.js';
+import type { LyraSourcePicker } from '../../retrieval/source-picker/source-picker.class.js';
 import { sendKeys } from '@web/test-runner-commands';
 import "../../lr-prompt-input.js";
 import type {
@@ -2312,4 +2314,293 @@ it('preserves idle updateComplete Promise identity across repeated reads', async
   const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
   await el.updateComplete;
   expect(el.updateComplete === el.updateComplete).to.equal(true);
+});
+
+it('discovers dynamically appended and slot-reassigned toolbar and end passthrough children', async () => {
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
+  const composer = el.shadowRoot!.querySelector('lr-chat-composer') as LyraChatComposer;
+  await composer.updateComplete;
+  expect(composer.shadowRoot!.querySelector('[part="action-button"]') === null).to.equal(false);
+  expect(composer.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!.hidden).to.equal(true);
+
+  const toolbarBtn = document.createElement('button');
+  toolbarBtn.id = 'dyn-toolbar';
+  toolbarBtn.type = 'button';
+  toolbarBtn.slot = 'toolbar';
+  toolbarBtn.textContent = 'Format';
+  const endBtn = document.createElement('button');
+  endBtn.id = 'dyn-end';
+  endBtn.type = 'button';
+  endBtn.slot = 'end';
+  endBtn.textContent = 'Custom send';
+  el.append(toolbarBtn, endBtn);
+
+  const toolbarSlot = composer.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="toolbar"]')!;
+  const endSlot = composer.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="end"]')!;
+  await waitUntil(
+    () =>
+      toolbarSlot.assignedElements({ flatten: true }).some((node) => node.id === 'dyn-toolbar') &&
+      endSlot.assignedElements({ flatten: true }).some((node) => node.id === 'dyn-end') &&
+      composer.shadowRoot!.querySelector('[part="action-button"]') === null,
+    'dynamically appended toolbar and end children reach the composer and replace the built-in action',
+  );
+  expect(composer.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!.hidden).to.equal(false);
+
+  toolbarBtn.remove();
+  endBtn.remove();
+  await waitUntil(
+    () =>
+      composer.shadowRoot!.querySelector('[part="action-button"]') !== null &&
+      composer.shadowRoot!.querySelector<HTMLElement>('[part="toolbar"]')!.hidden,
+    'removing dynamic passthrough children restores the built-in action and hides the toolbar',
+  );
+
+  // Flipping an existing unslotted child's slot attribute also mounts the passthrough slots.
+  const flippedToolbar = document.createElement('button');
+  flippedToolbar.id = 'flip-toolbar';
+  flippedToolbar.type = 'button';
+  flippedToolbar.textContent = 'Flipped tool';
+  const flippedEnd = document.createElement('button');
+  flippedEnd.id = 'flip-end';
+  flippedEnd.type = 'button';
+  flippedEnd.textContent = 'Flipped send';
+  el.append(flippedToolbar, flippedEnd);
+  await el.updateComplete;
+  flippedToolbar.setAttribute('slot', 'toolbar');
+  flippedEnd.setAttribute('slot', 'end');
+
+  await waitUntil(
+    () =>
+      toolbarSlot.assignedElements({ flatten: true }).some((node) => node.id === 'flip-toolbar') &&
+      endSlot.assignedElements({ flatten: true }).some((node) => node.id === 'flip-end') &&
+      composer.shadowRoot!.querySelector('[part="action-button"]') === null,
+    'reassigned slot attributes reach the composer and replace the built-in action',
+  );
+});
+
+it('restores composed composer value and source-picker selection on synchronous rollback', async () => {
+  const el = await fixture<LyraPromptInput>(html`
+    <lr-prompt-input
+      value="locked"
+      .sources=${[
+        { id: 's1', label: 'One' },
+        { id: 's2', label: 'Two' },
+      ]}
+      .selectedSourceIds=${['s1']}
+    ></lr-prompt-input>
+  `);
+  const composer = el.shadowRoot!.querySelector('lr-chat-composer') as LyraChatComposer;
+  const picker = el.shadowRoot!.querySelector('lr-source-picker') as LyraSourcePicker;
+  await composer.updateComplete;
+  await picker.updateComplete;
+
+  el.addEventListener('lr-input', () => {
+    el.value = 'locked';
+  });
+  const textarea = el.input!;
+  textarea.value = 'locked!';
+  textarea.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  await el.updateComplete;
+  await composer.updateComplete;
+  expect(el.value).to.equal('locked');
+  expect(composer.value).to.equal('locked');
+  expect(textarea.value).to.equal('locked');
+
+  const retainedSelection = el.selectedSourceIds;
+  el.addEventListener('lr-sources-change', () => {
+    el.selectedSourceIds = retainedSelection;
+  });
+  const rows = [...picker.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  rows[1]!.click();
+  await el.updateComplete;
+  await picker.updateComplete;
+  expect([...el.selectedSourceIds]).to.deep.equal(['s1']);
+  expect([...picker.selectedSourceIds]).to.deep.equal(['s1']);
+  expect(rows[0]!.getAttribute('aria-checked')).to.equal('true');
+  expect(rows[1]!.getAttribute('aria-checked')).to.equal('false');
+
+  // Reconciles a diverged child selection even when the host property keeps its cached reference.
+  picker.selectedSourceIds = ['s2'];
+  await picker.updateComplete;
+  el.requestUpdate();
+  await el.updateComplete;
+  await picker.updateComplete;
+  expect([...picker.selectedSourceIds]).to.deep.equal(['s1']);
+  expect(rows[1]!.getAttribute('aria-checked')).to.equal('false');
+});
+
+it('contains nested source-picker lr-selection-change-request while emitting lr-sources-change', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-prompt-input
+        .sources=${[
+          { id: 's1', label: 'One' },
+          { id: 's2', label: 'Two' },
+        ]}
+      ></lr-prompt-input>
+    </div>
+  `);
+  const el = wrapper.querySelector('lr-prompt-input') as LyraPromptInput;
+  await el.updateComplete;
+  const picker = el.shadowRoot!.querySelector('lr-source-picker') as LyraSourcePicker;
+  await picker.updateComplete;
+
+  const leakedRequests: string[] = [];
+  const emittedSelections: string[][] = [];
+  el.addEventListener('lr-selection-change-request', () => leakedRequests.push('host'));
+  wrapper.addEventListener('lr-selection-change-request', () => leakedRequests.push('wrapper'));
+  el.addEventListener('lr-sources-change', (event) => {
+    emittedSelections.push([...event.detail.selectedSourceIds]);
+  });
+
+  picker.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.click();
+  await el.updateComplete;
+  picker.shadowRoot!.querySelector<HTMLElement>('[part="select-all-control"]')!.click();
+  await el.updateComplete;
+
+  expect(leakedRequests).to.deep.equal([]);
+  expect(emittedSelections).to.deep.equal([['s1'], ['s1', 's2']]);
+});
+
+it('preserves opaque metadata identity and validates queue rows before deduplication on public queue assignment', async () => {
+  class CustomQueueMetadata {
+    constructor(readonly token: string) {}
+  }
+  const plainMetadata = { origin: 'plain' };
+  const classMetadata = new CustomQueueMetadata('instance');
+  let reflections = 0;
+  const hostileMetadata = new Proxy(
+    { origin: 'hostile' },
+    {
+      ownKeys(): never[] {
+        reflections += 1;
+        throw new Error('must not inspect opaque queue metadata');
+      },
+    },
+  );
+
+  const el = await fixture<LyraPromptInput>(html`<lr-prompt-input></lr-prompt-input>`);
+  el.queue = [
+    { id: 'dup', value: 123 as unknown as string },
+    { id: 'dup', value: 'Valid duplicate', metadata: plainMetadata },
+    { id: 'cls', value: 'Class metadata', metadata: classMetadata as unknown as Record<string, unknown> },
+    { id: 'hostile', value: 'Hostile metadata', metadata: hostileMetadata },
+  ];
+  await el.updateComplete;
+
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+  const queue = el.shadowRoot!.querySelector('lr-prompt-queue') as LyraPromptQueue;
+  await queue.updateComplete;
+  const rows = [...queue.shadowRoot!.querySelectorAll<HTMLElement>('[part~="item"]')];
+  expect(rows.map((row) => row.dataset['id'])).to.deep.equal(['dup', 'cls', 'hostile']);
+  expect(
+    (rows[0]!.querySelector('[part="editor"]') as HTMLElement & { value: string }).value,
+  ).to.equal('Valid duplicate');
+
+  const sent = oneEvent(el, 'lr-send-now');
+  queue.shadowRoot!.querySelector<HTMLElement>('[data-id="hostile"] [data-action="send"]')!.click();
+  const sentDetail = ((await sent) as CustomEvent<{ item: PromptQueueItem }>).detail;
+  expect(sentDetail.item.metadata === hostileMetadata).to.equal(true);
+
+  const changed = oneEvent(el, 'lr-queue-change');
+  queue.shadowRoot!.querySelector('[data-id="dup"] [part="editor"]')!.dispatchEvent(
+    new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: 'Edited duplicate' } }),
+  );
+  const changedDetail = ((await changed) as CustomEvent<PromptQueueChangeDetail>).detail;
+  expect(changedDetail.items[0]?.metadata === plainMetadata).to.equal(true);
+  expect(changedDetail.items[1]?.metadata === (classMetadata as unknown)).to.equal(true);
+  expect(changedDetail.items[2]?.metadata === hostileMetadata).to.equal(true);
+  expect(reflections).to.equal(0);
+
+  el.queue = [{ id: 'only-invalid', value: 42 as unknown as string }];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('lr-prompt-queue') === null).to.equal(true);
+});
+
+it('preserves default min-rows and max-rows for empty attributes and parses spellcheck case-insensitively', async () => {
+  const el = await fixture<LyraPromptInput>(html`
+    <lr-prompt-input max-rows="" min-rows="" spellcheck="FALSE"></lr-prompt-input>
+  `);
+  const composer = el.shadowRoot!.querySelector('lr-chat-composer') as LyraChatComposer;
+  await composer.updateComplete;
+
+  expect(el.minRows).to.equal(1);
+  expect(el.maxRows).to.equal(8);
+  expect(composer.minRows).to.equal(1);
+  expect(composer.maxRows).to.equal(8);
+  expect(el.spellcheck).to.equal(false);
+  expect(el.input!.spellcheck).to.equal(false);
+
+  el.setAttribute('max-rows', '4');
+  await el.updateComplete;
+  expect(el.maxRows).to.equal(4);
+  el.setAttribute('max-rows', '');
+  await el.updateComplete;
+  expect(el.maxRows).to.equal(8);
+  expect(composer.maxRows).to.equal(8);
+});
+
+it('moves focus to the queue base instead of body when switching readonly while a queue editor holds focus', async () => {
+  const el = await fixture<LyraPromptInput>(html`
+    <lr-prompt-input .queue=${[{ id: 'q1', value: 'Follow up' }]}></lr-prompt-input>
+  `);
+  const queue = el.shadowRoot!.querySelector('lr-prompt-queue') as LyraPromptQueue;
+  await queue.updateComplete;
+  const editor = queue.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>('[part="editor"]')!;
+  await editor.updateComplete;
+  const textarea = editor.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
+  await focusByKeyboard(textarea);
+  expect(deepActiveElementIn(document) === textarea).to.equal(true);
+
+  el.readOnly = true;
+  await el.updateComplete;
+  await queue.updateComplete;
+
+  const queueBase = queue.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(deepActiveElementIn(document) === queueBase).to.equal(true);
+  expect(document.activeElement === document.body).to.equal(false);
+});
+
+it('keeps the composed source picker inspectable and accessible while readonly', async () => {
+  const el = await fixture<LyraPromptInput>(html`
+    <lr-prompt-input
+      readonly
+      .sources=${[
+        {
+          id: 'folder',
+          label: 'Reports',
+          children: [
+            { id: 'doc1', label: 'Q3.pdf', mimeType: 'application/pdf' },
+            { id: 'doc2', label: 'Notes.txt', mimeType: 'text/plain' },
+          ],
+        },
+      ]}
+      .selectedSourceIds=${['doc1']}
+    ></lr-prompt-input>
+  `);
+  const details = el.shadowRoot!.querySelector<HTMLDetailsElement>('[part="sources"]')!;
+  expect(details.querySelector('[part="sources-summary"]')?.textContent?.trim()).to.equal('Sources');
+  details.open = true;
+  const picker = el.shadowRoot!.querySelector('lr-source-picker') as LyraSourcePicker;
+  await picker.updateComplete;
+
+  expect(picker.readonly).to.equal(true);
+  expect(picker.inert).to.equal(false);
+
+  let changes = 0;
+  el.addEventListener('lr-sources-change', () => {
+    changes += 1;
+  });
+
+  picker.shadowRoot!.querySelector<HTMLElement>('[part="disclosure"]')!.click();
+  await picker.updateComplete;
+  const items = [...picker.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+  expect(items).to.have.lengthOf(3);
+  items[2]!.click();
+  await el.updateComplete;
+  await picker.updateComplete;
+
+  expect(changes).to.equal(0);
+  expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+  await expect(el).to.be.accessible();
 });

@@ -2465,3 +2465,25 @@ it('runs resizeTextarea once for normal input and refits after an lr-input liste
   expect(ta.value).to.equal('locked');
   expect(parseFloat(ta.style.height)).to.equal(restingHeight);
 });
+
+it('preserves default min-rows and max-rows when attributes are blank', async () => {
+  const el = await fixture<LyraChatComposer>(
+    html`<lr-chat-composer max-rows="" min-rows=""></lr-chat-composer>`,
+  );
+  expect(el.minRows).to.equal(1);
+  expect(el.maxRows).to.equal(8);
+
+  el.setAttribute('max-rows', '3');
+  await el.updateComplete;
+  expect(el.maxRows).to.equal(3);
+
+  el.setAttribute('max-rows', '');
+  await el.updateComplete;
+  expect(el.maxRows).to.equal(8);
+
+  el.setAttribute('max-rows', '4');
+  await el.updateComplete;
+  el.removeAttribute('max-rows');
+  await el.updateComplete;
+  expect(el.maxRows).to.equal(8);
+});

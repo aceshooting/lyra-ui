@@ -622,12 +622,26 @@ function filterMappedProps(
         continue;
       }
       const { value, path } = resolveValue(rawValue, ctx);
-      if (typeof value !== expectedType) {
-        warnOnce(
-          ctx,
-          `${type}:${key}`,
-          `skipped disallowed or mistyped prop "${key}" on type "${type}"`
-        );
+      if (path !== undefined) {
+        bindings.push({
+          prop: key,
+          path,
+          event: def.bindings && Object.hasOwn(def.bindings, key)
+            ? def.bindings[key]!.event
+            : undefined,
+        });
+      }
+      if (
+        typeof value !== expectedType ||
+        (expectedType === 'number' && !Number.isFinite(value))
+      ) {
+        if (path === undefined || (value !== undefined && value !== null)) {
+          warnOnce(
+            ctx,
+            `${type}:${key}`,
+            `skipped disallowed or mistyped prop "${key}" on type "${type}"`
+          );
+        }
         continue;
       }
       out[key] =
@@ -639,15 +653,6 @@ function filterMappedProps(
               `string prop "${key}" on type "${type}"`
             )
           : value;
-      if (path !== undefined) {
-        bindings.push({
-          prop: key,
-          path,
-          event: def.bindings && Object.hasOwn(def.bindings, key)
-            ? def.bindings[key]!.event
-            : undefined,
-        });
-      }
     }
   }
   return { props: { ...out, ...(def.forcedProps ?? {}) }, bindings };
@@ -700,7 +705,8 @@ function resolveNode(
       ctx,
     );
     props =
-      typeof resolved.value === 'string' || typeof resolved.value === 'number'
+      typeof resolved.value === 'string' ||
+      (typeof resolved.value === 'number' && Number.isFinite(resolved.value))
         ? {
             value: capResolvedString(
               String(resolved.value),

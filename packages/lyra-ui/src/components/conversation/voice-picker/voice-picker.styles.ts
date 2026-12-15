@@ -1,4 +1,3 @@
-import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { css } from 'lit';
 import { activeFill, disabledControl, focusRing, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
@@ -115,7 +114,16 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
-  /* Forced colors replace the keyboard-active row's tinted fill with the page background; the
-     system selection colours keep it visible, at the specificity of the rule that tints it. */
-  ${forcedColorsPart("[part='option'][data-active]")}
+  /* Active and selected options paint Highlight / HighlightText in the shared stylesheet;
+     secondary option text and the row preview action inherit that foreground so they stay
+     legible against the system highlight, including while the preview action is hovered or pressed. */
+  @media (forced-colors: active) {
+    [part='option']:is([aria-selected='true'], [data-active]) :is([part='option-meta'], [part='option-preview']) {
+      color: inherit;
+    }
+    [part='option']:is([aria-selected='true'], [data-active]) [part='option-preview']:is(:hover, :active) {
+      background: transparent;
+      color: inherit;
+    }
+  }
 `;

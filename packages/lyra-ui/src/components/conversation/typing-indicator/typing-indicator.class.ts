@@ -157,12 +157,12 @@ export class LyraTypingIndicator extends LyraElement {
   }
 
   private announce(): void {
-    // A detached update cannot reach the sink; leave the label unannounced so reconnecting says it.
+    // A detached, hidden, or suppressed update cannot reach the sink; leave the label
+    // unannounced so revealing, reconnecting, or updating later says it once.
     if (!this.isConnected) return;
     const label = this.accessibleLabel;
     if (label === this.announcedLabel) return;
-    this.announcedLabel = label;
-    this.sink.announcePolite(label);
+    if (this.sink.announcePolite(label)) this.announcedLabel = label;
   }
 
   private get accessibleLabel(): string {

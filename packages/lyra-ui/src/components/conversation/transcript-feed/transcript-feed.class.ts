@@ -7,6 +7,7 @@ import { property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { getDateTimeFormat, getNumberFormat } from '../../../internal/intl-cache.js';
 import { finiteCount } from '../../../internal/numbers.js';
@@ -146,6 +147,12 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
 
   /** Handle on the shared light-DOM `polite` region every announcement is written to. */
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
+  private readonly hostDescription = new HostDescriptionController(
+    this,
+    () =>
+      this.renderRoot.querySelector<HTMLElement>('[part="log"][role="log"]') ??
+      this.renderRoot.querySelector<HTMLElement>('[part="base"][role="region"]'),
+  );
   /** Ids already spoken (or recorded on the first render), so a caption announces exactly once
    *  however many later updates keep re-rendering the same row. */
   private announcedFinalIds = new Set<string>();
@@ -156,11 +163,11 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return finiteCount(this.maxRenderedEntries, 500);
   }
 
-  private normalizedMemo?: { source: unknown; entries: LyraTranscriptEntry[] };
+  private normalizedMemo?: { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> };
 
-  private get normalizedEntries(): LyraTranscriptEntry[] {
+  private get normalizedState(): { source: unknown; entries: LyraTranscriptEntry[]; ids: ReadonlySet<string> } {
     const source: unknown = this.entries;
-    if (this.normalizedMemo && this.normalizedMemo.source === source) return this.normalizedMemo.entries;
+    if (this.normalizedMemo && this.normalizedMemo.source === source) return this.normalizedMemo;
     const seen = new Set<string>();
     const entries = !Array.isArray(source) ? [] : (source as readonly LyraTranscriptEntry[]).filter((entry) => {
       if (entry === null || typeof entry !== 'object') return false;
@@ -173,8 +180,12 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
       seen.add(entry.id);
       return true;
     });
-    this.normalizedMemo = { source, entries };
-    return entries;
+    this.normalizedMemo = { source, entries, ids: seen };
+    return this.normalizedMemo;
+  }
+
+  private get normalizedEntries(): LyraTranscriptEntry[] {
+    return this.normalizedState.entries;
   }
 
   private readonly windowEntries = createInputMemo(newestCollectionWindow<LyraTranscriptEntry>);
@@ -183,8 +194,14 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return this.windowEntries(this.normalizedEntries, this.effectiveMaxRenderedEntries);
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this.syncNoticeTransitions();
+  }
+
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription.adopted();
     this.announcements.adopted();
   }
 
@@ -203,12 +220,15 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     return omitted ? this.localize('transcriptFeedWindowNotice', undefined, { count: getNumberFormat(this.effectiveLocale).format(omitted) }) : '';
   }
 
-  protected override updated(changed: PropertyValues): void {
-    super.updated(changed);
+  private syncNoticeTransitions(): void {
     this.announcements.transition('render-window', this.windowNotice ? 'window' : 'none', this.windowNotice, 'polite', true);
     const inputNotice = this.inputLimitMessage();
-    if (!this._isFirstUpdate && inputNotice && inputNotice !== this.lastInputNotice) this.announcements.announcePolite(inputNotice);
-    this.lastInputNotice = inputNotice;
+    this.announcements.transition('input-limit', inputNotice ? 'limit' : 'none', inputNotice, 'polite', true);
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.syncNoticeTransitions();
     const reengaged = changed.has('follow') && this.follow && changed.get('follow') === false;
     if (changed.has('entries') || reengaged) {
       if (this.follow) this.scrollToBottom();
@@ -222,9 +242,10 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
    *  `max-rendered-entries` cap scrolling a row out of the DOM neither suppresses its
    *  announcement nor lets it be announced a second time on the way back in. */
   private announceFinalizedEntries(): void {
+    const { entries, ids: currentIds } = this.normalizedState;
     const alreadyAnnounced = this.announcedFinalIds;
     const fresh: string[] = [];
-    for (const entry of this.normalizedEntries) {
+    for (const entry of entries) {
       if (entry.interim) continue;
       if (!alreadyAnnounced.has(entry.id)) {
         alreadyAnnounced.add(entry.id);
@@ -233,7 +254,6 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     }
     // Preserve currently retained captions and a bounded recent history for remove/re-add cycles.
     if (alreadyAnnounced.size > 10000) {
-      const currentIds = new Set(this.normalizedEntries.map(entry => entry.id));
       for (const id of alreadyAnnounced) {
         if (alreadyAnnounced.size <= 10000) break;
         if (!currentIds.has(id)) alreadyAnnounced.delete(id);
@@ -327,7 +347,6 @@ export class LyraTranscriptFeed extends LyraElement<LyraTranscriptFeedEventMap> 
     `;
   }
 
-  private lastInputNotice = '';
   private inputLimitMessage(): string {
     const loss = publicCollectionTruncation(this, 'entries');
     return loss ? this.localize('transcriptFeedInputLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(loss.retained), total: getNumberFormat(this.effectiveLocale).format(loss.source) }) : '';

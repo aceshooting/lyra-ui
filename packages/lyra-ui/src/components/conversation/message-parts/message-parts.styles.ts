@@ -15,6 +15,14 @@ export const styles = css`
     min-inline-size: 0;
   }
 
+  [part='window-notice'] {
+    margin: 0;
+    min-inline-size: 0;
+    color: var(--lr-color-text-quiet);
+    font-size: var(--lr-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
   [part~='part'] {
     min-inline-size: 0;
     overflow-wrap: break-word;

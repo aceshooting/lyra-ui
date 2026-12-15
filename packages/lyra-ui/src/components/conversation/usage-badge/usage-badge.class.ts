@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hasSlotContent } from '../../../internal/slot-content.js';
+import { assignedConsumerNodes, hasSlotContent } from '../../../internal/slot-content.js';
 import { isHandledOrComposingKey } from '../../../internal/list-navigation.js';
 import { isKeyboardFocusEvent } from '../../../internal/focus-modality.js';
 import { hostAriaLabel, nextId, srOnly } from '../../../internal/a11y.js';
@@ -12,7 +12,7 @@ import type { UsageBadgeOverlayHandle } from './usage-badge-overlay-runtime.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { styles } from './usage-badge.styles.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
-import { hostDescriptionReferences, updateDescriptionBaseline } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { formatShortDuration, safeDurationMs } from '../../../internal/duration.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
@@ -158,7 +158,11 @@ export class LyraUsageBadge extends LyraElement {
 
   private readonly tooltipId = nextId('usage-badge-tooltip');
   private tooltipOverlay?: UsageBadgeOverlayHandle;
-  private hostDescribed = false;
+  // Host references (attribute or element reflection) describe only the focusable group.
+  private readonly description = new HostDescriptionController(
+    this,
+    () => (this.hasInteractiveTooltip ? this.renderRoot.querySelector<HTMLElement>('[part="base"]') : null),
+  );
   private tooltipRuntime?: typeof import('./usage-badge-overlay-runtime.js');
   private tooltipOrder?: OverlayOrderReservation;
   private tooltipOpening?: { readonly ready: Promise<void>; readonly cancel: () => void };
@@ -193,20 +197,6 @@ export class LyraUsageBadge extends LyraElement {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // Host references (attribute or element reflection) describe only the focusable group.
-    const references = this.hasInteractiveTooltip ? hostDescriptionReferences(this) : [];
-    const base = this.renderRoot.querySelector<HTMLElement & { ariaDescribedByElements?: Element[] | null }>(
-      '[part="base"]',
-    );
-    if (base && 'ariaDescribedByElements' in base && (references.length > 0 || this.hostDescribed)) {
-      const tooltip = this.describesTooltip ? this.renderRoot.querySelector('[part="tooltip"]') : null;
-      const elements = [...references];
-      if (tooltip) elements.push(tooltip);
-      updateDescriptionBaseline(base, () => {
-        base.ariaDescribedByElements = elements.length ? elements : null;
-      });
-      this.hostDescribed = references.length > 0;
-    }
     if (changed.has('tooltipOpen')) {
       this.tooltipOverlay?.deactivate({ restoreFocus: false });
       this.tooltipOverlay = undefined;
@@ -218,6 +208,14 @@ export class LyraUsageBadge extends LyraElement {
       }
     } else if (changed.has('topLayer') && this.tooltipOpen) {
       this.tooltipOverlay?.setTopLayer(this.topLayer);
+    }
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) {
+      this.syncSlottedContent();
+      this.description.refresh();
     }
   }
 
@@ -235,12 +233,21 @@ export class LyraUsageBadge extends LyraElement {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.closeTooltipLifecycle();
+    if (this.hasUpdated) this.syncSlottedContent();
+    this.description.adopted();
     this.detailsTextObserver.adopted();
+  }
+
+  private syncSlottedContent(): void {
+    this.hasDetailsSlot = hasSlotContent(this, 'details');
+    this.hasSummarySlot = hasSlotContent(this, 'summary');
+    this.syncDetailsText();
+    if (!this.hasInteractiveTooltip) this.closeTooltipLifecycle();
   }
 
   private onDetailsSlotChange = (): void => {
     // Presence comes from the light DOM (stable across WebKit's transiently empty assignment
-    // snapshots); `detailsText` needs the assigned elements' accessible text.
+    // snapshots); `detailsText` needs the assigned nodes' accessible text.
     this.hasDetailsSlot = hasSlotContent(this, 'details');
     this.syncDetailsText();
     if (!this.hasInteractiveTooltip) this.closeTooltipLifecycle();
@@ -251,7 +258,7 @@ export class LyraUsageBadge extends LyraElement {
    *  so arbitrary light-DOM content cannot turn a compact badge update into unbounded work. */
   private syncDetailsText(): void {
     const slot = this.renderRoot?.querySelector<HTMLSlotElement>('slot[name="details"]');
-    const assigned = slot ? slot.assignedElements({ flatten: true }).slice(0, 64) : [];
+    const assigned = slot ? assignedConsumerNodes(slot).slice(0, 64) : [];
     this.detailsText = composedAccessibilityText(assigned, {
       skipRootAncestorValidation: true,
       requireRendered: false,
@@ -303,7 +310,7 @@ export class LyraUsageBadge extends LyraElement {
   private formatTokenCount(n: number): string {
     return getNumberFormat(this.effectiveLocale, this.abbreviate ? { notation: 'compact' } : {}).format(n);
   }
-  private formatTokenCountFull(n: number): string {
+  private formatTokenCountFull(n: number | bigint): string {
     return getNumberFormat(this.effectiveLocale).format(n);
   }
   private localizedDuration(ms: number): string {
@@ -419,24 +426,20 @@ export class LyraUsageBadge extends LyraElement {
     const tokensOut = this.hasTokensOut ? finiteCount(this.tokensOut!) : undefined;
     const hasBoth = tokensIn !== undefined && tokensOut !== undefined;
 
-    return html`
-      <div
-        part="base"
-        role=${interactive ? 'group' : nothing}
-        tabindex=${interactive ? '0' : nothing}
-        aria-label=${!interactive
-          ? nothing
-          : hostAriaLabel(this) ?? this.localize('usageBadgeLabel')}
-        aria-describedby=${this.describesTooltip ? this.tooltipId : nothing}
-        @mouseenter=${this.onMouseEnter}
-        @mouseleave=${this.onMouseLeave}
-        @focus=${this.onFocus}
-        @blur=${this.onBlur}
-        @keydown=${this.onKeyDown}
-      >
-        ${this.renderBadgeContent(tokensIn, tokensOut, hasBoth)}
-      </div>
-    `;
+    return html`<div
+      part="base"
+      role=${interactive ? 'group' : nothing}
+      tabindex=${interactive ? '0' : nothing}
+      aria-label=${!interactive
+        ? nothing
+        : hostAriaLabel(this) ?? this.localize('usageBadgeLabel')}
+      aria-describedby=${this.describesTooltip ? this.tooltipId : nothing}
+      @mouseenter=${this.onMouseEnter}
+      @mouseleave=${this.onMouseLeave}
+      @focus=${this.onFocus}
+      @blur=${this.onBlur}
+      @keydown=${this.onKeyDown}
+    >${this.renderBadgeContent(tokensIn, tokensOut, hasBoth)}</div>`;
   }
 
   private renderBadgeContent(
@@ -446,42 +449,23 @@ export class LyraUsageBadge extends LyraElement {
   ): TemplateResult {
     // One formatter call serves both the strip and the tooltip row.
     const latency = this.hasLatency ? this.localizedDuration(this.validLatencyMs!) : undefined;
-    return html`
-        ${tokensIn !== undefined
-          ? html`<span part="tokens-in">${this.localize('usageBadgeTokensIn', undefined, { count: this.formatTokenCount(tokensIn) })}</span>`
-          : nothing}
-        ${tokensOut !== undefined
-          ? html`<span part="tokens-out">${this.localize('usageBadgeTokensOut', undefined, { count: this.formatTokenCount(tokensOut) })}</span>`
-          : nothing}
-        ${this.hasCost ? html`<span part="cost">${this.costText}</span>` : nothing}
-        ${latency !== undefined ? html`<span part="latency">${latency}</span>` : nothing}
-        <span part="summary" ?hidden=${this.hasVisibleContent}>
-          <slot name="summary" @slotchange=${this.onSummarySlotChange}>${this.summary}</slot>
-        </span>
-        ${this.hasTooltipContent
-          ? html`<div part="tooltip" id=${this.tooltipId} role="tooltip" ?hidden=${!this.tooltipOpen}>
-          ${tokensIn !== undefined
-            ? html`<div class="row"><span>${this.localize('usageBadgeTokensInLabel')}</span><span>${this.formatTokenCountFull(tokensIn)}</span></div>`
-            : nothing}
-          ${tokensOut !== undefined
-            ? html`<div class="row"><span>${this.localize('usageBadgeTokensOutLabel')}</span><span>${this.formatTokenCountFull(tokensOut)}</span></div>`
-            : nothing}
-          ${hasBoth
-            ? html`<div class="row"><span>${this.localize('usageBadgeTotalTokensLabel')}</span><span>${this.formatTokenCountFull(tokensIn! + tokensOut!)}</span></div>`
-            : nothing}
-          ${this.hasCost
-            ? html`<div class="row"><span>${this.localize('usageBadgeCostLabel')}</span><span>${this.costText}</span></div>`
-            : nothing}
-          ${latency !== undefined
-            ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${latency}</span></div>`
-            : nothing}
-          <span class="slot-content" inert>
-            <slot name="details" @slotchange=${this.onDetailsSlotChange}></slot>
-          </span>
-          ${this.detailsText ? html`<span class="sr-only">${this.detailsText}</span>` : nothing}
-        </div>`
-          : html`<span hidden><slot name="details" @slotchange=${this.onDetailsSlotChange}></slot></span>`}
-    `;
+    return html`${tokensIn !== undefined
+      ? html`<span part="tokens-in">${this.localize('usageBadgeTokensIn', undefined, { count: this.formatTokenCount(tokensIn) })}</span>`
+      : nothing}${tokensOut !== undefined
+      ? html`<span part="tokens-out">${this.localize('usageBadgeTokensOut', undefined, { count: this.formatTokenCount(tokensOut) })}</span>`
+      : nothing}${this.hasCost ? html`<span part="cost">${this.costText}</span>` : nothing}${latency !== undefined ? html`<span part="latency">${latency}</span>` : nothing}<span part="summary" ?hidden=${this.hasVisibleContent}><slot name="summary" @slotchange=${this.onSummarySlotChange}>${this.summary}</slot></span>${this.hasTooltipContent
+      ? html`<div part="tooltip" id=${this.tooltipId} role="tooltip" ?hidden=${!this.tooltipOpen}>${tokensIn !== undefined
+        ? html`<div class="row"><span>${this.localize('usageBadgeTokensInLabel')}</span><span>${this.formatTokenCountFull(tokensIn)}</span></div>`
+        : nothing}${tokensOut !== undefined
+        ? html`<div class="row"><span>${this.localize('usageBadgeTokensOutLabel')}</span><span>${this.formatTokenCountFull(tokensOut)}</span></div>`
+        : nothing}${hasBoth
+        ? html`<div class="row"><span>${this.localize('usageBadgeTotalTokensLabel')}</span><span>${this.formatTokenCountFull(BigInt(tokensIn!) + BigInt(tokensOut!))}</span></div>`
+        : nothing}${this.hasCost
+        ? html`<div class="row"><span>${this.localize('usageBadgeCostLabel')}</span><span>${this.costText}</span></div>`
+        : nothing}${latency !== undefined
+        ? html`<div class="row"><span>${this.localize('usageBadgeLatencyLabel')}</span><span>${latency}</span></div>`
+        : nothing}<span class="slot-content" inert><slot name="details" @slotchange=${this.onDetailsSlotChange}></slot></span>${this.detailsText ? html`<span class="sr-only">${this.detailsText}</span>` : nothing}</div>`
+      : html`<span hidden><slot name="details" @slotchange=${this.onDetailsSlotChange}></slot></span>`}`;
   }
 }
 

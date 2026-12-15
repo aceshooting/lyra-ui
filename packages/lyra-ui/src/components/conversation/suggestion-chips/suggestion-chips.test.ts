@@ -3,6 +3,7 @@ import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-suggestion-chips.js';
 import type { LyraSuggestionChips } from '../../lr-suggestion-chips.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 import { alignmentKeyword } from '../../../../test/computed-alignment.js';
 
 const suggestions = [
@@ -876,4 +877,164 @@ it('wraps a single unbreakable detail token instead of clipping it', async () =>
   ]}></lr-suggestion-chips>`);
   const detail = el.shadowRoot!.querySelector<HTMLElement>('[part="chip-detail"]')!;
   expect(detail.scrollWidth).to.be.at.most(detail.clientWidth + 1);
+});
+
+it('skips platform rows whose rendered field getters throw without breaking valid sibling chips', async () => {
+  const makeThrowingRow = (id: string, field: 'disabled' | 'detail' | 'iconName') => {
+    const row = new Blob([id]);
+    Object.defineProperties(row, {
+      suggestionId: { value: id, enumerable: true },
+      label: { value: `Broken ${field}`, enumerable: true },
+      [field]: {
+        get() {
+          throw new Error(`${field} unavailable`);
+        },
+        enumerable: true,
+      },
+    });
+    return row;
+  };
+  let disabledReads = 0;
+  const counted = new Blob(['counted']);
+  Object.defineProperties(counted, {
+    suggestionId: { value: 'counted', enumerable: true },
+    label: { value: 'Counted sibling', enumerable: true },
+    disabled: {
+      get() {
+        disabledReads += 1;
+        return false;
+      },
+      enumerable: true,
+    },
+  });
+
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips
+      .suggestions=${[
+        makeThrowingRow('bad-disabled', 'disabled'),
+        makeThrowingRow('bad-detail', 'detail'),
+        makeThrowingRow('bad-icon', 'iconName'),
+        counted,
+        { suggestionId: 'safe', label: 'Safe sibling' },
+      ] as unknown as LyraSuggestionChips['suggestions']}
+    ></lr-suggestion-chips>
+  `);
+  const chips = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="chip"]')];
+  expect(chips.map((chip) => chip.dataset['suggestionId'])).to.deep.equal(['counted', 'safe']);
+  expect(chips.map((chip) => chip.textContent?.trim())).to.deep.equal(['Counted sibling', 'Safe sibling']);
+
+  el.shadowRoot!
+    .querySelector('[part="base"]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+  await el.updateComplete;
+  const selected = oneEvent(el, 'lr-suggestion-select');
+  chips[0]!.click();
+  expect((await selected).detail).to.deep.equal({ suggestionId: 'counted', label: 'Counted sibling' });
+  expect(disabledReads, 'rendered getters are read once during normalization').to.equal(1);
+});
+
+it('omits non-string detail and iconLibrary values cleanly', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips
+      .suggestions=${[
+        {
+          suggestionId: 'a',
+          label: 'Alpha',
+          detail: { nested: 'not a string' },
+          iconName: 'star',
+          iconLibrary: 123,
+        },
+        {
+          suggestionId: 'b',
+          label: 'Beta',
+          detail: 42,
+          icon: 99,
+          iconName: 'search',
+          iconLibrary: true,
+        },
+      ] as unknown as LyraSuggestionChips['suggestions']}
+    ></lr-suggestion-chips>
+  `);
+  const chips = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="chip"]')];
+  expect(chips.length).to.equal(2);
+  expect(chips[0]!.querySelector('[part="chip-detail"]') === null).to.equal(true);
+  expect(chips[1]!.querySelector('[part="chip-detail"]') === null).to.equal(true);
+  expect(chips[0]!.querySelector('lr-icon')!.getAttribute('library')).to.equal('default');
+  expect(chips[1]!.querySelector('lr-icon')!.getAttribute('library')).to.equal('default');
+});
+
+it('advances from the resting enabled tab stop when leading suggestions are disabled', async () => {
+  const leadingDisabled = [
+    { suggestionId: 'a', label: 'Summarize this', disabled: true },
+    { suggestionId: 'b', label: 'Explain the error' },
+    { suggestionId: 'c', label: 'Draft a reply' },
+  ];
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips .suggestions=${leadingDisabled}></lr-suggestion-chips>
+  `);
+  const chips = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="chip"]')];
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([-1, 0, -1]);
+
+  el.shadowRoot!
+    .querySelector('[part="base"]')!
+    .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([-1, -1, 0]);
+  expect(el.shadowRoot!.activeElement === chips[2]).to.equal(true);
+});
+
+it('moves from the resolved resting tab stop when the roving index is non-finite', async () => {
+  const el = await fixture<LyraSuggestionChips>(html`
+    <lr-suggestion-chips .suggestions=${suggestions}></lr-suggestion-chips>
+  `);
+  const roving = el as unknown as { activeIndex: number };
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const chips = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="chip"]')];
+
+  roving.activeIndex = Number.NaN;
+  await el.updateComplete;
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([0, -1, -1]);
+  base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([-1, 0, -1]);
+  expect(el.shadowRoot!.activeElement === chips[1]).to.equal(true);
+
+  roving.activeIndex = Number.POSITIVE_INFINITY;
+  await el.updateComplete;
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([-1, -1, 0]);
+  base.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(chips.map((chip) => chip.tabIndex)).to.deep.equal([-1, 0, -1]);
+  expect(el.shadowRoot!.activeElement === chips[1]).to.equal(true);
+});
+
+it('uses the shared interactive transition on chips and collapses it under reduced motion', async () => {
+  const durations = (node: HTMLElement): number[] =>
+    getComputedStyle(node)
+      .transitionDuration.split(',')
+      .map((part) => {
+        const trimmed = part.trim();
+        return Number.parseFloat(trimmed) * (trimmed.endsWith('ms') ? 0.001 : 1);
+      });
+
+  await setReducedMotion('no-preference');
+  try {
+    const el = await fixture<LyraSuggestionChips>(html`
+      <lr-suggestion-chips .suggestions=${suggestions}></lr-suggestion-chips>
+    `);
+    const chip = el.shadowRoot!.querySelector<HTMLElement>('[part~="chip"]')!;
+    const properties = getComputedStyle(chip)
+      .transitionProperty.split(',')
+      .map((name) => name.trim());
+    expect(properties).to.include('background-color');
+    expect(properties).to.include('color');
+    expect(properties).to.include('border-color');
+    expect(durations(chip).every((seconds) => seconds > 0)).to.equal(true);
+
+    await setReducedMotion('reduce');
+    expect(matchMedia('(prefers-reduced-motion: reduce)').matches).to.equal(true);
+    expect(durations(chip).every((seconds) => seconds <= 0.001)).to.equal(true);
+  } finally {
+    await setReducedMotion('no-preference');
+  }
 });

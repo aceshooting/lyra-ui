@@ -1,4 +1,5 @@
 import { fixture, expect, html } from '@open-wc/testing';
+import { sinkTexts } from '../../../../test/announcements.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-typing-indicator.js';
 import type { LyraTypingIndicator } from '../../lr-typing-indicator.js';
@@ -507,4 +508,41 @@ it('uses the localized or supplied label when a host name contains only whitespa
   el.label = 'Checking history';
   await el.updateComplete;
   expect(el.getAttribute('aria-label')).to.equal('Checking history');
+});
+
+it('announces once after unhiding an indicator that mounted hidden, via update or reconnect', async () => {
+  const wrapper = await fixture<HTMLDivElement>(
+    html`<div><lr-typing-indicator hidden label="Drafting"></lr-typing-indicator></div>`,
+  );
+  const el = wrapper.querySelector<LyraTypingIndicator>('lr-typing-indicator')!;
+  await el.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Drafting')).to.deep.equal([]);
+
+  el.hidden = false;
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Drafting')).to.deep.equal(['Drafting']);
+
+  // Once announced while visible, later updates and reparenting must not announce it again.
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Drafting')).to.deep.equal(['Drafting']);
+  wrapper.removeChild(el);
+  wrapper.appendChild(el);
+  await el.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Drafting')).to.deep.equal([]);
+
+  // Reconnecting an unhidden indicator whose mount was hidden delivers the default localized label.
+  const secondWrapper = await fixture<HTMLDivElement>(
+    html`<div><lr-typing-indicator hidden></lr-typing-indicator></div>`,
+  );
+  const second = secondWrapper.querySelector<LyraTypingIndicator>('lr-typing-indicator')!;
+  await second.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Thinking…')).to.deep.equal([]);
+
+  second.hidden = false;
+  secondWrapper.removeChild(second);
+  secondWrapper.appendChild(second);
+  await second.updateComplete;
+  expect(sinkTexts('polite').filter((text) => text === 'Thinking…')).to.deep.equal(['Thinking…']);
 });

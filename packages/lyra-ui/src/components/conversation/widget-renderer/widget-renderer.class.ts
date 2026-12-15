@@ -59,15 +59,50 @@ type WidgetEventHandler = (event: Event, node: ResolvedElement, current: () => b
 
 // Class-field defaults are observable only on an upgraded instance. A prop first assigned before
 // its element was defined has no captured default, so it is read from one pristine,
-// never-connected instance per constructor instead.
+// never-connected instance per constructor instead. Constructing directly keeps the instance in
+// the constructor's own realm and avoids poisoning defaults when an upgraded element is adopted
+// into a document where its tag is unregistered.
 const pristineMappedElements = new WeakMap<object, Record<string, unknown>>();
-function pristineDefault(element: HTMLElement, key: string): unknown {
-  let pristine = pristineMappedElements.get(element.constructor);
-  if (!pristine) {
-    pristine = element.ownerDocument.createElement(element.localName) as unknown as Record<string, unknown>;
-    pristineMappedElements.set(element.constructor, pristine);
+const pristineDocumentElements = new WeakMap<Document, WeakMap<object, Record<string, unknown>>>();
+
+function pristineElementFor(element: HTMLElement): Record<string, unknown> | undefined {
+  const ctor: unknown = element.constructor;
+  if (typeof ctor !== 'function') return undefined;
+  const cached = pristineMappedElements.get(ctor);
+  if (cached) return cached;
+  try {
+    const instance = new (ctor as unknown as CustomElementConstructor)() as unknown as Record<string, unknown>;
+    pristineMappedElements.set(ctor, instance);
+    return instance;
+  } catch {
+    // Non-standard constructors that reject direct invocation fall back to a per-document cache.
   }
-  return pristine[key];
+  const ownerDoc = element.ownerDocument;
+  let registered: unknown;
+  try {
+    registered = ownerDoc.defaultView?.customElements.get(element.localName);
+  } catch {
+    return undefined;
+  }
+  if (registered !== ctor) return undefined;
+  let byConstructor = pristineDocumentElements.get(ownerDoc);
+  const docCached = byConstructor?.get(ctor);
+  if (docCached) return docCached;
+  try {
+    const instance = ownerDoc.createElement(element.localName) as unknown as Record<string, unknown>;
+    if (!byConstructor) {
+      byConstructor = new WeakMap();
+      pristineDocumentElements.set(ownerDoc, byConstructor);
+    }
+    byConstructor.set(ctor, instance);
+    return instance;
+  } catch {
+    return undefined;
+  }
+}
+
+function pristineDefault(element: HTMLElement, key: string): unknown {
+  return pristineElementFor(element)?.[key];
 }
 
 function mappedEvents(node: ResolvedElement): Set<string> {
@@ -457,14 +492,11 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
       part=${part}
       style=${styleMap(node.kind === 'builtin-text' ? NO_BUILTIN_STYLE : this.builtinStyle(node))}
       slot=${node.slot ?? nothing}
-    >
-      ${node.kind === 'builtin-text' ? node.props['value'] ?? nothing : nothing}
-      ${repeat(
-        node.children,
-        (child) => this.renderIdentity(child),
-        (child) => this.renderChildValue(child)
-      )}
-    </div>`;
+    >${node.kind === 'builtin-text' ? node.props['value'] ?? nothing : nothing}${repeat(
+      node.children,
+      (child) => this.renderIdentity(child),
+      (child) => this.renderChildValue(child)
+    )}</div>`;
   }
 
   protected override getUpdateComplete(): Promise<boolean> {
@@ -478,9 +510,7 @@ export class LyraWidgetRenderer extends LyraElement<LyraWidgetRendererEventMap> 
 
   override render(): TemplateResult {
     // Keyed like every nested node, so a root with a different identity gets a fresh element.
-    return html`<div part="base">
-      ${this.resolved ? keyed(this.resolved.nodeKey, this.renderChildValue(this.resolved)) : nothing}
-    </div>`;
+    return html`<div part="base">${this.resolved ? keyed(this.resolved.nodeKey, this.renderChildValue(this.resolved)) : nothing}</div>`;
   }
 }
 

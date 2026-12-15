@@ -421,6 +421,48 @@ describe('canonical code-block-header spelling', () => {
     expect(headerCount(el)).to.equal(1);
   });
 
+  it('forwards .strings overrides for copyCode and markdownTableRegion to the composed lr-markdown-core', async () => {
+    const content = `${fenced}\n\n| Col |\n| --- |\n| Val |`;
+    const defaults = await fixture<LyraStreamingTextCore>(
+      html`<lr-streaming-text-core content-mode="markdown" code-block-header .content=${content}></lr-streaming-text-core>`,
+    );
+    const localized = await fixture<LyraStreamingTextCore>(
+      html`<lr-streaming-text-core
+        content-mode="markdown"
+        code-block-header
+        .content=${content}
+        .strings=${{ copyCode: 'Code kopieren', markdownTableRegion: 'Datentabelle' }}
+      ></lr-streaming-text-core>`,
+    );
+    const labelsOf = (host: LyraStreamingTextCore): readonly [string | null, string | null, string | null] => {
+      const root = innerMarkdown(host).shadowRoot;
+      const copy = root?.querySelector<HTMLButtonElement>('[part="code-block-copy"]');
+      const table = root?.querySelector<HTMLElement>('[part="table-wrapper"][role="group"]');
+      return [
+        copy?.getAttribute('aria-label') ?? null,
+        copy?.getAttribute('title') ?? null,
+        table?.getAttribute('aria-label') ?? null,
+      ];
+    };
+    await waitUntil(
+      () => labelsOf(defaults).every(Boolean) && labelsOf(localized).every(Boolean),
+      'composed lr-markdown-core chrome did not render',
+      { timeout: 5000 },
+    );
+    expect(labelsOf(defaults)).to.deep.equal(['Copy code', 'Copy code', 'Table']);
+    expect(labelsOf(localized)).to.deep.equal(['Code kopieren', 'Code kopieren', 'Datentabelle']);
+
+    localized.strings = { copyCode: 'Quelltext kopieren', markdownTableRegion: 'Ergebnistabelle' };
+    await localized.updateComplete;
+    await innerMarkdown(localized).updateComplete;
+    await waitUntil(
+      () => labelsOf(localized)[0] === 'Quelltext kopieren',
+      'updated .strings overrides did not propagate to lr-markdown-core',
+      { timeout: 3000 },
+    );
+    expect(labelsOf(localized)).to.deep.equal(['Quelltext kopieren', 'Quelltext kopieren', 'Ergebnistabelle']);
+  });
+
 });
 
 describe('stable languages identity', () => {

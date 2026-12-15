@@ -217,6 +217,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   private requestingChange = false;
   /** Set while an Escape dismissal closes the popup, so the overlay returns focus. */
   private closeRestoresFocus = false;
+  /** Set while `handleInput()` opens the popup so the user's live draft is preserved. */
+  private openingFromInput = false;
 
   suppressControlEvents = false;
   // Closed-mode type-ahead, matching <lr-select>: printable keystrokes accumulate and the buffer
@@ -450,9 +452,8 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     return this.options.emitPopup?.(name, cancelable) ?? false;
   }
 
-  private get liveDisabled(): boolean {
-    return this.host.effectiveDisabled ||
-      (typeof this.host.matches === 'function' && this.host.matches(':disabled'));
+  private defaultQuery(): string {
+    return this.searchableCatalog ? '' : this.labelFor(this._value);
   }
 
   /** Puts a reflected `open` attribute back in step with the state a veto kept. */
@@ -487,7 +488,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         this.restoreVetoedOpenAttribute();
         return;
       }
-      liveDisabled = this.liveDisabled;
+      liveDisabled = isLiveDisabled(this.host);
       resolved = Boolean(next) && !liveDisabled && this.host.isConnected;
       if (resolved === this._open) {
         this.restoreVetoedOpenAttribute();
@@ -510,6 +511,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
         );
       }
       if (announced) void this.popupController.settle('lr-after-show');
+      if (!this.openingFromInput) this.setQuery(this.defaultQuery());
     } else {
       this.afterHidePending = announced;
       // The shared settle first waits for the host's next render -- the one that drops
@@ -518,12 +520,13 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       if (this.host.isConnected) {
         void this.popupController.settle('lr-after-hide', { conceal: () => this.setListboxHidden(true) });
       }
+      this.setQuery(this.defaultQuery());
     }
     this.options.onStateChange('open', old);
   }
 
   show(): void {
-    if (!this._open && !this.host.effectiveDisabled) this.setOpen(true);
+    if (!this._open && !isLiveDisabled(this.host)) this.setOpen(true);
   }
 
   hide(): void {
@@ -564,6 +567,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
 
   resetValue(): void {
     this.restoreLiveValueFromDefault();
+    this.setQuery(this.defaultQuery());
   }
 
   restoreState(state: string | File | FormData | null): void {
@@ -591,7 +595,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
   }
 
   commitValue(next: string): void {
-    if (this.isReadonly || this.liveDisabled || this.requestingChange) return;
+    if (this.isReadonly || isLiveDisabled(this.host) || this.requestingChange) return;
     if (this.searchableCatalog && next !== this._value && !this.admitsCatalogValue(next)) return;
     if (next === this._value) {
       this.hide();
@@ -612,7 +616,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       if (
         request.defaultPrevented || this.host.isConnected !== connected ||
         this.host.ownerDocument !== ownerDocument || this.isReadonly ||
-        this.liveDisabled || this._value !== previous
+        isLiveDisabled(this.host) || this._value !== previous
       ) return;
     }
     // Read after any request: a listener may have replaced the catalog.
@@ -667,7 +671,7 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
           ? this.nearestEnabledIndex(rows, this._activeIndex)
           : -1,
     );
-    if (rebaseQuery) this.setQuery(this.labelFor(this._value));
+    if (rebaseQuery) this.setQuery(this.defaultQuery());
   }
 
   /**
@@ -796,7 +800,12 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     const detail = { value, inCatalog: this.indexesFor(this.normalizedCatalog).has(value), query };
     this.setQuery(query);
     this.setActiveIndex(-1);
-    this.show();
+    this.openingFromInput = true;
+    try {
+      this.show();
+    } finally {
+      this.openingFromInput = false;
+    }
     relayNativeEvent(this.host, event);
     this.options.emitInput(detail);
   }
@@ -806,7 +815,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
       event.stopPropagation();
       return;
     }
-    if (!this._open) this.setQuery(this.searchableCatalog ? '' : this.labelFor(this._value));
     this.show();
     this.handleControlFocus(event);
   }
@@ -991,7 +999,6 @@ export class CatalogPickerController<T extends LyraCatalogEntry> {
     } finally {
       this.closeRestoresFocus = false;
     }
-    if (!this._open && !this.closedMode) this.setQuery(this.labelFor(this._value));
   }
 
   private syncPopup(): void {

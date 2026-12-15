@@ -16,7 +16,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import type { DocumentRef } from '../../../ai/types.js';
 import {
   autocorrectConverter,
-  trueDefaultBooleanConverter,
+  spellcheckFromAttributeConverter,
   blankNumberConverter,
 } from '../../../internal/converters.js';
 import {
@@ -66,6 +66,10 @@ import type {
 import type { PromptQueueItem } from '../prompt-queue/prompt-queue.class.js';
 export type { PromptQueueItem } from '../prompt-queue/prompt-queue.class.js';
 import type { PromptQueueChangeDetail } from '../prompt-queue/prompt-queue.class.js';
+import {
+  projectPromptQueueItems,
+  toPromptQueueItem,
+} from '../../../internal/prompt-queue-projection.js';
 import type {
   LyraAttachmentIdDetail,
   LyraAttachmentPreviewRequestDetail,
@@ -90,6 +94,14 @@ const PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES: readonly string[] = Object.freez
   'selectedSourceIds',
 ]);
 const PROMPT_INPUT_COLLECTION_LIMIT_SET: ReadonlySet<string> = new Set(PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES);
+
+const EMPTY_PROJECTED_PROMPT_QUEUE: {
+  readonly items: readonly PromptQueueItem[];
+  readonly omittedAttachments: number;
+} = Object.freeze({
+  items: Object.freeze([]),
+  omittedAttachments: 0,
+});
 
 export interface LyraPromptSuggestion extends LyraMentionItem {
   /** Inserted after the trigger. Defaults to `label`. */
@@ -240,15 +252,22 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     'selectedSourceIds',
     'queue',
   ]);
+  /** Queue items may carry opaque host metadata. Keep each admitted source identity only while the
+   *  canonical projection copies its closed row schema once, rather than deep-cloning unknown data. */
+  protected static override readonly identityCollectionProperties = Object.freeze(['queue']);
 
   static override styles = [LyraElement.styles, styles];
 
-  /** The embedded model and voice pickers report their own value commits, requests and popup
-   *  lifecycle; this composer re-emits commits as `lr-model-change`/`lr-voice-change`, so none of
-   *  those child events reaches the host under its own generic name. */
+  /** The embedded model, voice and source pickers report their own value commits, requests and
+   *  popup lifecycle; this composer re-emits commits as `lr-model-change`, `lr-voice-change` and
+   *  `lr-sources-change`, so none of those child events reaches the host under its own generic name. */
   protected override createRenderRoot(): HTMLElement | DocumentFragment {
     const root = super.createRenderRoot();
-    containShadowChildEvents(root, [...CATALOG_PICKER_CHILD_EVENTS, 'lr-input']);
+    containShadowChildEvents(root, [
+      ...CATALOG_PICKER_CHILD_EVENTS,
+      'lr-input',
+      'lr-selection-change-request',
+    ]);
     return root;
   }
   protected static override readonly immutableEventDetails = Object.freeze([
@@ -269,7 +288,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   private get inputLosses(): readonly (CollectionTruncation | undefined)[] {
     return LyraPromptInput.ownedCollectionProperties.map((name) => publicCollectionTruncation(this, name));
   }
-  private inputLimitMessageFor(losses: readonly (CollectionTruncation | undefined)[]): string {
+  private inputLimitMessageFor(
+    losses: readonly (CollectionTruncation | undefined)[],
+    queueAttachmentLoss: number,
+  ): string {
+    if (queueAttachmentLoss > 0) return this.localize('promptInputCollectionLimit');
     let hasLoss = false;
     for (let index = 0; index < LyraPromptInput.ownedCollectionProperties.length; index++) {
       if (!losses[index]) continue;
@@ -281,6 +304,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     return hasLoss ? this.localize('promptInputInputLimit') : '';
   }
   private get inputLimitMessage(): string {
+    if (this.projectedQueue().omittedAttachments > 0) {
+      return this.localize('promptInputCollectionLimit');
+    }
     for (const name of PROMPT_INPUT_COLLECTION_LIMIT_PROPERTIES) {
       if (publicCollectionTruncation(this, name)) {
         return this.localize('promptInputCollectionLimit');
@@ -295,10 +321,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   }
   private syncInputLimitAnnouncement(): void {
     const losses = this.inputLosses;
+    const queueAttachmentLoss = this.projectedQueue().omittedAttachments;
     this.inputLimitAnnouncements.transition(
       'input-limit',
-      losses.map((loss) => loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '').join('|'),
-      this.inputLimitMessageFor(losses),
+      `${losses.map((loss) => loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '').join('|')}|${queueAttachmentLoss}`,
+      this.inputLimitMessageFor(losses, queueAttachmentLoss),
       'polite',
     );
   }
@@ -331,7 +358,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property() placeholder = '';
   /** Disables editing, suggestions and actions in the composed composer and its controls. */
   @property({ type: Boolean, reflect: true }) disabled = false;
-  /** Makes the composed textarea read-only; suggestion insertion is also blocked. Reflects to the `readonly` attribute. */
+  /** Makes the composed prompt controls read-only while keeping source inspection, queue
+   *  pagination, and attachment previews available; suggestion insertion is also blocked. Reflects
+   *  to the `readonly` attribute. */
   @property({ type: Boolean, reflect: true, attribute: 'readonly' }) readOnly =
     false;
   /** Minimum character count forwarded to the composed textarea. */
@@ -358,11 +387,11 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ converter: blankNumberConverter(1), attribute: 'min-rows' }) minRows = 1;
   /** Maximum rows forwarded to the composed composer before it scrolls (default `8`). */
   // numeric-guard-exempt: same <lr-chat-composer> pass-through as minRows above.
-  @property({ converter: lengthLimitConverter, useDefault: true, attribute: 'max-rows' }) maxRows = 8;
+  @property({ converter: blankNumberConverter(8), attribute: 'max-rows' }) maxRows = 8;
 
-  /** Forwarded to the composed native textarea. `spellcheck="false"` parses as `false`, matching
-   * the textarea's true default while remaining usable from plain HTML. */
-  @property({ converter: trueDefaultBooleanConverter }) override spellcheck =
+  /** Forwarded to the composed native textarea. `spellcheck="false"` parses case-insensitively as
+   *  `false`, matching the textarea's true default while remaining usable from plain HTML. */
+  @property({ converter: spellcheckFromAttributeConverter }) override spellcheck =
     true;
   /** Forwarded to the composed native textarea's own `autocapitalize`. Empty string omits the
    * attribute and preserves the browser default. */
@@ -427,7 +456,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
   @state() private activeSuggestion: ActiveSuggestion | null = null;
-  private readonly slotPresence = new SlotPresenceController(this);
+  private readonly slotPresence = new SlotPresenceController(this, { observeLightDom: true });
   @query(tag('chat-composer')) private composer?: LyraChatComposer;
   private descriptionLease?: ResolvedAriaRelationshipLease;
   @query(tag('mention-popover')) private suggestionPopover?: LyraMentionPopover;
@@ -876,8 +905,39 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
     return canonicalIdentityList(this.selectedSourceIds);
   }
 
+  private readonly projectedQueueBySource = new WeakMap<
+    object,
+    { readonly items: readonly PromptQueueItem[]; readonly omittedAttachments: number }
+  >();
+
+  private projectedQueue(): {
+    readonly items: readonly PromptQueueItem[];
+    readonly omittedAttachments: number;
+  } {
+    const source = this.queue as unknown;
+    if (
+      source === null ||
+      (typeof source !== 'object' && typeof source !== 'function')
+    ) {
+      return EMPTY_PROJECTED_PROMPT_QUEUE;
+    }
+    const cached = this.projectedQueueBySource.get(source);
+    if (cached) return cached;
+    let omittedAttachments = 0;
+    const canonical = projectPromptQueueItems(source, (omitted) => {
+      omittedAttachments += omitted;
+    });
+    const items =
+      canonical.length === 0
+        ? EMPTY_PROJECTED_PROMPT_QUEUE.items
+        : Object.freeze(canonical.map((item) => toPromptQueueItem(item)));
+    const projected = Object.freeze({ items, omittedAttachments });
+    this.projectedQueueBySource.set(source, projected);
+    return projected;
+  }
+
   private get effectiveQueue(): readonly PromptQueueItem[] {
-    return firstByIdentityMemo(this.queue, promptItemId);
+    return this.projectedQueue().items;
   }
 
   private renderDefaultAttachmentTrigger(): TemplateResult {
@@ -1009,9 +1069,9 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
             </summary>
             <lr-source-picker
               part="source-picker"
-              .inert=${this.readOnly}
+              .readonly=${this.readOnly}
               .sources=${sources}
-              .selectedSourceIds=${this.effectiveSelectedSourceIds}
+              .selectedSourceIds=${live(this.effectiveSelectedSourceIds)}
               @lr-selection-change=${(
                 event: CustomEvent<{ selectedSourceIds: string[] }>
               ) => {
@@ -1064,7 +1124,7 @@ export class LyraPromptInput extends LyraElement<LyraPromptInputEventMap> {
         .autocomplete=${this.autocomplete}
         .inputMode=${this.inputMode}
         .enterKeyHint=${this.enterKeyHint}
-        .value=${this.value}
+        .value=${live(this.value)}
         .status=${this.status}
         .placeholder=${this.placeholder}
         .disabled=${this.disabled}

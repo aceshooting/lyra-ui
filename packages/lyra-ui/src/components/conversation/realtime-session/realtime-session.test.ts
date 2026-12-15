@@ -1,6 +1,7 @@
 import { sinkTexts } from '../../../../test/announcements.js';
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import type { LyraPushToTalk } from '../../lr-push-to-talk.js';
 import '../../lr-realtime-session.js';
@@ -549,4 +550,71 @@ it('keeps the declared default for a blank numeric attribute instead of coercing
   const el = await fixture(html`<lr-realtime-session level=""></lr-realtime-session>`);
   const props = el as unknown as Record<string, unknown>;
   expect(['level'].map((key) => props[key])).to.deep.equal([null]);
+});
+
+it('keeps focus on mute and interrupt actions when muting while still moving focus off capture', async () => {
+  const el = await fixture<LyraRealtimeSession>(
+    html`<lr-realtime-session state="connected"></lr-realtime-session>`,
+  );
+  const mute = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="mute"]')!;
+  await focusByKeyboard(mute);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('mute');
+
+  el.muted = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('mute');
+  expect(mute.textContent?.trim()).to.equal('Unmute microphone');
+
+  el.muted = false;
+  await el.updateComplete;
+  const interrupt = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="interrupt"]')!;
+  await focusByKeyboard(interrupt);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('interrupt');
+
+  el.muted = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('interrupt');
+
+  el.muted = false;
+  await el.updateComplete;
+  const capture = el.shadowRoot!.querySelector<LyraPushToTalk>('lr-push-to-talk')!;
+  await capture.updateComplete;
+  const trigger = capture.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
+  trigger.disabled = false;
+  await focusByKeyboard(trigger);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('capture');
+
+  el.muted = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('mute');
+  expect(el.shadowRoot!.activeElement?.textContent?.trim()).to.equal('Unmute microphone');
+});
+
+it('lets slotted light-DOM input and change events reach host and ancestor listeners while containing shadow children', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-realtime-session state="connected">
+        <input slot="controls" type="text" aria-label="Session note" />
+      </lr-realtime-session>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraRealtimeSession>('lr-realtime-session')!;
+  const slottedInput = el.querySelector<HTMLInputElement>('input[slot="controls"]')!;
+  const capture = el.shadowRoot!.querySelector<HTMLElement>('lr-push-to-talk')!;
+  const hostEvents: string[] = [];
+  const ancestorEvents: string[] = [];
+  for (const type of ['input', 'change']) {
+    el.addEventListener(type, () => hostEvents.push(type));
+    wrapper.addEventListener(type, () => ancestorEvents.push(type));
+  }
+
+  slottedInput.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  slottedInput.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  expect(hostEvents).to.deep.equal(['input', 'change']);
+  expect(ancestorEvents).to.deep.equal(['input', 'change']);
+
+  capture.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+  capture.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+  expect(hostEvents).to.deep.equal(['input', 'change']);
+  expect(ancestorEvents).to.deep.equal(['input', 'change']);
 });

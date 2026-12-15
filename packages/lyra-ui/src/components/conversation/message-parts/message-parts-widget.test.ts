@@ -203,3 +203,35 @@ it('retains an equivalent cyclic action payload across a text delta', async () =
   expect(event.detail.payload.value).to.equal('Ada');
   expect(event.detail.payload.self === event.detail.payload).to.equal(true);
 });
+
+it('keeps widget documents stable across unrelated text deltas when adopted into another document realm', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const el = document.createElement('lr-message-parts') as LyraMessageParts;
+  try {
+    el.contentMode = 'plain';
+    el.widgetRegistry = registry;
+    frame.contentDocument!.body.append(frame.contentDocument!.adoptNode(el));
+    el.parts = [
+      { id: 'answer', type: 'text', text: 'First' },
+      { id: 'form', type: 'data', widget },
+    ];
+    await el.updateComplete;
+    await waitUntil(() => Boolean(el.shadowRoot?.querySelector('lr-widget-renderer')), undefined, { timeout: 5000 });
+    const retained = el.parts[1] as { widget: object };
+    expect(Object.getPrototypeOf(retained.widget) === Object.prototype).to.equal(false);
+    const renderer = el.shadowRoot!.querySelector<HTMLElement & { document?: unknown }>('lr-widget-renderer')!;
+    const original = renderer.document;
+    expect(original !== undefined).to.equal(true);
+
+    el.parts = [
+      { id: 'answer', type: 'text', text: 'First delta' },
+      { id: 'form', type: 'data', widget },
+    ];
+    await el.updateComplete;
+    expect(renderer.document === original).to.equal(true);
+  } finally {
+    el.remove();
+    frame.remove();
+  }
+});

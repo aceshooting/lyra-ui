@@ -200,3 +200,49 @@ it('does not retain an active row drag when a consumer disconnects the list on s
   drag(row, 'dragend', transfer);
   expect(ends).to.equal(0);
 });
+
+it('does not retain an active row drag when lr-thread-drag-start detaches and reattaches the list in the same task', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-thread-list grouping="none" rows-draggable .threads=${threads}></lr-thread-list></div>
+  `);
+  const list = wrapper.querySelector('lr-thread-list')!;
+  const row = await item(list);
+  let ends = 0;
+  list.addEventListener('lr-thread-drag-end', () => { ends++; });
+  list.addEventListener('lr-thread-drag-start', () => {
+    list.remove();
+    wrapper.append(list);
+  }, { once: true });
+  const transfer = new DataTransfer();
+  drag(row, 'dragstart', transfer);
+  expect(list.isConnected).to.equal(true);
+  drag(row, 'dragend', transfer);
+  expect(ends).to.equal(0);
+});
+
+it('does not retain an active row drag when lr-thread-drag-start adopts the list into another document', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div><lr-thread-list grouping="none" rows-draggable .threads=${threads}></lr-thread-list></div>
+  `);
+  const list = wrapper.querySelector('lr-thread-list')!;
+  const row = await item(list);
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const frameDoc = frame.contentDocument!;
+    let ends = 0;
+    list.addEventListener('lr-thread-drag-end', () => { ends++; });
+    list.addEventListener('lr-thread-drag-start', () => {
+      frameDoc.body.append(frameDoc.adoptNode(list));
+    }, { once: true });
+    const transfer = new DataTransfer();
+    drag(row, 'dragstart', transfer);
+    expect(list.ownerDocument === frameDoc).to.equal(true);
+    expect(list.isConnected).to.equal(true);
+    drag(row, 'dragend', transfer);
+    expect(ends).to.equal(0);
+  } finally {
+    list.remove();
+    frame.remove();
+  }
+});

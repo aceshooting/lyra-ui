@@ -1,4 +1,5 @@
 import { css } from 'lit';
+import { focusRing } from '../../../internal/interactive-control.styles.js';
 
 export const styles = css`
   :host {
@@ -41,6 +42,11 @@ export const styles = css`
     transition:
       background-color var(--lr-transition-base),
       border-color var(--lr-transition-base);
+  }
+
+  /* no-hover-state: base is a non-interactive status row focused only when the resume button unmounts */
+  [part='base']:focus-visible {
+    ${focusRing}
   }
 
   /* A stall tints the whole row, not just the dot, so the message and actions read as one alert

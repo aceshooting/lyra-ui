@@ -1414,6 +1414,9 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
   that otherwise selects or clears every leaf source — only the leaves matching the filter while one
   is active, leaving hidden selections untouched.
 - `withoutSearch: boolean = false` (attribute `without-search`) — omits the built-in source filter.
+- `readonly: boolean = false` (reflected) — locks selection changes while keeping search, folder
+  expansion, and keyboard inspection usable; disables the built-in select-all checkbox and
+  suppresses `lr-selection-change-request` and `lr-selection-change` from user toggles.
 - `label?: string` — fallback name for the source tree; omission uses the localized picker label,
   while an empty or whitespace-only string falls back to the localized name too
 - `accessibleLabel: string | null = null` (attribute `aria-label`) — as a JS-only property while
@@ -1428,7 +1431,8 @@ string; mimeType?: string; name?: string; children?: LyraSourceEntry[] }`; flat 
 
 **Events:** `lr-selection-change-request` (`detail: { selectedSourceIds, previousSelectedSourceIds }`)
 is dispatched before a user toggle (row click, Space or Enter, or select-all) commits; toggling an
-empty folder, or select-all with no target leaf, changes nothing and dispatches neither event. Cancelable:
+empty folder, select-all with no target leaf, or any control while `readonly` is set changes nothing
+and dispatches neither event. Cancelable:
 `preventDefault()` keeps the current selection, select-all checkbox included, and emits no
 `lr-selection-change`; a listener may instead resolve it by assigning a new `selectedSourceIds`
 array itself, which also suppresses the built-in commit. A `sources` reassignment that prunes the

@@ -1736,3 +1736,200 @@ it('ignores non-number startedAt/endedAt timestamps and assigns distinct audio t
   expect(transcripts.map((node) => node.id)).to.deep.equal(['audio-transcript-1', 'audio-transcript-2']);
   expect(audios.map((node) => node.getAttribute('aria-describedby'))).to.deep.equal(['audio-transcript-1', 'audio-transcript-2']);
 });
+
+it('forwards default English strings and per-instance strings overrides to every composed child', async () => {
+  type LocalizedChild = HTMLElement & {
+    strings: Record<string, unknown>;
+    updateComplete: Promise<boolean>;
+  };
+  const allParts: MessagePart[] = [
+    { id: 'code', type: 'text', text: '```js\nconst x = 1;\n```', state: 'complete' },
+    { id: 'thought', type: 'reasoning', text: 'Checking', state: 'streaming', collapsed: false },
+    {
+      id: 'call',
+      type: 'tool-call',
+      invocation: { id: 'call-live', name: 'search', args: { q: 'lyra' }, status: 'running' },
+    },
+    { id: 'res-ok', type: 'tool-result', invocationId: 'other-1', name: 'lookup', result: { count: 1 } },
+    { id: 'res-err', type: 'tool-result', invocationId: 'other-2', name: 'lookup', error: 'Failed', result: { partial: true } },
+    { id: 'cite', type: 'citation', citation: { id: 'c1', sourceId: 's1', label: '[1]', quote: 'Quote' } },
+    { id: 'att', type: 'attachment', document: { id: 'a1', name: 'report.pdf', mimeType: 'application/pdf', uri: 'https://example.test/report.pdf' } },
+    { id: 'json', type: 'data', name: 'payload', data: { ok: true } },
+    { id: 'widget', type: 'data', widget: { type: 'stat', props: { label: 'Count', value: '1' } } },
+    { id: 'err', type: 'error', message: 'Boom', retryable: true },
+    { id: 'int', type: 'text', text: 'Partial', state: 'interrupted', interruption: { resumable: true, reason: 'Paused' } },
+  ];
+  const el = await fixture<LyraMessageParts>(html`
+    <lr-message-parts code-block-header .parts=${allParts}></lr-message-parts>
+  `);
+  const markdown = el.shadowRoot!.querySelector<LocalizedChild>('lr-markdown')!;
+  const thinking = el.shadowRoot!.querySelector<LocalizedChild>('lr-thinking-panel')!;
+  const callChip = el.shadowRoot!.querySelector<LocalizedChild>('lr-tool-call-chip')!;
+  const resultViews = [...el.shadowRoot!.querySelectorAll<LocalizedChild>('lr-tool-result-view')];
+  const citation = el.shadowRoot!.querySelector<LocalizedChild>('lr-citation-badge')!;
+  const attachment = el.shadowRoot!.querySelector<LocalizedChild>('lr-attachment-chip')!;
+  const widgetRenderer = el.shadowRoot!.querySelector<LocalizedChild>('lr-widget-renderer')!;
+  const jsonViewer = el.shadowRoot!.querySelector<LocalizedChild>('lr-json-viewer')!;
+  const buttons = [...el.shadowRoot!.querySelectorAll<LocalizedChild>('lr-button')];
+  const children: LocalizedChild[] = [
+    markdown,
+    thinking,
+    callChip,
+    ...resultViews,
+    citation,
+    attachment,
+    widgetRenderer,
+    jsonViewer,
+    ...buttons,
+  ];
+  await Promise.all(children.map((child) => child.updateComplete));
+
+  await waitUntil(() => Boolean(markdown.shadowRoot?.querySelector('[part="code-block-copy"]')), 'markdown copy header rendered');
+  expect(markdown.shadowRoot!.querySelector('[part="code-block-copy"]')!.getAttribute('aria-label')).to.equal('Copy code');
+  expect(thinking.shadowRoot!.querySelector('[part="duration"]')!.textContent).to.include('Thinking…');
+  expect(callChip.shadowRoot!.querySelector('[part="status-text"]')!.textContent).to.equal('Running');
+  expect(citation.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Citation 1, [1]');
+  expect(attachment.shadowRoot!.querySelector('[part="preview-button"]')!.getAttribute('aria-label')).to.equal('Preview report.pdf');
+  expect(jsonViewer.shadowRoot!.querySelector('[part="toggle"]')!.getAttribute('aria-label')).to.equal('Toggle object');
+  expect(resultViews.length).to.equal(2);
+  expect(buttons.length).to.equal(2);
+
+  const overrides = {
+    copyCode: 'Copier le code',
+    thinking: 'Réflexion…',
+    statusRunning: 'En cours',
+    citationWithCustomLabel: 'Source {index} ({label})',
+    attachmentPreviewName: 'Aperçu {name}',
+    jsonObject: 'objet',
+    jsonToggleLabel: 'Basculer {label}',
+    toolCallBlockHeaderRunning: 'Appel de {name}',
+    toolCallBlockArgumentsLabel: 'Paramètres',
+    loading: 'Chargement…',
+  };
+  el.strings = overrides;
+  await el.updateComplete;
+  await Promise.all(children.map((child) => child.updateComplete));
+
+  await waitUntil(
+    () => markdown.shadowRoot?.querySelector('[part="code-block-copy"]')?.getAttribute('aria-label') === 'Copier le code',
+    'markdown copy header localized',
+  );
+  expect(thinking.shadowRoot!.querySelector('[part="duration"]')!.textContent).to.include('Réflexion…');
+  expect(callChip.shadowRoot!.querySelector('[part="status-text"]')!.textContent).to.equal('En cours');
+  expect(citation.shadowRoot!.querySelector('[part="base"]')!.getAttribute('aria-label')).to.equal('Source 1 ([1])');
+  expect(attachment.shadowRoot!.querySelector('[part="preview-button"]')!.getAttribute('aria-label')).to.equal('Aperçu report.pdf');
+  expect(jsonViewer.shadowRoot!.querySelector('[part="toggle"]')!.getAttribute('aria-label')).to.equal('Basculer objet');
+  for (const child of [...resultViews, widgetRenderer, ...buttons]) {
+    expect(child.strings).to.deep.equal(overrides);
+  }
+
+  el.toolDisplay = 'block';
+  await el.updateComplete;
+  const block = el.shadowRoot!.querySelector<LyraToolCallBlock>('lr-tool-call-block')!;
+  await block.updateComplete;
+  expect(block.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim()).to.equal('Appel de search');
+  block.expanded = true;
+  await block.updateComplete;
+  expect(block.shadowRoot!.querySelector('[part="args-label"]')!.textContent!.trim()).to.equal('Paramètres');
+});
+
+it('renders no template whitespace for audio parts inside a pre-wrap container', async () => {
+  const audioPart: MessagePart = {
+    id: 'spoken',
+    type: 'audio',
+    src: 'data:audio/wav;base64,UklGRg==',
+    transcript: 'Spoken answer',
+  };
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <div style="white-space: pre-wrap"><lr-message-parts content-mode="plain" .parts=${[audioPart]}></lr-message-parts></div>
+      <div><lr-message-parts content-mode="plain" .parts=${[audioPart]}></lr-message-parts></div>
+    </div>
+  `);
+  const [preserved, normal] = [...wrapper.querySelectorAll<LyraMessageParts>('lr-message-parts')];
+  await preserved!.updateComplete;
+  await normal!.updateComplete;
+  expect(renderedTemplateWhitespace(preserved!.shadowRoot!, { allow: inMarkdownCodeBlock })).to.deep.equal([]);
+  expect(Math.abs(preserved!.getBoundingClientRect().height - normal!.getBoundingClientRect().height)).to.be.at.most(1);
+});
+
+it('validates audio part sources against the owning document realm and location', async () => {
+  const el = await fixture<LyraMessageParts>(html`<lr-message-parts content-mode="plain"></lr-message-parts>`);
+  let ownerUrlCalls = 0;
+  class OwnerURL extends URL {
+    constructor(input: string | URL, base?: string | URL) {
+      ownerUrlCalls += 1;
+      super(input, base);
+    }
+  }
+  const ownerLocation = { protocol: 'app:', host: 'shell', origin: 'app://shell' };
+  const ownerView = {
+    URL: OwnerURL,
+    location: ownerLocation,
+    CustomEvent,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    setTimeout: window.setTimeout.bind(window),
+    clearTimeout: window.clearTimeout.bind(window),
+  } as unknown as Window & typeof globalThis;
+  const ownerDocument = new Proxy(document, {
+    get(target, prop) {
+      if (prop === 'defaultView') return ownerView;
+      if (prop === 'location') return ownerLocation;
+      const value = Reflect.get(target, prop, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  Object.defineProperty(el, 'ownerDocument', { configurable: true, value: ownerDocument });
+  try {
+    el.parts = [
+      { id: 'own', type: 'audio', src: 'app://shell/reply.wav' },
+      { id: 'other', type: 'audio', src: 'app://other/reply.wav' },
+    ];
+    await el.updateComplete;
+    expect(ownerUrlCalls).to.be.greaterThan(0);
+    const sources = [...el.shadowRoot!.querySelectorAll('audio[part="audio-control"]')].map((node) => node.getAttribute('src'));
+    expect(sources).to.deep.equal(['app://shell/reply.wav']);
+  } finally {
+    delete (el as unknown as { ownerDocument?: Document }).ownerDocument;
+    el.remove();
+  }
+});
+
+it('styles window-notice with zero margin, quiet text color, small font size, and wrap containment', async () => {
+  const el = await fixture<LyraMessageParts>(html`
+    <lr-message-parts
+      content-mode="plain"
+      max-rendered-parts="1"
+      style="--lr-color-text-quiet: rgb(11, 22, 33); --lr-font-size-sm: 13px"
+      .parts=${[
+        { id: 'first', type: 'text', text: 'First' },
+        { id: 'second', type: 'text', text: 'Second' },
+      ]}
+    ></lr-message-parts>
+  `);
+  const notice = el.shadowRoot!.querySelector<HTMLElement>('[part="window-notice"]')!;
+  const style = getComputedStyle(notice);
+  expect(style.marginTop).to.equal('0px');
+  expect(style.marginBottom).to.equal('0px');
+  expect(style.color).to.equal('rgb(11, 22, 33)');
+  expect(style.fontSize).to.equal('13px');
+  expect(style.overflowWrap).to.equal('anywhere');
+  expect(style.minInlineSize).to.equal('0px');
+});
+
+it('falls through from a whitespace-only host aria-label to the label property', async () => {
+  const el = await fixture<LyraMessageParts>(html`
+    <lr-message-parts aria-label="   " label="Custom message label"></lr-message-parts>
+  `);
+  const base = el.shadowRoot!.querySelector('[part="base"]')!;
+  expect(base.getAttribute('aria-label')).to.equal('Custom message label');
+
+  el.label = '';
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('');
+
+  el.setAttribute('aria-label', '');
+  el.label = 'Ignored by empty aria-label';
+  await el.updateComplete;
+  expect(base.getAttribute('aria-label')).to.equal('');
+});

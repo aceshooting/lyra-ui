@@ -25,6 +25,9 @@ import { __setShikiHighlighterCoreLoaderForTesting } from "./shiki-types.js";
 import { resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
 import { readScrollbarColor, readScrollbarWidth } from "../../../../test/scrollbar-reporting.js";
 import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { __setShikiModuleLoaderForTesting } from '../../../internal/shiki/full.js';
+import { registerCodeGrammar, unregisterCodeGrammar } from './code-grammar-registry.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
 
 type Internals = {
   highlighter?: ShikiHighlighter | null;
@@ -2511,4 +2514,138 @@ it("clears error state when languageLoaders supplies a loader for a previously u
 it("does not resolve Object.prototype methods from an empty languages map as pre-supplied grammars", async () => {
   const el = await fixture<LyraCodeBlock>(html`<lr-code-block language="constructor" .languages=${{}} code="x"></lr-code-block>`);
   expect((el as unknown as { hasPreSuppliedGrammar(): boolean }).hasPreSuppliedGrammar()).to.equal(false);
+});
+
+describe('light-DOM mutation isolation', () => {
+  it('skips re-renders and re-tokenization for named-slot and fallback light-DOM mutations while code is non-empty, then re-reads light DOM when code clears', async () => {
+    const el = await fixture<LyraCodeBlock>(html`
+      <lr-code-block
+        language="json"
+        .languages=${{ json: jsonGrammar }}
+        .code=${'{"active":1}'}
+      ><button slot="header-actions" id="run-btn">Run</button>{"fallback":1}</lr-code-block>
+    `);
+    await waitUntil(() => el.shadowRoot!.querySelector('.shiki') !== null, 'initial highlight', { timeout: 10_000 });
+    await aTimeout(0);
+    await el.updateComplete;
+
+    type Spyable = {
+      render(): ReturnType<LyraCodeBlock['render']>;
+      tokenize(hl: ShikiHighlighter, lang: string): string | null;
+    };
+    const target = el as unknown as Spyable;
+    const originalRender = target.render;
+    const originalTokenize = target.tokenize;
+    let renderCalls = 0;
+    let tokenizeCalls = 0;
+    target.render = () => {
+      renderCalls += 1;
+      return originalRender.call(target);
+    };
+    target.tokenize = (hl: ShikiHighlighter, lang: string) => {
+      tokenizeCalls += 1;
+      return originalTokenize.call(target, hl, lang);
+    };
+    try {
+      const actionButton = el.querySelector<HTMLButtonElement>('#run-btn')!;
+      actionButton.textContent = 'Running';
+      (actionButton.firstChild as Text).data = 'Done';
+
+      const fallbackText = Array.from(el.childNodes).find(
+        (node): node is Text => node.nodeType === Node.TEXT_NODE,
+      )!;
+      fallbackText.data = '{"fallback":2}';
+      el.append(document.createTextNode(' '));
+
+      await aTimeout(0);
+      await el.updateComplete;
+      expect(renderCalls, 'no re-render while code prop owns source').to.equal(0);
+      expect(tokenizeCalls, 'no re-tokenization while code prop owns source').to.equal(0);
+
+      // Clearing code re-reads the updated light-DOM source and re-tokenizes it.
+      el.code = '';
+      await waitUntil(
+        () => el.shadowRoot!.querySelector('[part="code"]')?.textContent?.includes('"fallback":2') === true,
+        'updated light-DOM fallback rendered after clearing code',
+      );
+      expect(tokenizeCalls).to.be.greaterThan(0);
+
+      // In light-DOM mode (code === ''), mutating a named-slot child still skips re-render and tokenization.
+      await aTimeout(0);
+      renderCalls = 0;
+      tokenizeCalls = 0;
+      actionButton.textContent = 'Again';
+      await aTimeout(0);
+      await el.updateComplete;
+      expect(renderCalls, 'no re-render for named-slot text mutation in light-DOM mode').to.equal(0);
+      expect(tokenizeCalls, 'no re-tokenization for named-slot text mutation in light-DOM mode').to.equal(0);
+    } finally {
+      delete (target as unknown as Record<string, unknown>)['render'];
+      delete (target as unknown as Record<string, unknown>)['tokenize'];
+    }
+  });
+});
+
+describe('default highlighter failure caching and teardown recovery', () => {
+  it('avoids re-invoking a failed loader on code edits or registry removal, and retries after full disconnect', async () => {
+    expectDevWarning('lyra-code-block-shiki-unavailable');
+    let loaderCalls = 0;
+    let shouldFail = true;
+    const mockHighlighter: ShikiHighlighter = {
+      codeToHtml: () =>
+        '<pre class="shiki" part="pre"><code part="code"><span class="line" data-line="1"><span class="line-source">ok</span></span></code></pre>',
+      getLoadedLanguages: () => ['zz-retry-lang'],
+      loadLanguage: async () => undefined,
+    };
+    __setShikiModuleLoaderForTesting(async () => {
+      loaderCalls += 1;
+      if (shouldFail) throw new Error('shiki unavailable');
+      return { createHighlighter: async () => mockHighlighter };
+    });
+    const container = await fixture<HTMLDivElement>(html`<div></div>`);
+    const el = document.createElement('lr-code-block') as LyraCodeBlock;
+    el.language = 'zz-retry-lang';
+    el.code = '{"step":1}';
+    try {
+      container.append(el);
+      await waitUntil(() => el.matches(':state(error)'), 'initial failure reaches error state');
+      expect(loaderCalls).to.equal(1);
+
+      // Subsequent code edits and map updates must not re-invoke the failed loader.
+      el.code = '{"step":2}';
+      await el.updateComplete;
+      el.code = '{"step":3}';
+      await el.updateComplete;
+      el.languages = {};
+      el.languageLoaders = {};
+      await el.updateComplete;
+      await aTimeout(0);
+      expect(loaderCalls).to.equal(1);
+      expect(el.matches(':state(error)')).to.equal(true);
+
+      // Registering then unregistering a grammar must return directly to :state(error) without
+      // :state(loading) flicker or re-invoking the failed default loader.
+      registerCodeGrammar('zz-retry-lang', jsonGrammar);
+      await waitUntil(() => el.matches(':state(highlighted)'), 'registered grammar highlights', { timeout: 10_000 });
+      expect(loaderCalls).to.equal(1);
+
+      unregisterCodeGrammar('zz-retry-lang');
+      await el.updateComplete;
+      expect(el.matches(':state(loading)')).to.equal(false);
+      expect(el.matches(':state(error)')).to.equal(true);
+      expect(loaderCalls).to.equal(1);
+
+      // A full disconnect past deferred teardown clears the cached null so reconnect retries once.
+      shouldFail = false;
+      el.remove();
+      await aTimeout(0);
+      container.append(el);
+      await waitUntil(() => el.matches(':state(highlighted)'), 'reconnect retries and highlights');
+      expect(loaderCalls).to.equal(2);
+    } finally {
+      unregisterCodeGrammar('zz-retry-lang');
+      el.remove();
+      __setShikiModuleLoaderForTesting(undefined);
+    }
+  });
 });

@@ -288,13 +288,15 @@ export const styles = css`
   lr-virtual-list::part(row-action):focus-visible {
     ${focusRing}
   }
-  /* Forced colors replace the tinted pointer fills with the canvas; system colours keep the
-     hovered and pressed action distinguishable, as the search clear button already is. */
+  /* Forced colors replace the tinted pointer fills with the canvas; system colours keep hovered
+     and pressed controls distinguishable, as the search clear button already is. */
   @media (forced-colors: active) {
+    lr-virtual-list::part(group-toggle):hover,
     lr-virtual-list::part(row-action):hover {
       background: Highlight;
       color: HighlightText;
     }
+    lr-virtual-list::part(group-toggle):active,
     lr-virtual-list::part(row-action):active {
       background: Highlight;
       color: HighlightText;

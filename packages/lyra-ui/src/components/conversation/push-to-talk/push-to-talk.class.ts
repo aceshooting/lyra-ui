@@ -12,7 +12,7 @@ import { finiteDuration, MAX_TIMEOUT_MS } from '../../../internal/numbers.js';
 import { formatMediaTime } from '../../../internal/media-time.js';
 import { styles } from './push-to-talk.styles.js';
 import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { OwnedFrame, OwnedInterval, OwnedTimeout } from '../../../internal/owned-timer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -251,7 +251,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
   @query('[part="trigger"]') private trigger?: HTMLButtonElement;
-  private describedByReflected = false;
+  private readonly hostDescription = new HostDescriptionController(this, () => this.trigger ?? null);
 
   private recorder?: MediaRecorder;
   private chunks: Blob[] = [];
@@ -270,6 +270,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   private recorderStopRequested = false;
   private recorderFailed = false;
   private holdGesture?: CaptureIntent;
+  private heldKeyboardKey?: string;
   private endPointerHold?: () => void;
   private readonly tickTimer = new OwnedInterval(this);
   private readonly maxDurationTimer = new OwnedTimeout(this);
@@ -464,13 +465,17 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
   override disconnectedCallback(): void {
     const previousOwner = this.activeCapture?.owner ?? this.pendingRequest?.owner;
     this.invalidateLifecycle(false, !!previousOwner && !this.isCurrentRealm(previousOwner));
+    this.heldKeyboardKey = undefined;
     this.keyboardClickSuppression.cancel();
     super.disconnectedCallback();
   }
 
   override adoptedCallback(): void {
     this.invalidateLifecycle(false, true);
+    this.heldKeyboardKey = undefined;
+    this.keyboardClickSuppression.cancel();
     super.adoptedCallback();
+    this.hostDescription.adopted();
     this.syncCaptureSupport();
   }
 
@@ -482,21 +487,15 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       this.releaseHoldGesture(true);
     }
     if (changed.has('disabled') && this.disabled) {
+      this.heldKeyboardKey = undefined;
+      this.keyboardClickSuppression.cancel();
       this.invalidateLifecycle(true);
     }
     const owner = this.captureWindow;
-    if (this._state !== 'recording' || !owner) return;
+    if (this._state !== 'recording' || this.recorderStopRequested || !owner) return;
     if (changed.has('withoutTimer')) this.syncElapsedTimer(owner);
     if (changed.has('maxDurationMs')) this.syncMaxDurationTimer(owner);
     if (changed.has('levelEvents')) this.syncLevelMeter(owner);
-  }
-
-  protected override updated(changed: PropertyValues<this>): void {
-    super.updated(changed);
-    const describedBy = this.getAttribute('aria-describedby');
-    if (describedBy || this.describedByReflected) {
-      this.describedByReflected = syncAriaDescribedByElements(this, this.trigger, describedBy);
-    }
   }
 
   override focus(options?: FocusOptions): void {
@@ -829,6 +828,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     if (
       this.withoutTimer ||
       this._state !== 'recording' ||
+      this.recorderStopRequested ||
       !active ||
       active.owner.window !== owner ||
       !this.ownsCurrentLifecycle(active.owner)
@@ -840,6 +840,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       if (
         this.activeCapture !== active ||
         this._state !== 'recording' ||
+        this.recorderStopRequested ||
         !this.ownsCurrentLifecycle(active.owner)
       ) {
         return;
@@ -854,6 +855,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     if (
       !(this.maxDurationMs > 0) ||
       this._state !== 'recording' ||
+      this.recorderStopRequested ||
       !active ||
       active.owner.window !== owner ||
       !this.ownsCurrentLifecycle(active.owner)
@@ -865,6 +867,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     this.maxDurationTimer.schedule(Math.max(0, duration - elapsed), () => {
       if (
         this.activeCapture !== active ||
+        this.recorderStopRequested ||
         !this.ownsCurrentLifecycle(active.owner)
       ) {
         return;
@@ -878,6 +881,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
     if (
       !this.levelEvents ||
       this._state !== 'recording' ||
+      this.recorderStopRequested ||
       !active ||
       active.owner.window !== owner ||
       !this.ownsCurrentLifecycle(active.owner) ||
@@ -915,6 +919,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       !this.analyser ||
       !this.levelData ||
       this._state !== 'recording' ||
+      this.recorderStopRequested ||
       !active ||
       active.owner.window !== owner ||
       !this.ownsCurrentLifecycle(active.owner)
@@ -938,7 +943,7 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       return;
     }
     this.levelFrame.schedule(() => {
-      if (this.activeCapture !== active) return;
+      if (this.activeCapture !== active || this.recorderStopRequested) return;
       if (!this.ownsCurrentLifecycle(active.owner)) return;
       this.sampleLevel(owner);
     });
@@ -1020,27 +1025,37 @@ export class LyraPushToTalk extends LyraElement<LyraPushToTalkEventMap> {
       key: e.key,
     });
     if (!intent) return;
+    this.heldKeyboardKey = e.key;
     this.holdGesture = intent;
     void this.startForIntent(intent);
   };
   private onKeyUp = (e: KeyboardEvent): void => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (this.holdGesture?.source !== 'keyboard' || this.holdGesture.key !== e.key) return;
+    const matchesHoldGesture = this.holdGesture?.source === 'keyboard' && this.holdGesture.key === e.key;
+    if (this.heldKeyboardKey !== e.key && !matchesHoldGesture) return;
+    this.heldKeyboardKey = undefined;
     // Some engines still synthesize the button's click on Space keyup after a cancelled keydown;
     // that click belongs to the hold gesture being released, so cancel it and ignore any that
     // arrives in the same task.
     e.preventDefault();
     this.keyboardClickSuppression.schedule(0, () => {});
-    this.releaseHoldGesture();
+    if (matchesHoldGesture) this.releaseHoldGesture();
   };
   private onBlur = (): void => {
+    this.heldKeyboardKey = undefined;
     this.releaseHoldGesture();
   };
 
   // -- Toggle mode ----------------------------------------------------------
   private onClick = (event: MouseEvent): void => {
-    if (this.disabled || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (this.mode === 'hold' && (event.detail !== 0 || this.holdGesture || this.keyboardClickSuppression.pending)) return;
+    if (
+      this.disabled ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      this.keyboardClickSuppression.pending
+    ) return;
+    if (this.mode === 'hold' && (event.detail !== 0 || this.holdGesture)) return;
     if (this._state === 'recording') this.stop();
     else void this.start();
   };

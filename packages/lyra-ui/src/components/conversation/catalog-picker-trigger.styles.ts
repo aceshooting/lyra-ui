@@ -1,4 +1,4 @@
-import { activeFill, disabledControl, focusRing } from '../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, interactiveTransition } from '../../internal/interactive-control.styles.js';
 import { forcedColorsPart } from '../../internal/forced-colors.styles.js';
 import { css, unsafeCSS, type CSSResult } from 'lit';
 import { glassSurface } from '../../internal/glass-surface.styles.js';
@@ -6,8 +6,10 @@ import { glassScrollLayerStyles } from '../../internal/glass-scroll-layer.styles
 import { glassIndependentRootStyles } from '../../internal/glass-independent-root.styles.js';
 import {
   formControlFocusHalo,
+  formControlInvalidBorder,
   formControlRequiredMarker,
   formControlTextDirection,
+  formControlTouchFontFloor,
 } from '../../internal/form-control.styles.js';
 import { formControlChrome, formControlLabelPlacement } from '../../internal/form-control/chrome.styles.js';
 import {
@@ -120,6 +122,7 @@ export function catalogPickerStyles(
     [part='trigger'] {
       cursor: pointer;
       text-align: start;
+      ${interactiveTransition}
     }
     [part='combobox'] {
       cursor: text;
@@ -147,6 +150,8 @@ export function catalogPickerStyles(
     :host(:disabled) [part='combobox'] {
       ${disabledControl}
     }
+    ${formControlInvalidBorder(css`[part='trigger']`)}
+    ${formControlInvalidBorder(css`[part='combobox']`)}
 
     ${catalogPickerTriggerLabel}
 
@@ -163,6 +168,7 @@ export function catalogPickerStyles(
     [part='combobox-input']::placeholder {
       color: var(--lr-color-text-quiet);
     }
+    ${formControlTouchFontFloor(css`[part='combobox-input']`)}
 
     [part='expand-icon'] {
       flex: 0 0 auto;
@@ -229,6 +235,7 @@ export function catalogPickerStyles(
       font: inherit;
       text-align: start;
       cursor: pointer;
+      ${interactiveTransition}
     }
     [part='option'][aria-selected="true"] {
       background: var(${hook}option-selected-bg, transparent);
@@ -277,6 +284,11 @@ export function catalogPickerStyles(
     ${glassSurface("[part='listbox']", css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
     /* Scoped to the option part so it outranks the resting option state rules above. */
     ${forcedColorsPart("[part='option']:is([aria-selected='true'], [data-active])")}
+    @media (forced-colors: active) {
+      [part='option']:is([aria-selected='true'], [data-active]) [part='option-badge'] {
+        color: inherit;
+      }
+    }
   `;
   const minimumHeight = component === 'voice-picker' ? 'trigger-min-height-default' : 'trigger-min-height';
   // Replace only the shared template's private placeholder namespace, leaving local hooks intact.

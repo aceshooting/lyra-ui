@@ -1846,3 +1846,97 @@ it('cancels pending keyboard focus movement across a same-turn disconnect and re
   expect(document.activeElement === outside).to.equal(true);
   expect(el.shadowRoot!.activeElement === null).to.equal(true);
 });
+
+describe('readonly mode', () => {
+  it('blocks row and select-all selection changes while keeping search, expansion, and keyboard inspection usable', async () => {
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker
+        readonly
+        style="--lr-opacity-disabled: 0.45"
+        .sources=${sources}
+        .selectedSourceIds=${['doc1']}
+      ></lr-source-picker>
+    `);
+    expect(el.readonly).to.equal(true);
+    expect(el.hasAttribute('readonly')).to.equal(true);
+    expect(el.shadowRoot!.querySelector('[part="summary"]')?.textContent?.trim()).to.equal('1 of 3 selected');
+
+    const selectAll = selectAllCheckbox(el) as CheckboxElement & { disabled: boolean };
+    await selectAll.updateComplete;
+    expect(selectAll.disabled).to.equal(true);
+    expect(checkboxControl(selectAll).getAttribute('aria-disabled')).to.equal('true');
+
+    const events: string[] = [];
+    for (const name of ['lr-selection-change-request', 'lr-selection-change']) {
+      el.addEventListener(name, () => events.push(name));
+    }
+
+    const folderRow = el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!;
+    expect(getComputedStyle(folderRow).cursor).to.equal('default');
+    expect(getComputedStyle(folderRow.querySelector('[part="checkbox"]')!).opacity).to.equal('0.45');
+
+    // Pointer click, select-all click, Space, and Enter emit zero selection events.
+    folderRow.click();
+    selectAll.click();
+    await focusByKeyboard(folderRow);
+    await sendKeys({ press: ' ' });
+    await sendKeys({ press: 'Enter' });
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+    expect(folderRow.getAttribute('aria-checked')).to.equal('mixed');
+
+    // Keyboard folder expansion and roving navigation remain usable for inspection.
+    await sendKeys({ press: 'ArrowRight' });
+    await el.updateComplete;
+    expect(folderRow.getAttribute('aria-expanded')).to.equal('true');
+    const expandedRows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[role="treeitem"]')];
+    expect(expandedRows).to.have.lengthOf(4);
+    await sendKeys({ press: 'ArrowDown' });
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement === expandedRows[1]).to.equal(true);
+    expect(expandedRows[1]!.getAttribute('aria-checked')).to.equal('true');
+    await sendKeys({ press: ' ' });
+    await el.updateComplete;
+    expect(events).to.deep.equal([]);
+    expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+
+    // Search filtering remains usable in readonly mode.
+    const search = el.shadowRoot!.querySelector<HTMLElement>('[part="search"]')!;
+    search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: 'nobel' }, bubbles: true }));
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[role="treeitem"]')).to.have.lengthOf(2);
+
+    // Clear filter and verify accessibility in expanded readonly state.
+    search.dispatchEvent(new CustomEvent('lr-input', { detail: { value: '' }, bubbles: true }));
+    await el.updateComplete;
+    await expect(el).to.be.accessible();
+  });
+
+  it('blocks same-tick toggles and repairs focus when readonly turns on while select-all holds focus', async () => {
+    const el = await fixture<LyraSourcePicker>(html`
+      <lr-source-picker .sources=${sources} .selectedSourceIds=${['doc1']}></lr-source-picker>
+    `);
+    const selectAll = selectAllCheckbox(el) as CheckboxElement & { disabled: boolean };
+    await selectAll.updateComplete;
+    await focusByKeyboard(checkboxControl(selectAll));
+
+    const events: string[] = [];
+    for (const name of ['lr-selection-change-request', 'lr-selection-change']) {
+      el.addEventListener(name, () => events.push(name));
+    }
+
+    el.readonly = true;
+    // Same-tick activation before render still changes nothing.
+    selectAll.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[role="treeitem"]')!.click();
+    await el.updateComplete;
+    await selectAll.updateComplete;
+
+    expect(events).to.deep.equal([]);
+    expect([...el.selectedSourceIds]).to.deep.equal(['doc1']);
+    expect(selectAll.disabled).to.equal(true);
+    expect(el.shadowRoot!.activeElement?.getAttribute('role')).to.equal('treeitem');
+    expect(document.activeElement === document.body).to.equal(false);
+  });
+});

@@ -39,6 +39,7 @@ import {
   type OverlayHandle,
 } from '../../../internal/nonmodal-overlay-manager.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { styles } from './selection-toolbar.styles.js';
 import {
   isLibraryPromotedAndShowing,
@@ -170,6 +171,12 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   protected static override readonly ownedCollectionProperties = Object.freeze(['anchor', 'actions']);
 
   static override styles = [LyraElement.styles, styles];
+
+  protected override createRenderRoot(): HTMLElement | DocumentFragment {
+    const root = super.createRenderRoot();
+    containShadowChildEvents(root, ['focus', 'blur']);
+    return root;
+  }
   private readonly hostDescription = new HostDescriptionController(
     this, () => this.renderRoot.querySelector<HTMLElement>('[part="toolbar"][role="toolbar"]'),
   );
@@ -208,6 +215,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   @query('[part="toolbar"]') private toolbar?: HTMLElement;
   private overlay?: OverlayHandle;
   private stopPositioning?: () => void;
+  private positionedDirection?: 'ltr' | 'rtl';
   private readonly copyAnnouncements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
   private activationGeneration = 0;
   private activeActionIndex = 0;
@@ -243,18 +251,13 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     // A same-task reconnect can preserve `open` without triggering an update.
     if (this.hasUpdated) {
       this.syncOpenLifecycle();
-      void this.syncRovingStops();
+      if (this.open && this.text) void this.syncRovingStops();
     }
   }
 
   override disconnectedCallback(): void {
     this.lifecycleGeneration++;
-    this.rovingGeneration++;
-    this.pendingActionFocus = undefined;
-    this.focusedAction = undefined;
-    this.actionObserver?.disconnect();
-    this.actionObserver = undefined;
-    this.releaseManagedActionStops();
+    this.teardownRovingStops();
     this.retirePositioning();
     // Removal already hid a promoted toolbar; drop the leftover manual-popover attributes, whose
     // UA rule would otherwise keep a reconnected toolbar hidden.
@@ -270,12 +273,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     // Adoption can happen after a node was already disconnected, so independently invalidate
     // every continuation and exact owner-window subscription retained by the old document.
     this.lifecycleGeneration++;
-    this.rovingGeneration++;
-    this.pendingActionFocus = undefined;
-    this.focusedAction = undefined;
-    this.actionObserver?.disconnect();
-    this.actionObserver = undefined;
-    this.releaseManagedActionStops();
+    this.teardownRovingStops();
     this.retirePositioning();
   }
 
@@ -287,7 +285,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     ) {
       this.copyFailed = false;
     }
-    if (!changed.has('actions')) return;
+    if (!changed.has('actions') || !this.open || !this.text) return;
     const active = deepActiveElementIn(this.ownerDocument);
     const toolbar = this.toolbar;
     if (!active || !toolbar) return;
@@ -310,7 +308,13 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       this.syncOpenLifecycle();
     } else if (this.open && this.text) {
       this.escapeTrappingAncestor();
-      if (changed.has('rect') || changed.has('actions')) this.updateToolbarPosition();
+      if (
+        changed.has('rect') ||
+        changed.has('actions') ||
+        this.positionedDirection !== this.effectiveDirection
+      ) {
+        this.updateToolbarPosition();
+      }
     }
     if (
       this.open &&
@@ -335,14 +339,14 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       this.retirePositioning();
       this.overlay?.deactivate();
       this.overlay = undefined;
-      this.releaseManagedActionStops();
+      this.teardownRovingStops();
       return;
     }
     if (!this.open || !this.text) {
       this.retirePositioning();
       this.overlay?.deactivate();
       this.overlay = undefined;
-      this.releaseManagedActionStops();
+      this.teardownRovingStops();
       return;
     }
     if (this.overlay?.isActive()) {
@@ -450,6 +454,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   }
 
   private onActionsSlotChange = (): void => {
+    if (!this.open || !this.text) return;
     // A consumer adding or removing a slotted action changes the stop count without changing any
     // reactive property, so nothing else would re-derive the roving tab stops.
     void this.syncRovingStops();
@@ -462,7 +467,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     const generation = this.lifecycleGeneration;
     const owner = this.ownerDocument.defaultView;
     const request = ++this.rovingGeneration;
-    if (!owner || !this.isConnected) return undefined;
+    if (!owner || !this.isConnected || !this.open || !this.text) return undefined;
     const roots = this.actionRoots();
     // An action root that is not upgraded yet has no `updateComplete` and settles at once. A slotted
     // root whose update failed (or whose getter throws) settles as rejected and never aborts repair.
@@ -470,10 +475,15 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       roots.map(async (root) => (root as Element & { updateComplete?: Promise<unknown> }).updateComplete)
     );
     await Promise.resolve();
-    const buttons = this.actionButtons();
     if (
       request !== this.rovingGeneration ||
       !this.isCurrentLifecycle(generation, owner) ||
+      !this.open ||
+      !this.text
+    )
+      return undefined;
+    const buttons = this.actionButtons();
+    if (
       buttons.some(
         (button) =>
           !button.isConnected ||
@@ -532,6 +542,15 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.actionTabIndexLeases.delete(button);
   }
 
+  private teardownRovingStops(): void {
+    this.rovingGeneration++;
+    this.pendingActionFocus = undefined;
+    this.focusedAction = undefined;
+    this.actionObserver?.disconnect();
+    this.actionObserver = undefined;
+    this.releaseManagedActionStops();
+  }
+
   private releaseManagedActionStops(): void {
     for (const button of this.managedActionStops) {
       this.releaseActionTabIndex(button);
@@ -563,7 +582,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
     this.actionObserver?.disconnect();
     const Observer = this.ownerDocument.defaultView?.MutationObserver;
     const toolbar = this.toolbar;
-    if (!Observer || !toolbar || !this.isConnected) {
+    if (!Observer || !toolbar || !this.isConnected || !this.open || !this.text) {
       this.actionObserver = undefined;
       return;
     }
@@ -584,6 +603,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
 
   private onActionMutations = (records: MutationRecord[]): void => {
     void records;
+    if (!this.open || !this.text) return;
     void this.syncRovingStops();
   };
 
@@ -608,10 +628,6 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
         ? { action: this.actionForStop(stop), index, repair, stop }
         : undefined;
     void this.syncRovingStops(index);
-  };
-
-  private containNativeEvent = (event: Event): void => {
-    event.stopPropagation();
   };
 
   private onToolbarFocusOut = (event: FocusEvent): void => {
@@ -862,8 +878,9 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       finiteAdd(finiteAdd(viewport.bottom, -height), -edge),
     );
     const top = finiteRange(desiredTop, minTop, minTop, maxTop);
+    const direction = this.effectiveDirection;
     const logicalInline =
-      this.effectiveDirection === 'rtl'
+      direction === 'rtl'
         ? finiteAdd(viewport.layoutWidth, -desiredInline)
         : desiredInline;
     toolbar.style.setProperty(
@@ -883,6 +900,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       this.px(finiteAdd(top, -finiteAdd(anchorBlock, -height))),
     );
     toolbar.toggleAttribute('data-positioned', true);
+    this.positionedDirection = direction;
   };
 
   private startPositioning(): void {
@@ -915,6 +933,7 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
   private retirePositioning(): void {
     const stop = this.stopPositioning;
     this.stopPositioning = undefined;
+    this.positionedDirection = undefined;
     stop?.();
   }
 
@@ -944,8 +963,6 @@ export class LyraSelectionToolbar extends LyraElement<LyraSelectionToolbarEventM
       tabindex="-1"
       @focusin=${this.onToolbarFocusIn}
       @focusout=${this.onToolbarFocusOut}
-      @focus=${this.containNativeEvent}
-      @blur=${this.containNativeEvent}
       @keydown=${this.onToolbarKeyDown}
     >
         <span class="glass-scroll-layer" aria-hidden="true"></span>
