@@ -71,14 +71,14 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
     try {
       if (options.pending() != null || options.canRequest?.() === false || !precheck()) return false;
       const { waitUntil, deferrals, seal } = createWaitUntil(options.tag);
-      this.guard.open();
+      const mark = this.guard.open();
       let event: Event;
       try {
         event = emit(waitUntil);
       } finally {
         seal();
       }
-      const listenerResolvedItself = this.guard.touched;
+      const listenerResolvedItself = this.guard.touchedSince(mark);
       if (deferrals.length > 0 || event.defaultPrevented) {
         options.onVeto?.(action);
         if (listenerResolvedItself) {

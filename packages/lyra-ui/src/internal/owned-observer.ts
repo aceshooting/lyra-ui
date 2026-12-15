@@ -28,7 +28,7 @@ abstract class OwnedObserver<O extends ObserverLike, Args extends unknown[], Ini
   private nativeOwner?: OwnerWindow;
   private nativeDocument?: Document;
   private generation = 0;
-  private readonly observations = new Map<Node, Init | undefined>();
+  protected readonly observations = new Map<Node, Init | undefined>();
 
   constructor(protected readonly host: Element) {}
 
@@ -157,6 +157,14 @@ export class OwnedMutationObserver extends OwnedObserver<MutationObserver, [Muta
   protected dispatch([records]: [MutationRecord[]]): void {
     this.callback(deliveredList(records));
   }
+
+  /** Native `MutationObserver` has no per-target `unobserve()`, so disconnect or re-arm remaining targets. */
+  override unobserve(target: Node): void {
+    const removed = this.observations.delete(target);
+    if (!removed || !this.active) return;
+    if (this.observations.size === 0) this.disconnect();
+    else this.resume();
+  }
 }
 
 /** Owner-realm `ResizeObserver` with generation, document and connection guards. */
@@ -277,8 +285,7 @@ export class HostChildrenObserver implements ReactiveController {
 
 /**
  * Tracks the host's inline size (and optionally a second metric element) with an owner-realm
- * `ResizeObserver`; falls back to window `resize` events when the platform has none, or always
- * when `windowResize()` returns true (viewport-relative breakpoints).
+ * `ResizeObserver`; falls back to window `resize` events when the platform has none.
  */
 export class AllocationObserverController implements ReactiveController {
   private readonly observer: OwnedResizeObserver;
@@ -289,7 +296,6 @@ export class AllocationObserverController implements ReactiveController {
     private readonly options: {
       onInlineSize(px: number, target: Element): void;
       extra?: () => Element | null;
-      windowResize?: () => boolean;
     }
   ) {
     this.observer = new OwnedResizeObserver(host, (entries) => this.read(entries));
@@ -312,11 +318,13 @@ export class AllocationObserverController implements ReactiveController {
     const view = this.host.ownerDocument.defaultView;
     this.observer.clear();
     const supported = typeof view?.ResizeObserver === 'function';
-    if (view && (!supported || this.options.windowResize?.())) {
-      this.resizeView = view;
-      view.addEventListener('resize', this.onWindowResize);
+    if (!supported) {
+      if (view) {
+        this.resizeView = view;
+        view.addEventListener('resize', this.onWindowResize);
+      }
+      return;
     }
-    if (!supported) return;
     this.observer.observe(this.host);
     const extra = this.options.extra?.();
     if (extra) this.observer.observe(extra);

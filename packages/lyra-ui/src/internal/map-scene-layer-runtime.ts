@@ -1,4 +1,5 @@
 import type { LyraMapCustomLayer, LyraMapCustomLayerCode, LyraMapCustomLayerPick } from './map-custom-layer-types.js';
+import { mapFeatureLoader } from './map-feature-loader-core.js';
 import { resolveOptionalPeerCapability } from './optional-peer-capabilities.js';
 
 /** The engine-side handle `createSceneLayer()` returns. */
@@ -38,19 +39,8 @@ export function resolveMapSceneLayerRuntime(namespace: unknown): MapSceneLayerRu
 
 /**
  * Loads the optional custom-layer bridge from `@aceshooting/lyra-map/scene` on first use. A failed
- * import or a module without `createSceneLayer` rejects and is retried by the next call. The cache
- * keeps the shape of `mapFeatureLoader` without importing it, because this module is reached only
- * from on-demand chunks.
+ * import or a module without `createSceneLayer` rejects and is retried by the next call.
  */
-export const loadMapSceneLayerRuntime = Object.assign((): Promise<MapSceneLayerRuntime> => {
-  const cache = loadMapSceneLayerRuntime;
-  if (cache.pending) return cache.pending;
-  const attempt = cache.importer();
-  cache.pending = attempt;
-  attempt.catch(() => { if (cache.pending === attempt) cache.pending = undefined; });
-  return attempt;
-}, {
-  importer: (): Promise<MapSceneLayerRuntime> => import('@aceshooting/lyra-map/scene').then(resolveMapSceneLayerRuntime),
-  pending: undefined as Promise<MapSceneLayerRuntime> | undefined,
-  loaded: undefined as MapSceneLayerRuntime | undefined,
-});
+export const loadMapSceneLayerRuntime = mapFeatureLoader(() =>
+  import('@aceshooting/lyra-map/scene').then(resolveMapSceneLayerRuntime),
+);

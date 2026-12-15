@@ -169,11 +169,22 @@ function pruneExternalModalSuspensions(state: ModalDocumentState): boolean {
   return changed;
 }
 
-/** Whether a childList record added or removed a subtree holding an active overlay's host. */
+/** Whether a childList record added or removed a subtree holding an active overlay's roots. */
 function movesStackHost(state: ModalDocumentState, record: MutationRecord): boolean {
+  const moved: Element[] = [];
+  for (const list of [record.addedNodes, record.removedNodes]) {
+    for (const node of list) {
+      if (node.nodeType === 1) moved.push(node as Element);
+    }
+  }
+  if (moved.length === 0) return false;
   for (const entry of state.snapshot.entries) {
-    for (const list of [record.addedNodes, record.removedNodes]) {
-      for (const node of list) if (node.contains(entry.host)) return true;
+    const modalRoot = entry.modalRoot?.() ?? null;
+    const auxiliary = entry.auxiliaryRoots?.();
+    for (const node of moved) {
+      if (composedContains(node, entry.host)) return true;
+      if (modalRoot && composedContains(node, modalRoot)) return true;
+      if (auxiliary?.some((root) => composedContains(node, root))) return true;
     }
   }
   return false;

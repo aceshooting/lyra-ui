@@ -99,6 +99,29 @@ describe('resolveMatchConstraintTarget', () => {
     // `hostField`'s own root -- an id reference must not reach through that boundary.
     expect(resolveMatchConstraintTarget(hostField, 'inner-field')).to.equal(null);
   });
+
+  it('resolves cross-realm HTML targets by direct reference and id lookup while rejecting SVG elements', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    try {
+      const frameDoc = iframe.contentDocument!;
+      const password = frameDoc.createElement('input');
+      password.id = 'foreign-password';
+      password.value = 'cross-realm';
+      const confirm = frameDoc.createElement('input');
+      confirm.id = 'foreign-confirm';
+      const svg = frameDoc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = 'foreign-svg';
+      frameDoc.body.append(password, confirm, svg);
+
+      expect(resolveMatchConstraintTarget(confirm, 'foreign-password') === password).to.equal(true);
+      expect(resolveMatchConstraintTarget(document.createElement('input'), password) === password).to.equal(true);
+      expect(resolveMatchConstraintTarget(confirm, 'foreign-svg')).to.equal(null);
+      expect(resolveMatchConstraintTarget(confirm, svg as unknown as HTMLElement)).to.equal(null);
+    } finally {
+      iframe.remove();
+    }
+  });
 });
 
 describe('readMatchConstraintValue', () => {
@@ -192,14 +215,16 @@ describe('MatchConstraintController', () => {
     }
   });
 
-  it('stops listening once the host disconnects', () => {
+  it('stops listening once the host disconnects and does not rebind during a detached update', () => {
     const target = document.body.appendChild(document.createElement('input'));
     const test = setup(target);
     try {
       test.connect();
       test.disconnect();
       const before = test.changes();
+      test.update();
       target.dispatchEvent(new Event('input'));
+      target.dispatchEvent(new Event('change'));
       expect(test.changes()).to.equal(before);
       expect(test.controller.hasTarget).to.equal(false);
     } finally {

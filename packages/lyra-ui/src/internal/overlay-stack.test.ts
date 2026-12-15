@@ -1,0 +1,369 @@
+import { expect, waitUntil } from '@open-wc/testing';
+import { activateOverlayStack, deepActiveElement, type OverlayStackHandle } from './overlay-stack.js';
+
+function createPanelHost(doc: Document = document) {
+  const host = doc.createElement('section');
+  const panel = doc.createElement('div');
+  panel.tabIndex = -1;
+  const first = doc.createElement('button');
+  first.textContent = 'First';
+  const last = doc.createElement('button');
+  last.textContent = 'Last';
+  panel.append(first, last);
+  host.append(panel);
+  doc.body.append(host);
+  return { host, panel, first, last };
+}
+
+class DeferredAutofocusControl extends HTMLElement {
+  reads = 0;
+  private resolveUpdate?: () => void;
+  private ready: Promise<void>;
+
+  constructor() {
+    super();
+    this.ready = new Promise<void>((resolve) => {
+      this.resolveUpdate = resolve;
+    });
+  }
+
+  get updateComplete(): Promise<void> {
+    this.reads += 1;
+    return this.ready;
+  }
+
+  finishRender(): HTMLButtonElement {
+    const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+    const button = this.ownerDocument.createElement('button');
+    button.setAttribute('autofocus', '');
+    button.textContent = 'Ready';
+    root.append(button);
+    this.resolveUpdate?.();
+    return button;
+  }
+}
+if (!customElements.get('stack-deferred-autofocus')) {
+  customElements.define('stack-deferred-autofocus', DeferredAutofocusControl);
+}
+
+class NeverReadyFallbackControl extends HTMLElement {
+  reads = 0;
+  readonly never = new Promise<void>(() => undefined);
+
+  get updateComplete(): Promise<void> {
+    this.reads += 1;
+    return this.never;
+  }
+}
+if (!customElements.get('stack-never-ready-fallback')) {
+  customElements.define('stack-never-ready-fallback', NeverReadyFallbackControl);
+}
+
+class SlotForwarder extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).append(document.createElement('slot'));
+  }
+}
+if (!customElements.get('stack-slot-forwarder')) {
+  customElements.define('stack-slot-forwarder', SlotForwarder);
+}
+
+describe('overlay-stack modified keyboard navigation', () => {
+  it('ignores Ctrl+Tab, Alt+Tab and Meta+Tab while preserving Shift+Tab and Shift+Escape', () => {
+    const { host, panel, first, last } = createPanelHost();
+    let escapes = 0;
+    const handle = activateOverlayStack({
+      host,
+      panel: () => panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => { escapes += 1; },
+    });
+    try {
+      last.focus();
+      for (const modifier of ['ctrlKey', 'altKey', 'metaKey'] as const) {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.dispatchEvent(event);
+        expect(event.defaultPrevented, `${modifier}+Tab must not be prevented`).to.equal(false);
+        expect(deepActiveElement(document) === last, `${modifier}+Tab must not move focus`).to.equal(true);
+      }
+
+      // Shift+Tab still wraps backward from first to last.
+      first.focus();
+      const shiftTab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(shiftTab);
+      expect(shiftTab.defaultPrevented).to.equal(true);
+      expect(deepActiveElement(document) === last).to.equal(true);
+
+      // Shift+Escape still dismisses, while Ctrl+Escape is ignored.
+      const ctrlEscape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(ctrlEscape);
+      expect(ctrlEscape.defaultPrevented).to.equal(false);
+      expect(escapes).to.equal(0);
+
+      const shiftEscape = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(shiftEscape);
+      expect(shiftEscape.defaultPrevented).to.equal(true);
+      expect(escapes).to.equal(1);
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+      host.remove();
+    }
+  });
+
+  it('ignores modified Tab on non-trapping overlays without calling onTab or wrapping an underlying trap', () => {
+    const modal = createPanelHost();
+    const popup = createPanelHost();
+    let tabs = 0;
+    const modalHandle = activateOverlayStack({
+      host: modal.host,
+      panel: () => modal.panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    const popupHandle = activateOverlayStack({
+      host: popup.host,
+      panel: () => popup.panel,
+      modal: false,
+      trapFocus: false,
+      onEscape: () => undefined,
+      onTab: () => { tabs += 1; },
+    });
+    try {
+      modal.last.focus();
+      for (const modifier of ['ctrlKey', 'altKey', 'metaKey'] as const) {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          [modifier]: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        document.dispatchEvent(event);
+        expect(event.defaultPrevented, `${modifier}+Tab must not wrap underlying trap`).to.equal(false);
+        expect(tabs, `${modifier}+Tab must not call onTab`).to.equal(0);
+        expect(deepActiveElement(document) === modal.last).to.equal(true);
+      }
+
+      const shiftTab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(shiftTab);
+      expect(tabs).to.equal(1);
+    } finally {
+      popupHandle.deactivate({ restoreFocus: false });
+      modalHandle.deactivate({ restoreFocus: false });
+      popup.host.remove();
+      modal.host.remove();
+    }
+  });
+});
+
+describe('overlay-stack composed custom element scanning', () => {
+  it('skips slot fallback nodes when the slot has assigned elements and traverses fallbacks when empty', async () => {
+    const host = document.createElement('section');
+    const panel = document.createElement('div');
+    panel.tabIndex = -1;
+    const slot = document.createElement('slot');
+    const neverReady = document.createElement('stack-never-ready-fallback') as NeverReadyFallbackControl;
+    slot.append(neverReady);
+    panel.append(slot);
+    host.attachShadow({ mode: 'open' }).append(panel);
+
+    const slotted = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+    host.append(slotted);
+    document.body.append(host);
+
+    const handle = activateOverlayStack({
+      host,
+      panel: () => panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      handle.focusInitial();
+      const target = slotted.finishRender();
+      await waitUntil(() => deepActiveElement(document) === target, 'slotted control takes autofocus without hanging on slot fallback');
+      expect(neverReady.reads, 'assigned slot must not traverse fallback children').to.equal(0);
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+      host.remove();
+    }
+
+    // Empty slot: fallback control IS traversed and awaited.
+    const emptyHost = document.createElement('section');
+    const emptyPanel = document.createElement('div');
+    emptyPanel.tabIndex = -1;
+    const emptySlot = document.createElement('slot');
+    const fallbackControl = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+    emptySlot.append(fallbackControl);
+    emptyPanel.append(emptySlot);
+    emptyHost.attachShadow({ mode: 'open' }).append(emptyPanel);
+    document.body.append(emptyHost);
+
+    const emptyHandle = activateOverlayStack({
+      host: emptyHost,
+      panel: () => emptyPanel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      emptyHandle.focusInitial();
+      const fallbackTarget = fallbackControl.finishRender();
+      await waitUntil(() => deepActiveElement(document) === fallbackTarget, 'fallback control in empty slot takes autofocus');
+      expect(fallbackControl.reads).to.equal(1);
+    } finally {
+      emptyHandle.deactivate({ restoreFocus: false });
+      emptyHost.remove();
+    }
+  });
+
+  it('deduplicates elements across nested forwarding slots without exhausting the scan budget', async () => {
+    const host = document.createElement('section');
+    const panel = document.createElement('div');
+    panel.tabIndex = -1;
+
+    // Placed first in panel.children so it is popped last from the LIFO pending stack.
+    const siblingTarget = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+
+    // 12 nested forwarding shadow hosts would expand to 2^12 = 4096 visits without deduplication,
+    // exhausting the 2000-node scan budget before reaching siblingTarget.
+    const outerForwarder = document.createElement('stack-slot-forwarder');
+    let cursor: HTMLElement = outerForwarder;
+    for (let depth = 0; depth < 12; depth += 1) {
+      const next = document.createElement('stack-slot-forwarder');
+      cursor.append(next);
+      cursor = next;
+    }
+    const innerControl = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+    cursor.append(innerControl);
+
+    panel.append(siblingTarget, outerForwarder);
+    host.append(panel);
+    document.body.append(host);
+
+    const handle = activateOverlayStack({
+      host,
+      panel: () => panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    try {
+      handle.focusInitial();
+      expect(innerControl.reads, 'each custom element is scanned at most once').to.equal(1);
+      expect(siblingTarget.reads, 'scan budget survives nested slots and reaches earlier siblings').to.equal(1);
+      innerControl.finishRender();
+      const target = siblingTarget.finishRender();
+      await waitUntil(() => deepActiveElement(document) === target, 'earlier sibling receives autofocus');
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+      host.remove();
+    }
+  });
+});
+
+describe('overlay-stack reentrant unregister and suspend', () => {
+  it('preserves the live stack-index lease when onUnregistered re-registers the entry in another document', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    await waitUntil(() => frame.contentDocument?.readyState === 'complete');
+    const frameDoc = frame.contentDocument!;
+
+    const { host, panel } = createPanelHost(document);
+    let handle!: OverlayStackHandle;
+    let reentered = false;
+    handle = activateOverlayStack({
+      host,
+      panel: () => panel,
+      modal: false,
+      trapFocus: false,
+      onEscape: () => undefined,
+      onUnregistered: () => {
+        if (reentered) return undefined;
+        reentered = true;
+        frameDoc.body.append(host);
+        handle.resume();
+        return undefined;
+      },
+    });
+    try {
+      handle.suspend();
+      expect(reentered).to.equal(true);
+      expect(handle.isTopmost(), 'entry re-registered in the target document').to.equal(true);
+      expect(
+        host.style.getPropertyValue('--lr-overlay-stack-index'),
+        're-registered live lease must not be stripped by outer unregisterEntry',
+      ).to.equal('1000');
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+      host.remove();
+      frame.remove();
+    }
+  });
+
+  it('increments suspendGeneration before syncEntryRegistration so reentrant resume/focusInitial is not invalidated', async () => {
+    const host = document.createElement('section');
+    const panel = document.createElement('div');
+    panel.tabIndex = -1;
+    const control = document.createElement('stack-deferred-autofocus') as DeferredAutofocusControl;
+    panel.append(control);
+    host.append(panel);
+    document.body.append(host);
+
+    let handle!: OverlayStackHandle;
+    let reentered = false;
+    handle = activateOverlayStack({
+      host,
+      panel: () => panel,
+      modal: true,
+      trapFocus: true,
+      onEscape: () => undefined,
+      onUnregistered: () => {
+        if (reentered) return undefined;
+        reentered = true;
+        handle.resume();
+        handle.focusInitial();
+        return undefined;
+      },
+    });
+    try {
+      handle.suspend();
+      expect(reentered).to.equal(true);
+      const target = control.finishRender();
+      await waitUntil(
+        () => deepActiveElement(document) === target,
+        'reentrant focusInitial after resume keeps its generation and focuses the late target',
+      );
+    } finally {
+      handle.deactivate({ restoreFocus: false });
+      host.remove();
+    }
+  });
+});

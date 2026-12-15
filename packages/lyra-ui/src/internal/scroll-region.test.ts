@@ -43,6 +43,53 @@ describe('scroll region', () => {
     dispose();
   });
 
+  it('requires the overflowing axis to be scrollable (auto or scroll) and skips getComputedStyle when geometry fits', async () => {
+    for (const overflow of ['hidden', 'clip', 'visible']) {
+      const clipped = await fixture<HTMLElement>(html`
+        <div style="block-size:40px;overflow:${overflow}"><div style="block-size:200px"></div></div>`);
+      const dispose = makeScrollRegionFocusable(clipped, 'Clipped');
+      expect(clipped.hasAttribute('tabindex'), `overflow:${overflow} must not become tabbable`).to.equal(false);
+      expect(clipped.hasAttribute('role'), `overflow:${overflow} must not gain region role`).to.equal(false);
+      dispose();
+    }
+
+    // Overflowing vertically with overflow-y: hidden and non-overflowing overflow-x: auto is not scrollable.
+    const mismatchedAxis = await fixture<HTMLElement>(html`
+      <div style="inline-size:200px;block-size:40px;overflow-y:hidden;overflow-x:auto">
+        <div style="inline-size:100px;block-size:200px"></div>
+      </div>`);
+    const stopMismatch = makeScrollRegionFocusable(mismatchedAxis, 'Mismatch');
+    expect(mismatchedAxis.hasAttribute('tabindex')).to.equal(false);
+    stopMismatch();
+
+    // Horizontal overflow on an overflow-x: scroll axis IS scrollable even with overflow-y: hidden.
+    const horizontalScroll = await fixture<HTMLElement>(html`
+      <div style="inline-size:80px;block-size:40px;overflow-x:scroll;overflow-y:hidden">
+        <div style="inline-size:300px;block-size:20px"></div>
+      </div>`);
+    const stopHorizontal = makeScrollRegionFocusable(horizontalScroll, 'Wide');
+    expect(horizontalScroll.getAttribute('tabindex')).to.equal('0');
+    expect(horizontalScroll.getAttribute('role')).to.equal('region');
+    stopHorizontal();
+
+    // Fast path: when neither axis overflows geometrically, getComputedStyle is never called.
+    const fitting = await fixture<HTMLElement>(html`<div style="block-size:100px;overflow:auto"><div style="block-size:20px"></div></div>`);
+    const originalGetComputedStyle = window.getComputedStyle;
+    let styleReads = 0;
+    (window as unknown as { getComputedStyle: typeof window.getComputedStyle }).getComputedStyle = (...args) => {
+      styleReads += 1;
+      return originalGetComputedStyle.apply(window, args);
+    };
+    try {
+      const stopFit = makeScrollRegionFocusable(fitting, 'Fits');
+      expect(fitting.hasAttribute('tabindex')).to.equal(false);
+      expect(styleReads).to.equal(0);
+      stopFit();
+    } finally {
+      window.getComputedStyle = originalGetComputedStyle;
+    }
+  });
+
   it('reveals inside the nearest scroll container without moving the page', async () => {
     const wrap = await fixture<HTMLElement>(html`
       <div>

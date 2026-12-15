@@ -385,3 +385,64 @@ it('rebinds direction when an unassigned light ancestor of the host gains a slot
     shell.remove();
   }
 });
+
+it('retires a root observation and removes its slotchange listener before releasing the observer', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  let stopB: (() => void) | undefined;
+  try {
+    const foreignWindow = frame.contentWindow!;
+    const foreignDocument = frame.contentDocument!;
+    const NativeMutationObserver = foreignWindow.MutationObserver;
+    const shell = foreignDocument.body.appendChild(foreignDocument.createElement('div'));
+    const root = shell.attachShadow({ mode: 'open' });
+    const wrapper = root.appendChild(foreignDocument.createElement('div'));
+    const hostA = wrapper.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+    const hostB = wrapper.appendChild(foreignDocument.createElement('div')) as unknown as TestHost;
+    hostA.requestUpdate = () => {};
+    let updatesB = 0;
+    hostB.requestUpdate = () => { updatesB += 1; };
+
+    const events: string[] = [];
+    const originalRemove = root.removeEventListener.bind(root);
+    root.removeEventListener = ((type: string, ...rest: unknown[]) => {
+      if (type === 'slotchange') events.push('remove-slotchange');
+      return (originalRemove as (...args: unknown[]) => void)(type, ...rest);
+    }) as typeof root.removeEventListener;
+
+    let reentered = false;
+    class ReentrantMutationObserver extends NativeMutationObserver {
+      override disconnect(): void {
+        events.push('disconnect');
+        super.disconnect();
+        if (!reentered) {
+          reentered = true;
+          stopB = observeInheritedContext(hostB);
+          recordInheritedDirectionRead(hostB, 'ltr');
+        }
+      }
+    }
+    Object.defineProperty(foreignWindow, 'MutationObserver', {
+      configurable: true,
+      value: ReentrantMutationObserver,
+    });
+
+    const stopA = observeInheritedContext(hostA);
+    recordInheritedDirectionRead(hostA, 'ltr');
+    await flushObserverDelivery();
+
+    stopA();
+    expect(reentered, 'teardown triggered re-entrant subscription during observer release').to.equal(true);
+    expect(events.slice(0, 2), 'slotchange listener must detach before observer release').to.deep.equal([
+      'remove-slotchange',
+      'disconnect',
+    ]);
+
+    wrapper.setAttribute('dir', 'rtl');
+    await flushObserverDelivery();
+    expect(updatesB, 're-entrantly subscribed host must keep receiving mutations').to.equal(1);
+  } finally {
+    stopB?.();
+    frame.remove();
+  }
+});

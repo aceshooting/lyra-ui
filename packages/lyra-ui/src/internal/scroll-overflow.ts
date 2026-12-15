@@ -194,7 +194,9 @@ export class ScrollOverflowController implements ReactiveController {
       const scrollLeft = (element as HTMLElement).scrollLeft;
       let raw = 0;
       if (scrollLeft !== 0) {
-        if (refreshRtl || this.#rtl === undefined) this.#rtl = isRtl(element);
+        if (refreshRtl || this.#rtl === undefined || (this.#rtl ? scrollLeft > 0 : scrollLeft < 0)) {
+          this.#rtl = isRtl(element);
+        }
         raw = this.#rtl ? -scrollLeft : scrollLeft;
       } else if (refreshRtl) {
         this.#rtl = undefined;

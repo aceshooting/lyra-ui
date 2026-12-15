@@ -1,4 +1,4 @@
-import { expect, fixture, html, aTimeout } from '@open-wc/testing';
+import { expect, fixture, html, aTimeout, waitUntil } from '@open-wc/testing';
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { observeInheritedContext, recordInheritedLocaleRead } from './inherited-context-observer.js';
 import { THEME_ATTRIBUTES } from './theme-observation.js';
@@ -1717,6 +1717,177 @@ describe('ThemeWatcher shared observation edges', () => {
     } finally {
       disconnect();
       wrapper.remove();
+    }
+  });
+
+  it('subscribes to and tracks MediaList mutations inside @import stylesheets', async () => {
+    const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
+    const view = iframe.contentWindow as Window & typeof globalThis;
+    const doc = iframe.contentDocument!;
+    const urls: string[] = [];
+    const style = doc.createElement('style');
+    const watched = await makeHost(doc);
+    const originalMatchMedia = view.matchMedia;
+    const listeners = new Map<string, Set<(event: MediaQueryListEvent) => void>>();
+    view.matchMedia = ((query: string) => {
+      const callbacks = listeners.get(query) ?? new Set<(event: MediaQueryListEvent) => void>();
+      listeners.set(query, callbacks);
+      return {
+        media: query,
+        matches: false,
+        onchange: null,
+        addEventListener(_type: string, listener: EventListenerOrEventListenerObject) {
+          callbacks.add(listener as (event: MediaQueryListEvent) => void);
+        },
+        removeEventListener(_type: string, listener: EventListenerOrEventListenerObject) {
+          callbacks.delete(listener as (event: MediaQueryListEvent) => void);
+        },
+        addListener() {},
+        removeListener() {},
+        dispatchEvent: () => true,
+      } as MediaQueryList;
+    }) as typeof matchMedia;
+    let calls = 0;
+    new ThemeWatcher(watched.host, () => { calls++; });
+    try {
+      const innerUrl = view.URL.createObjectURL(
+        new view.Blob(['@media (min-width: 7654px) { div { --lr-import-media: 1; } }'], { type: 'text/css' }),
+      );
+      urls.push(innerUrl);
+      const midUrl = view.URL.createObjectURL(
+        new view.Blob([`@import url("${innerUrl}");`], { type: 'text/css' }),
+      );
+      urls.push(midUrl);
+      style.textContent = `@import url("${midUrl}");`;
+      doc.head.append(style);
+
+      await waitUntil(() => {
+        const first = style.sheet?.cssRules[0] as CSSImportRule | undefined;
+        const second = first?.styleSheet?.cssRules[0] as CSSImportRule | undefined;
+        return (second?.styleSheet?.cssRules.length ?? 0) > 0;
+      }, 'nested @import stylesheets never loaded');
+
+      const midSheet = (style.sheet!.cssRules[0] as CSSImportRule).styleSheet!;
+      const innerSheet = (midSheet.cssRules[0] as CSSImportRule).styleSheet!;
+      const innerMediaRule = innerSheet.cssRules[0] as CSSMediaRule;
+
+      watched.connect();
+      const nestedCallbacks = listeners.get('(min-width: 7654px)');
+      expect(nestedCallbacks?.size, 'media query inside @import sheet must be subscribed').to.equal(1);
+
+      nestedCallbacks?.forEach((listener) => listener({ matches: true } as MediaQueryListEvent));
+      await aTimeout(0);
+      expect(calls).to.equal(1);
+
+      // Mutating a @media rule's MediaList inside an @import sheet must invalidate the root.
+      innerMediaRule.media.mediaText = '(min-width: 8765px)';
+      await aTimeout(0);
+      expect(calls, 'MediaList mutation inside @import rule must notify').to.equal(2);
+      expect(listeners.get('(min-width: 8765px)')?.size).to.equal(1);
+
+      // Mutating the imported sheet's own MediaList must invalidate and subscribe to its new query.
+      innerSheet.media.mediaText = '(min-width: 9876px)';
+      await aTimeout(0);
+      expect(calls, 'imported sheet MediaList mutation must notify').to.equal(3);
+      expect(listeners.get('(min-width: 9876px)')?.size).to.equal(1);
+    } finally {
+      watched.disconnect();
+      view.matchMedia = originalMatchMedia;
+      style.remove();
+      for (const url of urls) view.URL.revokeObjectURL(url);
+      iframe.remove();
+    }
+  });
+
+  it('guards cyclic and opaque @import stylesheets when scanning media queries and MediaLists', async () => {
+    const iframe = (await fixture(html`<iframe></iframe>`)) as HTMLIFrameElement;
+    const view = iframe.contentWindow as Window & typeof globalThis;
+    const doc = iframe.contentDocument!;
+    const sheet = new view.CSSStyleSheet();
+    const opaqueImported = {
+      media: { mediaText: '(min-width: 6543px)' },
+      get cssRules() {
+        throw new DOMException('Cross-origin CSS rules are unavailable', 'SecurityError');
+      },
+    };
+    const fakeRules = [
+      { media: { mediaText: '' }, styleSheet: sheet },
+      { media: { mediaText: '' }, styleSheet: opaqueImported },
+    ];
+    Object.defineProperty(sheet, 'cssRules', { configurable: true, value: fakeRules });
+    doc.adoptedStyleSheets = [sheet];
+    const unrelated = new view.CSSStyleSheet();
+    const originalMatchMedia = view.matchMedia;
+    const requested: string[] = [];
+    view.matchMedia = ((query: string) => {
+      requested.push(query);
+      return originalMatchMedia.call(view, query);
+    }) as typeof matchMedia;
+    const watched = await makeHost(doc);
+    let calls = 0;
+    new ThemeWatcher(watched.host, () => { calls++; });
+    try {
+      expect(() => watched.connect()).to.not.throw();
+      expect(requested).to.include('(min-width: 6543px)');
+      unrelated.media.appendMedium('print');
+      await aTimeout(0);
+      expect(calls).to.equal(0);
+    } finally {
+      watched.disconnect();
+      view.matchMedia = originalMatchMedia;
+      iframe.remove();
+    }
+  });
+
+  it('checks shadow-root ancestry in syncRootObserver without scanning all bindings on every connect', async () => {
+    const shell = document.body.appendChild(document.createElement('div'));
+    const root = shell.attachShadow({ mode: 'open' });
+    const makeShadowHost = () => {
+      const el = root.appendChild(document.createElement('div'));
+      const controllers: ReactiveController[] = [];
+      const host = Object.assign(el, {
+        addController(c: ReactiveController) { controllers.push(c); },
+        removeController() {},
+        requestUpdate() {},
+        updateComplete: Promise.resolve(true),
+      });
+      new ThemeWatcher(host, () => {});
+      return {
+        connect: () => controllers.forEach((c) => c.hostConnected?.()),
+        disconnect: () => controllers.forEach((c) => c.hostDisconnected?.()),
+      };
+    };
+    const hosts = Array.from({ length: 60 }, () => makeShadowHost());
+    const originalIter = Set.prototype[Symbol.iterator];
+    let setSteps = 0;
+    const countStepsFor = (fn: () => void): number => {
+      setSteps = 0;
+      Set.prototype[Symbol.iterator] = function <T>(this: Set<T>): SetIterator<T> {
+        const iter = originalIter.call(this) as SetIterator<T>;
+        const next = iter.next.bind(iter);
+        iter.next = () => {
+          setSteps += 1;
+          return next();
+        };
+        return iter;
+      };
+      try {
+        fn();
+        return setSteps;
+      } finally {
+        Set.prototype[Symbol.iterator] = originalIter;
+      }
+    };
+    try {
+      for (let i = 0; i < 5; i++) hosts[i]!.connect();
+      const stepsAt5 = countStepsFor(() => hosts[5]!.connect());
+      for (let i = 6; i < 59; i++) hosts[i]!.connect();
+      const stepsAt59 = countStepsFor(() => hosts[59]!.connect());
+      expect(stepsAt59, 'connecting into a populated shadow root must stay O(1) in existing bindings').to.equal(stepsAt5);
+    } finally {
+      Set.prototype[Symbol.iterator] = originalIter;
+      for (const h of hosts) h.disconnect();
+      shell.remove();
     }
   });
 });

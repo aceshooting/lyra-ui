@@ -42,7 +42,9 @@ class RenderedStateMutationHub {
       if (!this.subscriptions.has(subscription)) continue;
       if (records.some((record) => subscription.affects(record))) affected.add(subscription);
     }
-    for (const subscription of affected) subscription.notify();
+    for (const subscription of affected) {
+      if (this.subscriptions.has(subscription)) subscription.notify();
+    }
   }
 
   /** Takes the queued records before `changing` joins, leaves or re-roots, and delivers them after
@@ -154,6 +156,8 @@ export class RenderedStateController {
   private ancestorsDirty = true;
   private frame?: number;
   private frameView?: Window;
+  private frameGeneration = 0;
+  private evaluation = 0;
   private readonly mutationSubscription: RenderedStateMutationSubscription = {
     affects: (record) => this.mutationAffects(record),
     notify: () => this.evaluate(false),
@@ -201,6 +205,7 @@ export class RenderedStateController {
   stop(): void {
     if (!this.started) return;
     this.started = false;
+    this.evaluation += 1;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.mutationHub?.delete(this.mutationSubscription);
@@ -220,6 +225,7 @@ export class RenderedStateController {
   }
 
   private evaluate(forceAncestors: boolean): boolean {
+    const token = ++this.evaluation;
     const target = this.resolveTarget();
     if (this.started) this.refreshObservers(target, forceAncestors);
     const rendered = target !== null && hasRenderedLayoutBox(target);
@@ -227,7 +233,7 @@ export class RenderedStateController {
       this.lastRendered = rendered;
       this.onChange(rendered);
     }
-    if (this.started) {
+    if (this.started && this.evaluation === token) {
       // A missing lazy target needs polling until there is a real node to observe. Without
       // ResizeObserver, polling is also the fallback for stylesheet/CSSOM-only changes that do
       // not create MutationObserver records. A resolved hidden target remains observed without
@@ -251,6 +257,7 @@ export class RenderedStateController {
     const doc = this.host.ownerDocument;
     let needsAncestors = forceAncestors || this.ancestorsDirty;
     if (doc !== this.observedDocument) {
+      this.cancelFrame();
       this.resizeObserver?.disconnect();
       this.mutationHub?.delete(this.mutationSubscription);
       this.resizeObserver = undefined;
@@ -320,11 +327,17 @@ export class RenderedStateController {
   }
 
   private scheduleFrame(): void {
-    if (this.frame !== undefined) return;
     const view = this.host.ownerDocument.defaultView;
-    if (!view) return;
+    if (!view) {
+      this.cancelFrame();
+      return;
+    }
+    if (this.frame !== undefined && this.frameView === view) return;
+    this.cancelFrame();
+    const generation = this.frameGeneration;
     this.frameView = view;
     this.frame = view.requestAnimationFrame(() => {
+      if (this.frameGeneration !== generation) return;
       this.frame = undefined;
       this.frameView = undefined;
       if (this.started) this.evaluate(false);
@@ -332,6 +345,7 @@ export class RenderedStateController {
   }
 
   private cancelFrame(): void {
+    this.frameGeneration += 1;
     if (this.frame === undefined) return;
     this.frameView?.cancelAnimationFrame(this.frame);
     this.frame = undefined;

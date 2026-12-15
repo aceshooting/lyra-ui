@@ -34,4 +34,55 @@ describe('text-selection', () => {
     expect(boundedSelectionRects(range, 1).length).to.equal(1);
     expect(boundedSelectionRects(range, Number.POSITIVE_INFINITY).length).to.equal(rects.length);
   });
+
+  it('starts at range start and stops past range end instead of walking unrelated common-ancestor siblings', () => {
+    const root = document.createElement('div');
+    const makeBlocks = (ch: string): DocumentFragment => {
+      const fragment = document.createDocumentFragment();
+      for (let group = 0; group < 105; group++) {
+        const paragraph = document.createElement('p');
+        for (let index = 0; index < 200; index++) paragraph.append(document.createTextNode(ch));
+        fragment.append(paragraph);
+      }
+      return fragment;
+    };
+    const start = document.createTextNode('hello ');
+    const mid = document.createElement('b');
+    mid.textContent = 'target';
+    const end = document.createTextNode(' world');
+    root.append(makeBlocks('b'), start, mid, end, makeBlocks('a'));
+
+    const range = document.createRange();
+    range.setStart(start, 2);
+    range.setEnd(end, 4);
+    const originalIntersects = range.intersectsNode.bind(range);
+    let checks = 0;
+    range.intersectsNode = (node) => {
+      checks += 1;
+      return originalIntersects(node);
+    };
+
+    expect(boundedSelectionText(range)).to.equal('llo target wor');
+    expect(checks).to.equal(3);
+  });
+
+  it('handles element-boundary start/end offsets including end-of-element and start-of-element edges', async () => {
+    const root = await fixture<HTMLDivElement>(html`<div><section id="a"><span>skip-a</span></section><p>keep</p><section id="b"><span>skip-b</span></section></div>`);
+    const first = root.querySelector('#a')!;
+    const second = root.querySelector('#b')!;
+    const range = document.createRange();
+    range.setStart(first, first.childNodes.length);
+    range.setEnd(second, 0);
+    expect(boundedSelectionText(range)).to.equal('keep');
+
+    const childSlice = document.createRange();
+    childSlice.setStart(root, 1);
+    childSlice.setEnd(root, 2);
+    expect(boundedSelectionText(childSlice)).to.equal('keep');
+
+    const collapsed = document.createRange();
+    collapsed.setStart(root, 1);
+    collapsed.setEnd(root, 1);
+    expect(boundedSelectionText(collapsed)).to.equal('');
+  });
 });

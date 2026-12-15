@@ -85,4 +85,22 @@ describe('createPreviewDisclosure Escape routing', () => {
     expect(el.preview.handleEscape(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))).to.equal(true);
     expect(el.popoverOpen).to.equal(false);
   });
+
+  it('ignores show() and syncOpen() while the host is disconnected', async () => {
+    const el = await fixture<PreviewHost>(fixtureHtml`<h3c-preview-host></h3c-preview-host>`);
+    await el.updateComplete;
+    el.remove();
+
+    // Pointer hover while disconnected must not open the preview.
+    el.preview.pointerEnter();
+    expect(el.popoverOpen).to.equal(false);
+
+    // Direct syncOpen() on a disconnected host with open state must not register an overlay.
+    el.popoverOpen = true;
+    el.preview.syncOpen();
+    const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    document.dispatchEvent(esc);
+    expect(esc.defaultPrevented, 'disconnected syncOpen must not register on the document overlay stack').to.equal(false);
+    expect(el.popoverOpen).to.equal(true);
+  });
 });

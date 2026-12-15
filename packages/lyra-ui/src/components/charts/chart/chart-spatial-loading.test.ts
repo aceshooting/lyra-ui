@@ -129,3 +129,50 @@ it('guards spatial tooltip formatters, non-array config plugins, non-finite tick
     chart.remove();
   }
 });
+
+it('keeps spatial chart rendering and point activation alive across a same-task DOM move', async () => {
+  const host = document.createElement('div');
+  const slotA = document.createElement('div');
+  const slotB = document.createElement('div');
+  host.append(slotA, slotB);
+  document.body.append(host);
+  const chart = document.createElement('lr-chart') as LyraChart;
+  chart.type = 'scatter';
+  chart.withoutAnimation = true;
+  chart.withDataTable = true;
+  const point = { id: 'east', seriesId: 'quarter', sourceIndex: 0, x: 5, y: 5, label: 'East point' };
+  const source: LyraSpatialChartSource = {
+    kind: 'spatial',
+    revision: 1,
+    count: 1,
+    bounds: { minX: 0, maxX: 10, minY: 0, maxY: 10 },
+    series: [{ id: 'quarter', label: 'Quarter' }],
+    query: ({ bounds }) => ({ matchedCount: 1, points: [point], bins: [{ bounds, count: 1 }] }),
+    getPoint: () => point,
+  };
+  chart.preparedData = source;
+  slotA.append(chart);
+  try {
+    await waitUntil(() => chart.chart !== undefined, 'spatial chart should render', { timeout: 5000 });
+    await chart.updateComplete;
+    const peerBefore = chart.chart;
+
+    // Move in one synchronous task.
+    slotB.append(chart);
+    await Promise.resolve();
+    await chart.updateComplete;
+
+    expect(chart.chart === peerBefore).to.equal(true);
+    let selectedId: string | undefined;
+    chart.addEventListener('lr-spatial-point-select', (event) => {
+      selectedId = event.detail.point.id;
+    });
+    const tableButton = chart.shadowRoot!.querySelector<HTMLButtonElement>('[part="data-table"] button');
+    expect(tableButton !== null).to.equal(true);
+    tableButton!.click();
+    expect(selectedId).to.equal('east');
+    expect(await chart.revealSourcePoint('east')).to.equal(true);
+  } finally {
+    host.remove();
+  }
+});

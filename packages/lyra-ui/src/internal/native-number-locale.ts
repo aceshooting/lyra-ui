@@ -6,7 +6,7 @@ function numberSignature(locale: string): string {
   const format = getNumberFormat(locale);
   const known = signatures.get(format);
   if (known !== undefined) return known;
-  const signature = format.format(-12345.6);
+  const signature = format.format(-123456.7);
   signatures.set(format, signature);
   return signature;
 }

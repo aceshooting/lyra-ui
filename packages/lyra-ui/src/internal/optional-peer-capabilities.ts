@@ -1,4 +1,5 @@
 import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-mode-attribute-warning.js';
+import { isObjectLike } from './object-guards.js';
 import { classifyOptionalPeerImportError } from './optional-peer-failure.js';
 
 /**
@@ -14,7 +15,7 @@ export interface HtmlSanitizer {
 
 /** Returns an ESM default export when present, otherwise the original value. */
 export function unwrapOptionalPeerDefault(value: unknown): unknown {
-  if (!isPeerObject(value)) return value;
+  if (!isObjectLike(value)) return value;
   return 'default' in value ? value.default : value;
 }
 
@@ -35,9 +36,7 @@ export function resolveOptionalPeerCapability<Capability>(
 }
 
 /** Whether an optional-peer value is a non-null object or a function: the only values with members to read. */
-export function isPeerObject(value: unknown): value is object {
-  return (typeof value === 'object' && value !== null) || typeof value === 'function';
-}
+export { isObjectLike as isPeerObject };
 
 /**
  * Whether an optional-peer value is an object or function whose every named member is callable:
@@ -47,7 +46,7 @@ export function hasPeerMethods<Name extends string>(
   value: unknown,
   ...names: readonly Name[]
 ): value is Record<Name, (...args: never[]) => unknown> {
-  return isPeerObject(value) && names.every((name) => typeof (value as Record<string, unknown>)[name] === 'function');
+  return isObjectLike(value) && names.every((name) => typeof (value as Record<string, unknown>)[name] === 'function');
 }
 
 /** Narrows an unknown optional-peer value to the sanitizer capability Lyra uses. */

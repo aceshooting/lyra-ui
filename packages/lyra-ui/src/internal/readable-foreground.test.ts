@@ -38,3 +38,60 @@ it('skips unresolved theme colors and uses a white surface fallback for a transl
     expect(empty.resolve('#ffffff')).to.equal(undefined);
   } finally { scope.remove(); }
 });
+
+it('composites translucent foreground candidates over the background fill before scoring contrast', () => {
+  expect(
+    pickReadableForeground([255, 255, 255], [
+      ['transparent', [0, 0, 0, 0]],
+      ['faint', [0, 0, 0, 0.2]],
+      ['black', [0, 0, 0, 1]],
+    ]),
+  ).to.equal('black');
+  expect(
+    pickReadableForeground([255, 255, 255], [
+      ['strong', [0, 0, 0, 0.8]],
+      ['black', [0, 0, 0, 1]],
+    ]),
+  ).to.equal('strong');
+
+  const scope = document.createElement('div');
+  document.body.append(scope);
+  try {
+    const resolver = new ReadableForegroundResolver(scope, ['transparent', 'rgba(0, 0, 0, 0.2)', '#000000', '#ffffff']);
+    expect(resolver.resolve('#ffffff')).to.equal('#000000');
+    expect(resolver.resolve('#000000')).to.equal('#ffffff');
+  } finally {
+    scope.remove();
+  }
+});
+
+it('bounds the per-fill resolution memo so unbounded dynamic fills cannot grow memory forever', () => {
+  const scope = document.createElement('div');
+  document.body.append(scope);
+  const origGetComputedStyle = window.getComputedStyle.bind(window);
+  let styleReads = 0;
+  window.getComputedStyle = ((...args: Parameters<typeof window.getComputedStyle>) => {
+    styleReads += 1;
+    return origGetComputedStyle(...args);
+  }) as typeof window.getComputedStyle;
+  try {
+    const resolver = new ReadableForegroundResolver(scope, ['#000000', '#ffffff']);
+    for (let index = 0; index < 520; index += 1) {
+      const r = (index >> 4) & 0xff;
+      const g = index & 0x0f;
+      expect(resolver.resolve(`rgb(${r}, ${g}, 0)`)).to.equal('#ffffff');
+    }
+    // The most recent entry is still cached (0 style reads).
+    styleReads = 0;
+    expect(resolver.resolve('rgb(32, 7, 0)')).to.equal('#ffffff');
+    expect(styleReads).to.equal(0);
+
+    // The oldest entry was evicted once the 512-entry cap was exceeded, so resolving it recomputes.
+    styleReads = 0;
+    expect(resolver.resolve('rgb(0, 0, 0)')).to.equal('#ffffff');
+    expect(styleReads).to.be.greaterThan(0);
+  } finally {
+    window.getComputedStyle = origGetComputedStyle;
+    scope.remove();
+  }
+});

@@ -2,11 +2,13 @@
  *  not reinterpret them as its own activation, selection or drag. One vocabulary for every owner. */
 export const NESTED_INTERACTIVE_SELECTOR = [
   'a[href]', 'area[href]', 'button', 'input', 'select', 'textarea', 'summary', 'label',
-  'audio[controls]', 'video[controls]', '[contenteditable]:not([contenteditable="false"])',
+  'audio[controls]', 'video[controls]', '[contenteditable]:not([contenteditable="false" i])',
   '[tabindex]:not([tabindex="-1"])', '[role="button"]', '[role="link"]', '[role="checkbox"]',
-  '[role="combobox"]', '[role="listbox"]', '[role="menu"]', '[role="menuitem"]', '[role="option"]',
-  '[role="radio"]', '[role="separator"]', '[role="slider"]', '[role="spinbutton"]',
-  '[role="switch"]', '[role="tab"]', '[role="textbox"]',
+  '[role="combobox"]', '[role="listbox"]', '[role="menu"]', '[role="menuitem"]',
+  '[role="menuitemcheckbox"]', '[role="menuitemradio"]', '[role="option"]',
+  '[role="radio"]', '[role="searchbox"]', '[role="separator"][tabindex]:not([tabindex="-1"])',
+  '[role="slider"]', '[role="spinbutton"]', '[role="switch"]', '[role="tab"]',
+  '[role="textbox"]', '[role="treeitem"]',
 ].join(',');
 
 /** The first nested interactive element on `event`'s composed path before the first target that

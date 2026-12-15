@@ -351,3 +351,134 @@ it('refreshes cached composed ancestors when a slotted host moves to another slo
     controller.stop();
   }
 });
+
+it('cancels a pending animation frame on the old window and reschedules on the new document window on adoption', async () => {
+  const { host } = createRenderedHost();
+  const iframe = document.createElement('iframe');
+  iframe.dataset['renderedStateTest'] = '';
+  document.body.append(iframe);
+  const iframeDoc = iframe.contentDocument!;
+  const iframeWin = iframe.contentWindow!;
+
+  const mainScheduled: number[] = [];
+  const mainCancelled: number[] = [];
+  const origMainRaf = window.requestAnimationFrame.bind(window);
+  const origMainCancel = window.cancelAnimationFrame.bind(window);
+  const origIframeRaf = iframeWin.requestAnimationFrame.bind(iframeWin);
+  let iframeRafCalls = 0;
+
+  window.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    const id = origMainRaf(cb);
+    mainScheduled.push(id);
+    return id;
+  }) as typeof window.requestAnimationFrame;
+  window.cancelAnimationFrame = ((id: number) => {
+    mainCancelled.push(id);
+    origMainCancel(id);
+  }) as typeof window.cancelAnimationFrame;
+  iframeWin.requestAnimationFrame = ((cb: FrameRequestCallback) => {
+    iframeRafCalls += 1;
+    return origIframeRaf(cb);
+  }) as typeof iframeWin.requestAnimationFrame;
+
+  const controller = new RenderedStateController(host, () => null, () => undefined);
+  try {
+    controller.start();
+    expect(mainScheduled.length).to.equal(1);
+    const firstMainFrame = mainScheduled[0]!;
+
+    iframeDoc.body.append(iframeDoc.adoptNode(host));
+    controller.check();
+
+    expect(mainCancelled).to.include(firstMainFrame);
+    expect(iframeRafCalls).to.equal(1);
+  } finally {
+    controller.stop();
+    window.requestAnimationFrame = origMainRaf;
+    window.cancelAnimationFrame = origMainCancel;
+    iframeWin.requestAnimationFrame = origIframeRaf;
+    iframe.remove();
+  }
+});
+
+it('does not clobber frame polling scheduled by a reentrant check() inside onChange()', async () => {
+  const { host } = createRenderedHost();
+  let currentTarget: HTMLElement | null = host;
+  const states: boolean[] = [];
+  let switchedToLazy = false;
+
+  const controller = new RenderedStateController(
+    host,
+    () => currentTarget,
+    (rendered) => {
+      states.push(rendered);
+      if (rendered && !switchedToLazy) {
+        switchedToLazy = true;
+        currentTarget = null;
+        controller.check();
+      }
+    },
+  );
+  try {
+    controller.start();
+    expect(states).to.deep.equal([true, false]);
+
+    // Later the lazy target reappears without any DOM mutation on host: only a surviving RAF poll
+    // from the inner check() can detect it.
+    const lateTarget = document.createElement('div');
+    lateTarget.dataset['renderedStateTest'] = '';
+    lateTarget.style.inlineSize = '10px';
+    lateTarget.style.blockSize = '10px';
+    document.body.append(lateTarget);
+    currentTarget = lateTarget;
+
+    await waitForState(states, 3);
+    expect(states).to.deep.equal([true, false, true]);
+  } finally {
+    controller.stop();
+  }
+});
+
+it('skips a sibling subscription stopped during the same mutation batch', async () => {
+  const { wrapper, host } = createRenderedHost();
+  const secondHost = document.createElement('div');
+  secondHost.style.inlineSize = '10px';
+  secondHost.style.blockSize = '10px';
+  wrapper.append(secondHost);
+
+  const firstStates: boolean[] = [];
+  const secondStates: boolean[] = [];
+  let secondTargetReads = 0;
+  const second = new RenderedStateController(
+    secondHost,
+    () => {
+      secondTargetReads += 1;
+      return secondHost;
+    },
+    (rendered) => secondStates.push(rendered),
+  );
+  const first = new RenderedStateController(host, (rendered) => {
+    firstStates.push(rendered);
+    if (!rendered) second.stop();
+  });
+
+  try {
+    first.start();
+    second.start();
+    expect(firstStates).to.deep.equal([true]);
+    expect(secondStates).to.deep.equal([true]);
+    secondTargetReads = 0;
+
+    wrapper.style.display = 'none';
+    await waitForState(firstStates, 2);
+    // Flush microtasks/frames to ensure second never fires late.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+    expect(firstStates).to.deep.equal([true, false]);
+    expect(secondStates).to.deep.equal([true]);
+    expect(secondTargetReads, 'stopped sibling subscription is never notified').to.equal(0);
+  } finally {
+    first.stop();
+    second.stop();
+  }
+});

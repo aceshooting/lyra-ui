@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing';
-import { createOptionalPeerLoader } from './optional-peer-capabilities.js';
+import { isObjectLike } from './object-guards.js';
+import { createOptionalPeerLoader, isPeerObject } from './optional-peer-capabilities.js';
 
 interface Greeter {
   greet(): string;
@@ -216,6 +217,17 @@ describe('createOptionalPeerLoader', () => {
       expect((await loader.get()) === greeter).to.equal(true);
     });
     expect(messages).to.deep.equal(['test peer unavailable']);
+  });
+});
+
+describe('isPeerObject', () => {
+  it('re-exports isObjectLike from object-guards without duplicating the predicate', () => {
+    expect(isPeerObject === isObjectLike).to.equal(true);
+    expect(isPeerObject({})).to.equal(true);
+    expect(isPeerObject(() => undefined)).to.equal(true);
+    expect(isPeerObject(null)).to.equal(false);
+    expect(isPeerObject(undefined)).to.equal(false);
+    expect(isPeerObject('x')).to.equal(false);
   });
 });
 

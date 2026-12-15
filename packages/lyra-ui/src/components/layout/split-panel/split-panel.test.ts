@@ -800,6 +800,41 @@ it('lets a resize-request listener take ownership of the position without a stal
   expect(events).to.deep.equal(['request']);
 });
 
+it('keeps an active drag alive when a resize-request listener writes position and triggers a nested vetoed request', async () => {
+  const element = (await fixture(html`
+    <lr-split-panel style="inline-size:400px;block-size:100px"></lr-split-panel>
+  `)) as LyraSplitPanel;
+  const handle = divider(element);
+  handle.setPointerCapture = () => {};
+  const rect = handle.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const original = element.position;
+  let depth = 0;
+  let resizes = 0;
+  element.addEventListener('lr-resize-request', (event) => {
+    depth++;
+    if (depth > 1) {
+      event.preventDefault();
+      return;
+    }
+    element.position = original;
+    keydown(element, 'ArrowLeft');
+  });
+  element.addEventListener('lr-resize', () => { resizes++; });
+
+  pointer(handle, 'pointerdown', 46, x);
+  expect(handle.hasAttribute('data-dragging')).to.equal(true);
+  pointer(window, 'pointermove', 46, x + 40);
+
+  expect(element.position).to.equal(original);
+  expect(resizes).to.equal(0);
+  expect(
+    handle.hasAttribute('data-dragging'),
+    'the outer guard write must suppress commit without falling through to stopDragging()',
+  ).to.equal(true);
+  pointer(window, 'pointerup', 46, x + 40);
+});
+
 it('ends an in-flight drag when inherited direction changes', async () => {
   const wrapper = await fixture<HTMLElement>(html`
     <div dir="ltr"><lr-split-panel style="inline-size:400px;block-size:100px"></lr-split-panel></div>

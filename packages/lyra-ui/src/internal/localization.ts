@@ -1,4 +1,7 @@
-import { resolveLyraString as resolveRuntimeLyraString } from './localization-runtime.js';
+import {
+  resolveLyraString as resolveRuntimeLyraString,
+  trustedLyraDefaultStrings,
+} from './localization-runtime.js';
 
 import type {
   LyraLocaleStrings,
@@ -2275,6 +2278,18 @@ export {
   subscribeLyraLocaleRegistry,
 } from './localization-runtime.js';
 
+function freezeDefaultStrings(
+  catalog: Record<LyraMessageKey, LyraMessage>
+): Readonly<Record<LyraMessageKey, LyraMessage>> {
+  for (const message of Object.values(catalog)) {
+    if (typeof message === 'object' && message !== null) Object.freeze(message);
+  }
+  return Object.freeze(catalog);
+}
+
+export const LYRA_DEFAULT_STRINGS: Readonly<Record<LyraMessageKey, LyraMessage>> =
+  /* @__PURE__ */ freezeDefaultStrings(DEFAULT_STRINGS);
+
 /**
  * Resolve a message through the public full-catalog entry. Component classes use the lean runtime
  * directly with their generated per-class defaults, keeping this complete compatibility catalog
@@ -2293,8 +2308,6 @@ export function resolveLyraString(
     overrides,
     fallback,
     values,
-    DEFAULT_STRINGS
+    trustedLyraDefaultStrings(LYRA_DEFAULT_STRINGS)
   );
 }
-
-export const LYRA_DEFAULT_STRINGS = DEFAULT_STRINGS;

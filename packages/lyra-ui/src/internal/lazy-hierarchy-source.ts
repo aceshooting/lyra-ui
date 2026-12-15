@@ -96,7 +96,7 @@ export class HierarchySourceRuntimeGate {
   ): Promise<boolean> {
     if (!bound()) return Promise.resolve(false);
     return control()?.reveal(key) ?? this.ensure(bound)
-      .then(() => (bound() ? control()?.reveal(key) : undefined) ?? false);
+      .then((runtime) => (runtime && bound() ? control()?.reveal(key) : undefined) ?? false);
   }
 
   /** Resolves the runtime while `bound()` holds, e.g. before a pending reveal or the first source render. */

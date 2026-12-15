@@ -945,6 +945,53 @@ it('keeps the width a vetoing listener applied itself during a drag-end resize c
   expect(col().style.inlineSize).to.equal('80px');
 });
 
+it('keeps the drag-end listener width when a nested vetoed resize reopens the resize write guard', async () => {
+  const el = (await fixture(html`<lr-table></lr-table>`)) as LyraTable<Row>;
+  el.columns = [
+    {
+      key: 'name',
+      label: 'Name',
+      width: '120px',
+      minWidth: '80px',
+      resizable: true,
+      cell: (r) => r.name,
+    },
+    columns[1]!,
+  ];
+  el.rows = rows;
+  el.rowKey = (r) => r.id;
+  await el.updateComplete;
+
+  const handle = el.shadowRoot!.querySelector('[part="resize-handle"]') as HTMLElement;
+  handle.setPointerCapture = () => {};
+  handle.releasePointerCapture = () => {};
+  const col = (): HTMLElement => el.shadowRoot!.querySelector('col') as HTMLElement;
+
+  let phase = 0;
+  el.addEventListener('lr-column-resize-request', (event) => {
+    const custom = event as CustomEvent<{ columnKey: string; width: number }>;
+    if (!custom.cancelable) return;
+    phase++;
+    if (phase === 1) {
+      custom.preventDefault();
+      // First nested resize commits 80px (writing the guarded column widths).
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+      // Second nested resize re-opens the guard and is vetoed without writing.
+      handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+    } else if (phase === 3) {
+      custom.preventDefault();
+    }
+  });
+
+  handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 12, clientX: 100 }));
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 12, clientX: 160 }));
+  await el.updateComplete;
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 12, clientX: 160 }));
+  await el.updateComplete;
+
+  expect(col().style.inlineSize).to.equal('80px');
+});
+
 it('mirrors resize ArrowLeft/ArrowRight under RTL and passes axe populated', async () => {
   const el = (await fixture(html`<lr-table dir="rtl"></lr-table>`)) as LyraTable<Row>;
   el.columns = [

@@ -1,15 +1,82 @@
+function isAsciiWhitespace(ch: string): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\f' || ch === '\r';
+}
+
+/** HTML Living Standard srcset candidate scanner; preserves commas inside URLs such as `data:`
+ *  URIs and CDN transform paths while respecting parenthesized descriptors. */
+function scanSrcsetCandidates(srcset: string): Array<{ url: string; descriptors: string[] }> {
+  const entries: Array<{ url: string; descriptors: string[] }> = [];
+  const length = srcset.length;
+  let pos = 0;
+
+  while (pos < length) {
+    while (pos < length && (isAsciiWhitespace(srcset[pos]!) || srcset[pos] === ',')) pos++;
+    if (pos >= length) break;
+
+    const urlStart = pos;
+    while (pos < length && !isAsciiWhitespace(srcset[pos]!)) pos++;
+    let url = srcset.slice(urlStart, pos);
+
+    const descriptors: string[] = [];
+    if (url.endsWith(',')) {
+      let end = url.length;
+      while (end > 0 && url[end - 1] === ',') end--;
+      url = url.slice(0, end);
+    } else {
+      while (pos < length && isAsciiWhitespace(srcset[pos]!)) pos++;
+      let inParens = false;
+      let current = '';
+      while (pos < length) {
+        const ch = srcset[pos]!;
+        if (inParens) {
+          current += ch;
+          if (ch === ')') inParens = false;
+          pos++;
+        } else if (isAsciiWhitespace(ch)) {
+          if (current !== '') {
+            descriptors.push(current);
+            current = '';
+          }
+          pos++;
+          while (pos < length && isAsciiWhitespace(srcset[pos]!)) pos++;
+        } else if (ch === ',') {
+          pos++;
+          break;
+        } else {
+          if (ch === '(') inParens = true;
+          current += ch;
+          pos++;
+        }
+      }
+      if (current !== '') descriptors.push(current);
+    }
+
+    if (url) entries.push({ url, descriptors });
+  }
+  return entries;
+}
+
 /** Largest-needed candidate of an `<img srcset>` list; blank when the list has no usable URL. */
 export function chooseSrcsetCandidate(srcset: string, sizes: string, view: Window | null): string {
   const candidates: { url: string; width?: number; density?: number }[] = [];
-  for (const entry of srcset.split(',')) {
-    const [url, descriptor = ''] = entry.trim().split(/\s+/);
-    if (!url) continue;
-    const match = /^(\d+(?:\.\d+)?)([wx])$/.exec(descriptor);
-    candidates.push({
-      url,
-      width: match?.[2] === 'w' ? Number(match[1]) : undefined,
-      density: match?.[2] === 'x' ? Number(match[1]) : match ? undefined : 1,
-    });
+  for (const { url, descriptors } of scanSrcsetCandidates(srcset)) {
+    if (descriptors.length === 0) {
+      candidates.push({ url, density: 1 });
+      continue;
+    }
+    if (descriptors.length > 1) continue;
+    const descriptor = descriptors[0]!;
+    const widthMatch = /^(\d+)w$/.exec(descriptor);
+    if (widthMatch) {
+      const width = Number(widthMatch[1]);
+      if (width > 0) candidates.push({ url, width });
+      continue;
+    }
+    const densityMatch = /^(\d+(?:\.\d+)?|\.\d+)x$/.exec(descriptor);
+    if (densityMatch) {
+      const density = Number(densityMatch[1]);
+      if (density > 0) candidates.push({ url, density });
+    }
   }
   if (candidates.length === 0) return '';
   const ratio = view?.devicePixelRatio && Number.isFinite(view.devicePixelRatio) ? view.devicePixelRatio : 1;

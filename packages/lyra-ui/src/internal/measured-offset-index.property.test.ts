@@ -129,4 +129,32 @@ describe('measured offset index properties', () => {
     safe.set(1, 4);
     expect(safe.total).to.equal(7);
   });
+
+  it('early-returns on same-length resize and grows directly across power-of-two boundaries', () => {
+    const index = new MeasuredOffsetIndex(12, 0);
+    index.resize(0);
+    expect(index.length).to.equal(0);
+    expect(index.total).to.equal(0);
+    for (const target of [1, 2, 4, 7, 16, 16, 33]) {
+      index.resize(target);
+      expect(index.length).to.equal(target);
+      expect(index.total).to.equal(target * 12);
+      for (let i = 0; i <= target; i += 1) expect(index.offsetOf(i)).to.equal(i * 12);
+    }
+    index.set(5, 50);
+    index.resize(33);
+    expect(index.heightAt(5)).to.equal(50);
+    expect(index.total).to.equal(32 * 12 + 50);
+  });
+
+  it('appends without NaN subtraction overflow when preceding heights reach MAX_VALUE', () => {
+    const index = new MeasuredOffsetIndex(10, 0, { maximumTotal: Number.MAX_VALUE });
+    index.append([Number.MAX_VALUE, Number.MAX_VALUE, 5, 6, 7, 8]);
+    expect(Number.isNaN(index.total)).to.equal(false);
+    expect(index.total).to.equal(Number.MAX_VALUE);
+    index.set(0, 1);
+    index.set(1, 2);
+    expect(index.total).to.equal(1 + 2 + 5 + 6 + 7 + 8);
+    expect(index.offsetOf(4)).to.equal(1 + 2 + 5 + 6);
+  });
 });

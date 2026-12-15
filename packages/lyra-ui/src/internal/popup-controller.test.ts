@@ -166,6 +166,45 @@ describe('PopupController', () => {
     wrapper.querySelector('#outside')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
     expect(pointers).to.equal(1);
   });
+
+  it('resolves pre-emit waiters before emitting so reentrant waiters in lr-after-* listeners stay pending', async () => {
+    const wrapper = await fixture<HTMLElement>(html`<div><span id="host"></span></div>`);
+    const host = Object.assign(wrapper.querySelector<HTMLElement>('#host')!, { updateComplete: Promise.resolve() });
+    let reentrantShow: Promise<void> | undefined;
+    let reentrantHide: Promise<void> | undefined;
+    const order: string[] = [];
+
+    const controller = new PopupController({
+      host,
+      popup: () => null,
+      emit: (name) => {
+        order.push(`emit:${name}`);
+        if (name === 'lr-after-show' && !reentrantShow) {
+          reentrantShow = controller.wait(true);
+        } else if (name === 'lr-after-hide' && !reentrantHide) {
+          reentrantHide = controller.wait(false);
+        }
+        return false;
+      },
+      onPointer: () => undefined,
+    });
+
+    const firstShow = controller.wait(true);
+    void firstShow.then(() => { order.push('resolved:first-show'); });
+    await controller.settle('lr-after-show');
+    expect(await settled(firstShow)).to.equal(true);
+    expect(order).to.deep.equal(['emit:lr-after-show', 'resolved:first-show']);
+    expect(await settled(reentrantShow!), 'reentrant show waiter must remain pending until the next settle').to.equal(false);
+
+    // Same contract for lr-after-hide.
+    const firstHide = controller.wait(false);
+    await controller.settle('lr-after-hide');
+    expect(await settled(firstHide)).to.equal(true);
+    expect(await settled(reentrantHide!), 'reentrant hide waiter must remain pending until the next settle').to.equal(false);
+
+    controller.cancel();
+    await Promise.all([reentrantShow, reentrantHide]);
+  });
 });
 
 describe('outsidePressHandler', () => {

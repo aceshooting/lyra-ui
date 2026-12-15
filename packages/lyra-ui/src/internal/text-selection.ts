@@ -90,22 +90,58 @@ export function nextNodeWithin(root: Node, node: Node, descend: boolean): Node |
   return null;
 }
 
+function isCharacterDataNode(node: Node): boolean {
+  const type = node.nodeType;
+  return type === 3 || type === 4 || type === 7 || type === 8;
+}
+
+/** First node in pre-order within `ancestor` that may intersect `range`, plus the exclusive stop
+ *  node strictly past `range` (`null` when `range` runs to the end of `ancestor`). */
+export function rangeTraversalBounds(range: Range): {
+  ancestor: Node;
+  start: Node | null;
+  stop: Node | null;
+} {
+  const ancestor = range.commonAncestorContainer;
+  if (range.collapsed) return { ancestor, start: null, stop: null };
+  const { startContainer, startOffset, endContainer, endOffset } = range;
+  let start: Node | null;
+  if (isCharacterDataNode(startContainer)) {
+    start = startContainer;
+  } else if (startOffset < startContainer.childNodes.length) {
+    start = startContainer.childNodes[startOffset] ?? null;
+  } else {
+    start = nextNodeWithin(ancestor, startContainer, false);
+  }
+  let stop: Node | null;
+  if (isCharacterDataNode(endContainer)) {
+    stop = nextNodeWithin(ancestor, endContainer, false);
+  } else if (endOffset === 0) {
+    stop = endContainer;
+  } else if (endOffset < endContainer.childNodes.length) {
+    stop = endContainer.childNodes[endOffset] ?? null;
+  } else {
+    stop = nextNodeWithin(ancestor, endContainer, false);
+  }
+  return { ancestor, start, stop };
+}
+
 export function boundedRangeText(range: Range, maxCodeUnits: number): string {
-  if (maxCodeUnits <= 0) return '';
-  if (range.startContainer === range.endContainer && range.startContainer.nodeType === Node.TEXT_NODE) {
+  if (maxCodeUnits <= 0 || range.collapsed) return '';
+  if (range.startContainer === range.endContainer && range.startContainer.nodeType === 3) {
     return (range.startContainer as Text).data.slice(
       range.startOffset,
       Math.min(range.endOffset, range.startOffset + maxCodeUnits),
     );
   }
-  const root = range.commonAncestorContainer;
-  let node: Node | null = root.nodeType === Node.TEXT_NODE ? root : root.firstChild;
+  const { ancestor, start, stop } = rangeTraversalBounds(range);
+  let node = start;
   let visited = 0;
   let text = '';
-  while (node && visited < TEXT_QUOTE_LIMITS.maxTraversalNodes && text.length < maxCodeUnits) {
+  while (node && node !== stop && visited < TEXT_QUOTE_LIMITS.maxTraversalNodes && text.length < maxCodeUnits) {
     visited++;
-    const next = node === root ? null : nextNodeWithin(root, node, true);
-    if (node.nodeType === Node.TEXT_NODE) {
+    const next = node === ancestor ? null : nextNodeWithin(ancestor, node, true);
+    if (node.nodeType === 3) {
       let included = false;
       try {
         included = range.intersectsNode(node);
@@ -114,9 +150,11 @@ export function boundedRangeText(range: Range, maxCodeUnits: number): string {
       }
       if (included) {
         const value = (node as Text).data;
-        const start = node === range.startContainer ? range.startOffset : 0;
-        const end = node === range.endContainer ? range.endOffset : value.length;
-        text += value.slice(start, Math.min(end, start + maxCodeUnits - text.length));
+        const from = node === range.startContainer ? range.startOffset : 0;
+        const to = node === range.endContainer ? range.endOffset : value.length;
+        if (to > from) {
+          text += value.slice(from, Math.min(to, from + maxCodeUnits - text.length));
+        }
       }
     }
     node = next;

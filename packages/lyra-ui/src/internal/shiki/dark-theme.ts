@@ -2,9 +2,19 @@ import { relativeLuminance } from '../color-math.js';
 import { getScratchCtx } from '../canvas.js';
 import { readCanvasRgba } from '../canvas-color.js';
 
+const RGB_COMMA =
+  /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%?))?\s*\)$/i;
+const RGB_SPACE =
+  /^rgba?\(\s*(\d+)\s+(\d+)\s+(\d+)(?:\s*\/\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(%?))?\s*\)$/i;
+
 function parseRgbTriplet(value: string): [number, number, number] | null {
-  const match = value.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/);
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
+  const match = value.match(RGB_COMMA) ?? value.match(RGB_SPACE);
+  if (!match) return null;
+  if (match[4] !== undefined) {
+    const alpha = Number(match[4]);
+    if (!Number.isFinite(alpha) || alpha <= 0) return null;
+  }
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
 /** Resolves a computed built-in CSS color to an sRGB triple. Most computed colors serialize as

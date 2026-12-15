@@ -145,7 +145,7 @@ export function TextViewerTarget(
     private lastPaintSearchActiveIndex = -2;
     private lastPaintHandle?: HighlightHandle;
     private readonly disconnectWaiters = new Set<() => void>();
-    /** Bumped by every `search()`, `clearSearch()` and disconnect; a waiting search publishes only while it is current. */
+    /** Bumped by every `search()` and `clearSearch()`; a waiting search publishes only while connected and current. */
     private searchRequest = 0;
 
     /** Viewer-specific hook for the rendered document region. */
@@ -310,10 +310,9 @@ export function TextViewerTarget(
     /** The fallback highlighter wraps text in `<mark>` and therefore replaces text nodes without
      * changing their semantic content. Rebind the cached index to the replacement nodes while
      * preserving its folded corpus and occurrence cache. */
-    private discardFallbackNodeCache(): void {
+    private discardFallbackNodeCache(root: Element | null = this.selectionRoot): void {
       if (supportsCustomHighlights(this.ownerDocument)) return;
       this.contentObserver?.takeRecords();
-      const root = this.selectionRoot;
       if (!root) {
         this.textScope = undefined;
         this.invalidateTextIndex();
@@ -366,7 +365,7 @@ export function TextViewerTarget(
       this.lastSearchGeneration = -1;
       this.lastSearchLocale = '';
       // A newer search, a clear or a disconnect during the wait owns the published state now.
-      if (!(await this.waitForUpdateOrDisconnect()) || request !== this.searchRequest) return 0;
+      if (!(await this.waitForUpdateOrDisconnect()) || !this.isConnected || request !== this.searchRequest) return 0;
       this.updateSearchRanges();
       this.searchActiveIndex = this.searchMatches.length > 0 ? 0 : -1;
       this.paintRanges();
@@ -377,8 +376,9 @@ export function TextViewerTarget(
         matchCountExact: this.searchMatchCountExact,
         activeIndex: this.searchActiveIndex,
       });
+      if (!this.isConnected || request !== this.searchRequest) return 0;
       await this.scrollSearchMatch();
-      return request === this.searchRequest ? matchCount : 0;
+      return this.isConnected && request === this.searchRequest ? matchCount : 0;
     }
 
     /** Moves the active match to the next retained match, wrapping at the end, and scrolls it
@@ -503,7 +503,7 @@ export function TextViewerTarget(
             this.updateComplete.then(() => true as const),
             disconnected,
           ]);
-          if (completed) return true;
+          if (completed) return this.isConnected;
         } finally {
           this.disconnectWaiters.delete(resolveDisconnect);
         }
@@ -587,6 +587,11 @@ export function TextViewerTarget(
         this.lastPaintSearchActiveIndex === this.searchActiveIndex &&
         this.lastPaintHandle === this.searchHandle
       ) return;
+      // On the fallback `<mark>` path, unwrap prior marks before resolving the next pass so newly
+      // materialized Ranges target live, unwrapped text nodes instead of nodes detached on repaint.
+      if (this.searchHandle.prepareRepaint()) {
+        this.discardFallbackNodeCache(root);
+      }
       const searchGenerationIsCurrent = this.lastSearchGeneration === this.observedContentGeneration;
       const hasTextHighlight = this.highlights.some(highlight => highlight.anchor.kind === 'text-quote');
       const resolved = hasTextHighlight
@@ -616,8 +621,9 @@ export function TextViewerTarget(
         }
       }
       this.paintedRangeCount = painted;
-      paintHighlightTones(this.searchHandle, ranges, resolved.active ?? activeSearchRange);
-      this.discardFallbackNodeCache();
+      const active = resolved.active ?? activeSearchRange;
+      paintHighlightTones(this.searchHandle, ranges, active);
+      if (ranges.length > 0 || active !== null) this.discardFallbackNodeCache(root);
       this.lastPaintRoot = root;
       this.lastPaintMappingGeneration = this.observedNodeMappingGeneration;
       this.lastPaintHighlights = this.highlights;

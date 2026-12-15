@@ -2496,3 +2496,105 @@ it('retries initial autofocus for a custom element slotted into a shadow panel',
     host.remove();
   }
 });
+
+it('recomputes modal inerting when a shadow-hosted overlay host, modalRoot or auxiliaryRoot moves into an inert container', async () => {
+  // 1. Auxiliary root appended inside an already-inerted sibling container (not in allowedParents).
+  const sidebar = document.createElement('aside');
+  sidebar.dataset['overlayBackground'] = '';
+  const sidebarOther = document.createElement('button');
+  sidebarOther.textContent = 'Other sidebar button';
+  sidebar.append(sidebarOther);
+  document.body.append(sidebar);
+
+  const overlay = createOverlay(document, 'moves-aux');
+  const auxRoot = document.createElement('div');
+  const auxButton = document.createElement('button');
+  auxButton.textContent = 'Aux action';
+  auxRoot.append(auxButton);
+
+  const handle = activateOverlay({
+    host: overlay.host,
+    panel: () => overlay.panel,
+    auxiliaryRoots: () => [auxRoot],
+    onEscape: () => undefined,
+  });
+  try {
+    expect(sidebar.inert, 'sibling container starts inert').to.equal(true);
+    sidebar.append(auxRoot);
+    await waitUntil(
+      () => !sidebar.inert && sidebarOther.inert && !auxRoot.inert,
+      'appending auxiliaryRoot into an inert container un-inerts its ancestor path',
+    );
+  } finally {
+    handle.deactivate({ restoreFocus: false });
+    sidebar.remove();
+  }
+
+  // 2. modalRoot inside a moved wrapper appended into an inert container.
+  const modalBox = document.createElement('section');
+  modalBox.dataset['overlayBackground'] = '';
+  const modalBoxSibling = document.createElement('button');
+  modalBox.append(modalBoxSibling);
+  document.body.append(modalBox);
+
+  const modalOverlay = createOverlay(document, 'moves-modal-root');
+  const externalModalWrapper = document.createElement('div');
+  const externalModalRoot = document.createElement('div');
+  externalModalWrapper.append(externalModalRoot);
+
+  const modalHandle = activateOverlay({
+    host: modalOverlay.host,
+    panel: () => externalModalRoot,
+    modalRoot: () => externalModalRoot,
+    onEscape: () => undefined,
+  });
+  try {
+    expect(modalBox.inert).to.equal(true);
+    modalBox.append(externalModalWrapper);
+    await waitUntil(
+      () => !modalBox.inert && modalBoxSibling.inert && !externalModalRoot.inert,
+      'appending a subtree containing modalRoot un-inerts its ancestor path',
+    );
+  } finally {
+    modalHandle.deactivate({ restoreFocus: false });
+    modalBox.remove();
+  }
+
+  // 3. Shadow-hosted overlay host whose outer shadow wrapper is connected into a container outside allowedParents.
+  const shellContainer = document.createElement('section');
+  shellContainer.dataset['overlayBackground'] = '';
+  const shellSibling = document.createElement('button');
+  shellContainer.append(shellSibling);
+  const pageSibling = document.createElement('button');
+  pageSibling.dataset['overlayBackground'] = '';
+  document.body.append(shellContainer, pageSibling);
+
+  const shadowWrapper = document.createElement('div');
+  const shadow = shadowWrapper.attachShadow({ mode: 'open' });
+  const innerHost = document.createElement('section');
+  const innerPanel = document.createElement('div');
+  innerPanel.tabIndex = -1;
+  innerHost.append(innerPanel);
+  shadow.append(innerHost);
+
+  const shadowHandle = activateOverlay({
+    host: innerHost,
+    panel: () => innerPanel,
+    onEscape: () => undefined,
+  });
+  try {
+    // Initially disconnected so allowedParents is empty; inserting shadowWrapper into shellContainer
+    // requires composedContains(shadowWrapper, innerHost) to trigger inert recomputation.
+    expect(shellSibling.inert).to.equal(false);
+    shellContainer.append(shadowWrapper);
+    await waitUntil(
+      () => !shellContainer.inert && shellSibling.inert && pageSibling.inert && !shadowWrapper.inert,
+      'inserting a shadow host containing entry.host recomputes modal inerting across the shadow boundary',
+    );
+  } finally {
+    shadowHandle.deactivate({ restoreFocus: false });
+    shadowWrapper.remove();
+    shellContainer.remove();
+    pageSibling.remove();
+  }
+});

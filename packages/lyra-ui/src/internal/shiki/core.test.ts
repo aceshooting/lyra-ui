@@ -309,4 +309,98 @@ describe('peer-neutral helpers', () => {
       dispose(afterMutation);
     }
   });
+
+  it('uses null-prototype maps for resolvedShikiLanguages and langAlias so Object.prototype keys never collide', async function () {
+    this.timeout(60_000);
+    const grammar = uniqueGrammar();
+    const protoKey = '__proto__';
+    const mixed = Object.create(null) as Record<string, ShikiLanguageRegistration | ShikiLanguageLoader>;
+    mixed[protoKey] = grammar;
+    mixed['toString'] = grammar;
+    mixed['constructor'] = grammar;
+    mixed['lazy'] = () => Promise.resolve(grammar);
+
+    const subset = resolvedShikiLanguages(mixed);
+    expect(Object.getPrototypeOf(subset)).to.equal(null);
+    expect(Object.keys(subset).sort()).to.deep.equal(['__proto__', 'constructor', 'toString']);
+    expect(subset[protoKey] === grammar).to.equal(true);
+
+    const core = await loadShikiHighlighterCore(subset);
+    const emptyCore = await loadShikiHighlighterCore({});
+    try {
+      expect(core).to.not.equal(null);
+      for (const key of [protoKey, 'toString', 'constructor']) {
+        expect(core!.codeToHtml('alpha', { lang: key, themes: SHIKI_THEMES }), key)
+          .to.match(/<span style="[^"]*">alpha<\/span>/);
+      }
+      expect(emptyCore).to.not.equal(null);
+      expect(await ensureShikiLanguageLoaded(emptyCore!, protoKey, () => Promise.resolve(grammar))).to.equal(true);
+      expect(await ensureShikiLanguageLoaded(emptyCore!, 'toString', () => Promise.resolve(grammar))).to.equal(true);
+      expect(emptyCore!.codeToHtml('alpha', { lang: protoKey, themes: SHIKI_THEMES }))
+        .to.match(/<span style="[^"]*">alpha<\/span>/);
+      expect(emptyCore!.codeToHtml('alpha', { lang: 'toString', themes: SHIKI_THEMES }))
+        .to.match(/<span style="[^"]*">alpha<\/span>/);
+    } finally {
+      dispose(core);
+      dispose(emptyCore);
+    }
+  });
+
+  it('shares companion WeakMaps across compatible module copies and lazy-initializes a legacy v1 registry', async function () {
+    this.timeout(60_000);
+    const other = (await import(new URL('./core.ts?other-copy', import.meta.url).href)) as typeof import('./core.js');
+    const grammar = deepFrozen(uniqueGrammar());
+    const mixed = Object.freeze({ lazy: () => Promise.resolve(grammar) });
+    expect(other.resolvedShikiLanguages(mixed) === resolvedShikiLanguages(mixed)).to.equal(true);
+
+    const core = recordingCore();
+    let loads = 0;
+    const loader: ShikiLanguageLoader = () => {
+      loads += 1;
+      return Promise.resolve(grammar);
+    };
+    const first = ensureShikiLanguageLoaded(core, 'shared-key', loader);
+    const second = other.ensureShikiLanguageLoaded(core, 'shared-key', loader);
+    expect(first === second).to.equal(true);
+    expect(await first).to.equal(true);
+    expect(loads).to.equal(1);
+
+    const directFrozen = await loadShikiHighlighterCore(Object.freeze({}));
+    let afterCrossCopyMutation: ShikiHighlighterCore | null = null;
+    try {
+      expect(directFrozen).to.not.equal(null);
+      expect(await other.ensureShikiLanguageLoaded(directFrozen!, 'lazy', () => Promise.resolve(grammar))).to.equal(true);
+      afterCrossCopyMutation = await loadShikiHighlighterCore(Object.freeze({}));
+      expect(afterCrossCopyMutation !== null && afterCrossCopyMutation !== directFrozen).to.equal(true);
+    } finally {
+      dispose(directFrozen);
+      dispose(afterCrossCopyMutation);
+    }
+
+    // Simulate a pre-existing v1 registry created without the four companion fields.
+    const registryKey = Symbol.for('@aceshooting/lyra-ui.shiki-core.v1');
+    const view = window as unknown as Record<symbol, Record<string, unknown> | undefined>;
+    const previous = view[registryKey];
+    view[registryKey] = {
+      engineFactory: () => createJavaScriptRegexEngine(),
+      highlighterCores: new WeakMap(),
+      recentHighlighterCores: [],
+      coreLangAliases: new WeakMap(),
+      highlighterCoreLoaderForTesting: undefined,
+    };
+    try {
+      const legacy = (await import(new URL('./core.ts?legacy-v1-registry', import.meta.url).href)) as typeof import('./core.js');
+      const legacyMixed = { lazy: () => Promise.resolve(grammar) };
+      const derived = legacy.resolvedShikiLanguages(legacyMixed);
+      expect(legacy.resolvedShikiLanguages(legacyMixed) === derived).to.equal(true);
+      const legacyCore = recordingCore();
+      expect(await legacy.ensureShikiLanguageLoaded(legacyCore, 'k', () => Promise.resolve(grammar))).to.equal(true);
+      expect(view[registryKey]!['recentCorePromises'] instanceof WeakMap).to.equal(true);
+      expect(view[registryKey]!['loaderDerivedLanguageMaps'] instanceof WeakSet).to.equal(true);
+      expect(view[registryKey]!['resolvedLanguagesCache'] instanceof WeakMap).to.equal(true);
+      expect(view[registryKey]!['loadedLanguageSources'] instanceof WeakMap).to.equal(true);
+    } finally {
+      view[registryKey] = previous;
+    }
+  });
 });

@@ -6,15 +6,22 @@ describe('locale-number', () => {
     expect(formatLocaleNumber('en', 1234.5)).to.equal('1,234.5');
     expect(formatLocaleNumber('de', 1234.5)).to.equal('1.234,5');
   });
-  it('accepts options and is safe for non-finite values', () => {
+  it('accepts options and is safe for non-finite values and negative zero', () => {
     expect(formatLocaleNumber('en', 0.5, { style: 'percent' })).to.equal('50%');
     for (const bad of [NaN, Infinity, -Infinity]) expect(formatLocaleNumber('en', bad)).to.equal('0');
+    expect(formatLocaleNumber('en', -0)).to.equal('0');
+    expect(formatLocaleNumber('en', -0, { style: 'percent' })).to.equal('0%');
   });
-  it('keeps small nonzero shares visible', () => {
+  it('keeps small nonzero shares visible and preserves sign for negative shares', () => {
     expect(formatAdaptiveShare('en', 0.0004)).to.equal('<0.1%');
+    expect(formatAdaptiveShare('en', -0.0004)).to.equal('>-0.1%');
+    expect(formatAdaptiveShare('de', -0.0004).replace(/\s/g, ' ')).to.equal('>-0,1 %');
     expect(formatAdaptiveShare('en', 0.005)).to.equal('0.5%');
+    expect(formatAdaptiveShare('en', -0.005)).to.equal('-0.5%');
     expect(formatAdaptiveShare('en', 0.1234)).to.equal('12%');
+    expect(formatAdaptiveShare('en', -0.1234)).to.equal('-12%');
     expect(formatAdaptiveShare('en', 0)).to.equal('0%');
+    expect(formatAdaptiveShare('en', -0)).to.equal('0%');
     expect(formatAdaptiveShare('en', 1)).to.equal('100%');
     expect(formatAdaptiveShare('en', NaN)).to.equal('0%');
   });

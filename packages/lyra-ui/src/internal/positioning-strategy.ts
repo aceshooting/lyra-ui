@@ -107,13 +107,24 @@ export class PositioningStrategyState {
   /** `hoist` reads as `value === 'fixed'`. */
   get hoist(): boolean { return this.value === 'fixed'; }
 
-  /** Writes a strategy (invalid resolves to the default) and requests both property updates. */
+  /**
+   * Writes a strategy and requests property updates when either the resolved value or explicit
+   * ownership changes. Nullish values clear the authored override so cascading defaults apply again;
+   * unsupported non-nullish values normalize to an explicit default.
+   */
   set(next: unknown): void {
-    const normalized = PLACE_STRATEGY_CONVERTER.normalize(next) ?? this.fallback;
+    const previousExplicit = this.explicit;
     const old = this.value;
-    this.explicit = normalized;
-    if (normalized === old) return;
-    this.host.requestUpdate('positioningStrategy', old);
+    if (next === undefined || next === null) {
+      this.explicit = undefined;
+    } else {
+      this.explicit = PLACE_STRATEGY_CONVERTER.normalize(next) ?? this.fallback;
+    }
+    const normalized = this.value;
+    if (normalized === old && this.explicit === previousExplicit) return;
+    // When only explicitness changed (`value` still equals `fallback`), pass `undefined` as the
+    // old value so Lit's `hasChanged(this.value, oldValue)` schedules an update and runs `updated()`.
+    this.host.requestUpdate('positioningStrategy', normalized === old ? undefined : old);
     if ((old === 'fixed') !== (normalized === 'fixed')) this.host.requestUpdate('hoist', old === 'fixed');
   }
 

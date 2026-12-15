@@ -56,7 +56,7 @@ export class SeparatorDragController implements ReactiveController {
 
   start(event: PointerEvent, handle: HTMLElement): boolean {
     const ownerWindow = handle.ownerDocument.defaultView;
-    if (!ownerWindow || this.handles.has(event.pointerId)) return false;
+    if (!handle.isConnected || !ownerWindow || this.handles.has(event.pointerId)) return false;
     if (this.ownerWindow && this.ownerWindow !== ownerWindow) return false;
     this.handles.set(event.pointerId, handle);
     if (!this.ownerWindow) {
@@ -95,7 +95,7 @@ export class SeparatorDragController implements ReactiveController {
 
   private readonly handleEnd = (event: PointerEvent): void => {
     if (!this.handles.has(event.pointerId)) return;
-    this.onEnd(event);
     this.end(event.pointerId);
+    this.onEnd(event);
   };
 }

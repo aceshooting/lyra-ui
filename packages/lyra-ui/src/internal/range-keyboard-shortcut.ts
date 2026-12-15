@@ -21,5 +21,5 @@ export function preserveRangeKeyboardShortcut(event: KeyboardEvent): void {
       stop();
     }, options);
   }, options);
-  setTimeout(stop, 0);
+  (range.ownerDocument.defaultView ?? globalThis).setTimeout(stop, 0);
 }

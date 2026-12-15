@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { isHtmlElement } from './dom-guards.js';
 
 /**
  * A declarative `match` constraint target: a sibling field's id (looked up in the host's own root
@@ -19,11 +20,11 @@ export function resolveMatchConstraintTarget(
   match: LyraMatchTarget,
 ): HTMLElement | null {
   if (!match) return null;
-  if (typeof match !== 'string') return match instanceof HTMLElement ? match : null;
+  if (typeof match !== 'string') return isHtmlElement(match) ? match : null;
   const root = host.getRootNode() as Document | ShadowRoot;
   if (!('getElementById' in root)) return null;
   const resolved = root.getElementById(match);
-  return resolved instanceof HTMLElement ? resolved : null;
+  return isHtmlElement(resolved) ? resolved : null;
 }
 
 /**
@@ -75,6 +76,10 @@ export class MatchConstraintController implements ReactiveController {
   }
 
   private sync(): void {
+    if (!this.host.isConnected) {
+      this.unbind();
+      return;
+    }
     const resolved = resolveMatchConstraintTarget(this.host, this.getMatch());
     if (resolved === this.target) return;
     this.unbind();

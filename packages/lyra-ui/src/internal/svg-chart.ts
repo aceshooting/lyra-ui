@@ -94,6 +94,7 @@ export class SvgChartInteraction implements ReactiveController {
   private focusedId?: string;
   private hoverId?: string;
   private keyboardId?: string;
+  private staleDetail = false;
   private overlay?: OverlayHandle;
   private expanded: boolean | null = null;
   private options?: SvgChartOptions;
@@ -134,10 +135,15 @@ export class SvgChartInteraction implements ReactiveController {
   hostConnected(): void {
     trackInputModality(this.host.ownerDocument);
     this.observePlot();
+    if (this.staleDetail) {
+      this.staleDetail = false;
+      this.requestInteractionUpdate();
+    }
   }
 
   /** Follows the rendered plot, which is replaced when a status message takes its place. */
   private observePlot(): void {
+    if (!this.host.isConnected) return;
     const plot = this.host.shadowRoot?.querySelector('svg[part~="plot"]') ?? undefined;
     if (plot === this.observedPlot) return;
     this.plotObserver.clear();
@@ -146,6 +152,7 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   hostUpdated(): void {
+    if (!this.host.isConnected) return;
     this.observePlot();
     this.config.announcer?.transition('chart-status', this.errorText ? 'error' : 'ready', this.errorText);
     const panel = () => this.host.shadowRoot?.querySelector<HTMLElement>('[part="tooltip"]') ?? null;
@@ -174,7 +181,8 @@ export class SvgChartInteraction implements ReactiveController {
     this.observedPlot = undefined;
     this.overlay?.deactivate({ restoreFocus: false });
     this.overlay = undefined;
-    this.clearDetails();
+    if (this.detailId !== undefined) this.staleDetail = true;
+    this.hoverId = this.keyboardId = undefined;
     this.restoreMarkFocus = undefined;
   }
 
@@ -246,6 +254,7 @@ export class SvgChartInteraction implements ReactiveController {
   }
 
   render(options: SvgChartOptions): TemplateResult {
+    this.staleDetail = false;
     if (this.options?.withDataTable !== options.withDataTable || this.options?.dataTableToggle !== options.dataTableToggle) {
       this.expanded = null;
     }

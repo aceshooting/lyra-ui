@@ -154,3 +154,46 @@ describe('RovingListController inside a hidden container', () => {
     expect(stops(el)).to.deep.equal(['a:0', 'b:-1']);
   });
 });
+
+class FallbackEdgeHost extends LitElement {
+  readonly roving = new RovingListController(this, {
+    items: () => [...this.renderRoot.querySelectorAll<HTMLElement>('[data-stop]')],
+  });
+
+  protected override render() {
+    return html`
+      <div role="list">
+        <fieldset disabled><button data-stop id="fs" aria-disabled="true">fieldset disabled</button></fieldset>
+        <div data-stop id="attr-disabled" disabled aria-disabled="true">attr disabled</div>
+        <div aria-hidden="true"><button data-stop id="ancestor-ah" aria-disabled="true">ancestor aria-hidden</button></div>
+        <div aria-hidden=" TRUE "><button data-stop id="ancestor-ah-ws" aria-disabled="true">ancestor aria-hidden ws</button></div>
+        <button data-stop id="self-ah-ws" aria-hidden=" TRUE " aria-disabled="true">self aria-hidden ws</button>
+        <button data-stop id="hidden-stop" hidden aria-disabled="true">hidden</button>
+        <button data-stop id="reachable" aria-disabled="true">reachable</button>
+      </div>
+    `;
+  }
+}
+if (!customElements.get('h3c-fallback-edge-host')) {
+  customElements.define('h3c-fallback-edge-host', FallbackEdgeHost);
+}
+
+describe('RovingListController fallback focusability alignment', () => {
+  it('skips fieldset-disabled, [disabled], hidden, and normalized/ancestor aria-hidden stops in fallback', async () => {
+    const el = await fixture<FallbackEdgeHost>(fixtureHtml`<h3c-fallback-edge-host></h3c-fallback-edge-host>`);
+    await el.updateComplete;
+    expect(el.roving.active?.id).to.equal('reachable');
+    const allStops = [...el.renderRoot.querySelectorAll<HTMLElement>('[data-stop]')].map(
+      (item) => `${item.id}:${item.getAttribute('tabindex')}`,
+    );
+    expect(allStops).to.deep.equal([
+      'fs:-1',
+      'attr-disabled:-1',
+      'ancestor-ah:-1',
+      'ancestor-ah-ws:-1',
+      'self-ah-ws:-1',
+      'hidden-stop:-1',
+      'reachable:0',
+    ]);
+  });
+});

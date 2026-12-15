@@ -60,7 +60,7 @@ for (const { name, text, surface, inheritedColor, dark } of [
   { name: 'long hex light', text: '#101010', surface: '#ffffff', dark: false },
   { name: 'named dark', text: 'white', surface: 'black', dark: true },
   { name: 'named light', text: 'black', surface: 'white', dark: false },
-  { name: 'transparent dark', text: 'white', surface: 'transparent', dark: true },
+  { name: 'transparent surface', text: 'white', surface: 'transparent', dark: false },
   { name: 'transparent light', text: 'transparent', surface: 'white', dark: false },
   { name: 'currentColor dark', text: 'currentColor', surface: 'black', inheritedColor: 'white', dark: true },
   { name: 'currentColor light', text: 'currentColor', surface: 'white', inheritedColor: 'black', dark: false },

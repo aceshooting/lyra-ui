@@ -47,7 +47,7 @@ function groupSizes(formatter: Intl.NumberFormat): { primary: number; secondary:
   const integerRuns = formatter
     .formatToParts(1234567890)
     .filter((part) => part.type === 'integer')
-    .map((part) => part.value.length);
+    .map((part) => Array.from(part.value).length);
   if (integerRuns.length < 2) return { primary: 3, secondary: 3 };
   const primary = integerRuns[integerRuns.length - 1]!;
   const secondary = integerRuns.length > 2 ? integerRuns[integerRuns.length - 2]! : primary;

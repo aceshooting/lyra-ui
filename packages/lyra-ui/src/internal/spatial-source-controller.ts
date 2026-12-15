@@ -189,8 +189,29 @@ export class SpatialSourceController {
   private pendingUnits = 0;
   private viewport: LyraSpatialBounds | null = null;
 
-  constructor(private readonly host: HTMLElement & ReactiveControllerHost, private readonly changed: () => void, private readonly locale: () => string) {
-    this.authority = new SourceRequestController(host, { channels: ['query', 'lookup'] });
+  constructor(
+    private readonly host: HTMLElement & ReactiveControllerHost,
+    private readonly changed: () => void,
+    private readonly locale: () => string,
+    options?: { readonly deferDisconnect?: boolean },
+  ) {
+    this.authority = new SourceRequestController(host, {
+      channels: ['query', 'lookup'],
+      deferDisconnect: options?.deferDisconnect,
+      onReset: () => this.onAuthorityReset(),
+    });
+  }
+  private onAuthorityReset(): void {
+    const wasLoading = this.loading;
+    this.queryIntent = undefined;
+    this.lookupToken = {};
+    this.loading = false;
+    this.revealId = '';
+    this.revealDone = '';
+    const resolve = this.revealResolve;
+    this.revealResolve = undefined;
+    resolve?.(null);
+    if (wasLoading) this.changed();
   }
   private current(token: object): boolean { return this.bindingToken === token && this.host.isConnected; }
   reset(): object {

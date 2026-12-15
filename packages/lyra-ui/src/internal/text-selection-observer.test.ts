@@ -1,6 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import * as anchorTarget from './anchor-target.js';
-import { observeTextSelection, textSelectionShadowRoots } from './text-selection-observer.js';
+import { hasExpandedTextSelection, observeTextSelection, textSelectionShadowRoots } from './text-selection-observer.js';
 import type { TextSelectRect } from './document-anchors.js';
 
 type SelectionStub = Partial<Selection> & {
@@ -312,6 +312,61 @@ describe('observeTextSelection', () => {
       expect(Object.isFrozen(reports[0]!.rects)).to.equal(true);
     } finally {
       release();
+    }
+  });
+});
+
+describe('hasExpandedTextSelection', () => {
+  it('returns true only for non-collapsed selections contained within root across shadow boundaries', async () => {
+    const page = await fixture<HTMLDivElement>(html`<div><span id="inside">inside text</span><span id="outside">outside text</span></div>`);
+    const inside = page.querySelector('#inside')!;
+    const outside = page.querySelector('#outside')!;
+    const selection = window.getSelection()!;
+    try {
+      selection.removeAllRanges();
+      expect(hasExpandedTextSelection(inside, [])).to.equal(false);
+
+      // Selection outside root must return false.
+      selection.addRange(contentRange(outside));
+      expect(hasExpandedTextSelection(inside, [])).to.equal(false);
+      expect(hasExpandedTextSelection(outside, [])).to.equal(true);
+
+      // Collapsed selection inside root must return false.
+      selection.removeAllRanges();
+      const collapsed = document.createRange();
+      collapsed.setStart(inside.firstChild!, 2);
+      collapsed.setEnd(inside.firstChild!, 2);
+      selection.addRange(collapsed);
+      expect(hasExpandedTextSelection(inside, [])).to.equal(false);
+
+      // Non-collapsed selection inside shadow root returns true for content, false for sibling.
+      const { host, root, content } = await shadowFixture();
+      const other = root.querySelector('[part="other"]')!;
+      const range = contentRange(content);
+      const restore = stubProperty(window, 'getSelection', () => legacySelection(null, {
+        getComposedRanges: () => [range],
+      }));
+      try {
+        expect(hasExpandedTextSelection(content, [root])).to.equal(true);
+        expect(hasExpandedTextSelection(host, [root])).to.equal(true);
+        expect(hasExpandedTextSelection(other, [root])).to.equal(false);
+      } finally {
+        restore();
+      }
+    } finally {
+      selection.removeAllRanges();
+    }
+  });
+
+  it('returns false instead of throwing when selection APIs throw', async () => {
+    const { host, root } = await shadowFixture();
+    const restore = stubProperty(window, 'getSelection', () => legacySelection(null, {
+      getComposedRanges: () => { throw new TypeError('hostile selection'); },
+    }));
+    try {
+      expect(hasExpandedTextSelection(host, [root])).to.equal(false);
+    } finally {
+      restore();
     }
   });
 });

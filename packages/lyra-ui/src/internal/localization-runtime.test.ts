@@ -571,6 +571,19 @@ it('selects plural categories through a custom delta locale\'s parent chain', ()
   expect(resolveLyraString(host, 'pluralChainProbe', undefined, undefined, { count: 5 })).to.equal('many');
 });
 
+it('resolves numeric interpolation and fallback direction through a custom delta locale\'s parent chain', () => {
+  registerLyraLocaleDelta('x-custom-ar-numerals', 'ar-EG-u-nu-arab', {});
+  expect(
+    resolveLyraStringWithLocale(() => 'x-custom-ar-numerals', 'k', undefined, 'N {count}', { count: 12 }),
+  ).to.equal('N ١٢');
+  expect(getLyraLocaleDirection('x-custom-ar-numerals')).to.equal('rtl');
+
+  registerLyraLocaleDelta('x-custom-rtl-parent', 'ar', {});
+  registerLyraLocaleDelta('x-custom-rtl-parent-en', 'en', {});
+  expect(getLyraLocaleDirection('x-custom-rtl-parent')).to.equal('rtl');
+  expect(getLyraLocaleDirection('x-custom-rtl-parent-en')).to.equal('ltr');
+});
+
 it('treats whitespace-only locale and lang attributes as declaring nothing', () => {
   const previous = getLyraLocale();
   setLyraLocale('fr');
@@ -608,5 +621,6 @@ it('keeps a registered English direction off unrelated right-to-left locales', (
   registerLyraLocale('en', {}, { dir: 'ltr' });
   expect(getLyraLocaleDirection('ar')).to.equal('rtl');
   expect(getLyraLocaleDirection('he-IL')).to.equal('rtl');
+  expect(getLyraLocaleDirection('x-custom-ar-numerals')).to.equal('rtl');
   expect(getLyraLocaleDirection('en-GB')).to.equal('ltr');
 });

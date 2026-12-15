@@ -165,3 +165,74 @@ it('captures a string embedding cluster as bounded text alongside a numeric one'
   expect(value.error).to.equal(false);
   expect(value.result!.points).to.deep.equal([named, numbered]);
 });
+
+it('settles pending reveal() promises and clears loading when disconnected', async () => {
+  const host = await fixture<LyraEmbeddingExplorer>(html`<lr-embedding-explorer></lr-embedding-explorer>`);
+  let changes = 0;
+  const value = new SpatialSourceController(host, () => { changes += 1; }, () => 'en');
+  let queryAborted = false;
+  let lookupAborted = false;
+  const input: LyraSpatialChartSource = {
+    ...source(),
+    query: ({ signal }) => new Promise(() => {
+      signal.addEventListener('abort', () => { queryAborted = true; });
+    }),
+    getPoint: (_id, { signal }) => new Promise(() => {
+      signal.addEventListener('abort', () => { lookupAborted = true; });
+    }),
+  };
+  value.bind(input, null, 1000, '', { type: 'bubble' });
+  expect(value.loading).to.equal(true);
+  const reveal = value.reveal('p');
+  const changesBefore = changes;
+
+  host.remove();
+  expect(await reveal).to.equal(null);
+  expect(value.loading).to.equal(false);
+  expect(changes).to.be.greaterThan(changesBefore);
+  expect(queryAborted).to.equal(true);
+  expect(lookupAborted).to.equal(true);
+});
+
+it('keeps accepted state and in-flight work across a same-task DOM move when deferDisconnect is set', async () => {
+  const container = await fixture<HTMLDivElement>(html`<div><div id="a"></div><div id="b"></div></div>`);
+  const a = container.querySelector('#a')!;
+  const b = container.querySelector('#b')!;
+  const host = document.createElement('lr-embedding-explorer') as LyraEmbeddingExplorer;
+  a.append(host);
+  await host.updateComplete;
+
+  let resolveLookup!: (value: LyraSpatialChartPoint) => void;
+  const input: LyraSpatialChartSource = {
+    ...source(),
+    getPoint: () => new Promise(resolve => { resolveLookup = resolve; }),
+  };
+  const value = new SpatialSourceController(host, () => {}, () => 'en', { deferDisconnect: true });
+  value.bind(input, null, 1000, '', { type: 'bubble' });
+  await settle(value);
+  const epochBefore = value.authority.epoch;
+  const offscreenPoint: LyraSpatialChartPoint = { ...point, id: 'offscreen', sourceIndex: 42, x: 80, y: 80 };
+  const pendingReveal = value.reveal('offscreen');
+
+  // Same-task DOM move should keep authority epoch and in-flight reveal alive.
+  b.append(host);
+  await Promise.resolve();
+  expect(value.authority.epoch).to.equal(epochBefore);
+  resolveLookup(offscreenPoint);
+  expect((await pendingReveal)?.id).to.equal('offscreen');
+
+  // A genuine disconnect settles a later pending reveal and clears loading after the deferred microtask.
+  let neverQueryResolve!: () => void;
+  const slowSource: LyraSpatialChartSource = {
+    ...source(),
+    query: () => new Promise(() => { neverQueryResolve = () => {}; }),
+    getPoint: () => new Promise(() => {}),
+  };
+  value.bind(slowSource, null, 1000, '', { type: 'bubble' });
+  expect(value.loading).to.equal(true);
+  const detachedReveal = value.reveal('p');
+  host.remove();
+  expect(await detachedReveal).to.equal(null);
+  expect(value.loading).to.equal(false);
+  void neverQueryResolve;
+});

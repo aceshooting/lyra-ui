@@ -50,6 +50,7 @@ export class RegionHitTargetsController implements ReactiveController {
   private overlapping = true;
   private switched = false;
   private frame?: Element;
+  private observedFrame?: Element;
   private focusRepair: ReturnType<typeof captureComposedFocusRepair> = null;
   private readonly measurement: OwnedFrame;
   private readonly resize: OwnedResizeObserver;
@@ -75,21 +76,34 @@ export class RegionHitTargetsController implements ReactiveController {
 
   /** Re-measures after the region set changes. */
   sync(): void {
-    this.resize.clear();
     const frame = this.frame;
-    if (!frame || !this.host.isConnected || this.rects().length < 2) {
+    if (!frame || this.rects().length < 2) {
+      this.overlapping = true;
+      this.observedFrame = undefined;
+      this.resize.clear();
       this.measurement.cancel();
       return;
     }
-    this.resize.observe(frame);
+    if (!this.host.isConnected) {
+      this.observedFrame = undefined;
+      this.resize.clear();
+      this.measurement.cancel();
+      return;
+    }
+    if (this.observedFrame !== frame) {
+      this.resize.clear();
+      this.resize.observe(frame);
+      this.observedFrame = frame;
+    }
     this.schedule(frame);
   }
 
   hostConnected(): void {
-    this.resize.resume();
+    this.sync();
   }
 
   hostDisconnected(): void {
+    this.observedFrame = undefined;
     this.resize.disconnect();
     this.measurement.cancel();
     this.focusRepair = null;
@@ -112,13 +126,19 @@ export class RegionHitTargetsController implements ReactiveController {
   }
 
   private measure(frame: Element): void {
-    const view = this.host.ownerDocument.defaultView!;
+    const rects = this.rects();
+    if (frame !== this.frame || rects.length < 2) {
+      this.overlapping = true;
+      return;
+    }
+    const view = this.host.ownerDocument.defaultView;
+    if (!view) return;
     const min = resolveCssTokenLength(
       view.getComputedStyle(frame).getPropertyValue('--lr-icon-button-size').trim(),
       { host: frame },
     ) ?? 0;
     const overlaps = highlightHitAreasOverlap(
-      this.rects().map((rect) => [rect]),
+      rects.map((rect) => [rect]),
       { width: frame.clientWidth, height: frame.clientHeight },
       min,
     );

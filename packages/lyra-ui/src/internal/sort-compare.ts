@@ -1,14 +1,44 @@
 /**
  * The one ordering contract shared by table, data grid and document library: missing values
- * (null, undefined, NaN) sort last in BOTH directions, numbers compare numerically, everything
- * else compares by locale-aware numeric collation (`item2` before `item10`).
+ * (null, undefined, NaN, invalid Date) sort last in BOTH directions, numbers compare numerically,
+ * everything else compares by locale-aware numeric collation (`item2` before `item10`).
  */
 import { getCollator } from './intl-cache.js';
 
-/** Folds null, undefined and non-finite numbers into `null` ("missing"). NaN would otherwise make a comparator self-inconsistent. */
+const MAX_COLLATORS = 16;
+const MAX_CACHEABLE_LOCALE_LENGTH = 512;
+const NUMERIC_COLLATOR_OPTIONS: Intl.CollatorOptions = Object.freeze({ numeric: true });
+const numericCollators = new Map<string, Intl.Collator>();
+let lastLocale: string | undefined;
+let lastCollator: Intl.Collator | undefined;
+
+function numericCollator(locale: string): Intl.Collator {
+  if (locale === lastLocale && lastCollator) return lastCollator;
+  if (locale.length > MAX_CACHEABLE_LOCALE_LENGTH) {
+    return getCollator(locale, NUMERIC_COLLATOR_OPTIONS);
+  }
+  let collator = numericCollators.get(locale);
+  if (collator) {
+    numericCollators.delete(locale);
+    numericCollators.set(locale, collator);
+  } else {
+    collator = getCollator(locale, NUMERIC_COLLATOR_OPTIONS);
+    if (numericCollators.size >= MAX_COLLATORS) {
+      const oldest = numericCollators.keys().next().value;
+      if (oldest !== undefined) numericCollators.delete(oldest);
+    }
+    numericCollators.set(locale, collator);
+  }
+  lastLocale = locale;
+  lastCollator = collator;
+  return collator;
+}
+
+/** Folds null, undefined, non-finite numbers and invalid dates into `null` ("missing"). NaN would otherwise make a comparator self-inconsistent. */
 export function normalizeSortValue(v: unknown): unknown {
   if (v === undefined || v === null) return null;
   if (typeof v === 'number' && !Number.isFinite(v)) return null;
+  if (v instanceof Date && Number.isNaN(v.getTime())) return null;
   return v;
 }
 
@@ -31,24 +61,8 @@ export function compareNullable(a: unknown, b: unknown, dir: 1 | -1, locale: str
   if (left instanceof Date && right instanceof Date) {
     const l = left.getTime();
     const r = right.getTime();
-    if (Number.isNaN(l) || Number.isNaN(r)) return Number.isNaN(l) ? (Number.isNaN(r) ? 0 : 1) : -1;
     return l === r ? 0 : (l < r ? -1 : 1) * dir;
   }
-  return getCollator(locale, { numeric: true }).compare(String(left), String(right)) * dir;
-}
-
-/**
- * Decorate/sort/undecorate: `key` runs once per row instead of once per comparison, and equal
- * rows keep input order (stable). Returns a new array; the input is not mutated.
- */
-export function decorateSort<T>(
-  rows: readonly T[],
-  key: (row: T) => unknown,
-  dir: 1 | -1 = 1,
-  locale = 'en',
-): T[] {
-  return rows
-    .map((row, index) => ({ row, index, value: normalizeSortValue(key(row)) }))
-    .sort((a, b) => compareNullable(a.value, b.value, dir, locale) || a.index - b.index)
-    .map((entry) => entry.row);
+  const cmp = numericCollator(locale).compare(String(left), String(right));
+  return cmp === 0 ? 0 : cmp * dir;
 }

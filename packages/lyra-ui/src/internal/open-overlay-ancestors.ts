@@ -29,14 +29,14 @@ function releaseBoundary(boundary: Element): void {
   else boundary.setAttribute(ATTRIBUTE, ownership.previous);
 }
 
-/** Reflects open overlay ownership at the boundaries CSS descendant selectors cannot cross. */
+/** Reflects open overlay ownership on the overlay host and at boundaries CSS descendant selectors cannot cross. */
 export function acquireOpenOverlayAncestors(host: Element): () => void {
   let boundaries = new Set<Element>();
   let slots = new Set<Element>();
   let released = false;
   const sync = (): void => {
     if (released) return;
-    const nextBoundaries = new Set<Element>();
+    const nextBoundaries = new Set<Element>([host]);
     const nextSlots = new Set<Element>();
     for (let current: Element | null = host; current;) {
       const slot = assignedSlotOf(current);

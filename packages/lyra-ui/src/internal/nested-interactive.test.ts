@@ -52,4 +52,28 @@ describe('containsNestedInteractive', () => {
     expect(probe(light, host), 'the slotted node sits inside a shadow button on its composed path').to.equal(true);
     expect(probe(root.querySelector('#inner')!, host)).to.equal(true);
   });
+
+  it('recognizes menuitemcheckbox, menuitemradio, searchbox, treeitem, focusable separators, and case-insensitive contenteditable=false', async () => {
+    const card = await fixture<HTMLElement>(html`<article>
+      <div role="menuitemcheckbox" id="mic"><span>Check</span></div>
+      <div role="menuitemradio" id="mir"><span>Radio</span></div>
+      <div role="searchbox" id="sb"><span>Search</span></div>
+      <div role="treeitem" id="ti"><span>Node</span></div>
+      <div role="separator" id="static-sep"><span>Divider</span></div>
+      <div role="separator" tabindex="-1" id="prog-sep"><span>Programmatic divider</span></div>
+      <div role="separator" tabindex="0" id="focus-sep"><span>Splitter</span></div>
+      <div contenteditable="FALSE" id="locked-upper"><span>Upper</span></div>
+      <div contenteditable="False" id="locked-mixed"><span>Mixed</span></div>
+    </article>`);
+    const child = (id: string): Element => card.querySelector(`#${id} > span`)!;
+    expect(probe(child('mic'), card), 'menuitemcheckbox is interactive').to.equal(true);
+    expect(probe(child('mir'), card), 'menuitemradio is interactive').to.equal(true);
+    expect(probe(child('sb'), card), 'searchbox is interactive').to.equal(true);
+    expect(probe(child('ti'), card), 'treeitem is interactive').to.equal(true);
+    expect(probe(child('focus-sep'), card), 'focusable separator is interactive').to.equal(true);
+    expect(probe(child('static-sep'), card), 'non-focusable separator is not interactive').to.equal(false);
+    expect(probe(child('prog-sep'), card), 'tabindex=-1 separator is not interactive').to.equal(false);
+    expect(probe(child('locked-upper'), card), 'contenteditable=FALSE is not interactive').to.equal(false);
+    expect(probe(child('locked-mixed'), card), 'contenteditable=False is not interactive').to.equal(false);
+  });
 });

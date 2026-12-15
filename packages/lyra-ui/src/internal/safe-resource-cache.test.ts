@@ -194,4 +194,83 @@ describe('BoundedResourceCache', () => {
     second.release();
     expect(cache.size).to.equal(0);
   });
+
+  it('skips invoking the loader and rejects with AbortError when released before the microtask runs', async () => {
+    for (const AbortCtor of [AbortController, null] as const) {
+      const cache = new BoundedResourceCache<string>(2, AbortCtor);
+      let calls = 0;
+      const lease = cache.acquire('cancelled', async () => {
+        calls += 1;
+        return 'never';
+      });
+      lease.release();
+      let caught: unknown;
+      try {
+        await lease.promise;
+      } catch (error) {
+        caught = error;
+      }
+      expect(calls, `loader must not run when released synchronously (AbortCtor=${Boolean(AbortCtor)})`).to.equal(0);
+      expect(caught).to.be.instanceOf(Error);
+      expect((caught as Error).name).to.equal('AbortError');
+      expect(cache.size).to.equal(0);
+
+      // A later acquire for the same key runs normally.
+      const retry = cache.acquire('cancelled', async () => {
+        calls += 1;
+        return 'loaded';
+      });
+      expect(await retry.promise).to.equal('loaded');
+      expect(calls).to.equal(1);
+      retry.release();
+    }
+  });
+
+  it('still invokes the loader if another subscriber remains active when one releases synchronously', async () => {
+    const cache = new BoundedResourceCache<string>(2);
+    let calls = 0;
+    const first = cache.acquire('shared', async () => {
+      calls += 1;
+      return 'ok';
+    });
+    const second = cache.acquire('shared', async () => {
+      calls += 1;
+      return 'ok';
+    });
+    first.release();
+    expect(await second.promise).to.equal('ok');
+    expect(calls).to.equal(1);
+    second.release();
+  });
+
+  it('evicts the oldest settled entry while preserving active pending entries', async () => {
+    const cache = new BoundedResourceCache<string>(2);
+    let resolvePending!: (value: string) => void;
+    const pendingLease = cache.acquire(
+      'pending',
+      () => new Promise<string>((resolve) => { resolvePending = resolve; }),
+    );
+    const settledLease = cache.acquire('settled', async () => 'settled-val');
+    expect(await settledLease.promise).to.equal('settled-val');
+    settledLease.release();
+
+    let settledCalls = 0;
+    const thirdLease = cache.acquire('third', async () => 'third-val');
+    expect(await thirdLease.promise).to.equal('third-val');
+    thirdLease.release();
+    expect(cache.size).to.equal(2);
+
+    // 'settled' was evicted; 'pending' stayed retained.
+    const recheckSettled = cache.acquire('settled', async () => {
+      settledCalls += 1;
+      return 'reloaded';
+    });
+    expect(await recheckSettled.promise).to.equal('reloaded');
+    expect(settledCalls).to.equal(1);
+    recheckSettled.release();
+
+    resolvePending('done');
+    expect(await pendingLease.promise).to.equal('done');
+    pendingLease.release();
+  });
 });

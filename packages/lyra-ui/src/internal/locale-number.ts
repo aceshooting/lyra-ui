@@ -10,27 +10,29 @@ export function formatLocaleNumber(
   value: number,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return getNumberFormat(locale, options).format(finiteNumber(value, 0));
+  return getNumberFormat(locale, options).format(finiteNumber(value, 0) + 0);
 }
 
-/** Smallest share printed as a number; anything nonzero below it prints as `<0.1%`. */
+/** Smallest share printed as a number; anything nonzero below it prints as `<0.1%` (or `>-0.1%` when negative). */
 const SHARE_FLOOR = 0.001;
 
 /**
  * Formats a fraction (`0.25` is 25%) as a percentage whose precision adapts to its size, so a
- * small nonzero share never collapses to `0%`: below 0.1% it prints `<0.1%`, below 1% it keeps one
- * fraction digit, and from 1% upward it rounds to a whole percent. A non-finite fraction is 0%.
+ * small nonzero share never collapses to `0%`: below 0.1% it prints `<0.1%` (or `>-0.1%` for a
+ * negative share), below 1% it keeps one fraction digit, and from 1% upward it rounds to a
+ * whole percent. A non-finite fraction is 0%.
  */
 export function formatAdaptiveShare(locale: string, fraction: number): string {
-  const value = finiteNumber(fraction, 0);
+  const value = finiteNumber(fraction, 0) + 0;
   const magnitude = Math.abs(value);
   if (magnitude > 0 && magnitude < SHARE_FLOOR) {
+    const bound = value < 0 ? -SHARE_FLOOR : SHARE_FLOOR;
     const floor = getNumberFormat(locale, {
       style: 'percent',
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
-    }).format(SHARE_FLOOR);
-    return `<${floor}`;
+    }).format(bound);
+    return `${value < 0 ? '>' : '<'}${floor}`;
   }
   const digits = magnitude < 0.01 && magnitude > 0 ? 1 : 0;
   return getNumberFormat(locale, {

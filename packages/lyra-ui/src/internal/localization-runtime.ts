@@ -809,17 +809,20 @@ export function getLyraLocaleDirection(locale: string): LyraLocaleDirection {
   const identity = localeIdentity(locale);
   if (!identity.publicTag) return 'ltr';
   const key = identity.lookupKey;
+  const candidates = localeCandidates(identity.publicTag);
   // English terminates every chain as the message fallback; its declared direction belongs only to
   // English itself and to a locale registered with English as an explicit parent.
   let englishReached = key === 'en' || key.startsWith('en-');
-  for (const candidate of localeCandidates(identity.publicTag)) {
+  for (const candidate of candidates) {
     if (candidate === 'en' && !englishReached) continue;
     const declared = localeMeta.get(candidate)?.dir;
     if (declared) return declared;
     if (localeParents.get(candidate) === 'en') englishReached = true;
   }
+  const intlCandidate = firstIntlCandidate(candidates, false, key);
+  if (!intlCandidate) return 'ltr';
   try {
-    const resolved = new Intl.Locale(identity.publicTag) as LocaleWithTextInfo;
+    const resolved = new Intl.Locale(intlCandidate) as LocaleWithTextInfo;
     const direction =
       resolved.textInfo?.direction ?? resolved.getTextInfo?.().direction;
     return direction === 'rtl' ? 'rtl' : 'ltr';
@@ -1158,15 +1161,32 @@ function pluralSelector(
 }
 
 /**
- * The first tag of `locale`'s candidate chain that `Intl` accepts, so a custom or private-use locale
- * registered over a parent (`x-ru` over `ru`) selects plural categories by that parent's rules,
- * exactly as its messages resolve through it.
+ * The first tag in `candidates` that `Intl` accepts, optionally skipping the implicit terminating
+ * `'en'` fallback unless English itself or an explicit `'en'` parent was reached.
  */
-function pluralRulesLocale(locale: string): string {
-  for (const candidate of localeCandidates(locale)) {
+function firstIntlCandidate(
+  candidates: readonly string[],
+  allowEnglishFallback: boolean,
+  key?: string
+): string | undefined {
+  let englishReached =
+    allowEnglishFallback ||
+    (key !== undefined && (key === 'en' || key.startsWith('en-')));
+  for (const candidate of candidates) {
+    if (candidate === 'en' && !englishReached) continue;
     if (candidate === 'en' || localeIdentity(candidate).wellFormed) return candidate;
+    if (localeParents.get(candidate) === 'en') englishReached = true;
   }
-  return 'en';
+  return undefined;
+}
+
+/**
+ * The first tag of `locale`'s candidate chain that `Intl` accepts, so a custom or private-use locale
+ * registered over a parent (`x-ru` over `ru`, `x-ar` over `ar-EG-u-nu-arab`) resolves plural
+ * categories and numeric interpolation through that parent's rules, matching its messages.
+ */
+function intlCandidateLocale(locale: string): string {
+  return firstIntlCandidate(localeCandidates(locale), true) ?? 'en';
 }
 
 /**
@@ -1181,7 +1201,7 @@ function selectPluralMessage(
   count: number | undefined
 ): string {
   if (count === undefined) return message.other;
-  const tag = pluralRulesLocale(locale);
+  const tag = intlCandidateLocale(locale);
   const category = getDefaultPluralRules(tag).select(count) as LyraPluralCategory;
   for (const candidate of PLURAL_CATEGORY_FALLBACKS[category] ??
     PLURAL_CATEGORY_FALLBACKS.other) {
@@ -1264,6 +1284,7 @@ export function resolveLyraStringWithLocale(
     text = message;
   }
   if (!values) return text;
+  let numberFormat: Intl.NumberFormat | undefined;
   return text.replace(/\{(\w+)\}/g, (match, name: string) => {
     try {
       const value = values[name];
@@ -1271,7 +1292,8 @@ export function resolveLyraStringWithLocale(
       if (typeof value !== 'number') return match;
       if (!Number.isFinite(value)) return String(value);
       locale ??= resolveLocale();
-      return getMessageNumberFormat(locale).format(value + 0);
+      numberFormat ??= getMessageNumberFormat(intlCandidateLocale(locale));
+      return numberFormat.format(value + 0);
     } catch {
       return match;
     }

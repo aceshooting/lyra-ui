@@ -1808,11 +1808,12 @@ describe('shared listbox row geometry', () => {
       expect(measure()[0]!.height).to.be.at.least(44);
       select.size = 'medium';
       await select.updateComplete;
-      expect(measure()[0]).to.deep.equal(medium);
+      expect(measure()[0]!.height).to.be.at.least(44);
     } finally {
       restore();
     }
 
+    expect(measure()[0]).to.deep.equal(medium);
     select.removeAttribute('size');
     await select.updateComplete;
     expect(measure()[0]).to.deep.equal(medium);

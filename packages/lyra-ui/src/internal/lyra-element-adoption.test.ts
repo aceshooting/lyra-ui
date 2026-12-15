@@ -150,3 +150,78 @@ it('shares document-local replacements and survives an inert document without ch
     first.remove(); second.remove(); iframe.remove();
   }
 });
+
+it('clones foreign-realm retained sheets across adoption, shares them per document, and skips unreadable retained sheets', async () => {
+  const iframe = await frame();
+  const destination = iframe.contentDocument!;
+  const destView = destination.defaultView!;
+  const nativeAdopted = Object.getOwnPropertyDescriptor(ShadowRoot.prototype, 'adoptedStyleSheets')!;
+  const runAdoptionWithRetained = (element: AdoptionStyled, extra: CSSStyleSheet[]): void => {
+    const root = element.shadowRoot!;
+    let injected = true;
+    Object.defineProperty(root, 'adoptedStyleSheets', {
+      configurable: true,
+      get() {
+        const current = nativeAdopted.get!.call(this) as CSSStyleSheet[];
+        return injected ? [...current, ...extra] : current;
+      },
+      set(value: CSSStyleSheet[]) {
+        injected = false;
+        nativeAdopted.set!.call(this, value);
+      },
+    });
+    try {
+      element.adoptedCallback();
+    } finally {
+      Reflect.deleteProperty(root, 'adoptedStyleSheets');
+    }
+  };
+
+  const first = createStyled();
+  const second = createStyled();
+  const third = createStyled();
+  document.body.append(first, second, third);
+  await Promise.all([first.updateComplete, second.updateComplete, third.updateComplete]);
+  const callerSheet = new CSSStyleSheet();
+  callerSheet.replaceSync('strong { color: rgb(20, 40, 60); }');
+  try {
+    destination.body.append(destination.adoptNode(first), destination.adoptNode(second));
+    await Promise.all([first.updateComplete, second.updateComplete]);
+    runAdoptionWithRetained(first, [callerSheet]);
+    runAdoptionWithRetained(second, [callerSheet]);
+
+    expect(destView.getComputedStyle(first).paddingTop).to.equal('7px');
+    expect(destView.getComputedStyle(first.shadowRoot!.querySelector('strong')!).color).to.equal('rgb(20, 40, 60)');
+    expect(destView.getComputedStyle(second.shadowRoot!.querySelector('strong')!).color).to.equal('rgb(20, 40, 60)');
+    const firstRetained = first.shadowRoot!.adoptedStyleSheets.at(-1)!;
+    const secondRetained = second.shadowRoot!.adoptedStyleSheets.at(-1)!;
+    expect(firstRetained === secondRetained, 'cloned retained sheets share the per-document cache').to.equal(true);
+    expect(firstRetained instanceof destView.CSSStyleSheet).to.equal(true);
+
+    // Adopting back into the host document with an iframe-owned retained sheet clones that sheet back
+    // while keeping host-realm component sheets intact.
+    document.body.append(document.adoptNode(first));
+    await first.updateComplete;
+    runAdoptionWithRetained(first, [firstRetained]);
+    expect(getComputedStyle(first).paddingTop).to.equal('7px');
+    expect(getComputedStyle(first.shadowRoot!.querySelector('strong')!).color).to.equal('rgb(20, 40, 60)');
+    expect(first.shadowRoot!.adoptedStyleSheets.at(-1) instanceof CSSStyleSheet).to.equal(true);
+
+    // An unreadable foreign retained sheet (whose cssRules getter throws) must not abort restoration.
+    const unreadable = new CSSStyleSheet();
+    unreadable.replaceSync('span { opacity: 0.5; }');
+    Object.defineProperty(unreadable, 'cssRules', {
+      configurable: true,
+      get() { throw new DOMException('Cannot access rules', 'SecurityError'); },
+    });
+    const readable = new CSSStyleSheet();
+    readable.replaceSync('strong { color: rgb(11, 22, 33); }');
+    destination.body.append(destination.adoptNode(third));
+    await third.updateComplete;
+    runAdoptionWithRetained(third, [unreadable, readable]);
+    expect(destView.getComputedStyle(third).paddingTop).to.equal('7px');
+    expect(destView.getComputedStyle(third.shadowRoot!.querySelector('strong')!).color).to.equal('rgb(11, 22, 33)');
+  } finally {
+    first.remove(); second.remove(); third.remove(); iframe.remove();
+  }
+});

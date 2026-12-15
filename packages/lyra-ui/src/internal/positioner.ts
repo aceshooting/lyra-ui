@@ -475,7 +475,7 @@ async function popupRectAtPosition(
   placementPlatform = platform,
 ): Promise<HoverBridgeRect> {
   const currentRect = validatedClientRect(popup.getBoundingClientRect(), 'place() popup rect');
-  const offsetParent = await correctedGetOffsetParent(popup);
+  const offsetParent = await placementPlatform.getOffsetParent(popup);
   const rect = await placementPlatform.convertOffsetParentRelativeRectToViewportRelativeRect({
     elements: { reference: anchor, floating: popup },
     // Convert only the local origin: the measured popup dimensions are already in viewport units.
@@ -898,11 +898,6 @@ function placeImpl(
             }
           }
           escapeReruns = 0;
-          try {
-            hooks?.commitResolved?.(middlewareData);
-          } catch {
-            // Like afterResolve: an unavailable optional style write never blocks placement.
-          }
           if (hoverBridge) {
             const anchorRect = validatedClientRect(
               anchor.getBoundingClientRect(),
@@ -946,6 +941,11 @@ function placeImpl(
               updateRun,
               ownedSyncDimensions ?? {},
             );
+          }
+          try {
+            hooks?.commitResolved?.(middlewareData);
+          } catch {
+            // Like afterResolve: an unavailable optional style write never blocks placement.
           }
         } catch {
           if (isCurrent()) dispose();

@@ -197,6 +197,25 @@ describe('image-producing CSS functions', () => {
     expect(sanitizeCssColor('var(--lr-undefined-token, "red")'), 'strings are never colors').to.equal(undefined);
   });
 
+  it('rejects image-producing functions and quoted strings in lengths and insets', () => {
+    for (const value of [
+      ...imagePayloads,
+      'var(--lr-undefined-token, "10px")',
+      'var(--lr-undefined-token, \'10px\')',
+      'var(--lr-undefined-token, attr(data-size))',
+      'var(--lr-undefined-token, image-set(var(--a) 1x))',
+      'var(--lr-undefined-token, cross-fade(var(--a), var(--b)))',
+      'var(--lr-undefined-token, image(var(--a)))',
+      'var(--lr-undefined-token, element(#target))',
+      'var(--lr-undefined-token, src(var(--a)))',
+      'var(--lr-undefined-token, paint(lr-probe))',
+    ]) {
+      expect(sanitizeCssLength(value), `length: ${value}`).to.equal(undefined);
+      expect(sanitizeCssLength(value, 'height'), `height: ${value}`).to.equal(undefined);
+      expect(sanitizeCssInset(value), `inset: ${value}`).to.equal(undefined);
+    }
+  });
+
   it('keeps custom-property colors whose fallback is itself a color', () => {
     for (const value of [
       'var(--lr-color-brand)',
@@ -263,6 +282,32 @@ describe('sanitizeCssDeclarationValue', () => {
     expect(sanitizeCssDeclarationValue('', 'red')).to.equal(undefined);
     expect(sanitizeCssDeclarationValue('width', 'red')).to.equal(undefined);
     expect(sanitizeCssDeclarationValue('not-a-css-property', 'red')).to.equal(undefined);
+  });
+
+  it('rejects unescaped newlines inside quoted strings and C0/DEL control characters everywhere', () => {
+    for (const value of [
+      '"Inter\n", sans-serif',
+      '"Inter\r", sans-serif',
+      '"Inter\f", sans-serif',
+      '\'Inter\n\', sans-serif',
+      '"a\n) ; background: url(evil)"',
+    ]) {
+      expect(sanitizeCssDeclarationValue('font-family', value), `font-family: ${JSON.stringify(value)}`).to.equal(undefined);
+      expect(sanitizeCssDeclarationValue('--lr-token', value), `--lr-token: ${JSON.stringify(value)}`).to.equal(undefined);
+    }
+    for (const control of ['\x00', '\x01', '\x08', '\x0b', '\x0c', '\x0e', '\x1f', '\x7f']) {
+      expect(sanitizeCssColor(`red${control}`), `color control ${control.charCodeAt(0)}`).to.equal(undefined);
+      expect(sanitizeCssLength(`10px${control}`), `length control ${control.charCodeAt(0)}`).to.equal(undefined);
+      expect(sanitizeCssInset(`4px${control}`), `inset control ${control.charCodeAt(0)}`).to.equal(undefined);
+      expect(
+        sanitizeCssDeclarationValue('--lr-token', `value${control}`),
+        `decl control ${control.charCodeAt(0)}`,
+      ).to.equal(undefined);
+    }
+    // Whitespace outside quotes remains valid CSS.
+    expect(sanitizeCssDeclarationValue('font-family', '"Inter",\n\tsans-serif')).to.equal('"Inter",\n\tsans-serif');
+    expect(sanitizeCssColor('\tred\n')).to.equal('\tred\n');
+    expect(sanitizeCssLength('\t10px\n')).to.equal('\t10px\n');
   });
 });
 

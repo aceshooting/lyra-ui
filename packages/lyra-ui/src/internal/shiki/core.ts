@@ -158,6 +158,13 @@ interface ShikiCoreState {
     promise: WeakRef<Promise<ShikiHighlighterCore | null>>;
   }[];
   readonly coreLangAliases: WeakMap<ShikiHighlighterCore, Record<string, string>>;
+  recentCorePromises?: WeakMap<ShikiHighlighterCore, Promise<ShikiHighlighterCore | null>>;
+  loaderDerivedLanguageMaps?: WeakSet<object>;
+  resolvedLanguagesCache?: WeakMap<
+    Readonly<Record<string, ShikiLanguageSource>>,
+    Record<string, ShikiLanguageInput>
+  >;
+  loadedLanguageSources?: WeakMap<ShikiHighlighterCore, Map<string, Promise<boolean>>>;
   highlighterCoreLoaderForTesting: ShikiHighlighterCoreLoader | undefined;
 }
 const shikiCoreState = sharedBrowserRegistry<ShikiCoreState>(
@@ -167,10 +174,20 @@ const shikiCoreState = sharedBrowserRegistry<ShikiCoreState>(
     highlighterCores: new WeakMap(),
     recentHighlighterCores: [],
     coreLangAliases: new WeakMap(),
+    recentCorePromises: new WeakMap(),
+    loaderDerivedLanguageMaps: new WeakSet(),
+    resolvedLanguagesCache: new WeakMap(),
+    loadedLanguageSources: new WeakMap(),
     highlighterCoreLoaderForTesting: undefined,
   }),
 );
 const { highlighterCores, recentHighlighterCores, coreLangAliases } = shikiCoreState;
+// Lazy-initialize companion collections on the shared registry object so an existing v1 registry
+// created by another module copy still shares state safely.
+const recentCorePromises = (shikiCoreState.recentCorePromises ??= new WeakMap());
+const loaderDerivedLanguageMaps = (shikiCoreState.loaderDerivedLanguageMaps ??= new WeakSet());
+const resolvedLanguagesCache = (shikiCoreState.resolvedLanguagesCache ??= new WeakMap());
+const loadedLanguageSources = (shikiCoreState.loadedLanguageSources ??= new WeakMap());
 
 export function setShikiCoreEngine(engine: ShikiEngineOption): void {
   if (engine !== 'javascript' && typeof engine !== 'function') {
@@ -292,7 +309,7 @@ function buildShikiLangAlias(
       if (grammar === undefined) continue;
       const { primaryName, known } = shikiGrammarOwnNames(grammar);
       if (!primaryName || known.has(key)) continue;
-      aliases ??= {};
+      aliases ??= Object.create(null) as Record<string, string>;
       aliases[key] = primaryName;
     }
   } catch {
@@ -369,7 +386,8 @@ export function loadShikiHighlighterCore(
     ])
       .then(
         async ([{ createHighlighterCore }, resolvedEngine, light, dark]) => {
-          const langAlias = buildShikiLangAlias(languages) ?? {};
+          const langAlias =
+            buildShikiLangAlias(languages) ?? (Object.create(null) as Record<string, string>);
           const core = await createHighlighterCore({
             themes: [light.default, dark.default],
             langs: Object.values(languages) as never,
@@ -413,27 +431,12 @@ export function loadShikiHighlighterCore(
   return cached;
 }
 
-// Tracks recent-core promises by resolved highlighter so mutating a cached core via
-// `ensureShikiLanguageLoaded()` evicts it from cross-identity reuse.
-const recentCorePromises = new WeakMap<ShikiHighlighterCore, Promise<ShikiHighlighterCore | null>>();
-
 function evictRecentHighlighterCore(promise: Promise<ShikiHighlighterCore | null>): void {
   for (let i = recentHighlighterCores.length - 1; i >= 0; i -= 1) {
     if (recentHighlighterCores[i]!.promise.deref() === promise)
       recentHighlighterCores.splice(i, 1);
   }
 }
-
-// Marks loader-stripped subsets derived by `resolvedShikiLanguages()` so distinct maps that
-// carry lazy loaders never share a mutable `HighlighterCore` across identities.
-const loaderDerivedLanguageMaps = new WeakSet<object>();
-
-// Memoizes resolvedShikiLanguages()'s derived, loader-free subset per input `languages` object
-// identity -- see that function's own doc for why identity stability matters here.
-const resolvedLanguagesCache = new WeakMap<
-  Readonly<Record<string, ShikiLanguageSource>>,
-  Record<string, ShikiLanguageInput>
->();
 
 /**
  * The already-resolved subset of a `languages` map that may also contain lazy
@@ -463,7 +466,7 @@ export function resolvedShikiLanguages(
   if (!hasLoader) return languages as Record<string, ShikiLanguageInput>;
   let cached = resolvedLanguagesCache.get(languages);
   if (!cached) {
-    cached = {};
+    cached = Object.create(null) as Record<string, ShikiLanguageInput>;
     for (const key of Object.keys(languages)) {
       const value = languages[key];
       if (value !== undefined && typeof value !== 'function') cached[key] = value;
@@ -474,9 +477,6 @@ export function resolvedShikiLanguages(
   }
   return cached;
 }
-
-// Concurrent callers share grammar registration. A failed chunk can be retried.
-const loadedLanguageSources = new WeakMap<ShikiHighlighterCore, Map<string, Promise<boolean>>>();
 
 const LAZY_LANGUAGE_SOURCE_WARNING_KEY = 'lyra-shiki-lazy-language-source-failed';
 const LAZY_LANGUAGE_SOURCE_WARNING =

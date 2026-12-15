@@ -1,6 +1,7 @@
 import type { LyraFormatDisplay } from './bytes.js';
 import { isDateObject } from './dom-guards.js';
 import { getDateTimeFormat, getNumberFormat } from './intl-cache.js';
+import { finiteNumber } from './numbers.js';
 
 export type LocaleDateField = 'day' | 'month' | 'year';
 
@@ -148,15 +149,16 @@ export interface RelativeTimeState {
  * `utilities/format.ts`'s `formatRelativeTime()`.
  */
 export function resolveRelativeTimeState(seconds: number, unit: LyraRelativeTimeUnit | 'auto'): RelativeTimeState {
+  const safeSeconds = finiteNumber(seconds, 0);
   const requestedUnit = unit === 'auto' || RELATIVE_TIME_UNITS.includes(unit) ? unit : 'auto';
   const selected =
     requestedUnit === 'auto'
-      ? RELATIVE_TIME_UNITS.find((candidate) => Math.abs(seconds) >= relativeTimeDivisor(candidate)) ?? 'second'
+      ? RELATIVE_TIME_UNITS.find((candidate) => Math.abs(safeSeconds) >= relativeTimeDivisor(candidate)) ?? 'second'
       : requestedUnit;
   return {
-    seconds,
+    seconds: safeSeconds,
     requestedUnit,
     selected,
-    value: Math.round(seconds / relativeTimeDivisor(selected)),
+    value: Math.round(safeSeconds / relativeTimeDivisor(selected)),
   };
 }

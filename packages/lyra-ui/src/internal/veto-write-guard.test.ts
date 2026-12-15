@@ -130,6 +130,22 @@ describe('VetoWriteGuard', () => {
     expect(results[1]?.touched).to.equal(true);
   });
 
+  it('preserves an outer write across a nested reentrant open() that does not write when checked with touchedSince()', () => {
+    const guard = new VetoWriteGuard();
+    const outerMark = guard.open();
+    expect(guard.touchedSince(outerMark)).to.equal(false);
+
+    // Outer listener writes before triggering a nested decision.
+    markVetoGuardWrite(guard);
+    const innerMark = guard.open();
+    expect(innerMark).to.not.equal(outerMark);
+    expect(guard.touchedSince(innerMark), 'inner saw no writes after its own open()').to.equal(false);
+    expect(guard.touched, 'compatibility getter tracks the latest open()').to.equal(false);
+
+    // The nested open() must never erase the outer listener's write.
+    expect(guard.touchedSince(outerMark), 'outer still sees the write made before the nested open()').to.equal(true);
+  });
+
   it('keeps independent guard instances from leaking state into each other', () => {
     // Relevant for a per-entry guard (one instance per list row rather than one shared per host):
     // opening or writing one entry's guard must never be visible on another entry's guard.

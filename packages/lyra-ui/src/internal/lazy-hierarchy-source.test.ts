@@ -91,4 +91,54 @@ describe('HierarchySourceRuntimeGate', () => {
     expect((await gate.ensure(() => true))?.summary === summary).to.equal(true);
     expect(attempts).to.equal(2);
   });
+
+  it('gates reveal() on the runtime resolved by ensure(), skipping disconnected, adopted, unbound and failed loads', async () => {
+    const unboundHost = gateHost();
+    let loads = 0;
+    let controlCalls = 0;
+    const unboundGate = new HierarchySourceRuntimeGate(unboundHost, () => {
+      loads++;
+      return Promise.resolve();
+    });
+    expect(await unboundGate.reveal('k', () => false, () => { controlCalls++; return undefined; })).to.equal(false);
+    expect([loads, controlCalls]).to.deep.equal([0, 0]);
+
+    for (const lose of ['disconnected', 'adopted', 'rebound', 'failed'] as const) {
+      __resetHierarchySourceRuntimeForTesting();
+      const host = gateHost();
+      let bound = true;
+      let revealCalls = 0;
+      const gate = new HierarchySourceRuntimeGate(host, () => {
+        if (lose === 'disconnected') host.isConnected = false;
+        if (lose === 'adopted') host.ownerDocument = document.implementation.createHTMLDocument();
+        if (lose === 'rebound') bound = false;
+        if (lose === 'failed') return Promise.reject(new Error('offline'));
+        return Promise.resolve();
+      });
+      const originalWarn = console.warn;
+      console.warn = () => {};
+      try {
+        const result = await gate.reveal(
+          'row-1',
+          () => bound,
+          () => (gate.runtime ? { reveal: () => { revealCalls++; return Promise.resolve(true); } } : undefined),
+        );
+        expect(result, lose).to.equal(false);
+        expect(revealCalls, `${lose} must not invoke control.reveal()`).to.equal(0);
+      } finally {
+        console.warn = originalWarn;
+      }
+    }
+
+    __resetHierarchySourceRuntimeForTesting();
+    const liveHost = gateHost();
+    const revealed: string[] = [];
+    const liveGate = new HierarchySourceRuntimeGate(liveHost, () => Promise.resolve());
+    const control = () => (liveGate.runtime
+      ? { reveal: (key: string) => { revealed.push(key); return Promise.resolve(true); } }
+      : undefined);
+    expect(await liveGate.reveal('first', () => true, control)).to.equal(true);
+    expect(await liveGate.reveal('second', () => true, control)).to.equal(true);
+    expect(revealed).to.deep.equal(['first', 'second']);
+  });
 });

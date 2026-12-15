@@ -37,4 +37,14 @@ describe('highlightToneStyles', () => {
     expect(style(root, 'active').outlineColor).to.equal('rgb(7, 7, 7)');
     expect(style(root, 'success').backgroundColor).to.equal('rgb(2, 2, 2)');
   });
+
+  it('paints the active fallback mark from --lr-<prefix>-highlight-active-bg with a brand-quiet fallback', async () => {
+    const root = await mount(highlightToneStyles('doc').cssText);
+    root.style.setProperty('--lr-doc-highlight-accent-bg', 'rgb(10, 20, 30)');
+    expect(style(root, 'accent').backgroundColor).to.equal('rgb(10, 20, 30)');
+    // Active fallback mark uses --lr-color-brand-quiet (rgb(1, 1, 1)) until --lr-doc-highlight-active-bg is set.
+    expect(style(root, 'active').backgroundColor).to.equal('rgb(1, 1, 1)');
+    root.style.setProperty('--lr-doc-highlight-active-bg', 'rgb(40, 50, 60)');
+    expect(style(root, 'active').backgroundColor).to.equal('rgb(40, 50, 60)');
+  });
 });

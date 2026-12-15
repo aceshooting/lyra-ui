@@ -4,10 +4,10 @@ import {
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from './data-descriptors.js';
 
-// Declaration/block breakout, brackets, escapes and comment delimiters. Escapes and comments are
-// banned because they can disguise any other token (for example a url() function) from the checks
-// below.
-const UNSAFE_CSS_STRUCTURE = /[;{}[\]\\]|\/\*|\*\//;
+// Declaration/block breakout, C0/DEL control characters (preserving CSS whitespace \t, \n, \r),
+// brackets, escapes and comment delimiters. Escapes and comments are banned because they can
+// disguise any other token (for example a url() function) from the checks below.
+const UNSAFE_CSS_STRUCTURE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f;{}[\]\\]|\/\*|\*\//;
 const URL_FUNCTION = /url\s*\(/i;
 // Functions that produce an image -- and so a fetch or a paint -- without spelling url(), for
 // example `image-set("https://…" 1x)` inside a var() fallback, which CSS.supports() accepts for any
@@ -15,7 +15,7 @@ const URL_FUNCTION = /url\s*\(/i;
 export const CSS_IMAGE_FUNCTION =
   /(?:^|[^\w-])(?:-webkit-|-moz-)?(?:image-set|cross-fade|image|element|src|paint|attr)\s*\(/i;
 const IMAGE_FUNCTION = CSS_IMAGE_FUNCTION;
-// A color has no string syntax; a quoted string is only ever an image or attr() argument here.
+// Colors, lengths and insets have no string syntax; a quoted string is only ever an image or attr() argument here.
 const CSS_STRING = /["']/;
 const CSS_PROPERTY_NAME = /^-?[_a-zA-Z][\w-]*$|^--[\w-]+$/;
 const SAFE_SWATCH_COLOR_FALLBACK =
@@ -35,6 +35,7 @@ function isBalancedCssValue(value: string): boolean {
   let quote = '';
   for (const character of value) {
     if (quote) {
+      if (character === '\n' || character === '\r' || character === '\f') return false;
       if (character === quote) quote = '';
       continue;
     }
@@ -51,6 +52,7 @@ function structurallySafe(value: unknown): value is string {
     value.trim() !== '' &&
     !UNSAFE_CSS_STRUCTURE.test(value) &&
     !URL_FUNCTION.test(value) &&
+    !IMAGE_FUNCTION.test(value) &&
     isBalancedCssValue(value)
   );
 }
@@ -81,7 +83,7 @@ function propertyAccepts(property: string, value: string, fallback: RegExp): boo
  * first render.
  */
 export function sanitizeCssColor(color: unknown): string | undefined {
-  if (!structurallySafe(color) || CSS_STRING.test(color) || IMAGE_FUNCTION.test(color)) return undefined;
+  if (!structurallySafe(color) || CSS_STRING.test(color)) return undefined;
   return propertyAccepts('color', color, SAFE_SWATCH_COLOR_FALLBACK) ? color : undefined;
 }
 
@@ -94,7 +96,7 @@ export function sanitizeCssColor(color: unknown): string | undefined {
  * value that passes the guard. Quoted strings stay allowed (`font-family`, `content`).
  */
 export function sanitizeCssDeclarationValue(property: string, value: unknown): string | undefined {
-  if (!CSS_PROPERTY_NAME.test(property) || !structurallySafe(value) || IMAGE_FUNCTION.test(value)) {
+  if (!CSS_PROPERTY_NAME.test(property) || !structurallySafe(value)) {
     return undefined;
   }
   if (property.startsWith('--') || typeof CSS === 'undefined' || typeof CSS.supports !== 'function') {
@@ -108,13 +110,13 @@ export function sanitizeCssLength(
   value: unknown,
   property: 'height' | 'max-height' = 'max-height',
 ): string | undefined {
-  if (!structurallySafe(value)) return undefined;
+  if (!structurallySafe(value) || CSS_STRING.test(value)) return undefined;
   return propertyAccepts(property, value, SAFE_LENGTH_FALLBACK) ? value : undefined;
 }
 
 /** Returns a one-to-four-value inset shorthand only when the browser accepts it. */
 export function sanitizeCssInset(value: unknown): string | undefined {
-  if (!structurallySafe(value)) return undefined;
+  if (!structurallySafe(value) || CSS_STRING.test(value)) return undefined;
   return propertyAccepts('inset', value, SAFE_INSET_FALLBACK) ? value : undefined;
 }
 

@@ -855,6 +855,32 @@ describe('resolveTextQuote defensive edge cases against hand-built scopes', () =
     }
   });
 
+  it('materializes matches for scopes built with a skipElement filter and fails closed when skipped visibility changes', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<p>Top message</p><details><p>Folded quote</p></details><p>Bottom reply</p>';
+    document.body.appendChild(root);
+    try {
+      const skipFolded = (element: Element): boolean => element.localName === 'details' && !element.hasAttribute('open');
+      const scope = scopeFromElement(root, undefined, skipFolded);
+      expect(scope.text).to.equal('Top messageBottom reply');
+
+      const topRange = resolveTextQuote(scope, { quote: 'Top message' });
+      const bottomRange = resolveTextQuote(scope, { quote: 'Bottom reply' });
+      expect(topRange?.toString()).to.equal('Top message');
+      expect(bottomRange?.toString()).to.equal('Bottom reply');
+
+      const matches = [...findTextQuoteMatches(scope, 'reply')];
+      const batch = rangesFromTextQuoteMatches(scope, matches);
+      expect(batch.map((range) => range?.toString())).to.deep.equal(['reply']);
+
+      // Unfolding the skipped element changes what the filter skips, so the previous scope fails closed.
+      root.querySelector('details')!.setAttribute('open', '');
+      expect(rangeFromTextQuoteMatch(scope, matches[0]!)).to.equal(null);
+    } finally {
+      root.remove();
+    }
+  });
+
   it('fails closed on a hand-built zero-length segment', () => {
     // Generated scopes skip empty segments. This hand-built one exercises locate()'s defensive
     // no-last-character fallback when a caller supplies inconsistent segment metadata.

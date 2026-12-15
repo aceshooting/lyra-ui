@@ -85,4 +85,78 @@ describe('SeparatorDragController', () => {
     handle.remove();
     expect(ends).to.deep.equal(['pointercancel']);
   });
+
+  it('refuses to start a drag on a disconnected handle', () => {
+    const { controller, moves, ends, handle } = controllerFixture();
+    handle.remove();
+    expect(controller.start(pointer('pointerdown'), handle)).to.equal(false);
+    window.dispatchEvent(pointer('pointermove', { clientX: 5 }));
+    window.dispatchEvent(pointer('pointerup'));
+    expect(moves).to.deep.equal([]);
+    expect(ends).to.deep.equal([]);
+  });
+
+  it('releases listeners and capture before invoking onEnd, even when onEnd throws or re-enters', () => {
+    const host = { addController() {} } as unknown as ReactiveControllerHost;
+    const moves: number[] = [];
+    const handle = document.body.appendChild(document.createElement('div'));
+    let released = 0;
+    const originalHas = handle.hasPointerCapture;
+    const originalRelease = handle.releasePointerCapture;
+    handle.hasPointerCapture = () => true;
+    handle.releasePointerCapture = () => { released += 1; };
+
+    let shouldThrow = true;
+    const controller = new SeparatorDragController(
+      host,
+      (event) => moves.push(event.clientX),
+      () => {
+        if (shouldThrow) throw new Error('consumer settle failed');
+      },
+    );
+
+    try {
+      expect(controller.start(pointer('pointerdown', { pointerId: 7 }), handle)).to.equal(true);
+      const originalError = window.onerror;
+      const errors: unknown[] = [];
+      window.onerror = (_msg, _src, _line, _col, err) => {
+        errors.push(err);
+        return true;
+      };
+      try {
+        window.dispatchEvent(pointer('pointerup', { pointerId: 7 }));
+      } finally {
+        window.onerror = originalError;
+      }
+      expect(errors.length).to.equal(1);
+      expect(released, 'capture must be released even when onEnd throws').to.equal(1);
+      // Window listeners were removed, so further moves do not fire and the pointerId can start again.
+      window.dispatchEvent(pointer('pointermove', { pointerId: 7, clientX: 42 }));
+      expect(moves).to.deep.equal([]);
+
+      // Re-entering start() for the same pointerId inside onEnd must survive (not be torn down afterward).
+      shouldThrow = false;
+      let reentered = false;
+      const reentrantMoves: number[] = [];
+      const reentrant = new SeparatorDragController(
+        host,
+        (event) => reentrantMoves.push(event.clientX),
+        () => {
+          if (!reentered) {
+            reentered = true;
+            expect(reentrant.start(pointer('pointerdown', { pointerId: 9 }), handle)).to.equal(true);
+          }
+        },
+      );
+      expect(reentrant.start(pointer('pointerdown', { pointerId: 9 }), handle)).to.equal(true);
+      window.dispatchEvent(pointer('pointerup', { pointerId: 9 }));
+      window.dispatchEvent(pointer('pointermove', { pointerId: 9, clientX: 99 }));
+      expect(reentrantMoves).to.deep.equal([99]);
+      reentrant.cancelAll();
+    } finally {
+      handle.hasPointerCapture = originalHas;
+      handle.releasePointerCapture = originalRelease;
+      handle.remove();
+    }
+  });
 });

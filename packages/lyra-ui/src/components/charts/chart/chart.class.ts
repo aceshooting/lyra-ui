@@ -1141,7 +1141,9 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
     return this.localize('chartSpatialBin', undefined, { count: format(bin.count), minX: format(bin.bounds.minX), maxX: format(bin.bounds.maxX), minY: format(bin.bounds.minY), maxY: format(bin.bounds.maxY) });
   }
   private activateSpatialPoint(point: LyraSpatialChartPoint): void {
-    const current = this.spatialGuard(() => this.spatialPoints().includes(point));
+    const connection = this.connectionGeneration;
+    const guard = this.spatialGuard(() => this.spatialPoints().includes(point));
+    const current = (): boolean => this.connectionGeneration === connection && guard();
     if (!current()) return;
     const binding = this.spatial.binding!, result = this.spatial.result!;
     this.emit('lr-spatial-point-select', Object.freeze({ revision: binding.revision, point }));
@@ -1271,7 +1273,7 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
             if (this.isConnected) this.loadSpatialTools(generation);
             return;
           }
-          this.spatial ??= new spatialTools.SpatialSourceController(this, () => this.spatialChanged(), () => this.effectiveLocale);
+          this.spatial ??= new spatialTools.SpatialSourceController(this, () => this.spatialChanged(), () => this.effectiveLocale, { deferDisconnect: true });
           this.spatialActive = true;
           this.preparedRequests.setSource(undefined, undefined);
           this.spatial.bind(input as LyraSpatialChartSource, this.viewport, normalizeChartRecordLimit(this.maxRecords), this.selectedPointId, { type: type as 'scatter' | 'bubble' });
@@ -2507,8 +2509,10 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
   }
 
   private readonly detached = new DeferredTeardown(() => this.teardownConnection());
+  private connectionGeneration = 0;
 
   override disconnectedCallback(): void {
+    this.connectionGeneration += 1;
     super.disconnectedCallback();
     this.snapshots.disconnect();
     this.detached.schedule();
@@ -4881,22 +4885,24 @@ export class LyraChart extends LyraElement<LyraChartEventMap> {
       locale: this.effectiveLocale, indexAxis: 'x', parsing, scales: { x: axis('x'), y: axis('y') },
       onResize: (chart: RuntimeChart) => { if (current()) this.updateChartArea(chart); },
       onClick: (event: { native?: Event; x?: number; y?: number }, _hits: unknown, chart: RuntimeChart) => {
-        if (!current() || !view) return;
+        const connection = this.connectionGeneration;
+        const stillCurrent = (): boolean => this.connectionGeneration === connection && current();
+        if (!stillCurrent() || !view) return;
         let hits: unknown;
         try {
           hits = chart.getElementsAtEventForMode(event.native ?? event as unknown as Event, 'nearest', { intersect: true }, true);
         } catch { return; }
-        if (!current()) return;
+        if (!stillCurrent()) return;
         const admission = admitChartArray(hits);
-        if (!admission || !current()) return;
+        if (!admission || !stillCurrent()) return;
         const admitted = chartArrayIsStillAdmitted(admission);
-        if (!admitted || !current()) return;
+        if (!admitted || !stillCurrent()) return;
         let hit: ChartHit | undefined;
         if (admission.length) {
           const first = chartRecordValue(admission.source, '0');
-          if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR || !current()) return;
+          if (first === MISSING_OWN_DATA_DESCRIPTOR || first === UNSAFE_OWN_DATA_DESCRIPTOR || !stillCurrent()) return;
           hit = chartCallbackIndexes(first.value);
-          if (!hit || !current()) return;
+          if (!hit || !stillCurrent()) return;
         }
         const point = hit && groups[hit.datasetIndex]?.[hit.index];
         if (point && !this.canonicalHiddenDatasets()?.includes(hit!.datasetIndex)) { this.activateSpatialPoint(point); return; }

@@ -1635,6 +1635,39 @@ describe('scrollToAnchor / highlights (text-quote)', () => {
     }
   });
 
+  it('repaints fallback <mark> highlights cleanly when activeHighlightId or highlights change', async () => {
+    const originalHighlight = (globalThis as { Highlight?: unknown }).Highlight;
+    (globalThis as { Highlight?: unknown }).Highlight = undefined;
+    try {
+      const { el, restore } = await loadWithMarkup('<p>Alpha beta gamma delta epsilon</p>');
+      try {
+        el.highlights = [
+          { id: 'h1', tone: 'accent', anchor: { kind: 'text-quote', quote: 'beta' } },
+          { id: 'h2', tone: 'warning', anchor: { kind: 'text-quote', quote: 'delta' } },
+        ];
+        el.activeHighlightId = 'h1';
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('beta');
+
+        el.activeHighlightId = 'h2';
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('beta');
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('delta');
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('delta');
+
+        el.locale = 'fr';
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('beta');
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('delta');
+        expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('delta');
+      } finally {
+        restore();
+      }
+    } finally {
+      (globalThis as { Highlight?: unknown }).Highlight = originalHighlight;
+    }
+  });
+
   it('removes fallback mark transitions under reduced motion', async () => {
     const globals = globalThis as { Highlight?: unknown };
     const originalHighlight = globals.Highlight;

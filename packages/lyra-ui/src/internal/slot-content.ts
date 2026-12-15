@@ -12,7 +12,7 @@ export function isSlotElement(node: Node): node is HTMLSlotElement {
 /** Resolves only real assignments through forwarding slots. Native `flatten: true` substitutes an
  * unassigned nested slot's fallback, but that fallback is component chrome rather than consumer
  * content. The active-path set also makes malformed/crafted assignment cycles fail closed. */
-function assignedConsumerNodes(slot: HTMLSlotElement, active = new Set<Node>()): Node[] {
+export function assignedConsumerNodes(slot: HTMLSlotElement, active = new Set<Node>()): Node[] {
   if (active.has(slot)) return [];
   active.add(slot);
   const resolved: Node[] = [];
@@ -42,6 +42,7 @@ export type SlotContentKind = 0 | 1 | 2;
 export function slotContentKindOf(nodes: Iterable<Node>): SlotContentKind {
   let content: SlotContentKind = 0;
   for (const node of nodes) {
+    if (node.nodeType !== 1 && node.nodeType !== 3) continue;
     if ((node.textContent ?? '').trim().length > 0) return 1;
     if (node.nodeType === 1) content = 2;
   }

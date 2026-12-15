@@ -240,16 +240,22 @@ const MAX_PENDING_SCAN_NODES = 2_000;
  *  since a shadow panel's consumer content is assigned through a slot. Bounded. */
 function composedCustomElements(panel: HTMLElement): HTMLElement[] {
   const found: HTMLElement[] = [];
+  const visited = new Set<Element>();
   const pending: Element[] = [...panel.children, ...(panel.shadowRoot?.children ?? [])];
   let budget = MAX_PENDING_SCAN_NODES;
-  while (pending.length > 0 && budget-- > 0) {
+  while (pending.length > 0 && budget > 0) {
     const element = pending.pop()!;
+    if (visited.has(element)) continue;
+    visited.add(element);
+    budget -= 1;
     if (element.localName.includes('-') && isHtmlElement(element)) found.push(element);
     if (element.localName === 'slot' && 'assignedElements' in element) {
-      pending.push(...(element as HTMLSlotElement).assignedElements({ flatten: true }));
+      const assigned = (element as HTMLSlotElement).assignedElements({ flatten: true });
+      pending.push(...(assigned.length > 0 ? assigned : element.children));
+    } else {
+      if (element.shadowRoot) pending.push(...element.shadowRoot.children);
+      pending.push(...element.children);
     }
-    if (element.shadowRoot) pending.push(...element.shadowRoot.children);
-    pending.push(...element.children);
   }
   return found;
 }
@@ -407,13 +413,11 @@ function createState(doc: Document): OverlayDocumentState {
   state.observers = new Set();
   state.started = false;
   state.onKeyDown = (event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.isComposing || event.keyCode === 229 || state.routingSuspensions.size > 0) return;
+    if (shouldIgnoreNavigationKey(event) || state.routingSuspensions.size > 0) return;
     const entry = state.stack[state.stack.length - 1];
     if (!entry || (event.key !== 'Escape' && event.key !== 'Tab')) return;
     if (!ownsNativeModalContext(entry)) return;
     if (event.key === 'Escape') {
-      // A modified Escape is an application or system shortcut, not a dismissal.
-      if (shouldIgnoreNavigationKey(event)) return;
       event.preventDefault();
       entry.options.onEscape();
     } else if (event.key === 'Tab') {
@@ -472,8 +476,9 @@ export function acquireOverlayRoutingSuspension(doc: Document): () => void {
   };
 }
 function restoreStackStyle(entry: OverlayEntry): void {
-  entry.stackStyleLease?.release();
+  const lease = entry.stackStyleLease;
   entry.stackStyleLease = undefined;
+  lease?.release();
 }
 
 function updateStackStyles(state: OverlayDocumentState): void {
@@ -514,7 +519,7 @@ function unregisterEntry(entry: OverlayEntry, deferResourceRelease = false): boo
   // this entry. Running the old release afterward would then overwrite or release the new
   // registration's resource handle instead of the one being removed.
   entry.deferredResourceRelease = entry.options.onUnregistered?.(state.document, deferResourceRelease);
-  restoreStackStyle(entry);
+  if (!entry.registered) restoreStackStyle(entry);
   updateStackStyles(state);
   notifyStackObservers(state);
   stopStateIfIdle(state);
@@ -701,8 +706,8 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       let generation = entry.suspendGeneration;
       if (!entry.manuallySuspended) {
         entry.manuallySuspended = true;
-        syncEntryRegistration(entry);
         generation = ++entry.suspendGeneration;
+        syncEntryRegistration(entry);
       }
       queueMicrotask(() => {
         if (entry.active && !entry.registered && entry.suspendGeneration === generation && !entry.options.host.isConnected) {

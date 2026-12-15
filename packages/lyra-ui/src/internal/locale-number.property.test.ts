@@ -14,12 +14,16 @@ describe('locale-number properties', () => {
       propertyRuns(),
     );
   });
-  it('a nonzero share below 100% never formats as a plain zero percent', () => {
+  it('a nonzero share below 100% never formats as a plain zero percent and preserves sign', () => {
     fc.assert(
       fc.property(fc.double({ min: 1e-9, max: 1, noNaN: true }), (fraction) => {
-        const text = formatAdaptiveShare('en', fraction);
-        expect(text, String(fraction)).to.not.equal('0%');
-        expect(text, String(fraction)).to.not.equal('0.0%');
+        const positive = formatAdaptiveShare('en', fraction);
+        expect(positive, String(fraction)).to.not.equal('0%');
+        expect(positive, String(fraction)).to.not.equal('0.0%');
+        const negative = formatAdaptiveShare('en', -fraction);
+        expect(negative, String(-fraction)).to.not.equal('0%');
+        expect(negative, String(-fraction)).to.not.equal('-0%');
+        expect(negative.startsWith('<'), String(-fraction)).to.equal(false);
       }),
       propertyRuns(),
     );

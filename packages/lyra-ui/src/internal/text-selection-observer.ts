@@ -158,7 +158,12 @@ function selectionRange(root: Element, shadowRoots: readonly ShadowRoot[], legac
 /** Whether a non-collapsed selection exists inside `root`, read through `shadowRoots` (composed
  *  ranges where supported, else the innermost root's own selection, else the document's). */
 export function hasExpandedTextSelection(root: Element, shadowRoots: readonly ShadowRoot[]): boolean {
-  return selectionRange(root, shadowRoots, true) !== null;
+  try {
+    const range = selectionRange(root, shadowRoots, true);
+    return range !== null && containsAcrossShadowBoundaries(root, range.commonAncestorContainer);
+  } catch {
+    return false;
+  }
 }
 
 function containsAcrossShadowBoundaries(ancestor: Node, node: Node): boolean {

@@ -20,6 +20,12 @@ interface ResourceCacheEntry<T> {
   pending: boolean;
 }
 
+function createAbortError(): Error {
+  const error = new Error('Resource load aborted');
+  error.name = 'AbortError';
+  return error;
+}
+
 /**
  * A small LRU for already-validated resources. In-flight work is leased rather than owned by a
  * component: one subscriber can disconnect without aborting a request another subscriber still
@@ -88,13 +94,19 @@ export class BoundedResourceCache<T> {
 
   private reserveEntry(): boolean {
     while (this.entries.size >= this.maximumEntries) {
-      const settled = [...this.entries].find(([, entry]) => !entry.pending);
-      if (!settled) {
+      let evicted = false;
+      for (const [k, entry] of this.entries) {
+        if (!entry.pending) {
+          this.entries.delete(k);
+          evicted = true;
+          break;
+        }
+      }
+      if (!evicted) {
         // All slots are actively loading. Start this request as no-store instead of exceeding the
         // hard bound or aborting useful work merely to make room for it.
         return false;
       }
-      this.entries.delete(settled[0]);
     }
     return true;
   }
@@ -109,7 +121,10 @@ export class BoundedResourceCache<T> {
       : undefined;
     let entry!: ResourceCacheEntry<T>;
     const promise = Promise.resolve()
-      .then(() => loader(controller?.signal))
+      .then(() => {
+        if (entry.subscribers === 0) throw createAbortError();
+        return loader(controller?.signal);
+      })
       .then(
         (value) => {
           entry.pending = false;

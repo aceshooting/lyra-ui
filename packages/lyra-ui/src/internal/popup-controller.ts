@@ -118,8 +118,8 @@ export class PopupController {
       waitForPosition: event === 'lr-after-show' && waitForPosition ? () => waitForPosition(stale) : undefined,
       conceal: event === 'lr-after-hide' ? hooks.conceal : undefined,
       onSettled: () => {
-        this.options.emit?.(event, false);
         this.waiters.resolve(event);
+        this.options.emit?.(event, false);
       },
     });
   }

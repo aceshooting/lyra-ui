@@ -482,40 +482,62 @@ describe('acquireHighlightHandle (fallback path, forced via a hidden Highlight g
     }
   });
 
-  it('bounds the common-ancestor walk for a fallback range', () => {
+  it('starts at range start and stops past range end while still failing closed over an oversized span', () => {
     const root = makeContent('');
     try {
+      const leading = document.createDocumentFragment();
+      const trailing = document.createDocumentFragment();
+      for (let group = 0; group < 100; group++) {
+        const leadParagraph = document.createElement('p');
+        const trailParagraph = document.createElement('p');
+        for (let index = 0; index < 250; index++) {
+          leadParagraph.append(document.createTextNode('l'));
+          trailParagraph.append(document.createTextNode('t'));
+        }
+        leading.append(leadParagraph);
+        trailing.append(trailParagraph);
+      }
       const start = document.createTextNode('selected');
       const end = document.createTextNode(' text');
-      const fragment = document.createDocumentFragment();
-      for (let group = 0; group < 100; group++) {
-        const paragraph = document.createElement('p');
-        for (let index = 0; index < 250; index++) paragraph.append(document.createTextNode('x'));
-        fragment.append(paragraph);
-      }
-      root.append(start, end, fragment);
-      const firstRange = document.createRange();
-      firstRange.setStart(start, 0);
-      firstRange.setEnd(end, end.length);
-      const secondRange = firstRange.cloneRange();
-      const originalFirstIntersectsNode = firstRange.intersectsNode.bind(firstRange);
-      const originalSecondIntersectsNode = secondRange.intersectsNode.bind(secondRange);
-      let intersectionChecks = 0;
-      firstRange.intersectsNode = (node) => {
-        intersectionChecks++;
-        return originalFirstIntersectsNode(node);
-      };
-      secondRange.intersectsNode = (node) => {
-        intersectionChecks++;
-        return originalSecondIntersectsNode(node);
+      root.append(leading, start, end, trailing);
+
+      const boundedRange = document.createRange();
+      boundedRange.setStart(start, 0);
+      boundedRange.setEnd(end, end.length);
+      const originalBoundedIntersects = boundedRange.intersectsNode.bind(boundedRange);
+      let boundedChecks = 0;
+      boundedRange.intersectsNode = (node) => {
+        boundedChecks++;
+        return originalBoundedIntersects(node);
       };
 
       const handle = acquireHighlightHandle({}, document);
-      handle.setRanges('accent', [firstRange, secondRange]);
-      expect(intersectionChecks).to.be.greaterThan(19_000);
-      expect(intersectionChecks).to.be.at.most(20_000);
-      expect(root.querySelectorAll('mark').length).to.equal(0);
+      handle.setRanges('accent', [boundedRange]);
+      expect(boundedChecks).to.equal(2);
+      expect([...root.querySelectorAll('mark')].map((mark) => mark.textContent)).to.deep.equal(['selected', ' text']);
       handle.release();
+
+      // A single range that genuinely spans > 20,000 nodes hits the traversal bound and fails closed.
+      const hugeRoot = makeContent('');
+      try {
+        const spanStart = document.createTextNode('head');
+        const spanEnd = document.createTextNode('tail');
+        const filler = document.createDocumentFragment();
+        for (let index = 0; index < 20_500; index++) filler.append(document.createElement('span'));
+        hugeRoot.append(spanStart, filler, spanEnd);
+        const hugeRange = document.createRange();
+        hugeRange.setStart(spanStart, 0);
+        hugeRange.setEnd(spanEnd, spanEnd.length);
+        const marks = wrapTextRangeInMarks(hugeRange, document, {
+          traversalNodes: 20_000,
+          codeUnits: 1_000_000,
+          marks: 200,
+        }, () => {});
+        expect(marks).to.have.length(0);
+        expect(hugeRoot.querySelectorAll('mark')).to.have.length(0);
+      } finally {
+        hugeRoot.remove();
+      }
     } finally {
       root.remove();
     }
@@ -867,6 +889,7 @@ function recordingHandle(): { handle: HighlightHandle; tones: Array<[LyraHighlig
       active = range;
     },
     flash: () => undefined,
+    prepareRepaint: () => false,
     release: () => undefined,
   };
   return { handle, tones, active: () => active?.toString() ?? null };
@@ -1021,6 +1044,36 @@ describe('resolved highlight painting', () => {
         expect([marks.length, marks[0]!.hasAttribute('part')]).to.deep.equal([1, false]);
       } finally {
         handle.release();
+        root.remove();
+      }
+    });
+
+    it('prepareRepaint() unwraps prior tone/active marks before re-resolving so subsequent passes stay live', () => {
+      const root = makeContent('<p>alpha beta gamma delta epsilon</p>');
+      const handle = acquireHighlightHandle({}, document, { part: 'highlight' });
+      const highlights: LyraHighlight[] = [
+        quoteHighlight('h1', 'beta', 'accent'),
+        quoteHighlight('h2', 'delta', 'warning'),
+      ];
+      try {
+        expect(handle.prepareRepaint()).to.equal(false);
+        const index = createTextQuoteIndex(scopeFromElement(root));
+        paintResolvedHighlights({ handle, index, highlights, activeHighlightId: 'h1' });
+        expect([...root.querySelectorAll('mark[data-lr-highlight-tone]')].map((m) => m.textContent)).to.include('beta').and.include('delta');
+        expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('beta');
+
+        // Pass 2: unwrap first, rebind scope to live unwrapped text nodes, then repaint with active moved to h2.
+        expect(handle.prepareRepaint()).to.equal(true);
+        expect(root.querySelectorAll('mark')).to.have.length(0);
+        expect(index.rebindScope(scopeFromElement(root))).to.equal(true);
+        paintResolvedHighlights({ handle, index, highlights, activeHighlightId: 'h2' });
+        expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('beta');
+        expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('delta');
+        expect(root.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('delta');
+      } finally {
+        handle.release();
+        expect(root.querySelectorAll('mark')).to.have.length(0);
+        expect(root.textContent).to.equal('alpha beta gamma delta epsilon');
         root.remove();
       }
     });

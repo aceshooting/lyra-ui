@@ -11,13 +11,34 @@ export function fitTextareaToContent(textarea: HTMLTextAreaElement): void {
   textarea.style.blockSize = 'auto';
   textarea.style.overflowY = 'auto';
   if (textarea.value === '') return;
+  const scrollHeight = textarea.scrollHeight;
+  if (!(scrollHeight > 0)) return;
   const computed = textarea.ownerDocument.defaultView?.getComputedStyle(textarea);
   if (!computed) return;
   const borderBlock =
     finiteNumber(parseFloat(computed.borderBlockStartWidth), 0) +
     finiteNumber(parseFloat(computed.borderBlockEndWidth), 0);
   // CSS resolves max-block-size against the current allocation, including percentage caps.
-  textarea.style.blockSize = `${textarea.scrollHeight + borderBlock}px`;
+  textarea.style.blockSize = `${scrollHeight + borderBlock}px`;
+}
+
+function readContentInlineSize(textarea: HTMLTextAreaElement): number {
+  const computed = textarea.ownerDocument.defaultView?.getComputedStyle(textarea);
+  const rect = textarea.getBoundingClientRect();
+  if (!computed) return rect.width;
+  const vertical = computed.writingMode.startsWith('vertical');
+  const boxSize = vertical ? rect.height : rect.width;
+  if (!(boxSize > 0)) return 0;
+  const border =
+    finiteNumber(parseFloat(computed.borderInlineStartWidth), 0) +
+    finiteNumber(parseFloat(computed.borderInlineEndWidth), 0);
+  const padding =
+    finiteNumber(parseFloat(computed.paddingInlineStart), 0) +
+    finiteNumber(parseFloat(computed.paddingInlineEnd), 0);
+  const client = vertical ? textarea.clientHeight : textarea.clientWidth;
+  const rawScrollbar = Math.round(boxSize - border) - client;
+  const scrollbar = rawScrollbar > 1 ? rawScrollbar : 0;
+  return Math.max(0, boxSize - border - padding - scrollbar);
 }
 
 /** Clears the inline sizing {@link fitTextareaToContent} wrote. */
@@ -46,7 +67,7 @@ export class TextareaWidthObserver {
 
   observe(textarea: HTMLTextAreaElement | undefined): void {
     if (!this.host.isConnected || this.observer || !textarea) return;
-    this.lastWidth = textarea.getBoundingClientRect().width;
+    this.lastWidth = readContentInlineSize(textarea);
     const observer = new OwnedResizeObserver(this.host, entries => {
       const width = readInlineSize(entries[0]);
       if (width === undefined || (this.lastWidth !== undefined && Math.abs(width - this.lastWidth) < 0.5)) return;
@@ -60,6 +81,7 @@ export class TextareaWidthObserver {
   disconnect(): void {
     this.observer?.disconnect();
     this.observer = undefined;
+    this.lastWidth = undefined;
     this.frame.cancel();
   }
 }

@@ -1,5 +1,7 @@
 import { isRovingTargetAvailable, resolveListMove, shouldIgnoreNavigationKey } from './list-navigation.js';
 
+const NAVIGATION_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+
 export interface RovingTreeFocusOptions {
   /** The rendered tree element, or null while none is rendered. */
   tree: () => HTMLElement | null;
@@ -41,7 +43,25 @@ export class RovingTreeFocus {
       }
     }
     this.stop = stop;
-    for (const control of controls) control.tabIndex = control === stop ? 0 : -1;
+    for (const control of controls) {
+      const value = control === stop ? 0 : -1;
+      if (control.tabIndex !== value || !control.hasAttribute('tabindex')) control.tabIndex = value;
+    }
+  }
+
+  private rowControls(current: HTMLElement, tree: HTMLElement): HTMLElement[] {
+    const row = current.closest(this.options.row);
+    if (!row || !tree.contains(row)) return this.available(current, tree) ? [current] : [];
+    const controls: HTMLElement[] = [];
+    if (row.matches(this.options.control) && this.available(row as HTMLElement, tree)) {
+      controls.push(row as HTMLElement);
+    }
+    for (const control of row.querySelectorAll<HTMLElement>(this.options.control)) {
+      if (control.closest(this.options.row) === row && this.available(control, tree)) {
+        controls.push(control);
+      }
+    }
+    return controls;
   }
 
   private rows(tree: HTMLElement): HTMLElement[][] {
@@ -59,26 +79,41 @@ export class RovingTreeFocus {
   readonly onFocusIn = (event: FocusEvent): void => {
     const tree = this.options.tree();
     const control = (event.target as Element | null)?.closest<HTMLElement>(this.options.control);
-    if (!tree || !control || !tree.contains(control)) return;
+    if (!tree || !control || !tree.contains(control) || control === this.stop) return;
     this.stop = control;
     this.sync();
   };
 
   readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.defaultPrevented || shouldIgnoreNavigationKey(event) || !NAVIGATION_KEYS.has(event.key)) return;
     const tree = this.options.tree();
     const current = (event.target as Element | null)?.closest<HTMLElement>(this.options.control);
-    if (event.defaultPrevented || shouldIgnoreNavigationKey(event) || !tree || !current) return;
-    const rows = this.rows(tree);
-    const row = rows.findIndex(controls => controls.includes(current));
-    if (row < 0) return;
-    const column = rows[row]!.indexOf(current);
+    if (!tree || !current || !tree.contains(current) || !this.available(current, tree)) return;
     let next: HTMLElement | undefined;
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const index = resolveListMove(event, { count: rows[row]!.length, current: column, orientation: 'horizontal',
-        direction: this.options.direction(), wrap: false });
-      next = index === null ? undefined : rows[row]![index];
+      const controls = this.rowControls(current, tree);
+      const column = controls.indexOf(current);
+      if (column < 0) return;
+      const index = resolveListMove(event, {
+        count: controls.length,
+        current: column,
+        orientation: 'horizontal',
+        direction: this.options.direction(),
+        wrap: false,
+      });
+      next = index === null ? undefined : controls[index];
     } else {
-      const index = resolveListMove(event, { count: rows.length, current: row, orientation: 'vertical', wrap: false, clamp: true });
+      const rows = this.rows(tree);
+      const row = rows.findIndex(controls => controls.includes(current));
+      if (row < 0) return;
+      const column = rows[row]!.indexOf(current);
+      const index = resolveListMove(event, {
+        count: rows.length,
+        current: row,
+        orientation: 'vertical',
+        wrap: false,
+        clamp: true,
+      });
       const target = index === null ? undefined : rows[index];
       if (target) {
         const part = current.getAttribute('part');

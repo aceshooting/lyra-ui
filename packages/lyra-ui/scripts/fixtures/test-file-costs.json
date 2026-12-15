@@ -2772,7 +2772,6 @@
   "src/internal/intl-cache.test.ts": 0.2,
   "src/internal/invalid-event-alias.test.ts": 0.2,
   "src/internal/keyed-index.test.ts": 0.2,
-  "src/internal/latest-task.test.ts": 0.2,
   "src/internal/layered-layout.property.test.ts": 0.3,
   "src/internal/layered-layout.test.ts": 0.3,
   "src/internal/layout-scale-edges.test.ts": 0.2,

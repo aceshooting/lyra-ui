@@ -141,7 +141,7 @@ function freezeBindings(
   const out: Record<string, Readonly<{ event: string }>> = {};
   for (const [key, binding] of Object.entries(value)) {
     propertyName(key);
-    if (!props?.[key]) {
+    if (!props || !Object.hasOwn(props, key)) {
       throw new TypeError(
         `Widget binding "${key}" must name an allowlisted property.`
       );

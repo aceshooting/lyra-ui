@@ -68,8 +68,14 @@ function unitless(value: string): string {
 
 class StandaloneResolver {
   private readonly colors = new Map<string, readonly [string, number] | undefined>();
+  private readonly ids = new Set<string>();
 
-  constructor(private readonly view: Window & typeof globalThis) {}
+  constructor(private readonly view: Window & typeof globalThis, root: SVGSVGElement) {
+    if (root.id) this.ids.add(root.id);
+    for (const element of root.querySelectorAll('[id]')) {
+      if (element.id) this.ids.add(element.id);
+    }
+  }
 
   /** A computed color as `[rgb(), alpha]`, or `undefined` when it is not a plain color. */
   private color(value: string): readonly [string, number] | undefined {
@@ -80,12 +86,43 @@ class StandaloneResolver {
     return this.colors.get(value);
   }
 
+  private isSameDocumentBase(rawBase: string): boolean {
+    if (!rawBase) return true;
+    const doc = this.view.document;
+    const docUrl = doc.URL.split('#')[0];
+    const baseUri = doc.baseURI.split('#')[0];
+    if (rawBase === docUrl || rawBase === baseUri) return true;
+    try {
+      const resolved = new this.view.URL(rawBase, doc.baseURI);
+      resolved.hash = '';
+      return resolved.href === docUrl || resolved.href === baseUri;
+    } catch {
+      return false;
+    }
+  }
+
+  private resolveFallbackPaint(fallback: string): string {
+    const trimmed = fallback.trim();
+    if (!trimmed || trimmed === 'none' || trimmed.startsWith('context-')) return trimmed;
+    const rgba = readCanvasRgba(this.view.document, trimmed);
+    if (!rgba) return trimmed;
+    return rgba[3] < 1
+      ? `rgba(${rgba[0]}, ${rgba[1]}, ${rgba[2]}, ${number(rgba[3])})`
+      : `rgb(${rgba[0]}, ${rgba[1]}, ${rgba[2]})`;
+  }
+
   private paint(resolved: Resolved, name: 'fill' | 'stroke', style: CSSStyleDeclaration): void {
     const value = style.getPropertyValue(name).trim();
     const opacity = Number.parseFloat(style.getPropertyValue(`${name}-opacity`));
     let alpha = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 1;
     let paint = value;
-    if (value && value !== 'none' && !value.startsWith('url(') && !value.startsWith('context-')) {
+    if (value.startsWith('url(')) {
+      const reference = /^url\(["']?([^#"')]*)#([^"')]+)["']?\)\s*(.*)$/u.exec(value);
+      if (reference && this.isSameDocumentBase(reference[1]!) && this.ids.has(reference[2]!)) {
+        const fallback = this.resolveFallbackPaint(reference[3]!);
+        paint = fallback ? `url(#${reference[2]!}) ${fallback}` : `url(#${reference[2]!})`;
+      }
+    } else if (value && value !== 'none' && !value.startsWith('context-')) {
       const color = this.color(value);
       if (color) {
         paint = color[0];
@@ -158,7 +195,7 @@ export function serializeStandaloneSvg(svg: SVGSVGElement): string {
   const Serializer = view?.XMLSerializer;
   if (!view || typeof Serializer !== 'function' || typeof view.getComputedStyle !== 'function') return '';
   const copy = svg.cloneNode(true) as SVGSVGElement;
-  new StandaloneResolver(view).apply(svg, copy, undefined);
+  new StandaloneResolver(view, svg).apply(svg, copy, undefined);
   copy.setAttributeNS(XMLNS_NAMESPACE, 'xmlns', SVG_NAMESPACE);
   const box = svgRasterBox(svg);
   if (box) {

@@ -195,6 +195,7 @@ export function formatRelativeTime(
 ): string | undefined {
   const target = resolveDateSource(value)?.getTime();
   if (target === undefined) return undefined;
+  if (options.now !== undefined && !Number.isFinite(options.now)) return undefined;
   const now = options.now ?? Date.now();
   const state = resolveRelativeTimeState((target - now) / 1000, options.unit ?? 'auto');
   const formatOptions = relativeTimeFormatOptions(options.format ?? 'long', options.numeric ?? 'auto');

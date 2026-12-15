@@ -100,11 +100,31 @@ describe('sink-specific safe URL helpers', () => {
   });
 
   it('rejects empty and malformed absolute or scheme-relative URLs', () => {
-    for (const url of ['', '   ', 'https://[::1', '//[::1']) {
+    for (const url of [
+      '',
+      '   ',
+      'https://[::1',
+      '//[::1',
+      'http:',
+      'http:?a=1',
+      'http:#x',
+      'https:',
+      'https:?a=1',
+      'https:#x',
+      'https:/',
+      'https:\\',
+      'HTTPS:',
+      'HTTPS:?a=1',
+      'HTTPS:#x',
+      'ht\ntps:?a=1',
+    ]) {
       expect(safeMediaSrc(url), url).to.be.null;
       expect(safeFetchUrl(url), url).to.be.null;
       expect(safeLinkHref(url), url).to.be.null;
       expect(safeDownloadHref(url), url).to.be.null;
+      expect(safeActionLinkHref(url), url).to.be.null;
+      expect(safeDocumentNavigationUrl(url), url).to.be.null;
+      expect(safeFrameSrc(url), url).to.be.null;
     }
   });
 
@@ -185,6 +205,15 @@ describe('narrowed navigation link schemes', () => {
       expect(safeLinkHrefWithin(url, allowed), url).to.equal(url);
     }
     expect(safeLinkHrefWithin('mailto:a@example.test', allowed)).to.equal(null);
+  });
+
+  it('never misclassifies malformed hostless https: URLs as relative', () => {
+    const relativeOnly = parseLinkSchemes('relative')!;
+    const httpsAndRelative = parseLinkSchemes('https relative')!;
+    for (const url of ['https:', 'https:?a=1', 'https:#x', 'https:/', 'HTTPS:?a=1', 'http:', 'http:?a=1', 'http:#x']) {
+      expect(safeLinkHrefWithin(url, relativeOnly), `relativeOnly: ${url}`).to.equal(null);
+      expect(safeLinkHrefWithin(url, httpsAndRelative), `httpsAndRelative: ${url}`).to.equal(null);
+    }
   });
 
   it('never widens past the default link allowlist', () => {

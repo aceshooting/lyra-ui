@@ -59,3 +59,38 @@ it('uses the system appearance before a host supplies CSS and degrades when medi
     expect(doc.head.querySelector('meta')!.content).to.equal('#fefefe');
   } finally { frame.remove(); }
 });
+
+it('reads the latest managed token attribute during deferred first-paint callbacks instead of a stale closure', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    doc.open();
+    doc.write('<!doctype html><head></head><body>');
+    syncThemeColorMeta(doc, surfaces, true, '--lr-token-initial');
+    const owned = doc.querySelector<HTMLMetaElement>('meta[data-lr-theme-color]')!;
+    // A subsequent call switches the active token before the stylesheet or DOMContentLoaded fires.
+    syncThemeColorMeta(doc, surfaces, false, '--lr-token-updated');
+    expect(owned.getAttribute('data-lr-theme-color-token')).to.equal('--lr-token-updated');
+
+    const link = doc.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'data:text/css,' + encodeURIComponent(
+      ':root { --lr-token-initial: rgb(11 22 33); --lr-token-updated: rgb(44 55 66); --lr-color-surface: rgb(77 88 99); }',
+    );
+    const loadedSheet = oneEvent(link, 'load');
+    doc.head.append(link);
+    await loadedSheet;
+    expect(owned.content).to.equal('rgb(44, 55, 66)');
+
+    // Clearing the token before DOMContentLoaded/load falls back to --lr-color-surface rather than stale --lr-token-initial.
+    syncThemeColorMeta(doc, surfaces, false, null);
+    const finished = oneEvent(frame, 'load');
+    doc.close();
+    await finished;
+    expect(owned.hasAttribute('data-lr-theme-color-token')).to.equal(false);
+    expect(owned.content).to.equal('rgb(77, 88, 99)');
+  } finally {
+    frame.remove();
+  }
+});

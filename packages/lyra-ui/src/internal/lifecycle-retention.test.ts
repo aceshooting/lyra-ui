@@ -181,7 +181,7 @@ function makeVisibleElement(doc: Document, label: string): HTMLDivElement {
   return element;
 }
 
-it('releases shared overlay, announcement, and resize resources after repeated lifecycles', () => {
+it('releases shared overlay, announcement, and resize resources after repeated lifecycles', async () => {
   const frame = document.createElement('iframe');
   frame.title = 'Isolated lifecycle resource accounting';
   frame.style.cssText = 'position:fixed;width:640px;height:480px;left:-10000px;top:0;border:0;';
@@ -249,9 +249,17 @@ it('releases shared overlay, announcement, and resize resources after repeated l
       expect(firstSink.element.textContent).to.contain(`Lifecycle cycle ${cycle}`);
 
       expect(resources.keydownListeners()).to.equal(1);
-      // The modal manager and shared rendered-state hub each observe documentElement. Each
-      // overlay also owns a style-property lease observer on its host, for four live observer
-      // registrations overall. The two rendered-state controllers own two ResizeObservers.
+      // In the same synchronous task, the modal manager, shared rendered-state hub, and the
+      // short-lived native-modal probe cache each observe documentElement, plus two host
+      // style-property lease observers. Once the microtask checkpoint flushes, the probe cache
+      // detaches while the overlays remain active, leaving the four steady-state observers.
+      expect(resources.mutation()).to.deep.equal({
+        activeObservers: 5,
+        activeTargets: 5,
+        documentRootTargets: 3,
+        otherTargets: 2,
+      });
+      await Promise.resolve();
       expect(resources.mutation()).to.deep.equal({
         activeObservers: 4,
         activeTargets: 4,
@@ -281,6 +289,7 @@ it('releases shared overlay, announcement, and resize resources after repeated l
       expect(renderedChanges[0]).to.deep.equal([true, false, true]);
 
       cleanup();
+      await Promise.resolve();
       expect(resources.keydownListeners()).to.equal(0);
       expect(resources.mutation()).to.deep.equal({
         activeObservers: 0,

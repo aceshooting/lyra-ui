@@ -101,12 +101,14 @@ export interface RequestCommitOptions<D, E extends Event> {
  * immediately before the dispatch and read immediately after it. Passing `guard` hands both of
  * those steps to this function:
  *
- * - `guard.open()` runs immediately before the dispatch, so a write from earlier in the same
- *   interaction (or from a previous request/commit pair) can never suppress this commit.
- * - `guard.touched` is read immediately after the dispatch and before `commit` runs, so a write
- *   that `commit` itself performs through the same guarded setter is never mistaken for a
- *   listener's, and a nested request/commit pair started from inside `commit` cannot change the
- *   decision already taken here.
+ * - `guard.open()` runs immediately before the dispatch and captures a write counter token, so a
+ *   write from earlier in the same interaction (or from a previous request/commit pair) can never
+ *   suppress this commit.
+ * - `guard.touchedSince(mark)` is read immediately after the dispatch and before `commit` runs, so
+ *   a nested reentrant `open()` cannot erase an outer listener's write, a write that `commit`
+ *   itself performs through the same guarded setter is never mistaken for a listener's, and a
+ *   nested request/commit pair started from inside `commit` cannot change the decision already
+ *   taken here.
  *
  * The guarded property's setter must still call `markVetoGuardWrite()` unconditionally on every
  * write, including one that assigns the value the property already held; that call is what the
@@ -116,9 +118,9 @@ export function requestThenCommit<D, E extends Event>(
   opts: RequestCommitOptions<D, E>,
 ): E {
   const { commit, emitRequest, guard, requestDetail } = opts;
-  guard?.open();
+  const mark = guard?.open();
   const request = emitRequest(requestDetail, { cancelable: true });
-  const listenerResolvedItself = guard?.touched ?? false;
+  const listenerResolvedItself = guard !== undefined && mark !== undefined ? guard.touchedSince(mark) : false;
   if (DEV_DIAGNOSTICS && !request.cancelable) {
     devWarnOnce(
       `lyra-request-commit-not-cancelable:${request.type}`,

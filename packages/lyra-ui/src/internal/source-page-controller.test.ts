@@ -320,10 +320,18 @@ describe('SourcePageController', () => {
 
   it('rejects malformed counts, offsets, duplicate metadata and aggregate strings without stale results', async () => {
     const test = setup(); const source = provider(); test.bind(source);
+    expect(await test.control.request({ search: 'good' }, 2, 25)).to.equal(true);
+    expect(test.control.state.page).to.equal(2);
+    expect(test.control.state.pageSize).to.equal(25);
     for (const [page, size] of [[-1, 1], [0, 0], [0, 501], [Number.MAX_SAFE_INTEGER, 2]]) {
       expect(await test.control.request({ search: '' }, page!, size!)).to.equal(false);
       expect(test.control.state.error).to.be.instanceOf(Error);
+      expect(test.control.state.pending).to.equal(false);
+      expect(test.control.state.result).to.equal(undefined);
+      expect(test.control.state.page, 'prior valid page must be preserved on validation failure').to.equal(2);
+      expect(test.control.state.pageSize, 'prior valid pageSize must be preserved on validation failure').to.equal(25);
     }
+    expect(await test.control.locate('key-0'), 'lastPage cleared on validation failure').to.equal(null);
     const malformed: unknown[] = [
       { total: NaN, rows: [] }, { total: 2, rows: [record(0), record(0)] },
       { total: 2, rows: [record(0), { ...record(1), order: 0 }] },
@@ -338,6 +346,80 @@ describe('SourcePageController', () => {
     }
     expect(await resolveSourceSelection(test.control, Array(10_001).fill('key-0'))).to.equal(undefined);
     expect(test.control.state.selectionError).to.be.instanceOf(Error); test.disconnect();
+  });
+
+  it('cancels in-flight locate and page work on page validation failure while preserving valid page/pageSize and reentrant requests', async () => {
+    const test = setup();
+    const source = provider();
+    const pendingPage = deferred<LyraPageResult<Row>>();
+    const pendingLocate = deferred<number | null>();
+    let pageSignal: AbortSignal | undefined;
+    let locateSignal: AbortSignal | undefined;
+    let queries = 0;
+    const origQuery = source.query;
+    source.query = (request) => {
+      queries += 1;
+      if (request.query.search === 'hold') {
+        pageSignal = request.signal;
+        return pendingPage.promise;
+      }
+      return origQuery(request);
+    };
+    source.locate = (_key, _query, context) => {
+      locateSignal = context.signal;
+      return pendingLocate.promise;
+    };
+    test.bind(source);
+    expect(await test.control.request({ search: 'initial' }, 3, 20)).to.equal(true);
+    const inFlightLocate = test.control.locate('key-5');
+    await tick();
+    const inFlightPage = test.control.request({ search: 'hold' }, 4, 30);
+    await tick();
+    expect(locateSignal?.aborted).to.equal(true);
+    expect(await inFlightLocate).to.equal(null);
+    pendingLocate.resolve(1);
+
+    // Trigger validation failure while a page request is in flight: must abort it and preserve (4, 30).
+    expect(await test.control.request({ search: 'bad' }, -5, 999)).to.equal(false);
+    expect(pageSignal?.aborted).to.equal(true);
+    expect(await inFlightPage).to.equal(false);
+    expect(test.control.state.page).to.equal(4);
+    expect(test.control.state.pageSize).to.equal(30);
+    expect(test.control.state.pending).to.equal(false);
+    expect(test.control.state.result).to.equal(undefined);
+    expect(test.control.state.error).to.be.instanceOf(RangeError);
+    expect(await test.control.locate('key-1')).to.equal(null);
+
+    // Reconnecting after validation failure must not replay the invalid page or a stale page.
+    const queriesBeforeReconnect = queries;
+    pendingPage.resolve({ total: 100, rows: [] });
+    test.disconnect();
+    await tick();
+    test.reconnect();
+    await tick();
+    expect(queries).to.equal(queriesBeforeReconnect);
+
+    // Validation failure also aborts an in-flight locate and yields to a valid request started inside abort.
+    expect(await test.control.request({ search: 'ok' }, 1, 10)).to.equal(true);
+    let nested: Promise<boolean> | undefined;
+    const secondLocate = deferred<number | null>();
+    source.locate = (_key, _query, context) => {
+      context.signal.addEventListener('abort', () => {
+        nested = test.control.request({ search: 'recovered' }, 5, 15);
+      }, { once: true });
+      return secondLocate.promise;
+    };
+    const activeLocate = test.control.locate('key-1');
+    await tick();
+    expect(await test.control.request({ search: 'invalid' }, 0, 0)).to.equal(false);
+    expect(await activeLocate).to.equal(null);
+    expect(await nested).to.equal(true);
+    expect(test.control.state.page).to.equal(5);
+    expect(test.control.state.pageSize).to.equal(15);
+    expect(test.control.state.error).to.equal(undefined);
+    secondLocate.resolve(1);
+    pendingLocate.resolve(1);
+    test.disconnect();
   });
 
   it('preserves raw selected cache across locale changes but revokes everything on explicit source epochs', async () => {

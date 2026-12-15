@@ -443,8 +443,7 @@ function snapshotBindingValue(value: unknown): unknown {
   const fallback: unknown = Reflect.get(value, 'fallback');
   return Object.freeze({
     $bind: path,
-    fallback:
-      typeof fallback === 'string' ? truncateWidgetString(fallback) : fallback,
+    fallback,
   });
 }
 
@@ -480,6 +479,10 @@ function definitionFor(
   return registry.get(type);
 }
 
+function readOwnField(candidate: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(candidate, key) ? candidate[key] : undefined;
+}
+
 function snapshotNode(
   input: unknown,
   depth: number,
@@ -491,28 +494,28 @@ function snapshotNode(
   if (snapshot.ancestors.has(input)) return INVALID;
 
   const candidate = input as Record<string, unknown>;
-  const type = candidate['type'];
+  const type = readOwnField(candidate, 'type');
   if (typeof type !== 'string') return INVALID;
   const builtin = type === 'row' || type === 'col' || type === 'text';
   if (!builtin && !definitionFor(type, snapshot.resolve.registry)) {
     return { type };
   }
 
-  const id = candidate['id'];
+  const id = readOwnField(candidate, 'id');
   if (
     id !== undefined &&
     (typeof id !== 'string' || id.length === 0 || id !== id.trim())
   ) {
     return INVALID;
   }
-  const slot = candidate['slot'];
+  const slot = readOwnField(candidate, 'slot');
   if (
     slot !== undefined &&
     (typeof slot !== 'string' || slot.length === 0 || slot !== slot.trim())
   ) {
     return INVALID;
   }
-  const actionId = candidate['actionId'];
+  const actionId = readOwnField(candidate, 'actionId');
   if (
     actionId !== undefined &&
     (typeof actionId !== 'string' ||
@@ -521,7 +524,7 @@ function snapshotNode(
   ) {
     return INVALID;
   }
-  const propsInput = candidate['props'];
+  const propsInput = readOwnField(candidate, 'props');
   if (
     propsInput !== undefined &&
     (propsInput === null ||
@@ -530,7 +533,7 @@ function snapshotNode(
   ) {
     return INVALID;
   }
-  const childrenInput = candidate['children'];
+  const childrenInput = readOwnField(candidate, 'children');
   if (childrenInput !== undefined && !Array.isArray(childrenInput))
     return INVALID;
 
@@ -543,7 +546,7 @@ function snapshotNode(
     ...(id !== undefined ? { id } : {}),
     ...(slot !== undefined ? { slot } : {}),
     ...(actionId !== undefined
-      ? { actionId, payload: candidate['payload'] }
+      ? { actionId, payload: readOwnField(candidate, 'payload') }
       : {}),
     ...(props !== undefined ? { props } : {}),
   };
@@ -610,8 +613,16 @@ function filterMappedProps(
   if (props) {
     for (const [key, rawValue] of Object.entries(props)) {
       const expectedType = Object.hasOwn(allowlist, key) ? allowlist[key] : undefined;
+      if (expectedType === undefined) {
+        warnOnce(
+          ctx,
+          `${type}:${key}`,
+          `skipped disallowed or mistyped prop "${key}" on type "${type}"`
+        );
+        continue;
+      }
       const { value, path } = resolveValue(rawValue, ctx);
-      if (expectedType === undefined || typeof value !== expectedType) {
+      if (typeof value !== expectedType) {
         warnOnce(
           ctx,
           `${type}:${key}`,
@@ -628,8 +639,15 @@ function filterMappedProps(
               `string prop "${key}" on type "${type}"`
             )
           : value;
-      if (path !== undefined)
-        bindings.push({ prop: key, path, event: def.bindings?.[key]?.event });
+      if (path !== undefined) {
+        bindings.push({
+          prop: key,
+          path,
+          event: def.bindings && Object.hasOwn(def.bindings, key)
+            ? def.bindings[key]!.event
+            : undefined,
+        });
+      }
     }
   }
   return { props: { ...out, ...(def.forcedProps ?? {}) }, bindings };

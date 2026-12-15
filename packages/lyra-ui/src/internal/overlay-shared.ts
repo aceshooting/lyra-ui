@@ -51,11 +51,12 @@ export class OverlayDelayTimer {
  * outer call has had a chance to commit, and gives both callers the exact same completion promise.
  */
 export class OverlayTransitionGate {
-  private target?: boolean;
-  private completion?: Promise<void>;
+  private showCompletion?: Promise<void>;
+  private hideCompletion?: Promise<void>;
 
   request(target: boolean, transition: () => void | Promise<void>): Promise<void> {
-    if (this.target === target && this.completion) return this.completion;
+    const active = target ? this.showCompletion : this.hideCompletion;
+    if (active) return active;
 
     let resolve!: () => void;
     let reject!: (reason?: unknown) => void;
@@ -63,21 +64,23 @@ export class OverlayTransitionGate {
       resolve = resolvePromise;
       reject = rejectPromise;
     });
-    this.target = target;
-    this.completion = completion;
+    if (target) this.showCompletion = completion;
+    else this.hideCompletion = completion;
 
     let result: void | Promise<void>;
     try {
       result = transition();
     } catch (error) {
-      this.target = undefined;
-      this.completion = undefined;
       reject(error);
       return completion;
+    } finally {
+      if (target) {
+        if (this.showCompletion === completion) this.showCompletion = undefined;
+      } else if (this.hideCompletion === completion) {
+        this.hideCompletion = undefined;
+      }
     }
 
-    this.target = undefined;
-    this.completion = undefined;
     void Promise.resolve(result).then(resolve, reject);
     return completion;
   }

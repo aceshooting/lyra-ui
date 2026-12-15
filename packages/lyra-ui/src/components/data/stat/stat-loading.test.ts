@@ -1,4 +1,5 @@
 import { expect, fixture, html } from '@open-wc/testing';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import '../../lr-stat.js';
 import type { LyraStat } from '../../lr-stat.js';
 
@@ -50,6 +51,47 @@ describe('lr-stat loading', () => {
     linked.loading = false;
     await linked.updateComplete;
     expect([anchor.textContent!.trim(), anchor.hasAttribute('aria-describedby')]).to.deep.equal(['Latency 42 ms', true]);
+  });
+
+  it('stops pulsing under an application reduced-motion scope', async () => {
+    const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(await response.text());
+    const previousSheets = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previousSheets, sheet];
+    try {
+      await setReducedMotion('no-preference');
+      const scope = await fixture<HTMLDivElement>(html`<div data-lr-motion="system"><lr-stat value="1" loading></lr-stat></div>`);
+      const skeleton = part(scope.querySelector<LyraStat>('lr-stat')!, 'value-skeleton')!;
+      expect(getComputedStyle(skeleton).animationName).to.equal('lr-loading-block-pulse');
+      scope.setAttribute('data-lr-motion', 'reduce');
+      expect(getComputedStyle(skeleton).animationName).to.equal('none');
+      scope.setAttribute('data-lr-motion', 'system');
+      expect(getComputedStyle(skeleton).animationName).to.equal('lr-loading-block-pulse');
+    } finally {
+      document.adoptedStyleSheets = previousSheets;
+      await setReducedMotion('no-preference');
+    }
+  });
+
+  it('keeps the loading placeholder outlined under forced colors', async () => {
+    const el = await fixture<LyraStat>(html`<lr-stat value="1" loading></lr-stat>`);
+    const skeleton = part(el, 'value-skeleton')!;
+    expect(getComputedStyle(skeleton).outlineStyle).to.equal('none');
+    try {
+      await setForcedColors('active');
+    } catch {
+      return;
+    }
+    try {
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const computed = getComputedStyle(skeleton);
+      expect(computed.outlineStyle).to.equal('solid');
+      expect(Number.parseFloat(computed.outlineOffset)).to.be.lessThan(0);
+    } finally {
+      await setForcedColors('none');
+    }
   });
 
   it('is inert when unset', async () => {

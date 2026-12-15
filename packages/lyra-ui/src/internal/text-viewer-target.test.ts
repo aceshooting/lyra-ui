@@ -573,6 +573,49 @@ describe('TextViewerTarget mixin', () => {
       }
     });
 
+    it('keeps all fallback <mark> nodes live across searchNext() and activeHighlightId repaints', async () => {
+      const originalHighlight = Object.getOwnPropertyDescriptor(window, 'Highlight');
+      let el: StubTextViewer | undefined;
+      try {
+        Object.defineProperty(window, 'Highlight', { configurable: true, value: undefined });
+        el = await stubFixture();
+        el.bodyText = 'alpha fox beta fox gamma';
+        await el.updateComplete;
+
+        expect(await el.search('fox')).to.equal(2);
+        const firstAccentMarks = [...el.shadowRoot!.querySelectorAll('mark[data-lr-highlight-name="lr-highlight-accent"]')];
+        expect(firstAccentMarks.map((mark) => mark.textContent)).to.deep.equal(['fox', 'fox']);
+        expect(el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('fox');
+
+        // Repaint moving active from 1st match to 2nd match in the same text node.
+        expect(await el.searchNext()).to.equal(true);
+        const secondAccentMarks = [...el.shadowRoot!.querySelectorAll('mark[data-lr-highlight-name="lr-highlight-accent"]')];
+        expect(secondAccentMarks.map((mark) => mark.textContent)).to.deep.equal(['fox', 'fox']);
+        const activeMark = el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]');
+        expect(activeMark?.textContent).to.equal('fox');
+        expect(secondAccentMarks[1]!.contains(activeMark)).to.equal(true);
+
+        el.clearSearch();
+        el.highlights = [
+          { id: 'h1', tone: 'accent', anchor: { kind: 'text-quote', quote: 'alpha' } },
+          { id: 'h2', tone: 'warning', anchor: { kind: 'text-quote', quote: 'gamma' } },
+        ];
+        el.activeHighlightId = 'h1';
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('alpha');
+
+        el.activeHighlightId = 'h2';
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('alpha');
+        expect(el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('gamma');
+        expect(el.shadowRoot!.querySelector('mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('gamma');
+      } finally {
+        el?.remove();
+        if (originalHighlight) Object.defineProperty(window, 'Highlight', originalHighlight);
+        else Reflect.deleteProperty(window, 'Highlight');
+      }
+    });
+
     it('invalidates the cached scope and active search after an external DOM mutation', async () => {
       const el = await stubFixture();
       await el.search('fox');
@@ -941,6 +984,46 @@ describe('TextViewerTarget mixin', () => {
       expect(await el.search('fox')).to.equal(0);
       expect(internals(el).searchQuery).to.equal('');
       expect(internals(el).searchMatches).to.have.length(0);
+    });
+
+    it('returns 0 and skips scrolling when a listener disconnects the viewer during lr-search-change', async () => {
+      const el = await stubFixture();
+      const paragraph = el.shadowRoot!.querySelector('#section-one') as HTMLElement;
+      let scrolls = 0;
+      paragraph.scrollIntoView = () => { scrolls += 1; };
+      el.addEventListener('lr-search-change', () => {
+        el.remove();
+      }, { once: true });
+
+      expect(await el.search('fox')).to.equal(0);
+      expect(el.isConnected).to.equal(false);
+      expect(scrolls).to.equal(0);
+    });
+
+    it('returns 0 without emitting when disconnect runs after updateComplete wins the search wait', async () => {
+      const el = await stubFixture();
+      await el.updateComplete;
+      // Start search while updateComplete is already resolved, then detach in a microtask
+      // scheduled immediately before the race continuation settles.
+      const originalUpdateComplete = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Object.getPrototypeOf(Object.getPrototypeOf(el))), 'updateComplete');
+      let events = 0;
+      el.addEventListener('lr-search-change', () => { events += 1; });
+      const resolved = Promise.resolve(true);
+      Object.defineProperty(el, 'updateComplete', {
+        configurable: true,
+        get() {
+          queueMicrotask(() => el.remove());
+          return resolved;
+        },
+      });
+      try {
+        expect(await el.search('fox')).to.equal(0);
+        expect(events).to.equal(0);
+        expect(internals(el).searchHandle).to.be.undefined;
+      } finally {
+        if (originalUpdateComplete) Object.defineProperty(el, 'updateComplete', originalUpdateComplete);
+        else Reflect.deleteProperty(el, 'updateComplete');
+      }
     });
 
     it('rebinds scope observation and search painting after cross-document adoption', async () => {

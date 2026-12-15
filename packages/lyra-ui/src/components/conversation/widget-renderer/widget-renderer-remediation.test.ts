@@ -222,6 +222,7 @@ describe('createWidgetDocument binding records', () => {
         return currentFallback;
       },
     };
+    const warnings: string[] = [];
     const resolved = resolveTree(
       {
         type: 'row',
@@ -239,11 +240,12 @@ describe('createWidgetDocument binding records', () => {
           },
         ],
       },
-      { registry, bindingState: { mutated: 'should-not-read' }, warned: new Set() },
+      { registry, bindingState: { mutated: 'should-not-read' }, warned: new Set(), warn: (message) => warnings.push(message) },
     ) as { children: Array<{ props: Record<string, unknown>; bindings: Array<{ path: string }> }> };
     expect([bindReads, fallbackReads]).to.deep.equal([1, 1]);
     expect(resolved.children[0]!.bindings.map((b) => b.path)).to.deep.equal(['/missing']);
     expect((resolved.children[0]!.props['value'] as string).length).to.equal(WIDGET_MAX_STRING_LENGTH);
+    expect(warnings.some((message) => message.includes('string cap'))).to.equal(true);
   });
 });
 

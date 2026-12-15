@@ -29,17 +29,25 @@ const fallbackSharedDiagnostics: SharedRegistrationDiagnostics = {
   registries: new WeakMap(),
 };
 
-function sharedDiagnostics(): SharedRegistrationDiagnostics {
-  const scope = globalThis as unknown as Record<PropertyKey, unknown>;
-  const existing = scope[DIAGNOSTICS_KEY];
-  if (
-    existing &&
-    typeof existing === 'object' &&
-    (existing as Partial<SharedRegistrationDiagnostics>).schemaVersion === 1 &&
-    (existing as Partial<SharedRegistrationDiagnostics>).registries instanceof WeakMap
-  ) {
-    return existing as SharedRegistrationDiagnostics;
+function readSharedDiagnostics(scope: unknown): SharedRegistrationDiagnostics | undefined {
+  if (!scope || (typeof scope !== 'object' && typeof scope !== 'function')) return undefined;
+  let existing: unknown;
+  try {
+    existing = (scope as Record<PropertyKey, unknown>)[DIAGNOSTICS_KEY];
+  } catch {
+    return undefined;
   }
+  if (!existing || typeof existing !== 'object') return undefined;
+  const candidate = existing as Partial<SharedRegistrationDiagnostics>;
+  return candidate.schemaVersion === 1 && typeof candidate.registries?.get === 'function'
+    ? (candidate as SharedRegistrationDiagnostics)
+    : undefined;
+}
+
+function sharedDiagnostics(): SharedRegistrationDiagnostics {
+  const existing = readSharedDiagnostics(globalThis);
+  if (existing && typeof existing.registries.set === 'function') return existing;
+  const scope = globalThis as unknown as Record<PropertyKey, unknown>;
   const diagnostics: SharedRegistrationDiagnostics = {
     schemaVersion: 1,
     registries: new WeakMap(),
@@ -160,19 +168,25 @@ const SCOPED_LYRA_DEFINITION = Symbol.for('@aceshooting/lyra-ui.scoped-definitio
 export function isRegisteredLyraElement(element: Element): boolean {
   const name = element.localName;
   if (!name.includes('-')) return false;
-  const shared = sharedDiagnostics();
-  const view = element.ownerDocument.defaultView;
   const ctor: unknown = element.constructor;
   if (typeof ctor !== 'function') return false;
   if (Object.hasOwn(ctor, SCOPED_LYRA_DEFINITION)) return true;
+  const view = element.ownerDocument.defaultView;
+  const scopes: SharedRegistrationDiagnostics[] = [sharedDiagnostics()];
+  if (view && view !== globalThis) {
+    const viewDiagnostics = readSharedDiagnostics(view);
+    if (viewDiagnostics) scopes.push(viewDiagnostics);
+  }
   const registries = new Set<CustomElementRegistry | undefined>([
     typeof customElements === 'undefined' ? undefined : customElements,
     view?.customElements,
   ]);
   for (const registry of registries) {
     if (!registry) continue;
-    const known = shared.registries.get(registry)?.registrations.get(name);
-    if (known && known.ctor === element.constructor) return true;
+    for (const shared of scopes) {
+      const known = shared.registries.get(registry)?.registrations?.get?.(name);
+      if (known && known.ctor === element.constructor) return true;
+    }
   }
   return false;
 }

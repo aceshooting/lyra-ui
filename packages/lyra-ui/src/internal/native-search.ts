@@ -37,9 +37,30 @@ export function renderNativeSearch(options: NativeSearchOptions): TemplateResult
     options.onValue('');
     input?.focus();
   };
+  const isPairPartner = (current: HTMLElement, related: EventTarget | null): boolean => {
+    const partner = current.localName === 'input'
+      ? current.nextElementSibling
+      : current.previousElementSibling;
+    if (!partner || !related || typeof (related as Partial<Node>).nodeType !== 'number') return false;
+    const isExpectedPartner = current.localName === 'input'
+      ? partner.getAttribute('part') === 'search-clear'
+      : partner.localName === 'input';
+    return isExpectedPartner && partner.contains(related as Node);
+  };
   const relayFocus = (event: FocusEvent): void => {
-    if (options.containInput) event.stopPropagation();
-    relayNativeEvent(options.host, event);
+    const current = event.currentTarget as HTMLElement;
+    const related = event.relatedTarget;
+    if (isPairPartner(current, related)) {
+      event.stopPropagation();
+      return;
+    }
+    const shadowRoot = options.host.shadowRoot;
+    const relatedInsideShadow =
+      shadowRoot !== null &&
+      related !== null &&
+      typeof (related as Partial<Node>).nodeType === 'number' &&
+      shadowRoot.contains(related as Node);
+    relayNativeEvent(options.host, event, relatedInsideShadow ? { relatedTarget: null } : {});
   };
   return html`<input class="native-search-input" part=${options.part} type="search"
     .value=${options.value} aria-label=${options.label} aria-controls=${options.controls ?? nothing}
@@ -49,6 +70,7 @@ export function renderNativeSearch(options: NativeSearchOptions): TemplateResult
     inputmode=${options.inputmode || nothing} enterkeyhint=${options.enterkeyhint || nothing}
     @input=${onInput} @keydown=${options.onKeydown ?? nothing} @focus=${relayFocus} @blur=${relayFocus}
   />${options.value && !options.readOnly ? html`<button part="search-clear"
-    type="button" ?disabled=${options.disabled?.()} aria-label=${options.clearLabel} @click=${clear}
+    type="button" ?disabled=${options.disabled?.()} aria-label=${options.clearLabel}
+    @click=${clear} @focus=${relayFocus} @blur=${relayFocus}
     ><span aria-hidden="true" inert>${closeIcon()}</span></button>` : nothing}`;
 }

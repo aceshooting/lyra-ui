@@ -776,14 +776,14 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       snapThreshold: this.snapThreshold,
     };
     const requestSequence = ++this.resizeRequestSequence;
-    this.resizeWriteGuard.open();
+    const mark = this.resizeWriteGuard.open();
     const resizeRequest = this.emit('lr-resize-request', detail, { cancelable: true });
     const request = this.emit(
       'lr-reposition-request',
       detail,
       { cancelable: true },
     );
-    if (resizeRequest.defaultPrevented || request.defaultPrevented || this.resizeWriteGuard.touched) return false;
+    if (resizeRequest.defaultPrevented || request.defaultPrevented || this.resizeWriteGuard.touchedSince(mark)) return false;
     const currentBounds = this.constraintBounds();
     if (
       !this.isConnected || this.drag !== snapshot.drag ||

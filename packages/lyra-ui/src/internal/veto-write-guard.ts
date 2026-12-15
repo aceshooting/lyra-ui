@@ -16,21 +16,33 @@
  * of whether the new value actually differs from the old one.
  */
 export class VetoWriteGuard {
-  /** Opens the guard: clears the touched flag. Call immediately before `emit()`. */
-  open(): void {
-    writesByGuard.set(this, false);
+  private lastOpened = 0;
+
+  /**
+   * Opens the guard: captures the current write counter and returns it as a token for
+   * {@link touchedSince}. Call immediately before `emit()`.
+   */
+  open(): number {
+    const count = writesByGuard.get(this) ?? 0;
+    this.lastOpened = count;
+    return count;
+  }
+
+  /** True if any tracked setter wrote since `mark` was captured by `open()`. Call immediately after `emit()`. */
+  touchedSince(mark: number): boolean {
+    return (writesByGuard.get(this) ?? 0) !== mark;
   }
 
   /** True if any tracked setter wrote since the last `open()`. Call immediately after `emit()`. */
   get touched(): boolean {
-    return writesByGuard.get(this) ?? false;
+    return (writesByGuard.get(this) ?? 0) !== this.lastOpened;
   }
 }
 
 // Keyed by instance, rather than a private class field, so `markVetoGuardWrite()` -- a plain
 // function, not a method -- can record a write without the class needing to expose a public
 // "write" method that anything outside a property setter could call directly.
-const writesByGuard = new WeakMap<VetoWriteGuard, boolean>();
+const writesByGuard = new WeakMap<VetoWriteGuard, number>();
 
 /**
  * Call once per veto-capable property, from inside its own setter, immediately after the
@@ -38,5 +50,5 @@ const writesByGuard = new WeakMap<VetoWriteGuard, boolean>();
  * happened" for whichever guard is currently open.
  */
 export function markVetoGuardWrite(guard: VetoWriteGuard): void {
-  writesByGuard.set(guard, true);
+  writesByGuard.set(guard, (writesByGuard.get(guard) ?? 0) + 1);
 }

@@ -1,7 +1,6 @@
 import { expect } from '@open-wc/testing';
 import {
   GRAPH_COLUMN_LIMITS,
-  LARGE_DATA_DEFAULT_STRINGS,
   LARGE_DATA_PAGE_SIZE,
   POINT_COLUMN_LIMIT,
   largeDataPage,
@@ -169,8 +168,6 @@ describe('typed-columns', () => {
       .to.deep.equal({ key: 'largeDataInvalid', values: { column: 'graphColumns.target' } });
     expect(typedColumnIssueMessage({ code: 'not-an-object', column: '' }, 'pointColumns', format))
       .to.deep.equal({ key: 'largeDataInvalid', values: { column: 'pointColumns' } });
-    expect(LARGE_DATA_DEFAULT_STRINGS.largeDataLimit).to.contain('{limit}');
-    expect(LARGE_DATA_DEFAULT_STRINGS.largeDataInvalid).to.contain('{column}');
   });
 });
 

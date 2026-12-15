@@ -375,6 +375,31 @@ describe('requestThenCommit', () => {
     expect(host.collapsed).to.equal(false);
   });
 
+  it('preserves an outer listener write when a nested reentrant request opens the same guard without writing', () => {
+    const host = createHost();
+    let nested = false;
+    host.addEventListener('lr-stub-toggle-request', (event) => {
+      if (nested) {
+        event.preventDefault();
+        return;
+      }
+      nested = true;
+      // Outer listener resolves the guarded property itself without calling preventDefault(),
+      // then starts a nested request that re-opens the same guard and is vetoed without writing.
+      host.collapsed = false;
+      host.toggle({ id: 'inner', collapsed: true });
+    });
+
+    const request = host.toggle({ id: 'outer', collapsed: true });
+
+    expect(request.defaultPrevented).to.equal(false);
+    expect(
+      host.commitCount,
+      'the nested open() must not erase the outer listener write and let the outer commit run',
+    ).to.equal(0);
+    expect(host.collapsed).to.equal(false);
+  });
+
   it('keeps working after the host is disconnected and reconnected', async () => {
     const host = createHost();
     const seen: string[] = [];

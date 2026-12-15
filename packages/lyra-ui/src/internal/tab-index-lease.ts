@@ -39,7 +39,7 @@ export function leaseTabIndex(): TabIndexLease {
     },
     release,
     hasAuthored(target) {
-      if (target !== element || lastManaged === null) return target.hasAttribute('tabindex');
+      if (target !== element || lastManaged === null || consumerOwns) return target.hasAttribute('tabindex');
       return target.getAttribute('tabindex') === lastManaged ? authored !== null : target.hasAttribute('tabindex');
     },
   };

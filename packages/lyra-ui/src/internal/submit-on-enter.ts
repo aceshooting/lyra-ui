@@ -226,6 +226,15 @@ export function findDefaultButton(form: HTMLFormElement): HTMLElement | null {
   return null;
 }
 
+function resolveImplicitSubmitter(form: HTMLFormElement): HTMLElement | null | false {
+  if (!form.isConnected) return false;
+  const defaultButton = findDefaultButton(form);
+  if (defaultButton) {
+    return isInert(defaultButton) ? false : defaultButton;
+  }
+  return Array.from(form.elements).filter(blocksImplicitSubmission).length > 1 ? false : null;
+}
+
 /**
  * Runs the HTML Standard's implicit-submission steps for `form`: activates its default button when
  * that button is not disabled, and submits nothing when it is. Only a form with no submit button
@@ -236,22 +245,23 @@ export function submitFormImplicitly(
   form: HTMLFormElement,
   options: SubmitOnEnterOptions = {},
 ): boolean {
-  const defaultButton = findDefaultButton(form);
-  if (defaultButton) {
-    if (isInert(defaultButton)) return false;
-  } else if (Array.from(form.elements).filter(blocksImplicitSubmission).length > 1) {
-    return false;
+  let submitter = resolveImplicitSubmitter(form);
+  if (submitter === false) return false;
+
+  if (options.beforeSubmit) {
+    options.beforeSubmit();
+    submitter = resolveImplicitSubmitter(form);
+    if (submitter === false) return false;
   }
 
-  options.beforeSubmit?.();
-  if (!defaultButton) {
+  if (!submitter) {
     form.requestSubmit();
-  } else if (isNativeSubmitter(defaultButton)) {
-    form.requestSubmit(defaultButton);
+  } else if (isNativeSubmitter(submitter)) {
+    form.requestSubmit(submitter);
   } else {
     // A form-associated custom element is never a legal `requestSubmit()` submitter (the platform
     // throws a TypeError for one); its own `click()` runs the submit path a real click would.
-    defaultButton.click();
+    submitter.click();
   }
   return true;
 }

@@ -58,28 +58,41 @@ export class MeasuredOffsetIndex {
     return this.offsetOf(this.heights.length);
   }
 
+  private appendClamped(value: number): boolean {
+    this.heights.push(value);
+    const position = this.heights.length;
+    // A new Fenwick node covers (position - lowbit, position]: its own height plus the
+    // already-built disjoint child nodes spanning the rest of that range.
+    const stop = position - (position & -position);
+    let node = value;
+    for (let child = position - 1; child > stop; child -= child & -child) {
+      node += this.tree[child]!;
+    }
+    this.tree.push(node);
+    return isExactSum(node);
+  }
+
   /** Changes the item count; kept items keep their heights, new ones take the estimate. */
   resize(count: number): void {
     const n = finiteInteger(count, 0, 0, 0x7fffffff);
-    if (n > this.heights.length) {
-      this.append(Array.from({ length: n - this.heights.length }, () => this.fallback));
+    const current = this.heights.length;
+    if (n === current) return;
+    if (n > current) {
+      let exact = true;
+      for (let index = current; index < n; index += 1) {
+        if (!this.appendClamped(this.fallback)) exact = false;
+      }
+      if (!exact) this.rebuild(this.heights);
       return;
     }
     this.rebuild(this.heights.slice(0, n));
   }
 
-  /** Appends items in amortized O(log n) each; invalid heights take the estimate. */
+  /** Appends items in amortized O(1) each; invalid heights take the estimate. */
   append(heights: readonly number[]): void {
     let exact = true;
     for (const height of heights) {
-      const value = this.clamp(height, this.fallback);
-      this.heights.push(value);
-      const position = this.heights.length;
-      // A new Fenwick node covers (position - lowbit, position]: its own height plus the
-      // already-built nodes for the rest of that range.
-      const node = value + this.rawOffset(position - 1) - this.rawOffset(position - (position & -position));
-      if (!isExactSum(node)) exact = false;
-      this.tree.push(node);
+      if (!this.appendClamped(this.clamp(height, this.fallback))) exact = false;
     }
     if (!exact) this.rebuild(this.heights);
   }

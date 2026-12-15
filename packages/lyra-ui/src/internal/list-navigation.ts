@@ -101,14 +101,12 @@ export function resolveListMove(event: KeyboardEvent | string, options: ListMove
   return null;
 }
 
-/** Common availability baseline; callers may add widget-specific guards. Hidden and inert
- *  ancestors are checked across shadow boundaries. A widget that lives inside a container with
- *  its own transient hidden/inert phase (a popup still waiting to be positioned) passes itself as
- *  `boundary`: the walk stops after that element, so the widget can still settle its roving stop
- *  while the container is between states and the container focuses it once it is shown. */
-export function isRovingTargetAvailable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
+/** Whether `element` can take focus within `boundary`: not disabled (including `[disabled]` and
+ *  `:disabled` from an ancestor `<fieldset disabled>`), not `hidden`, and with no `hidden`,
+ *  `inert`, or `aria-hidden="true"` ancestor up to `boundary`. Ignores `aria-disabled`, which
+ *  keeps an element focusable when a widget falls back to it. */
+export function isRovingTargetFocusable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
   if (isDisabledTarget(element)) return false;
-  if (isAriaTrue(element.getAttribute('aria-disabled'))) return false;
   for (let node: Element | null = element; node; node = composedParentElement(node)) {
     if (node.hasAttribute('hidden') || node.hasAttribute('inert') || isAriaTrue(node.getAttribute('aria-hidden'))) {
       return false;
@@ -116,6 +114,16 @@ export function isRovingTargetAvailable(element: HTMLElement | SVGElement, bound
     if (node === boundary) break;
   }
   return !('hidden' in element && element.hidden);
+}
+
+/** Common availability baseline; callers may add widget-specific guards. Hidden and inert
+ *  ancestors are checked across shadow boundaries. A widget that lives inside a container with
+ *  its own transient hidden/inert phase (a popup still waiting to be positioned) passes itself as
+ *  `boundary`: the walk stops after that element, so the widget can still settle its roving stop
+ *  while the container is between states and the container focuses it once it is shown. */
+export function isRovingTargetAvailable(element: HTMLElement | SVGElement, boundary?: Element): boolean {
+  if (isAriaTrue(element.getAttribute('aria-disabled'))) return false;
+  return isRovingTargetFocusable(element, boundary);
 }
 
 /** Disabled by its own property, by its attribute before a custom element upgrades, or by an

@@ -448,3 +448,48 @@ it('allocates one waypoint chain per node pair, however many parallel or recipro
     expect([...result.positions.values()]).to.deep.equal([...single.positions.values()]);
   }
 });
+
+it('deduplicates duplicate node IDs before layering, slot allocation, and fixed-extent calculation', () => {
+  const uniqueDag = layeredLayout({
+    nodes: [box('a'), box('x1'), box('x2'), box('b'), box('c')],
+    edges: [
+      { source: 'a', target: 'x1' },
+      { source: 'x1', target: 'x2' },
+      { source: 'x2', target: 'b' },
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+    ],
+  });
+  const duplicateDag = layeredLayout({
+    nodes: [box('a'), box('a'), box('x1'), box('x2'), box('b'), box('c')],
+    edges: [
+      { source: 'a', target: 'x1' },
+      { source: 'x1', target: 'x2' },
+      { source: 'x2', target: 'b' },
+      { source: 'a', target: 'b' },
+      { source: 'b', target: 'c' },
+    ],
+  });
+  expect(duplicateDag.positions.get('c')!.y, 'child c stays below b despite duplicate source a')
+    .to.be.greaterThan(duplicateDag.positions.get('b')!.y);
+  expect([...duplicateDag.positions.entries()]).to.deep.equal([...uniqueDag.positions.entries()]);
+
+  const uniqueLayer = layeredLayout({ nodes: [box('a'), box('b')], edges: [] });
+  const duplicateLayer = layeredLayout({ nodes: [box('a'), box('a'), box('b')], edges: [] });
+  expect([...duplicateLayer.positions.entries()], 'no ghost slot shifts siblings')
+    .to.deep.equal([...uniqueLayer.positions.entries()]);
+
+  const fixedOptions = { fixedPositions: new Map([['fixed', { x: 10, y: 10 }]]) };
+  const uniqueFixed = layeredLayout({
+    nodes: [{ id: 'fixed', width: 20, height: 20 }, box('computed')],
+    edges: [],
+    options: fixedOptions,
+  });
+  const duplicateFixed = layeredLayout({
+    nodes: [{ id: 'fixed', width: 200, height: 200 }, { id: 'fixed', width: 20, height: 20 }, box('computed')],
+    edges: [],
+    options: fixedOptions,
+  });
+  expect([...duplicateFixed.positions.entries()], 'discarded duplicate dimensions do not inflate fixed extent')
+    .to.deep.equal([...uniqueFixed.positions.entries()]);
+});

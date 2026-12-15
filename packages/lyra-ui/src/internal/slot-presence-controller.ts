@@ -1,5 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isSlotElement, slotContentKind, slotContentKindOf, type SlotContentKind } from './slot-content.js';
+import { assignedConsumerNodes, isSlotElement, slotContentKindOf, type SlotContentKind } from './slot-content.js';
 import { HostChildrenObserver } from './owned-observer.js';
 import { SEED_FIRST_RENDER_STATE, SLOT_PRESENCE_UNRESOLVED } from './lyra-element.js';
 import { requestContextUpdate } from './context-update.js';
@@ -133,6 +133,14 @@ export class SlotPresenceController implements ReactiveController {
   }
 
   #seedLightDom(requestUpdate: boolean): void {
+    this.#seedHostChildren(false, requestUpdate);
+  }
+
+  #seedRenderedSlots(requestUpdate: boolean): void {
+    this.#seedHostChildren(true, requestUpdate);
+  }
+
+  #seedHostChildren(expandForwardingSlots: boolean, requestUpdate: boolean): void {
     // `Node` and even `childNodes` can be absent in server-only adapters. In that environment the
     // safe pre-hydration answer is false; a browser reconnect seeds the real light DOM later.
     if (typeof Node === 'undefined' || !('childNodes' in this.host)) return;
@@ -141,37 +149,22 @@ export class SlotPresenceController implements ReactiveController {
     for (const node of Array.from(this.host.childNodes)) {
       const name =
         node.nodeType === Node.ELEMENT_NODE ? ((node as Element).getAttribute('slot') ?? '') : '';
-      const nodes = groups.get(name) ?? [];
-      nodes.push(node);
-      groups.set(name, nodes);
+      let nodes = groups.get(name);
+      if (!nodes) {
+        nodes = [];
+        groups.set(name, nodes);
+      }
+      if (expandForwardingSlots && isSlotElement(node)) {
+        nodes.push(...assignedConsumerNodes(node));
+      } else {
+        nodes.push(node);
+      }
     }
 
     // Retain old names in the pass so removing the final node from a slot flips it back to false.
     const names = new Set([...this.#presence.keys(), ...groups.keys()]);
     for (const name of names) {
       this.#setPresence(name, slotContentKindOf(groups.get(name) ?? []), requestUpdate);
-    }
-  }
-
-  #seedRenderedSlots(requestUpdate: boolean): void {
-    const root = this.host.renderRoot;
-    if (!root || typeof root.querySelectorAll !== 'function') {
-      this.#seedLightDom(requestUpdate);
-      return;
-    }
-    const seen = new Set<string>();
-    for (const slot of root.querySelectorAll('slot')) {
-      if (!isSlotElement(slot)) continue;
-      const name = slot.name;
-      seen.add(name);
-      // Direct assignments remain stable during transient native slotchange snapshots.
-      this.#setPresence(name, slotContentKind(this.host, name), requestUpdate);
-    }
-    // The default slot is always checked: text-only content has no `slot` attribute to list.
-    const names = new Set(['', ...this.#presence.keys()]);
-    for (const child of Array.from(this.host.children ?? [])) names.add(child.getAttribute('slot') ?? '');
-    for (const name of names) {
-      if (!seen.has(name)) this.#setPresence(name, slotContentKind(this.host, name), requestUpdate);
     }
   }
 

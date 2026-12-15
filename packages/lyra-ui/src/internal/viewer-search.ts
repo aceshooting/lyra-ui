@@ -40,7 +40,9 @@ export function viewerSearchDetail(
 }
 
 export function advanceViewerSearchIndex(activeIndex: number, matchCount: number, direction: 1 | -1): number {
-  return matchCount > 0 ? (activeIndex + direction + matchCount) % matchCount : -1;
+  if (matchCount <= 0) return -1;
+  if (activeIndex < 0 || activeIndex >= matchCount) return direction === 1 ? 0 : matchCount - 1;
+  return (activeIndex + direction + matchCount) % matchCount;
 }
 
 export function sameViewerSearchDetail(first: LyraSearchChangeDetail, second: LyraSearchChangeDetail): boolean {

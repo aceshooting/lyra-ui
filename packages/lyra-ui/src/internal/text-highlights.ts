@@ -2,7 +2,7 @@ import type { LyraHighlight, LyraHighlightTone } from './document-anchors.js';
 import { prioritizedHighlightCandidates } from './anchor-target.js';
 import { rangesFromTextQuoteMatches, TEXT_QUOTE_LIMITS, TEXT_QUOTE_PAINT_LIMIT, type TextQuoteMatch } from './text-quote.js';
 import type { TextQuoteIndex } from './text-quote-index.js';
-import { TEXT_SELECTION_RECT_LIMIT } from './text-selection.js';
+import { nextNodeWithin, rangeTraversalBounds, TEXT_SELECTION_RECT_LIMIT } from './text-selection.js';
 import { HIGHLIGHT_TONES } from './highlight-collection.js';
 import { finiteDuration } from './numbers.js';
 
@@ -136,6 +136,11 @@ export interface HighlightHandle {
    *  caller) falls back to the 1800ms default rather than firing immediately or never, and a
    *  negative value clamps to 0 -- the clear still runs on a fresh async timer, never inline. */
   flash(range: Range, durationMs?: number): void;
+  /** Unwraps any previously painted fallback `<mark>` nodes before a caller rebinds its text
+   *  scope and materializes the next pass's `Range`s, so newly materialized ranges target live
+   *  unwrapped text nodes instead of nodes detached by a later unwrap. Returns whether the DOM
+   *  was modified (always `false` on the CSS Custom Highlight API and inert handles). */
+  prepareRepaint(): boolean;
   /** Removes every range this owner painted, across every tone/active/flash state. */
   release(): void;
 }
@@ -151,16 +156,6 @@ function splitTextNodeAtRange(range: Range, textNode: Text): Text {
   return target;
 }
 
-function nextNodeWithin(node: Node, root: Node): Node | null {
-  if (node.firstChild) return node.firstChild;
-  let cursor: Node | null = node;
-  while (cursor && cursor !== root) {
-    if (cursor.nextSibling) return cursor.nextSibling;
-    cursor = cursor.parentNode;
-  }
-  return null;
-}
-
 /** Wrap a complete bounded text range and let the caller decorate each mark. */
 export function wrapTextRangeInMarks(
   range: Range,
@@ -168,13 +163,13 @@ export function wrapTextRangeInMarks(
   budget: TextMarkPaintBudget,
   decorate: (mark: HTMLElement) => void,
 ): HTMLElement[] {
-  if (budget.marks <= 0) return [];
-  const ancestor = range.commonAncestorContainer;
+  if (budget.marks <= 0 || range.collapsed) return [];
+  const { ancestor, start, stop } = rangeTraversalBounds(range);
   const view = doc.defaultView;
-  const textNodeType = view?.Node.TEXT_NODE ?? 3;
+  const textNodeType = view?.Node.TEXT_NODE ?? TEXT_NODE;
   const covered: Text[] = [];
-  let node: Node | null = ancestor;
-  while (node && budget.traversalNodes > 0 && budget.codeUnits > 0) {
+  let node = start;
+  while (node && node !== stop && budget.traversalNodes > 0 && budget.codeUnits > 0) {
     budget.traversalNodes--;
     if (node.nodeType === textNodeType) {
       const textNode = node as Text;
@@ -185,27 +180,37 @@ export function wrapTextRangeInMarks(
       budget.codeUnits -= textNode.data.length;
       try {
         if (textNode.data.length > 0 && range.intersectsNode(textNode)) {
-          covered.push(textNode);
-          if (covered.length > budget.marks) return [];
+          const from = textNode === range.startContainer ? range.startOffset : 0;
+          const to = textNode === range.endContainer ? range.endOffset : textNode.data.length;
+          if (to > from) {
+            covered.push(textNode);
+            if (covered.length > budget.marks) return [];
+          }
         }
       } catch {
         // A stale host Range is wholly unpaintable; never wrap a prefix collected before failure.
         return [];
       }
     }
-    node = nextNodeWithin(node, ancestor);
+    node = node === ancestor ? null : nextNodeWithin(ancestor, node, true);
   }
   // Never turn a citation into a shorter, incorrect one when the aggregate walk could not prove
-  // that it reached the Range's complete common ancestor.
-  if (node) return [];
+  // that it reached the Range's complete span.
+  if (node !== stop) return [];
   const marks: HTMLElement[] = [];
   for (const textNode of covered) {
     const inRange = splitTextNodeAtRange(range, textNode);
     if (!inRange.data) continue;
+    const isStart = range.startContainer === inRange;
+    const isEnd = range.endContainer === inRange;
+    const startOffset = isStart ? range.startOffset : 0;
+    const endOffset = isEnd ? range.endOffset : 0;
     const mark = doc.createElement('mark');
     decorate(mark);
     inRange.parentNode?.insertBefore(mark, inRange);
     mark.appendChild(inRange);
+    if (isStart) range.setStart(inRange, startOffset);
+    if (isEnd) range.setEnd(inRange, endOffset);
     marks.push(mark);
     budget.marks--;
     if (budget.marks <= 0) break;
@@ -246,9 +251,12 @@ function acquireFallbackHandle(doc: Document, part: string | undefined): Highlig
   const marksByName = new Map<string, HTMLElement[]>();
   const view = doc.defaultView;
 
-  function clear(name: string): void {
-    for (const mark of marksByName.get(name) ?? []) unwrapTextMark(mark);
+  function clear(name: string): boolean {
+    const marks = marksByName.get(name);
+    if (!marks || marks.length === 0) return false;
+    for (const mark of marks) unwrapTextMark(mark);
     marksByName.set(name, []);
+    return true;
   }
 
   function paint(name: string, tone: LyraHighlightTone, ranges: Range[]): void {
@@ -300,6 +308,11 @@ function acquireFallbackHandle(doc: Document, part: string | undefined): Highlig
       }, finiteDuration(durationMs, DEFAULT_FLASH_MS));
       flashTimer = handle;
     },
+    prepareRepaint() {
+      let unwrapped = clear('lr-highlight-active');
+      for (const tone of HIGHLIGHT_TONES) unwrapped = clear(highlightName(tone)) || unwrapped;
+      return unwrapped;
+    },
     release() {
       cancelFlashTimer();
       for (const name of marksByName.keys()) clear(name);
@@ -340,6 +353,9 @@ function acquireCssHandle(
       }, finiteDuration(durationMs, DEFAULT_FLASH_MS));
       flashTimer = handle;
     },
+    prepareRepaint() {
+      return false;
+    },
     release() {
       cancelFlashTimer();
       for (const name of state.highlightObjects.keys()) replaceCssOwned(state, name, owner, []);
@@ -352,6 +368,7 @@ function inertHighlightHandle(): HighlightHandle {
     setRanges: () => undefined,
     setActive: () => undefined,
     flash: () => undefined,
+    prepareRepaint: () => false,
     release: () => undefined,
   };
 }

@@ -16,8 +16,9 @@ class StreamingTailText extends Directive {
       this.node = part.parentNode.ownerDocument!.createTextNode(text);
       return this.node;
     }
+    if (text === node.data) return noChange;
     if (text.startsWith(node.data)) node.appendData(text.slice(node.length));
-    else if (node.data !== text) node.data = text;
+    else node.data = text;
     return noChange;
   }
 }
@@ -25,7 +26,7 @@ class StreamingTailText extends Directive {
 export const streamingTailText = directive(StreamingTailText);
 
 
-import { insertPart, removePart, setChildPartValue, setCommittedValue } from 'lit/directive-helpers.js';
+import { clearPart, getCommittedValue, insertPart, removePart, setChildPartValue, setCommittedValue } from 'lit/directive-helpers.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 
 /** Stable committed groups update only from the session's first changed block. */
@@ -37,8 +38,14 @@ class ProgressiveMarkdownBlocks extends Directive {
     return blocks.map(block => unsafeHTML(block.html));
   }
   override update(part: ChildPart, [blocks, revision, start]: [readonly { html: string }[], number, number]): typeof noChange {
-    if (this.blocks === blocks && this.revision === revision) return noChange;
-    const from = this.blocks === blocks ? start : 0;
+    const mounted = getCommittedValue(part) === this.parts;
+    if (mounted && this.blocks === blocks && this.revision === revision) return noChange;
+    if (!mounted) {
+      clearPart(part);
+      this.parts = [];
+    }
+    const safeStart = Number.isFinite(start) ? Math.trunc(start) : 0;
+    const from = mounted && this.blocks === blocks ? Math.max(0, Math.min(safeStart, this.parts.length)) : 0;
     this.blocks = blocks; this.revision = revision;
     while (this.parts.length > blocks.length) removePart(this.parts.pop()!);
     for (let index = from; index < blocks.length; index++) {

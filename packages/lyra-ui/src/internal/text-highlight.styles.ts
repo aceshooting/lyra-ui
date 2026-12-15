@@ -51,7 +51,7 @@ export function highlightToneStyles(prefix: string, options: HighlightToneStyleO
     rules.push(`${mark}:hover { background: ${hoverFill(`var(${carrier})`).cssText}; }`);
     rules.push(`${mark}:active { background: ${activeFill(`var(${carrier})`).cssText}; }`);
   }
-  rules.push(`${scope} mark[data-lr-highlight-name='lr-highlight-active'] { outline: var(--lr-border-width-thin) solid var(${outline}, var(--lr-color-brand)); ${focusRingOffset.cssText} }`);
+  rules.push(`${scope} mark[data-lr-highlight-name='lr-highlight-active'] { ${carrier}: var(${token('active')}, var(--lr-color-brand-quiet)); outline: var(--lr-border-width-thin) solid var(${outline}, var(--lr-color-brand)); ${focusRingOffset.cssText} }`);
   const toneHighlights = TONES.map(([tone]) => `::highlight(lr-highlight-${tone})`).join(', ');
   rules.push(`@media (forced-colors: active) {
     ${toneHighlights}, ${mark} { text-decoration: underline; }

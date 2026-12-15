@@ -80,10 +80,91 @@ describe('RovingTreeFocus edges', () => {
     const handled = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
     handled.preventDefault();
     control('a1').dispatchEvent(handled);
-    expect(host.ownerDocument.activeElement).to.equal(control('a1'));
+    expect(host.ownerDocument.activeElement?.id).to.equal('a1');
     expect(press(control('outside'), 'ArrowDown').defaultPrevented).to.equal(false);
+    expect(press(control('outside'), 'ArrowRight').defaultPrevented).to.equal(false);
     expect(press(control('b1'), 'ArrowDown').defaultPrevented).to.equal(false);
+    expect(press(control('b1'), 'ArrowRight').defaultPrevented).to.equal(false);
     expect(press(control('a1'), 'ArrowDown', { ctrlKey: true }).defaultPrevented).to.equal(false);
     expect(press(control('a1'), 'x').defaultPrevented).to.equal(false);
+  });
+
+  it('rejects non-navigation keys before querying the DOM', () => {
+    const root = tree!;
+    let treeLookups = 0;
+    const spied = new RovingTreeFocus({
+      tree: () => {
+        treeLookups += 1;
+        return tree;
+      },
+      row: '.row',
+      control: 'button',
+      direction: () => dir,
+    });
+    const origQuery = root.querySelectorAll.bind(root);
+    let treeQueries = 0;
+    root.querySelectorAll = ((selector: string) => {
+      treeQueries += 1;
+      return origQuery(selector);
+    }) as typeof root.querySelectorAll;
+    try {
+      control('a1').focus();
+      for (const key of ['a', 'Enter', 'Space', 'Tab', 'Escape']) {
+        const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+        Object.defineProperty(event, 'target', { value: control('a1') });
+        spied.onKeyDown(event);
+      }
+      expect(treeLookups).to.equal(0);
+      expect(treeQueries).to.equal(0);
+    } finally {
+      root.querySelectorAll = origQuery;
+    }
+  });
+
+  it('scopes ArrowLeft/ArrowRight to the current row without scanning the whole tree', () => {
+    const root = tree!;
+    const origQuery = root.querySelectorAll.bind(root);
+    let treeQueries = 0;
+    root.querySelectorAll = ((selector: string) => {
+      treeQueries += 1;
+      return origQuery(selector);
+    }) as typeof root.querySelectorAll;
+    try {
+      control('a1').focus();
+      const right = press(control('a1'), 'ArrowRight');
+      expect(right.defaultPrevented).to.equal(true);
+      expect(host.ownerDocument.activeElement?.id).to.equal('a2');
+      const left = press(control('a2'), 'ArrowLeft');
+      expect(left.defaultPrevented).to.equal(true);
+      expect(host.ownerDocument.activeElement?.id).to.equal('a1');
+      expect(treeQueries).to.equal(0);
+    } finally {
+      root.querySelectorAll = origQuery;
+    }
+  });
+
+  it('avoids redundant tabindex mutations in sync() and short-circuits onFocusIn for the active stop', () => {
+    const root = tree!;
+    const mutations: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => mutations.push(...records));
+    observer.observe(root, { attributes: true, attributeFilter: ['tabindex'], subtree: true });
+    const origQuery = root.querySelectorAll.bind(root);
+    let treeQueries = 0;
+    root.querySelectorAll = ((selector: string) => {
+      treeQueries += 1;
+      return origQuery(selector);
+    }) as typeof root.querySelectorAll;
+    try {
+      roving.sync();
+      mutations.push(...observer.takeRecords());
+      expect(mutations.length, 'no redundant tabindex writes on unchanged sync').to.equal(0);
+
+      treeQueries = 0;
+      roving.onFocusIn({ target: control('a1') } as unknown as FocusEvent);
+      expect(treeQueries, 'focusing the existing stop does not rescan the tree').to.equal(0);
+    } finally {
+      observer.disconnect();
+      root.querySelectorAll = origQuery;
+    }
   });
 });

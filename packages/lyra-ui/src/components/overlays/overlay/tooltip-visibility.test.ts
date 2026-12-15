@@ -110,7 +110,7 @@ it('preserves image-map actionability when the text walk exhausts its shared loo
   const tooltip = container.querySelector('lr-tooltip')!;
   await holdOpen(tooltip);
   const padding = document.createElement('div');
-  for (let index = 0; index < 2100; index++) padding.append(document.createElement('span'));
+  for (let index = 0; index < 4200; index++) padding.append(document.createElement('span'));
   const image = document.createElement('img');
   image.useMap = '#bounded-tooltip-map';
   image.width = 32;

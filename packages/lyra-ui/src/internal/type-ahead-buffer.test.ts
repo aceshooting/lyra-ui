@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing';
+import { aTimeout, expect } from '@open-wc/testing';
 import { TypeAheadBuffer, type TypeAheadMemo } from './type-ahead-buffer.js';
 import { foldSearchText } from './search-haystack.js';
 
@@ -74,5 +74,54 @@ describe('type-ahead buffer', () => {
     buffer.clear();
     buffer.add('é', 'fr');
     expect(buffer.match(rows, -1, r => r.label, 'fr')).to.equal(1);
+  });
+
+  it('stays on the currently matching item while narrowing a multi-key prefix and advances once it stops matching', () => {
+    const buffer = new TypeAheadBuffer(document.createElement('div'));
+    const rows = [{ label: 'Banana' }, { label: 'Band' }, { label: 'Bat' }];
+    buffer.add('b', 'en');
+    const first = buffer.match(rows, -1, r => r.label, 'en');
+    expect(first).to.equal(0);
+
+    buffer.add('a', 'en');
+    expect(buffer.match(rows, first!, r => r.label, 'en'), 'narrowing "ba" stays on Banana').to.equal(0);
+
+    buffer.add('n', 'en');
+    expect(buffer.match(rows, first!, r => r.label, 'en'), 'narrowing "ban" stays on Banana').to.equal(0);
+
+    buffer.add('d', 'en');
+    expect(buffer.match(rows, first!, r => r.label, 'en'), 'narrowing "band" moves to Band').to.equal(1);
+
+    // When current is -1 with multiple keys buffered, scanning still starts at index 0.
+    buffer.clear();
+    buffer.add('b', 'en');
+    buffer.add('a', 'en');
+    expect(buffer.match(rows, -1, r => r.label, 'en')).to.equal(0);
+    buffer.clear();
+  });
+
+  it('cycles again on a single-key press after clear() or timer expiry, even for multi-code-unit folds', async () => {
+    const buffer = new TypeAheadBuffer(document.createElement('div'));
+    const rows = [{ label: 'Banana' }, { label: 'Band' }];
+
+    buffer.add('b', 'en');
+    expect(buffer.match(rows, -1, r => r.label, 'en')).to.equal(0);
+    buffer.add('a', 'en');
+    expect(buffer.match(rows, 0, r => r.label, 'en')).to.equal(0);
+
+    // wait-reason: allow the real 500ms buffer reset timer to expire so both text and key count reset.
+    await aTimeout(550);
+    expect(buffer.text).to.equal('');
+
+    buffer.add('b', 'en');
+    expect(buffer.match(rows, 0, r => r.label, 'en'), 'single key after timer expiry cycles to next match').to.equal(1);
+    buffer.clear();
+
+    // A single key that folds to 2 code units (\u0130 -> "i\u0307" in en) is still one keystroke.
+    const dotted = [{ label: '\u0130stanbul' }, { label: '\u0130zmir' }];
+    buffer.add('\u0130', 'en');
+    expect(buffer.text.length).to.be.greaterThan(1);
+    expect(buffer.match(dotted, 0, r => r.label, 'en'), 'single key with multi-code-unit fold still cycles').to.equal(1);
+    buffer.clear();
   });
 });

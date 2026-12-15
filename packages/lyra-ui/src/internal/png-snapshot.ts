@@ -39,23 +39,32 @@ function resolveSnapshotBackground(host: Element, background: unknown): string |
   return toRgbaString(rgba);
 }
 
+function releaseCanvas(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
 /** Encodes a finished snapshot, first painting `background` under it when one is supplied. */
 export function encodeSnapshotPng(image: HTMLCanvasElement, background?: string): string {
   let output = image;
-  if (background !== undefined) {
-    output = image.ownerDocument.createElement('canvas');
-    output.width = image.width;
-    output.height = image.height;
-    const context = output.getContext('2d');
-    if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
-    context.fillStyle = background;
-    context.fillRect(0, 0, output.width, output.height);
-    context.drawImage(image, 0, 0);
+  try {
+    if (background !== undefined) {
+      output = image.ownerDocument.createElement('canvas');
+      output.width = image.width;
+      output.height = image.height;
+      const context = output.getContext('2d');
+      if (!context) throw new DOMException('The snapshot canvas could not acquire a 2D context.', 'OperationError');
+      context.fillStyle = background;
+      context.fillRect(0, 0, output.width, output.height);
+      context.drawImage(image, 0, 0);
+    }
+    const data = output.toDataURL('image/png');
+    if (!data.startsWith(PNG_PREFIX) || data.length <= PNG_PREFIX.length)
+      throw new DOMException('The canvas could not encode a PNG.', 'OperationError');
+    return data;
+  } finally {
+    if (output !== image) releaseCanvas(output);
   }
-  const data = output.toDataURL('image/png');
-  if (!data.startsWith(PNG_PREFIX) || data.length <= PNG_PREFIX.length)
-    throw new DOMException('The canvas could not encode a PNG.', 'OperationError');
-  return data;
 }
 
 /** Appends a rendered legend under the plot bitmap; loaded only when a snapshot asks for it. */
@@ -100,11 +109,22 @@ export class PngSnapshotController {
         throw new RangeError('A chart snapshot supports up to 16,384 pixels per dimension and 16,777,216 pixels overall.');
       }
       const canvas = document.createElement('canvas');
-      canvas.width = pixelWidth;
-      canvas.height = pixelHeight;
-      const png = request.draw(renderer, canvas, () => encodeSnapshotPng(compositor?.(host, canvas) ?? canvas, fill));
-      if (!this.pending.has(cancel) || !host.isConnected || host.ownerDocument !== document) throw disconnected();
-      return png;
+      try {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+        const png = request.draw(renderer, canvas, () => {
+          const composited = compositor?.(host, canvas) ?? canvas;
+          try {
+            return encodeSnapshotPng(composited, fill);
+          } finally {
+            if (composited !== canvas) releaseCanvas(composited);
+          }
+        });
+        if (!this.pending.has(cancel) || !host.isConnected || host.ownerDocument !== document) throw disconnected();
+        return png;
+      } finally {
+        releaseCanvas(canvas);
+      }
     } finally { this.pending.delete(cancel); }
   }
 }

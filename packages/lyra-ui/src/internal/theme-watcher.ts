@@ -305,7 +305,14 @@ function sheetsForRoot(root: ObservedRoot): CSSStyleSheet[] {
   return [...sheets];
 }
 
-function collectMediaQueries(rules: CSSRuleList, output: Set<string>): void {
+const MAX_IMPORT_DEPTH = 64;
+
+function collectMediaQueries(
+  rules: CSSRuleList,
+  output: Set<string>,
+  visited: Set<CSSStyleSheet> = new Set(),
+  depth = 0,
+): void {
   for (const rule of Array.from(rules)) {
     if ('media' in rule) {
       const mediaText = (rule as CSSMediaRule | CSSImportRule).media?.mediaText?.trim();
@@ -313,23 +320,54 @@ function collectMediaQueries(rules: CSSRuleList, output: Set<string>): void {
     }
     if ('cssRules' in rule) {
       try {
-        collectMediaQueries((rule as CSSGroupingRule).cssRules, output);
+        collectMediaQueries((rule as CSSGroupingRule).cssRules, output, visited, depth);
       } catch {
         // Cross-origin imports expose the parent rule but not their nested rule list.
+      }
+    }
+    if ('styleSheet' in rule && depth < MAX_IMPORT_DEPTH) {
+      try {
+        const imported = (rule as CSSImportRule).styleSheet;
+        if (imported && !visited.has(imported)) {
+          visited.add(imported);
+          const mediaText = imported.media?.mediaText?.trim();
+          if (mediaText) output.add(mediaText);
+          collectMediaQueries(imported.cssRules, output, visited, depth + 1);
+        }
+      } catch {
+        // Cross-origin imports expose the parent rule but not their imported stylesheet's rule list.
       }
     }
   }
 }
 
-function rulesContainMediaList(rules: CSSRuleList, target: MediaList): boolean {
+function rulesContainMediaList(
+  rules: CSSRuleList,
+  target: MediaList,
+  visited: Set<CSSStyleSheet> = new Set(),
+  depth = 0,
+): boolean {
   for (const rule of Array.from(rules)) {
     if ('media' in rule && (rule as CSSMediaRule | CSSImportRule).media === target) return true;
     if ('cssRules' in rule) {
       try {
-        if (rulesContainMediaList((rule as CSSGroupingRule).cssRules, target)) return true;
+        if (rulesContainMediaList((rule as CSSGroupingRule).cssRules, target, visited, depth)) return true;
       } catch {
         // Opaque nested rules cannot expose an identity to match. Explicit invalidation remains
         // the fallback for cross-origin CSSOM changes the browser does not surface.
+      }
+    }
+    if ('styleSheet' in rule && depth < MAX_IMPORT_DEPTH) {
+      try {
+        const imported = (rule as CSSImportRule).styleSheet;
+        if (imported && !visited.has(imported)) {
+          visited.add(imported);
+          if (imported.media === target) return true;
+          if (rulesContainMediaList(imported.cssRules, target, visited, depth + 1)) return true;
+        }
+      } catch {
+        // Opaque imported stylesheets cannot expose an identity to match. Explicit invalidation
+        // remains the fallback for cross-origin CSSOM changes the browser does not surface.
       }
     }
   }
@@ -489,10 +527,20 @@ function observeRoot(registry: ThemeRegistry, root: ObservedRoot, binding: Theme
   syncRootObserver(registry, observation);
 }
 
+function hasAncestryInRoot(observation: RootObservation): boolean {
+  const { root } = observation;
+  if (root.nodeType === DOCUMENT_NODE) return true;
+  for (const { chain } of observation.bindings) {
+    for (const element of chain) {
+      if (element.getRootNode() === root) return true;
+    }
+  }
+  return false;
+}
+
 function syncRootObserver(registry: ThemeRegistry, observation: RootObservation): void {
   const { root } = observation;
-  const ancestry = root.nodeType === DOCUMENT_NODE ||
-    [...observation.bindings].some(({ chain }) => chain.some((element) => element.getRootNode() === root));
+  const ancestry = hasAncestryInRoot(observation);
   if (observation.releaseObserver && observation.ancestry === ancestry) return;
   observation.releaseObserver?.();
   observation.ancestry = ancestry;
@@ -558,14 +606,17 @@ function queueRootRebind(registry: ThemeRegistry, observation: RootObservation):
 function rootMediaQueries(observation: RootObservation): ReadonlySet<string> {
   if (observation.mediaQueries) return observation.mediaQueries;
   const queries = new Set<string>();
+  const visited = new Set<CSSStyleSheet>();
   for (const sheet of sheetsForRoot(observation.root)) {
     const owner = sheet.ownerNode;
     if (owner?.nodeType === ELEMENT_NODE) {
       const media = (owner as Element).getAttribute('media')?.trim();
       if (media) queries.add(media);
     }
+    if (visited.has(sheet)) continue;
+    visited.add(sheet);
     try {
-      collectMediaQueries(sheet.cssRules, queries);
+      collectMediaQueries(sheet.cssRules, queries, visited);
     } catch {
       // A cross-origin sheet can affect tokens but cannot expose its rule list. Its owner
       // element's media attribute and load event remain observable.
@@ -641,13 +692,17 @@ function sheetChanged(registry: ThemeRegistry, changed: CSSStyleSheet | null | u
 
 function mediaListChanged(registry: ThemeRegistry, list: MediaList): void {
   for (const observation of registry.roots.values()) {
+    const visited = new Set<CSSStyleSheet>();
     for (const sheet of sheetsForRoot(observation.root)) {
       let found = sheet.media === list;
-      try {
-        found ||= rulesContainMediaList(sheet.cssRules, list);
-      } catch {
-        // A relevant cross-origin sheet is intentionally treated as opaque. Its DOM load/media
-        // signals and invalidateLyraTheme() remain the conservative invalidation paths.
+      if (!found && !visited.has(sheet)) {
+        visited.add(sheet);
+        try {
+          found = rulesContainMediaList(sheet.cssRules, list, visited);
+        } catch {
+          // A relevant cross-origin sheet is intentionally treated as opaque. Its DOM load/media
+          // signals and invalidateLyraTheme() remain the conservative invalidation paths.
+        }
       }
       if (found) {
         invalidateRootStyles(observation);

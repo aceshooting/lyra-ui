@@ -148,21 +148,29 @@ export function nativeElementLocalName(element: Element): string | undefined {
   }
 }
 
-/** Uses the owner realm's native accessors so hostile own getters cannot block valid siblings. */
-function childElements(node: Node): readonly Element[] {
+/** Uses the owner realm's native accessors so hostile own getters cannot block valid siblings,
+ *  and streams each element child directly so callers enforce limits without scanning ahead. */
+function forEachChildElement(node: Node, visit: (child: Element) => void): void {
+  let childNodes: NodeListOf<ChildNode>;
+  let length: number;
   try {
     const ownerWindow = ownerDocumentFor(node)?.defaultView;
     const NodeConstructor = ownerWindow?.Node ?? (typeof Node === 'undefined' ? undefined : Node);
     const getter = NodeConstructor && nativeGetter(NodeConstructor.prototype, 'childNodes');
-    const childNodes = (getter?.call(node) ?? node.childNodes) as NodeListOf<ChildNode>;
-    const elements: Element[] = [];
-    for (let index = 0; index < childNodes.length; index += 1) {
-      const child = childNodes.item(index);
-      if (child && isElement(child)) elements.push(child);
-    }
-    return elements;
+    childNodes = (getter?.call(node) ?? node.childNodes) as NodeListOf<ChildNode>;
+    length = childNodes.length;
   } catch {
-    return [];
+    return;
+  }
+  if (typeof length !== 'number' || length <= 0) return;
+  for (let index = 0; index < length; index += 1) {
+    let child: ChildNode | null;
+    try {
+      child = childNodes.item(index);
+    } catch {
+      return;
+    }
+    if (child && isElement(child)) visit(child);
   }
 }
 
@@ -255,14 +263,12 @@ export function collectRenderedTree(
     while (rootIndex < rootWork.length) {
       const current = rootWork[rootIndex++]!;
       if (isElement(current.root)) enqueueElement(current.root, current.depth);
-      else {
-        for (const child of childElements(current.root)) enqueueElement(child, current.depth);
-      }
+      else forEachChildElement(current.root, (child) => enqueueElement(child, current.depth));
     }
 
     if (elementIndex >= elementWork.length) continue;
     const current = elementWork[elementIndex++]!;
-    for (const child of childElements(current.element)) enqueueElement(child, current.depth + 1);
+    forEachChildElement(current.element, (child) => enqueueElement(child, current.depth + 1));
     const shadowRoot = openShadowRoot(current.element);
     if (shadowRoot) enqueueRoot(shadowRoot, current.depth + 1);
   }

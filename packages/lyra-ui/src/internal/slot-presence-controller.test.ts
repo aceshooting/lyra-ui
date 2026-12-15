@@ -416,6 +416,65 @@ describe('SlotPresenceController', () => {
     expect(slots.has('label')).to.equal(false);
     expect(() => registered?.hostDisconnected?.()).to.not.throw();
   });
+
+  it('groups host light DOM in a single pass without querying renderRoot slots and ignores comment nodes', async () => {
+    let registered: ReactiveController | undefined;
+    const host = Object.assign(document.createElement('div'), {
+      hasUpdated: true,
+      addController(controller: ReactiveController): void {
+        registered = controller;
+      },
+      removeController(): void {},
+      requestUpdate(): void {},
+      updateComplete: Promise.resolve(true),
+    });
+    const root = host.attachShadow({ mode: 'open' });
+    root.innerHTML = '<slot></slot><slot name="start"></slot><slot name="end"></slot><slot name="hint"></slot>';
+    let queryCalls = 0;
+    const originalQuerySelectorAll = root.querySelectorAll.bind(root);
+    Object.defineProperty(root, 'querySelectorAll', {
+      configurable: true,
+      value: (selector: string) => {
+        queryCalls += 1;
+        return originalQuerySelectorAll(selector);
+      },
+    });
+    Object.defineProperty(host, 'renderRoot', { value: root });
+
+    const comment = document.createComment('?lit$123$');
+    const startIcon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    startIcon.setAttribute('slot', 'start');
+    const endLabel = document.createElement('span');
+    endLabel.slot = 'end';
+    endLabel.textContent = 'Suffix';
+    const emptyForwarder = document.createElement('slot');
+    emptyForwarder.slot = 'hint';
+    host.append(comment, startIcon, endLabel, emptyForwarder);
+    document.body.append(host);
+
+    const slots = new SlotPresenceController(host);
+    try {
+      registered?.hostConnected?.();
+      expect(queryCalls, 'rendered slot seeding must not call renderRoot.querySelectorAll').to.equal(0);
+      expect(slots.has(), 'comment-only default slot must stay empty').to.equal(false);
+      expect(slots.has('start')).to.equal(true);
+      expect(slots.textless('start')).to.equal(true);
+      expect(slots.has('end')).to.equal(true);
+      expect(slots.textless('end')).to.equal(false);
+      expect(slots.has('hint'), 'unassigned forwarding slot expands to empty').to.equal(false);
+
+      // Removing a previously seen named slot reconciles prior keys back to false.
+      endLabel.remove();
+      registered?.hostUpdated?.();
+      await Promise.resolve();
+      expect(queryCalls).to.equal(0);
+      expect(slots.has('end')).to.equal(false);
+      expect(slots.has('start')).to.equal(true);
+    } finally {
+      registered?.hostDisconnected?.();
+      host.remove();
+    }
+  });
 });
 
 class ConditionalSlotPresenceFixture extends LyraElement {

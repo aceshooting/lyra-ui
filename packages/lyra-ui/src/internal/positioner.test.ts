@@ -5,6 +5,7 @@ import {
   createPlacementSyncOwnershipController,
   createPlacementStyleTransaction,
   place,
+  placeAnchoredSurfaceSession,
   trackRect,
   virtualAnchorFromRect,
   type VirtualAnchor,
@@ -1944,5 +1945,105 @@ it('builds a virtual anchor without a DOMRect constructor, as during server rend
     expect([rect.left, rect.top, rect.right, rect.bottom, rect.width, rect.height]).to.deep.equal([2, 3, 6, 8, 4, 5]);
   } finally {
     scope.DOMRect = original;
+  }
+});
+
+it('reuses the cached placementPlatform offset parent during hoverBridge conversion', async () => {
+  const wrap = await fixture<HTMLElement>(html`
+    <div style="padding: 40px">
+      <button id="bridge-anchor">anchor</button>
+      <div id="bridge-el" style="position: fixed; inset: 0; pointer-events: none"></div>
+      <div id="bridge-popup" style="position: fixed; inline-size: 60px; block-size: 30px">popup</div>
+    </div>
+  `);
+  const anchor = wrap.querySelector<HTMLElement>('#bridge-anchor')!;
+  const bridge = wrap.querySelector<HTMLElement>('#bridge-el')!;
+  const popup = wrap.querySelector<HTMLElement>('#bridge-popup')!;
+  const mutablePlatform = floatingPlatform as unknown as {
+    getOffsetParent: (element: Element, polyfill?: unknown) => Promise<Element | Window>;
+  };
+  const originalGetOffsetParent = mutablePlatform.getOffsetParent;
+  let popupLookups = 0;
+  let passes = 0;
+  mutablePlatform.getOffsetParent = function (element, polyfill) {
+    if (element === popup) popupLookups += 1;
+    return originalGetOffsetParent.call(this, element, polyfill);
+  };
+  let stop: (() => void) | undefined;
+  try {
+    stop = place(anchor, popup, {
+      placement: 'bottom-start',
+      hoverBridge: bridge,
+      onPlaced: () => { passes += 1; },
+    });
+    await waitFor(() => passes, (count) => count > 0);
+  } finally {
+    stop?.();
+    mutablePlatform.getOffsetParent = originalGetOffsetParent;
+  }
+  expect(popupLookups, `hoverBridge must reuse placementPlatform.getOffsetParent (${passes} pass(es))`).to.be.at.most(passes);
+});
+
+it('does not commit reference-hidden state when a hoverBridge pass aborts before styleTransaction.commit()', async () => {
+  const wrap = await fixture<HTMLElement>(html`
+    <div style="overflow: hidden; width: 100px; height: 100px; position: relative">
+      <button id="ctx">ctx</button>
+      <div id="bridge" style="position: fixed; inset: 0"></div>
+      <div id="popup" style="width: 40px; height: 20px">popup</div>
+    </div>
+  `);
+  const ctx = wrap.querySelector<HTMLElement>('#ctx')!;
+  const bridge = wrap.querySelector<HTMLElement>('#bridge')!;
+  const popup = wrap.querySelector<HTMLElement>('#popup')!;
+
+  let session: ReturnType<typeof placeAnchoredSurfaceSession> | undefined;
+  let placed = 0;
+  let abortOnNextPopupRect = false;
+  const originalPopupRect = popup.getBoundingClientRect.bind(popup);
+  let popupRectReads = 0;
+  // First 2 reads occur during computePosition; the read inside popupRectAtPosition for hoverBridge
+  // invalidates the session right before the style transaction commits.
+  Object.defineProperty(popup, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => {
+      popupRectReads += 1;
+      if (abortOnNextPopupRect) {
+        abortOnNextPopupRect = false;
+        session?.invalidate();
+      }
+      return originalPopupRect();
+    },
+  });
+
+  // Off-screen rect triggers hide({ strategy: 'referenceHidden' }) => referenceHidden: true.
+  let anchorReads = 0;
+  const reference: VirtualAnchor = {
+    contextElement: ctx,
+    getBoundingClientRect: () => {
+      anchorReads += 1;
+      // The hoverBridge read follows preflight (1) and computePosition's reference read (2).
+      if (anchorReads >= 3) abortOnNextPopupRect = true;
+      return new DOMRect(-400, -400, 40, 20);
+    },
+  };
+
+  try {
+    session = placeAnchoredSurfaceSession(reference, popup, {
+      placement: 'bottom',
+      flip: false,
+      shift: false,
+      hoverBridge: bridge,
+      onPlaced: () => { placed += 1; },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(popupRectReads).to.be.greaterThan(0);
+    expect(placed, 'invalidated pass never commits').to.equal(0);
+    expect(
+      popup.style.getPropertyValue('visibility'),
+      'commitResolved must not apply referenceHidden before styleTransaction.commit()',
+    ).to.equal('');
+  } finally {
+    Reflect.deleteProperty(popup, 'getBoundingClientRect');
+    session?.();
   }
 });

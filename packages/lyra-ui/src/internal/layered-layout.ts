@@ -176,14 +176,14 @@ export function layeredLayout(input: {
   }
 
   const nodeById = new Map(nodes.map((n) => [n.id, n]));
-  const order = nodes.map((n) => n.id); // stable input order, for every tie-break below
+  const order = [...nodeById.keys()]; // stable unique input order, for every tie-break below
 
   // Fixed nodes are immutable anchors. Reserve their full combined inline envelope before any
   // computed slot rather than advancing from an unrelated zero-based cursor. This works for a
   // fixed node at any stable-order position and guarantees the configured edge gap without moving
   // caller-owned coordinates.
   let fixedInlineRight: number | undefined;
-  for (const node of nodes) {
+  for (const node of nodeById.values()) {
     const fixedPosition = fixed?.get(node.id);
     if (!fixedPosition) continue;
     const right = checkedLayoutSum(

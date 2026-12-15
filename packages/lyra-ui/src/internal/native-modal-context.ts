@@ -42,6 +42,7 @@ export function registerNativeModalContext(
 
 interface NativeModalProbe {
   readonly modal: HTMLDialogElement | null;
+  readonly observer: MutationObserver | undefined;
   readonly cleanup: () => void;
 }
 
@@ -111,29 +112,57 @@ function mayHaveNativeModal(doc: Document): boolean {
  * native autofocus can leave focus in an older modal. Native modal backdrops participate in
  * hit testing even outside their dialog's content rectangle.
  *
- * The answer is reused until the current task's microtasks run, or until focus moves or a
- * library carrier opens or closes in the meantime; a remembered modal is rechecked on every read.
+ * The answer is reused until the current task's microtasks run, or until focus moves, an `open`
+ * attribute mutates, or a library carrier opens or closes in the meantime; a remembered modal is
+ * rechecked on every read.
  */
 export function getActiveNativeModal(doc: Document | null | undefined): HTMLDialogElement | null {
   if (!doc) return null;
   claimDocumentRuntime(doc);
   const remembered = probes.get(doc);
   if (remembered) {
-    if (remembered.modal === null || isNativeModal(remembered.modal)) return remembered.modal;
+    let mutated = false;
+    try {
+      mutated = (remembered.observer?.takeRecords().length ?? 0) > 0;
+    } catch {
+      mutated = true;
+    }
+    if (!mutated && (remembered.modal === null || isNativeModal(remembered.modal))) {
+      return remembered.modal;
+    }
     forgetNativeModalProbe(doc);
   }
-  // `showModal()` and `close()` move focus synchronously, so capture focus listeners invalidate the
-  // cache within the same task and detach immediately once the cache clears at the microtask checkpoint.
+  const modal = probeActiveNativeModal(doc);
+  // `showModal()` and `close()` toggle `open` and normally move focus synchronously, so capture
+  // focus listeners plus a short-lived `open`-attribute observer invalidate the cache within the
+  // same task and detach immediately once the cache clears at the microtask checkpoint.
   const forget = (): void => {
     if (probes.get(doc) === probe) forgetNativeModalProbe(doc);
   };
+  let observer: MutationObserver | undefined;
+  const Observer = doc.defaultView?.MutationObserver;
+  if (Observer && doc.documentElement) {
+    try {
+      observer = new Observer(forget);
+      observer.observe(doc.documentElement, {
+        attributes: true,
+        attributeFilter: ['open'],
+        subtree: true,
+      });
+    } catch {
+      try { observer?.disconnect(); } catch { /* The owner realm cannot observe mutations. */ }
+      observer = undefined;
+    }
+  }
   doc.addEventListener('focusin', forget, true);
   doc.addEventListener('focusout', forget, true);
   const probe: NativeModalProbe = {
-    modal: probeActiveNativeModal(doc),
+    modal,
+    observer,
     cleanup: () => {
       doc.removeEventListener('focusin', forget, true);
       doc.removeEventListener('focusout', forget, true);
+      try { observer?.disconnect(); } catch { /* The owner realm is no longer available. */ }
     },
   };
   probes.set(doc, probe);

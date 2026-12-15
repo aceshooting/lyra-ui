@@ -46,12 +46,17 @@ export function formatMediaTimePrecise(seconds: number, locale: string, fraction
   const digits = Math.max(0, Math.min(3, Math.floor(finiteNumber(fractionDigits, 0))));
   if (digits === 0) return formatMediaTime(seconds, locale);
   const scale = 10 ** digits;
+  const safe = finiteRange(seconds, 0, 0);
+  let whole = Math.floor(safe);
   // The epsilon keeps a value such as 0.3 (0.29999...) on its own tenth.
-  const scaled = Math.floor(finiteRange(seconds, 0, 0) * scale + 1e-6);
-  const whole = Math.floor(scaled / scale);
+  let frac = Math.floor((safe - whole) * scale + 1e-6);
+  if (frac >= scale) {
+    whole += 1;
+    frac = 0;
+  }
   const hours = Math.floor(whole / 3600);
   const minutes = Math.floor((whole % 3600) / 60);
-  const remaining = (scaled - (whole - (whole % 60)) * scale) / scale;
+  const remaining = (whole % 60) + frac / scale;
   const regular = getNumberFormat(locale, { maximumFractionDigits: 0, useGrouping: false });
   const padded = getNumberFormat(locale, { maximumFractionDigits: 0, minimumIntegerDigits: 2, useGrouping: false });
   const fractional = getNumberFormat(locale, {

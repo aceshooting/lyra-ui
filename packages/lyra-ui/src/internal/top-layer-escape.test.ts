@@ -1,6 +1,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import {
   ancestorZoom,
+  compensateAncestorZoom,
   needsTopLayerEscape,
   promoteToTopLayer,
   releaseTopLayer,
@@ -275,6 +276,35 @@ describe('promoteToTopLayer / releaseTopLayer', () => {
     expect(child.hasAttribute(TOP_LAYER_ATTRIBUTE)).to.equal(false);
   });
 
+  it('cleans up owned attributes without creating a lease when beforetoggle is canceled', async () => {
+    const { child } = await childOf('transform: translateY(0)');
+    child.style.setProperty('visibility', 'visible', 'important');
+    const cancel = (event: Event): void => event.preventDefault();
+    child.addEventListener('beforetoggle', cancel);
+    try {
+      expect(promoteToTopLayer(child)).to.equal(false);
+      expect(isOpen(child)).to.equal(false);
+      expect(child.hasAttribute('popover')).to.equal(false);
+      expect(child.hasAttribute(TOP_LAYER_ATTRIBUTE)).to.equal(false);
+      expect(getComputedStyle(child).display).to.not.equal('none');
+      expect(child.style.getPropertyValue('visibility')).to.equal('visible');
+      expect(child.style.getPropertyPriority('visibility')).to.equal('important');
+
+      // No hidden-observer lease was created for the failed promotion.
+      child.removeEventListener('beforetoggle', cancel);
+      child.setAttribute('popover', 'auto');
+      child.showPopover();
+      child.hidden = true;
+      await microtask();
+      await microtask();
+      expect(child.getAttribute('popover')).to.equal('auto');
+      child.hidePopover();
+    } finally {
+      child.removeEventListener('beforetoggle', cancel);
+      releaseTopLayer(child);
+    }
+  });
+
   const polyfillShapes: Array<[string, (original: typeof Element.prototype.matches) => typeof Element.prototype.matches]> = [
     [
       'matches throws for :popover-open',
@@ -486,6 +516,41 @@ describe('ancestorZoom', () => {
       await withWalkPath(leaf, () => expect(ancestorZoom(leaf)).to.be.closeTo(2, 0.001));
     } finally {
       layer.hidePopover();
+    }
+  });
+
+  it('returns 1 for <body> and <html> and never double-zooms against zoomed page roots on either path', async () => {
+    const { child } = await childOf('');
+    const { child: nested } = await childOf('zoom: 2');
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootZoom = root.style.getPropertyValue('zoom');
+    const previousBodyZoom = body.style.getPropertyValue('zoom');
+    root.style.setProperty('zoom', '1.5');
+    body.style.setProperty('zoom', '2');
+    try {
+      const checkBoth = () => {
+        expect(ancestorZoom(body)).to.equal(1);
+        expect(ancestorZoom(root)).to.equal(1);
+        expect(compensateAncestorZoom(child, body)).to.equal(false);
+        expect(child.style.getPropertyValue('zoom')).to.equal('');
+        expect(compensateAncestorZoom(child, root)).to.equal(false);
+        expect(child.style.getPropertyValue('zoom')).to.equal('');
+
+        compensateAncestorZoom(nested, body);
+        expect(Number.parseFloat(nested.style.getPropertyValue('zoom'))).to.be.closeTo(0.5, 0.001);
+        releaseTopLayer(nested);
+        expect(nested.style.getPropertyValue('zoom')).to.equal('');
+      };
+      checkBoth();
+      await withWalkPath(child, checkBoth);
+    } finally {
+      releaseTopLayer(child);
+      releaseTopLayer(nested);
+      if (previousRootZoom) root.style.setProperty('zoom', previousRootZoom);
+      else root.style.removeProperty('zoom');
+      if (previousBodyZoom) body.style.setProperty('zoom', previousBodyZoom);
+      else body.style.removeProperty('zoom');
     }
   });
 });

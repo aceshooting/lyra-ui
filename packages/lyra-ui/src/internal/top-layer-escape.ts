@@ -157,6 +157,10 @@ export function promoteToTopLayer(element: HTMLElement, owner: HTMLElement = ele
       element.style.removeProperty('visibility');
       if (value) element.style.setProperty('visibility', value, priority);
     }
+    if (!isNativeTopLayerElement(element)) {
+      removeOwnedAttributes(element);
+      return false;
+    }
   }
   leaseFor(element, owner);
   return true;
@@ -233,6 +237,7 @@ function currentCssZoom(element: Element): number | undefined {
  * stops at a top-layer ancestor: effective zoom inherits through the DOM into the top layer.
  */
 export function ancestorZoom(element: HTMLElement): number {
+  if (isLastTraversableFixedContainingBlockNode(element)) return 1;
   const doc = element.ownerDocument;
   const own = currentCssZoom(element);
   const body = doc.body ? currentCssZoom(doc.body) : undefined;
@@ -253,6 +258,7 @@ export function ancestorZoom(element: HTMLElement): number {
 
 /** {@link ancestorZoom} including `element`'s own computed `zoom`. */
 function effectiveZoom(element: Element): number {
+  if (isLastTraversableFixedContainingBlockNode(element)) return 1;
   return isHtmlElement(element)
     ? ancestorZoom(element) * computedZoom(element)
     : computedZoom(element);

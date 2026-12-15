@@ -1070,3 +1070,29 @@ it('leaves non-plural keys, fallbacks, and interpolation completely unchanged', 
   expect(resolveLyraString(host, 'legendTypeShown', undefined, 'Explicit')).to.equal('Explicit');
   expect(resolveLyraString(host, 'notAKeyAtAll')).to.equal('notAKeyAtAll');
 });
+
+it('freezes LYRA_DEFAULT_STRINGS and nested plural messages while keeping Object.prototype', async () => {
+  expect(Object.isFrozen(LYRA_DEFAULT_STRINGS)).to.equal(true);
+  expect(Object.getPrototypeOf(LYRA_DEFAULT_STRINGS)).to.equal(Object.prototype);
+  let pluralCount = 0;
+  for (const value of Object.values(LYRA_DEFAULT_STRINGS)) {
+    if (typeof value === 'object' && value !== null) {
+      pluralCount += 1;
+      expect(Object.isFrozen(value)).to.equal(true);
+      expect(Object.getPrototypeOf(value)).to.equal(Object.prototype);
+    }
+  }
+  expect(pluralCount).to.be.greaterThan(0);
+  expect(() => {
+    (LYRA_DEFAULT_STRINGS as Record<string, unknown>)['close'] = 'Mutated';
+  }).to.throw(TypeError);
+  const plural = LYRA_DEFAULT_STRINGS.researchProgressSources as Record<string, unknown>;
+  expect(() => {
+    plural['one'] = 'Mutated';
+  }).to.throw(TypeError);
+
+  const host = await localeHost('en');
+  expect(resolveLyraString(host, 'close')).to.equal('Close');
+  expect(resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 1 })).to.equal('1 source');
+  expect(resolveLyraString(host, 'researchProgressSources', undefined, undefined, { count: 3 })).to.equal('3 sources');
+});

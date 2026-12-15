@@ -85,6 +85,7 @@ interface TrackedScopeRoot {
   readonly valid: boolean;
   readonly includesRootPrefix: boolean;
   readonly includesRootSuffix: boolean;
+  readonly skipElement?: (element: Element) => boolean;
 }
 
 const scopeRoots = new WeakMap<TextQuoteScope, TrackedScopeRoot>();
@@ -609,7 +610,8 @@ function scanElementScope(
   const normalization = { stableText, tail, sourceStart: nextSourceStart, expansions, expansionCount };
   if (scope.segments.length) scopeRoots.set(scope, { root, traversalLimit: limits.maxTraversalNodes,
     textInterval, textValues, valid: true, includesRootPrefix: true,
-    includesRootSuffix: stop === null && !scope.truncated });
+    includesRootSuffix: stop === null && !scope.truncated,
+    ...(skipElement ? { skipElement } : {}) });
   return { scope, segments, textChunks, textInterval, textValues, textLength, textNodesVisited,
     traversalNodesVisited, workCodeUnits, lastWasSpace, segmentCount: segments.length, intervalCount: textInterval.length, normalization };
 }
@@ -1018,7 +1020,7 @@ function scopeStructureIsFresh(scope: TextQuoteScope): boolean {
     }
     const descend = !tracked.includesRootPrefix
       || node.nodeType !== Node.ELEMENT_NODE
-      || !SKIP_TAGS.has((node as Element).tagName);
+      || (!SKIP_TAGS.has((node as Element).tagName) && !tracked.skipElement?.(node as Element));
     node = nextNodeWithin(tracked.root, node, descend);
   }
   return (tracked.includesRootSuffix ? node === null : node === last)

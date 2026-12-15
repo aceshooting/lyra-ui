@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
 import { render } from 'lit';
 import { focusByKeyboard } from '../../test/wtr-focus.js';
 import { renderNativeSearch } from './native-search.js';
@@ -117,5 +118,101 @@ describe('renderNativeSearch', () => {
     expect(seen).to.deep.equal(['host-focus']);
     await focusByKeyboard(sibling);
     expect(seen).to.deep.equal(['host-focus', 'host-blur']);
+  });
+
+  it('treats the input and search-clear button as a single focus pair', async () => {
+    const seen: string[] = [];
+    host.addEventListener('focus', () => seen.push('host-focus'));
+    host.addEventListener('blur', () => seen.push('host-blur'));
+    render(renderNativeSearch({ ...base(), value: 'abc' }), container);
+    const clearButton = container.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
+    const outside = container.appendChild(document.createElement('button'));
+    outside.textContent = 'Outside';
+
+    await focusByKeyboard(input());
+    expect(seen).to.deep.equal(['host-focus']);
+
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === clearButton, 'Tab moves from input to search-clear').to.equal(true);
+    expect(seen, 'moving between input and clear button stays inside the search pair').to.deep.equal(['host-focus']);
+
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === outside, 'Tab moves from search-clear to outside').to.equal(true);
+    expect(seen, 'blurring from the clear button to outside relays host blur').to.deep.equal(['host-focus', 'host-blur']);
+
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(document.activeElement === clearButton, 'Shift+Tab enters directly on search-clear').to.equal(true);
+    expect(seen, 'entering directly on the clear button relays host focus').to.deep.equal(['host-focus', 'host-blur', 'host-focus']);
+
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(document.activeElement === input(), 'Shift+Tab returns to input').to.equal(true);
+    expect(seen, 'returning from the clear button to the input stays inside the search pair').to.deep.equal(['host-focus', 'host-blur', 'host-focus']);
+
+    await focusByKeyboard(outside);
+    expect(seen).to.deep.equal(['host-focus', 'host-blur', 'host-focus', 'host-blur']);
+  });
+
+  it('clears shadow-internal relatedTarget so DOM retargeting never suppresses host focus or blur', async () => {
+    const shadowHost = container.appendChild(document.createElement('div'));
+    const root = shadowHost.attachShadow({ mode: 'open' });
+    const shadowSibling = root.appendChild(document.createElement('button'));
+    shadowSibling.textContent = 'Shadow sibling';
+    const searchSlot = root.appendChild(document.createElement('div'));
+    const lightSibling = container.appendChild(document.createElement('button'));
+    lightSibling.id = 'light-outside';
+    lightSibling.textContent = 'Light sibling';
+    render(renderNativeSearch({ ...base(), host: shadowHost, value: 'abc' }), searchSlot);
+
+    const searchInput = searchSlot.querySelector<HTMLInputElement>('input')!;
+    const clearButton = searchSlot.querySelector<HTMLButtonElement>('[part="search-clear"]')!;
+    const events: Array<{ type: string; relatedId: string | null }> = [];
+    const record = (event: FocusEvent) => {
+      events.push({
+        type: event.type,
+        relatedId: event.relatedTarget instanceof Element ? event.relatedTarget.id || event.relatedTarget.localName : null,
+      });
+    };
+    shadowHost.addEventListener('focus', record);
+    shadowHost.addEventListener('blur', record);
+
+    await focusByKeyboard(shadowSibling);
+    events.length = 0;
+
+    await sendKeys({ press: 'Tab' });
+    expect(root.activeElement === searchInput, 'Tab moves from shadow sibling into search input').to.equal(true);
+    expect(events, 'shadow-internal focus entry relays with null relatedTarget').to.deep.equal([
+      { type: 'focus', relatedId: null },
+    ]);
+
+    await sendKeys({ press: 'Tab' });
+    expect(root.activeElement === clearButton, 'Tab moves from search input to clear button').to.equal(true);
+    expect(events, 'input to clear transition stays suppressed inside shadow root').to.deep.equal([
+      { type: 'focus', relatedId: null },
+    ]);
+
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(root.activeElement === searchInput, 'Shift+Tab moves from clear button back to search input').to.equal(true);
+    expect(events, 'clear to input transition stays suppressed inside shadow root').to.deep.equal([
+      { type: 'focus', relatedId: null },
+    ]);
+
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(root.activeElement === shadowSibling, 'Shift+Tab moves back to shadow sibling').to.equal(true);
+    expect(events, 'blur from search input to another shadow control relays with null relatedTarget').to.deep.equal([
+      { type: 'focus', relatedId: null },
+      { type: 'blur', relatedId: null },
+    ]);
+
+    await focusByKeyboard(lightSibling);
+    events.length = 0;
+
+    await sendKeys({ press: 'Shift+Tab' });
+    expect(root.activeElement === clearButton, 'Shift+Tab enters search clear from light DOM').to.equal(true);
+    await sendKeys({ press: 'Tab' });
+    expect(document.activeElement === lightSibling, 'Tab leaves search clear back to light DOM').to.equal(true);
+    expect(events, 'external relatedTarget outside shadowRoot is preserved').to.deep.equal([
+      { type: 'focus', relatedId: 'light-outside' },
+      { type: 'blur', relatedId: 'light-outside' },
+    ]);
   });
 });

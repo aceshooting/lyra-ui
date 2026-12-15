@@ -475,3 +475,60 @@ it('runs beforeSubmit ahead of the submission, and not at all when nothing is su
   submitOnEnter(field, enterEvent({ isComposing: true }), { beforeSubmit: () => order.push('never') });
   expect(order.join(','), 'a rejected keystroke commits nothing').to.equal('before,submit');
 });
+
+it('revalidates form connectivity, default button, inert state, and blocking-field count after beforeSubmit', async () => {
+  // 1. beforeSubmit removes the form from the document.
+  const detached = (await fixture(html`
+    <form><input name="q" /><button type="submit" id="go">Go</button></form>
+  `)) as HTMLFormElement;
+  const detachedSubmits = countSubmits(detached);
+  expect(submitFormImplicitly(detached, { beforeSubmit: () => detached.remove() })).to.equal(false);
+  expect(detachedSubmits()).to.equal(0);
+
+  // 2. beforeSubmit disables the default button.
+  const disabledAfter = (await fixture(html`
+    <form><input name="q" /><button type="submit" id="go">Go</button></form>
+  `)) as HTMLFormElement;
+  const disabledSubmits = countSubmits(disabledAfter);
+  expect(submitFormImplicitly(disabledAfter, {
+    beforeSubmit: () => {
+      (disabledAfter.querySelector('#go') as HTMLButtonElement).disabled = true;
+    },
+  })).to.equal(false);
+  expect(disabledSubmits()).to.equal(0);
+
+  // 3. beforeSubmit replaces the default submit button with a new one.
+  const replaced = (await fixture(html`
+    <form><input name="q" /><button type="submit" id="old">Old</button></form>
+  `)) as HTMLFormElement;
+  let submitterId: string | null = null;
+  replaced.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submitterId = ((event as SubmitEvent).submitter as HTMLElement | null)?.id ?? null;
+  });
+  expect(submitFormImplicitly(replaced, {
+    beforeSubmit: () => {
+      replaced.querySelector('#old')!.remove();
+      const next = document.createElement('button');
+      next.type = 'submit';
+      next.id = 'fresh';
+      replaced.append(next);
+    },
+  })).to.equal(true);
+  expect(submitterId).to.equal('fresh');
+
+  // 4. beforeSubmit removes the default button and adds a second blocking field.
+  const crowded = (await fixture(html`
+    <form><input name="a" /><button type="submit" id="go">Go</button></form>
+  `)) as HTMLFormElement;
+  const crowdedSubmits = countSubmits(crowded);
+  expect(submitFormImplicitly(crowded, {
+    beforeSubmit: () => {
+      crowded.querySelector('#go')!.remove();
+      const extra = document.createElement('input');
+      extra.name = 'b';
+      crowded.append(extra);
+    },
+  })).to.equal(false);
+  expect(crowdedSubmits()).to.equal(0);
+});

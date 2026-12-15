@@ -571,6 +571,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
     const root = this.contentRoot();
     const handle = this.highlightHandle ??= acquireHighlightHandle(this, this.ownerDocument, { part: 'highlight' });
     if (root) {
+      if (handle.prepareRepaint()) this.textIndexMappingDirty = true;
       this.resolvedHighlightRanges = paintResolvedHighlights({
         handle,
         index: this.currentTextIndex(root).index,
@@ -580,6 +581,7 @@ export class LyraDocxViewer extends DocumentAnchorTarget(LyraDocxViewerBase) {
       if (!supportsCustomHighlights(this.ownerDocument)) this.textIndexMappingDirty = true;
     } else {
       this.resolvedHighlightRanges = [];
+      handle.prepareRepaint();
       paintHighlightTones(handle, [], null);
     }
     this.syncResolvedHighlightActions(this.resolvedHighlightRanges.map(({ highlight }) => highlight));

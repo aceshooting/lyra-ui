@@ -398,6 +398,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       previousValue: this.value,
       previousPeriod: this.period,
     });
+    const mark = this.valueGuard.open();
     requestThenCommit({
       requestDetail: detail,
       emitRequest: (proposed, init: { cancelable: true }) => this.emit('lr-change-request', proposed, init),
@@ -409,7 +410,7 @@ export class LyraPeriodPicker extends LyraElement<LyraPeriodPickerEventMap> {
       },
     });
     // A listener that answered the request by writing `value` settled it as surely as the commit.
-    return this.valueGuard.touched || this.value === value;
+    return this.valueGuard.touchedSince(mark) || this.value === value;
   }
 
   private labelFor(period: LyraPeriod | null): string {

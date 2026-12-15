@@ -56,6 +56,24 @@ it('formats fractional media seconds truncated to the requested digits in the lo
   expect(formatMediaTimePrecise(Number.NaN, 'en-US', 1)).to.equal('0:00.0');
   expect(formatMediaTimePrecise(7.9, 'en-US', 0)).to.equal('0:07');
   expect(formatMediaTimePrecise(1.5, 'de-DE', 1)).to.equal('0:01,5');
+  expect(formatMediaTimePrecise(59.9999999, 'en-US', 2)).to.equal('0:59.99');
+  expect(formatMediaTimePrecise(59.999999995, 'en-US', 2)).to.equal('1:00.00');
+  expect(formatMediaTimePrecise(3599.999999995, 'en-US', 2)).to.equal('1:00:00.00');
+});
+
+it('keeps large finite durations finite without overflowing fractional scaling', () => {
+  for (const seconds of [1e20, 1e307, Number.MAX_VALUE]) {
+    for (const digits of [1, 2, 3]) {
+      const formatted = formatMediaTimePrecise(seconds, 'en-US', digits);
+      expect(formatted).to.not.contain('∞');
+      expect(formatted).to.not.contain('NaN');
+      expect(formatted).to.not.contain('Infinity');
+      const parts = formatted.split(':');
+      expect(parts).to.have.length(3);
+      expect(parts[1]).to.match(/^\d{2}$/u);
+      expect(parts[2]).to.match(new RegExp(`^\\d{2}\\.\\d{${digits}}$`, 'u'));
+    }
+  }
 });
 
 it('derives the fraction digits a step needs, capped at milliseconds', () => {

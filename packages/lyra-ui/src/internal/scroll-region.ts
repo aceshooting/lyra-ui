@@ -5,9 +5,16 @@ import { isHtmlElement } from './dom-guards.js';
 
 const OVERFLOW_TOLERANCE_PX = 1;
 
+const isScrollableOverflow = (value?: string): boolean => value === 'auto' || value === 'scroll';
+
 function overflows(el: HTMLElement): boolean {
-  return el.scrollHeight - el.clientHeight > OVERFLOW_TOLERANCE_PX ||
-    el.scrollWidth - el.clientWidth > OVERFLOW_TOLERANCE_PX;
+  const overflowY = el.scrollHeight - el.clientHeight > OVERFLOW_TOLERANCE_PX;
+  const overflowX = el.scrollWidth - el.clientWidth > OVERFLOW_TOLERANCE_PX;
+  if (!overflowY && !overflowX) return false;
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  if (!style) return false;
+  return (overflowY && isScrollableOverflow(style.overflowY)) ||
+    (overflowX && isScrollableOverflow(style.overflowX));
 }
 
 /** Disposer returned by `makeScrollRegionFocusable()`; `refresh()` re-reads the content to observe
@@ -207,10 +214,9 @@ function scrollParent(el: Element): HTMLElement | null {
   while (node) {
     if (node === el.ownerDocument.documentElement || node === el.ownerDocument.body) return null;
     const style = view?.getComputedStyle(node);
-    const scrolls = (value?: string): boolean => value === 'auto' || value === 'scroll';
     if (isHtmlElement(node) && style &&
-        ((scrolls(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX) ||
-         (scrolls(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX))) return node;
+        ((isScrollableOverflow(style.overflowY) && node.scrollHeight - node.clientHeight > OVERFLOW_TOLERANCE_PX) ||
+         (isScrollableOverflow(style.overflowX) && node.scrollWidth - node.clientWidth > OVERFLOW_TOLERANCE_PX))) return node;
     node = flattenedParentElement(node);
   }
   return null;

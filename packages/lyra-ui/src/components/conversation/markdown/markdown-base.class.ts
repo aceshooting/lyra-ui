@@ -16,7 +16,6 @@ import type { TextQuoteIndex } from '../../../internal/text-quote-index.js';
 
 import {
   acquireHighlightHandle,
-  HIGHLIGHT_TONES,
   paintResolvedHighlights,
   type ResolvedHighlightRange,
   supportsCustomHighlights,
@@ -1047,11 +1046,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
         if (this.contentRoot() !== root) return false;
       }
       const index = this.markdownTextIndex(root)!;
-      const found = applyMarkdownTextQuoteAnchor(root, anchor, index);
-      if (!supportsCustomHighlights(this.ownerDocument) && this.highlights.length > 0) {
-        this.repaintHighlights();
-      }
-      return found;
+      return applyMarkdownTextQuoteAnchor(root, anchor, index);
     }
     return false;
   }
@@ -1059,11 +1054,7 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
   protected override computeSelectionAnchor(range: Range): LyraAnchor | null {
     const root = this.contentRoot();
     if (!root) return null;
-    const anchor = buildQuoteAnchor(range, this.markdownTextScope(root).scope);
-    if (!supportsCustomHighlights(this.ownerDocument) && this.highlights.length > 0) {
-      this.scheduleAfterUpdate(() => this.repaintHighlights());
-    }
-    return anchor;
+    return buildQuoteAnchor(range, this.markdownTextScope(root).scope);
   }
 
   private ensureHighlightHandle(): HighlightHandle {
@@ -1096,12 +1087,6 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const cached = this.textQuoteIndexCache;
     if (cached?.root === root && cached.locale === locale && !cached.mappingDirty) {
       return cached;
-    }
-    if (cached?.mappingDirty && !supportsCustomHighlights(this.ownerDocument) && this.highlightHandle) {
-      for (const tone of HIGHLIGHT_TONES) {
-        this.highlightHandle.setRanges(tone, []);
-      }
-      this.highlightHandle.setActive(null);
     }
     let scope;
     if (this.progressiveSession) {
@@ -1161,19 +1146,29 @@ export abstract class MarkdownRuntimeBase extends DocumentAnchorTarget(
     const root = this.contentRoot();
     if (!root) return;
     if (this.highlights.length === 0) {
+      if (this.highlightHandle?.prepareRepaint() && this.textQuoteIndexCache) {
+        this.textQuoteIndexCache.mappingDirty = true;
+      }
       this.highlightHandle?.release();
       this.highlightHandle = undefined;
       return;
     }
     if (this.streaming && this.progressiveSession && !supportsCustomHighlights(this.ownerDocument)) {
+      if (this.highlightHandle?.prepareRepaint() && this.textQuoteIndexCache) {
+        this.textQuoteIndexCache.mappingDirty = true;
+      }
       this.highlightHandle?.release();
       this.highlightHandle = undefined;
       return;
     }
+    const handle = this.ensureHighlightHandle();
+    if (handle.prepareRepaint() && this.textQuoteIndexCache) {
+      this.textQuoteIndexCache.mappingDirty = true;
+    }
     const index = this.markdownTextIndex(root);
     if (!index) return;
     this.resolvedHighlightRanges = paintResolvedHighlights({
-      handle: this.ensureHighlightHandle(),
+      handle,
       highlights: this.highlights,
       activeHighlightId: this.activeHighlightId,
       index,

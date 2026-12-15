@@ -389,6 +389,34 @@ describe('ScrollOverflowController', () => {
     expect(track.hasAttribute(SCROLL_END_ATTRIBUTE)).to.be.false;
   });
 
+  it('refreshes cached direction on scroll when dir toggles dynamically without a host update', async () => {
+    const track = await makeTrack('400px');
+    const host = makeHost();
+    new ScrollOverflowController(host, () => track);
+    host.update();
+
+    const maximum = track.scrollWidth - track.clientWidth;
+    // Scroll while LTR to populate cached #rtl = false.
+    track.scrollLeft = Math.round(maximum / 2);
+    track.dispatchEvent(new Event('scroll'));
+    expect(track.hasAttribute(SCROLL_START_ATTRIBUTE)).to.equal(true);
+    expect(track.hasAttribute(SCROLL_END_ATTRIBUTE)).to.equal(true);
+
+    // Toggle dir dynamically to RTL without calling host.update() or measure().
+    track.setAttribute('dir', 'rtl');
+    track.scrollLeft = -maximum;
+    track.dispatchEvent(new Event('scroll'));
+    expect(track.hasAttribute(SCROLL_START_ATTRIBUTE), 'RTL scroll to logical end must expose start fade').to.equal(true);
+    expect(track.hasAttribute(SCROLL_END_ATTRIBUTE), 'RTL scroll to logical end must clear end fade').to.equal(false);
+
+    // Toggle back to LTR dynamically without calling host.update() or measure().
+    track.setAttribute('dir', 'ltr');
+    track.scrollLeft = maximum;
+    track.dispatchEvent(new Event('scroll'));
+    expect(track.hasAttribute(SCROLL_START_ATTRIBUTE), 'LTR scroll to logical end must expose start fade').to.equal(true);
+    expect(track.hasAttribute(SCROLL_END_ATTRIBUTE), 'LTR scroll to logical end must clear end fade').to.equal(false);
+  });
+
   it('re-measures on a native scroll event without waiting for a host update or ResizeObserver callback', async () => {
     const track = await makeTrack('400px');
     const host = makeHost();

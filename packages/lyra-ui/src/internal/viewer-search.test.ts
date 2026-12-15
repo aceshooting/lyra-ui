@@ -99,6 +99,23 @@ describe('viewer search state', () => {
     expect(sameViewerSearchDetail(initial, viewerSearchDetail('term', 3, false, 0))).to.equal(true);
     expect(sameViewerSearchDetail(initial, viewerSearchDetail('term', 3, true, 0))).to.equal(false);
   });
+
+  it('starts from the first or last match when advancing from an unset or out-of-range activeIndex without producing -0', () => {
+    expect(advanceViewerSearchIndex(-1, 3, 1)).to.equal(0);
+    expect(advanceViewerSearchIndex(-1, 3, -1)).to.equal(2);
+    expect(advanceViewerSearchIndex(-1, 2, -1)).to.equal(1);
+
+    const singleBack = advanceViewerSearchIndex(-1, 1, -1);
+    expect(singleBack).to.equal(0);
+    expect(Object.is(singleBack, 0), 'stepping backward from -1 with 1 match must return +0, not -0').to.equal(true);
+
+    expect(advanceViewerSearchIndex(3, 3, 1)).to.equal(0);
+    expect(advanceViewerSearchIndex(5, 3, 1)).to.equal(0);
+    expect(advanceViewerSearchIndex(3, 3, -1)).to.equal(2);
+    expect(advanceViewerSearchIndex(5, 3, -1)).to.equal(2);
+    expect(advanceViewerSearchIndex(-5, 3, 1)).to.equal(0);
+    expect(advanceViewerSearchIndex(-5, 3, -1)).to.equal(2);
+  });
 });
 
 describe('ViewerSearchState', () => {

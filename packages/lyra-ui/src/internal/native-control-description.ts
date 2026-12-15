@@ -1,10 +1,56 @@
 import { hostDescriptionReferences, resolveIdReferencesIn, updateDescriptionBaseline } from './aria-reflection.js';
 import { asciiWhitespaceTokens } from './ascii-whitespace.js';
+import { subscribeInheritedAttributes, type InheritedAttributeRelease } from './inherited-attribute-hub.js';
 
 /** A component-owned description projection onto its current native semantic control. */
 export interface NativeControlDescriptionLease {
   update(target: HTMLElement | null): void;
   release(): void;
+}
+
+function descriptionRecordsMatter(
+  records: readonly MutationRecord[],
+  ids: ReadonlySet<string>,
+  referenced: ReadonlySet<Element>,
+  root: Node | undefined,
+): boolean {
+  const affects = (node: Node): boolean => {
+    if (node.nodeType !== 1) return false;
+    const element = node as Element;
+    if (referenced.has(element) || ids.has(element.id)) return true;
+    for (const reference of referenced) if (element.contains(reference)) return true;
+    const pending: Element[] = [element];
+    let visited = 0;
+    while (pending.length) {
+      if (++visited > 4096) return true;
+      const descendant = pending.pop()!;
+      if (ids.has(descendant.id)) return true;
+      for (const child of descendant.children) {
+        if (pending.length > 4096) return true;
+        pending.push(child);
+      }
+    }
+    return false;
+  };
+  return records.some((record) => {
+    if (record.type === 'attributes') {
+      const target = record.target as Element;
+      return referenced.has(target) || ids.has(target.id);
+    }
+    if (record.removedNodes.length > 0 && root !== undefined) {
+      for (const reference of referenced) {
+        if (reference.getRootNode() !== root) return true;
+      }
+    }
+    for (const node of record.addedNodes) if (affects(node)) return true;
+    for (const node of record.removedNodes) {
+      if (node.nodeType !== 1) continue;
+      const element = node as Element;
+      if (referenced.has(element)) return true;
+      for (const reference of referenced) if (element.contains(reference)) return true;
+    }
+    return false;
+  });
 }
 
 /**
@@ -19,10 +65,13 @@ export function acquireNativeControlDescription(
   let target: HTMLElement | null = null;
   let localIds = '';
   let active = true;
-  let observer: MutationObserver | undefined;
-  let ownerDocument: Document | undefined;
-  let root: Node | undefined;
-  let watchesRoot = false;
+  let hostObserver: MutationObserver | undefined;
+  let hostObserverDocument: Document | undefined;
+  let stopRootObservation: InheritedAttributeRelease | undefined;
+  let rootObserverDocument: Document | undefined;
+  let observedRoot: Node | undefined;
+  let observedIds = new Set<string>();
+  let observedExternal = new Set<Element>();
   // What the last projection wrote and resolved, so an unchanged refresh (one per owner render)
   // neither rewrites the relationship nor wakes its coordinated description owners. The target's
   // own state is re-read too: an owner template can re-commit its own `aria-describedby` onto it.
@@ -59,22 +108,37 @@ export function acquireNativeControlDescription(
     });
   };
 
-  const disconnect = (): void => {
-    const previous = observer;
-    observer = undefined;
-    ownerDocument = undefined;
-    root = undefined;
+  const disconnectHost = (): void => {
+    const previous = hostObserver;
+    hostObserver = undefined;
+    hostObserverDocument = undefined;
     try { previous?.disconnect(); } catch { /* The previous realm no longer owns this projection. */ }
+  };
+
+  const disconnectRoot = (): void => {
+    const release = stopRootObservation;
+    stopRootObservation = undefined;
+    rootObserverDocument = undefined;
+    observedRoot = undefined;
+    try { release?.(); } catch { /* The previous realm no longer owns this projection. */ }
+  };
+
+  const disconnect = (): void => {
+    disconnectRoot();
+    disconnectHost();
   };
 
   const refresh = (): void => {
     if (!active) return;
     const nextRoot = host.getRootNode();
     const describedBy = host.getAttribute('aria-describedby');
+    const nextIds = new Set(asciiWhitespaceTokens(describedBy));
+    observedIds = nextIds;
     if (target) {
       const ids = localDescriptionIds();
       const external = hostDescriptionReferences(host);
       const local = resolveIdReferencesIn(target.getRootNode(), ids);
+      observedExternal = new Set(external);
       if (
         !projected || projected.target !== target || projected.ids !== ids ||
         !sameElements(projected.external, external) || !sameElements(projected.local, local) ||
@@ -92,26 +156,54 @@ export function acquireNativeControlDescription(
           elements: describedElements(target),
         };
       }
+    } else {
+      observedExternal = new Set();
     }
     const nextDocument = host.ownerDocument;
-    const nextWatchesRoot = nextRoot !== host && !asciiWhitespaceTokens(describedBy).next().done;
-    if (observer && ownerDocument === nextDocument && root === nextRoot && watchesRoot === nextWatchesRoot) return;
-    disconnect();
+    const nextWatchesRoot = nextRoot !== host && nextIds.size > 0;
+    let Observer: typeof MutationObserver | undefined;
     try {
-      const Observer = nextDocument.defaultView?.MutationObserver;
-      if (!Observer) return;
-      const nextObserver = new Observer(() => {
-        if (active && observer === nextObserver) refresh();
-      });
-      observer = nextObserver;
-      ownerDocument = nextDocument;
-      root = nextRoot;
-      watchesRoot = nextWatchesRoot;
-      nextObserver.observe(host, { attributes: true, attributeFilter: ['aria-describedby'] });
-      if (watchesRoot) nextObserver.observe(nextRoot, {
-        attributes: true, attributeFilter: ['id'], childList: true, subtree: true,
-      });
-    } catch { disconnect(); }
+      Observer = nextDocument.defaultView?.MutationObserver;
+    } catch {
+      disconnect();
+      return;
+    }
+    if (!Observer) {
+      disconnect();
+      return;
+    }
+    if (!hostObserver || hostObserverDocument !== nextDocument) {
+      disconnectHost();
+      try {
+        const nextObserver = new Observer(() => {
+          if (active && hostObserver === nextObserver) refresh();
+        });
+        hostObserver = nextObserver;
+        hostObserverDocument = nextDocument;
+        nextObserver.observe(host, { attributes: true, attributeFilter: ['aria-describedby'] });
+      } catch {
+        disconnect();
+        return;
+      }
+    }
+    if (!nextWatchesRoot) {
+      disconnectRoot();
+      return;
+    }
+    if (stopRootObservation && rootObserverDocument === nextDocument && observedRoot === nextRoot) return;
+    disconnectRoot();
+    const release = subscribeInheritedAttributes(nextRoot, Observer, {
+      attributes: ['id'],
+      childList: true,
+      changed: (records) => {
+        if (!active || stopRootObservation !== release) return;
+        if (descriptionRecordsMatter(records, observedIds, observedExternal, observedRoot)) refresh();
+      },
+    });
+    if (!release) return;
+    stopRootObservation = release;
+    rootObserverDocument = nextDocument;
+    observedRoot = nextRoot;
   };
 
   const update = (nextTarget: HTMLElement | null): void => {

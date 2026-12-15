@@ -41,4 +41,62 @@ describe('revealInOwnScroller', () => {
     revealInOwnScroller(outer.querySelector('[data-target]')!);
     expect(document.scrollingElement!.scrollTop).to.equal(before);
   });
+
+  it('independently scrolls distinct vertical and horizontal scrollers inside the same shadow tree', async () => {
+    const outer = await fixture<HTMLElement>(html`
+      <div style="inline-size: 200px; block-size: 200px; overflow: auto">
+        <div style="inline-size: 1000px; block-size: 1000px">
+          <div data-host></div>
+        </div>
+      </div>
+    `);
+    const host = outer.querySelector<HTMLElement>('[data-host]')!;
+    const shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <div data-board style="display: flex; inline-size: 200px; overflow-x: auto; overflow-y: visible">
+        <div style="flex: 0 0 250px; block-size: 100px"></div>
+        <div style="flex: 0 0 250px; block-size: 100px"></div>
+        <div data-column style="flex: 0 0 200px; block-size: 100px; overflow-y: auto; overflow-x: hidden">
+          <div style="block-size: 300px"></div>
+          <div data-card style="block-size: 20px">Card</div>
+          <div style="block-size: 300px"></div>
+        </div>
+      </div>
+    `;
+    const board = shadow.querySelector<HTMLElement>('[data-board]')!;
+    const column = shadow.querySelector<HTMLElement>('[data-column]')!;
+    const card = shadow.querySelector<HTMLElement>('[data-card]')!;
+
+    revealInOwnScroller(card);
+
+    expect(outer.scrollLeft, 'outer scroller beyond shadow boundary stays untouched').to.equal(0);
+    expect(outer.scrollTop, 'outer scroller beyond shadow boundary stays untouched').to.equal(0);
+    expect(column.scrollTop, 'inner vertical scroller reveals the card vertically').to.equal(220);
+    expect(board.scrollLeft, 'outer horizontal scroller reveals the column horizontally').to.equal(500);
+  });
+
+  it('issues a single scrollTo when the same element scrolls on both axes', async () => {
+    const scroller = await fixture<HTMLElement>(html`
+      <div style="inline-size: 120px; block-size: 100px; overflow: auto">
+        <div style="position: relative; inline-size: 500px; block-size: 500px">
+          <div data-target style="position: absolute; inset-inline-start: 300px; inset-block-start: 280px; inline-size: 40px; block-size: 20px"></div>
+        </div>
+      </div>
+    `);
+    const target = scroller.querySelector<HTMLElement>('[data-target]')!;
+    const calls: ScrollToOptions[] = [];
+    const origScrollTo = scroller.scrollTo.bind(scroller);
+    scroller.scrollTo = ((options: ScrollToOptions) => {
+      calls.push(options);
+      origScrollTo(options);
+    }) as typeof scroller.scrollTo;
+    try {
+      revealInOwnScroller(target);
+      expect(calls.length).to.equal(1);
+      expect(scroller.scrollLeft).to.be.greaterThan(0);
+      expect(scroller.scrollTop).to.be.greaterThan(0);
+    } finally {
+      scroller.scrollTo = origScrollTo;
+    }
+  });
 });

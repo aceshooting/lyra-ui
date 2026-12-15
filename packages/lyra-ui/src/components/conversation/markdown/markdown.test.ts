@@ -2811,6 +2811,32 @@ describe("repaintHighlights <mark>-wrap fallback (forced via a hidden Highlight 
     expect(el.shadowRoot!.querySelector('[part="content"] mark') !== null).to.equal(true);
   });
 
+  it('keeps fallback highlights intact across activeHighlightId and locale-driven repaints', async () => {
+    const el = (await fixture(html`
+      <lr-markdown content=${'The quick brown fox jumps over the lazy dog.'}></lr-markdown>
+    `)) as LyraMarkdown;
+    el.highlights = [
+      { id: 'h1', tone: 'accent', anchor: { kind: 'text-quote', quote: 'quick brown' } },
+      { id: 'h2', tone: 'warning', anchor: { kind: 'text-quote', quote: 'lazy dog' } },
+    ];
+    el.activeHighlightId = 'h1';
+    await waitUntil(() => el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]') !== null);
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('quick brown');
+
+    el.activeHighlightId = 'h2';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('quick brown');
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('lazy dog');
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('lazy dog');
+
+    // A locale change clears textQuoteIndexCache; repaint must still unwrap prior marks first.
+    el.locale = 'fr';
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-accent"]')?.textContent).to.equal('quick brown');
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-warning"]')?.textContent).to.equal('lazy dog');
+    expect(el.shadowRoot!.querySelector('[part="content"] mark[data-lr-highlight-name="lr-highlight-active"]')?.textContent).to.equal('lazy dog');
+  });
+
   it("stamps the fallback part when the adopted owner registry rejects CSS highlight registration", async () => {
     const iframe = document.createElement("iframe");
     document.body.append(iframe);

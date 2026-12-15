@@ -1,6 +1,6 @@
 import { mapCustomLayerAttachment, type MapCustomLayerLease } from './map-custom-layer-attachment.js';
 import type { LyraMapCustomLayer, LyraMapCustomLayerCode, LyraMapCustomLayerContext, LyraMapCustomLayerHandle, LyraMapCustomLayerOptions,
-  LyraMapCustomLayerState, LyraMapCustomLayerStatus } from './map-custom-layer-types.js';
+  LyraMapCustomLayerPick, LyraMapCustomLayerState, LyraMapCustomLayerStatus } from './map-custom-layer-types.js';
 import { isMapSceneLayerHandle, loadMapSceneLayerRuntime, type MapSceneLayerHandle } from './map-scene-layer-runtime.js';
 import { requireOwnDataValue } from './data-descriptors.js';
 
@@ -44,7 +44,7 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
   if (!attachment) throw new TypeError('addMapCustomLayer() requires a connected lr-map.');
   const onStateChange = options.onStateChange;
   let status: LyraMapCustomLayerStatus = Object.freeze({ state: 'loading' });
-  let removed = false, visible = true, attempt = 0;
+  let removed = false, visible = true, attempt = 0, styleInvalidated = false;
   let engine: MapSceneLayerHandle | undefined, engineMap: object | undefined, abort: AbortController | undefined;
   let lease: MapCustomLayerLease | undefined;
 
@@ -57,27 +57,37 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
   const onClick: NativeListener = event => {
     const target = engine, point = eventPoint(event);
     if (!target || !visible || removed || !point) return;
-    void target.pick(point).then(hit => {
-      if (!hit || target !== engine || removed || typeof event !== 'object' || event === null) return;
+    let pending: Promise<LyraMapCustomLayerPick | null>;
+    try {
+      pending = Promise.resolve(target.pick(point));
+    } catch {
+      return;
+    }
+    void pending.then(hit => {
+      if (!hit || !visible || target !== engine || removed || typeof event !== 'object' || event === null) return;
       lease?.activate({ id: hit.id, layerId: layer.id, ...(hit.position ? { position: hit.position } : {}) }, event);
     }, () => undefined);
   };
   function stop(): void {
     attempt++;
-    abort?.abort(); abort = undefined;
+    styleInvalidated = false;
+    const previousAbort = abort; abort = undefined;
+    previousAbort?.abort();
     const previous = engine; engine = undefined;
     try { previous?.dispose(); } catch { /* Optional cleanup cannot keep the layer. */ }
-    if (engineMap) { try { nativeCall(engineMap, 'off', 'click', onClick); } catch { /* The native map may be gone. */ } }
-    engineMap = undefined;
+    const previousMap = engineMap; engineMap = undefined;
+    if (previousMap) { try { nativeCall(previousMap, 'off', 'click', onClick); } catch { /* The native map may be gone. */ } }
   }
   function start(map: object): void {
     stop();
-    const ticket = attempt, controller = abort = new AbortController();
+    const AbortControllerCtor = element.ownerDocument?.defaultView?.AbortController ?? AbortController;
+    const ticket = attempt, controller = abort = new AbortControllerCtor();
     engineMap = map;
     setStatus('loading');
+    if (removed || ticket !== attempt) return;
     try { nativeCall(map, 'on', 'click', onClick); } catch { /* Picking is optional. */ }
     loadMapSceneLayerRuntime().then(runtime => {
-      if (removed || ticket !== attempt) return;
+      if (removed || ticket !== attempt || styleInvalidated) return;
       let created: unknown;
       try {
         created = runtime.createSceneLayer(map, layer, { signal: controller.signal,
@@ -95,9 +105,22 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
         if (ticket === attempt) setStatus('unavailable', 'engine');
         return;
       }
-      if (removed || ticket !== attempt) { created.dispose(); return; }
+      if (removed || ticket !== attempt || styleInvalidated) {
+        try { created.dispose(); } catch { /* Failed cleanup of a retired handle must not reject. */ }
+        return;
+      }
       engine = created;
-      if (!visible) created.setVisible(false);
+      if (!visible) {
+        try {
+          created.setVisible(false);
+        } catch {
+          if (engine === created) engine = undefined;
+          controller.abort();
+          try { created.dispose(); } catch { /* Failed cleanup must not prevent the unavailable state. */ }
+          if (!removed && ticket === attempt) setStatus('unavailable', 'engine');
+          return;
+        }
+      }
     }, () => { if (!removed && ticket === attempt) setStatus('unavailable', 'engine'); });
   }
   function remove(): void {
@@ -111,10 +134,18 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
   lease = attachment.acquire({
     styleReady(map) {
       if (removed) return;
-      if (engineMap === map) { engine?.styleReady(); return; }
+      if (engineMap === map) {
+        if (engine) { engine.styleReady(); return; }
+        if (styleInvalidated) start(map);
+        return;
+      }
       start(map);
     },
-    styleInvalidated() { if (!removed) engine?.invalidateStyle(); },
+    styleInvalidated() {
+      if (removed) return;
+      if (engine) engine.invalidateStyle();
+      else if (engineMap) styleInvalidated = true;
+    },
     mapRemoved() { if (removed) return; stop(); setStatus('loading'); },
     released: remove,
   });
@@ -128,9 +159,14 @@ export function createMapCustomLayerController(element: HTMLElement, input: Lyra
     setVisible(value: boolean) { visible = Boolean(value); if (!removed) engine?.setVisible(visible); },
     async pick(point: readonly [number, number]) {
       const target = engine;
-      if (!target || removed) return null;
-      const hit = await target.pick(point);
-      return target === engine && !removed ? hit : null;
+      if (!target || !visible || removed) return null;
+      let hit: LyraMapCustomLayerPick | null;
+      try {
+        hit = await target.pick(point);
+      } catch {
+        return null;
+      }
+      return target === engine && visible && !removed ? hit : null;
     },
     remove,
   });

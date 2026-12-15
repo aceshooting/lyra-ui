@@ -16,13 +16,17 @@ const lowerCase: TypeAheadFold = (text, locale) => text.toLocaleLowerCase(resolv
  *  memoized, to each candidate label; pass `foldSearchText` for accent-insensitive matching. */
 export class TypeAheadBuffer {
   text = '';
+  #keyCount = 0;
   readonly #reset: DebounceController<Window>;
 
   constructor(private readonly host: Element, private readonly fold: TypeAheadFold = lowerCase) {
     this.#reset = new DebounceController<Window>(
       500,
       (armedIn) => {
-        if (host.ownerDocument.defaultView === armedIn) this.text = '';
+        if (host.ownerDocument.defaultView === armedIn) {
+          this.text = '';
+          this.#keyCount = 0;
+        }
       },
       () => host.ownerDocument.defaultView,
     );
@@ -31,6 +35,7 @@ export class TypeAheadBuffer {
   /** Appends one key (case-folded for `locale`), restarts the reset timer and returns the buffer. */
   add(key: string, locale: string): string {
     this.#reset.cancel();
+    this.#keyCount++;
     this.text += this.fold(key, resolveIntlLocale(locale));
     const view = this.host.ownerDocument.defaultView;
     if (view) this.#reset.push(view);
@@ -43,8 +48,9 @@ export class TypeAheadBuffer {
       !event.altKey && !event.ctrlKey && !event.metaKey && event.key.length === 1;
   }
 
-  /** Finds the next prefix match after `current`, wrapping across available entries. An optional
-   *  `memo` (object items only) caches each item's folded label per label and locale. */
+  /** Finds the next prefix match, starting at `current` while narrowing a multi-key prefix and
+   *  after `current` on a single-key search, wrapping across available entries. An optional `memo`
+   *  (object items only) caches each item's folded label per label and locale. */
   match<T>(
     items: readonly T[],
     current: number,
@@ -55,8 +61,9 @@ export class TypeAheadBuffer {
   ): number | null {
     if (!this.text || items.length === 0) return null;
     const resolvedLocale = resolveIntlLocale(locale);
-    for (let step = 1; step <= items.length; step++) {
-      const index = ((current + step) % items.length + items.length) % items.length;
+    const startOffset = this.#keyCount > 1 && current >= 0 ? 0 : 1;
+    for (let step = 0; step < items.length; step++) {
+      const index = ((current + startOffset + step) % items.length + items.length) % items.length;
       const item = items[index];
       if (item === undefined || !isAvailable(item)) continue;
       const text = label(item);
@@ -77,5 +84,6 @@ export class TypeAheadBuffer {
   clear(): void {
     this.#reset.cancel();
     this.text = '';
+    this.#keyCount = 0;
   }
 }

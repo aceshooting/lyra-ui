@@ -1580,9 +1580,9 @@ export class LyraTable<T = unknown, K extends string | number = string | number>
     this.requestUpdate('resizedColumnWidths');
     const committedWidth = this.resizedColumnWidths.get(state.key);
     if (committedWidth === undefined || committedWidth === state.previousWidth) return;
-    this.resizeWriteGuard.open();
+    const mark = this.resizeWriteGuard.open();
     const request = this.emit('lr-column-resize-request', Object.freeze({ columnKey: state.key, width: committedWidth }), { cancelable: true });
-    if (this.resizeWriteGuard.touched) return;
+    if (this.resizeWriteGuard.touchedSince(mark)) return;
     if (request.defaultPrevented) {
       this.rollbackResizePreview(state);
       return;

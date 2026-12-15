@@ -210,3 +210,46 @@ it('answers false for an element whose constructor is shadowed by a nullish valu
   Object.defineProperty(element, 'constructor', { configurable: true, value: null });
   expect(isRegisteredLyraElement(element)).to.equal(false);
 });
+
+it('recognizes a Lyra element registered inside another realm (iframe) using that realm WeakMap', async () => {
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    await new Promise<void>((resolve) => {
+      if (frame.contentDocument?.readyState === 'complete') resolve();
+      else frame.addEventListener('load', () => resolve(), { once: true });
+    });
+    const view = frame.contentWindow as Window & typeof globalThis & Record<PropertyKey, unknown>;
+    const doc = frame.contentDocument!;
+    const key = Symbol.for('@aceshooting/lyra-ui.registration-diagnostics.v1');
+    const lyraTag = tag(uniqueName('iframe-lyra'));
+    const appTag = `app-${uniqueName('iframe-app')}`;
+
+    class IframeLyraElement extends view.HTMLElement {}
+    class IframeAppElement extends view.HTMLElement {}
+    view.customElements.define(lyraTag, IframeLyraElement);
+    view.customElements.define(appTag, IframeAppElement);
+
+    // Construct registries with the iframe realm's WeakMap/Map so `instanceof WeakMap` in the
+    // parent realm is false, matching a real cross-realm Lyra bundle loaded inside the iframe.
+    const foreignRegistries = new view.WeakMap();
+    const foreignRegistrations = new view.Map();
+    foreignRegistrations.set(lyraTag, {
+      ctor: IframeLyraElement,
+      packageName: '@aceshooting/lyra-ui',
+      version: '1.0.0',
+    });
+    foreignRegistries.set(view.customElements, {
+      registrations: foreignRegistrations,
+      warned: new view.Map(),
+    });
+    expect(foreignRegistries instanceof WeakMap, 'sanity check: iframe WeakMap fails parent instanceof').to.equal(false);
+
+    view[key] = { schemaVersion: 1, registries: foreignRegistries };
+
+    expect(isRegisteredLyraElement(doc.createElement(lyraTag))).to.equal(true);
+    expect(isRegisteredLyraElement(doc.createElement(appTag))).to.equal(false);
+  } finally {
+    frame.remove();
+  }
+});

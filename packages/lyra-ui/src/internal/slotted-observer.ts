@@ -10,12 +10,6 @@ export function slottedElementTargets(renderRoot: ParentNode): Element[] {
   return slot?.assignedElements({ flatten: true }) ?? [];
 }
 
-/** Tears down an observer and returns `undefined` for atomic field reassignment. */
-export function disconnectObserver<T extends DisconnectableObserver>(observer: T | undefined): undefined {
-  observer?.disconnect();
-  return undefined;
-}
-
 type ObserverConstructorName = 'IntersectionObserver' | 'MutationObserver' | 'ResizeObserver';
 
 /** Reads an observer constructor from the owner window; a missing window or throwing getter reads as
@@ -101,11 +95,13 @@ export class SlottedObserverController<O extends DisconnectableObserver> impleme
 
   /** Retires the current observer and observes the current slotted targets again. */
   readonly rebuild = (): void => {
+    const generation = this.generation + 1;
     this.retire(true);
+    if (this.generation !== generation) return;
     const host = this.host;
     const ownerDocument = host.ownerDocument;
     const build = this.options.configure(ownerDocument);
-    if (!build || !host.isConnected || build.ready?.() === false) return;
+    if (!build || !host.isConnected || build.ready?.() === false || this.generation !== generation) return;
     let targets: Element[];
     try {
       targets = slottedElementTargets(host.renderRoot);
@@ -113,8 +109,7 @@ export class SlottedObserverController<O extends DisconnectableObserver> impleme
     } catch {
       return;
     }
-    if (targets.length === 0) return;
-    const generation = this.generation;
+    if (targets.length === 0 || this.generation !== generation) return;
     let created: O | undefined;
     const session: SlottedObserverSession = {
       ownerDocument,
@@ -128,10 +123,19 @@ export class SlottedObserverController<O extends DisconnectableObserver> impleme
       return;
     }
     const observer = created;
+    if (this.generation !== generation || !host.isConnected || host.ownerDocument !== ownerDocument) {
+      try {
+        observer.disconnect();
+      } catch {
+        // Observer implementations are optional capabilities; teardown failures fail closed.
+      }
+      return;
+    }
     this.observer = observer;
     this.observerDocument = ownerDocument;
     let observed = false;
     for (const target of targets) {
+      if (this.observer !== observer || this.generation !== generation) break;
       try {
         build.observe(observer, target);
         observed = true;
@@ -139,7 +143,7 @@ export class SlottedObserverController<O extends DisconnectableObserver> impleme
         // A rejected target cannot prevent a valid later slotted sibling from observing.
       }
     }
-    if (!observed && this.observer === observer) this.retire();
+    if (!observed && this.observer === observer && this.generation === generation) this.retire();
   };
 
   /** Ends the current observer. `flush` (a rebuild) first drains its queued work while connected. */

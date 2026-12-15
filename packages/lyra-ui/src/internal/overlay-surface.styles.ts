@@ -143,7 +143,7 @@ export const anchoredPopupReveal = css`
 export const anchoredPopupOpen = css`
   visibility: visible;
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 `;
 
 /**

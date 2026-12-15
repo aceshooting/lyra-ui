@@ -14,10 +14,11 @@ const SAFE_RESOURCE_SCHEMES = new Set(['http:', 'https:', 'blob:', 'data:']);
 const SAFE_DOWNLOAD_SCHEMES = new Set(['http:', 'https:', 'blob:']);
 const SAFE_LINK_SCHEMES = new Set(['http:', 'https:', 'blob:', 'mailto:']);
 
-// A fixed web base makes relative and scheme-relative inputs parse through the
-// same WHATWG URL algorithm as absolute inputs. This also means malformed
-// absolute URLs are rejected instead of being mistaken for relative paths.
+// Fixed web bases on both web schemes let relative and scheme-relative inputs parse through the
+// WHATWG URL algorithm while rejecting malformed hostless `https:`/`https:?a=1`/`https:#x` inputs
+// that would otherwise borrow a same-scheme base's authority as special-relative URLs.
 const PARSE_BASE = 'https://lyra.invalid/';
+const ALTERNATE_PARSE_BASE = 'http://lyra.invalid/';
 
 function safeUrlOrNull(
   url: unknown,
@@ -29,10 +30,16 @@ function safeUrlOrNull(
   if (trimmed === '') return null;
 
   try {
-    const protocol = new URLCtor(trimmed, PARSE_BASE).protocol;
+    const protocol = new URLCtor(trimmed).protocol;
     return allowedSchemes.has(protocol) ? trimmed : null;
   } catch {
-    return null;
+    try {
+      const protocol = new URLCtor(trimmed, PARSE_BASE).protocol;
+      new URLCtor(trimmed, ALTERNATE_PARSE_BASE);
+      return allowedSchemes.has(protocol) ? trimmed : null;
+    } catch {
+      return null;
+    }
   }
 }
 

@@ -165,19 +165,24 @@ export class SourcePageController<T, Q, S = undefined> implements ReactiveContro
   request(query: Q, page: number, pageSize: number): Promise<boolean> {
     const transaction = ++this.pageVersion;
     this.locateVersion++;
+    try {
+      sourceCount(page); sourceCount(pageSize);
+      if (pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(page * pageSize)) throw new RangeError('Invalid source page');
+    } catch (error) {
+      this.lastPage = undefined;
+      this.patch({ pending: false, result: undefined, error });
+      this.stop(this.locateLane);
+      if (transaction !== this.pageVersion) return Promise.resolve(false);
+      this.stop(this.pageLane);
+      return Promise.resolve(false);
+    }
     this.lastPage = { query, page, pageSize };
     this.patch({ page, pageSize, pending: true, result: undefined, error: undefined });
     this.stop(this.locateLane);
     if (transaction !== this.pageVersion) return Promise.resolve(false);
     this.stop(this.pageLane);
     if (transaction !== this.pageVersion) return Promise.resolve(false);
-    try {
-      sourceCount(page); sourceCount(pageSize);
-      if (pageSize < 1 || pageSize > 500 || !Number.isSafeInteger(page * pageSize)) throw new RangeError('Invalid source page');
-      if (!this.usable() || !this.binding) { this.patch({ pending: false }); return Promise.resolve(false); }
-    } catch (error) {
-      this.lastPage = undefined; this.patch({ pending: false, error }); return Promise.resolve(false);
-    }
+    if (!this.usable() || !this.binding) { this.patch({ pending: false }); return Promise.resolve(false); }
     const source = this.binding.source;
     return this.enqueue(this.pageLane, async (context, current) => {
       let acceptedPage = page;

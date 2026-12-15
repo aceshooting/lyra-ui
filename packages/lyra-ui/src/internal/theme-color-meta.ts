@@ -17,10 +17,9 @@ export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, 
   const first = head.querySelector(selector);
   if (first !== meta) head.insertBefore(meta, first);
   const owned = meta;
-  // An omitted token inherits the one the first-paint script recorded on its managed tag.
-  if (token === undefined) token = owned.getAttribute('data-lr-theme-color-token');
-  else if (token) owned.setAttribute('data-lr-theme-color-token', token);
-  else owned.removeAttribute('data-lr-theme-color-token');
+  // An omitted token keeps whatever the first-paint script or a later call recorded on its managed tag.
+  if (token) owned.setAttribute('data-lr-theme-color-token', token);
+  else if (token !== undefined) owned.removeAttribute('data-lr-theme-color-token');
   function paint(): void {
     if (!owned.isConnected) return;
     const style = view!.getComputedStyle(root);
@@ -28,7 +27,8 @@ export function syncThemeColorMeta(doc: Document, surfaces: ThemeColorSurfaces, 
     const mode = root.getAttribute('data-lr-theme') ?? root.getAttribute('data-lr-mode');
     const dark = mode === 'dark' || (mode !== 'light' && view!.matchMedia?.('(prefers-color-scheme: dark)').matches);
     const fallback = (Object.hasOwn(surfaces, look) ? surfaces[look] : surfaces['shadcn'])![dark ? 1 : 0]!;
-    const surface = (token ? style.getPropertyValue(token).trim() : '') ||
+    const activeToken = owned.getAttribute('data-lr-theme-color-token');
+    const surface = (activeToken ? style.getPropertyValue(activeToken).trim() : '') ||
       style.getPropertyValue('--lr-color-surface').trim() ||
       style.getPropertyValue('--lr-theme-color-surface-default').trim();
     // Resolve CSS color functions, currentColor and system colors in the document's own realm.

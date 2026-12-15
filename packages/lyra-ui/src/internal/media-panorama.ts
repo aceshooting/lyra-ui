@@ -4,7 +4,9 @@ import { snapshotPublicCollection } from './collection-snapshot.js';
 import { isObjectValue, readOwnDataValue } from './data-descriptors.js';
 import { finiteRange } from './numbers.js';
 import { shouldIgnoreNavigationKey } from './list-navigation.js';
-import { createEngine3dLoader, type Engine3dInstance } from './engine-3d-loader.js';
+import { DEV_DIAGNOSTICS, devWarnOnce } from './dev-warning.js';
+import { ENGINE_3D_CONTRACT, engine3dContractViolation, isEngine3dModule, type Engine3dInstance, type Engine3dLoader, type Engine3dModule } from './engine-3d-loader.js';
+import { createOptionalPeerLoader } from './optional-peer-capabilities.js';
 import { Engine3dSelection, ENGINE_3D_REASON_MESSAGE, ENGINE_3D_SHOWING_MESSAGE, engine3dFailureReason, webgl2Available, type Engine3dFallbackDetail, type Engine3dFallbackReason } from './engine-3d.js';
 import { AnnouncementSinkController } from './announcer.js';
 import { observeAdmission } from './engine-admission.js';
@@ -18,7 +20,82 @@ export interface LyraPanoramaHotspot { readonly id: string; readonly yaw: number
 export interface LyraPanoramaHotspotSelectDetail { readonly hotspot: LyraPanoramaHotspot; readonly id: string; readonly index: number }
 export const PANORAMA_PROJECTION = literalSetConverter<LyraMediaProjection>(['flat', 'equirectangular'], 'flat');
 export const PANORAMA_DEFAULT_CAMERA: LyraPanoramaCamera = Object.freeze({ yaw: 0, pitch: 0, fieldOfView: 75 });
-export const panoramaLoader = createEngine3dLoader({ entry: 'panorama', tag: tag('image-viewer'), load: () => import('@aceshooting/lyra-3d/panorama') });
+const PANORAMA_SPECIFIER = '@aceshooting/lyra-3d/panorama';
+
+function panoramaHostLabel(hostTag?: string): string {
+  return hostTag ? `<${hostTag}>` : `<${tag('image-viewer')}> / <${tag('video')}>`;
+}
+
+function warnPanoramaUnavailable(hostTag?: string): void {
+  if (!DEV_DIAGNOSTICS) return;
+  devWarnOnce(
+    'lyra-3d-panorama-unavailable',
+    `${panoramaHostLabel(hostTag)} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
+      '`pnpm add @aceshooting/lyra-3d`.',
+  );
+}
+
+function warnPanoramaIncompatible(hostTag?: string): void {
+  if (!DEV_DIAGNOSTICS) return;
+  devWarnOnce(
+    'lyra-3d-panorama-incompatible',
+    `${panoramaHostLabel(hostTag)} cannot use the installed \`${PANORAMA_SPECIFIER}\` engine: it does not implement ` +
+      `engine contract ${ENGINE_3D_CONTRACT}. Install a matching @aceshooting/lyra-3d version.`,
+  );
+}
+
+function createPanoramaLoader(): Engine3dLoader & { create(hostTag?: string): Promise<Engine3dInstance | null> } {
+  const peer = createOptionalPeerLoader<Engine3dModule>({
+    load: () => import('@aceshooting/lyra-3d/panorama'),
+    isCapability: isEngine3dModule,
+    warningKey: 'lyra-3d-panorama-unavailable',
+    warning:
+      `${panoramaHostLabel()} could not load its optional \`${PANORAMA_SPECIFIER}\` engine — install it with ` +
+      '`pnpm add @aceshooting/lyra-3d`.',
+    sharedDiagnostics: false,
+  });
+  let generation = 0;
+  const clear = () => {
+    generation += 1;
+    peer.clear();
+  };
+  const get = async (): Promise<Engine3dModule | null> => {
+    const module = await peer.get();
+    if (!module) warnPanoramaUnavailable();
+    return module;
+  };
+  return {
+    loadWith: peer.loadWith,
+    get,
+    load: get,
+    clear,
+    reset: clear,
+    override(importer) {
+      generation += 1;
+      peer.override(importer);
+    },
+    entry: 'panorama',
+    async create(hostTag?: string) {
+      const owner = generation;
+      const module = await peer.get();
+      if (!module) {
+        warnPanoramaUnavailable(hostTag);
+        return null;
+      }
+      try {
+        const engine = module.createEngine();
+        if (engine3dContractViolation(engine) === undefined) return engine as Engine3dInstance;
+      } catch {
+        // A factory or a contract member getter can fail before an engine is usable.
+      }
+      if (owner === generation) clear();
+      warnPanoramaIncompatible(hostTag);
+      return null;
+    },
+  };
+}
+
+export const panoramaLoader = createPanoramaLoader();
 export const panoramaEnvironment = { available: (owner: Document) => webgl2Available(() => owner.createElement('canvas')) };
 
 export function normalizePanoramaCamera(value: unknown): LyraPanoramaCamera {
@@ -40,7 +117,8 @@ export function snapshotPanoramaHotspots(value: unknown, owner: Window | null): 
     const id = readOwnDataValue(item, 'id'), yaw = readOwnDataValue(item, 'yaw'), pitch = readOwnDataValue(item, 'pitch'), label = readOwnDataValue(item, 'label');
     if (typeof id !== 'string' || !id.trim() || seen.has(id) || typeof yaw !== 'number' || !Number.isFinite(yaw) || typeof pitch !== 'number' || !Number.isFinite(pitch) || Math.abs(pitch) > Math.PI / 2) continue;
     seen.add(id);
-    result.push(Object.freeze({ id, yaw: normalizePanoramaCamera({ yaw }).yaw, pitch, ...(typeof label === 'string' ? { label } : {}) }));
+    const normalizedLabel = typeof label === 'string' ? label.trim() : '';
+    result.push(Object.freeze({ id, yaw: normalizePanoramaCamera({ yaw }).yaw, pitch, ...(normalizedLabel ? { label: normalizedLabel } : {}) }));
   }
   return Object.freeze(result);
 }
@@ -155,7 +233,7 @@ export class PanoramaController {
     let engine: Engine3dInstance | null = null;
     let owned = false;
     try {
-      engine = await panoramaLoader.create();
+      engine = await panoramaLoader.create(this.host.localName);
       if (!current()) { disposePanoramaEngine(engine); return; }
       if (!engine) { this.fail('unavailable'); return; }
       this.engine = engine; owned = true;
@@ -255,7 +333,9 @@ export class PanoramaController {
     const current = () => this.host.isConnected && generation === this.generation;
     const move = (index: number, focus = false) => {
       if (!current()) return;
-      this.cursor = Math.max(0, Math.min(this.hotspots.length - 1, index)); this.options.changed();
+      const next = Math.max(0, Math.min(this.hotspots.length - 1, index));
+      if (next === this.cursor && !focus) return;
+      this.cursor = next; this.options.changed();
       if (this.ready) this.command(() => this.engine?.setState?.({ selected: new Set(), dimmed: new Set(), hover: -1, focus: this.cursor }));
       if (focus) void this.options.updated().then(() => { if (current()) this.host.shadowRoot?.querySelector<HTMLElement>(`[data-panorama-index="${this.cursor}"]`)?.focus(); });
     };
@@ -273,8 +353,14 @@ export class PanoramaController {
           else if (event.key === 'End') next = this.hotspots.length - 1;
           else return;
           event.preventDefault(); move(next, true);
-        }}>${hotspot.label || hotspot.id}</button>`; })}
-      ${this.hotspots.length > 200 ? html`<div role="group" aria-label=${this.options.localize('paginationLabel')}><button part="panorama-page" type="button" ?disabled=${start === 0} @click=${() => move(start - 200)}>${this.options.localize('previous')}</button><button part="panorama-page" type="button" ?disabled=${end === this.hotspots.length} @click=${() => move(start + 200)}>${this.options.localize('next')}</button></div>` : nothing}
+        }}>${hotspot.label?.trim() || hotspot.id}</button>`; })}
+      ${this.hotspots.length > 200 ? html`<div role="group" aria-label=${this.options.localize('paginationLabel')}><button part="panorama-page" type="button" ?disabled=${start === 0} @click=${(event: Event) => {
+        const nextStart = Math.max(0, start - 200);
+        move(nextStart, nextStart === 0 && this.host.shadowRoot?.activeElement === event.currentTarget);
+      }}>${this.options.localize('previous')}</button><button part="panorama-page" type="button" ?disabled=${end === this.hotspots.length} @click=${(event: Event) => {
+        const nextStart = start + 200;
+        move(nextStart, nextStart + 200 >= this.hotspots.length && this.host.shadowRoot?.activeElement === event.currentTarget);
+      }}>${this.options.localize('next')}</button></div>` : nothing}
     </div>`;
   }
 }

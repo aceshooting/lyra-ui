@@ -1,8 +1,11 @@
-import { readCanvasRgba, resolveCanvasColor } from './canvas-color.js';
+import { readCanvasRgba, resolveCanvasColor, type CanvasRgba } from './canvas-color.js';
 import { contrastRatio, type Rgb } from './color-math.js';
 
 /** WCAG AA contrast for normal-size text. */
 const READABLE_CONTRAST = 4.5;
+
+/** Cap the per-resolver fill cache so unbounded dynamic fills cannot grow memory without bound. */
+const MAX_MEMO_ENTRIES = 512;
 
 /** Foregrounds tried in order: the theme's own pairings first, so a brand-like fill keeps the
  *  library's on-brand text, then the two absolute extremes. */
@@ -14,20 +17,35 @@ const DEFAULT_FOREGROUND_CANDIDATES: readonly string[] = [
 ];
 
 /** `css` resolved in `scope`'s live theme to RGBA channels; `undefined` when it cannot resolve. */
-function resolveRgba(scope: Element, css: string): readonly [number, number, number, number] | undefined {
+function resolveRgba(scope: Element, css: string): CanvasRgba | undefined {
   const resolved = resolveCanvasColor(scope, css, '');
   return resolved ? readCanvasRgba(scope.ownerDocument, resolved) : undefined;
 }
 
+/** Alpha-composites a 4-channel sRGB color over an opaque RGB backdrop. */
+function compositeOver(foreground: CanvasRgba, backdrop: Rgb): Rgb {
+  const alpha = foreground[3];
+  if (alpha >= 1) return [foreground[0], foreground[1], foreground[2]];
+  return [
+    foreground[0] * alpha + backdrop[0] * (1 - alpha),
+    foreground[1] * alpha + backdrop[1] * (1 - alpha),
+    foreground[2] * alpha + backdrop[2] * (1 - alpha),
+  ];
+}
+
 /**
  * The first candidate reaching 4.5:1 against `fill`, else the highest-contrast one; `undefined`
- * with no candidates.
+ * with no candidates. Translucent 4-channel candidates are composited over `fill` first.
  */
-export function pickReadableForeground<T>(fill: Rgb, candidates: readonly (readonly [T, Rgb])[]): T | undefined {
+export function pickReadableForeground<T>(
+  fill: Rgb,
+  candidates: readonly (readonly [T, Rgb | CanvasRgba])[],
+): T | undefined {
   let best: T | undefined;
   let bestRatio = 0;
   for (const [candidate, value] of candidates) {
-    const ratio = contrastRatio(fill, value);
+    const resolved = value.length === 4 ? compositeOver(value, fill) : value;
+    const ratio = contrastRatio(fill, resolved);
     if (ratio >= READABLE_CONTRAST) return candidate;
     if (ratio > bestRatio) {
       best = candidate;
@@ -40,14 +58,15 @@ export function pickReadableForeground<T>(fill: Rgb, candidates: readonly (reado
 /**
  * Picks a readable foreground for a caller-supplied fill in the host's live theme: the first
  * candidate (CSS color strings, theme tokens allowed) reaching 4.5:1, else the highest-contrast
- * one. A translucent fill is composited over `--lr-color-surface` first. Resolutions are memoized
- * per fill string until `clear()` (call it on theme changes), since every resolution forces a
- * style recalculation. Returns `undefined` when the fill cannot be resolved (detached host, no
- * canvas), leaving the caller's default in charge.
+ * one. A translucent fill is composited over `--lr-color-surface` first, and translucent candidates
+ * are composited over that resolved fill. Resolutions are memoized per fill string (bounded) until
+ * `clear()` (call it on theme changes), since every resolution forces a style recalculation.
+ * Returns `undefined` when the fill cannot be resolved (detached host, no canvas), leaving the
+ * caller's default in charge.
  */
 export class ReadableForegroundResolver {
   private readonly memo = new Map<string, string | undefined>();
-  private candidates?: readonly (readonly [string, Rgb])[];
+  private candidates?: readonly (readonly [string, CanvasRgba])[];
   private surface?: Rgb;
 
   constructor(
@@ -64,9 +83,18 @@ export class ReadableForegroundResolver {
   }
 
   resolve(background: string): string | undefined {
-    if (this.memo.has(background)) return this.memo.get(background);
+    if (this.memo.has(background)) {
+      const cached = this.memo.get(background);
+      this.memo.delete(background);
+      this.memo.set(background, cached);
+      return cached;
+    }
     if (!this.scope.isConnected) return undefined;
     const value = this.derive(background);
+    if (this.memo.size >= MAX_MEMO_ENTRIES) {
+      const oldest = this.memo.keys().next();
+      if (!oldest.done) this.memo.delete(oldest.value);
+    }
     this.memo.set(background, value);
     return value;
   }
@@ -75,22 +103,16 @@ export class ReadableForegroundResolver {
     const fill = resolveRgba(this.scope, background);
     if (!fill) return undefined;
     let rgb: Rgb = [fill[0], fill[1], fill[2]];
-    const alpha = fill[3];
-    if (alpha < 1) {
+    if (fill[3] < 1) {
       if (!this.surface) {
         const surface = resolveRgba(this.scope, 'var(--lr-color-surface)');
         this.surface = surface ? [surface[0], surface[1], surface[2]] : [255, 255, 255];
       }
-      const surface = this.surface;
-      rgb = [
-        rgb[0] * alpha + surface[0] * (1 - alpha),
-        rgb[1] * alpha + surface[1] * (1 - alpha),
-        rgb[2] * alpha + surface[2] * (1 - alpha),
-      ];
+      rgb = compositeOver(fill, this.surface);
     }
     this.candidates ??= this.candidateColors.flatMap((candidate) => {
       const value = resolveRgba(this.scope, candidate);
-      return value ? [[candidate, [value[0], value[1], value[2]] as Rgb] as const] : [];
+      return value ? [[candidate, value] as const] : [];
     });
     return pickReadableForeground(rgb, this.candidates);
   }

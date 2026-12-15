@@ -1501,7 +1501,17 @@ export class LyraTooltip extends LyraElement<LyraTooltipEventMap> {
           // Image-map visibility belongs to an image that can live outside the tooltip. Keep it
           // observed even while hidden, so revealing the image restores the projected label.
           const image = imageMapImageFor(element);
-          if (image) snapshot.externalRoots.add(image);
+          if (image) {
+            snapshot.externalRoots.add(image);
+            // When the text walk exhausted its smaller shared lookup budget on `<map>` before
+            // reaching its `<area>` children, include those areas for actionability so interactive
+            // image-map links are not downgraded to a non-interactive tooltip.
+            if (element.localName === 'map' && accessibilityText.truncated && !isAccessibilitySubtreeExcluded(element)) {
+              for (const area of element.querySelectorAll('area')) {
+                visitedContentElements.add(area);
+              }
+            }
+          }
         }
         if (!isActionableElement(element)) continue;
         // Image maps historically resolve actionability independently of the text walk's shared

@@ -1,6 +1,3 @@
-import { LYRA_DEFAULT_largeDataInvalid, LYRA_DEFAULT_largeDataLimit } from './default-strings/shared.generated.js';
-import type { LyraMessage } from './localization-types.js';
-
 /**
  * Typed-column input for views too large for the shared public-collection snapshot (at most
  * 10,000 entries and 50,000 nested values per assignment). Columns are admitted without per-item
@@ -253,11 +250,6 @@ export function largeDataPage(total: number, page: number, pageSize = LARGE_DATA
 }
 
 export type LargeDataMessageKey = 'largeDataInvalid' | 'largeDataLimit';
-
-export const LARGE_DATA_DEFAULT_STRINGS: Readonly<Record<LargeDataMessageKey, LyraMessage>> = Object.freeze({
-  largeDataInvalid: LYRA_DEFAULT_largeDataInvalid,
-  largeDataLimit: LYRA_DEFAULT_largeDataLimit,
-});
 
 /**
  * The localized error-state message for an issue. `property` names the element property that

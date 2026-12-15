@@ -383,4 +383,43 @@ describe('collectRenderedTree', () => {
     expect(caught).to.be.instanceOf(RenderedTreeTraversalError);
     expect((caught as RenderedTreeTraversalError).limit).to.equal('maxWork');
   });
+
+  it('fails immediately on maxElements and maxWork without scanning all remaining children', () => {
+    const root = document.createElement('div');
+    for (let index = 0; index < 200; index += 1) root.append(document.createElement('span'));
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < 200; index += 1) fragment.append(document.createElement('span'));
+
+    const origItem = NodeList.prototype.item;
+    let itemReads = 0;
+    NodeList.prototype.item = function (this: NodeList, index: number): Node | null {
+      itemReads += 1;
+      return origItem.call(this, index);
+    };
+    try {
+      expect(() =>
+        collectRenderedTree(root, { ...DEFAULT_RENDERED_TREE_TRAVERSAL_LIMITS, maxElements: 3 }, { work: 0 }, 'cap-el'),
+      ).to.throw(RenderedTreeTraversalError);
+      expect(itemReads, 'stops reading children once maxElements is exceeded').to.be.at.most(4);
+
+      itemReads = 0;
+      expect(() =>
+        collectRenderedTree(root, { ...DEFAULT_RENDERED_TREE_TRAVERSAL_LIMITS, maxWork: 3 }, { work: 0 }, 'cap-work'),
+      ).to.throw(RenderedTreeTraversalError);
+      expect(itemReads, 'stops reading children once maxWork is exceeded').to.be.at.most(4);
+
+      itemReads = 0;
+      expect(() =>
+        collectRenderedTree(
+          fragment,
+          { ...DEFAULT_RENDERED_TREE_TRAVERSAL_LIMITS, maxElements: 2 },
+          { work: 0 },
+          'cap-root',
+        ),
+      ).to.throw(RenderedTreeTraversalError);
+      expect(itemReads, 'stops reading non-element root children once maxElements is exceeded').to.be.at.most(4);
+    } finally {
+      NodeList.prototype.item = origItem;
+    }
+  });
 });

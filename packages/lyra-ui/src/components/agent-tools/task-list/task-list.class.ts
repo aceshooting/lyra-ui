@@ -377,9 +377,7 @@ export class LyraTaskList extends LyraElement<LyraTaskListEventMap> {
   /** Reveal and focus a full-source key; false when absent, disabled or superseded. */
   revealSourceKey(key: string): Promise<boolean> {
     const source = this._treeSource;
-    if (source === undefined) return Promise.resolve(false);
-    return this.sourceControl?.reveal(key) ?? this.sourceRuntime.ensure(() => this._treeSource === source)
-      .then(() => (this._treeSource === source ? this.sourceControl?.reveal(key) : undefined) ?? false);
+    return this.sourceRuntime.reveal(key, () => source !== undefined && this._treeSource === source, () => this.sourceControl);
   }
 
   protected override getUpdateComplete(): Promise<boolean> {

@@ -58,7 +58,8 @@ it('recovers description observation after setup and teardown errors and ignores
     expect(setupFailures).to.equal(1); expect(teardownFailures).to.equal(1);
     expect(target.ariaDescribedByElements?.map(node => node.id)).to.deep.equal(['description-external', 'description-local']);
     lease.update(target);
-    expect(observers.length).to.equal(2);
+    // 1 failed host observer + 1 active host observer + 1 shared root hub observer.
+    expect(observers.length).to.equal(3);
     external.id = 'renamed-description';
     await waitUntil(() => target.getAttribute('aria-describedby') === 'description-local');
     host.setAttribute('aria-describedby', 'renamed-description');

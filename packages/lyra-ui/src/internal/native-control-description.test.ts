@@ -87,3 +87,73 @@ it('does not rewrite an unchanged description projection when its owner updates'
     lease.release();
   }
 });
+
+it('multiplexes root observation across instances and ignores unrelated DOM mutations', async () => {
+  const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+  const view = frame.contentWindow!;
+  const doc = frame.contentDocument!;
+  doc.body.innerHTML =
+    '<div id="stage"><p id="desc-a">A</p><p id="desc-b">B</p><span id="unrelated">U</span></div>';
+  const stage = doc.getElementById('stage')!;
+  const descA = doc.getElementById('desc-a')!;
+  const unrelated = doc.getElementById('unrelated')!;
+  const original = Object.getOwnPropertyDescriptor(view, 'MutationObserver');
+  const NativeObserver = Reflect.get(view, 'MutationObserver') as typeof MutationObserver;
+  let rootObservers = 0;
+  let hostObservers = 0;
+  class TrackingObserver extends NativeObserver {
+    override observe(target: Node, options?: MutationObserverInit): void {
+      if (target === doc || target === doc.documentElement) rootObservers += 1;
+      else hostObservers += 1;
+      super.observe(target, options);
+    }
+  }
+  Object.defineProperty(view, 'MutationObserver', { configurable: true, value: TrackingObserver });
+  const leases: Array<ReturnType<typeof acquireNativeControlDescription>> = [];
+  let readsA = 0;
+  let readsB = 0;
+  try {
+    const hostA = doc.createElement('div');
+    hostA.setAttribute('aria-describedby', 'desc-a');
+    const targetA = doc.createElement('button');
+    const hostB = doc.createElement('div');
+    hostB.setAttribute('aria-describedby', 'desc-b');
+    const targetB = doc.createElement('button');
+    const hostC = doc.createElement('div');
+    hostC.setAttribute('aria-describedby', 'desc-missing');
+    const targetC = doc.createElement('button');
+    stage.append(hostA, targetA, hostB, targetB, hostC, targetC);
+
+    leases.push(acquireNativeControlDescription(hostA, targetA, () => { readsA += 1; return ''; }));
+    leases.push(acquireNativeControlDescription(hostB, targetB, () => { readsB += 1; return ''; }));
+    leases.push(acquireNativeControlDescription(hostC, targetC, () => ''));
+
+    expect(hostObservers, 'each instance keeps its lightweight host-only observer').to.equal(3);
+    expect(rootObservers, 'all instances share one root hub observer').to.equal(1);
+
+    const baselineA = readsA;
+    const baselineB = readsB;
+    unrelated.id = 'still-unrelated';
+    const noise = doc.createElement('div');
+    noise.innerHTML = '<span id="other-noise">Noise</span>';
+    stage.append(noise);
+    noise.remove();
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(readsA, 'unrelated id and childList mutations do not refresh lease A').to.equal(baselineA);
+    expect(readsB, 'unrelated id and childList mutations do not refresh lease B').to.equal(baselineB);
+
+    descA.id = 'desc-a-renamed';
+    await waitUntil(() => (targetA.ariaDescribedByElements ?? []).length === 0, 'renaming a referenced id refreshes its lease');
+    expect(readsA).to.be.greaterThan(baselineA);
+    expect(readsB, 'renaming desc-a does not refresh unrelated lease B').to.equal(baselineB);
+
+    const late = doc.createElement('p');
+    late.id = 'desc-missing';
+    stage.append(late);
+    await waitUntil(() => (targetC.ariaDescribedByElements ?? []).some((el) => el.id === 'desc-missing'), 'inserting a missing referenced id refreshes lease C');
+  } finally {
+    for (const lease of leases) lease.release();
+    if (original) Object.defineProperty(view, 'MutationObserver', original);
+    else Reflect.deleteProperty(view, 'MutationObserver');
+  }
+});

@@ -281,10 +281,8 @@ function groupedAncestors(
 function releaseObservationReference(observation: RootObservation): void {
   observation.subscriberCount -= 1;
   if (observation.subscriberCount !== 0) return;
-  try {
-    observation.releaseObserver();
-  } catch {
-    // The registry must still forget an unusable hostile observer.
+  if (rootObservations.get(observation.root) === observation) {
+    rootObservations.delete(observation.root);
   }
   if (observation.slotchange) {
     try {
@@ -293,10 +291,14 @@ function releaseObservationReference(observation: RootObservation): void {
         observation.slotchange
       );
     } catch {
-      // The root registry cleanup below remains authoritative.
+      // A hostile root must not prevent releasing the underlying observer.
     }
   }
-  rootObservations.delete(observation.root);
+  try {
+    observation.releaseObserver();
+  } catch {
+    // The registry has already retired an unusable hostile observer.
+  }
 }
 
 function releaseUnattachedBindings(bindings: readonly RootBinding[]): void {

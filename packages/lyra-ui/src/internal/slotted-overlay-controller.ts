@@ -1,5 +1,7 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { assignedSlotOf } from './composed-tree.js';
 import { tag } from './prefix.js';
+import { isSlotElement } from './slot-content.js';
 
 type SlottedOverlayHost = ReactiveControllerHost & HTMLElement;
 
@@ -21,6 +23,9 @@ const overlayTags = (): readonly string[] => [
   tag('date-input'),
   tag('time-input'),
   tag('export-button'),
+  tag('locale-picker'),
+  tag('model-select'),
+  tag('voice-picker'),
 ];
 
 const MAX_RECONCILE_NODES = 4_096;
@@ -32,6 +37,31 @@ function isAnchoredOverlay(node: EventTarget | undefined): node is Element {
 
 const isOpenOverlay = (overlay: Element): boolean =>
   overlay.isConnected && (overlay as { open?: unknown }).open === true;
+
+/** Whether `overlay` currently participates in `slot` along the composed flattened tree. */
+function isAssignedToSlot(slot: HTMLSlotElement, overlay: Element): boolean {
+  if (!slot.isConnected) return false;
+  let current: Element | null = overlay;
+  while (current) {
+    if (current === slot) return true;
+    const assigned = assignedSlotOf(current);
+    if (assigned) {
+      current = assigned;
+      continue;
+    }
+    const parent: Element | null = current.parentElement;
+    if (parent) {
+      // Unslotted light-DOM child of a shadow host, or inactive fallback child of an assigned slot.
+      if (parent.shadowRoot) return false;
+      if (isSlotElement(parent) && parent.assignedNodes().length > 0) return false;
+      current = parent;
+      continue;
+    }
+    const root = current.getRootNode();
+    current = root.nodeType === 11 ? ((root as ShadowRoot).host ?? null) : null;
+  }
+  return false;
+}
 
 /**
  * Tracks whether an anchored overlay (`lr-dropdown`, `lr-popover`, `lr-context-menu`, or a picker
@@ -54,6 +84,7 @@ export class SlottedOverlayController implements ReactiveController {
   readonly #host: SlottedOverlayHost;
   readonly #slot: () => HTMLSlotElement | null | undefined;
   readonly #tracked = new Set<Element>();
+  #observedSlot?: HTMLSlotElement;
   #open = false;
   #connected = false;
   #generation = 0;
@@ -78,26 +109,54 @@ export class SlottedOverlayController implements ReactiveController {
     // An overlay that stays open across a move (a keyed reorder, a virtualized row coming back)
     // emits no lifecycle event when it reconnects, so read the slot -- now on a reconnect, or after
     // the first render has created it.
-    if (this.#slot()) this.#reconcile();
+    this.#bindSlot();
+    if (this.#observedSlot) this.#reconcile();
     else this.#reconcilePending = true;
   }
 
   hostUpdated(): void {
-    if (!this.#reconcilePending) return;
+    const slotChanged = this.#bindSlot();
+    if (!this.#reconcilePending && !slotChanged) return;
     this.#reconcilePending = false;
-    this.#reconcile();
+    const generation = this.#generation;
+    queueMicrotask(() => {
+      if (!this.#connected || generation !== this.#generation) return;
+      this.#reconcile();
+    });
   }
 
   hostDisconnected(): void {
     this.#connected = false;
     this.#generation++;
     this.#reconcilePending = false;
+    this.#unbindSlot();
     for (const type of OVERLAY_LIFECYCLE_EVENTS) {
       this.#host.removeEventListener(type, this.#onLifecycle);
     }
     this.#tracked.clear();
     this.#sync();
   }
+
+  #bindSlot(): boolean {
+    const slot = this.#slot() ?? undefined;
+    if (slot === this.#observedSlot) return false;
+    this.#unbindSlot();
+    if (slot) {
+      slot.addEventListener('slotchange', this.#onSlotChange);
+      this.#observedSlot = slot;
+    }
+    return true;
+  }
+
+  #unbindSlot(): void {
+    this.#observedSlot?.removeEventListener('slotchange', this.#onSlotChange);
+    this.#observedSlot = undefined;
+  }
+
+  #onSlotChange = (): void => {
+    if (!this.#connected) return;
+    this.#reconcile();
+  };
 
   #onLifecycle = (event: Event): void => {
     const path = event.composedPath();
@@ -110,13 +169,18 @@ export class SlottedOverlayController implements ReactiveController {
     queueMicrotask(() => {
       if (!this.#connected || generation !== this.#generation ||
         overlay.ownerDocument !== this.#host.ownerDocument) return;
-      if (isOpenOverlay(overlay)) this.#tracked.add(overlay);
-      else this.#tracked.delete(overlay);
+      const currentSlot = this.#slot();
+      if (currentSlot && isOpenOverlay(overlay) && isAssignedToSlot(currentSlot, overlay)) {
+        this.#tracked.add(overlay);
+      } else {
+        this.#tracked.delete(overlay);
+      }
       this.#sync();
     });
   };
 
   #reconcile(): void {
+    this.#tracked.clear();
     const slot = this.#slot();
     if (slot) {
       const tags = new Set(overlayTags());
@@ -143,9 +207,13 @@ export class SlottedOverlayController implements ReactiveController {
   }
 
   #sync(): void {
-    // An overlay removed while open emits nothing, so prune whenever the answer is recomputed.
+    const slot = this.#connected ? this.#slot() : null;
+    // An overlay removed or moved out of the slot while open emits nothing, so prune whenever the
+    // answer is recomputed.
     for (const overlay of this.#tracked) {
-      if (!isOpenOverlay(overlay)) this.#tracked.delete(overlay);
+      if (!slot || !isOpenOverlay(overlay) || !isAssignedToSlot(slot, overlay)) {
+        this.#tracked.delete(overlay);
+      }
     }
     const next = this.#tracked.size > 0;
     if (next === this.#open) return;

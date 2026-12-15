@@ -82,20 +82,27 @@ export function caretClientRect(el: CaretTextControl, index: number = el.selecti
 
   const offset = Math.min(Math.max(Number.isFinite(index) ? Math.trunc(index) : el.value.length, 0), el.value.length);
   const before = el.value.slice(0, offset);
-  const after = el.value.slice(offset) || '​';
+  const newline = el.value.indexOf('\n', offset);
+  const after = (newline === -1 ? el.value.slice(offset) : el.value.slice(offset, newline)) || '\u200b';
   if (prefix.textContent !== before) prefix.textContent = before;
   if (suffix.textContent !== after) suffix.textContent = after;
   const mount = owner.body ?? owner.documentElement;
   if (!mount) return null;
   mount.appendChild(mirror);
 
-  const mirrorRect = mirror.getBoundingClientRect();
-  const markerRect = marker.getBoundingClientRect();
-  mirror.remove();
+  let mirrorRect: DOMRect;
+  let markerRect: DOMRect;
+  try {
+    mirrorRect = mirror.getBoundingClientRect();
+    markerRect = marker.getClientRects()[0] ?? marker.getBoundingClientRect();
+  } finally {
+    mirror.remove();
+  }
 
+  const anchorX = computed.direction === 'rtl' ? markerRect.right : markerRect.left;
   const lineHeight = parseFloat(computed.lineHeight) || markerRect.height || 16;
   return new view.DOMRect(
-    elRect.left + (markerRect.left - mirrorRect.left) - el.scrollLeft,
+    elRect.left + (anchorX - mirrorRect.left) - el.scrollLeft,
     elRect.top + (markerRect.top - mirrorRect.top) - el.scrollTop,
     1,
     lineHeight,

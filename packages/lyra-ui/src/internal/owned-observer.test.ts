@@ -392,3 +392,55 @@ it('keeps remaining resize targets after a native unobserve failure and reconnec
     expect(readInlineSize({ get contentBoxSize() { throw new Error('Retired entry'); } })).to.equal(undefined);
   } finally { observer.clear(); window.ResizeObserver = original; host.remove(); }
 });
+
+it('OwnedMutationObserver.unobserve stops delivering mutations for the unobserved target while keeping remaining targets', async () => {
+  const host = document.createElement('div');
+  const first = document.createElement('div');
+  const second = document.createElement('div');
+  host.append(first, second);
+  document.body.append(host);
+  const mutated: Node[] = [];
+  const observer = new OwnedMutationObserver(host, (records) => {
+    for (const record of records) mutated.push(record.target);
+  });
+  try {
+    observer.observe(first, { childList: true });
+    observer.observe(second, { childList: true });
+    expect(observer.active).to.equal(true);
+
+    // Unobserving `first` stops delivering its mutations while `second` still reports.
+    observer.unobserve(first);
+    expect(observer.active).to.equal(true);
+    first.append(document.createElement('span'));
+    second.append(document.createElement('span'));
+    await waitUntil(() => mutated.length > 0);
+    expect(mutated.some((node) => node === first), 'unobserved target must not deliver mutations').to.equal(false);
+    expect(mutated.some((node) => node === second), 'remaining target continues delivering mutations').to.equal(true);
+
+    // Unobserving the last target disconnects the native observer cleanly.
+    mutated.length = 0;
+    observer.unobserve(second);
+    expect(observer.active).to.equal(false);
+    second.append(document.createElement('span'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(mutated).to.have.lengthOf(0);
+
+    // Unobserving while already disconnected keeps the observer inactive.
+    observer.observe(first, { childList: true });
+    observer.observe(second, { childList: true });
+    observer.disconnect();
+    expect(observer.active).to.equal(false);
+    observer.unobserve(first);
+    expect(observer.active).to.equal(false);
+    observer.resume();
+    expect(observer.active).to.equal(true);
+    first.append(document.createElement('span'));
+    second.append(document.createElement('span'));
+    await waitUntil(() => mutated.length > 0);
+    expect(mutated.some((node) => node === first)).to.equal(false);
+    expect(mutated.some((node) => node === second)).to.equal(true);
+  } finally {
+    observer.clear();
+    host.remove();
+  }
+});

@@ -216,6 +216,50 @@ describe('<lr-period-picker>', () => {
     expect(changes).to.equal(0);
   });
 
+  it('closes the popover and keeps the listener answer when a nested vetoed request opens the value guard', async () => {
+    const el = await mount();
+    await openPopup(el);
+    let changes = 0;
+    el.addEventListener('lr-change', () => changes++);
+    let depth = 0;
+    el.addEventListener('lr-change-request', (event) => {
+      depth++;
+      if (depth > 1) {
+        event.preventDefault();
+        return;
+      }
+      // Write back the existing value and trigger a nested vetoed request on the same guard.
+      el.value = 'month:2026-11';
+      part(el, 'previous').click();
+    });
+
+    await pressGranularity(el, 'all');
+    await el.updateComplete;
+
+    expect(el.value).to.equal('month:2026-11');
+    expect(changes).to.equal(0);
+    expect(
+      part(el, 'trigger').getAttribute('aria-expanded'),
+      'the outer listener answered the request so the popover must still close',
+    ).to.equal('false');
+
+    // Same reentrant sequence when the outer listener also vetoes (so only period-picker's
+    // own touchedSince() check decides whether the popover closes).
+    await openPopup(el);
+    depth = 0;
+    el.addEventListener('lr-change-request', (event) => {
+      event.preventDefault();
+    });
+    await pressGranularity(el, 'all');
+    await el.updateComplete;
+    expect(el.value).to.equal('month:2026-11');
+    expect(changes).to.equal(0);
+    expect(
+      part(el, 'trigger').getAttribute('aria-expanded'),
+      'the outer write before the nested vetoed open() must still settle and close the popover',
+    ).to.equal('false');
+  });
+
   it('disables stepping for all time and at min/max, and fills all-time ends from the bounds', async () => {
     const el = await mount(html`<lr-period-picker value="month:2026-11" min="2026-10-15" max="2026-12-05" locale="en-GB"></lr-period-picker>`);
     const previous = part<HTMLButtonElement>(el, 'previous');

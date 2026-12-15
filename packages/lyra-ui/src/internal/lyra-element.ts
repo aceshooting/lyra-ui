@@ -443,6 +443,12 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   private staleServerNodes?: number;
   /** Browser-only first-render reads coalesced behind one completed hydration update. */
   private deferredFirstRenderSeeds?: Set<() => void>;
+  /** Cancels a pending post-hydration release timer in the realm that scheduled it. */
+  private cancelHydrationTimer?: () => void;
+  /** Whether a post-hydration drain/release has been queued for the current hydration cycle. */
+  private hydrationDrainScheduled = false;
+  /** Monotonic token invalidating stale post-hydration callbacks across disconnect/reconnect. */
+  private hydrationDrainGeneration = 0;
   /**
    * Upgrade-replay guard; see {@link requestUpdate}. `'tracking'` from the first connect until the
    * first update starts, `'replaying'` from then until `shouldUpdate()`, `undefined` otherwise.
@@ -549,7 +555,9 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       if (!isCrossDocumentStyleSheetRejection(error)) throw error;
       let cache = adoptedComponentSheets.get(owner);
       if (!cache) adoptedComponentSheets.set(owner, cache = new WeakMap());
-      const replacements = componentSheets.map((original) => {
+      const sameRealmSheet = (value: unknown): boolean => value instanceof Sheet;
+      const cloneForOwner = (original: CSSStyleSheet): CSSStyleSheet => {
+        if (sameRealmSheet(original)) return original;
         let sheet = cache.get(original);
         if (!sheet) {
           sheet = new Sheet({ disabled: original.disabled, media: original.media.mediaText });
@@ -557,8 +565,17 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           cache.set(original, sheet);
         }
         return sheet;
-      });
-      root.adoptedStyleSheets = [...replacements, ...retained];
+      };
+      const replacements = componentSheets.map(cloneForOwner);
+      const retainedReplacements: CSSStyleSheet[] = [];
+      for (const sheet of retained) {
+        try {
+          retainedReplacements.push(cloneForOwner(sheet));
+        } catch {
+          // An unreadable caller sheet cannot abort restoring component styles.
+        }
+      }
+      root.adoptedStyleSheets = [...replacements, ...retainedReplacements];
       this.installedComponentSheets = replacements;
     }
   }
@@ -623,9 +640,14 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   override disconnectedCallback(): void {
     // A focus queued before the first render belongs to this connection only.
     this.cancelDeferredFocus();
-    if (this.pendingLoadController) this.pendingLoadInterrupted = true;
-    this.pendingLoadController?.abort();
+    this.cancelHydrationDrain();
+    if (this.hasUpdated) this.hydratingServerShadow = false;
+    const previous = this.pendingLoadController;
     this.pendingLoadController = undefined;
+    if (previous) {
+      this.pendingLoadInterrupted = true;
+      previous.abort();
+    }
     // While connected the locale subscription re-renders on catalog changes; from here on only a
     // reconnect can notice one, against the catalogs this element last rendered with.
     if (this.lastLocalizedLocale !== undefined)
@@ -672,6 +694,13 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
   protected override firstUpdated(changedProperties: PropertyValues): void {
     super.firstUpdated(changedProperties);
     if (typeof Node === 'undefined') return; // pure SSR string generation: no browser focus concept
+    if (this.hydratingServerShadow === true && !this.hydrationDrainScheduled) {
+      if (this.isConnected) this.scheduleHydrationDrain();
+      else {
+        this.hydratingServerShadow = false;
+        this.deferredFirstRenderSeeds = undefined;
+      }
+    }
     if (!this.autofocus) return;
     if (hasOwnAutofocusAccessor(this)) return;
     if (this.focus === HTMLElement.prototype.focus) return; // no component-owned forwarding target
@@ -911,21 +940,46 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
     }
     // One post-hydration task drains every seed queued during the first update, however often
     // the same seed (the shared re-render sentinel, say) is queued.
-    const scheduled = this.deferredFirstRenderSeeds !== undefined;
     (this.deferredFirstRenderSeeds ??= new Set()).add(seed);
-    if (scheduled) return;
+    this.scheduleHydrationDrain();
+  }
+
+  private cancelHydrationDrain(): void {
+    this.hydrationDrainGeneration += 1;
+    this.hydrationDrainScheduled = false;
+    this.cancelHydrationTimer?.();
+    this.cancelHydrationTimer = undefined;
+    this.deferredFirstRenderSeeds = undefined;
+  }
+
+  private scheduleHydrationDrain(): void {
+    if (this.hydrationDrainScheduled) return;
+    this.hydrationDrainScheduled = true;
+    const generation = this.hydrationDrainGeneration;
     void this.updateComplete.then(
       () => {
+        if (generation !== this.hydrationDrainGeneration || !this.isConnected) {
+          if (generation === this.hydrationDrainGeneration) {
+            this.hydrationDrainScheduled = false;
+            this.hydratingServerShadow = false;
+            this.deferredFirstRenderSeeds = undefined;
+          }
+          return;
+        }
         // Let every observer of the completed hydration update inspect the server-equivalent
         // first render before any browser-only correction schedules Lit's next one. A task (not
         // another promise reaction) is intentional: the SSR hydration client may register its
         // first-update observer only after custom-element definition resolves.
-        setTimeout(() => {
+        const run = (): void => {
+          this.cancelHydrationTimer = undefined;
+          if (generation !== this.hydrationDrainGeneration || !this.isConnected) return;
+          this.hydrationDrainScheduled = false;
           this.hydratingServerShadow = false;
           const seeds = this.deferredFirstRenderSeeds;
           this.deferredFirstRenderSeeds = undefined;
+          if (!seeds) return;
           // One throwing seed must not strand its siblings or the corrective render.
-          for (const deferred of seeds ?? []) {
+          for (const deferred of seeds) {
             try {
               deferred();
             } catch (error) {
@@ -936,11 +990,21 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
           // light-DOM answer is unresolved. Even an actually empty slot therefore needs one
           // corrective render after hydration to collapse that progressive fallback.
           requestContextUpdate(this);
-        }, 0);
+        };
+        const view = this.ownerDocument?.defaultView;
+        if (view?.setTimeout) {
+          const timer = view.setTimeout(run, 0);
+          this.cancelHydrationTimer = () => view.clearTimeout(timer);
+        } else {
+          const timer = setTimeout(run, 0);
+          this.cancelHydrationTimer = () => clearTimeout(timer);
+        }
       },
       () => {
+        if (generation !== this.hydrationDrainGeneration) return;
         // A first update that threw is not a hydration this element can still correct; drop the
         // flag so a later update seeds normally instead of deferring forever.
+        this.hydrationDrainScheduled = false;
         this.hydratingServerShadow = false;
         this.deferredFirstRenderSeeds = undefined;
       }
@@ -980,9 +1044,10 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
 
   /** Starts a component-owned cancellable load and aborts the previous one. */
   protected beginAbortableLoad(): AbortSignal | undefined {
-    this.pendingLoadController?.abort();
+    const previous = this.pendingLoadController;
     this.pendingLoadController = undefined;
     this.pendingLoadInterrupted = false;
+    previous?.abort();
     const AbortControllerCtor = this.ownerDocument?.defaultView?.AbortController;
     if (!AbortControllerCtor) return undefined;
     this.pendingLoadController = new AbortControllerCtor();
@@ -1012,25 +1077,25 @@ export class LyraElement<Events = LyraEventMap> extends LitElement {
       const due = this.afterUpdateCallbacks;
       this.afterUpdateCallbacks = undefined;
       if (!due) return;
-      if (this.isConnected) {
-        // One failing callback must not drop the others: the keyed slots exist precisely so that
-        // unrelated work (a load, a locale-driven search refresh, autofocus) all runs.
-        const errors: unknown[] = [];
-        for (const due_callback of due.values()) {
-          try {
-            due_callback();
-          } catch (error) {
-            errors.push(error);
-          }
+      // One failing callback must not drop the others: the keyed slots exist precisely so that
+      // unrelated work (a load, a locale-driven search refresh, autofocus) all runs.
+      const errors: unknown[] = [];
+      let held: Map<string, () => void> | undefined;
+      for (const [dueKey, dueCallback] of due) {
+        if (!this.isConnected) {
+          held ??= (this.deferredAfterUpdate ??= new Map());
+          if (!held.has(dueKey)) held.set(dueKey, dueCallback);
+          continue;
         }
-        if (errors.length === 1) throw errors[0];
-        if (errors.length > 1)
-          throw new AggregateError(errors, `${errors.length} after-update callbacks failed.`);
-        return;
+        try {
+          dueCallback();
+        } catch (error) {
+          errors.push(error);
+        }
       }
-      const held = (this.deferredAfterUpdate ??= new Map());
-      for (const [heldKey, heldCallback] of due)
-        if (!held.has(heldKey)) held.set(heldKey, heldCallback);
+      if (errors.length === 1) throw errors[0];
+      if (errors.length > 1)
+        throw new AggregateError(errors, `${errors.length} after-update callbacks failed.`);
     });
   }
 

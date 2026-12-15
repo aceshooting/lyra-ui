@@ -205,8 +205,13 @@ it('formats relative time using the same auto-unit selection as <lr-relative-tim
   );
 });
 
-it('formatRelativeTime returns undefined for an unresolvable source instead of throwing', () => {
+it('formatRelativeTime returns undefined for an unresolvable source or non-finite now instead of throwing', () => {
   expect(formatRelativeTime('not a real date', 'en-US')).to.equal(undefined);
+  for (const now of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]) {
+    expect(formatRelativeTime(0, 'en-US', { now })).to.equal(undefined);
+  }
+  expect(formatRelativeTime(0, 'en-US', { now: 100, unit: 'second', numeric: 'always' })).to.equal('0 seconds ago');
+  expect(formatRelativeTime(100, 'en-US', { now: 0, unit: 'second', numeric: 'always' })).to.equal('in 0 seconds');
 });
 
 describe('omitted locale resolves to the active setLyraLocale() locale, not a hardcoded English default', () => {

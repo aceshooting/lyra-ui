@@ -9,6 +9,7 @@ export const panoramaStyles = css`
     min-block-size: var(--lr-size-12rem);
     min-inline-size: var(--lr-icon-button-size);
     border-radius: var(--lr-radius);
+    transition: var(--lr-transition-interactive);
     ${focusRingOffsetInset}
     pointer-events: none;
   }
@@ -36,8 +37,8 @@ export const panoramaStyles = css`
     overflow-wrap: anywhere;
     cursor: pointer;
   }
-  [part='panorama-hotspot']:hover, [part='panorama-page']:hover { text-decoration: underline; }
+  [part='panorama-hotspot']:hover, [part='panorama-page']:not(:disabled):hover { text-decoration: underline; }
   [part='panorama-hotspot']:focus-visible, [part='panorama-page']:focus-visible { ${focusRingShorthand} }
-  [part='panorama-hotspot']:active, [part='panorama-page']:active { border-color: var(--lr-color-brand); }
+  [part='panorama-hotspot']:active, [part='panorama-page']:not(:disabled):active { border-color: var(--lr-color-brand); }
   [part='panorama-page']:disabled { opacity: var(--lr-opacity-disabled); cursor: default; }
 `;

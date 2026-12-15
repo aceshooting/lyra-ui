@@ -88,4 +88,72 @@ describe('native modal discovery fallbacks', () => {
     await Promise.resolve();
     expect(attached).to.equal(0);
   });
+
+  it('invalidates the same-task cache when an unregistered dialog opens or closes without focus events', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const doc = frame.contentDocument!;
+    doc.body.innerHTML = '<dialog id="first"><button>First</button></dialog><dialog id="second"><button>Second</button></dialog>';
+    const first = doc.querySelector<HTMLDialogElement>('#first')!;
+    const second = doc.querySelector<HTMLDialogElement>('#second')!;
+    let focusEvents = 0;
+    const countFocus = () => { focusEvents += 1; };
+    doc.addEventListener('focusin', countFocus, true);
+    doc.addEventListener('focusout', countFocus, true);
+    try {
+      await new Promise<void>((resolve) => setTimeout(resolve));
+      expect(getActiveNativeModal(doc)).to.equal(null);
+
+      first.inert = true;
+      first.showModal();
+      first.inert = false;
+      expect(focusEvents, 'opening an inert dialog fires no focus event').to.equal(0);
+      expect(getActiveNativeModal(doc)?.id).to.equal('first');
+
+      second.inert = true;
+      second.showModal();
+      second.inert = false;
+      expect(focusEvents, 'opening a second inert dialog fires no focus event').to.equal(0);
+      expect(getActiveNativeModal(doc)?.id).to.equal('second');
+
+      second.close();
+      expect(getActiveNativeModal(doc)?.id).to.equal('first');
+
+      first.close();
+      expect(getActiveNativeModal(doc)).to.equal(null);
+    } finally {
+      doc.removeEventListener('focusin', countFocus, true);
+      doc.removeEventListener('focusout', countFocus, true);
+      if (second.open) second.close();
+      if (first.open) first.close();
+    }
+  });
+
+  it('disconnects the temporary open-attribute observer when the microtask probe cache clears', async () => {
+    const frame = await fixture<HTMLIFrameElement>(html`<iframe></iframe>`);
+    const view = frame.contentWindow!;
+    const doc = frame.contentDocument!;
+    const original = Object.getOwnPropertyDescriptor(view, 'MutationObserver');
+    const NativeObserver = Reflect.get(view, 'MutationObserver') as typeof MutationObserver;
+    let activeObservers = 0;
+    class CountingObserver extends NativeObserver {
+      override observe(target: Node, options?: MutationObserverInit): void {
+        activeObservers += 1;
+        super.observe(target, options);
+      }
+      override disconnect(): void {
+        activeObservers -= 1;
+        super.disconnect();
+      }
+    }
+    Object.defineProperty(view, 'MutationObserver', { configurable: true, value: CountingObserver });
+    try {
+      expect(getActiveNativeModal(doc)).to.equal(null);
+      expect(activeObservers).to.equal(1);
+      await Promise.resolve();
+      expect(activeObservers).to.equal(0);
+    } finally {
+      if (original) Object.defineProperty(view, 'MutationObserver', original);
+      else Reflect.deleteProperty(view, 'MutationObserver');
+    }
+  });
 });

@@ -764,3 +764,14 @@ it('steps a pressed menu-item row past the hover fill it was retuned to', async 
     await resetMouse();
   }
 });
+
+it('leaves open anchoredPopupOpen surfaces with transform: none so they do not trap nested fixed surfaces', async () => {
+  const select = await mountSelect('--lr-transition-fast: 0s;');
+  await (select.host as HTMLElement & { show(): Promise<void> }).show();
+  await settle(select.host);
+  finishAnimations(select.box);
+  expect(getComputedStyle(select.box).visibility).to.equal('visible');
+  expect(getComputedStyle(select.box).opacity).to.equal('1');
+  expect(getComputedStyle(select.box).transform, 'open anchored popup must not keep an identity transform').to.equal('none');
+  await (select.host as HTMLElement & { hide(): Promise<void> }).hide();
+});

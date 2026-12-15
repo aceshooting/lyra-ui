@@ -1,7 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { html as litHtml } from 'lit';
+import { property } from 'lit/decorators.js';
 import { LyraElement } from './lyra-element.js';
-import { defineElement } from './prefix.js';
+import { defineElement, tag } from './prefix.js';
 import { SlottedOverlayController } from './slotted-overlay-controller.js';
 import '../components/lr-color-picker.js';
 import '../components/lr-date-input.js';
@@ -9,10 +10,16 @@ import '../components/lr-select.js';
 import '../components/lr-option.js';
 
 class SlottedOverlayProbe extends LyraElement {
-  readonly overlay = new SlottedOverlayController(this, () => this.renderRoot.querySelector('slot'));
+  @property({ type: Boolean }) renderSlot = true;
+
+  readonly overlay = new SlottedOverlayController(this, () =>
+    this.renderRoot.querySelector('slot:not([name])')
+  );
 
   override render() {
-    return litHtml`<slot></slot>`;
+    return this.renderSlot
+      ? litHtml`<slot></slot><slot name="other"></slot>`
+      : litHtml`<slot name="other"></slot>`;
   }
 }
 defineElement('slotted-overlay-probe', SlottedOverlayProbe);
@@ -78,3 +85,104 @@ it('reconciles an already-open anchored overlay inside an open shadow root of a 
   await host.updateComplete;
   expect(host.overlay.open).to.equal(true);
 });
+
+it('tracks newly slotted open overlays and releases moved or removed open overlays via slotchange', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const overlay = document.createElement(tag('export-button'));
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  try {
+    // Appending an already-open overlay fires slotchange and reconciles it without a lifecycle event.
+    host.append(overlay);
+    await waitUntil(() => host.overlay.open, 'newly slotted open overlay is tracked via slotchange');
+
+    // Moving the open overlay to another slot releases open state even though it stays connected and open.
+    overlay.slot = 'other';
+    await waitUntil(() => !host.overlay.open, 'open overlay moved to another slot is released');
+
+    // Returning it to the tracked slot tracks it again.
+    overlay.removeAttribute('slot');
+    await waitUntil(() => host.overlay.open, 'open overlay returned to tracked slot is tracked again');
+
+    // Moving the open overlay out to document.body releases open state immediately via slotchange.
+    document.body.append(overlay);
+    await waitUntil(() => !host.overlay.open, 'open overlay moved to document.body does not stick open');
+
+    // Removing an open overlay from the DOM releases open state.
+    host.append(overlay);
+    await waitUntil(() => host.overlay.open);
+    overlay.remove();
+    await waitUntil(() => !host.overlay.open, 'removed open overlay does not stick open');
+  } finally {
+    overlay.remove();
+  }
+});
+
+it('verifies composed slot membership in the lifecycle microtask and when the slot unmounts', async () => {
+  const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+  const overlay = document.createElement(tag('export-button'));
+  Object.defineProperty(overlay, 'open', { configurable: true, value: true });
+  try {
+    host.append(overlay);
+    await waitUntil(() => host.overlay.open);
+    // Unrendering the tracked slot unbinds it and clears open state on hostUpdated.
+    host.renderSlot = false;
+    await host.updateComplete;
+    expect(host.overlay.open).to.equal(false);
+
+    // Remounting the slot re-binds slotchange and reconciles the still-open slotted overlay.
+    host.renderSlot = true;
+    await host.updateComplete;
+    expect(host.overlay.open).to.equal(true);
+
+    // Same-tick move out of the slot between lr-show dispatch and the settled microtask must not stick open.
+    overlay.remove();
+    await waitUntil(() => !host.overlay.open);
+    host.append(overlay);
+    await waitUntil(() => host.overlay.open);
+    overlay.slot = 'other';
+    await waitUntil(() => !host.overlay.open);
+    overlay.removeAttribute('slot');
+    await waitUntil(() => host.overlay.open);
+    overlay.remove();
+    await waitUntil(() => !host.overlay.open);
+
+    const moved = document.createElement(tag('export-button'));
+    Object.defineProperty(moved, 'open', { configurable: true, value: true });
+    host.append(moved);
+    moved.dispatchEvent(new Event('lr-show', { bubbles: true, composed: true }));
+    // Move before the microtask runs, WITHOUT disconnecting host.
+    document.body.append(moved);
+    await Promise.resolve();
+    await host.updateComplete;
+    expect(host.overlay.open, 'same-tick move to body must not stick open').to.equal(false);
+    moved.remove();
+  } finally {
+    overlay.remove();
+  }
+});
+
+for (const name of ['locale-picker', 'model-select', 'voice-picker'] as const) {
+  it(`tracks ${name} overlays via lifecycle events and slot reconciliation`, async () => {
+    const host = await fixture<SlottedOverlayProbe>(html`<lr-slotted-overlay-probe></lr-slotted-overlay-probe>`);
+    const picker = document.createElement(tag(name));
+    let isOpen = false;
+    Object.defineProperty(picker, 'open', { configurable: true, get: () => isOpen });
+    host.append(picker);
+    await host.updateComplete;
+    expect(host.overlay.open).to.equal(false);
+
+    isOpen = true;
+    picker.dispatchEvent(new Event('lr-show', { bubbles: true, composed: true }));
+    await waitUntil(() => host.overlay.open, `${name} lr-show tracks open state`);
+
+    isOpen = false;
+    picker.dispatchEvent(new Event('lr-hide', { bubbles: true, composed: true }));
+    await waitUntil(() => !host.overlay.open, `${name} lr-hide releases open state`);
+
+    // Reconcile also recognizes already-open elements on slotchange.
+    picker.remove();
+    isOpen = true;
+    host.append(picker);
+    await waitUntil(() => host.overlay.open, `${name} is recognized during slot reconciliation`);
+  });
+}

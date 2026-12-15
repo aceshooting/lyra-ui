@@ -34,6 +34,7 @@ export class PreviewDisclosureController {
   /** Call when the host's open state has rendered. */
   syncOpen(): void {
     this.releaseOverlay();
+    if (!this.options.host.isConnected) return;
     const { host, button, panel, isOpen } = this.options;
     const anchor = button();
     const surface = panel();
@@ -105,6 +106,7 @@ export class PreviewDisclosureController {
   }
 
   private show(): void {
+    if (!this.options.host.isConnected) return;
     if (!this.options.hasContent()) return;
     this.clearHideTimer();
     if (!this.options.isOpen()) this.options.setOpen(true);

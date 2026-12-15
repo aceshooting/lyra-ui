@@ -22,6 +22,7 @@ const TEST_ONLY_EXPORTS = Object.freeze({
   'internal/focus-repair': ['preserveFocusAcross'],
   'internal/form-control-labels': ['__setExternalLabelAssociationLoaderForTesting', 'isExternalLabelAssociationIndexed'],
   'internal/lazy-hierarchy-source': ['__resetHierarchySourceRuntimeForTesting'],
+  'internal/rendered-tree-traversal': ['resetNativeGetterCache'],
   'internal/shiki/core': ['__resetShikiCoreEngineForTesting', '__setShikiHighlighterCoreLoaderForTesting'],
   'internal/shiki/full': ['__setShikiModuleLoaderForTesting'],
   'internal/resource-loader': ['assertTableSize'],

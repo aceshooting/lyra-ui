@@ -1,6 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import { composedParentElement } from './active-element.js';
-import { isRovingTargetAvailable, resolveListMove } from './list-navigation.js';
+import { isRovingTargetAvailable, isRovingTargetFocusable, resolveListMove } from './list-navigation.js';
 
 /** What a host hands {@linkcode RovingListController}. */
 export interface RovingListOptions {
@@ -10,17 +9,6 @@ export interface RovingListOptions {
   isAvailable?(item: HTMLElement): boolean;
   /** Wrap past the ends instead of stopping at the nearest available edge (default `false`). */
   wrap?: boolean;
-}
-
-/** Whether `item` can take focus at all, ignoring `aria-disabled` and widget exclusions. */
-function canTakeFocus(item: HTMLElement, boundary: Element): boolean {
-  if ('disabled' in item && Boolean(item.disabled)) return false;
-  if (item.getAttribute('aria-hidden') === 'true') return false;
-  for (let node: Element | null = item; node; node = composedParentElement(node)) {
-    if (node.hasAttribute('hidden') || node.hasAttribute('inert')) return false;
-    if (node === boundary) break;
-  }
-  return true;
 }
 
 /**
@@ -117,7 +105,7 @@ export class RovingListController implements ReactiveController {
     for (let index = start - 1; index >= 0; index -= 1) {
       if (this.isAvailable(items[index]!)) return this.remember(items, index);
     }
-    const fallback = items.findIndex(item => canTakeFocus(item, this.host));
+    const fallback = items.findIndex(item => isRovingTargetFocusable(item, this.host));
     return fallback < 0 ? undefined : this.remember(items, fallback);
   }
 

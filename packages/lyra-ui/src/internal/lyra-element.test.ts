@@ -3043,4 +3043,152 @@ describe('LyraElement shared host contracts', () => {
       el.remove();
     }
   });
+
+  it('releases hydratingServerShadow from firstUpdated() even when no seed was queued, without extra renders', async () => {
+    class UnseededHydrationDemo extends LyraElement {
+      updates = 0;
+      protected override updated(changed: PropertyValues<this>): void {
+        super.updated(changed);
+        this.updates += 1;
+      }
+      runBrowserUpdate(callback: () => void): void {
+        this.updateBrowserDerivedState(callback);
+      }
+      override render() {
+        return html`<span>plain</span>`;
+      }
+    }
+    const name = tag('demo-unseeded-hydration');
+    if (!customElements.get(name)) customElements.define(name, UnseededHydrationDemo);
+    const el = document.createElement(name) as UnseededHydrationDemo;
+    el.attachShadow({ mode: 'open' });
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      expect(el.updates).to.equal(1);
+      // Wait for the one-shot post-hydration timer scheduled from firstUpdated().
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await el.updateComplete;
+      expect(el.updates, 'no redundant update runs when no seeds were deferred').to.equal(1);
+      let ranSynchronously = false;
+      el.runBrowserUpdate(() => { ranSynchronously = true; });
+      expect(ranSynchronously, 'hydratingServerShadow was cleared after hydration').to.equal(true);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('cancels the post-hydration timer and clears deferred seeds on disconnect using owner realm timers', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const frameDoc = iframe.contentDocument!;
+    const frameWin = iframe.contentWindow!;
+    const originalSetTimeout = frameWin.setTimeout;
+    const originalClearTimeout = frameWin.clearTimeout;
+    const scheduled: { id: number; callback: () => void; cleared: boolean }[] = [];
+    let nextId = 1;
+    frameWin.setTimeout = ((handler: TimerHandler) => {
+      const entry = { id: nextId++, callback: handler as () => void, cleared: false };
+      scheduled.push(entry);
+      return entry.id;
+    }) as typeof frameWin.setTimeout;
+    frameWin.clearTimeout = ((id?: number) => {
+      const entry = scheduled.find((item) => item.id === id);
+      if (entry) entry.cleared = true;
+    }) as typeof frameWin.clearTimeout;
+
+    const el = document.createElement(tag('demo-counting-updates')) as CountingDemo;
+    el.attachShadow({ mode: 'open' });
+    frameDoc.adoptNode(el);
+    let seedRuns = 0;
+    try {
+      frameDoc.body.append(el);
+      el[SEED_FIRST_RENDER_STATE](() => { seedRuns += 1; });
+      await el.updateComplete;
+      await Promise.resolve();
+      expect(scheduled.length).to.equal(1);
+      expect(scheduled[0]!.cleared).to.equal(false);
+
+      el.remove();
+      expect(scheduled[0]!.cleared, 'disconnect cancels the owner-realm hydration timer').to.equal(true);
+      // Even if a stale callback were invoked after disconnect, isConnected guards it.
+      scheduled[0]!.callback();
+      expect(seedRuns).to.equal(0);
+    } finally {
+      frameWin.setTimeout = originalSetTimeout;
+      frameWin.clearTimeout = originalClearTimeout;
+      el.remove();
+      iframe.remove();
+    }
+  });
+
+  it('survives reentrant beginAbortableLoad() calls from abort listeners in disconnect and beginAbortableLoad', async () => {
+    const el = await fixture<ResumableLoadDemo>(html`<lr-demo-resumable-load></lr-demo-resumable-load>`);
+    el.startLoad();
+    const first = el.signal!;
+    let second: AbortSignal | undefined;
+    first.addEventListener('abort', () => {
+      el.startLoad();
+      second = el.signal;
+    }, { once: true });
+
+    el.remove();
+    expect(first.aborted).to.equal(true);
+    expect(second !== undefined && second !== first).to.equal(true);
+    expect(second!.aborted).to.equal(false);
+
+    // Starting a third load must still abort the reentrantly created second controller.
+    el.startLoad();
+    const third = el.signal!;
+    expect(second!.aborted).to.equal(true);
+    expect(third.aborted).to.equal(false);
+
+    // Reentrant beginAbortableLoad() inside beginAbortableLoad()'s abort must not recurse on the old signal.
+    let abortCount = 0;
+    let reentered = false;
+    third.addEventListener('abort', () => {
+      abortCount += 1;
+      if (!reentered) {
+        reentered = true;
+        el.startLoad();
+      }
+    });
+    el.startLoad();
+    expect(abortCount).to.equal(1);
+  });
+
+  it('defers remaining scheduleAfterUpdate callbacks when an earlier callback disconnects the host mid-drain', async () => {
+    class MidDrainDisconnectDemo extends LyraElement {
+      ran: string[] = [];
+      scheduleDisconnectingPair(): void {
+        this.scheduleAfterUpdate(() => {
+          this.ran.push('first');
+          this.remove();
+        }, 'first');
+        this.scheduleAfterUpdate(() => {
+          this.ran.push('second');
+        }, 'second');
+      }
+      override render() {
+        return html`<span>drain</span>`;
+      }
+    }
+    const name = tag('demo-mid-drain-disconnect');
+    if (!customElements.get(name)) customElements.define(name, MidDrainDisconnectDemo);
+    const el = document.createElement(name) as MidDrainDisconnectDemo;
+    document.body.append(el);
+    try {
+      await el.updateComplete;
+      el.scheduleDisconnectingPair();
+      await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(() => resolve())));
+      expect(el.ran).to.deep.equal(['first']);
+
+      document.body.append(el);
+      await new Promise<void>((resolve) => queueMicrotask(() => queueMicrotask(() => resolve())));
+      expect(el.ran).to.deep.equal(['first', 'second']);
+    } finally {
+      el.remove();
+    }
+  });
 });

@@ -2,7 +2,6 @@ import { expect, fixture, html } from '@open-wc/testing';
 import { LyraElement } from './lyra-element.js';
 import { defineElement } from './prefix.js';
 import {
-  disconnectObserver,
   ownerObserverConstructor,
   SlottedObserverController,
   slottedElementTargets,
@@ -17,13 +16,6 @@ it('returns flattened assigned elements and ignores text nodes', async () => {
   shadow.innerHTML = '<slot></slot>';
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   expect(slottedElementTargets(shadow).map((target) => target.localName)).to.deep.equal(['span', 'button']);
-});
-
-it('disconnects and clears a native-observer-like instance', () => {
-  let disconnected = false;
-  const observer = { disconnect: () => { disconnected = true; } };
-  expect(disconnectObserver(observer)).to.equal(undefined);
-  expect(disconnected).to.be.true;
 });
 
 it('reads owner-window observer constructors and treats unavailable ones as unsupported', () => {
@@ -220,19 +212,62 @@ describe('SlottedObserverController', () => {
   it('does not retire a replacement installed while the previous rebuild was observing', async () => {
     const el = await mountProbe();
     let nested = false;
+    const staleTargets: string[] = [];
+    let staleObserver: FakeObserver | undefined;
     el.configure = () => el.build({
       observe: (observer, target) => {
         if (!nested) {
           nested = true;
+          staleObserver = observer;
           el.configure = () => el.build();
           el.slotted.rebuild();
+          return;
         }
-        if (observer !== el.latest) throw new TypeError(`stale observer for ${target.id}`);
+        if (observer === staleObserver) staleTargets.push(target.id);
         observer.observe(target);
       },
     });
     el.slotted.rebuild();
+    expect(staleTargets, 'a retired observer must never be re-armed on later targets').to.deep.equal([]);
+    expect(staleObserver!.observed).to.deep.equal([]);
+    expect(staleObserver!.disconnected).to.equal(1);
     expect(el.latest!.observed).to.deep.equal(['one', 'two']);
     expect(el.latest!.session.current()).to.equal(true);
+  });
+
+  it('aborts the outer rebuild when retire() delivery or create() re-enters rebuild() or retire()', async () => {
+    const el = await mountProbe();
+    let reentered = false;
+    let outerCreated = 0;
+    el.flush = () => () => {
+      if (reentered) return;
+      reentered = true;
+      el.configure = () => el.build({ accept: (target) => target.id === 'two' });
+      el.slotted.rebuild();
+    };
+    el.configure = () => {
+      outerCreated += 1;
+      return el.build();
+    };
+    el.slotted.rebuild();
+    expect(outerCreated, 'superseded outer rebuild must stop right after retire(true)').to.equal(0);
+    expect(el.latest!.observed).to.deep.equal(['two']);
+    expect(el.latest!.session.current()).to.equal(true);
+
+    // Reentrant retire() inside create() must disconnect the orphaned observer and not install it.
+    el.flush = undefined;
+    let orphaned: FakeObserver | undefined;
+    el.configure = () => el.build({
+      create: (session) => {
+        const obs = new FakeObserver(session, () => false);
+        orphaned = obs;
+        el.slotted.retire();
+        return obs;
+      },
+    });
+    el.slotted.rebuild();
+    expect(orphaned!.disconnected).to.equal(1);
+    expect(orphaned!.observed).to.deep.equal([]);
+    expect(orphaned!.session.current()).to.equal(false);
   });
 });
