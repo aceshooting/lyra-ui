@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: '來源',
   promptInputAttachments: '附件',
   promptQueueItemAttachments: '提示 {index} 的附件',
-  handoffLabel: '智慧體交接',
   usageBadgeLabel: '用量',
   usageBadgeTokensIn: '輸入{count}',
   usageBadgeTokensOut: '輸出{count}',

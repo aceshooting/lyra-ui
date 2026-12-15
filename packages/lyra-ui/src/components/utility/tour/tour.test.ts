@@ -9,7 +9,8 @@ import '../../lr-dialog.js';
 import type { LyraDialog } from '../../lr-dialog.js';
 import '../../lr-popover.js';
 import type { LyraPopover } from '../../lr-popover.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
 import {
   __setAnchoredOverlayRuntimeLoaderForTesting,
@@ -2895,6 +2896,207 @@ describe('<lr-tour> lifecycle and navigation guards', () => {
       const popover = (): HTMLElement => tour.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
       await waitUntil(() => (text()?.getBoundingClientRect().width ?? 0) > 0, 'the caption renders');
       expect(text()!.getBoundingClientRect().right).to.be.at.most(popover().getBoundingClientRect().right + 0.5);
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('normalizes invalid, blank, removed, and programmatic placement to bottom under RTL', async () => {
+    const root = await fixture<HTMLElement>(html`<div dir="rtl">
+      <button id="tour-target-0" style="position:fixed; top:200px; left:200px; width:80px; height:30px;">Target</button>
+      <lr-tour placement="invalid" .steps=${makeSteps(1)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      expect(tour.placement).to.equal('bottom');
+      expect(tour.getAttribute('placement')).to.equal('bottom');
+      tour.start();
+      await tour.updateComplete;
+      const popover = tour.shadowRoot!.querySelector<HTMLElement>('[part="popover"]')!;
+      await waitFor(() => popover.style.top, (value) => value !== '');
+      expect(tour.open).to.equal(true);
+
+      tour.setAttribute('placement', '   ');
+      await tour.updateComplete;
+      expect(tour.placement).to.equal('bottom');
+      expect(tour.getAttribute('placement')).to.equal('bottom');
+
+      tour.placement = 'top';
+      await tour.updateComplete;
+      expect(tour.placement).to.equal('top');
+      tour.removeAttribute('placement');
+      await tour.updateComplete;
+      expect(tour.placement).to.equal('bottom');
+
+      Reflect.set(tour, 'placement', 'sideways');
+      await tour.updateComplete;
+      expect(tour.placement).to.equal('bottom');
+      expect(tour.getAttribute('placement')).to.equal('bottom');
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('re-syncs default slot content when slotted children change while closed', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <button id="tour-target-0">Target</button>
+      <lr-tour .steps=${makeSteps(1, () => ({ content: 'Step fallback copy' }))}>
+        <p id="rich">Rich slotted copy</p>
+      </lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      tour.start();
+      await tour.updateComplete;
+      let body = tour.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      expect(body.hidden).to.equal(false);
+      expect(body.textContent).to.equal('');
+
+      tour.end('api');
+      await tour.updateComplete;
+      tour.querySelector('#rich')!.remove();
+
+      tour.start();
+      await tour.updateComplete;
+      body = tour.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      expect(body.hidden).to.equal(false);
+      expect(body.textContent).to.equal('Step fallback copy');
+
+      tour.end('api');
+      await tour.updateComplete;
+      const replacement = document.createElement('p');
+      replacement.textContent = 'Rich again';
+      tour.append(replacement);
+
+      tour.start();
+      await tour.updateComplete;
+      body = tour.shadowRoot!.querySelector<HTMLElement>('[part="body"]')!;
+      expect(body.hidden).to.equal(false);
+      expect(body.textContent).to.equal('');
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('yields modified and composing Tab keys during interactive-target steps', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <button id="tour-target-0">Target</button>
+      <lr-tour .steps=${makeSteps(1, () => ({ interactiveTarget: true }))}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      tour.start();
+      await tour.updateComplete;
+      const next = tour.shadowRoot!.querySelector<HTMLButtonElement>('[part="next-button"]')!;
+      await waitUntil(() => tour.shadowRoot!.activeElement !== null, 'focus enters the step');
+      await focusByKeyboard(next);
+      expect(focusedDescriptor()).to.include('[part=next-button]');
+
+      for (const init of [
+        { ctrlKey: true },
+        { altKey: true },
+        { metaKey: true },
+        { isComposing: true },
+      ] as const) {
+        const event = new KeyboardEvent('keydown', {
+          key: 'Tab',
+          bubbles: true,
+          composed: true,
+          cancelable: true,
+          ...init,
+        });
+        next.dispatchEvent(event);
+        expect(event.defaultPrevented).to.equal(false);
+        expect(focusedDescriptor()).to.include('[part=next-button]');
+      }
+
+      const plainTab = new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      });
+      next.dispatchEvent(plainTab);
+      expect(plainTab.defaultPrevented).to.equal(true);
+      expect(focusedDescriptor()).to.include('#tour-target-0');
+    } finally {
+      tour.end('api');
+    }
+  });
+
+  it('re-evaluates the native modal carrier when an open tour reconnects while a native dialog is active', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      <section id="host-a"><lr-tour .steps=${makeSteps(1)}></lr-tour></section>
+      <section id="host-b"></section>
+      <button id="tour-target-0">Target</button>
+      <dialog id="native-modal"><button type="button">Inside modal</button></dialog>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    const nativeModal = root.querySelector<HTMLDialogElement>('#native-modal')!;
+    const carrier = (): HTMLDialogElement | null =>
+      tour.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]');
+    try {
+      tour.start();
+      await tour.updateComplete;
+      expect(carrier() === null).to.equal(true);
+
+      tour.remove();
+      nativeModal.showModal();
+      root.querySelector('#host-b')!.append(tour);
+      await waitUntil(() => carrier()?.matches(':modal') === true, 'reconnected tour prepares native modal carrier');
+      expect(tour.open).to.equal(true);
+      expect(tour.hasAttribute('data-native-modal-active')).to.equal(true);
+
+      nativeModal.close();
+      root.querySelector('#host-a')!.append(tour);
+      await waitUntil(() => carrier() === null, 'reconnected tour drops native modal carrier once modal closes');
+      expect(tour.open).to.equal(true);
+    } finally {
+      tour.end('api');
+      if (nativeModal.open) nativeModal.close();
+    }
+  });
+
+  it('gives progress dots a visible border and highlights the current dot under forced-colors', async () => {
+    const root = await fixture<HTMLElement>(html`<div>
+      ${targetButtons(2)}
+      <lr-tour .steps=${makeSteps(2)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      await setForcedColors('active');
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      tour.start();
+      await tour.updateComplete;
+      const dots = [...tour.shadowRoot!.querySelectorAll<HTMLElement>('[part="progress-dot"]')];
+      expect(dots.length).to.equal(2);
+      for (const dot of dots) {
+        const style = getComputedStyle(dot);
+        expect(style.borderTopStyle).to.equal('solid');
+        expect(parseFloat(style.borderTopWidth)).to.be.greaterThan(0);
+      }
+      const current = getComputedStyle(dots[0]!);
+      const inactive = getComputedStyle(dots[1]!);
+      expect(
+        current.borderTopColor !== inactive.borderTopColor || current.backgroundColor !== inactive.backgroundColor,
+        'current progress dot stays distinct from inactive dots under forced-colors',
+      ).to.equal(true);
+    } finally {
+      tour.end('api');
+      await setForcedColors('none');
+    }
+  });
+
+  it('renders no template whitespace under inherited white-space: pre', async () => {
+    const root = await fixture<HTMLElement>(html`<div style="white-space: pre">
+      ${targetButtons(2)}
+      <lr-tour .steps=${makeSteps(2)}></lr-tour>
+    </div>`);
+    const tour = root.querySelector<LyraTour>('lr-tour')!;
+    try {
+      tour.start(1);
+      await tour.updateComplete;
+      expect(renderedTemplateWhitespace(tour.shadowRoot!)).to.deep.equal([]);
     } finally {
       tour.end('api');
     }

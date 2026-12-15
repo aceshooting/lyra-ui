@@ -366,4 +366,112 @@ describe('overlay-stack reentrant unregister and suspend', () => {
       host.remove();
     }
   });
+
+  it('preserves repaired focus on post-disconnect teardown while still restoring lost focus', async () => {
+    const trigger = document.createElement('button');
+    const repaired = document.createElement('button');
+    document.body.append(trigger, repaired);
+
+    const first = createPanelHost();
+    let firstHandle: OverlayStackHandle | undefined;
+    const second = createPanelHost();
+    let secondHandle: OverlayStackHandle | undefined;
+    try {
+      trigger.focus();
+      firstHandle = activateOverlayStack({
+        host: first.host,
+        panel: () => first.panel,
+        modal: true,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      first.first.focus();
+      first.host.remove();
+      firstHandle.suspend();
+      repaired.focus();
+      await Promise.resolve();
+      expect(firstHandle.isActive()).to.equal(false);
+      expect(deepActiveElement(document) === repaired).to.equal(true);
+
+      trigger.focus();
+      secondHandle = activateOverlayStack({
+        host: second.host,
+        panel: () => second.panel,
+        modal: true,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      second.first.focus();
+      second.host.remove();
+      secondHandle.suspend();
+      await Promise.resolve();
+      expect(secondHandle.isActive()).to.equal(false);
+      expect(deepActiveElement(document) === trigger).to.equal(true);
+    } finally {
+      firstHandle?.deactivate({ restoreFocus: false });
+      secondHandle?.deactivate({ restoreFocus: false });
+      first.host.remove();
+      second.host.remove();
+      trigger.remove();
+      repaired.remove();
+    }
+  });
+
+  it('keeps focus inside a surviving trap and reclaims escaped focus on post-disconnect teardown', async () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const bottom = createPanelHost();
+    const firstTop = createPanelHost();
+    const secondTop = createPanelHost();
+    const bottomHandle = activateOverlayStack({
+      host: bottom.host,
+      panel: () => bottom.panel,
+      modal: false,
+      trapFocus: true,
+      onEscape: () => undefined,
+    });
+    let firstTopHandle: OverlayStackHandle | undefined;
+    let secondTopHandle: OverlayStackHandle | undefined;
+    try {
+      bottom.first.focus();
+      firstTopHandle = activateOverlayStack({
+        host: firstTop.host,
+        panel: () => firstTop.panel,
+        modal: false,
+        trapFocus: true,
+        onEscape: () => undefined,
+      });
+      firstTop.first.focus();
+      firstTop.host.remove();
+      firstTopHandle.suspend();
+      bottom.last.focus();
+      await Promise.resolve();
+      expect(firstTopHandle.isActive()).to.equal(false);
+      expect(deepActiveElement(document) === bottom.last).to.equal(true);
+
+      secondTopHandle = activateOverlayStack({
+        host: secondTop.host,
+        panel: () => secondTop.panel,
+        modal: false,
+        trapFocus: true,
+        restoreFocusTo: bottom.last,
+        onEscape: () => undefined,
+      });
+      secondTop.first.focus();
+      secondTop.host.remove();
+      secondTopHandle.suspend();
+      outside.focus();
+      await Promise.resolve();
+      expect(secondTopHandle.isActive()).to.equal(false);
+      expect(deepActiveElement(document) === bottom.first).to.equal(true);
+    } finally {
+      firstTopHandle?.deactivate({ restoreFocus: false });
+      secondTopHandle?.deactivate({ restoreFocus: false });
+      bottomHandle.deactivate({ restoreFocus: false });
+      firstTop.host.remove();
+      secondTop.host.remove();
+      bottom.host.remove();
+      outside.remove();
+    }
+  });
 });

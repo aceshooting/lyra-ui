@@ -3,7 +3,7 @@ import { fixture, expect, html, oneEvent, aTimeout, waitUntil, nextFrame } from 
 import '../../lr-compare-panel.js';
 import type { LyraComparePanel } from '../../lr-compare-panel.js';
 import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 
 describe('lr-compare-panel', () => {
@@ -770,4 +770,55 @@ it('clears a prior same-value vote write before a later itemId change and ignore
   button.click();
   expect(requests).to.equal(0);
   expect(el.vote).to.equal(null);
+});
+
+it('paints the selected vote button with system highlight colors in forced-colors mode', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraComparePanel>(html`<lr-compare-panel vote="a"></lr-compare-panel>`);
+    const selected = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="vote-button"][data-selected]')!;
+    const style = getComputedStyle(selected);
+    expect(style.backgroundColor).to.equal(resolvedInShadow(el, 'background-color: Highlight', 'background-color'));
+    expect(style.color).to.equal(resolvedInShadow(el, 'color: HighlightText', 'color'));
+    expect(style.outlineStyle).to.equal('solid');
+    expect(style.outlineColor).to.equal(resolvedInShadow(el, 'outline-color: CanvasText', 'outline-color'));
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('normalizes unknown vote attribute and property values to null and removes the reflected attribute', async () => {
+  const el = await fixture<LyraComparePanel>(html`<lr-compare-panel vote="invalid"></lr-compare-panel>`);
+  expect(el.vote).to.equal(null);
+  expect(el.hasAttribute('vote')).to.equal(false);
+  expect(el.shadowRoot!.querySelector('[part="vote-button"][data-selected]') === null).to.equal(true);
+
+  el.vote = 'b';
+  await el.updateComplete;
+  expect(el.vote).to.equal('b');
+  expect(el.getAttribute('vote')).to.equal('b');
+
+  el.vote = 'bogus' as unknown as 'a';
+  await el.updateComplete;
+  expect(el.vote).to.equal(null);
+  expect(el.hasAttribute('vote')).to.equal(false);
+});
+
+it('aborts the vote commit when an lr-vote-request listener removes that choice from allowedVotes', async () => {
+  const el = await fixture<LyraComparePanel>(html`<lr-compare-panel item-id="pair-1"></lr-compare-panel>`);
+  let changes = 0;
+  el.addEventListener('lr-vote-change', () => { changes += 1; });
+  el.addEventListener('lr-vote-request', () => {
+    el.allowedVotes = ['b', 'tie'];
+  }, { once: true });
+  const buttonA = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="vote-button"]')!;
+  buttonA.click();
+  await el.updateComplete;
+  expect(el.vote).to.equal(null);
+  expect(changes).to.equal(0);
 });

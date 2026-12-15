@@ -163,7 +163,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'المصادر',
   promptInputAttachments: 'المرفقات',
   promptQueueItemAttachments: 'مرفقات الطلب {index}',
-  handoffLabel: 'تسليم بين الوكلاء',
   usageBadgeLabel: 'الاستخدام',
   usageBadgeTokensIn: '{count} وارد',
   usageBadgeTokensOut: '{count} صادر',

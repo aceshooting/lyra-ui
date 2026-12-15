@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: '出典',
   thinkingPanelLabel: '思考',
   promptQueueAttachmentLimit: '保持された{total}件の添付ファイルのうち、{shown}件を表示しています。',
+  handoffLabel: 'エージェントの引き継ぎ',
   handoffToAgent: '{agent} に引き継ぎました',
   handoffFromToAgent: '{from} から {to} に引き継ぎました',
   thinking: '思考中…',

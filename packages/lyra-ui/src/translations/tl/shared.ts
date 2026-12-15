@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Mga pinagmulan',
   thinkingPanelLabel: 'Pag-iisip',
   promptQueueAttachmentLimit: 'Ipinapakita ang {shown} sa {total} pinanatiling attachment.',
+  handoffLabel: 'Paglipat sa agent',
   handoffToAgent: 'Inilipat kay {agent}',
   handoffFromToAgent: 'Inilipat mula kay {from} papunta kay {to}',
   thinking: 'Nag-iisip…',

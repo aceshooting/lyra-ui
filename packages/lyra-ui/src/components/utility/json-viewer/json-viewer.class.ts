@@ -75,6 +75,18 @@ interface RenderBudget {
 
 const MAX_JSON_NODES = 5000;
 const MAX_JSON_DEPTH = 100;
+const MAX_CLIPBOARD_BYTES = 25 * 1024 * 1024;
+
+function assertClipboardSize(text: string): string {
+  if (
+    text.length > MAX_CLIPBOARD_BYTES ||
+    (text.length * 3 > MAX_CLIPBOARD_BYTES &&
+      new TextEncoder().encode(text).byteLength > MAX_CLIPBOARD_BYTES)
+  ) {
+    throw new RangeError('JSON clipboard output exceeds the maximum size.');
+  }
+  return text;
+}
 const SOURCE_ROW_COPY_STOP_KEYS = new Set([
   'Enter',
   ' ',
@@ -650,7 +662,7 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         const button = event.currentTarget as HTMLButtonElement;
         if (button.isConnected && button.getRootNode() === this.renderRoot && !control.loading &&
           projection === control.projection && source === this.treeSource && epoch === control.epoch)
-          void this.sourceCopy?.copy(key, runtime.search.hierarchyCopyScope(node?.kind), 25 * 1024 * 1024, key ?? 'toolbar');
+          void this.sourceCopy?.copy(key, runtime.search.hierarchyCopyScope(node?.kind), MAX_CLIPBOARD_BYTES, key ?? 'toolbar');
       }}>${this.copyLabel(key ?? 'toolbar', this.localize('copy'))}</button>`;
   }
   private renderSourceNode(node: LyraInspectionNode): TemplateResult {
@@ -929,28 +941,74 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
    */
   private stringifyForClipboard(value: JsonSnapshotValue): string {
     const circularMarker = this.localize('circularReference');
+    const maxVisits = Math.max(MAX_JSON_NODES * 4, this.effectiveMaxNodes * 4);
     const stack: unknown[] = [];
+    let visits = 0;
+    let estimatedBytes = 0;
+    const chargeBytes = (bytes: number): void => {
+      estimatedBytes += bytes;
+      if (estimatedBytes > MAX_CLIPBOARD_BYTES) {
+        throw new RangeError('JSON clipboard output exceeds the maximum size.');
+      }
+    };
     const serialized = JSON.stringify(
       value,
-      function (this: unknown, _key: string, v: unknown) {
-        if (typeof v === 'bigint') return v.toString();
-        if (typeof v !== 'object' || v === null) return v;
+      function (this: unknown, key: string, v: unknown) {
+        visits += 1;
+        if (visits > maxVisits) {
+          throw new RangeError('JSON clipboard serialization exceeded the node budget.');
+        }
+        const isRoot = visits === 1;
+        if (v === undefined) {
+          if (!isRoot && Array.isArray(this)) chargeBytes(4);
+          return v;
+        }
+        if (!isRoot && !Array.isArray(this)) {
+          chargeBytes(key.length + 4);
+        }
+        if (typeof v === 'bigint') {
+          const text = v.toString();
+          chargeBytes(text.length + 2);
+          return text;
+        }
+        if (typeof v === 'string') {
+          chargeBytes(v.length + 2);
+          return v;
+        }
+        if (typeof v === 'number') {
+          chargeBytes(Number.isFinite(v) ? String(v).length : 4);
+          return v;
+        }
+        if (typeof v === 'boolean') {
+          chargeBytes(v ? 4 : 5);
+          return v;
+        }
+        if (v === null || typeof v !== 'object') {
+          chargeBytes(4);
+          return v;
+        }
         const holderIndex = stack.indexOf(this);
         stack.length = holderIndex + 1;
-        if (stack.includes(v)) return circularMarker;
+        if (stack.includes(v)) {
+          chargeBytes(circularMarker.length + 2);
+          return circularMarker;
+        }
         stack.push(v);
+        chargeBytes(2);
         return v;
       },
       2,
     );
-    if (serialized !== undefined) return serialized;
+    if (serialized !== undefined) return assertClipboardSize(serialized);
     // Realm-installed serialization hooks can suppress an array's JSON result. Its fallback
     // coercion still crosses the array prototype, unlike admitted primitive display values.
+    let fallback: string;
     try {
-      return formatPrimitive(value, valueType(value));
+      fallback = formatPrimitive(value, valueType(value));
     } catch {
       return '';
     }
+    return assertClipboardSize(fallback);
   }
 
   /**
@@ -973,7 +1031,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     let truncated = this.dataSnapshotTruncated;
 
     const markAncestors = (path: JsonPathSegment[]): void => {
-      for (let i = path.length - 1; i >= 0; i--) forceExpand.add(JSON.stringify(path.slice(0, i)));
+      for (let i = path.length - 1; i >= 0; i--) {
+        const ancestor = JSON.stringify(path.slice(0, i));
+        if (forceExpand.has(ancestor)) break;
+        forceExpand.add(ancestor);
+      }
     };
 
     type WalkFrame =
@@ -1146,6 +1208,9 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
       ancestors.delete(value as object);
     }
 
+    const keyMatched = search.keyMatches.has(pathKey);
+    const valueMatched = search.valueMatches.has(pathKey);
+
     const headRow = html`
       <div class=${toggleable || this.copyable ? 'row has-control' : 'row'} part="row" style=${styleMap(indentStyle)}>
         <button
@@ -1168,8 +1233,10 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
         ${keyLabel !== undefined
           ? html`<span
                 part="key"
-                ${ref(element => { if (element) this.matchElements.set(`key:${pathKey}`, element); })}
-                ?data-match=${search.keyMatches.has(pathKey)}
+                ${keyMatched
+                  ? ref(element => { if (element) this.matchElements.set(`key:${pathKey}`, element); })
+                  : nothing}
+                ?data-match=${keyMatched}
                 ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'}
                 aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'key'
                   ? 'true'
@@ -1193,9 +1260,11 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
             `
           : html`<span
               part="value"
-              ${ref(element => { if (element) this.matchElements.set(`value:${pathKey}`, element); })}
+              ${valueMatched
+                ? ref(element => { if (element) this.matchElements.set(`value:${pathKey}`, element); })
+                : nothing}
               data-type=${type}
-              ?data-match=${search.valueMatches.has(pathKey)}
+              ?data-match=${valueMatched}
               ?data-active=${!!activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'}
               aria-current=${activeMatch && activeMatch.pathKey === pathKey && activeMatch.kind === 'value'
                 ? 'true'
@@ -1242,7 +1311,8 @@ export class LyraJsonViewer extends LyraElement<LyraJsonViewerEventMap> {
     if (this.treeSource !== undefined) {
       if (!this.sourceMode) {
         this.sourceMode = true; this.dataSnapshot = undefined; this.dataSnapshotTruncated = false;
-        this.searchState = EMPTY_SEARCH; this.treeMemo = undefined; this.matchElements.clear(); this.expandedOverrides.clear();
+        this.searchState = EMPTY_SEARCH; this.treeMemo = undefined; this.matchElements.clear();
+        this.activeMatchElement = undefined; this.expandedOverrides.clear();
       }
       this.sourceSearch?.schedule();
       return;

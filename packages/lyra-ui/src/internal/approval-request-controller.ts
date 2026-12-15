@@ -80,12 +80,12 @@ export class ApprovalRequestController<A extends string> implements ReactiveCont
       }
       const listenerResolvedItself = this.guard.touchedSince(mark);
       if (deferrals.length > 0 || event.defaultPrevented) {
-        options.onVeto?.(action);
         if (listenerResolvedItself) {
           // Accepted promises must not surface as unhandled rejections; their outcome is not ours.
           for (const deferral of deferrals) void deferral.catch(() => undefined);
           return false;
         }
+        options.onVeto?.(action);
         options.setPending(action);
         if (deferrals.length > 0) this.settle(action, Promise.all(deferrals));
         return false;

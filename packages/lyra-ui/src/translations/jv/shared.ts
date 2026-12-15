@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Sumber',
   thinkingPanelLabel: 'Lagi mikir',
   promptQueueAttachmentLimit: 'Nampilake {shown} saka {total} lampiran sing disimpen.',
+  handoffLabel: 'Pasrahake marang agen',
   handoffToAgent: 'Wis dipasrahake marang {agent}',
   handoffFromToAgent: 'Wis dipasrahake saka {from} marang {to}',
   thinking: 'Lagi mikir…',

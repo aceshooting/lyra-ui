@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Πηγές',
   thinkingPanelLabel: 'Σκέψη',
   promptQueueAttachmentLimit: 'Εμφανίζονται {shown} από τα {total} διατηρημένα συνημμένα.',
+  handoffLabel: 'Παράδοση σε πράκτορα',
   handoffToAgent: 'Μεταφέρθηκε στον πράκτορα {agent}',
   handoffFromToAgent: 'Μεταφέρθηκε από {from} στον {to}',
   thinking: 'Σκέψη…',

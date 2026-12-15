@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Källor',
   thinkingPanelLabel: 'Tänker',
   promptQueueAttachmentLimit: 'Visar {shown} av {total} bevarade bilagor.',
+  handoffLabel: 'Överlämning mellan agenter',
   handoffToAgent: 'Överlämnad till {agent}',
   handoffFromToAgent: 'Överlämnad från {from} till {to}',
   thinking: 'Tänker…',

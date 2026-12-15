@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Vyanzo',
   thinkingPanelLabel: 'Inafikiri',
   promptQueueAttachmentLimit: 'Inaonyesha {shown} kati ya viambatisho {total} vilivyohifadhiwa.',
+  handoffLabel: 'Makabidhiano ya wakala',
   handoffToAgent: 'Imekabidhiwa kwa {agent}',
   handoffFromToAgent: 'Imekabidhiwa kutoka {from} kwa {to}',
   thinking: 'Inafikiri…',

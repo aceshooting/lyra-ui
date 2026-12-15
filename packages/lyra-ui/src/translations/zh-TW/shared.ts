@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: '來源',
   thinkingPanelLabel: '思考過程',
   promptQueueAttachmentLimit: '顯示已保留的 {total} 個附件中的 {shown} 個。',
+  handoffLabel: '智慧體交接',
   handoffToAgent: '已轉交給{agent}',
   handoffFromToAgent: '已從{from}轉交給{to}',
   thinking: '思考中…',

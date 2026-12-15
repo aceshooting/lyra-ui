@@ -1,4 +1,4 @@
-import { html, type PropertyValues, type TemplateResult } from 'lit';
+import { html, type PropertyDeclaration, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
@@ -26,6 +26,34 @@ const DEFAULT_EASING = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const TYPES: readonly LyraNumberTickerType[] = ['decimal', 'currency', 'percent'];
 const CURRENCY_DISPLAYS: readonly LyraNumberTickerCurrencyDisplay[] = ['symbol', 'narrowSymbol', 'code', 'name'];
 const optionalDigits = blankNumberConverter(undefined);
+
+interface NumberFormatCacheEntry {
+  readonly locale: string;
+  readonly type: LyraNumberTickerType;
+  readonly withoutGrouping: boolean;
+  readonly currency: string;
+  readonly currencyDisplay: LyraNumberTickerCurrencyDisplay;
+  readonly minimumIntegerDigits: number | undefined;
+  readonly minimumFractionDigits: number | undefined;
+  readonly maximumFractionDigits: number | undefined;
+  readonly minimumSignificantDigits: number | undefined;
+  readonly maximumSignificantDigits: number | undefined;
+  readonly startValue: number;
+  readonly value: number;
+  readonly formatter: Intl.NumberFormat | null;
+  readonly negativeZero: string;
+  readonly positiveZero: string;
+}
+
+interface TickFormatCache {
+  readonly shownValue: number;
+  readonly shownText: string;
+  readonly finalValue: number;
+  readonly finalText: string;
+  readonly locale: string;
+  readonly valueFormatter: ((value: number) => string) | undefined;
+  readonly formatterEntry: NumberFormatCacheEntry | undefined;
+}
 
 /** Decimal places of a number, ignoring float noise such as 0.1 + 0.2. */
 function decimalPlaces(n: number): number {
@@ -128,6 +156,17 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   private readonly delayTimer = new OwnedTimeout(this);
   private hasCounted = false;
   private run = 0;
+  private numberFormatCache?: NumberFormatCacheEntry;
+  private tickFormatCache?: TickFormatCache;
+
+  override requestUpdate(
+    name?: PropertyKey,
+    oldValue?: unknown,
+    options?: PropertyDeclaration,
+  ): void {
+    if (name === undefined) this.tickFormatCache = undefined;
+    super.requestUpdate(name, oldValue, options);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -185,7 +224,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     if (!changed.has('value') || changed.get('value') === undefined) return;
     this.pending = true;
     // A run in progress picks up the new value even off screen.
-    if (this.canStart || this.animation) this.startSoon();
+    if (this.canStart || this.animation) this.startSoon(true);
   }
 
   private get canStart(): boolean {
@@ -193,15 +232,18 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   /** Starts after the current update: a run writes `displayValue`, which must not re-enter `updated()`. */
-  private startSoon(): void {
+  private startSoon(allowRunning = false): void {
+    const run = this.run;
     void Promise.resolve().then(() => {
-      if (this.isConnected && this.pending) this.start();
+      if (run === this.run && this.pending && (this.canStart || (allowRunning && Boolean(this.animation)))) this.start();
     });
   }
 
   /** Plays the count again from `startValue` to `value`. */
   restart(): void {
+    this.run++;
     this.stop();
+    this.tickFormatCache = undefined;
     this.hasCounted = false;
     this.displayValue = null;
     this.pending = true;
@@ -209,7 +251,7 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   private start(): void {
-    const from = this.displayValue ?? finiteNumber(this.startValue, 0);
+    const from = finiteNumber(this.displayValue ?? this.startValue, 0);
     const to = finiteNumber(this.value, 0);
     // The delay applies only when counting from the start value.
     const delay = this.displayValue === null ? finiteDuration(this.delay, 0, 0) : 0;
@@ -235,7 +277,10 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       }
     }
     this.animation = animation;
-    const finalText = this.format(to);
+    let finalText = this.format(to);
+    let finalLocale = this.effectiveLocale;
+    let finalValueFormatter = this.valueFormatter;
+    let finalFormatEntry = typeof this.valueFormatter === 'function' ? undefined : this.numberFormatCache;
     let shownText: string | undefined;
     void animation.finished.then(
       () => {
@@ -259,12 +304,44 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       }
       const progress = finiteNumber(Number(animation.effect?.getComputedTiming().progress ?? 0), 0);
       const span = to - from;
-      // Opposite-sign endpoints near the number limits overflow the span; interpolate by weights.
-      const shown = Number.isFinite(span) ? from + span * progress : from * (1 - progress) + to * progress;
+      // Opposite-sign endpoints near the number limits overflow the span; interpolate by weights,
+      // and saturate overshooting easings that exceed finite number bounds.
+      const raw = Number.isFinite(span) ? from + span * progress : from * (1 - progress) + to * progress;
+      const shown = Number.isFinite(raw)
+        ? raw
+        : raw > 0
+          ? Number.MAX_VALUE
+          : raw < 0
+            ? -Number.MAX_VALUE
+            : progress >= 1
+              ? to
+              : from;
+      const locale = this.effectiveLocale;
+      if (
+        finalLocale !== locale ||
+        finalValueFormatter !== this.valueFormatter ||
+        (typeof this.valueFormatter !== 'function' &&
+          (!finalFormatEntry || !this.matchesFormatEntry(finalFormatEntry, locale)))
+      ) {
+        finalText = this.format(to);
+        finalLocale = locale;
+        finalValueFormatter = this.valueFormatter;
+        finalFormatEntry = typeof this.valueFormatter === 'function' ? undefined : this.numberFormatCache;
+        shownText = undefined;
+      }
       const text = this.format(shown);
       // Early settle: once the formatted text equals the final text, the remaining frames would
       // repaint the same string, so the run ends now instead of at the full duration.
       if (text === finalText) {
+        this.tickFormatCache = {
+          shownValue: to,
+          shownText: finalText,
+          finalValue: to,
+          finalText,
+          locale,
+          valueFormatter: finalValueFormatter,
+          formatterEntry: finalFormatEntry,
+        };
         void this.finish();
         return;
       }
@@ -272,6 +349,15 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
       // Only a frame that changes the visible text needs a render.
       if (text !== shownText) {
         shownText = text;
+        this.tickFormatCache = {
+          shownValue: shown,
+          shownText: text,
+          finalValue: to,
+          finalText,
+          locale,
+          valueFormatter: finalValueFormatter,
+          formatterEntry: finalFormatEntry,
+        };
         this.displayValue = shown;
       }
       this.frame.schedule(tick);
@@ -301,43 +387,106 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
     animation?.cancel();
   }
 
+  private matchesFormatEntry(entry: NumberFormatCacheEntry, locale: string): boolean {
+    return (
+      entry.locale === locale &&
+      entry.type === this.type &&
+      entry.withoutGrouping === Boolean(this.withoutGrouping) &&
+      entry.currency === this.currency &&
+      entry.currencyDisplay === this.currencyDisplay &&
+      Object.is(entry.minimumIntegerDigits, this.minimumIntegerDigits) &&
+      Object.is(entry.minimumFractionDigits, this.minimumFractionDigits) &&
+      Object.is(entry.maximumFractionDigits, this.maximumFractionDigits) &&
+      Object.is(entry.minimumSignificantDigits, this.minimumSignificantDigits) &&
+      Object.is(entry.maximumSignificantDigits, this.maximumSignificantDigits) &&
+      Object.is(entry.startValue, this.startValue) &&
+      Object.is(entry.value, this.value)
+    );
+  }
+
+  private resolveNumberFormatter(): NumberFormatCacheEntry {
+    const locale = this.effectiveLocale;
+    if (this.numberFormatCache && this.matchesFormatEntry(this.numberFormatCache, locale)) {
+      return this.numberFormatCache;
+    }
+    const type = TYPES.includes(this.type) ? this.type : 'decimal';
+    const digit = (value: number | undefined, min: number, max: number): number | undefined =>
+      value === undefined || !Number.isFinite(value) ? undefined : finiteInteger(value, min, min, max);
+    const minFraction = digit(this.minimumFractionDigits, 0, 100);
+    const maxFraction = orderedMax(minFraction, digit(this.maximumFractionDigits, 0, 100));
+    const minSignificant = digit(this.minimumSignificantDigits, 1, 21);
+    const maxSignificant = orderedMax(minSignificant, digit(this.maximumSignificantDigits, 1, 21));
+    // Plain decimals keep a steady number of places while counting so the width does not jitter.
+    const steady =
+      type === 'decimal' &&
+      minFraction === undefined &&
+      maxFraction === undefined &&
+      minSignificant === undefined &&
+      maxSignificant === undefined
+        ? Math.max(decimalPlaces(this.startValue), decimalPlaces(this.value))
+        : undefined;
+    const options: Intl.NumberFormatOptions = {
+      style: type,
+      useGrouping: this.withoutGrouping ? false : undefined,
+      minimumIntegerDigits: digit(this.minimumIntegerDigits, 1, 21),
+      minimumFractionDigits: steady ?? minFraction ?? maxFraction,
+      maximumFractionDigits: steady ?? maxFraction ?? minFraction,
+      minimumSignificantDigits: minSignificant,
+      maximumSignificantDigits: maxSignificant,
+    };
+    if (type === 'currency') {
+      options.currency = (typeof this.currency === 'string' && this.currency.trim()) || 'USD';
+      options.currencyDisplay = CURRENCY_DISPLAYS.includes(this.currencyDisplay) ? this.currencyDisplay : 'symbol';
+    }
+    let formatter: Intl.NumberFormat | null = null;
+    let negativeZero = '';
+    let positiveZero = '';
+    try {
+      formatter = getNumberFormat(locale, options);
+      negativeZero = formatter.format(-0);
+      positiveZero = formatter.format(0);
+    } catch {
+      formatter = null;
+    }
+    const entry: NumberFormatCacheEntry = {
+      locale,
+      type: this.type,
+      withoutGrouping: Boolean(this.withoutGrouping),
+      currency: this.currency,
+      currencyDisplay: this.currencyDisplay,
+      minimumIntegerDigits: this.minimumIntegerDigits,
+      minimumFractionDigits: this.minimumFractionDigits,
+      maximumFractionDigits: this.maximumFractionDigits,
+      minimumSignificantDigits: this.minimumSignificantDigits,
+      maximumSignificantDigits: this.maximumSignificantDigits,
+      startValue: this.startValue,
+      value: this.value,
+      formatter,
+      negativeZero,
+      positiveZero,
+    };
+    this.numberFormatCache = entry;
+    return entry;
+  }
+
+  private matchesTickFormatCache(): boolean {
+    const cache = this.tickFormatCache;
+    if (!cache) return false;
+    const locale = this.effectiveLocale;
+    if (cache.locale !== locale || cache.valueFormatter !== this.valueFormatter) return false;
+    if (typeof this.valueFormatter === 'function') return true;
+    return cache.formatterEntry !== undefined && this.matchesFormatEntry(cache.formatterEntry, locale);
+  }
+
   private format(n: number): string {
     if (!Number.isFinite(n)) return '';
     try {
       if (typeof this.valueFormatter === 'function') return String(this.valueFormatter(n));
-      const type = TYPES.includes(this.type) ? this.type : 'decimal';
-      const digit = (value: number | undefined, min: number, max: number): number | undefined =>
-        value === undefined || !Number.isFinite(value) ? undefined : finiteInteger(value, min, min, max);
-      const minFraction = digit(this.minimumFractionDigits, 0, 100);
-      const maxFraction = orderedMax(minFraction, digit(this.maximumFractionDigits, 0, 100));
-      const minSignificant = digit(this.minimumSignificantDigits, 1, 21);
-      const maxSignificant = orderedMax(minSignificant, digit(this.maximumSignificantDigits, 1, 21));
-      // Plain decimals keep a steady number of places while counting so the width does not jitter.
-      const steady =
-        type === 'decimal' &&
-        minFraction === undefined &&
-        maxFraction === undefined &&
-        minSignificant === undefined &&
-        maxSignificant === undefined
-          ? Math.max(decimalPlaces(this.startValue), decimalPlaces(this.value))
-          : undefined;
-      const options: Intl.NumberFormatOptions = {
-        style: type,
-        useGrouping: this.withoutGrouping ? false : undefined,
-        minimumIntegerDigits: digit(this.minimumIntegerDigits, 1, 21),
-        minimumFractionDigits: steady ?? minFraction ?? maxFraction,
-        maximumFractionDigits: steady ?? maxFraction ?? minFraction,
-        minimumSignificantDigits: minSignificant,
-        maximumSignificantDigits: maxSignificant,
-      };
-      if (type === 'currency') {
-        options.currency = (typeof this.currency === 'string' && this.currency.trim()) || 'USD';
-        options.currencyDisplay = CURRENCY_DISPLAYS.includes(this.currencyDisplay) ? this.currencyDisplay : 'symbol';
-      }
-      const formatter = getNumberFormat(this.effectiveLocale, options);
-      const text = formatter.format(n);
+      const resolved = this.resolveNumberFormatter();
+      if (!resolved.formatter) return '';
+      const text = resolved.formatter.format(n);
       // Negative zero, or a small negative number that rounds to zero, would print "-0"; show plain zero.
-      return (n < 0 || Object.is(n, -0)) && text === formatter.format(-0) ? formatter.format(0) : text;
+      return (n < 0 || Object.is(n, -0)) && text === resolved.negativeZero ? resolved.positiveZero : text;
     } catch {
       // Invalid options or a throwing formatter render nothing instead of throwing every frame.
       return '';
@@ -345,8 +494,15 @@ export class LyraNumberTicker extends LyraElement<LyraNumberTickerEventMap> {
   }
 
   protected override render(): TemplateResult {
-    const shown = this.format(this.displayValue ?? finiteNumber(this.startValue, 0));
-    const final = this.format(finiteNumber(this.value, 0));
+    const shownValue = finiteNumber(this.displayValue ?? this.startValue, 0);
+    const finalValue = finiteNumber(this.value, 0);
+    const cached = this.matchesTickFormatCache() ? this.tickFormatCache : undefined;
+    const final = cached && Object.is(cached.finalValue, finalValue) ? cached.finalText : this.format(finalValue);
+    const shown = Object.is(shownValue, finalValue)
+      ? final
+      : cached && Object.is(cached.shownValue, shownValue)
+        ? cached.shownText
+        : this.format(shownValue);
     // Settled: the number is rendered once so selecting and copying never duplicates it.
     if (shown === final) return html`<span part="base"><span part="value">${final}</span></span>`;
     // No whitespace between the spans so the output is safe inside white-space: pre.

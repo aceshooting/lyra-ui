@@ -157,7 +157,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Fonts',
   promptInputAttachments: 'Fitxers adjunts',
   promptQueueItemAttachments: 'Adjunts de la consulta {index}',
-  handoffLabel: 'Traspàs entre agents',
   usageBadgeLabel: 'Ús',
   usageBadgeTokensIn: '{count} d’entrada',
   usageBadgeTokensOut: '{count} de sortida',

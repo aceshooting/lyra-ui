@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Ba source',
   promptInputAttachments: 'Ba pièce jointe',
   promptQueueItemAttachments: 'Ba fichier attaché ya prompt {index}',
-  handoffLabel: 'Transfert ya agent',
   usageBadgeLabel: 'Bosaleli',
   usageBadgeTokensIn: '{count} ekoti',
   usageBadgeTokensOut: '{count} ebimi',

@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Sumber',
   thinkingPanelLabel: 'Pemikiran',
   promptQueueAttachmentLimit: 'Menunjukkan {shown} daripada {total} lampiran yang dikekalkan.',
+  handoffLabel: 'Serahan kepada ejen',
   handoffToAgent: 'Dipindahkan kepada {agent}',
   handoffFromToAgent: 'Dipindahkan daripada {from} kepada {to}',
   thinking: 'Berfikir…',

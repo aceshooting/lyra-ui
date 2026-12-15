@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing';
 import '../../lr-format-bytes.js';
 import type { LyraFormatBytes } from './format-bytes.class.js';
+import { getLyraLocale, setLyraLocale } from '../../../internal/localization-runtime.js';
 
 const text = (el: LyraFormatBytes): string => (el.shadowRoot?.textContent ?? '').trim().replace(/\s/gu, ' ');
 
@@ -33,4 +34,25 @@ it('words an IEC rate through the unregistered English pattern and a .strings ov
   el.strings = { formatIecUnit: '[{prefix}{symbol}]' };
   await el.updateComplete;
   expect(text(el)).to.match(/^1\.5 ?\[KiB\]\/s$/u);
+});
+
+it('falls back to English when the engine rejects both the requested and active locale', async () => {
+  const rejected = 'tcy-IN';
+  const previousLocale = getLyraLocale();
+  const original = Intl.NumberFormat;
+  Intl.NumberFormat = new Proxy(original, {
+    construct(target, args: unknown[]) {
+      if (args[0] === rejected) throw new RangeError('locale unavailable');
+      return Reflect.construct(target, args);
+    },
+  });
+  try {
+    setLyraLocale(rejected);
+    const el = await fixture<LyraFormatBytes>(html`<lr-format-bytes locale=${rejected} value="1500">n/a</lr-format-bytes>`);
+    expect(text(el)).to.equal('1.5 kB');
+    expect(el.shadowRoot!.querySelector('slot') === null).to.equal(true);
+  } finally {
+    Intl.NumberFormat = original;
+    setLyraLocale(previousLocale);
+  }
 });

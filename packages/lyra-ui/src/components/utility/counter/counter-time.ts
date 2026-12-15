@@ -15,14 +15,27 @@ export const COUNTER_UNIT_MS: Readonly<Partial<Record<LyraCounterUnit, number>>>
 
 export type LyraCounterValues = Partial<Record<LyraCounterUnit, number>>;
 
+const MONTH_DAYS: readonly number[] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 1 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) return 29;
+  return MONTH_DAYS[month]!;
+}
+
 /** Adds calendar months in local time, clamping to the last day of a shorter month. */
 export function addCalendarMonths(date: Date, months: number): Date {
   const result = new Date(date.getTime());
-  // The setters keep years 0-99 out of the 1900s mapping the Date constructor applies.
-  result.setFullYear(date.getFullYear(), date.getMonth() + months, 1);
-  const lastDay = new Date(result.getTime());
-  lastDay.setMonth(lastDay.getMonth() + 1, 0);
-  result.setDate(Math.min(date.getDate(), lastDay.getDate()));
+  if (Number.isNaN(result.getTime()) || !Number.isFinite(months)) {
+    result.setTime(Number.NaN);
+    return result;
+  }
+  const totalMonths = date.getFullYear() * 12 + date.getMonth() + Math.trunc(months);
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = totalMonths - targetYear * 12;
+  const maxDay = daysInMonth(targetYear, targetMonth);
+  // One setter call keeps years 0-99 out of the 1900s mapping and avoids intermediate
+  // day-1 / day-0 steps that overflow the +/-8.64e15 ms Date boundary months.
+  result.setFullYear(targetYear, targetMonth, Math.min(date.getDate(), maxDay));
   return result;
 }
 
@@ -50,8 +63,12 @@ export function splitDuration(
       countdown
         ? addCalendarMonths(end, -count).getTime() - from.getTime()
         : end.getTime() - addCalendarMonths(from, count).getTime();
-    if (restAfter(months) < 0) months--;
-    rest = restAfter(months);
+    let restAfterMonths = restAfter(months);
+    if (!(restAfterMonths >= 0)) {
+      months--;
+      restAfterMonths = restAfter(months);
+    }
+    rest = restAfterMonths;
     // A countdown rounds up to its smallest unit so zero only arrives with the end date.
     if (countdown && (smallest === 'months' || smallest === 'years')) {
       if (rest > 0) months++;
@@ -94,5 +111,6 @@ export function counterTickDelay(
   const anchor = calendar ? addCalendarMonths(date, months).getTime() : target;
   const elapsed = Math.max(0, now - anchor);
   const next = anchor + (Math.floor(elapsed / step) + 1) * step;
-  return (calendar ? Math.min(next, addCalendarMonths(date, months + 1).getTime()) : next) - now;
+  const monthEnd = calendar ? addCalendarMonths(date, months + 1).getTime() : Number.NaN;
+  return (Number.isFinite(monthEnd) ? Math.min(next, monthEnd) : next) - now;
 }

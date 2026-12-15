@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'سرچینې',
   promptInputAttachments: 'ضمیمې',
   promptQueueItemAttachments: 'د {index} غوښتنې ضمیمې',
-  handoffLabel: 'ایجنټ ته سپارل',
   usageBadgeLabel: 'کارونه',
   usageBadgeTokensIn: '{count} دننه',
   usageBadgeTokensOut: '{count} بهر',

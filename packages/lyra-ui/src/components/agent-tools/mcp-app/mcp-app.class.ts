@@ -1,4 +1,12 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, getCollectionDateTime } from '../../../internal/collection-snapshot.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  isPlainDataRecord,
+  readOwnArrayLength,
+} from '../../../internal/data-descriptors.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
@@ -203,6 +211,255 @@ function permissionPolicy(permissions: McpAppPermissions | undefined): string {
   return enabled.map((permission) => `${permission} *`).join('; ');
 }
 
+const OMIT_CLONE_VALUE = Symbol('omit-clone-value');
+const MAX_CLONE_DEPTH = 256;
+const MAX_CLONE_NODES = 50_000;
+const ARRAY_BUFFER_BYTE_LENGTH = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')?.get;
+const BLOB_SIZE = typeof Blob === 'function' ? Object.getOwnPropertyDescriptor(Blob.prototype, 'size')?.get : undefined;
+const REGEXP_SOURCE = Object.getOwnPropertyDescriptor(RegExp.prototype, 'source')?.get;
+const REGEXP_FLAGS = Object.getOwnPropertyDescriptor(RegExp.prototype, 'flags')?.get;
+const MAP_FACADE_KEYS = ['entries', 'forEach', 'get', 'has', 'keys', 'size', 'values'] as const;
+const SET_FACADE_KEYS = ['entries', 'forEach', 'has', 'keys', 'size', 'values'] as const;
+
+interface CloneBudget {
+  remaining: number;
+  readonly seen: WeakMap<object, unknown>;
+}
+
+function isCloneableArrayBuffer(value: unknown): value is ArrayBuffer {
+  if (value === null || typeof value !== 'object' || !ARRAY_BUFFER_BYTE_LENGTH) return false;
+  try {
+    ARRAY_BUFFER_BYTE_LENGTH.call(value);
+    return (value as { detached?: boolean }).detached !== true;
+  } catch {
+    return false;
+  }
+}
+
+function isNativeRegExp(value: object): value is RegExp {
+  if (!REGEXP_SOURCE || !REGEXP_FLAGS || value === RegExp.prototype) return false;
+  try {
+    REGEXP_SOURCE.call(value);
+    REGEXP_FLAGS.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isNativeBlob(value: object): value is Blob {
+  if (!BLOB_SIZE) return false;
+  try {
+    BLOB_SIZE.call(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readNativeMapEntries(value: object): IterableIterator<readonly [unknown, unknown]> | undefined {
+  try {
+    return Map.prototype.entries.call(value) as IterableIterator<readonly [unknown, unknown]>;
+  } catch {
+    return undefined;
+  }
+}
+
+function readNativeSetValues(value: object): IterableIterator<unknown> | undefined {
+  try {
+    return Set.prototype.values.call(value) as IterableIterator<unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+function detectReadonlyCollectionFacade(
+  value: object,
+): { kind: 'map'; entries: IterableIterator<readonly [unknown, unknown]> }
+  | { kind: 'set'; values: IterableIterator<unknown> }
+  | undefined {
+  try {
+    if (!Object.isFrozen(value)) return undefined;
+    const sizeDescriptor = Object.getOwnPropertyDescriptor(value, 'size');
+    if (!sizeDescriptor?.enumerable || typeof sizeDescriptor.get !== 'function' || sizeDescriptor.set !== undefined) {
+      return undefined;
+    }
+    const names = Object.getOwnPropertyNames(value).sort();
+    const isMap = names.length === MAP_FACADE_KEYS.length && names.every((name, i) => name === MAP_FACADE_KEYS[i]);
+    const isSet = !isMap && names.length === SET_FACADE_KEYS.length && names.every((name, i) => name === SET_FACADE_KEYS[i]);
+    if (!isMap && !isSet) return undefined;
+    const symbols = Object.getOwnPropertySymbols(value);
+    if (symbols.length !== 1 || symbols[0] !== Symbol.iterator) return undefined;
+    const methodNames = isMap
+      ? ['entries', 'forEach', 'get', 'has', 'keys', 'values']
+      : ['entries', 'forEach', 'has', 'keys', 'values'];
+    for (const key of methodNames) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || descriptor.enumerable || !Object.hasOwn(descriptor, 'value') || typeof descriptor.value !== 'function') {
+        return undefined;
+      }
+    }
+    const iteratorDescriptor = Object.getOwnPropertyDescriptor(value, Symbol.iterator);
+    if (
+      !iteratorDescriptor ||
+      iteratorDescriptor.enumerable ||
+      !Object.hasOwn(iteratorDescriptor, 'value') ||
+      typeof iteratorDescriptor.value !== 'function'
+    ) {
+      return undefined;
+    }
+    if (isMap) {
+      const entries = (Object.getOwnPropertyDescriptor(value, 'entries')!.value as () => IterableIterator<readonly [unknown, unknown]>).call(value);
+      return entries && typeof entries.next === 'function' ? { kind: 'map', entries } : undefined;
+    }
+    const values = (Object.getOwnPropertyDescriptor(value, 'values')!.value as () => IterableIterator<unknown>).call(value);
+    return values && typeof values.next === 'function' ? { kind: 'set', values } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeMapEntries(
+  source: object,
+  entries: IterableIterator<readonly [unknown, unknown]>,
+  budget: CloneBudget,
+  depth: number,
+): Map<unknown, unknown> {
+  const copy = new Map<unknown, unknown>();
+  budget.seen.set(source, copy);
+  try {
+    while (budget.remaining > 0) {
+      budget.remaining -= 1;
+      const next = entries.next();
+      if (next.done) break;
+      const key = normalizeCloneableValue(next.value[0], budget, depth + 1);
+      if (key === OMIT_CLONE_VALUE) continue;
+      const entry = normalizeCloneableValue(next.value[1], budget, depth + 1);
+      if (entry === OMIT_CLONE_VALUE) continue;
+      copy.set(key, entry);
+    }
+  } catch {
+    // Keep entries normalized prior to iteration failure.
+  }
+  return copy;
+}
+
+function normalizeSetValues(
+  source: object,
+  values: IterableIterator<unknown>,
+  budget: CloneBudget,
+  depth: number,
+): Set<unknown> {
+  const copy = new Set<unknown>();
+  budget.seen.set(source, copy);
+  try {
+    while (budget.remaining > 0) {
+      budget.remaining -= 1;
+      const next = values.next();
+      if (next.done) break;
+      const entry = normalizeCloneableValue(next.value, budget, depth + 1);
+      if (entry === OMIT_CLONE_VALUE) continue;
+      copy.add(entry);
+    }
+  } catch {
+    // Keep entries normalized prior to iteration failure.
+  }
+  return copy;
+}
+
+/** Projects a snapshotted metadata value into a structured-clone-safe payload for `postMessage()`. */
+function normalizeCloneableValue(value: unknown, budget: CloneBudget, depth: number): unknown {
+  if (value === null || value === undefined) return value;
+  const kind = typeof value;
+  if (kind === 'boolean' || kind === 'number' || kind === 'string' || kind === 'bigint') return value;
+  if (kind !== 'object') return OMIT_CLONE_VALUE;
+  const objectValue = value as object;
+  if (budget.seen.has(objectValue)) return budget.seen.get(objectValue);
+  if (depth > MAX_CLONE_DEPTH || budget.remaining <= 0) return OMIT_CLONE_VALUE;
+  budget.remaining -= 1;
+
+  if (isRuntimeArray(objectValue)) {
+    const length = readOwnArrayLength(objectValue);
+    if (length === undefined) return OMIT_CLONE_VALUE;
+    const copy: unknown[] = [];
+    budget.seen.set(objectValue, copy);
+    for (let index = 0; index < length; index += 1) {
+      if (budget.remaining <= 0) break;
+      budget.remaining -= 1;
+      const descriptor = getOwnDataDescriptor(objectValue, String(index));
+      if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+      const normalized = normalizeCloneableValue(descriptor.value, budget, depth + 1);
+      if (normalized !== OMIT_CLONE_VALUE) copy.push(normalized);
+    }
+    return copy;
+  }
+
+  const facade = detectReadonlyCollectionFacade(objectValue);
+  if (facade) {
+    return facade.kind === 'map'
+      ? normalizeMapEntries(objectValue, facade.entries, budget, depth)
+      : normalizeSetValues(objectValue, facade.values, budget, depth);
+  }
+
+  if (isPlainDataRecord(objectValue)) {
+    const copy: Record<string, unknown> = {};
+    budget.seen.set(objectValue, copy);
+    try {
+      for (const key of Object.keys(objectValue)) {
+        if (budget.remaining <= 0) break;
+        budget.remaining -= 1;
+        const descriptor = getOwnDataDescriptor(objectValue, key);
+        if (
+          descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+          descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+          !descriptor.enumerable
+        ) continue;
+        const normalized = normalizeCloneableValue(descriptor.value, budget, depth + 1);
+        if (normalized === OMIT_CLONE_VALUE) continue;
+        Object.defineProperty(copy, key, {
+          value: normalized,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    } catch {
+      budget.seen.delete(objectValue);
+      return OMIT_CLONE_VALUE;
+    }
+    return copy;
+  }
+
+  const dateTime = getCollectionDateTime(objectValue);
+  if (dateTime !== undefined) return new Date(dateTime);
+
+  const mapEntries = readNativeMapEntries(objectValue);
+  if (mapEntries) return normalizeMapEntries(objectValue, mapEntries, budget, depth);
+
+  const setValues = readNativeSetValues(objectValue);
+  if (setValues) return normalizeSetValues(objectValue, setValues, budget, depth);
+
+  if (ArrayBuffer.isView(objectValue)) {
+    try {
+      return isCloneableArrayBuffer(objectValue.buffer) ? objectValue : OMIT_CLONE_VALUE;
+    } catch {
+      return OMIT_CLONE_VALUE;
+    }
+  }
+
+  if (isCloneableArrayBuffer(objectValue)) return objectValue;
+  if (isNativeRegExp(objectValue)) return objectValue;
+  if (isNativeBlob(objectValue)) return objectValue;
+
+  return OMIT_CLONE_VALUE;
+}
+
+function normalizeMetadata(metadata: unknown): unknown {
+  if (metadata === undefined) return undefined;
+  const normalized = normalizeCloneableValue(metadata, { remaining: MAX_CLONE_NODES, seen: new WeakMap() }, 0);
+  return normalized === OMIT_CLONE_VALUE ? undefined : normalized;
+}
+
 /**
  * `<lr-mcp-app>` — hosts an MCP App-style executable UI resource in a uniquely-origin sandbox.
  * Inline resources receive a trusted leading CSP meta before any caller-controlled HTML token, so
@@ -292,6 +549,7 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
   private frameNonce?: string;
   private framePort?: MessagePort;
   private bootstrapPort?: { frame: HTMLIFrameElement; port: MessagePort };
+  private bootstrapFailed = false;
 
   private resourceAvailable(resource: McpAppResource | null | undefined): boolean {
     return resolveResource(resource) !== null;
@@ -416,25 +674,42 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
     this.framePort.addEventListener('message', this.onPortMessage);
     this.framePort.start();
     this.loaded = true;
+    this.bootstrapFailed = false;
     this.bootstrapPort = { frame, port: port.port2 };
     this.deliveredEnvironment = { locale: this.effectiveLocale, direction: this.effectiveDirection };
-    this.postHostContext({
-      resource: {
-        uri: resource.uri,
-        metadata: resource.resource.metadata,
-      },
-      ...this.deliveredEnvironment,
-    });
-    // A test or consumer subclass may override postHostContext(). Do not leave an untransferred
-    // port entangled with the host in that case.
-    this.bootstrapPort?.port.close();
-    this.bootstrapPort = undefined;
+    try {
+      this.postHostContext(
+        this.protocol === 'mcp-apps'
+          ? { ...this.deliveredEnvironment }
+          : {
+              resource: {
+                uri: resource.uri,
+                metadata: normalizeMetadata(resource.resource.metadata),
+              },
+              ...this.deliveredEnvironment,
+            },
+      );
+    } catch {
+      this.bootstrapFailed = true;
+    } finally {
+      // A test or consumer subclass may override postHostContext(). Do not leave an untransferred
+      // port entangled with the host in that case.
+      this.bootstrapPort?.port.close();
+      this.bootstrapPort = undefined;
+    }
+    if (this.bootstrapFailed) {
+      this.closeFramePort();
+      this.loaded = false;
+      return;
+    }
     if (this.protocol === 'mcp-apps') {
       this.protocolSession = new McpAppSession({
         generation: frameGeneration,
         capabilities: this.hostCapabilities,
         context: { locale: this.effectiveLocale, displayMode: 'inline', availableDisplayModes: ['inline'] },
-        send: message => this.post({ channel: 'lyra-mcp-app', version: 1, type: 'mcp-apps', message }),
+        send: message => {
+          this.post({ channel: 'lyra-mcp-app', version: 1, type: 'mcp-apps', message });
+        },
         request: detail => this.emit('lr-mcp-request', detail),
         initialized: () => this.emit('lr-mcp-initialized', { uri: resource.uri, frameGeneration }),
         resize: requested => {
@@ -444,11 +719,15 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
         },
         log: (level, value) => this.emit('lr-mcp-log', { level, value }),
       });
-      this.post({ channel: 'lyra-mcp-app', version: 1, type: 'mcp-resource',
+      if (!this.post({ channel: 'lyra-mcp-app', version: 1, type: 'mcp-resource',
         title: this.frame?.title ?? this.localize('mcpAppLabel'),
         allow: permissionPolicy(resource.resource.permissions),
         ...(resource.html ? { html: withCsp(resource.html, resource.resource.csp, true) } : { src: resource.src }),
-      });
+      })) {
+        this.closeFramePort();
+        this.loaded = false;
+        return;
+      }
     }
     this.emit('lr-mcp-ready', { uri: resource.uri });
   }
@@ -520,22 +799,33 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
     message: HostMessage,
     frame: HTMLIFrameElement | undefined = this.frame,
     transferPort?: MessagePort,
-  ): void {
+  ): boolean {
     const nonce = this.frameNonce;
     if (typeof nonce !== 'string') {
       transferPort?.close();
-      return;
+      return false;
     }
     if (transferPort) {
       const target = frame?.contentWindow;
       if (!target) {
         transferPort.close();
-        return;
+        return false;
       }
-      target.postMessage({ ...message, nonce }, '*', [transferPort]);
-      return;
+      try {
+        target.postMessage({ ...message, nonce }, '*', [transferPort]);
+        return true;
+      } catch {
+        transferPort.close();
+        return false;
+      }
     }
-    this.framePort?.postMessage({ ...message, nonce });
+    if (!this.framePort) return false;
+    try {
+      this.framePort.postMessage({ ...message, nonce });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   /** Publish host context to the current app; official sessions retain updates during initialization.
@@ -548,11 +838,17 @@ export class LyraMcpApp extends LyraElement<LyraMcpAppEventMap> {
       if (params) this.protocolSession?.updateHostContext(params);
       return;
     }
-    this.post(
-      { channel: 'lyra-mcp-app', version: 1, type: 'host-context', context },
+    const posted = this.post(
+      {
+        channel: 'lyra-mcp-app',
+        version: 1,
+        type: 'host-context',
+        context: this.protocol === 'mcp-apps' ? {} : context,
+      },
       bootstrap?.frame,
       bootstrap?.port,
     );
+    if (bootstrap && !posted) this.bootstrapFailed = true;
   }
 
   /** Replies to one official request instance. Return its requestToken and frameGeneration;

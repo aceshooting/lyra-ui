@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Дереккөздер',
   promptInputAttachments: 'Тіркемелер',
   promptQueueItemAttachments: '{index}-сұранымға тіркемелер',
-  handoffLabel: 'Агентке тапсыру',
   usageBadgeLabel: 'Пайдалану',
   usageBadgeTokensIn: 'кіріс: {count}',
   usageBadgeTokensOut: 'шығыс: {count}',

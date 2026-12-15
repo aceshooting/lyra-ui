@@ -6,6 +6,8 @@ import type { LyraToolTimeline, ToolTimelineEntry } from '../tool-timeline/tool-
 import type { LyraToolApprovalDialog } from '../tool-approval-dialog/tool-approval-dialog.class.js';
 import type { LyraProgressBar } from '../../overlays/progress/progress-bar.class.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
+import { sinkTexts } from '../../../../test/announcements.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 
 // The locale-formatting fixture deliberately retains the unregistered English messages.
 expectLocaleFallback('ar-EG', [
@@ -444,7 +446,7 @@ it('contains raw lr-code-block events at the example boundary, including a colla
   expect(codeBlock.tagName.toLowerCase()).to.equal('lr-code-block');
 
   const leaked: string[] = [];
-  for (const type of ['lr-copy', 'lr-error', 'lr-copy-error', 'lr-toggle-request', 'lr-line-activate', 'lr-text-select']) {
+  for (const type of ['lr-copy', 'lr-error', 'lr-copy-error', 'lr-load', 'lr-toggle-request', 'lr-line-activate', 'lr-text-select']) {
     el.addEventListener(type, () => leaked.push(type));
   }
   let toggles = 0;
@@ -453,6 +455,7 @@ it('contains raw lr-code-block events at the example boundary, including a colla
   codeBlock.dispatchEvent(new CustomEvent('lr-copy', { bubbles: true, composed: true, detail: { ok: true, text: 'print("hi")' } }));
   codeBlock.dispatchEvent(new CustomEvent('lr-error', { bubbles: true, composed: true, detail: null }));
   codeBlock.dispatchEvent(new CustomEvent('lr-copy-error', { bubbles: true, composed: true, detail: { ok: false } }));
+  codeBlock.dispatchEvent(new CustomEvent('lr-load', { bubbles: true, composed: true, detail: { highlighted: true } }));
   codeBlock.dispatchEvent(new CustomEvent('lr-toggle-request', { bubbles: true, composed: true, detail: { expanded: false } }));
   codeBlock.dispatchEvent(new CustomEvent('lr-line-activate', { bubbles: true, composed: true, detail: { line: 1 } }));
   codeBlock.dispatchEvent(new CustomEvent('lr-text-select', { bubbles: true, composed: true, detail: { text: 'hi', anchor: null, rects: [] } }));
@@ -607,10 +610,11 @@ describe('status-change announcements', () => {
 
   it('announces an example failing (running -> error), assertively', async () => {
     const el = (await fixture(html`<lr-eval-run .examples=${examples}></lr-eval-run>`)) as LyraEvalRun;
+    expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`) !== null).to.equal(true);
     el.examples = examples.map((ex) => (ex.id === 'ex-2' ? { ...ex, status: { kind: 'error' as const } } : ex));
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
-    expect((region as unknown as { mode: string }).mode).to.equal('assertive');
+    expect(sinkTexts('assertive')).to.deep.equal(['Example 2 failed']);
+    expect(sinkTexts('polite')).to.deep.equal([]);
     expect(await getLiveRegionText(el)).to.equal('Example 2 failed');
   });
 
@@ -619,8 +623,8 @@ describe('status-change announcements', () => {
     const el = (await fixture(html`<lr-eval-run .examples=${startingExamples}></lr-eval-run>`)) as LyraEvalRun;
     el.examples = examples; // ex-2 idle -> running
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
-    expect((region as unknown as { mode: string }).mode).to.equal('polite');
+    expect(sinkTexts('polite')).to.deep.equal(['Example 2 started']);
+    expect(sinkTexts('assertive')).to.deep.equal([]);
     expect(await getLiveRegionText(el)).to.equal('Example 2 started');
   });
 
@@ -649,8 +653,8 @@ describe('status-change announcements', () => {
     const el = (await fixture(html`<lr-eval-run .examples=${examples}></lr-eval-run>`)) as LyraEvalRun;
     el.examples = examples.map((ex) => (ex.id === 'ex-2' ? { ...ex, status: { kind: 'queued' as const } } : ex));
     await el.updateComplete;
-    const region = el.shadowRoot!.querySelector('lr-live-region')!;
-    expect((region as unknown as { mode: string }).mode).to.equal('polite');
+    expect(sinkTexts('polite')).to.deep.equal(['Example 2: Queued']);
+    expect(sinkTexts('assertive')).to.deep.equal([]);
     expect(await getLiveRegionText(el)).to.equal('Example 2: Queued');
   });
 
@@ -684,6 +688,60 @@ describe('status-change announcements', () => {
     el.examples = examples.map((ex) => (ex.id === 'ex-2' ? { ...ex, status: { kind: 'idle' as const } } : ex));
     await el.updateComplete;
     expect(await getLiveRegionText(el)).to.equal('');
+  });
+
+  it('pre-mounts both sinks and keeps polite and assertive notices intact across mixed batches', async () => {
+    const batch: EvalExampleResult[] = [
+      { id: 'ex-1', label: 'First', status: { kind: 'running' }, input: { text: 'a' }, output: { text: '' } },
+      { id: 'ex-2', label: 'Second', status: { kind: 'running' }, input: { text: 'b' }, output: { text: '' } },
+    ];
+    const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${batch}></lr-eval-run>`);
+    expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`) !== null).to.equal(true);
+    expect(document.querySelector(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="assertive"]`) !== null).to.equal(true);
+
+    el.examples = [
+      { ...batch[0]!, status: { kind: 'error' } },
+      { ...batch[1]!, status: { kind: 'done' } },
+    ];
+    await el.updateComplete;
+    expect(sinkTexts('assertive')).to.deep.equal(['First failed']);
+    expect(sinkTexts('polite')).to.deep.equal(['Second completed']);
+
+    el.examples = [
+      { ...batch[0]!, status: { kind: 'done' } },
+      { ...batch[1]!, status: { kind: 'error' } },
+    ];
+    await el.updateComplete;
+    expect(sinkTexts('assertive')).to.deep.equal(['First failed', 'Second failed']);
+    expect(sinkTexts('polite')).to.deep.equal(['Second completed', 'First completed']);
+  });
+
+  it('routes polite and assertive announcements to the adopted document', async () => {
+    const batch: EvalExampleResult[] = [
+      { id: 'ex-1', label: 'First', status: { kind: 'running' }, input: { text: 'a' }, output: { text: '' } },
+      { id: 'ex-2', label: 'Second', status: { kind: 'running' }, input: { text: 'b' }, output: { text: '' } },
+    ];
+    const el = await fixture<LyraEvalRun>(html`<lr-eval-run .examples=${batch}></lr-eval-run>`);
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const destination = frame.contentDocument!;
+    try {
+      destination.body.append(destination.adoptNode(el));
+      await el.updateComplete;
+      el.examples = [
+        { ...batch[0]!, status: { kind: 'error' } },
+        { ...batch[1]!, status: { kind: 'done' } },
+      ];
+      await el.updateComplete;
+      expect(sinkTexts('assertive', destination)).to.deep.equal(['First failed']);
+      expect(sinkTexts('polite', destination)).to.deep.equal(['Second completed']);
+      expect(sinkTexts('assertive', document)).to.deep.equal([]);
+      expect(sinkTexts('polite', document)).to.deep.equal([]);
+    } finally {
+      document.adoptNode(el);
+      el.remove();
+      frame.remove();
+    }
   });
 });
 
@@ -876,5 +934,66 @@ describe('lr-eval-run remediation (evals batch)', () => {
     }));
     expect(reentrantPrevented).to.equal(true);
     expect(leakedNested).to.equal(0);
+  });
+
+  it('tolerates throwing getters and revoked Proxies on identity-retained rows without crashing', async () => {
+    const revokedRow = Proxy.revocable(
+      { id: 'revoked', status: { kind: 'done' }, input: { text: 'x' }, output: { text: 'y' } },
+      {},
+    );
+    revokedRow.revoke();
+    const revokedLater = Proxy.revocable(
+      { id: 'later', label: 'Later', status: { kind: 'running' as const }, input: { text: 'a' }, output: { text: 'b' } },
+      {},
+    );
+    const revokedStatus = Proxy.revocable({ kind: 'done' }, {});
+    revokedStatus.revoke();
+    const revokedTrace = Proxy.revocable([{ id: 'c1', name: 'run', status: 'success' }], {});
+    revokedTrace.revoke();
+    const revokedGrounding = Proxy.revocable({ supportedClaims: 1, unsupportedClaims: 0, coverage: 1, confidence: 1 }, {});
+    revokedGrounding.revoke();
+    const hostileRow: Record<string, unknown> = { id: 'hostile' };
+    for (const key of ['label', 'status', 'input', 'output', 'grounding', 'citations', 'toolTrace']) {
+      Object.defineProperty(hostileRow, key, {
+        enumerable: true,
+        get() {
+          throw new Error(`hostile ${key}`);
+        },
+      });
+    }
+    const revokedFieldsRow = {
+      id: 'revoked-fields',
+      status: revokedStatus.proxy,
+      input: revokedStatus.proxy,
+      output: revokedStatus.proxy,
+      grounding: revokedGrounding.proxy,
+      citations: revokedTrace.proxy,
+      toolTrace: revokedTrace.proxy,
+    };
+    const goodRow: EvalExampleResult = {
+      id: 'good',
+      label: 'Good row',
+      status: { kind: 'done' },
+      input: { text: 'ok' },
+      output: { text: 'done' },
+    };
+
+    const el = await fixture<LyraEvalRun>(html`<lr-eval-run
+      .examples=${[revokedRow.proxy, revokedLater.proxy, hostileRow, revokedFieldsRow, goodRow] as unknown as EvalExampleResult[]}
+    ></lr-eval-run>`);
+    expect(el.shadowRoot!.querySelectorAll('[part="example"]').length).to.equal(4);
+
+    // Expanding hostile and revoked-field rows must render safely without throwing.
+    await expandExample(el, 1);
+    await expandExample(el, 2);
+    expect(el.shadowRoot!.querySelectorAll('[part="tool-trace"]').length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('[part="grounding-summary"]').length).to.equal(0);
+
+    // Revoking a previously valid row before a later render must also fail safe.
+    revokedLater.revoke();
+    el.label = 'Updated run';
+    await el.updateComplete;
+    const labels = [...el.shadowRoot!.querySelectorAll('[part="example-label"]')].map((node) => node.textContent!.trim());
+    expect(labels).to.include('Good row');
   });
 });

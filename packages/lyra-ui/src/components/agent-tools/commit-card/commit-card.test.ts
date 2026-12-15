@@ -962,3 +962,103 @@ describe('lr-commit-card remediation (evals batch)', () => {
     }
   });
 });
+
+it('keys expanded file rows by path so surviving rows keep their DOM identity', async () => {
+  const el = await fixture<LyraCommitCard>(html`
+    <lr-commit-card
+      files-expanded
+      .files=${[
+        { path: 'a.ts', additions: 1, deletions: 0 },
+        { path: 'b.ts', additions: 2, deletions: 1 },
+      ]}
+    ></lr-commit-card>
+  `);
+  const originalB = el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="file"]')[1]!;
+  el.files = [
+    { path: 'prepended.ts', additions: 3, deletions: 0 },
+    { path: 'a.ts', additions: 1, deletions: 0 },
+    { path: 'b.ts', additions: 2, deletions: 1 },
+  ];
+  await el.updateComplete;
+  const rows = [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="file"]')];
+  expect(rows.length).to.equal(3);
+  expect(rows[2] === originalB).to.equal(true);
+});
+
+it('repairs keyboard focus across removed file rows, collapse, cleared files, and missing copy button', async () => {
+  const el = await fixture<LyraCommitCard>(html`
+    <lr-commit-card
+      hash="abcdef1234567890"
+      files-expanded
+      .files=${[
+        { path: 'a.ts', additions: 1, deletions: 0 },
+        { path: 'b.ts', additions: 2, deletions: 0 },
+        { path: 'c.ts', additions: 3, deletions: 0 },
+      ]}
+    ></lr-commit-card>
+  `);
+  const files = (): HTMLButtonElement[] => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="file"]')];
+  await focusByKeyboard(files()[1]!);
+  expect(el.shadowRoot!.activeElement === files()[1]).to.equal(true);
+
+  el.files = [
+    { path: 'a.ts', additions: 1, deletions: 0 },
+    { path: 'c.ts', additions: 3, deletions: 0 },
+  ];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement === files()[1]).to.equal(true);
+
+  el.filesExpanded = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('files-toggle');
+
+  el.files = [];
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('copy-button');
+
+  el.withoutCopyButton = true;
+  await el.updateComplete;
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  expect(base.getAttribute('tabindex')).to.equal('-1');
+  expect(el.shadowRoot!.activeElement === base).to.equal(true);
+  if (base.matches(':focus-visible')) {
+    expect(getComputedStyle(base).outlineStyle).to.equal('solid');
+  }
+});
+
+it('blocks synchronous reentrant toggle clicks while allowing later toggles', async () => {
+  const el = await fixture<LyraCommitCard>(html`
+    <lr-commit-card .files=${[{ path: 'a.ts', additions: 1, deletions: 0 }]}></lr-commit-card>
+  `);
+  const toggle = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="files-toggle"]')!;
+  let requests = 0;
+  let toggles = 0;
+  el.addEventListener('lr-toggle-request', () => {
+    requests += 1;
+    if (requests === 1) toggle.dispatchEvent(new MouseEvent('click'));
+  });
+  el.addEventListener('lr-toggle', () => { toggles += 1; });
+
+  toggle.click();
+  await el.updateComplete;
+  expect(requests).to.equal(1);
+  expect(toggles).to.equal(1);
+  expect(el.filesExpanded).to.equal(true);
+
+  toggle.click();
+  await el.updateComplete;
+  expect(requests).to.equal(2);
+  expect(toggles).to.equal(2);
+  expect(el.filesExpanded).to.equal(false);
+});
+
+it('normalizes non-string hash and message values to empty strings without throwing', async () => {
+  const el = await fixture<LyraCommitCard>(html`<lr-commit-card hash="abcdef1" message="Initial"></lr-commit-card>`);
+  el.hash = 12345 as unknown as string;
+  el.message = 67890 as unknown as string;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="hash"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="copy-button"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="subject"]')!.textContent).to.equal('');
+  expect(el.shadowRoot!.querySelector('[part="body"]') === null).to.equal(true);
+});

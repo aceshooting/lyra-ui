@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Where di information come from',
   promptInputAttachments: 'Files wey you attach',
   promptQueueItemAttachments: 'Attachments for prompt {index}',
-  handoffLabel: 'Hand am over to agent',
   usageBadgeLabel: 'How you use am',
   usageBadgeTokensIn: '{count} in',
   usageBadgeTokensOut: '{count} out',

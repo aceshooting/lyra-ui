@@ -233,7 +233,7 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     if (changed.has('paused')) {
       if (this.paused && this.nextInMs != null && !this.deadlineConsumed) {
         // An inactive countdown is already frozen; the pause takes over that remainder.
-        this.pausedRemainingMs = (this.active ? undefined : this.inactiveRemainingMs) ?? Math.max(0, this.targetAt - Date.now());
+        this.pausedRemainingMs = this.inactiveRemainingMs ?? Math.max(0, this.targetAt - Date.now());
         this.inactiveRemainingMs = undefined;
         this.remainingMs = this.pausedRemainingMs;
       } else if (!this.paused && changed.get('paused') === true && this.pausedRemainingMs !== undefined) {
@@ -289,12 +289,12 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
       if (this.paused) {
         this.disarmTicker();
         // Never announce a "pause" that was only ever the component's own initial/mount-time
-        // state -- only a real post-mount transition into paused counts as something to tell a
-        // screen-reader user about.
-        if (!wasMounting) this.announce(this.localize('pollPausedAnnounce'));
+        // state, or a programmatic toggle while inactive -- only an active post-mount transition
+        // into paused counts as something to tell a screen-reader user about.
+        if (!wasMounting && this.active) this.announce(this.localize('pollPausedAnnounce'));
       } else {
         if (this.active && this.nextInMs != null && !this.deadlineConsumed) this.armTicker();
-        if (!wasMounting) this.announce(this.localize('pollResumedAnnounce'));
+        if (!wasMounting && this.active) this.announce(this.localize('pollResumedAnnounce'));
       }
     }
     if (changed.has('active')) {
@@ -333,7 +333,10 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     this.due = false;
     this.remainingMs = nextInMs;
     this.freezeRemainder(nextInMs);
-    if (this.isConnected && this.active && !this.paused) this.armTicker();
+    if (this.isConnected && this.active && !this.paused) {
+      if (this.isUpdatePending && !this.hasUpdated) this.armAfterUpdate = true;
+      else this.armTicker();
+    }
   }
 
   private armTicker(): void {
@@ -370,9 +373,10 @@ export class LyraPollStatus extends LyraElement<LyraPollStatusEventMap> {
     this.tickTimer.cancel();
   }
 
-  /** Runs from updated() or a tick timer, both after a render drew the live region. */
+  /** Runs from updated() or a tick timer, once a render has drawn an upgraded live region. */
   private announce(text: string): void {
-    const region = this.liveRegion!;
+    const region = this.liveRegion;
+    if (!region || typeof region.announce !== 'function') return;
     region.mode = 'polite';
     region.announce(text, { force: true });
   }

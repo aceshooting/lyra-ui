@@ -141,6 +141,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Viri',
   thinkingPanelLabel: 'Razmišljanje',
   promptQueueAttachmentLimit: 'Prikazanih je {shown} od {total} ohranjenih prilog.',
+  handoffLabel: 'Predaja agentu',
   handoffToAgent: 'Preneseno na {agent}',
   handoffFromToAgent: 'Preneseno z {from} na {to}',
   thinking: 'Razmišljanje …',

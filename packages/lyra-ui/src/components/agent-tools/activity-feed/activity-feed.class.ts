@@ -10,7 +10,8 @@ import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import type { LyraFrame, LyraVariant, LyraSize } from '../../../internal/variants.js';
 import type { LyraTranscriptMode } from '../../../internal/shared-unions.js';
-import { nextId } from '../../../internal/a11y.js';
+import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
+import { LYRA_CONTEXT_UPDATE } from '../../../internal/context-update.js';
 import {
   acquireResolvedAriaRelationship,
   type ResolvedAriaRelationshipLease,
@@ -420,7 +421,10 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     ensureLazyChildren(this, 'activity-feed');
     const explicitRefresh = this.explicitRowRefresh;
     this.explicitRowRefresh = false;
-    if (explicitRefresh || ['withTimestamps', 'formatTimestamp', 'renderText', 'locale', 'strings'].some(name => changed.has(name))) {
+    if (
+      explicitRefresh ||
+      ['withTimestamps', 'formatTimestamp', 'renderText', 'locale', 'strings', LYRA_CONTEXT_UPDATE].some(name => changed.has(name))
+    ) {
       this.virtualListEl?.requestUpdate?.();
     }
     this.syncListRelationships();
@@ -737,7 +741,7 @@ export class LyraActivityFeed extends LyraElement<LyraActivityFeedEventMap> {
     const fallbackLabel = this.localize('activityFeedLabel');
     const label = this.label == null ? fallbackLabel : this.label;
     const headerText = this.mode === 'live' ? entries[entries.length - 1]?.text ?? '' : this.completedStepsSummary(entries.length);
-    const listAriaLabel = this.getAttribute('aria-label') ?? fallbackLabel;
+    const listAriaLabel = hostAriaLabel(this) ?? fallbackLabel;
     const headerAriaLabel = `${label} ${headerText}`.trim() ? nothing : fallbackLabel;
     const virtualized = entries.length > this.effectiveVirtualizeAt;
     const inputLimit = this.inputLimitMessage();

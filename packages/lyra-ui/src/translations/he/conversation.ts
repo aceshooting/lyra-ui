@@ -157,7 +157,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'מקורות',
   promptInputAttachments: 'קבצים מצורפים',
   promptQueueItemAttachments: 'קבצים מצורפים לבקשה {index}',
-  handoffLabel: 'העברה לסוכן',
   usageBadgeLabel: 'שימוש',
   usageBadgeTokensIn: '{count} בקלט',
   usageBadgeTokensOut: '{count} בפלט',

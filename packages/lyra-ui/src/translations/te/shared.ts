@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'మూలాలు',
   thinkingPanelLabel: 'ఆలోచన',
   promptQueueAttachmentLimit: 'నిల్వ ఉంచిన {total} జోడింపుల్లో {shown} చూపబడుతున్నాయి.',
+  handoffLabel: 'ఏజెంట్‌కు అప్పగింత',
   handoffToAgent: '{agent}కు బదిలీ చేశారు',
   handoffFromToAgent: '{from} నుంచి {to}కు బదిలీ చేశారు',
   thinking: 'ఆలోచిస్తోంది…',

@@ -422,3 +422,44 @@ it('handles a non-serializable review object without throwing during render', as
   `);
   expect(el.shadowRoot!.querySelector('lr-rubric-form') !== null).to.equal(true);
 });
+
+it('synchronously gates all legacy review events when disabled flips before the rubric form re-renders', async () => {
+  const el = await fixture<LyraEvalResult>(html`
+    <lr-eval-result
+      .runs=${RUNS}
+      .columns=${COLUMNS}
+      .rubricKeys=${RUBRIC_KEYS}
+      selected-run-id="run-b"
+      review-skippable
+    ></lr-eval-result>
+  `);
+  const form = el.shadowRoot!.querySelector<LyraRubricForm>('[part="review"]')!;
+  const events: string[] = [];
+  for (const type of ['lr-review-input', 'lr-review-validity-change', 'lr-review-submit', 'lr-review-skip']) {
+    el.addEventListener(type, () => events.push(type));
+  }
+  const dispatchAll = (): void => {
+    form.dispatchEvent(new CustomEvent('lr-input', { bubbles: true, composed: true, detail: { value: { accuracy: 3 } } }));
+    form.dispatchEvent(new CustomEvent('lr-validity-change', { bubbles: true, composed: true, detail: { valid: true, errors: {} } }));
+    form.dispatchEvent(new CustomEvent('lr-submit', { bubbles: true, composed: true, detail: { itemId: 'run-b', value: { accuracy: 3 } } }));
+    form.dispatchEvent(new CustomEvent('lr-skip', { bubbles: true, composed: true, detail: { itemId: 'run-b' } }));
+  };
+
+  el.disabled = true;
+  expect(form.disabled).to.equal(false);
+  dispatchAll();
+  expect(events).to.deep.equal([]);
+
+  await el.updateComplete;
+  expect(form.disabled).to.equal(true);
+
+  el.disabled = false;
+  await el.updateComplete;
+  dispatchAll();
+  expect(events).to.deep.equal([
+    'lr-review-input',
+    'lr-review-validity-change',
+    'lr-review-submit',
+    'lr-review-skip',
+  ]);
+});

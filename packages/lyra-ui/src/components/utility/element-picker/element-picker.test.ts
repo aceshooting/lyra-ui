@@ -2,6 +2,7 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import type { LyraElementPickDetail, LyraElementPicker } from './element-picker.class.js';
 import { describePickedElement } from './element-picker-label.js';
+import { pickableChildren } from './element-picker-tree.js';
 import { resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
@@ -583,6 +584,59 @@ describe('<lr-element-picker>', () => {
     const box = tooltip.getBoundingClientRect();
     expect(box.top).to.be.at.least(0);
     expect(box.bottom).to.be.at.most(document.documentElement.clientHeight + 0.5);
+  });
+
+  it('mounts the shared polite announcement sink eagerly on connect', async () => {
+    const { picker } = await stage();
+    expect(picker.active).to.equal(false);
+    expect(document.querySelector('[data-lr-live-region="polite"]') !== null).to.equal(true);
+  });
+
+  it('ignores IME keyCode 229 and Shift-modified keys during keyboard navigation', async () => {
+    const { picker, root } = await stage();
+    await activate(picker);
+    await moveTo(root.querySelector('#para')!);
+    await waitUntil(() => highlightedId(picker) === 'para', 'hovered');
+
+    const imeArrow = new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, composed: true, cancelable: true });
+    Object.defineProperty(imeArrow, 'keyCode', { value: 229 });
+    document.dispatchEvent(imeArrow);
+    expect(imeArrow.defaultPrevented).to.equal(false);
+    expect(highlightedId(picker)).to.equal('para');
+
+    const shiftArrow = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shiftArrow);
+    expect(shiftArrow.defaultPrevented).to.equal(false);
+    expect(highlightedId(picker)).to.equal('para');
+
+    const shiftEnter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      shiftKey: true,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(shiftEnter);
+    expect(shiftEnter.defaultPrevented).to.equal(false);
+    expect(picker.active).to.equal(true);
+  });
+
+  it('walks children of a non-HTML slot element without throwing', async () => {
+    const { root } = await stage();
+    const foreignSlot = document.createElementNS('urn:example', 'slot');
+    const child = document.createElement('div');
+    child.id = 'foreign-slot-child';
+    child.style.cssText = 'inline-size:60px;block-size:20px';
+    foreignSlot.append(child);
+    root.append(foreignSlot);
+
+    expect(pickableChildren(foreignSlot, () => false).map((node) => node.id)).to.deep.equal(['foreign-slot-child']);
   });
 });
 

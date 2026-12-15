@@ -204,7 +204,7 @@ export class LyraAgentEvalDashboard extends LyraElement<LyraAgentEvalDashboardEv
   private formatMetric(metric: AgentEvaluationMetric, value = metric.value): string {
     // An unmeasured value is no data, never a measured zero.
     if (!Number.isFinite(value)) return this.localize('noData');
-    const safe = value;
+    const safe = value + 0;
     const tiny = safe !== 0 && Math.abs(safe) < 0.01;
     const digits = (fractionDigits: number): Intl.NumberFormatOptions =>
       tiny ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: fractionDigits };

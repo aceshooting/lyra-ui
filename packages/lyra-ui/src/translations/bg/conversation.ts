@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Източници',
   promptInputAttachments: 'Прикачени файлове',
   promptQueueItemAttachments: 'Прикачени файлове към заявка {index}',
-  handoffLabel: 'Предаване към агент',
   usageBadgeLabel: 'Използване',
   usageBadgeTokensIn: '{count} вход',
   usageBadgeTokensOut: '{count} изход',

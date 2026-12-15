@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Kilder',
   promptInputAttachments: 'Vedhæftede filer',
   promptQueueItemAttachments: 'Vedhæftede filer til prompt {index}',
-  handoffLabel: 'Overdragelse mellem agenter',
   usageBadgeLabel: 'Forbrug',
   usageBadgeTokensIn: '{count} ind',
   usageBadgeTokensOut: '{count} ud',

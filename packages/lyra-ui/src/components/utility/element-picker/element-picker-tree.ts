@@ -17,7 +17,7 @@ function isDisplayContents(element: Element): boolean {
  * assigned elements (or fallback content), or its own children. */
 function composedChildElements(element: Element): Element[] {
   if (element.shadowRoot) return [...element.shadowRoot.children];
-  if (element.localName === 'slot') {
+  if (element.localName === 'slot' && typeof (element as Partial<HTMLSlotElement>).assignedElements === 'function') {
     const assigned = (element as HTMLSlotElement).assignedElements();
     return assigned.length > 0 ? assigned : [...element.children];
   }

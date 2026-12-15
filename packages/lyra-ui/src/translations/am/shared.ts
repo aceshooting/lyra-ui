@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'ምንጮች',
   thinkingPanelLabel: 'በማሰብ ላይ',
   promptQueueAttachmentLimit: 'ከተቀመጡት {total} አባሪዎች {shown} እየታዩ ነው።',
+  handoffLabel: 'ወደ ወኪል ማስተላለፍ',
   handoffToAgent: 'ወደ {agent} ተላልፏል',
   handoffFromToAgent: 'ከ{from} ወደ {to} ተላልፏል',
   thinking: 'በማሰብ ላይ…',

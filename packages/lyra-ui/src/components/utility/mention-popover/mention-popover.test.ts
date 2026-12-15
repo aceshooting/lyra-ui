@@ -3,7 +3,8 @@ import { fixture, expect, oneEvent, html, waitUntil } from '@open-wc/testing';
 import '../../lr-mention-popover.js';
 import type { LyraMentionItem, LyraMentionPopover, LyraMentionSelectDetail } from '../../lr-mention-popover.js';
 import { ignoreResizeObserverLoopErrors } from '../../../../test/resize-observer-noise.js';
-import { resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting, type DeferredOperationHandle } from '../../../internal/anchored-overlay-runtime.js';
 import { registerLyraLocale } from '../../../internal/localization.js';
@@ -2094,5 +2095,303 @@ it('reports a close caused by a placement failure with lr-mention-close', async 
     expect(el.open).to.equal(false);
   } finally {
     __setAnchoredOverlayRuntimeLoaderForTesting(undefined);
+  }
+});
+
+it('uses a valid listbox exit transition shorthand and cancels pending exit settles on reopen, disconnect, and adoption', async () => {
+  const el = await openWithItems();
+  el.style.setProperty('--lr-transition-fast', '1000ms ease-out');
+  el.style.setProperty('--lr-duration-fast', '1000ms');
+  await el.updateComplete;
+  const box = listbox(el);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    expect(getComputedStyle(box).transitionProperty).to.include('visibility');
+    expect(getComputedStyle(box).transitionDuration).to.not.equal('0s');
+  }
+
+  let activeEndListeners = 0;
+  const originalAdd = box.addEventListener.bind(box);
+  const originalRemove = box.removeEventListener.bind(box);
+  box.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) => {
+    if (type === 'transitionend') activeEndListeners += 1;
+    originalAdd(type, listener, options);
+  }) as typeof box.addEventListener;
+  box.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
+    if (type === 'transitionend') activeEndListeners = Math.max(0, activeEndListeners - 1);
+    originalRemove(type, listener, options);
+  }) as typeof box.removeEventListener;
+
+  const originalSetTimeout = window.setTimeout;
+  const originalClearTimeout = window.clearTimeout;
+  const settleTimers: number[] = [];
+  const clearedTimers = new Set<number>();
+  window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id = Reflect.apply(originalSetTimeout, window, [handler, timeout, ...args]) as number;
+    if (typeof timeout === 'number' && timeout >= 1000) settleTimers.push(id);
+    return id;
+  }) as typeof window.setTimeout;
+  window.clearTimeout = ((id?: number) => {
+    if (typeof id === 'number') clearedTimers.add(id);
+    Reflect.apply(originalClearTimeout, window, [id]);
+  }) as typeof window.clearTimeout;
+
+  const parent = el.parentElement!;
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  try {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Reopen cancels an in-flight exit settle.
+    el.open = false;
+    await waitUntil(() => activeEndListeners === 1 && settleTimers.length >= 1, 'first exit settle started');
+    const firstTimer = settleTimers[settleTimers.length - 1]!;
+    el.open = true;
+    await el.updateComplete;
+    expect(activeEndListeners).to.equal(0);
+    expect(clearedTimers.has(firstTimer)).to.equal(true);
+
+    // Disconnect cancels an in-flight exit settle.
+    const countBeforeDisconnect = settleTimers.length;
+    el.open = false;
+    await waitUntil(() => activeEndListeners === 1 && settleTimers.length > countBeforeDisconnect, 'second exit settle started');
+    const secondTimer = settleTimers[settleTimers.length - 1]!;
+    el.remove();
+    expect(activeEndListeners).to.equal(0);
+    expect(clearedTimers.has(secondTimer)).to.equal(true);
+
+    // Adoption cancels an in-flight exit settle.
+    parent.append(el);
+    el.open = true;
+    await el.updateComplete;
+    await waitFor(() => getComputedStyle(box).visibility, (visibility) => visibility === 'visible');
+    const countBeforeAdopt = settleTimers.length;
+    el.open = false;
+    await waitUntil(() => activeEndListeners === 1 && settleTimers.length > countBeforeAdopt, 'third exit settle started');
+    const thirdTimer = settleTimers[settleTimers.length - 1]!;
+    frame.contentDocument!.adoptNode(el);
+    expect(activeEndListeners).to.equal(0);
+    expect(clearedTimers.has(thirdTimer)).to.equal(true);
+  } finally {
+    window.setTimeout = originalSetTimeout;
+    window.clearTimeout = originalClearTimeout;
+    box.addEventListener = originalAdd;
+    box.removeEventListener = originalRemove;
+    el.anchor?.remove();
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('still emits lr-mention-close after a closed disconnect, closed adoption, or synchronous reopen', async () => {
+  const el = (await fixture(html`<lr-mention-popover></lr-mention-popover>`)) as LyraMentionPopover;
+  const anchor = document.createElement('div');
+  const frame = document.createElement('iframe');
+  document.body.append(anchor, frame);
+  const parent = el.parentElement!;
+  try {
+    el.anchor = anchor;
+    el.items = ITEMS;
+    await el.updateComplete;
+
+    // Closed disconnect must not leak silent-close state.
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    const afterDisconnect = oneEvent(el, 'lr-mention-close');
+    el.open = false;
+    await afterDisconnect;
+    await el.updateComplete;
+
+    // Closed adoption must not leak silent-close state.
+    frame.contentDocument!.adoptNode(el);
+    document.adoptNode(el);
+    parent.append(el);
+    await el.updateComplete;
+    el.open = true;
+    await el.updateComplete;
+    const afterAdopt = oneEvent(el, 'lr-mention-close');
+    el.open = false;
+    await afterAdopt;
+    await el.updateComplete;
+
+    // Disconnecting while open and immediately reconnecting + reopening must clear silent-close state.
+    el.open = true;
+    await el.updateComplete;
+    el.remove();
+    parent.append(el);
+    el.open = true;
+    await el.updateComplete;
+    const afterReopen = oneEvent(el, 'lr-mention-close');
+    el.open = false;
+    await afterReopen;
+  } finally {
+    el.remove();
+    anchor.remove();
+    frame.remove();
+  }
+});
+
+it('validates string types for suggestionId, icon, and description at render and commit boundaries', async () => {
+  const el = await openWithItems([
+    { suggestionId: 42, label: 'Untyped row', icon: { invalid: true }, description: 99 } as unknown as LyraMentionItem,
+    { suggestionId: '', label: 'Empty optionals', icon: '', description: '' },
+  ]);
+  try {
+    expect((el.items[0] as unknown as Record<string, unknown>)['suggestionId']).to.equal(42);
+    const optionEls = rows(el);
+    expect(optionEls.length).to.equal(2);
+    expect(optionEls[0]!.hasAttribute('data-id')).to.equal(false);
+    expect(optionEls[0]!.querySelector('[part="option-icon"]') === null).to.equal(true);
+    expect(optionEls[0]!.querySelector('[part="option-description"]') === null).to.equal(true);
+    expect(optionEls[1]!.getAttribute('data-id')).to.equal('');
+    expect(optionEls[1]!.querySelector('[part="option-icon"]') === null).to.equal(true);
+    expect(optionEls[1]!.querySelector('[part="option-description"]') === null).to.equal(true);
+
+    const selected = oneEvent(el, 'lr-mention-select');
+    optionEls[0]!.click();
+    expect((await selected).detail).to.deep.equal({
+      suggestionId: '',
+      index: 0,
+      label: 'Untyped row',
+    });
+  } finally {
+    el.anchor?.remove();
+  }
+});
+
+it('prevents mousedown default anywhere in the listbox, allows Escape without focus ownership, and ignores Shift+Enter/Shift+Tab', async () => {
+  const el = await openWithItems([]);
+  try {
+    const empty = el.shadowRoot!.querySelector<HTMLElement>('[part="empty"]')!;
+    const boxDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    listbox(el).dispatchEvent(boxDown);
+    expect(boxDown.defaultPrevented).to.equal(true);
+    const emptyDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    empty.dispatchEvent(emptyDown);
+    expect(emptyDown.defaultPrevented).to.equal(true);
+
+    el.items = ITEMS;
+    await el.updateComplete;
+    let selections = 0;
+    el.addEventListener('lr-mention-select', () => {
+      selections += 1;
+    });
+    for (const key of ['Enter', 'Tab'] as const) {
+      const shifted = new KeyboardEvent('keydown', { key, shiftKey: true, cancelable: true });
+      expect(el.handleKeyDown(shifted)).to.equal(false);
+      expect(shifted.defaultPrevented).to.equal(false);
+    }
+    expect(selections).to.equal(0);
+    expect(el.open).to.equal(true);
+
+    const textarea = document.createElement('textarea');
+    document.body.append(textarea);
+    try {
+      el.anchor = textarea;
+      await el.updateComplete;
+      expect(await el.focusActiveOption()).to.equal(true);
+      textarea.remove();
+      el.items = [];
+      await el.updateComplete;
+      expect(el.shadowRoot!.activeElement === listbox(el)).to.equal(true);
+      const closed = oneEvent(el, 'lr-mention-close');
+      const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      listbox(el).dispatchEvent(escape);
+      await closed;
+      expect(escape.defaultPrevented).to.equal(true);
+      expect(el.open).to.equal(false);
+    } finally {
+      textarea.remove();
+    }
+  } finally {
+    el.anchor?.remove();
+  }
+});
+
+it('gates admission-limit announcements on open state and omits aria-describedby while closed', async () => {
+  const el = (await fixture(html`<lr-mention-popover></lr-mention-popover>`)) as LyraMentionPopover;
+  const anchor = document.createElement('div');
+  document.body.append(anchor);
+  const notice = 'Candidate limit reached';
+  try {
+    el.anchor = anchor;
+    el.strings = { mentionInputLimit: notice };
+    el.items = ITEMS;
+    await el.updateComplete;
+    expect(listbox(el).hasAttribute('aria-describedby')).to.equal(false);
+
+    const before = politeAnnouncements().length;
+    const oversized: LyraMentionItem[] = [];
+    oversized.length = 10_001;
+    oversized[0] = { suggestionId: 'first', label: 'First' };
+    el.items = oversized;
+    await el.updateComplete;
+    expect(listbox(el).hasAttribute('aria-describedby')).to.equal(false);
+    expect(politeAnnouncements().slice(before)).to.not.include(notice);
+
+    el.open = true;
+    await el.updateComplete;
+    expect(politeAnnouncements().slice(before)).to.include(notice);
+
+    // Even when query produces zero matches (no active position), reopening still announces the limit.
+    el.open = false;
+    await el.updateComplete;
+    const beforeZeroMatches = politeAnnouncements().length;
+    el.query = 'zzz-no-match';
+    el.open = true;
+    await el.updateComplete;
+    expect(politeAnnouncements().slice(beforeZeroMatches)).to.include(notice);
+  } finally {
+    el.remove();
+    anchor.remove();
+  }
+});
+
+it('paints active, selected, and hovered options with system highlight colors under forced colors', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  let el: LyraMentionPopover | undefined;
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    el = await openWithItems();
+    el.style.setProperty('--lr-transition-interactive', 'none');
+    await el.updateComplete;
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'Highlight';
+    probe.style.color = 'HighlightText';
+    el.shadowRoot!.append(probe);
+    const highlight = getComputedStyle(probe).backgroundColor;
+    const highlightText = getComputedStyle(probe).color;
+    probe.remove();
+
+    const active = rows(el)[0]!;
+    const activeDescription = active.querySelector<HTMLElement>('[part="option-description"]')!;
+    const activeStyle = getComputedStyle(active);
+    expect(activeStyle.backgroundColor).to.equal(highlight);
+    expect(activeStyle.color).to.equal(highlightText);
+    expect(activeStyle.outlineStyle).to.equal('solid');
+    expect(getComputedStyle(activeDescription).color).to.equal(highlightText);
+
+    const hovered = rows(el)[2]!;
+    const hoveredDescription = hovered.querySelector<HTMLElement>('[part="option-description"]')!;
+    await hoverUntilMatched(hovered, 'forced-colors mention option never hovered');
+    await waitUntil(
+      () =>
+        getComputedStyle(hovered).backgroundColor === highlight &&
+        getComputedStyle(hovered).color === highlightText &&
+        getComputedStyle(hoveredDescription).color === highlightText,
+      'hovered option did not adopt forced-colors Highlight/HighlightText',
+    );
+    expect(getComputedStyle(hovered).outlineStyle).to.equal('solid');
+  } finally {
+    await resetMouse();
+    await setForcedColors('none');
+    el?.anchor?.remove();
+    el?.remove();
   }
 });

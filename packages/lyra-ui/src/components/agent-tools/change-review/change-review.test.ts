@@ -314,3 +314,19 @@ it('moves focus to the last surviving file after several trailing files are remo
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement === headers()[1]).to.equal(true);
 });
+
+it('normalizes file.path in multi-file hunk names and omits blank or non-string previousPath badges', async () => {
+  const el = await fixture<LyraChangeReview>(html`<lr-change-review .files=${[
+    { id: 'blank-path', path: '   ', previousPath: '   ', hunks: [{ id: 'h1', before: 'a', after: 'b' }] },
+    { id: 'padded', path: '  src/trimmed.ts  ', previousPath: '  src/old.ts  ', hunks: [{ id: 'h2', before: 'c', after: 'd' }] },
+    { id: 'non-string', path: null, previousPath: 42, hunks: [{ id: 'h3', before: 'e', after: 'f' }] },
+  ] as unknown as ChangeReviewFile[]}></lr-change-review>`);
+  const sections = [...el.shadowRoot!.querySelectorAll('[part="hunk"]')];
+  expect(sections.map((section) => section.getAttribute('aria-label'))).to.deep.equal([
+    'Change 1',
+    'Change 1 in src/trimmed.ts',
+    'Change 1',
+  ]);
+  const previousPaths = [...el.shadowRoot!.querySelectorAll('[part="previous-path"]')];
+  expect(previousPaths.map((node) => node.textContent)).to.deep.equal(['src/old.ts']);
+});

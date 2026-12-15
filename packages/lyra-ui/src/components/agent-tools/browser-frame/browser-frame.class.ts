@@ -1,4 +1,4 @@
-import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -136,6 +136,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['pings']);
+  protected static readonly appendOrderedCollectionProperties = Object.freeze(['pings']);
 
   static override styles = [LyraElement.styles, styles, srOnly, agentActionButtonStyles];
 
@@ -245,7 +246,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
     this.suppressNextStatusAnnouncement = false;
     if (!this.renderRoot.querySelector('[part="frame"]')) this.viewportObserver.clear();
     const notice = this.renderRoot.querySelector('[part="limit"]')?.textContent ?? '';
-    this.announcements.transition('ping-limit', notice ? 'limited' : 'ready', notice, 'polite');
+    this.announcements.transition('ping-limit', notice ? 'limited' : 'ready', notice, 'polite', true);
   }
 
   protected override firstUpdated(changed: PropertyValues<this>): void {
@@ -385,7 +386,7 @@ export class LyraBrowserFrame extends LyraElement<LyraBrowserFrameEventMap> {
             ></span>`,
           )}
         </div>
-        ${pings.length > MAX_RENDERED_PINGS ? html`<p part="limit" role="note">${this.localize('browserFramePingsLimit', undefined, {
+        ${pings.length > MAX_RENDERED_PINGS || Boolean(publicCollectionTruncation(this, 'pings')) ? html`<p part="limit" role="note">${this.localize('browserFramePingsLimit', undefined, {
           count: this.formatLocaleNumber(MAX_RENDERED_PINGS),
         })}</p>` : nothing}
       </div>

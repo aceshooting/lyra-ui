@@ -161,7 +161,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Sorsi',
   promptInputAttachments: 'Annessi',
   promptQueueItemAttachments: 'Annessi għall-prompt {index}',
-  handoffLabel: 'Trasferiment tal-aġent',
   usageBadgeLabel: 'Użu',
   usageBadgeTokensIn: '{count} deħlin',
   usageBadgeTokensOut: '{count} ħerġin',

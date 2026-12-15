@@ -2001,4 +2001,83 @@ describe('lr-icon naming, cloning and resolution hardening', () => {
     await aTimeout(10);
     expect(errors).to.deep.equal([]);
   });
+
+  it('validates custom-scheme icon URLs against the owning document realm rather than the defining realm', async () => {
+    const el = await fixture<LyraIcon>(html`<lr-icon></lr-icon>`);
+    const fetched: string[] = [];
+    const ownerLocation = { protocol: 'app:', host: 'shell', origin: 'app://shell' };
+    let ownerDocument!: Document;
+    const ownerView = {
+      get document() {
+        return ownerDocument;
+      },
+      URL,
+      Element,
+      CustomEvent,
+      MutationObserver,
+      location: ownerLocation,
+      getComputedStyle: window.getComputedStyle.bind(window),
+      setTimeout: window.setTimeout.bind(window),
+      clearTimeout: window.clearTimeout.bind(window),
+      fetch: (input: RequestInfo | URL) => {
+        fetched.push(String(input));
+        return Promise.resolve(svgResponse(CIRCLE_SVG));
+      },
+    } as unknown as Window & typeof globalThis;
+    ownerDocument = new Proxy(document, {
+      get(target, prop) {
+        if (prop === 'defaultView') return ownerView;
+        if (prop === 'baseURI') return 'app://shell/';
+        const value = Reflect.get(target, prop, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    Object.defineProperty(el, 'ownerDocument', { configurable: true, value: ownerDocument });
+    try {
+      const loaded = oneEvent(el, 'lr-load');
+      el.src = 'app://shell/icons/logo.svg';
+      const event = await loaded;
+      expect(event.detail.src).to.equal('app://shell/icons/logo.svg');
+      expect(fetched).to.deep.equal(['app://shell/icons/logo.svg']);
+      expect(el.shadowRoot!.querySelectorAll('[part="svg"] circle').length).to.equal(1);
+
+      const errored = oneEvent(el, 'lr-error');
+      el.src = 'app://other/icons/logo.svg';
+      await errored;
+      expect(fetched).to.deep.equal(['app://shell/icons/logo.svg']);
+    } finally {
+      el.remove();
+      delete (el as unknown as { ownerDocument?: Document }).ownerDocument;
+      __clearIconResourceCacheForTesting();
+    }
+  });
+
+  it('skips XML-illegal custom SVG attribute names and uncreatable elements without aborting sibling clones', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+    wrapper.innerHTML = '<lr-icon><path [invalid]="1" d="M4 12h16"></path></lr-icon>';
+    const el = wrapper.querySelector<LyraIcon>('lr-icon')!;
+    await el.updateComplete;
+    const cloned = el.shadowRoot!.querySelector<SVGElement>('svg > path[data-lr-custom-copy]')!;
+    expect(cloned !== null).to.equal(true);
+    expect(cloned.getAttribute('d')).to.equal('M4 12h16');
+
+    const originalCreateElementNS = document.createElementNS.bind(document);
+    document.createElementNS = ((namespace: string | null, qualifiedName: string, options?: ElementCreationOptions) => {
+      if (qualifiedName === 'bad') {
+        throw new DOMException('Invalid element name', 'InvalidCharacterError');
+      }
+      return originalCreateElementNS(namespace, qualifiedName, options);
+    }) as typeof document.createElementNS;
+    try {
+      const siblingWrapper = await fixture<HTMLDivElement>(html`<div></div>`);
+      siblingWrapper.innerHTML = '<lr-icon><bad></bad><path d="M2 6h20"></path></lr-icon>';
+      const siblingIcon = siblingWrapper.querySelector<LyraIcon>('lr-icon')!;
+      await siblingIcon.updateComplete;
+      const clonedSibling = siblingIcon.shadowRoot!.querySelector<SVGElement>('svg > path[data-lr-custom-copy]')!;
+      expect(clonedSibling !== null).to.equal(true);
+      expect(clonedSibling.getAttribute('d')).to.equal('M2 6h20');
+    } finally {
+      document.createElementNS = originalCreateElementNS;
+    }
+  });
 });

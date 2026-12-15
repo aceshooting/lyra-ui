@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: '출처',
   thinkingPanelLabel: '생각 중',
   promptQueueAttachmentLimit: '유지된 첨부 파일 {total}개 중 {shown}개를 표시합니다.',
+  handoffLabel: '에이전트 인계',
   handoffToAgent: '{agent}에게 인계됨',
   handoffFromToAgent: '{from}에서 {to}(으)로 인계됨',
   thinking: '생각 중…',

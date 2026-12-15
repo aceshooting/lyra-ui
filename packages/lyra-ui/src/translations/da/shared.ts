@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Kilder',
   thinkingPanelLabel: 'Tænkning',
   promptQueueAttachmentLimit: 'Viser {shown} af {total} bevarede vedhæftede filer.',
+  handoffLabel: 'Overdragelse mellem agenter',
   handoffToAgent: 'Overdraget til {agent}',
   handoffFromToAgent: 'Overdraget fra {from} til {to}',
   thinking: 'Tænker…',

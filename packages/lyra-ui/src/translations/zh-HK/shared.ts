@@ -7,6 +7,7 @@ import { registerLyraLocaleDelta } from '../../internal/localization-runtime.js'
 import type { LyraLocaleStrings } from '../../internal/localization.js';
 
 const strings: LyraLocaleStrings = {
+  handoffLabel: '智能體交接',
   promptStudioRoleUser: '用戶',
 };
 

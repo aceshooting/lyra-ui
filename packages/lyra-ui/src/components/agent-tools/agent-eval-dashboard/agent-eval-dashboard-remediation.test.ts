@@ -138,4 +138,23 @@ describe('lr-agent-eval-dashboard remediation', () => {
       expect(node.scrollWidth, part).to.be.at.most(Math.ceil(node.getBoundingClientRect().width) + 1);
     }
   });
+
+  it('normalizes negative zero across all metric formats', async () => {
+    const el = await fixture<LyraAgentEvalDashboard>(html`<lr-agent-eval-dashboard
+      without-chart
+      locale="en-US"
+      .metrics=${[
+        { id: 'num', label: 'Num', value: -0 },
+        { id: 'pct', label: 'Pct', value: -0, format: 'percent' },
+        { id: 'cur', label: 'Cur', value: -0, format: 'currency' },
+        { id: 'ms', label: 'Ms', value: -0, format: 'milliseconds' },
+      ]}
+    ></lr-agent-eval-dashboard>`);
+    const formatted = (id: string): string =>
+      (el.shadowRoot!.querySelector(`[part="metric"][data-metric-id="${id}"] lr-stat`) as HTMLElement & { value: string }).value;
+    expect(formatted('num')).to.equal('0');
+    expect(formatted('pct')).to.equal('0%');
+    expect(formatted('cur')).to.equal('$0.00');
+    expect(formatted('ms')).to.equal('0ms');
+  });
 });

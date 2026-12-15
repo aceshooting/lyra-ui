@@ -50,6 +50,37 @@ it('suppresses stale load-failure updates after disconnect or when the schema be
   }
 });
 
+it('retries lazy form registration on reconnect when the form child is still undefined', async () => {
+  let attempts = 0;
+  let rejectFirst: ((reason?: unknown) => void) | undefined;
+  activeLoader = () => {
+    attempts += 1;
+    if (attempts === 1) return new Promise((_, reject) => { rejectFirst = reject; });
+    return Promise.reject(new Error('retry failed'));
+  };
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  const el = document.createElement('lr-agent-question') as LyraAgentQuestion;
+  try {
+    el.requestId = 'q-retry';
+    el.schema = schema;
+    document.body.append(el);
+    await waitUntil(() => attempts === 1 && rejectFirst !== undefined, 'initial lazy form load started');
+    el.remove();
+    rejectFirst!(new Error('detached load failure'));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+
+    document.body.append(el);
+    await waitUntil(() => attempts === 2, 'reconnecting retries lazy form registration');
+    await waitUntil(() => (el.shadowRoot!.querySelector('[part="error"]')?.textContent ?? '') !== '', 'retry failure is surfaced');
+  } finally {
+    el.remove();
+    console.warn = originalWarn;
+    activeLoader = originalLoad;
+  }
+});
+
 it('renders the question with a load-error notice when the form chunk fails, then retries on a later render', async () => {
   let failing = true;
   activeLoader = () => failing ? Promise.reject(new Error('chunk failed')) : originalLoad();
@@ -60,24 +91,41 @@ it('renders the question with a load-error notice when the form chunk fails, the
       .schema=${schema}></lr-agent-question>`);
     const sibling = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q-sib" message="Second?"
       .schema=${schema}></lr-agent-question>`);
-    const accept = (): HTMLButtonElement => el.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!;
+    const reconnected = document.createElement('lr-agent-question') as LyraAgentQuestion;
+    reconnected.requestId = 'q-reconnected';
+    reconnected.schema = schema;
+    document.body.append(reconnected);
+    const accept = (host = el): HTMLButtonElement => host.shadowRoot!.querySelector<HTMLButtonElement>('[data-action="accept"]')!;
     const errorText = (host = el): string => host.shadowRoot!.querySelector('[part="error"]')?.textContent ?? '';
-    await waitUntil(() => errorText() !== '' && errorText(sibling) !== '', 'the failed load is reported');
-    expect(errorText()).to.equal('This component could not be loaded.');
-    expect(el.shadowRoot!.querySelector('[part="message"]')?.textContent).to.equal('Which name?');
-    expect(accept().disabled).to.equal(true);
-    expect(el.shadowRoot!.querySelector('[data-action="decline"]')?.hasAttribute('disabled')).to.equal(false);
+    try {
+      await waitUntil(
+        () => errorText() !== '' && errorText(sibling) !== '' && errorText(reconnected) !== '',
+        'the failed load is reported',
+      );
+      expect(errorText()).to.equal('This component could not be loaded.');
+      expect(el.shadowRoot!.querySelector('[part="message"]')?.textContent).to.equal('Which name?');
+      expect(accept().disabled).to.equal(true);
+      expect(el.shadowRoot!.querySelector('[data-action="decline"]')?.hasAttribute('disabled')).to.equal(false);
 
-    failing = false;
-    el.message = 'Which name now?';
-    await el.updateComplete;
-    await waitUntil(() => errorText() === '', 'a later render retries the registration');
-    expect(el.shadowRoot!.querySelector('lr-tool-param-form')?.matches(':defined')).to.equal(true);
-    expect(accept().disabled).to.equal(false);
+      reconnected.remove();
 
-    sibling.message = 'Second now?';
-    await sibling.updateComplete;
-    expect(errorText(sibling)).to.equal('');
+      failing = false;
+      el.message = 'Which name now?';
+      await el.updateComplete;
+      await waitUntil(() => errorText() === '', 'a later render retries the registration');
+      expect(el.shadowRoot!.querySelector('lr-tool-param-form')?.matches(':defined')).to.equal(true);
+      expect(accept().disabled).to.equal(false);
+
+      sibling.message = 'Second now?';
+      await sibling.updateComplete;
+      expect(errorText(sibling)).to.equal('');
+
+      document.body.append(reconnected);
+      await waitUntil(() => errorText(reconnected) === '', 'reconnecting clears stale formLoadFailed once defined');
+      expect(accept(reconnected).disabled).to.equal(false);
+    } finally {
+      reconnected.remove();
+    }
   } finally {
     console.warn = originalWarn;
     activeLoader = originalLoad;

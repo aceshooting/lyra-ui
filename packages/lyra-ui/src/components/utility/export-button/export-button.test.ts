@@ -10,6 +10,8 @@ import type {
   LyraExportFormatDescriptor,
 } from '../../lr-export-button.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { __setAnchoredOverlayRuntimeLoaderForTesting } from '../../../internal/anchored-overlay-runtime.js';
 
 const rows = [{ id: 'a', name: 'Alpha' }];
@@ -2539,4 +2541,272 @@ it('skips collection when a request removes the offered format', async () => {
   el.addEventListener('lr-export-request', () => { el.formats = ['json']; });
   el.shadowRoot!.querySelector('button')!.click();
   expect(collections).to.equal(0);
+});
+
+it('snapshots dense frozen rows and columns through own data descriptors without invoking getters', async () => {
+  const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+  const revocableRows = Proxy.revocable([{ id: 'a' }], {});
+  revocableRows.revoke();
+  expect(() => {
+    (el as unknown as { rows: unknown }).rows = revocableRows.proxy;
+  }).to.not.throw();
+  expect(el.rows).to.deep.equal([]);
+
+  let rowGetterCalls = 0;
+  const rowWithGetter: Record<string, unknown> = { id: 'a' };
+  Object.defineProperty(rowWithGetter, 'boom', {
+    enumerable: true,
+    get() {
+      rowGetterCalls += 1;
+      throw new Error('row getter must not run');
+    },
+  });
+  const sparseRows = new Array<unknown>(7);
+  Object.defineProperty(sparseRows, '1', {
+    enumerable: true,
+    get() {
+      rowGetterCalls += 1;
+      throw new Error('row index getter must not run');
+    },
+  });
+  sparseRows[2] = null;
+  sparseRows[3] = 42;
+  sparseRows[4] = ['nested'];
+  sparseRows[5] = rowWithGetter;
+  sparseRows[6] = { id: 'b', name: 'Beta' };
+
+  expect(() => {
+    (el as unknown as { rows: unknown }).rows = sparseRows;
+  }).to.not.throw();
+  expect(rowGetterCalls).to.equal(0);
+  expect(el.rows).to.deep.equal([{ id: 'a' }, { id: 'b', name: 'Beta' }]);
+  expect(Object.hasOwn(el.rows, 0)).to.equal(true);
+  expect(Object.isFrozen(el.rows)).to.equal(true);
+  expect(Object.isFrozen(el.rows[0])).to.equal(true);
+
+  const revocableColumns = Proxy.revocable([{ key: 'id', label: 'ID' }], {});
+  revocableColumns.revoke();
+  expect(() => {
+    (el as unknown as { columns: unknown }).columns = revocableColumns.proxy;
+  }).to.not.throw();
+  expect(el.columns).to.deep.equal([]);
+
+  let columnGetterCalls = 0;
+  const hostileColumn = {};
+  Object.defineProperty(hostileColumn, 'key', {
+    enumerable: true,
+    get() {
+      columnGetterCalls += 1;
+      throw new Error('column getter must not run');
+    },
+  });
+  const sparseColumns = new Array<unknown>(6);
+  sparseColumns[1] = null;
+  sparseColumns[2] = hostileColumn;
+  sparseColumns[3] = { key: 'missing-label' };
+  sparseColumns[4] = { key: 123, label: 'Bad key' };
+  sparseColumns[5] = { key: 'id', label: 'ID' };
+
+  expect(() => {
+    (el as unknown as { columns: unknown }).columns = sparseColumns;
+  }).to.not.throw();
+  expect(columnGetterCalls).to.equal(0);
+  expect(el.columns).to.deep.equal([{ key: 'id', label: 'ID' }]);
+  expect(Object.isFrozen(el.columns)).to.equal(true);
+  expect(Object.isFrozen(el.columns[0])).to.equal(true);
+});
+
+it('skips sparse holes and non-object entries returned by getRows during CSV and JSON export', async () => {
+  const revocableItem = Proxy.revocable({ id: 'revoked' }, {});
+  revocableItem.revoke();
+  const sparse = new Array<unknown>(6);
+  sparse[1] = null;
+  sparse[2] = 'primitive';
+  sparse[3] = ['array'];
+  sparse[4] = revocableItem.proxy;
+  sparse[5] = { id: 'a', name: 'Alpha' };
+
+  const el = await fixture<LyraExportButton>(html`<lr-export-button></lr-export-button>`);
+  el.getRows = () => sparse as readonly Record<string, unknown>[];
+  expect(await exportedCsv(el)).to.equal('id,name\r\na,Alpha');
+
+  el.formats = ['json'];
+  await el.updateComplete;
+  const originalCreateObjectURL = URL.createObjectURL.bind(URL);
+  let capturedBlob: Blob | undefined;
+  URL.createObjectURL = (blob: Blob) => {
+    capturedBlob = blob;
+    return originalCreateObjectURL(blob);
+  };
+  const completeEvent = oneEvent(el, 'lr-export-complete');
+  try {
+    el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!.click();
+    await completeEvent;
+  } finally {
+    URL.createObjectURL = originalCreateObjectURL;
+  }
+  expect(JSON.parse(await capturedBlob!.text())).to.deep.equal([{ id: 'a', name: 'Alpha' }]);
+});
+
+it('cancels the pending menu hide transition wait on reopen, disconnect, and adoption', async () => {
+  const el = await fixture<LyraExportButton>(
+    html`<lr-export-button open .formats=${['csv', 'json']} style="--lr-transition-fast: 750ms"></lr-export-button>`,
+  );
+  const menu = await waitForOpenMenu(el);
+  let activeTransitionEnd = 0;
+  let totalTransitionEnd = 0;
+  const activeTimers = new Set<number>();
+  const originalAdd = menu.addEventListener.bind(menu);
+  const originalRemove = menu.removeEventListener.bind(menu);
+  const originalSetTimeout = window.setTimeout.bind(window);
+  const originalClearTimeout = window.clearTimeout.bind(window);
+
+  menu.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) => {
+    if (type === 'transitionend') {
+      activeTransitionEnd += 1;
+      totalTransitionEnd += 1;
+    }
+    return originalAdd(type, listener, options);
+  }) as typeof menu.addEventListener;
+  menu.removeEventListener = ((type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | EventListenerOptions) => {
+    if (type === 'transitionend') activeTransitionEnd -= 1;
+    return originalRemove(type, listener, options);
+  }) as typeof menu.removeEventListener;
+  window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
+    const id = originalSetTimeout(handler, timeout, ...args);
+    if (timeout === 800) activeTimers.add(id);
+    return id;
+  }) as typeof window.setTimeout;
+  window.clearTimeout = ((id?: number) => {
+    if (typeof id === 'number') activeTimers.delete(id);
+    return originalClearTimeout(id);
+  }) as typeof window.clearTimeout;
+
+  try {
+    const host = el.parentElement!;
+
+    el.open = false;
+    await waitUntil(() => totalTransitionEnd === 1 && activeTransitionEnd === 1, 'close registered hide settle');
+    expect(activeTimers.size).to.equal(1);
+
+    el.open = true;
+    await el.updateComplete;
+    expect(activeTransitionEnd).to.equal(0);
+    expect(activeTimers.size).to.equal(0);
+
+    await waitForOpenMenu(el);
+    el.open = false;
+    await waitUntil(() => totalTransitionEnd === 2 && activeTransitionEnd === 1, 'second close registered hide settle');
+    expect(activeTimers.size).to.equal(1);
+
+    el.remove();
+    expect(activeTransitionEnd).to.equal(0);
+    expect(activeTimers.size).to.equal(0);
+
+    host.append(el);
+    el.open = true;
+    await waitForOpenMenu(el);
+    el.open = false;
+    await waitUntil(() => totalTransitionEnd === 3 && activeTransitionEnd === 1, 'third close registered hide settle');
+    expect(activeTimers.size).to.equal(1);
+
+    el.adoptedCallback();
+    expect(activeTransitionEnd).to.equal(0);
+    expect(activeTimers.size).to.equal(0);
+  } finally {
+    menu.addEventListener = originalAdd;
+    menu.removeEventListener = originalRemove;
+    window.setTimeout = originalSetTimeout;
+    window.clearTimeout = originalClearTimeout;
+  }
+});
+
+it('paints high-contrast hover and active indicators on triggers and menu items under forced colors', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-export-button
+        id="default"
+        .formats=${['csv', 'json']}
+        style="--lr-transition-interactive: none; --lr-transition-fast: 0s"
+      ></lr-export-button>
+      <lr-export-button
+        id="plain"
+        appearance="plain"
+        .formats=${['csv', 'json']}
+        style="--lr-transition-interactive: none; --lr-transition-fast: 0s"
+      ></lr-export-button>
+    </div>
+  `);
+  const probe = document.createElement('div');
+  probe.style.backgroundColor = 'Highlight';
+  probe.style.color = 'HighlightText';
+  wrapper.append(probe);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const highlightBg = getComputedStyle(probe).backgroundColor;
+    const highlightText = getComputedStyle(probe).color;
+
+    for (const id of ['default', 'plain'] as const) {
+      const el = wrapper.querySelector<LyraExportButton>(`#${id}`)!;
+      const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="trigger"]')!;
+      await hoverUntilMatched(trigger, `${id} trigger hover`);
+      await waitUntil(
+        () =>
+          getComputedStyle(trigger).backgroundColor === highlightBg &&
+          getComputedStyle(trigger).color === highlightText &&
+          getComputedStyle(trigger).outlineStyle === 'solid',
+        `${id} trigger forced-colors hover`,
+      );
+      await sendMouse({ type: 'down' });
+      await waitUntil(
+        () => getComputedStyle(trigger).outlineStyle === 'double',
+        `${id} trigger forced-colors active`,
+      );
+      await resetMouse();
+    }
+
+    const menuHost = wrapper.querySelector<LyraExportButton>('#default')!;
+    menuHost.open = true;
+    await menuHost.updateComplete;
+    await waitForOpenMenu(menuHost);
+    const item = menuHost.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="menu-item"]')[1]!;
+    await hoverUntilMatched(item, 'menu-item hover');
+    await waitUntil(
+      () =>
+        getComputedStyle(item).backgroundColor === highlightBg &&
+        getComputedStyle(item).color === highlightText &&
+        getComputedStyle(item).outlineStyle === 'solid',
+      'menu-item forced-colors hover',
+    );
+    await sendMouse({ type: 'down' });
+    await waitUntil(
+      () => getComputedStyle(item).outlineStyle === 'double',
+      'menu-item forced-colors active',
+    );
+  } finally {
+    await resetMouse();
+    probe.remove();
+    await setForcedColors('none');
+  }
+});
+
+it('renders no template whitespace under inherited white-space: pre', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="white-space: pre">
+      <lr-export-button
+        open
+        .formats=${['csv', { formatId: 'json', label: 'JSON', description: 'Records' }]}
+        style="--lr-transition-fast: 0s"
+      ></lr-export-button>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraExportButton>('lr-export-button')!;
+  const menu = await waitForOpenMenu(el);
+  menu.style.whiteSpace = 'pre';
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });

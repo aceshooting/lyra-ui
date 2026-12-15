@@ -1,5 +1,12 @@
 import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import {
+  MISSING_OWN_DATA_DESCRIPTOR,
+  UNSAFE_OWN_DATA_DESCRIPTOR,
+  getOwnDataDescriptor,
+  readOwnArrayLength,
+  readOwnDataValue,
+} from '../../../internal/data-descriptors.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import type { LyraPageSource, LyraPageResult, LyraSourceRecord } from '../../../data-sources.js';
@@ -23,7 +30,6 @@ import type { LyraFileInputEventMap } from '../../media/file-input/file-input.cl
 import type { LyraExportFormatOption, LyraExportButtonEventMap } from '../../utility/export-button/export-button.class.js';
 import { styles } from './eval-dataset.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
-import { firstByIdentity } from '../../../internal/collection-identity.js';
 import { AnnouncementSinkController, Announcer } from '../../../internal/announcer.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -34,8 +40,77 @@ import { LYRA_DEFAULT_tagFacetLimit, LYRA_DEFAULT_viewerSearchMatchCount } from 
 
 const MAX_RENDERED_EXAMPLES = 100;
 const MAX_TAG_FACETS = 500;
+const MAX_EXAMPLE_TAGS = 10_000;
 
 const rowKey = (row: EvalExample): string => row.id;
+
+function safeExampleText(value: unknown): string | undefined {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return String(value);
+  return undefined;
+}
+
+/** Projects only display fields without touching opaque metadata or invoking accessors. */
+function projectEvalExample(candidate: unknown): EvalExample | undefined {
+  if (candidate === null || typeof candidate !== 'object') return undefined;
+  try {
+    const idDescriptor = getOwnDataDescriptor(candidate, 'id');
+    if (
+      idDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+      idDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      typeof idDescriptor.value !== 'string' ||
+      idDescriptor.value.trim().length === 0
+    ) {
+      return undefined;
+    }
+    const id = idDescriptor.value;
+
+    const inputDescriptor = getOwnDataDescriptor(candidate, 'input');
+    const input =
+      inputDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && inputDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
+        ? (safeExampleText(inputDescriptor.value) ?? '')
+        : '';
+
+    const expectedDescriptor = getOwnDataDescriptor(candidate, 'expectedOutput');
+    const expectedOutput =
+      expectedDescriptor !== MISSING_OWN_DATA_DESCRIPTOR && expectedDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR
+        ? safeExampleText(expectedDescriptor.value)
+        : undefined;
+
+    const tagsDescriptor = getOwnDataDescriptor(candidate, 'tags');
+    let tags: readonly string[] | undefined;
+    if (
+      tagsDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
+      tagsDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+      isRuntimeArray(tagsDescriptor.value)
+    ) {
+      const rawLength = readOwnArrayLength(tagsDescriptor.value);
+      if (rawLength !== undefined) {
+        const length = Math.min(rawLength, MAX_EXAMPLE_TAGS);
+        const clean: string[] = [];
+        for (let index = 0; index < length; index++) {
+          const entry = getOwnDataDescriptor(tagsDescriptor.value, String(index));
+          if (
+            entry === MISSING_OWN_DATA_DESCRIPTOR ||
+            entry === UNSAFE_OWN_DATA_DESCRIPTOR ||
+            typeof entry.value !== 'string'
+          ) continue;
+          clean.push(entry.value);
+        }
+        tags = clean;
+      }
+    }
+
+    return {
+      id,
+      input,
+      ...(expectedOutput === undefined ? {} : { expectedOutput }),
+      ...(tags === undefined ? {} : { tags }),
+    };
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * One row of an evaluation dataset -- a single labeled test case an eval run scores a
@@ -225,12 +300,11 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated && this.sourceMode && this.selectedId !== null) this.clearSelection();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.resultAnnouncer.setTimerHost(ownerWindow);
+    this.resultAnnouncer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
   }
 
   override disconnectedCallback(): void {
-    this.resultAnnouncer.cancel();
+    this.resultAnnouncer.setTimerHost(undefined);
     this.resultCountPending = false;
     super.disconnectedCallback();
   }
@@ -238,8 +312,13 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.limitAnnouncements.adopted();
-    const ownerWindow = this.ownerDocument.defaultView;
-    if (ownerWindow) this.resultAnnouncer.setTimerHost(ownerWindow);
+    this.resultAnnouncer.setTimerHost(this.ownerDocument.defaultView ?? undefined);
+    this.sourceInputs = undefined;
+    this.sourceFailure = undefined;
+    this.sourceResult = undefined;
+    this.sourceRows = [];
+    this.sourceTags = [];
+    this.sourceFacetLabels.clear();
     this.sourcePages.adopted();
   }
 
@@ -330,7 +409,7 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     let units = id.length + input.length + (expectedOutput?.length ?? 0);
     const tags: string[] = [];
     if (rawTags !== undefined) {
-      if (!Array.isArray(rawTags)) throw new TypeError('Invalid source tags');
+      if (!isRuntimeArray(rawTags)) throw new TypeError('Invalid source tags');
       const length = readOwnSourceField(rawTags, 'length', isCurrent, true);
       if (typeof length !== 'number' || length > MAX_TAG_FACETS) throw new RangeError('Invalid source tags');
       for (let i = 0; i < length; i++) {
@@ -374,7 +453,14 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
 
   private acceptSourcePage(): void {
     const result = this.sourcePages.state.result;
-    if (!result || result === this.sourceResult) return;
+    if (!result) {
+      this.sourceResult = undefined;
+      this.sourceRows = [];
+      this.sourceTags = [];
+      this.sourceFacetLabels.clear();
+      return;
+    }
+    if (result === this.sourceResult) return;
     this.sourceResult = result; this.sourceRows = result.rows.map(record => record.value);
     this.sourceTags = result.tags!.values.map(facet => facet.key);
     this.sourceFacetLabels = new Map(result.tags!.values.map(facet => [facet.key, facet.label]));
@@ -475,22 +561,20 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   private get normalizedExamples(): EvalExample[] {
     if (this.normalizedFor !== this.examples) {
       this.normalizedFor = this.examples;
-      const deduped = firstByIdentity(isRuntimeArray(this.examples) ? this.examples : [], (example) => example.id);
-      // A malformed `tags` value (or non-string entry) must not reach the consumers below, which expect strings.
-      this.normalizedCache = deduped.map((example) => {
-        if (example.tags === undefined) return example;
-        if (!isRuntimeArray(example.tags)) return { ...example, tags: undefined };
-        let clean: string[] | undefined;
-        for (let index = 0; index < example.tags.length; index++) {
-          const entry = example.tags[index];
-          if (typeof entry === 'string') {
-            clean?.push(entry);
-          } else if (!clean) {
-            clean = example.tags.slice(0, index) as string[];
-          }
+      const projected: EvalExample[] = [];
+      if (isRuntimeArray(this.examples)) {
+        const length = readOwnArrayLength(this.examples) ?? 0;
+        const seen = new Set<string>();
+        for (let index = 0; index < length; index++) {
+          const entry = getOwnDataDescriptor(this.examples, String(index));
+          if (entry === MISSING_OWN_DATA_DESCRIPTOR || entry === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+          const row = projectEvalExample(entry.value);
+          if (!row || seen.has(row.id)) continue;
+          seen.add(row.id);
+          projected.push(row);
         }
-        return clean ? { ...example, tags: clean } : example;
-      });
+      }
+      this.normalizedCache = projected;
     }
     return this.normalizedCache;
   }
@@ -498,8 +582,19 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
   private explicitRefresh = 0;
   private normalizedRefresh = 0;
   private filterMemo?: { inputs: unknown[]; rows: EvalExample[] };
-  private readonly searchCorpus = createHaystackMemo<EvalExample>((example, locale) =>
-    [example.input, example.expectedOutput ?? '', ...(example.tags ?? [])].join(' ').toLocaleLowerCase(resolveIntlLocale(locale)));
+  private readonly searchCorpus = createHaystackMemo<EvalExample>((example, locale) => {
+    const parts: string[] = [];
+    const input = safeExampleText(example.input);
+    if (input !== undefined) parts.push(input);
+    const expectedOutput = safeExampleText(example.expectedOutput);
+    if (expectedOutput !== undefined) parts.push(expectedOutput);
+    if (isRuntimeArray(example.tags)) {
+      for (const tag of example.tags) {
+        if (typeof tag === 'string') parts.push(tag);
+      }
+    }
+    return parts.join(' ').toLocaleLowerCase(resolveIntlLocale(locale));
+  });
 
   override requestUpdate(...args: Parameters<LyraElement['requestUpdate']>): void {
     if (args[0] === undefined) this.explicitRefresh = (this.explicitRefresh ?? 0) + 1;
@@ -641,7 +736,10 @@ export class LyraEvalDataset extends LyraElement<LyraEvalDatasetEventMap> {
     e.stopPropagation();
     if (this.disabled) return;
     if (this.sourceBlocked || (this.sourceMode && !this.sourceRows.includes(e.detail.row))) return;
-    const id = e.detail.row.id;
+    const row = e.detail?.row;
+    const rawId = row !== null && typeof row === 'object' ? readOwnDataValue(row, 'id') : undefined;
+    if (typeof rawId !== 'string' || !rawId.trim()) return;
+    const id = rawId;
     if (id === this.selectedId) return;
     requestThenCommit({
       requestDetail: { exampleId: id, previousExampleId: this.selectedId },

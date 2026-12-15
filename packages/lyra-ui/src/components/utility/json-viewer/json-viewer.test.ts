@@ -1,5 +1,5 @@
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
-import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { setForcedColors, setReducedMotion } from '../../../../test/wtr-media.js';
 import { twoFrames as nextFrames } from '../../../../test/frames.js';
 import { expectLocaleFallback } from '../../../../test/expected-locale-fallbacks.js';
 import { expectStaleAttribute } from '../../../../test/expected-stale-attributes.js';
@@ -2207,4 +2207,115 @@ it("bounds nested arrays at the depth limit and resolves revealSourceKey() false
   expect(el.shadowRoot!.textContent).to.not.contain("leaf");
   // Key reveal is a source-mode operation; plain data has no provider to resolve a key.
   expect(await el.revealSourceKey("[0]")).to.equal(false);
+});
+
+describe('lr-json-viewer clipboard budgets, forced-colors, and search bookkeeping', () => {
+  it('fails closed with RangeError when copying an exponentially expanding DAG or oversized payload', async () => {
+    let dag: Record<string, unknown> = { leaf: 'x' };
+    for (let depth = 0; depth < 25; depth += 1) dag = { a: dag, b: dag };
+    const el = await fixture<LyraJsonViewer>(html`<lr-json-viewer copyable expand-depth="0"></lr-json-viewer>`);
+    el.data = dag;
+    await el.updateComplete;
+
+    let copied = 0;
+    el.addEventListener('lr-copy', () => { copied += 1; });
+    const toolbarButton = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="toolbar"] [part="copy-button"]')!;
+    const dagFailed = oneEvent(el, 'lr-copy-error');
+    toolbarButton.click();
+    const dagEvent = await dagFailed;
+    expect(copied).to.equal(0);
+    expect(dagEvent.detail.ok).to.equal(false);
+    expect(dagEvent.detail.text).to.equal('');
+    expect(dagEvent.detail.error instanceof RangeError).to.equal(true);
+
+    const chunk = 'x'.repeat(1024 * 1024);
+    el.data = Array.from({ length: 26 }, () => chunk);
+    await el.updateComplete;
+    const sizeFailed = oneEvent(el, 'lr-copy-error');
+    toolbarButton.click();
+    const sizeEvent = await sizeFailed;
+    expect(copied).to.equal(0);
+    expect(sizeEvent.detail.ok).to.equal(false);
+    expect(sizeEvent.detail.text).to.equal('');
+    expect(sizeEvent.detail.error instanceof RangeError).to.equal(true);
+  });
+
+  it('outlines search matches and highlights the active match under forced-colors: active', async function () {
+    try {
+      await setForcedColors('active');
+      if (!matchMedia('(forced-colors: active)').matches) this.skip();
+      const el = await withData({ alpha: 'match one', beta: 'match two', gamma: 'other' });
+      expect(await el.runSearch('match')).to.equal(2);
+      expect(await el.searchNext()).to.equal(true);
+      await el.updateComplete;
+      const active = el.shadowRoot!.querySelector<HTMLElement>('[part="value"][data-active]')!;
+      const inactive = el.shadowRoot!.querySelector<HTMLElement>('[part="value"][data-match]:not([data-active])')!;
+      const plain = el.shadowRoot!.querySelector<HTMLElement>('[part="value"]:not([data-match])')!;
+      expect(active !== null && inactive !== null && plain !== null).to.equal(true);
+      const activeStyle = getComputedStyle(active);
+      const inactiveStyle = getComputedStyle(inactive);
+      const plainStyle = getComputedStyle(plain);
+      expect(inactiveStyle.outlineStyle).to.equal('dashed');
+      expect(parseFloat(inactiveStyle.outlineWidth)).to.be.greaterThan(0);
+      expect(activeStyle.outlineStyle).to.equal('solid');
+      expect(parseFloat(activeStyle.outlineWidth)).to.be.greaterThan(parseFloat(inactiveStyle.outlineWidth));
+      expect(plainStyle.outlineStyle).to.equal('none');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('tracks refs only for matched nodes, expands shared deep ancestors, and drops activeMatchElement in source mode', async () => {
+    const el = await fixture<LyraJsonViewer>(html`
+      <lr-json-viewer
+        expand-depth="0"
+        .data=${{
+          level1: {
+            level2: {
+              level3: {
+                first: 'needle alpha',
+                second: 'needle beta',
+                plain: 'other',
+              },
+            },
+          },
+          unrelated: 'value',
+        }}
+      ></lr-json-viewer>
+    `);
+    const internal = el as unknown as {
+      matchElements: Map<string, Element>;
+      activeMatchElement?: Element;
+    };
+    expect(internal.matchElements.size).to.equal(0);
+
+    expect(await el.runSearch('needle')).to.equal(2);
+    await el.updateComplete;
+    expect(internal.matchElements.size).to.equal(2);
+    expect(el.shadowRoot!.querySelectorAll('[data-match]').length).to.equal(2);
+
+    expect(await el.searchNext()).to.equal(true);
+    expect(internal.activeMatchElement !== undefined).to.equal(true);
+
+    const provider: NonNullable<LyraJsonViewer['treeSource']> = {
+      revision: 1,
+      async project() {
+        return {
+          state: 'empty',
+          total: 0,
+          rows: {
+            count: 0,
+            read: async () => [],
+            indexOfKey: async () => null,
+          },
+        };
+      },
+    };
+    el.treeSource = provider;
+    await el.updateComplete;
+    expect(internal.activeMatchElement === undefined).to.equal(true);
+    expect(internal.matchElements.size).to.equal(0);
+    el.treeSource = undefined;
+    await el.updateComplete;
+  });
 });

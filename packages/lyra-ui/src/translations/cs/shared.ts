@@ -141,6 +141,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Zdroje',
   thinkingPanelLabel: 'Uvažování',
   promptQueueAttachmentLimit: 'Zobrazuje se {shown} z {total} uchovaných příloh.',
+  handoffLabel: 'Předání agentovi',
   handoffToAgent: 'Předáno agentovi {agent}',
   handoffFromToAgent: 'Předáno od agenta {from} agentovi {to}',
   thinking: 'Uvažuji…',

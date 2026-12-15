@@ -135,6 +135,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Surse',
   thinkingPanelLabel: 'Gândire',
   promptQueueAttachmentLimit: 'Se afișează {shown} din {total} atașamente păstrate.',
+  handoffLabel: 'Transfer de agent',
   handoffToAgent: 'Transferat către {agent}',
   handoffFromToAgent: 'Transferat de la {from} către {to}',
   thinking: 'Se gândește…',

@@ -1503,3 +1503,31 @@ describe('lr-trace-tree style-src CSP', () => {
     expect([bar.style.getPropertyValue('--_lr-trace-tree-bar-start'), bar.style.getPropertyValue('inline-size')]).to.deep.equal(['0%', '100%']);
   });
 });
+
+it('keeps legacy row clicks and toggles responsive after redundant undefined treeSource writes', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${SPANS}></lr-trace-tree>`);
+  await el.updateComplete;
+  el.treeSource = undefined;
+  await el.updateComplete;
+
+  const selected = oneEvent(el, 'lr-span-select');
+  el.shadowRoot!.querySelector<HTMLElement>('[data-id="search"]')!.click();
+  expect((await selected).detail).to.deep.equal({ spanId: 'search' });
+
+  const toggled = oneEvent(el, 'lr-span-toggle');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[data-id="root"] [part="toggle"]')!.click();
+  expect((await toggled).detail).to.deep.equal({ spanId: 'root', expanded: false });
+});
+
+it('treats non-array hiddenKinds values as empty without throwing in legacy mode', async () => {
+  const el = await fixture<LyraTraceTree>(html`<lr-trace-tree .spans=${SPANS}></lr-trace-tree>`);
+  for (const invalid of [null, undefined, 'tool', { length: 1 }]) {
+    (el as unknown as { hiddenKinds: unknown }).hiddenKinds = invalid;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length);
+  }
+  el.hiddenKinds = ['tool'];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length - 1);
+  expect(el.shadowRoot!.querySelector('[data-id="search"]') === null).to.equal(true);
+});

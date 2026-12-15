@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'แหล่งที่มา',
   promptInputAttachments: 'ไฟล์แนบ',
   promptQueueItemAttachments: 'ไฟล์แนบของพรอมต์ {index}',
-  handoffLabel: 'ส่งต่องานให้เอเจนต์',
   usageBadgeLabel: 'การใช้งาน',
   usageBadgeTokensIn: 'เข้า {count}',
   usageBadgeTokensOut: 'ออก {count}',

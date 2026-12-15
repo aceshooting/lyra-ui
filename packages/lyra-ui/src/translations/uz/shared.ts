@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Manbalar',
   thinkingPanelLabel: 'Fikrlash',
   promptQueueAttachmentLimit: 'Saqlangan {total} ilovadan {shown} tasi koʻrsatilmoqda.',
+  handoffLabel: 'Agentga topshirish',
   handoffToAgent: '{agent}ga topshirildi',
   handoffFromToAgent: '{from}dan {to}ga topshirildi',
   thinking: 'Fikrlanmoqda…',

@@ -1,4 +1,6 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import '../../lr-artifact-panel.js';
 import type { LyraArtifactPanel } from '../../lr-artifact-panel.js';
 import { recordInlineStyleWrites } from '../../../../test/inline-style-writes.js';
@@ -823,4 +825,53 @@ describe('lr-artifact-panel style-src CSP', () => {
     const display = (selector: string) => el.shadowRoot!.querySelector<HTMLSlotElement>(`[part="body"] > ${selector}`)!.style.display;
     expect([display('slot:not([name])'), display('slot[name="code"]')]).to.deep.equal(['', 'none']);
   });
+});
+
+it('restores empty-string defaults when kind, copy-text, download-src, and download-name attributes are removed and guards non-string downloadName', async () => {
+  const el = await fixture<LyraArtifactPanel>(html`
+    <lr-artifact-panel
+      kind="code"
+      copy-text="hello"
+      download-src="https://example.com/a.txt"
+      download-name="a.txt"
+    ></lr-artifact-panel>
+  `);
+  el.removeAttribute('kind');
+  el.removeAttribute('copy-text');
+  el.removeAttribute('download-name');
+  el.removeAttribute('download-src');
+  await el.updateComplete;
+
+  expect(el.kind).to.equal('');
+  expect(el.copyText).to.equal('');
+  expect(el.downloadName).to.equal('');
+  expect(el.downloadSrc).to.equal('');
+  expect(el.shadowRoot!.querySelector('[part="kind"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="copy-button"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="download-button"]') === null).to.equal(true);
+
+  el.downloadSrc = 'https://example.com/a.txt';
+  (el as unknown as { downloadName: unknown }).downloadName = null;
+  await el.updateComplete;
+  const downloaded = oneEvent(el, 'lr-download');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="download-button"]')!.click();
+  expect((await downloaded).detail).to.deep.equal({
+    filename: '',
+    src: 'https://example.com/a.txt',
+  });
+});
+
+it('retains the newest versions past the collection admission ceiling', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-artifact-panel', 'versions'));
+  const el = await fixture<LyraArtifactPanel>(html`<lr-artifact-panel></lr-artifact-panel>`);
+  const versions = Array.from({ length: 10_005 }, (_, index) => ({
+    id: `v-${index}`,
+    label: `Version ${index}`,
+  }));
+  el.versions = versions;
+  await el.updateComplete;
+
+  expect(el.versions[0]?.id).to.equal('v-5');
+  expect(el.versions.at(-1)?.id).to.equal('v-10004');
+  expect(el.shadowRoot!.querySelector('[part="version-label"]')?.textContent).to.equal('Version 10004');
 });

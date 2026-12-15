@@ -1,5 +1,5 @@
 import { sinkTexts } from '../../../../test/announcements.js';
-import { expect, fixture, html, oneEvent } from '@open-wc/testing';
+import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-mcp-app.js';
 import type { LyraMcpApp, McpAppResource } from './mcp-app.class.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
@@ -970,4 +970,148 @@ it('keeps defaults for blank height attributes, non-finite resize fallbacks, and
   expect((await resize).detail.height).to.equal(320);
   await el.updateComplete;
   expect(getComputedStyle(frame).height).to.equal('320px');
+});
+
+it('normalizes snapshotted metadata values into a structured-clone-safe legacy host context', async () => {
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  const reports: unknown[] = [];
+  let readyCount = 0;
+  el.addEventListener('lr-mcp-ready', () => { readyCount += 1; });
+  el.addEventListener('lr-mcp-log', (event) => reports.push(event.detail.value));
+
+  el.resource = {
+    uri: 'ui://metadata/cloneable',
+    metadata: {
+      createdAt: new Date('2026-01-02T03:04:05.000Z'),
+      lookup: new Map<unknown, unknown>([['k', 'v'], ['skip', () => {}]]),
+      tags: new Set<unknown>(['alpha', Symbol('skip')]),
+      callback: () => {},
+      tag: Symbol('hidden'),
+      nested: [1, () => {}, 'two'],
+    },
+    html: `<script>
+      window.addEventListener('message', (event) => {
+        const port = event.ports[0];
+        if (!port || event.data?.type !== 'host-context') return;
+        const metadata = event.data.context?.resource?.metadata ?? {};
+        port.start();
+        port.postMessage({
+          channel: 'lyra-mcp-app',
+          version: 1,
+          nonce: event.data.nonce,
+          type: 'log',
+          value: {
+            isDate: metadata.createdAt instanceof Date,
+            iso: metadata.createdAt instanceof Date ? metadata.createdAt.toISOString() : null,
+            isMap: metadata.lookup instanceof Map,
+            map: metadata.lookup instanceof Map ? [...metadata.lookup.entries()] : null,
+            isSet: metadata.tags instanceof Set,
+            set: metadata.tags instanceof Set ? [...metadata.tags.values()] : null,
+            hasCallback: Object.prototype.hasOwnProperty.call(metadata, 'callback'),
+            hasTag: Object.prototype.hasOwnProperty.call(metadata, 'tag'),
+            nested: metadata.nested,
+          },
+        });
+      });
+    </script>`,
+  };
+
+  await waitUntil(() => reports.length === 1, 'normalized metadata did not reach the legacy app', { timeout: 5_000 });
+  await el.updateComplete;
+  expect(readyCount).to.equal(1);
+  expect(el.shadowRoot!.querySelector('[part="loading"]') === null).to.equal(true);
+  expect(reports[0]).to.deep.equal({
+    isDate: true,
+    iso: '2026-01-02T03:04:05.000Z',
+    isMap: true,
+    map: [['k', 'v']],
+    isSet: true,
+    set: ['alpha'],
+    hasCallback: false,
+    hasTag: false,
+    nested: [1, 'two'],
+  });
+});
+
+it('boots protocol="mcp-apps" cleanly when resource.metadata holds non-cloneable snapshots', async () => {
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app
+    protocol="mcp-apps"
+    .hostCapabilities=${{ logging: {} }}
+  ></lr-mcp-app>`);
+  const reports: unknown[] = [];
+  let initialized = 0;
+  el.addEventListener('lr-mcp-initialized', () => { initialized += 1; });
+  el.addEventListener('lr-mcp-log', (event) => reports.push(event.detail.value));
+
+  el.resource = {
+    uri: 'ui://protocol/metadata',
+    metadata: {
+      createdAt: new Date('2026-01-02T03:04:05.000Z'),
+      lookup: new Map([['k', 'v']]),
+      tags: new Set(['alpha']),
+      handler: () => {},
+      marker: Symbol('m'),
+    },
+    html: `<script>
+      const send = (message) => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+      addEventListener('message', (event) => {
+        if (event.source !== parent || event.data?.jsonrpc !== '2.0') return;
+        if (event.data.id === 'init') {
+          send({ method: 'ui/notifications/initialized' });
+          send({ method: 'notifications/message', params: { level: 'info', data: 'booted' } });
+        }
+      });
+      send({
+        id: 'init',
+        method: 'ui/initialize',
+        params: { protocolVersion: '2026-01-26', appInfo: { name: 'Meta', version: '1' }, appCapabilities: {} },
+      });
+    </script>`,
+  };
+
+  await waitUntil(() => initialized === 1 && reports.length === 1, 'mcp-apps did not boot with snapshotted metadata', { timeout: 5_000 });
+  expect(reports).to.deep.equal(['booted']);
+});
+
+it('closes the transferred port and rolls back loaded state when bootstrap posting fails', async () => {
+  const el = await fixture<LyraMcpApp>(html`<lr-mcp-app></lr-mcp-app>`);
+  let readyCount = 0;
+  el.addEventListener('lr-mcp-ready', () => { readyCount += 1; });
+  const originalPostHostContext = el.postHostContext.bind(el);
+  el.postHostContext = () => {
+    originalPostHostContext({ nonCloneable: () => {} });
+  };
+  el.resource = { uri: 'ui://bootstrap-failure', html: '<p>Rollback</p>' };
+  await el.updateComplete;
+  const iframe = el.shadowRoot!.querySelector('iframe')!;
+  iframe.dispatchEvent(new Event('load'));
+  await el.updateComplete;
+
+  const internal = el as unknown as {
+    framePort?: MessagePort;
+    post(message: unknown, frame: HTMLIFrameElement, transferPort?: MessagePort): boolean;
+  };
+  expect(internal.framePort === undefined).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="loading"]') !== null).to.equal(true);
+  expect(readyCount).to.equal(0);
+
+  const channel = new MessageChannel();
+  const close = channel.port2.close.bind(channel.port2);
+  let closed = 0;
+  channel.port2.close = () => {
+    closed += 1;
+    close();
+  };
+  try {
+    const delivered = internal.post(
+      { channel: 'lyra-mcp-app', version: 1, type: 'host-context', context: { bad: () => {} } },
+      iframe,
+      channel.port2,
+    );
+    expect(delivered).to.equal(false);
+    expect(closed).to.equal(1);
+  } finally {
+    channel.port1.close();
+    close();
+  }
 });

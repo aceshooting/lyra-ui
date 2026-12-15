@@ -162,8 +162,8 @@ export const styles = css`
   [part="actions"][hidden] {
     display: none;
   }
-  [part="cancel-button"],
-  [part="retry-button"] {
+  button[part="cancel-button"],
+  button[part="retry-button"] {
     font-size: var(--lr-font-size-sm);
     -webkit-tap-highlight-color: transparent;
   }

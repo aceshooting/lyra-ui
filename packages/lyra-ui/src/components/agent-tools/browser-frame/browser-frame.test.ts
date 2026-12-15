@@ -1,4 +1,6 @@
 import { sinkTexts } from '../../../../test/announcements.js';
+import { expectDevWarning } from '../../../../test/expected-dev-warnings.js';
+import { collectionTruncationWarningKey } from '../../../internal/collection-snapshot.js';
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
@@ -850,4 +852,46 @@ describe('lr-browser-frame style-src CSP', () => {
     const pings = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="ping"]')];
     expect(pings.map((ping) => [ping.style.left, ping.style.top])).to.deep.equal([['25%', '75%'], ['40%', '10%']]);
   });
+});
+
+it('retains the newest pings past the admission ceiling and keeps the limit notice visible', async () => {
+  expectDevWarning(collectionTruncationWarningKey('lr-browser-frame', 'pings'));
+  const el = await fixture<LyraBrowserFrame>(html`<lr-browser-frame></lr-browser-frame>`);
+  const overflow = Array.from({ length: 10_005 }, (_, index) =>
+    index === 10_004
+      ? { id: 'latest', x: 90, y: 80, kind: 'type' as const }
+      : { id: 'dup', x: 1, y: 1, kind: 'move' as const },
+  );
+  el.pings = overflow;
+  await el.updateComplete;
+
+  expect(el.pings.at(-1)?.id).to.equal('latest');
+  const markers = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[part="ping"]')];
+  expect(markers.length).to.equal(2);
+  expect(markers[1]!.dataset['kind']).to.equal('type');
+  expect(el.shadowRoot!.querySelector('[part="limit"][role="note"]')?.textContent).to.equal(
+    'Showing the last 500 action markers.',
+  );
+
+  el.pings = [];
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]') === null).to.equal(true);
+});
+
+it('does not re-announce ping-limit when only the localized notice text changes while still limited', async () => {
+  const el = await fixture<LyraBrowserFrame>(html`<lr-browser-frame></lr-browser-frame>`);
+  const before = sinkTexts().length;
+  el.pings = Array.from({ length: 501 }, (_, index) => ({
+    id: `ping-${index}`,
+    x: 10,
+    y: 20,
+    kind: 'click' as const,
+  }));
+  await el.updateComplete;
+  expect(sinkTexts().slice(before)).to.deep.equal(['Showing the last 500 action markers.']);
+
+  el.strings = { browserFramePingsLimit: 'Last {count} markers shown.' };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="limit"]')!.textContent).to.equal('Last 500 markers shown.');
+  expect(sinkTexts().slice(before)).to.deep.equal(['Showing the last 500 action markers.']);
 });

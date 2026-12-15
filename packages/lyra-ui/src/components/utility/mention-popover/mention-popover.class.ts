@@ -427,6 +427,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  `LyraSelect`'s `listboxHidden`. */
   @state() private listboxHidden = true;
   private listboxHideToken = 0;
+  private listboxHideSettle?: { cancel(): void };
 
   private readonly _listId = nextId('mention-popover-listbox');
   private cleanup?: DeferredOperationHandle;
@@ -455,6 +456,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private announcedResultCount?: string;
   private announcedResultPosition?: string;
+  private announcedInputLimit?: string;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -468,7 +470,11 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // render, rather than from `updated()` (where select.class.ts's own equivalent `listboxHidden`
     // clear lives) avoids scheduling a second render and Lit's change-in-update warning -- which
     // `WTR_STRICT_CONSOLE=1` turns into a test failure.
-    if (changed.has('open') && this.open) this.listboxHidden = false;
+    if (changed.has('open') && this.open) {
+      this.listboxHideToken++;
+      this.cancelListboxHideSettle();
+      this.listboxHidden = false;
+    }
     // Focus may have moved outside the input/popover composite since the previous update. Never
     // let a later candidate render reclaim it merely because this component used to own focus
     // within its popup.
@@ -511,13 +517,11 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     }
   }
 
-  private limitMounted = false;
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (this.limitMounted && changed.has('inputLimited') && this.inputLimited) this.announcements.announcePolite(this.localize('mentionInputLimit'));
-    this.limitMounted = true;
     if (changed.has('open')) {
       if (this.open) {
+        this._silentClose = false;
         this.closeGeneration += 1;
         this.reposition();
       } else {
@@ -592,6 +596,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // A pending settle must not outlive the detached element; cut straight to hidden rather than
     // waiting on a transition a disconnected element may never finish painting.
     this.listboxHideToken++;
+    this.cancelListboxHideSettle();
     this.listboxHidden = true;
     // Reset so a reconnect (e.g. a drag-drop reparent of the composer, or a
     // virtualized/reordering message list moving this element) re-triggers
@@ -601,8 +606,12 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     // scroll/resize tracking until the host happens to change `query`/
     // `anchor` on the next keystroke. Mirrors lr-select's/lr-combobox's
     // identical fix.
-    this._silentClose = true;
-    this.open = false;
+    if (this.open) {
+      this._silentClose = true;
+      this.open = false;
+    } else {
+      this._silentClose = false;
+    }
   }
 
   override adoptedCallback(): void {
@@ -619,14 +628,20 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     this.virtualAnchor?.remove();
     this.virtualAnchor = null;
     this.listboxHideToken++;
+    this.cancelListboxHideSettle();
     this.listboxHidden = true;
-    this._silentClose = true;
-    this.open = false;
+    if (this.open) {
+      this._silentClose = true;
+      this.open = false;
+    } else {
+      this._silentClose = false;
+    }
   }
 
   private resetResultAnnouncements(): void {
     this.announcedResultCount = undefined;
     this.announcedResultPosition = undefined;
+    this.announcedInputLimit = undefined;
   }
 
   private announceResultState(): void {
@@ -644,12 +659,14 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
           current: numbers.format(index + 1),
           total: numbers.format(rows.length),
         });
+    const inputLimit = this.inputLimited ? this.localize('mentionInputLimit') : undefined;
     // A picker supplied as initially-open markup must not announce its
     // mount state, but later inherited-context updates still need the same
     // cache to compare their localized output against.
     if (this._isFirstUpdate) {
       this.announcedResultCount = resultState;
       this.announcedResultPosition = position;
+      this.announcedInputLimit = inputLimit;
       return;
     }
     if (resultState !== this.announcedResultCount) {
@@ -658,11 +675,15 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     }
     if (position === undefined) {
       this.announcedResultPosition = undefined;
-      return;
-    }
-    if (position !== this.announcedResultPosition) {
+    } else if (position !== this.announcedResultPosition) {
       this.announcements.announcePolite(position);
       this.announcedResultPosition = position;
+    }
+    if (inputLimit === undefined) {
+      this.announcedInputLimit = undefined;
+    } else if (inputLimit !== this.announcedInputLimit) {
+      this.announcements.announcePolite(inputLimit);
+      this.announcedInputLimit = inputLimit;
     }
   }
 
@@ -1105,6 +1126,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
       }
       case 'Enter':
       case 'Tab': {
+        if (e.shiftKey) return false;
         const idx = this.clampedIndex(rows);
         // Nothing to commit -- let Enter submit / Tab move focus normally,
         // matching a native combobox with no highlighted suggestion.
@@ -1153,7 +1175,11 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
     const complete = binding?.prepare();
     const selection = this.emit(
       'lr-mention-select',
-      Object.freeze({ suggestionId: item.suggestionId, index, label: item.label }),
+      Object.freeze({
+        suggestionId: typeof item.suggestionId === 'string' ? item.suggestionId : '',
+        index,
+        label: item.label,
+      }),
       { cancelable: !!binding },
     );
     if (binding === mentionBindings.get(this) && !selection.defaultPrevented) complete?.(item.label);
@@ -1190,15 +1216,26 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
    *  reopen (`this.open` true again) at either await point. */
   private async settleListboxHidden(): Promise<void> {
     const token = ++this.listboxHideToken;
+    this.cancelListboxHideSettle();
     await this.updateComplete;
     if (token !== this.listboxHideToken || this.open) return;
-    await waitForTransitionSettle(
+    const settle = waitForTransitionSettle(
       this.renderRoot.querySelector('[part="listbox"]'),
       this,
       { reducedMotion: prefersReducedMotion(this) },
-    ).finished;
+    );
+    this.listboxHideSettle = settle;
+    await settle.finished;
+    if (this.listboxHideSettle === settle) this.listboxHideSettle = undefined;
     if (token !== this.listboxHideToken || this.open) return;
     this.listboxHidden = true;
+  }
+
+  /** Releases a superseded exit wait's listeners and safety timeout. */
+  private cancelListboxHideSettle(): void {
+    const settle = this.listboxHideSettle;
+    this.listboxHideSettle = undefined;
+    settle?.cancel();
   }
 
   /** Resolves what to actually hand `place()` -- a caret-precise virtual
@@ -1242,9 +1279,9 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   // identical onListboxMouseDown/onListboxClick.
   private onListboxMouseDown = (e: MouseEvent): void => {
     // Focus must never leave the host's own text control -- preventing the
-    // default here is what stops a plain (non-focusable) row click from
-    // blurring it.
-    if ((e.target as HTMLElement).closest('[part="option"]')) e.preventDefault();
+    // default here keeps clicks on rows, scrollbar tracks, or notices inside
+    // the listbox from blurring it.
+    e.preventDefault();
   };
 
   private onListboxClick = (e: MouseEvent): void => {
@@ -1256,7 +1293,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   };
 
   private onListboxKeyDown = (e: KeyboardEvent): void => {
-    if (e.defaultPrevented || !this._ownsFocus) return;
+    if (e.defaultPrevented || (!this._ownsFocus && e.key !== 'Escape')) return;
     if (this.handleKeyDown(e) && this.open) void this.focusActiveOption();
   };
 
@@ -1285,22 +1322,25 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   private renderRow(item: Readonly<LyraMentionItem>, index: number, activeId: string): TemplateResult {
     const id = this.rowId(index);
     const active = id === activeId;
+    const suggestionId = typeof item.suggestionId === 'string' ? item.suggestionId : nothing;
+    const icon = typeof item.icon === 'string' && item.icon.length > 0 ? item.icon : undefined;
+    const description = typeof item.description === 'string' && item.description.length > 0 ? item.description : undefined;
     return html`
       <div
         part="option"
         id=${id}
         role="option"
-        data-id=${item.suggestionId}
+        data-id=${suggestionId}
         data-index=${index}
         aria-selected=${active ? 'true' : 'false'}
         aria-disabled=${item.disabled ? 'true' : nothing}
         tabindex=${this._ownsFocus && active ? '0' : '-1'}
         ?data-active=${active}
       >
-        ${item.icon ? html`<span part="option-icon" aria-hidden="true">${item.icon}</span>` : nothing}
+        ${icon !== undefined ? html`<span part="option-icon" aria-hidden="true">${icon}</span>` : nothing}
         <span part="option-label">
           <span>${item.label}</span>
-          ${item.description ? html`<span part="option-description">${item.description}</span>` : nothing}
+          ${description !== undefined ? html`<span part="option-description">${description}</span>` : nothing}
         </span>
       </div>
     `;
@@ -1309,7 +1349,7 @@ export class LyraMentionPopover extends LyraElement<LyraMentionPopoverEventMap> 
   @state() private inputLimited = false;
   override render(): TemplateResult {
     const rows = this.listboxHidden ? [] : this.visibleItems;
-    const remaining = this.filteredItems.length - rows.length;
+    const remaining = this.listboxHidden ? 0 : this.filteredItems.length - rows.length;
     const idx = this.clampedIndex(rows);
     const activeId = idx >= 0 ? this.rowId(idx) : '';
 

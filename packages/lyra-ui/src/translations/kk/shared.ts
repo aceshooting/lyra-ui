@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Дереккөздер',
   thinkingPanelLabel: 'Ойлану',
   promptQueueAttachmentLimit: 'Сақталған {total} тіркеменің {shown} тіркемесі көрсетіліп тұр.',
+  handoffLabel: 'Агентке тапсыру',
   handoffToAgent: 'Тапсырылды: {agent}',
   handoffFromToAgent: 'Тапсырылды: {from} → {to}',
   thinking: 'Ойлануда…',

@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Àwọn orísun',
   thinkingPanelLabel: 'Ń ronú',
   promptQueueAttachmentLimit: 'A ń fi {shown} nínú {total} àfikún tí a pa mọ́ hàn.',
+  handoffLabel: 'Gbé lọ sí aṣojú',
   handoffToAgent: 'A gbé lọ sí {agent}',
   handoffFromToAgent: 'A gbé láti {from} sí {to}',
   thinking: 'Ń ronú…',

@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Nguồn',
   thinkingPanelLabel: 'Đang suy nghĩ',
   promptQueueAttachmentLimit: 'Đang hiển thị {shown} trong số {total} tệp đính kèm được giữ lại.',
+  handoffLabel: 'Chuyển giao cho tác tử',
   handoffToAgent: 'Đã chuyển đến {agent}',
   handoffFromToAgent: 'Đã chuyển từ {from} đến {to}',
   thinking: 'Đang suy nghĩ…',

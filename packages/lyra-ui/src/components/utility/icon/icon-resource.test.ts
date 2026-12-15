@@ -1,5 +1,10 @@
 import { expect } from '@open-wc/testing';
-import { __clearIconResourceCacheForTesting, acquireSanitizedIconResource, IconResourceError } from './icon-resource.js';
+import {
+  __clearIconResourceCacheForTesting,
+  acquireSanitizedIconResource,
+  acquireSanitizedInlineIconResource,
+  IconResourceError,
+} from './icon-resource.js';
 
 type Handler = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -90,7 +95,7 @@ describe('icon resource loading', () => {
     second.release();
   });
 
-  it('sanitizes fetched SVG markup in a foreign iframe owner document without cross-realm SVGSVGElement failure', async () => {
+  it('parses cached fetched and inline SVGs in one shared inert document without pinning a foreign iframe realm', async () => {
     const frame = document.createElement('iframe');
     document.body.append(frame);
     try {
@@ -100,13 +105,43 @@ describe('icon resource loading', () => {
         url: '/foreign.svg',
         view: { document: frameDoc, fetch: () => Promise.resolve(new Response(svg)) } as unknown as Window & typeof globalThis,
       };
-      const lease = acquireSanitizedIconResource(foreignTarget);
+      const fetched = acquireSanitizedIconResource(foreignTarget);
+      const inline = acquireSanitizedInlineIconResource(svg, frameDoc);
+      const fetchedNode = (await fetched.promise)!;
+      const inlineNode = (await inline.promise)!;
+      expect(fetchedNode.localName).to.equal('svg');
+      expect(fetchedNode.ownerDocument === frameDoc).to.equal(false);
+      expect(fetchedNode.ownerDocument === frameDoc.createElement('template').content.ownerDocument).to.equal(false);
+      expect(fetchedNode.ownerDocument === document).to.equal(false);
+      expect(fetchedNode.ownerDocument === document.createElement('template').content.ownerDocument).to.equal(false);
+      expect(fetchedNode.ownerDocument.defaultView === null).to.equal(true);
+      expect(inlineNode.ownerDocument === fetchedNode.ownerDocument).to.equal(true);
+      expect(frameDoc.importNode(fetchedNode, true).ownerDocument === frameDoc).to.equal(true);
+      fetched.release();
+      inline.release();
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('falls back to the caller ownerDocument when createHTMLDocument is unavailable', async () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const impl = document.implementation as unknown as { createHTMLDocument?: unknown };
+    Object.defineProperty(document.implementation, 'createHTMLDocument', {
+      configurable: true,
+      value: undefined,
+    });
+    try {
+      const frameDoc = frame.contentDocument!;
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>';
+      const lease = acquireSanitizedInlineIconResource(svg, frameDoc);
       const node = (await lease.promise)!;
       expect(node.localName).to.equal('svg');
       expect(node.ownerDocument === frameDoc.createElement('template').content.ownerDocument).to.equal(true);
-      expect(node.ownerDocument === document.createElement('template').content.ownerDocument).to.equal(false);
       lease.release();
     } finally {
+      delete impl.createHTMLDocument;
       frame.remove();
     }
   });

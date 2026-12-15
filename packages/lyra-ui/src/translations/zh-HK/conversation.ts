@@ -16,7 +16,6 @@ const strings: LyraLocaleStrings = {
   agentWorkspaceLabel: '智能體工作區',
   agentWorkspaceRun: '智能體執行',
   promptQueueSendNow: '立即發送',
-  handoffLabel: '智能體交接',
 };
 
 registerLyraLocaleDelta('zh-HK', 'zh-TW', strings, { dir: 'ltr' });

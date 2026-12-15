@@ -711,7 +711,12 @@ export function activateOverlayStack(options: OverlayStackActivationOptions): Ov
       }
       queueMicrotask(() => {
         if (entry.active && !entry.registered && entry.suspendGeneration === generation && !entry.options.host.isConnected) {
-          deactivateEntry(entry, true);
+          const doc = entry.state.document;
+          const active = deepActiveElement(doc);
+          const focusMoved = Boolean(
+            active && active.isConnected && active !== doc.body && active !== doc.documentElement,
+          );
+          deactivateEntry(entry, !focusMoved);
         }
       });
     },

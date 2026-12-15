@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'સ્રોતો',
   promptInputAttachments: 'જોડાણો',
   promptQueueItemAttachments: 'પ્રૉમ્પ્ટ {index} ના જોડાણો',
-  handoffLabel: 'એજન્ટને સોંપવું',
   usageBadgeLabel: 'વપરાશ',
   usageBadgeTokensIn: '{count} ઇનપુટ',
   usageBadgeTokensOut: '{count} આઉટપુટ',

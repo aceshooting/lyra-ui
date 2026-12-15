@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Quellen',
   thinkingPanelLabel: 'Denkprozess',
   promptQueueAttachmentLimit: '{shown} von {total} beibehaltenen Anhängen werden angezeigt.',
+  handoffLabel: 'Agentenübergabe',
   handoffToAgent: 'An {agent} übergeben',
   handoffFromToAgent: 'Von {from} an {to} übergeben',
   thinking: 'Denkt nach…',

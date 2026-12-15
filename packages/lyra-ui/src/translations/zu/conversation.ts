@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Imithombo',
   promptInputAttachments: 'Okunamathiselwe',
   promptQueueItemAttachments: 'Okunamathiselwe kwesicelo {index}',
-  handoffLabel: 'Ukudlulisela ku-ejenti',
   usageBadgeLabel: 'Ukusetshenziswa',
   usageBadgeTokensIn: 'Amathokheni angenayo angu-{count}',
   usageBadgeTokensOut: 'Amathokheni aphumayo angu-{count}',

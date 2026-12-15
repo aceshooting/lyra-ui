@@ -147,6 +147,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Sorsi',
   thinkingPanelLabel: 'Raġunament',
   promptQueueAttachmentLimit: 'Qed jintwerew {shown} minn {total} annessi miżmuma.',
+  handoffLabel: 'Trasferiment tal-aġent',
   handoffToAgent: 'Ittrasferit lil {agent}',
   handoffFromToAgent: 'Ittrasferit minn {from} lil {to}',
   thinking: 'Qed jaħseb…',

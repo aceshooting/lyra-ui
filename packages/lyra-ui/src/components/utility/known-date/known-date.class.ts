@@ -206,6 +206,9 @@ function addEventDetail<T extends Event>(
  *   padding of each `field-input`; its private default follows `size` through the shared ladder.
  * @cssprop [--lr-known-date-field-font-size=var(--lr-form-control-font-size)] - Font size of each
  *   `field-input`; its private default follows `size` through the shared ladder.
+ * @cssprop [--lr-form-control-touch-font-size-min=16px] - Font-size floor of each `field-input`
+ *   under a coarse or hover-less pointer, which stops mobile Safari zooming on focus. `0px`
+ *   disables it.
  * @cssprop [--lr-known-date-field-min-height=max(var(--lr-form-control-height),var(--lr-size-24px))]
  *   - Minimum block size of each `field-input`; its private default follows `size`
  *   (`2xs`/`xs`→`24px`,
@@ -341,6 +344,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   private _parts: Readonly<LyraKnownDateParts> = EMPTY_PARTS;
   private partsSource?: LyraKnownDateParts;
   private reflectingReadonly = false;
+  private resetting = false;
   // Set on the first blur that leaves the whole control (not a field-to-field
   // Tab); gates the touched-only invalid presentation, same as every other
   // lyra form control.
@@ -549,7 +553,11 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
    *  typed field text. */
   override set value(next: string) {
     const parsed = this.parseStrictISO(next ?? '');
-    if (parsed && formatISO(parsed) === super.value) return;
+    if (!this.resetting && parsed && formatISO(parsed) === super.value) {
+      super.value = formatISO(parsed);
+      return;
+    }
+    this.partsSource = undefined;
     if (parsed) {
       this.setParts(
         {
@@ -766,14 +774,21 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // cheap and always correct.
     setCustomState(this.internals, 'blank', this.value === '');
     setCustomState(this.internals, 'disabled', this.effectiveDisabled);
+    const barred = isBarredFromValidation(this, this.internals);
     // Unconditional for the same reason: disablement, custom validity and partial field edits
     // change validity without changing any one tracked property.
-    this.toggleAttribute('data-invalid', this.touched && !this.internals.validity.valid);
+    this.toggleAttribute('data-invalid', !barred && this.touched && !this.internals.validity.valid);
     this.announceVisibleError();
   }
 
   override formResetCallback(): void {
-    super.formResetCallback();
+    this.partsSource = undefined;
+    this.resetting = true;
+    try {
+      super.formResetCallback();
+    } finally {
+      this.resetting = false;
+    }
     this.touched = false;
   }
 
@@ -821,8 +836,9 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     if (this.slotPresence.has('error')) {
       return this.errorTextObserver.text().replace(/\s+/g, ' ').trim();
     }
+    const barred = isBarredFromValidation(this, this.internals);
     return (
-      this.errorText || (this.touched ? this.validationMessage : '')
+      this.errorText || (!barred && this.touched ? this.validationMessage : '')
     ).trim();
   }
 
@@ -851,7 +867,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     e.stopPropagation();
     if ((e as Partial<InputEvent>).isComposing) return;
     const input = e.currentTarget as HTMLInputElement;
-    if (isLiveDisabled(this)) return;
+    if (isLiveDisabled(this) || this.readonly) return;
     const maxLength = field === 'year' ? 4 : 2;
     const digits = this.normalizeFieldDigits(input.value).slice(0, maxLength);
     const committed = this.composedCommit;
@@ -883,7 +899,7 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     // The input/lr-input listeners above run first: advance only when they left the component
     // connected and enabled, this field holding the typed digits, and focus where it was.
     if (field !== 'year' && digits.length === maxLength && this.isConnected && !isLiveDisabled(this) &&
-        input.value === digits && (!hadFocus || shadowFocusTarget(this) === input))
+        !this.readonly && input.value === digits && (!hadFocus || shadowFocusTarget(this) === input))
       this.focusAdjacentField(field, 1);
   };
 
@@ -951,8 +967,9 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
     if (staysInsideControl) return;
     // A field's own `?disabled=${this.effectiveDisabled}` binding turning true force-blurs it if
     // it was focused -- a platform reaction to disablement, not a user interaction, so it must not
-    // mark the control touched.
-    if (!this.effectiveDisabled) this.touched = true;
+    // mark the control touched. Using `isLiveDisabled(this)` also catches a synchronous ancestor
+    // `<fieldset disabled>` cascade whose `:disabled` state leads `formDisabledCallback()`.
+    if (!isLiveDisabled(this)) this.touched = true;
     relayNativeEvent(this, e);
   };
 
@@ -1024,13 +1041,14 @@ export class LyraKnownDate extends FormAssociated(LyraKnownDateBase) {
   override render(): TemplateResult {
     const hasLabel =
       this.withLabel || this.hasLabelSlot || (this.label ?? '').length > 0;
-    const validationError = this.touched ? this.validationMessage : '';
+    const barred = isBarredFromValidation(this, this.internals);
+    const validationError = !barred && this.touched ? this.validationMessage : '';
     const renderedError = this.errorText || validationError;
     const { hasError, hasHint, errorId, hintId, describedBy } = formControlSupportingState({
       presence: { has: name => name !== 'help-text' && this.slotPresence.has(name) },
       idPrefix: this.supportingId, withHint: this.withHint, hint: this.hint, errorText: renderedError,
     });
-    const invalid = hasError || (this.touched && !this.internals.validity.valid);
+    const invalid = hasError || (!barred && this.touched && !this.internals.validity.valid);
 
     return html`
       <div part="form-control base known-date">

@@ -135,6 +135,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Avoti',
   thinkingPanelLabel: 'Domāšana',
   promptQueueAttachmentLimit: 'Tiek rādīti {shown} no {total} saglabātajiem pielikumiem.',
+  handoffLabel: 'Nodošana aģentam',
   handoffToAgent: 'Nodots aģentam {agent}',
   handoffFromToAgent: 'Nodots no {from} aģentam {to}',
   thinking: 'Domā…',

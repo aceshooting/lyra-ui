@@ -157,7 +157,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Avoti',
   promptInputAttachments: 'Pielikumi',
   promptQueueItemAttachments: 'Uzvednes {index} pielikumi',
-  handoffLabel: 'Nodošana aģentam',
   usageBadgeLabel: 'Lietojums',
   usageBadgeTokensIn: '{count} ievade',
   usageBadgeTokensOut: '{count} izvade',

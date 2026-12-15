@@ -566,6 +566,7 @@ export class LyraRandomContent extends LyraElement<LyraRandomContentEventMap> {
   private reselect(
     options: { resetPrevious?: boolean; announce?: boolean; keep?: readonly Element[] } = {},
   ): readonly Element[] {
+    if (!this.isConnected) return Object.freeze([] as Element[]);
     const pool = this.eligible();
     this.lastPool = pool;
     if (pool.length === 0) {

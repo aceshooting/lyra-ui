@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Lähteet',
   thinkingPanelLabel: 'Päättely',
   promptQueueAttachmentLimit: 'Näytetään {shown} yhteensä {total} säilytetystä liitteestä.',
+  handoffLabel: 'Agentin vaihto',
   handoffToAgent: 'Siirretty agentille: {agent}',
   handoffFromToAgent: 'Siirretty: {from} → {to}',
   thinking: 'Mietitään…',

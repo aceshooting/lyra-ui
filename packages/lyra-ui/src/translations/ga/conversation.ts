@@ -161,7 +161,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Foinsí',
   promptInputAttachments: 'Ceangaltáin',
   promptQueueItemAttachments: 'Ceangaltáin do leid {index}',
-  handoffLabel: 'Aistriú gníomhaire',
   usageBadgeLabel: 'Úsáid',
   usageBadgeTokensIn: '{count} isteach',
   usageBadgeTokensOut: '{count} amach',

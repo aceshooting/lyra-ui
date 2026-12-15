@@ -299,6 +299,71 @@ it('treats a schema with unknown top-level keys or no properties object as unsup
   }
 });
 
+it('resets nullish schemas to the schema-free state and validates the full supported subset', async () => {
+  const el = await fixture<LyraAgentQuestion>(html`<lr-agent-question request-id="q" .schema=${{ ...schema, $defs: {} }}></lr-agent-question>`);
+  expect(action(el, 'accept').disabled).to.equal(true);
+  el.schema = null as unknown as typeof schema;
+  await el.updateComplete;
+  expect(action(el, 'accept').disabled).to.equal(false);
+  expect(el.shadowRoot!.querySelector('lr-tool-param-form') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+
+  el.schema = { get type() { return 'object'; } } as unknown as typeof schema;
+  await el.updateComplete;
+  expect(action(el, 'accept').disabled).to.equal(true);
+  el.schema = undefined as unknown as typeof schema;
+  await el.updateComplete;
+  expect(action(el, 'accept').disabled).to.equal(false);
+  expect(el.shadowRoot!.querySelector('lr-tool-param-form') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[part="error"]') === null).to.equal(true);
+
+  const tooManyProps = Object.fromEntries(Array.from({ length: 101 }, (_, i) => [`k${i}`, { type: 'string' }]));
+  const tooManyRequired = Array.from({ length: 101 }, (_, i) => `k${i}`);
+  const tooManyChoices = Array.from({ length: 501 }, (_, i) => `c${i}`);
+  const tooManyTitled = Array.from({ length: 501 }, (_, i) => ({ const: `c${i}`, title: `Choice ${i}` }));
+  const unsupportedSchemas: unknown[] = [
+    { properties: { name: { type: 'string' } } },
+    { type: 'string', properties: {} },
+    { type: 'object', properties: { name: { type: 'string' } }, required: 'name' },
+    { type: 'object', properties: { name: { type: 'string' } }, required: [1] },
+    { type: 'object', properties: {}, required: tooManyRequired },
+    { type: 'object', properties: tooManyProps },
+    { type: 'object', properties: { nested: { type: 'object' } } },
+    { type: 'object', properties: { empty: {} } },
+    { type: 'object', properties: { tags: { type: 'array', items: { type: 'string' } } } },
+    { type: 'object', properties: { tags: { type: 'array', items: { type: 'string', enum: ['a'], pattern: '.*' } } } },
+    { type: 'object', properties: { tags: { type: 'array', items: { anyOf: [{ const: 'a', title: 'A', pattern: '.*' }] } } } },
+    { type: 'object', properties: { tags: { type: 'array', items: { type: 'string', enum: tooManyChoices } } } },
+    { type: 'object', properties: { choice: { type: 'string', oneOf: [{ const: 'a', title: 'A', extra: true }] } } },
+    { type: 'object', properties: { choice: { type: 'string', oneOf: tooManyTitled } } },
+    { type: 'object', properties: { choice: { type: 'string', enum: tooManyChoices } } },
+    { type: 'object', properties: { choice: { type: 'string', enum: ['a'], enumNames: ['A', 'B'] } } },
+  ];
+  for (const bad of unsupportedSchemas) {
+    el.schema = bad as typeof schema;
+    await el.updateComplete;
+    expect(action(el, 'accept').disabled, JSON.stringify(bad).slice(0, 120)).to.equal(true);
+    expect(el.shadowRoot!.querySelector('lr-tool-param-form') === null).to.equal(true);
+  }
+
+  el.schema = {
+    type: 'object',
+    properties: {
+      name: { type: 'string', enum: ['a', 'b'], enumNames: ['Alpha', 'Beta'] },
+      mode: { type: 'string', oneOf: [{ const: 'fast', title: 'Fast' }] },
+      count: { type: 'integer', minimum: 1 },
+      ratio: { type: 'number', maximum: 1 },
+      flag: { type: 'boolean' },
+      tags: { type: 'array', items: { type: 'string', enum: ['x', 'y'] } },
+      labeledTags: { type: 'array', items: { anyOf: [{ const: 'p', title: 'Primary' }] } },
+    },
+    required: ['name'],
+  };
+  await el.updateComplete;
+  expect(action(el, 'accept').disabled).to.equal(false);
+  expect(el.shadowRoot!.querySelector('lr-tool-param-form') !== null).to.equal(true);
+});
+
 describe('lr-agent-question narrow right-to-left allocation', () => {
   it('keeps long caller text, the form and the actions inside a 320px RTL allocation', async () => {
     const wrapper = await fixture<HTMLDivElement>(html`<div dir="rtl" style="inline-size: 320px">

@@ -206,6 +206,7 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated) {
+      this.statuses = new Map(this.rows.map(row => [row.id, row.status]));
       this.sample();
       this.requestUpdate();
     }
@@ -235,15 +236,20 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!changed.has('transfers')) return;
+    if (!this.isConnected) return;
     // The first observation after connecting is silent, so mounting never announces. Afterwards a
     // row entering done or error is announced, including one that arrives already finished; the
     // map holds only live rows, so a cleared id that returns is announced again.
+    if (this.statuses === undefined) {
+      this.statuses = new Map(this.rows.map(row => [row.id, row.status]));
+      return;
+    }
+    if (!changed.has('transfers')) return;
     const previous = this.statuses;
     const next = new Map<string, string>();
     for (const row of this.rows) {
       next.set(row.id, row.status);
-      if (!previous || previous.get(row.id) === row.status) continue;
+      if (previous.get(row.id) === row.status) continue;
       const politeness = row.status === 'done' ? 'polite' : row.status === 'error' ? 'assertive' : undefined;
       if (!politeness) continue;
       this.announcements.announce(this.localize('connectorManagerStatusChanged', undefined, {
@@ -319,22 +325,23 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
     const rate = !measured || value.bytesPerSecond === undefined ? undefined : this.rate(value.bytesPerSecond);
     const eta = !value.active ? undefined : !measured || value.etaSeconds === undefined ? this.localize('transferManagerUnknownEta')
       : this.localize('transferManagerEta', undefined, { duration: this.duration(value.etaSeconds) });
-    return html`<div part="metrics"><span part="bytes">${bytes}</span>
-      ${rate === undefined ? nothing : html`<span part="rate">${rate}</span>`}
-      ${eta === undefined ? nothing : html`<span part="eta">${eta}</span>`}</div>`;
+    return html`<div part="metrics"><span part="bytes">${bytes}</span>${
+      rate === undefined ? nothing : html`<span part="rate">${rate}</span>`
+    }${
+      eta === undefined ? nothing : html`<span part="eta">${eta}</span>`
+    }</div>`;
   }
 
   private renderRow(row: LyraTransfer, index: number): TemplateResult {
     const value = transferMetrics(row, this.samples.get(row.id));
     return html`<li part="item" data-id=${row.id} data-status=${row.status}
-      aria-posinset=${index + 1} aria-setsize=${this.rows.length}>
-      <bdi part="name">${row.name}</bdi><span part="status">${this.localize(STATUS_LABEL[row.status])}</span>
-      ${row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing}
-      <progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>
-      ${this.metrics(value)}
-      <div part="item-actions">${repeat(ACTIONS.filter(action => canTransferAction(row.status, action)), action => action,
-        action => this.actionButton(action, row))}</div>
-    </li>`;
+      aria-posinset=${index + 1} aria-setsize=${this.rows.length}
+    ><bdi part="name">${row.name}</bdi><span part="status">${this.localize(STATUS_LABEL[row.status])}</span>${
+      row.detail ? html`<bdi part="detail">${row.detail}</bdi>` : nothing
+    }<progress part="progress" max="100" value=${value.progress ?? nothing} aria-label=${row.name}></progress>${
+      this.metrics(value)
+    }<div part="item-actions">${repeat(ACTIONS.filter(action => canTransferAction(row.status, action)), action => action,
+      action => this.actionButton(action, row))}</div></li>`;
   }
 
   override render(): TemplateResult {
@@ -348,22 +355,21 @@ export class LyraTransferManager extends LyraElement<LyraTransferManagerEventMap
       : this.formatLocaleNumber(Math.floor(this.summary.progress) / 100, { style: 'percent', maximumFractionDigits: 0 });
     const action = this.collapsed ? this.localize('expand') : this.localize('collapse');
     const more = Math.min(PAGE_SIZE, count - this.visibleCount);
-    return html`<section part="base" aria-label=${label}>
-      <div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
-        aria-controls="panel" aria-description=${action}
-        @click=${() => { this.collapsed = !this.collapsed; }}>
-        <span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${countLabel}
-        ${percent === undefined ? nothing : html`<span>${percent}</span>`}</button></div>
-      <div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>
-        ${this.collapsed || !count ? nothing : this.metrics(this.summary)}</div>
-      <div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`
-        <div part="bulk-actions">${repeat(this.bulkActions, action => action, action => this.actionButton(action))}</div>
-        ${count ? html`<ul part="list" role="list">${repeat(this.rows.slice(0, this.visibleCount), row => row.id,
-          (row, index) => this.renderRow(row, index))}</ul>` : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}
-        ${more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>
-          ${this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })}</button>` : nothing}
-      `}</div>
-    </section>`;
+    return html`<section part="base" aria-label=${label}><div part="header"><button part="disclosure" type="button" aria-expanded=${String(!this.collapsed)}
+      aria-controls="panel" aria-description=${action}
+      @click=${() => { this.collapsed = !this.collapsed; }}
+    ><span aria-hidden="true">${this.collapsed ? '▾' : '▴'}</span>${countLabel}${
+      percent === undefined ? nothing : html`<span>${percent}</span>`
+    }</button></div><div part="summary"><progress part="overall-progress" aria-label=${label} max="100" value=${this.summary.progress ?? nothing}></progress>${
+      this.collapsed || !count ? nothing : this.metrics(this.summary)
+    }</div><div part="panel" id="panel" ?hidden=${this.collapsed}>${this.collapsed ? nothing : html`<div part="bulk-actions">${
+      repeat(this.bulkActions, action => action, action => this.actionButton(action))
+    }</div>${count ? html`<ul part="list" role="list">${repeat(this.rows.slice(0, this.visibleCount), row => row.id,
+      (row, index) => this.renderRow(row, index))}</ul>` : html`<p part="empty">${this.localize('transferManagerEmpty')}</p>`}${
+      more > 0 ? html`<button type="button" part="action" data-more @click=${() => { this.revealedFrom = this.visibleCount; this.visibleCount += PAGE_SIZE; }}>${
+        this.localize('showMoreCount', undefined, { count: this.formatLocaleNumber(more), pluralCount: more })
+      }</button>` : nothing
+    }`}</div></section>`;
   }
 }
 

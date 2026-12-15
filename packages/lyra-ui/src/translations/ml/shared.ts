@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'ഉറവിടങ്ങൾ',
   thinkingPanelLabel: 'ചിന്തിക്കുന്നു',
   promptQueueAttachmentLimit: 'സൂക്ഷിച്ച {total} അറ്റാച്ച്‌മെന്റുകളിൽ {shown} എണ്ണം കാണിക്കുന്നു.',
+  handoffLabel: 'ഏജന്റ് കൈമാറ്റം',
   handoffToAgent: '{agent}ന് കൈമാറി',
   handoffFromToAgent: '{from}ൽ നിന്ന് {to}ലേക്ക് കൈമാറി',
   thinking: 'ചിന്തിക്കുന്നു…',

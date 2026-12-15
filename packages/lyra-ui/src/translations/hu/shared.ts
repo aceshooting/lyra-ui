@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Források',
   thinkingPanelLabel: 'Gondolkodás',
   promptQueueAttachmentLimit: 'A {total} megtartott mellékletből {shown} látható.',
+  handoffLabel: 'Ügynökök közötti átadás',
   handoffToAgent: 'Átadva ennek az ügynöknek: {agent}',
   handoffFromToAgent: 'Átadva {from} ügynöktől {to} ügynöknek',
   thinking: 'Gondolkodás…',

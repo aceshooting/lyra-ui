@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Kaynaklar',
   promptInputAttachments: 'Ekler',
   promptQueueItemAttachments: '{index}. istemin ekleri',
-  handoffLabel: 'Aracıyı devret',
   usageBadgeLabel: 'Kullanım',
   usageBadgeTokensIn: '{count} girdi',
   usageBadgeTokensOut: '{count} çıktı',

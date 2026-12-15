@@ -8,6 +8,7 @@ import '../../lr-live-region.js';
 import type { LyraPollStatus } from '../../lr-poll-status.js';
 import type { LyraLiveRegion } from '../live-region/live-region.class.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
 
 function liveRegionText(el: LyraPollStatus): string {
   const region = el.shadowRoot!.querySelector('lr-live-region') as LyraLiveRegion;
@@ -830,4 +831,91 @@ it('applies the action hover and pressed colors to the rendered buttons', async 
   } finally {
     await resetMouse();
   }
+});
+
+it('keeps the indicator dot bordered and box-sized under forced colors', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const el = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="10000"></lr-poll-status>`);
+    const indicator = el.shadowRoot!.querySelector<HTMLElement>('[part="indicator"]')!;
+    const style = getComputedStyle(indicator);
+    expect(style.borderTopStyle).to.equal('solid');
+    expect(parseFloat(style.borderTopWidth)).to.be.greaterThan(0);
+    expect(style.boxSizing).to.equal('border-box');
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+it('preserves the inactive-frozen remainder when reactivating and pausing in the same update', async () => {
+  const realNow = Date.now;
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  try {
+    const el = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="10000"></lr-poll-status>`);
+    offset = 4000;
+    el.active = false;
+    await el.updateComplete;
+    offset = 30_000;
+    el.active = true;
+    el.paused = true;
+    await el.updateComplete;
+    offset = 60_000;
+    el.paused = false;
+    await el.updateComplete;
+    expect((el as unknown as { due: boolean }).due).to.equal(false);
+    expect((el as unknown as { remainingMs: number }).remainingMs).to.be.within(5000, 6100);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+it('defers arming on restart() before the first update completes', async () => {
+  const el = document.createElement('lr-poll-status') as LyraPollStatus;
+  el.nextInMs = 0;
+  document.body.append(el);
+  try {
+    el.restart();
+    expect(ownedTimerPending(el, 'tickTimer')).to.equal(false);
+    const due = oneEvent(el, 'lr-poll-due');
+    await el.updateComplete;
+    await due;
+    await el.updateComplete;
+    const region = el.shadowRoot!.querySelector('lr-live-region') as LyraLiveRegion;
+    await region.updateComplete;
+    expect(liveRegionText(el)).to.include('Refreshing');
+  } finally {
+    el.remove();
+  }
+});
+
+it('guards announcements when the live region is missing or lacks announce(), and suppresses inactive pause/resume announcements', async () => {
+  const inactive = await fixture<LyraPollStatus>(html`<lr-poll-status active="false" next-in-ms="10000"></lr-poll-status>`);
+  await inactive.updateComplete;
+  inactive.paused = true;
+  await inactive.updateComplete;
+  expect(liveRegionText(inactive)).to.equal('');
+  inactive.paused = false;
+  await inactive.updateComplete;
+  expect(liveRegionText(inactive)).to.equal('');
+
+  const missingRegion = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="10000"></lr-poll-status>`);
+  await missingRegion.updateComplete;
+  missingRegion.shadowRoot!.querySelector('lr-live-region')!.remove();
+  missingRegion.paused = true;
+  await missingRegion.updateComplete;
+  expect(missingRegion.paused).to.equal(true);
+
+  const unupgraded = await fixture<LyraPollStatus>(html`<lr-poll-status next-in-ms="10000"></lr-poll-status>`);
+  await unupgraded.updateComplete;
+  const region = unupgraded.shadowRoot!.querySelector('lr-live-region')!;
+  Object.defineProperty(region, 'announce', { configurable: true, value: undefined });
+  unupgraded.paused = true;
+  await unupgraded.updateComplete;
+  expect(unupgraded.paused).to.equal(true);
 });

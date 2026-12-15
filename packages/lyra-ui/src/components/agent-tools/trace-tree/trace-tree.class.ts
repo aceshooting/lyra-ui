@@ -74,6 +74,7 @@ function otherIcon(): SVGTemplateResult {
 
 /** Token counts at or above this switch to compact notation ("123K", "1M") so they fit their column. */
 const COMPACT_TOKEN_THRESHOLD = 100_000;
+const EMPTY_HIDDEN_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 
 const KIND_ICON: Record<LyraSpan['kind'], () => SVGTemplateResult> = {
   agent: agentIcon,
@@ -264,6 +265,7 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   get treeSource(): TraceTreeSource | undefined { return this._treeSource; }
   set treeSource(value: TraceTreeSource | undefined) {
     const previous = this._treeSource;
+    if (value === undefined && previous === undefined) return;
     this._treeSource = value;
     this.sourceVersion++;
     this.sourceReveal = undefined;
@@ -291,8 +293,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
     }
     if (source !== undefined && runtime) this.sourceWrapper ??= this.wrapSource(runtime, source);
     const control = this.sourceWrapper === undefined ? this.provider : this.sourceControl;
+    const hiddenKinds = Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS;
     control?.update(this.sourceWrapper, this.effectiveLocale, force,
-      { search: '', hiddenKinds: this.hiddenKinds ?? [] });
+      { search: '', hiddenKinds });
   }
 
   private wrapSource(runtime: HierarchySourceRuntime, source: TraceTreeSource): LyraHierarchySource<LyraSpan, LyraHierarchyQuery> {
@@ -507,9 +510,10 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
 
   private hierarchy(): SpanHierarchy {
     const projection = projectLyraSpans(this.spans, this.activeSpanId, this.effectiveMaxNodes);
+    const hiddenKinds = Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS;
     const key = this.hierarchyKey;
-    if (!key || key[0] !== projection || key[1] !== this.hiddenKinds) {
-      this.hierarchyKey = [projection, this.hiddenKinds];
+    if (!key || key[0] !== projection || key[1] !== hiddenKinds) {
+      this.hierarchyKey = [projection, hiddenKinds];
       this.hierarchyCache = this.buildHierarchy(projection);
     }
     return this.hierarchyCache!;
@@ -518,8 +522,9 @@ export class LyraTraceTree extends LyraElement<LyraTraceTreeEventMap> {
   private buildHierarchy(projection = projectLyraSpans(this.spans, this.activeSpanId, this.effectiveMaxNodes)): SpanHierarchy {
     const { truncated, extentEndMs } = projection;
     let { spans, byId } = projection;
-    if (this.hiddenKinds.length > 0) {
-      const hidden = new Set(this.hiddenKinds);
+    const hiddenKinds = Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_HIDDEN_KINDS;
+    if (hiddenKinds.length > 0) {
+      const hidden = new Set(hiddenKinds);
       spans = spans.filter((span) => !hidden.has(span.kind));
       byId = new Map(spans.map((span) => [span.id, span]));
     }

@@ -23,7 +23,7 @@ import type { LyraLiveRegion } from '../../utility/live-region/live-region.class
 import { styles } from './agent-run.styles.js';
 import { agentActionButtonStyles } from '../agent-action-button.styles.js';
 import { firstByIdentityMemo } from '../../../internal/collection-identity.js';
-import { agentStatusKind, agentStatusMessage } from '../agent-status-presentation.js';
+import { agentStatusKind, agentStatusMessage, isBadgeVariant } from '../agent-status-presentation.js';
 import { agentStatusText } from '../../../internal/agent-status-text.js';
 import { callerFormattedText } from '../../../internal/caller-format.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
@@ -267,7 +267,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     'metrics',
   ]);
 
-  static override styles = [LyraElement.styles, srOnly, styles, agentActionButtonStyles];
+  static override styles = [LyraElement.styles, srOnly, agentActionButtonStyles, styles];
 
   /** The run to display. Controlled and never mutated by this component -- pass a new object to
    *  update it. `null` renders the shared `<lr-empty>` `noData` state. A runtime summary record
@@ -364,7 +364,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
   private focusWasInside = false;
 
   private onHeaderSlotChange = (): void => {
-    this.hasHeaderSlot = hasSlotContent(this, 'header');
+    this.syncSlotPresence();
   };
 
   private onSummarySlotChange = (): void => {
@@ -450,18 +450,21 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     if (startedAt == null || endedAt == null || !Number.isFinite(startedAt) || !Number.isFinite(endedAt)) {
       return undefined;
     }
-    return formatShortDuration(this.localize.bind(this), this.effectiveLocale, endedAt - startedAt);
+    const elapsed = endedAt - startedAt;
+    if (!Number.isFinite(elapsed)) return undefined;
+    return formatShortDuration(this.localize.bind(this), this.effectiveLocale, elapsed);
   }
 
   private metricText({ value, format }: AgentRunMetric): string {
     if (value == null) return '';
     if (typeof value === 'number' && !Number.isFinite(value)) return this.localize('noData');
     if (typeof value !== 'bigint' && typeof value !== 'number') return String(value);
+    const normalized = typeof value === 'number' ? value + 0 : value;
     if (format) {
-      try { return getNumberFormat(this.effectiveLocale, format).format(value); }
+      try { return getNumberFormat(this.effectiveLocale, format).format(normalized); }
       catch { /* Invalid caller options use the default locale format. */ }
     }
-    return getNumberFormat(this.effectiveLocale).format(value);
+    return getNumberFormat(this.effectiveLocale).format(normalized);
   }
 
   private get costText(): string {
@@ -528,6 +531,11 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
     const metrics = this.normalizedMetrics;
     const steps = runSteps(run);
     const hasSummary = !!run.model || cost !== '' || metrics.length > 0;
+    const overrideVariant = ownString(this.statusVariants, kind);
+    const statusVariant: BadgeVariant =
+      (isBadgeVariant(overrideVariant) ? overrideVariant : undefined) ??
+      (Object.hasOwn(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ??
+      'neutral';
 
     return html`
       <div part="base">
@@ -538,8 +546,7 @@ export class LyraAgentRun extends LyraElement<LyraAgentRunEventMap> {
                 <div part="status" tabindex="-1">
                   <lr-badge
                     part="status-badge"
-                    variant=${(ownString(this.statusVariants, kind) as BadgeVariant | undefined) ??
-                      (Object.hasOwn(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'}
+                    variant=${statusVariant}
                     >${this.statusLabel(kind)}</lr-badge
                   >
                   ${message ? html`<span part="status-message">${message}</span>` : nothing}

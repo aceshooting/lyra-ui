@@ -6,6 +6,7 @@ import type { LyraCopyButton } from '../../lr-copy-button.js';
 import type { LyraToolbarAction } from '../../../internal/toolbar-actions.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
+import { setReducedMotion } from '../../../../test/wtr-media.js';
 
 function sinkElement(politeness: 'polite' | 'assertive'): HTMLElement | null {
   return document.querySelector<HTMLElement>(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="${politeness}"]`);
@@ -1817,5 +1818,28 @@ it('drops the outcome of a write that settles after the button was disabled', as
     expect(events).to.deep.equal([]);
     expect(partTokens(baseButton(el))).to.not.include('base-success');
     expect(feedbackText(el)).to.equal('');
+  });
+});
+
+it('stops the pending spinner animation under prefers-reduced-motion: reduce', async () => {
+  await withClipboard({ async writeText() {} }, async () => {
+    const waiting = new Promise<string>(() => {});
+    const el = await fixture<LyraCopyButton>(
+      html`<lr-copy-button tooltip="none" .valueProvider=${() => waiting}></lr-copy-button>`,
+    );
+    el.click();
+    await el.updateComplete;
+    const svg = el.shadowRoot!.querySelector<SVGSVGElement>('[part="copy-icon"][data-pending] > svg')!;
+    expect(svg !== null).to.equal(true);
+    expect(getComputedStyle(svg).animationName).to.equal('lr-copy-button-spin');
+    try {
+      await setReducedMotion('reduce');
+      await waitUntil(
+        () => getComputedStyle(svg).animationName === 'none',
+        'reduced motion stops the pending spinner animation',
+      );
+    } finally {
+      await setReducedMotion('no-preference');
+    }
   });
 });

@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Källor',
   promptInputAttachments: 'Bilagor',
   promptQueueItemAttachments: 'Bilagor för prompt {index}',
-  handoffLabel: 'Överlämning mellan agenter',
   usageBadgeLabel: 'Användning',
   usageBadgeTokensIn: '{count} in',
   usageBadgeTokensOut: '{count} ut',

@@ -201,8 +201,9 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     const visibleLabel = authored ?? this.localize('changeReviewHunk', undefined, { index: ordinal });
     // With several files, a generated hunk name also carries its file so the regions and their
     // decision buttons stay distinguishable across files.
-    const label = authored ?? (multipleFiles
-      ? this.localize('changeReviewHunkInFile', undefined, { index: ordinal, file: file.path })
+    const filePath = normalizeLabel(file.path);
+    const label = authored ?? (multipleFiles && filePath
+      ? this.localize('changeReviewHunkInFile', undefined, { index: ordinal, file: filePath })
       : visibleLabel);
     return html`<section part="hunk" aria-label=${label}>
       <div part="hunk-header"><span>${visibleLabel}</span><span part="status">${this.localize(
@@ -245,11 +246,14 @@ export class LyraChangeReview extends LyraElement<LyraChangeReviewEventMap> {
     const level = resolveHeadingLevel(this.headingLevel, '2');
     return html`<div part="base" tabindex="-1" role="group" aria-label=${ifDefined(resolveAccessibleName(this, this.label, this.localize('changeReviewLabel')))}>
       ${heading === undefined ? nothing : html`<div part="heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${heading}</div>`}
-      ${visible.length === 0 ? html`<p part="empty">${this.localize('changeReviewEmpty')}</p>` : repeat(visible, ({ file }) => file.id, ({ file, hunks }) => html`
+      ${visible.length === 0 ? html`<p part="empty">${this.localize('changeReviewEmpty')}</p>` : repeat(visible, ({ file }) => file.id, ({ file, hunks }) => {
+        const previousPath = normalizeLabel(file.previousPath);
+        return html`
         <details part="file" data-file-id=${file.id} open>
-          <summary part="file-header">${bdi(file.path)}${file.previousPath ? html`<span part="previous-path">${bdi(file.previousPath)}</span>` : nothing}</summary>
+          <summary part="file-header">${bdi(file.path)}${previousPath ? html`<span part="previous-path">${bdi(previousPath)}</span>` : nothing}</summary>
           ${repeat(hunks, (hunk) => hunk.id, (hunk, index) => this.renderHunk(file, hunk, index, visible.length > 1))}
-        </details>`)}
+        </details>`;
+      })}
       ${limited ? html`<p part="limit" role="note">${this.localize('changeReviewLimit', undefined, { count: getNumberFormat(this.effectiveLocale).format(MAX_CHANGES) })}</p>` : nothing}
     </div>`;
   }

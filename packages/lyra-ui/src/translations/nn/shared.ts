@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Kjelder',
   thinkingPanelLabel: 'Tankeprosess',
   promptQueueAttachmentLimit: 'Viser {shown} av {total} lagra vedlegg.',
+  handoffLabel: 'Overføring mellom agentar',
   handoffToAgent: 'Overført til {agent}',
   handoffFromToAgent: 'Overført frå {from} til {to}',
   thinking: 'Tenkjer…',

@@ -3,6 +3,9 @@ import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { sinkTexts } from '../../../../test/announcements.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
+import { normalizeTransfers } from './transfer-manager-metrics.js';
 import type { LyraTransferManager } from '../../lr-transfer-manager.js';
 import '../../lr-transfer-manager.js';
 import '../../../translations/fr/shared.js';
@@ -392,5 +395,80 @@ describe('lr-transfer-manager', () => {
       range.selectNodeContents(node);
       expect(node.getBoundingClientRect().right - range.getBoundingClientRect().right, partName).to.be.at.most(4);
     }
+  });
+
+  it('announces completion and failure after an empty initial mount', async () => {
+    const el = await fixture<LyraTransferManager>(html`<lr-transfer-manager></lr-transfer-manager>`);
+    await el.updateComplete;
+    el.transfers = [
+      { id: 'empty-done', name: 'EmptyDone.tif', status: 'done', bytesDone: 10, bytesTotal: 10 },
+      { id: 'empty-err', name: 'EmptyErr.tif', status: 'error', bytesDone: 0, bytesTotal: 10 },
+    ];
+    await el.updateComplete;
+    await waitUntil(
+      () => sinkTexts('polite').some(text => text.includes('EmptyDone.tif'))
+        && sinkTexts('assertive').some(text => text.includes('EmptyErr.tif')),
+      'first transfers after an empty initial mount are announced',
+    );
+  });
+
+  it('announces transitions after reconnect without announcing detached mutations', async () => {
+    const parent = await fixture<HTMLDivElement>(html`<div>
+      <lr-transfer-manager .transfers=${[{ id: 'rec', name: 'Reconnect.tif', status: 'active', bytesDone: 10, bytesTotal: 100 }]}></lr-transfer-manager>
+    </div>`);
+    const el = parent.querySelector<LyraTransferManager>('lr-transfer-manager')!;
+    await el.updateComplete;
+
+    const beforeDetached = [sinkTexts('polite').length, sinkTexts('assertive').length];
+    el.remove();
+    el.transfers = [{ id: 'rec', name: 'Reconnect.tif', status: 'done', bytesDone: 100, bytesTotal: 100 }];
+    await el.updateComplete;
+    el.transfers = [{ id: 'rec', name: 'Reconnect.tif', status: 'error', bytesDone: 0, bytesTotal: 100 }];
+    await el.updateComplete;
+    expect([sinkTexts('polite').length, sinkTexts('assertive').length]).to.deep.equal(beforeDetached);
+
+    parent.append(el);
+    await el.updateComplete;
+    expect([sinkTexts('polite').length, sinkTexts('assertive').length]).to.deep.equal(beforeDetached);
+
+    el.transfers = [{ id: 'rec', name: 'Reconnect.tif', status: 'done', bytesDone: 100, bytesTotal: 100 }];
+    await el.updateComplete;
+    await waitUntil(
+      () => sinkTexts('polite').some(text => text.includes('Reconnect.tif')),
+      'completion after reconnect is announced',
+    );
+  });
+
+  it('bounds sparse transfer arrays to PUBLIC_COLLECTION_ENTRY_LIMIT', () => {
+    const sparse: unknown[] = [];
+    for (let index = 0; index < PUBLIC_COLLECTION_ENTRY_LIMIT + 5; index += 1) {
+      sparse[index * 2 + 100] = { id: `sparse-${index}`, name: `File ${index}`, status: 'active', bytesDone: 0, bytesTotal: 10 };
+    }
+    const normalized = normalizeTransfers(sparse);
+    expect(normalized.length).to.equal(PUBLIC_COLLECTION_ENTRY_LIMIT);
+    expect(normalized[0]?.id).to.equal('sparse-0');
+    expect(normalized[PUBLIC_COLLECTION_ENTRY_LIMIT - 1]?.id).to.equal(`sparse-${PUBLIC_COLLECTION_ENTRY_LIMIT - 1}`);
+
+    const far: unknown[] = [];
+    far[1_000_000] = { id: 'far', name: 'Far.tif', status: 'queued', bytesDone: 0 };
+    expect(normalizeTransfers(far).map(item => item.id)).to.deep.equal(['far']);
+  });
+
+  it('renders no template whitespace under inherited white-space: pre', async () => {
+    const rows = Array.from({ length: 101 }, (_, index) => ({
+      ...queue[index % queue.length]!,
+      id: `ws-${index}`,
+      detail: index === 0 ? 'Waiting for connection' : undefined,
+    }));
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre">
+      <lr-transfer-manager .transfers=${rows}></lr-transfer-manager>
+    </div>`);
+    const el = wrapper.querySelector<LyraTransferManager>('lr-transfer-manager')!;
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+
+    el.transfers = [];
+    await el.updateComplete;
+    expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
   });
 });

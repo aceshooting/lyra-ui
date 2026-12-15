@@ -1,6 +1,7 @@
 import { activeFill, disabledControl, focusRing, focusRingInset } from '../../../internal/interactive-control.styles.js';
 import { css } from 'lit';
 import { wideContainerQuery } from '../../../internal/container-breakpoints.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { inlineSizeContainer } from '../../../internal/layout-fragments.styles.js';
 
 export const styles = css`
@@ -142,6 +143,8 @@ export const styles = css`
   [part="vote-button"]:focus-visible {
     ${focusRing}
   }
+
+  ${forcedColorsPart('[part="vote-button"][data-selected]')}
 
   @media (prefers-reduced-motion: reduce) {
     [part="vote-button"] {

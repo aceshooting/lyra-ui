@@ -1,3 +1,4 @@
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { projectFrozenRows, readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { finiteCount } from '../../../internal/numbers.js';
 
@@ -44,7 +45,7 @@ function isTransferStatus(status: unknown): status is LyraTransferStatus {
 }
 
 /** Arrays up to this length are scanned index by index; longer ones may be sparse placeholders. */
-const DENSE_SCAN_LIMIT = 10_000;
+const DENSE_SCAN_LIMIT = PUBLIC_COLLECTION_ENTRY_LIMIT;
 
 function projectTransfer(row: unknown): LyraTransfer | undefined {
   if (!row || typeof row !== 'object') return undefined;
@@ -82,7 +83,7 @@ export function normalizeTransfers(value: unknown): readonly LyraTransfer[] {
     return emptyTransfers;
   }
   return projectFrozenRows<LyraTransfer>(indices, key => projectTransfer(readOwnDataValue(value, key as string)),
-    indices.length, emptyTransfers, row => row.id);
+    PUBLIC_COLLECTION_ENTRY_LIMIT, emptyTransfers, row => row.id);
 }
 
 export function canTransferAction(status: LyraTransferStatus, action: TransferBulkAction): boolean {

@@ -125,6 +125,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Isi mmalite',
   thinkingPanelLabel: 'Echiche',
   promptQueueAttachmentLimit: 'A na-egosi {shown} n\'ime mgbakwunye {total} e debere.',
+  handoffLabel: 'Nyefee onye nnọchiteanya',
   handoffToAgent: 'Ebufere ya nye {agent}',
   handoffFromToAgent: 'Ebufere ya site na {from} nye {to}',
   thinking: 'A na-eche echiche…',

@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'ソース',
   promptInputAttachments: '添付ファイル',
   promptQueueItemAttachments: 'プロンプト {index} の添付ファイル',
-  handoffLabel: 'エージェントの引き継ぎ',
   usageBadgeLabel: '使用量',
   usageBadgeTokensIn: '入力 {count}',
   usageBadgeTokensOut: '出力 {count}',

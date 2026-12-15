@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Madogara',
   thinkingPanelLabel: 'Tunani',
   promptQueueAttachmentLimit: 'Ana nuna {shown} daga cikin {total} haɗe-haɗen da aka riƙe.',
+  handoffLabel: 'Miƙa wa wakili',
   handoffToAgent: 'An miƙa wa {agent}',
   handoffFromToAgent: 'An miƙa daga {from} zuwa {to}',
   thinking: 'Ana tunani…',

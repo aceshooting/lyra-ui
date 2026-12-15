@@ -10,6 +10,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { forceCoarsePointer } from '../../../../test/coarse-pointer-media.js';
 
 class KnownDateErrorForwardWrapper extends HTMLElement {
   constructor() {
@@ -2247,4 +2248,153 @@ it('freezes parts snapshots, contains throwing field coercions, removes blank mi
   el.readonly = true;
   expect(validityCalls).to.equal(1);
   expect(el.hasAttribute('readonly')).to.equal(true);
+});
+
+describe('lr-known-date barred presentation, reset, dirty tracking, readonly input, and touch font floor', () => {
+  it('suppresses data-invalid, validation error text, and aria-invalid while barred by disabled, readonly, or fieldset', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <fieldset>
+          <lr-known-date></lr-known-date>
+        </fieldset>
+      </form>
+    `);
+    const fieldset = form.querySelector<HTMLFieldSetElement>('fieldset')!;
+    const el = form.querySelector<LyraKnownDate>('lr-known-date')!;
+    el.setCustomValidity('Taken');
+    el.addEventListener('invalid', (event) => event.preventDefault());
+    el.reportValidity();
+    await el.updateComplete;
+
+    const errorEl = () => el.shadowRoot!.querySelector<HTMLElement>('[part="error"]')!;
+    const invalidStates = () => fields(el).map((input) => input.getAttribute('aria-invalid'));
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+    expect(errorEl().hidden).to.equal(false);
+    expect(errorEl().textContent?.trim()).to.equal('Taken');
+    expect(invalidStates()).to.deep.equal(['true', 'true', 'true']);
+
+    el.disabled = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    expect(errorEl().hidden).to.equal(true);
+    expect(invalidStates()).to.deep.equal(['false', 'false', 'false']);
+
+    el.disabled = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+    expect(errorEl().hidden).to.equal(false);
+    expect(invalidStates()).to.deep.equal(['true', 'true', 'true']);
+
+    el.readonly = true;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+    expect(errorEl().hidden).to.equal(true);
+    expect(invalidStates()).to.deep.equal(['false', 'false', 'false']);
+
+    el.readonly = false;
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(true);
+
+    fieldset.disabled = true;
+    await waitUntil(() => !el.hasAttribute('data-invalid'));
+    expect(errorEl().hidden).to.equal(true);
+    expect(invalidStates()).to.deep.equal(['false', 'false', 'false']);
+
+    fieldset.disabled = false;
+    await waitUntil(() => el.hasAttribute('data-invalid'));
+    expect(errorEl().hidden).to.equal(false);
+    expect(invalidStates()).to.deep.equal(['true', 'true', 'true']);
+  });
+
+  it('does not mark touched on a synchronous force-blur caused by disabling an ancestor fieldset', async () => {
+    const fieldset = await fixture<HTMLFieldSetElement>(html`
+      <fieldset>
+        <lr-known-date required></lr-known-date>
+      </fieldset>
+    `);
+    const el = fieldset.querySelector<LyraKnownDate>('lr-known-date')!;
+    const first = fields(el)[0]!;
+    first.focus();
+    fieldset.disabled = true;
+    first.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }));
+    await waitUntil(() => el.effectiveDisabled);
+    fieldset.disabled = false;
+    await waitUntil(() => !el.effectiveDisabled);
+    await el.updateComplete;
+    expect(el.hasAttribute('data-invalid')).to.equal(false);
+  });
+
+  it('marks dirty on same-date value write, restores raw field text on form reset, and clears stale partsSource', async () => {
+    const form = await fixture<HTMLFormElement>(html`
+      <form>
+        <lr-known-date locale="en-GB" value="2007-03-27"></lr-known-date>
+      </form>
+    `);
+    const el = form.querySelector<LyraKnownDate>('lr-known-date')!;
+    // Same-date programmatic assignment marks the value dirty so later defaultValue changes do not overwrite it.
+    el.value = '2007-03-27';
+    el.defaultValue = '2020-01-01';
+    expect(el.value).to.equal('2007-03-27');
+
+    // Resetting restores default parts even when the typed zero-padded fields share the same canonical ISO value.
+    el.defaultValue = '2007-03-27';
+    form.reset();
+    await el.updateComplete;
+    typeInto(fieldFor(el, 'month'), '03');
+    await el.updateComplete;
+    expect(el.value).to.equal('2007-03-27');
+    expect(el.parts.month).to.equal('03');
+    form.reset();
+    await el.updateComplete;
+    expect(el.value).to.equal('2007-03-27');
+    expect(el.parts.month).to.equal('3');
+
+    // Assigning value or resetting clears partsSource so re-applying the same parts object takes effect.
+    const saved: LyraKnownDateParts = { day: '15', month: '06', year: '2022' };
+    el.parts = saved;
+    expect(el.value).to.equal('2022-06-15');
+    el.value = '2025-01-02';
+    expect(el.value).to.equal('2025-01-02');
+    el.parts = saved;
+    expect(el.value).to.equal('2022-06-15');
+    expect(el.parts.month).to.equal('06');
+
+    form.reset();
+    expect(el.value).to.equal('2007-03-27');
+    el.parts = saved;
+    expect(el.value).to.equal('2022-06-15');
+  });
+
+  it('ignores field input events while readonly is active', async () => {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date readonly value="2007-03-27"></lr-known-date>`);
+    let emitted = 0;
+    el.addEventListener('lr-input', () => { emitted += 1; });
+    const input = fieldFor(el, 'day');
+    input.value = '12';
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    expect(emitted).to.equal(0);
+    expect(el.value).to.equal('2007-03-27');
+    expect(el.parts.day).to.equal('27');
+  });
+
+  it('floors [part="field-input"] font size at 16px under a coarse pointer and respects --lr-form-control-touch-font-size-min', async () => {
+    const el = await fixture<LyraKnownDate>(html`<lr-known-date size="s"></lr-known-date>`);
+    const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const size = () => parseFloat(getComputedStyle(fields(el)[0]!).fontSize);
+    const fine = size();
+    expect(fine).to.be.below(16);
+    const restore = forceCoarsePointer(el);
+    try {
+      await frame();
+      expect(size()).to.equal(16);
+      el.style.setProperty('--lr-form-control-touch-font-size-min', '0px');
+      await frame();
+      expect(size()).to.equal(fine);
+      el.style.setProperty('--lr-form-control-touch-font-size-min', '20px');
+      await frame();
+      expect(size()).to.equal(20);
+    } finally {
+      restore();
+    }
+  });
 });

@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Manbalar',
   promptInputAttachments: 'Ilovalar',
   promptQueueItemAttachments: '{index}-promptning ilovalari',
-  handoffLabel: 'Agentga topshirish',
   usageBadgeLabel: 'Foydalanish',
   usageBadgeTokensIn: '{count} kiruvchi',
   usageBadgeTokensOut: '{count} chiquvchi',

@@ -55,6 +55,12 @@ export const styles = css`
       animation: none;
     }
   }
+  @media (forced-colors: active) {
+    [part='indicator'] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+      box-sizing: border-box;
+    }
+  }
   ${iconActionStyles("[part='pause-button']", {
     color: 'inherit',
     hoverBackground: 'var(--lr-poll-status-pause-hover-bg, var(--lr-color-brand-quiet))',

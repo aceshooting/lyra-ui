@@ -86,6 +86,7 @@ export const LYRA_DEFAULT_graphSourceShownEdges: LyraMessage = { one: '{shown} o
 export const LYRA_DEFAULT_graphSourceShownNodes: LyraMessage = { one: '{shown} of {count} node', other: '{shown} of {count} nodes' };
 export const LYRA_DEFAULT_graphSourceTotals: LyraMessage = 'Graph contains {nodes} and {edges}.';
 export const LYRA_DEFAULT_handoffFromToAgent: LyraMessage = 'Transferred from {from} to {to}';
+export const LYRA_DEFAULT_handoffLabel: LyraMessage = 'Agent handoff';
 export const LYRA_DEFAULT_handoffToAgent: LyraMessage = 'Transferred to {agent}';
 export const LYRA_DEFAULT_highlightOfTotal: LyraMessage = 'Highlight {index} of {total}';
 export const LYRA_DEFAULT_highlightWithLabel: LyraMessage = 'Highlight: {label}';

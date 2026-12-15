@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Àwọn orísun',
   promptInputAttachments: 'Àwọn àfikún',
   promptQueueItemAttachments: 'Àwọn àsopọ̀ fún ìbéèrè {index}',
-  handoffLabel: 'Gbé lọ sí aṣojú',
   usageBadgeLabel: 'Lílo',
   usageBadgeTokensIn: '{count} wọlé',
   usageBadgeTokensOut: '{count} jáde',

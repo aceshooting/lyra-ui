@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Mga pinagmulan',
   promptInputAttachments: 'Mga attachment',
   promptQueueItemAttachments: 'Mga attachment para sa prompt {index}',
-  handoffLabel: 'Paglipat sa agent',
   usageBadgeLabel: 'Paggamit',
   usageBadgeTokensIn: '{count} papasok',
   usageBadgeTokensOut: '{count} palabas',

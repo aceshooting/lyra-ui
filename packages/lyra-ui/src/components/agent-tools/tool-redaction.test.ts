@@ -161,9 +161,9 @@ describe('tool redaction', () => {
     expect(masked['note']).to.equal('plain');
 
     const unreadable = new Proxy([1, 2], {
-      get(target, key, receiver) {
+      getOwnPropertyDescriptor(target, key) {
         if (key === 'length') throw new Error('hostile length');
-        return Reflect.get(target, key, receiver);
+        return Reflect.getOwnPropertyDescriptor(target, key);
       },
     });
     expect(redactField(unreadable, 'args', ['args.0.secret'], HIDDEN)).to.equal(HIDDEN);
@@ -182,5 +182,119 @@ describe('tool redaction', () => {
     const masked = redactField({ trap, other: 2 }, 'args', ['args.trap.boom.secret'], HIDDEN) as Record<string, unknown>;
     expect(masked['trap']).to.equal(HIDDEN);
     expect(masked['other']).to.equal(2);
+  });
+
+  it('resolves circular back-edges to active redacted clones while preserving untouched acyclic siblings', () => {
+    const cyclic: Record<string, unknown> = { secret: 'top-secret', ok: 1 };
+    cyclic['self'] = cyclic;
+    const masked = redactField(cyclic, 'args', ['args.secret'], HIDDEN) as Record<string, unknown>;
+    expect(masked['secret']).to.equal(HIDDEN);
+    expect(masked['ok']).to.equal(1);
+    expect(masked['self'] === masked).to.equal(true);
+    expect((masked['self'] as Record<string, unknown>)['secret']).to.equal(HIDDEN);
+
+    const nestedSelf: Record<string, unknown> = { secret: 'top-secret' };
+    nestedSelf['self'] = nestedSelf;
+    const maskedNested = redactField(nestedSelf, 'args', ['args.self.secret'], HIDDEN) as Record<string, unknown>;
+    const inner = maskedNested['self'] as Record<string, unknown>;
+    expect(inner['secret']).to.equal(HIDDEN);
+    expect(inner['self'] === inner).to.equal(true);
+
+    const cyclicArray: unknown[] = [{ secret: 'top-secret' }];
+    cyclicArray.push(cyclicArray);
+    const maskedArray = redactField(cyclicArray, 'args', ['args.0.secret'], HIDDEN) as unknown[];
+    expect((maskedArray[0] as Record<string, unknown>)['secret']).to.equal(HIDDEN);
+    expect(maskedArray[1] === maskedArray).to.equal(true);
+
+    const shared = { keep: 1 };
+    const dag = { first: shared, second: shared, secret: 'top-secret' };
+    const maskedDag = redactField(dag, 'args', ['args.secret'], HIDDEN) as Record<string, unknown>;
+    expect(maskedDag['secret']).to.equal(HIDDEN);
+    expect(maskedDag['first'] === shared).to.equal(true);
+    expect(maskedDag['second'] === shared).to.equal(true);
+  });
+
+  it('never invokes untrusted getters and fails closed on hostile lengths or prototypes', () => {
+    let getterRan = false;
+    const matchedObj: Record<string, unknown> = { ok: 1 };
+    Object.defineProperty(matchedObj, 'apiKey', {
+      enumerable: true,
+      get() {
+        getterRan = true;
+        return 'secret';
+      },
+    });
+    const maskedMatched = redactField(matchedObj, 'args', ['args.apiKey'], HIDDEN) as Record<string, unknown>;
+    expect(maskedMatched['apiKey']).to.equal(HIDDEN);
+    expect(maskedMatched['ok']).to.equal(1);
+    expect(getterRan).to.equal(false);
+
+    const unmatchedObj: Record<string, unknown> = { apiKey: 'secret' };
+    Object.defineProperty(unmatchedObj, 'trap', {
+      enumerable: true,
+      get() {
+        getterRan = true;
+        return 'nope';
+      },
+    });
+    expect(redactField(unmatchedObj, 'args', ['args.apiKey'], HIDDEN)).to.equal(HIDDEN);
+    expect(getterRan).to.equal(false);
+
+    const matchedArr: unknown[] = ['a', 'b'];
+    Object.defineProperty(matchedArr, 0, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        getterRan = true;
+        return 'secret';
+      },
+    });
+    const maskedArr = redactField(matchedArr, 'args', ['args.0'], HIDDEN) as unknown[];
+    expect(maskedArr).to.deep.equal([HIDDEN, 'b']);
+    expect(getterRan).to.equal(false);
+    expect(redactField(matchedArr, 'args', ['args.1'], HIDDEN)).to.equal(HIDDEN);
+    expect(getterRan).to.equal(false);
+
+    for (const reported of [-1, 1.5, Number.MAX_SAFE_INTEGER + 2, 'three', Number.NaN]) {
+      const hostileArray = new Proxy(['secret'], {
+        getOwnPropertyDescriptor(target, key) {
+          const real = Reflect.getOwnPropertyDescriptor(target, key);
+          return key === 'length' && real ? { ...real, value: reported } : real;
+        },
+      });
+      expect(redactField(hostileArray, 'args', ['args.0'], HIDDEN), String(reported)).to.equal(HIDDEN);
+    }
+
+    const hostileProto = new Proxy({}, {
+      getPrototypeOf() {
+        throw new Error('hostile prototype');
+      },
+    });
+    expect(redactField(hostileProto, 'args', ['args.missing'], HIDDEN)).to.equal(HIDDEN);
+  });
+
+  it('keeps non-plain built-in leaves intact on dangling paths while masking matching class fields', () => {
+    const builtIns = [
+      new Date('2026-01-01T00:00:00Z'),
+      new Map([['a', 1]]),
+      new Set([1]),
+      /secret/g,
+      new URL('https://example.com'),
+      new Error('boom'),
+      Object.assign(new Error('with-code'), { code: 500 }),
+    ];
+    for (const leaf of builtIns) {
+      expect(redactField(leaf, 'args', ['args.missing'], HIDDEN) === leaf).to.equal(true);
+    }
+
+    class Credentials {
+      token = 'secret';
+      user = 'ada';
+    }
+    const creds = new Credentials();
+    expect(redactField(creds, 'args', ['args.missing'], HIDDEN) === creds).to.equal(true);
+    const masked = redactField(creds, 'args', ['args.token'], HIDDEN) as Record<string, unknown>;
+    expect(masked['token']).to.equal(HIDDEN);
+    expect(masked['user']).to.equal('ada');
   });
 });

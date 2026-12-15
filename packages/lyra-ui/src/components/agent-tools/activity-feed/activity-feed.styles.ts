@@ -45,7 +45,7 @@ export const styles = css`
     ${disclosureHeader}
 
     box-sizing: border-box;
-
+    transition: var(--lr-transition-interactive);
   }
   [part="header"]:hover {
     background: var(--lr-activity-feed-header-hover-bg, var(--lr-color-brand-quiet));
@@ -58,6 +58,7 @@ export const styles = css`
      follows the text colour), so the press reads deeper than hover in light and dark alike. */
   [part="header"]:active {
     background: var(--lr-activity-feed-header-active-bg, ${activeFill('var(--lr-activity-feed-header-hover-bg, var(--lr-color-brand-quiet))')});
+    color: var(--lr-color-text);
   }
   [part="header"]:focus-visible {
     ${focusRingInsetOffset}

@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Allikad',
   promptInputAttachments: 'Manused',
   promptQueueItemAttachments: 'Viiba {index} manused',
-  handoffLabel: 'Agendi üleandmine',
   usageBadgeLabel: 'Kasutus',
   usageBadgeTokensIn: 'Sisse {count}',
   usageBadgeTokensOut: 'Välja {count}',

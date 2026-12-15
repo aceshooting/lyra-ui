@@ -1,4 +1,5 @@
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { finiteCount } from '../../../internal/numbers.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -22,7 +23,7 @@ import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_agentTraceFilterLabel, LYRA_DEFAULT_spanKindAgent, LYRA_DEFAULT_spanKindEmbedding, LYRA_DEFAULT_spanKindLlm, LYRA_DEFAULT_spanKindOther, LYRA_DEFAULT_spanKindRetriever, LYRA_DEFAULT_spanKindTool, LYRA_DEFAULT_spanProjectionLimit } from '../../../internal/default-strings/agent-tools.generated.js';
-import { LYRA_DEFAULT_handoffFromToAgent, LYRA_DEFAULT_handoffToAgent } from '../../../internal/default-strings/shared.generated.js';
+import { LYRA_DEFAULT_handoffFromToAgent, LYRA_DEFAULT_handoffLabel, LYRA_DEFAULT_handoffToAgent } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type { LyraSpan } from '../trace-tree/span.js';
@@ -33,6 +34,7 @@ export type { LyraSpan } from '../trace-tree/span.js';
  * visual position across both components.
  */
 const EMPTY_SPANS: readonly LyraSpan[] = Object.freeze([]);
+const EMPTY_KINDS: readonly LyraSpan['kind'][] = Object.freeze([]);
 const KIND_ORDER: LyraSpan['kind'][] = ['agent', 'llm', 'tool', 'retriever', 'embedding', 'other'];
 
 /**
@@ -127,6 +129,7 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
     ...super.defaultStrings,
     agentTraceFilterLabel: LYRA_DEFAULT_agentTraceFilterLabel,
     handoffFromToAgent: LYRA_DEFAULT_handoffFromToAgent,
+    handoffLabel: LYRA_DEFAULT_handoffLabel,
     handoffToAgent: LYRA_DEFAULT_handoffToAgent,
     spanKindAgent: LYRA_DEFAULT_spanKindAgent,
     spanKindEmbedding: LYRA_DEFAULT_spanKindEmbedding,
@@ -171,11 +174,13 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   get treeSource(): TraceTreeSource | undefined { return this._treeSource; }
   set treeSource(value: TraceTreeSource | undefined) {
     const previous = this._treeSource;
+    if (value === undefined && previous === undefined) return;
     this._treeSource = value;
     this.sourceVersion++;
     const tree = this.sourceTree;
     if (tree) tree.treeSource = value;
-    this.requestUpdate('treeSource', previous);
+    if (Object.is(value, previous)) super.requestUpdate();
+    else this.requestUpdate('treeSource', previous);
   }
 
   /** Reveals and focuses a full-source span using the child; false if absent or superseded. */
@@ -193,11 +198,16 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
     return current() && this.sourceTree === tree && tree.treeSource === source && revealed;
   }
 
+  private get normalizedHiddenKinds(): readonly LyraSpan['kind'][] {
+    return Array.isArray(this.hiddenKinds) ? this.hiddenKinds : EMPTY_KINDS;
+  }
+
   private forwardKinds(tree: LyraTraceTree): void {
-    if (this.forwardedTree !== tree || this.forwardedKinds !== this.hiddenKinds) {
+    const hiddenKinds = this.normalizedHiddenKinds;
+    if (this.forwardedTree !== tree || this.forwardedKinds !== hiddenKinds) {
       this.forwardedTree = tree;
-      this.forwardedKinds = this.hiddenKinds;
-      tree.hiddenKinds = this.hiddenKinds;
+      this.forwardedKinds = hiddenKinds;
+      tree.hiddenKinds = hiddenKinds;
     }
   }
 
@@ -349,15 +359,21 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
   private handoffFromAgent(span: LyraSpan, byId: ReadonlyMap<string, LyraSpan>): string {
     if (!span.parentId) return '';
     const parent = byId.get(span.parentId);
-    return parent?.kind === 'agent' ? parent.name : '';
+    return parent?.kind === 'agent' ? normalizeLabel(parent.name) ?? '' : '';
   }
 
   /** Same computation `<lr-handoff-divider>` performs internally for its own `aria-label`, reused
    *  here (not reimplemented with different wording) for this button's accessible name. */
   private handoffAccessibleLabel(span: LyraSpan, fromAgent: string): string {
-    return fromAgent
-      ? this.localize('handoffFromToAgent', undefined, { from: fromAgent, to: span.name })
-      : this.localize('handoffToAgent', undefined, { agent: span.name });
+    const from = normalizeLabel(fromAgent);
+    const to = normalizeLabel(span.name);
+    if (from && to) {
+      return this.localize('handoffFromToAgent', undefined, { from, to });
+    }
+    if (to) {
+      return this.localize('handoffToAgent', undefined, { agent: to });
+    }
+    return this.localize('handoffLabel');
   }
 
   private onVisibilityChange = (e: CustomEvent<LyraGraphLegendVisibilityDetail>): void => {
@@ -366,7 +382,7 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
     const source = this.treeSource;
     this.hiddenKinds = e.detail.hiddenTypes as LyraSpan['kind'][];
     if (!this.isConnected || this.sourceVersion !== version || this.treeSource !== source) return;
-    this.emit('lr-span-visibility-change', { hiddenKinds: [...this.hiddenKinds] });
+    this.emit('lr-span-visibility-change', { hiddenKinds: [...this.normalizedHiddenKinds] });
   };
 
   /** Keeps the composed legend's canonical cancelable proposal within this wrapper without
@@ -393,25 +409,26 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
 
   private renderFilter(spans: readonly LyraSpan[]): TemplateResult | typeof nothing {
     const version = this.sourceVersion;
-    const hiddenKinds = this.hiddenKinds;
+    const hiddenKinds = this.normalizedHiddenKinds;
     const kinds = this.treeSource !== undefined ? KIND_ORDER : this.presentKinds(spans);
     if (kinds.length === 0) return nothing;
     const labels = kinds.map((kind) => this.localize(KIND_LABEL_KEY[kind]));
     const label = this.localize('agentTraceFilterLabel');
-    if (version !== this.sourceVersion || hiddenKinds !== this.hiddenKinds) return nothing;
+    if (version !== this.sourceVersion || hiddenKinds !== this.normalizedHiddenKinds) return nothing;
     if (this.legendKinds !== kinds || labels.some((label, index) => label !== this.legendLabels[index])) {
       this.legendKinds = kinds;
       this.legendLabels = labels;
       this.legendTypes = kinds.map((kind, index) => ({ id: kind, label: labels[index]! }));
     }
-    const current = (event: Event) => this.isConnected && this.sourceVersion === version && this.hiddenKinds === hiddenKinds &&
+    const current = (event: Event) => this.isConnected && this.sourceVersion === version && this.normalizedHiddenKinds === hiddenKinds &&
       (event.currentTarget as Element | null)?.getRootNode() === this.renderRoot;
     return html`
       <lr-graph-legend
         part="filter"
         .label=${label}
         .types=${this.legendTypes}
-        .hiddenTypes=${this.hiddenKinds}
+        .hiddenTypes=${hiddenKinds}
+        .strings=${this.strings}
         @lr-visibility-change-request=${(event: Event) => {
           this.onVisibilityChangeProposal(event); if (!current(event)) event.preventDefault();
         }}
@@ -426,6 +443,7 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
     const version = this.sourceVersion;
     const spans = this.spans;
     const fromAgent = this.handoffFromAgent(span, byId);
+    const toAgent = normalizeLabel(span.name) ?? '';
     const isActive = this.activeSpanId === span.id;
     return html`
       <button
@@ -439,13 +457,13 @@ export class LyraAgentTrace extends LyraElement<LyraAgentTraceEventMap> {
             (event.currentTarget as Element | null)?.getRootNode() === this.renderRoot) this.selectSpan(span.id);
         }}
       >
-        <lr-handoff-divider aria-hidden="true" to-agent=${span.name} from-agent=${fromAgent}></lr-handoff-divider>
+        <lr-handoff-divider aria-hidden="true" .strings=${this.strings} to-agent=${toAgent} from-agent=${fromAgent}></lr-handoff-divider>
       </button>
     `;
   }
 
   private renderHandoffs(spans: readonly LyraSpan[], byId: ReadonlyMap<string, LyraSpan>): TemplateResult | typeof nothing {
-    if (Array.isArray(this.hiddenKinds) && this.hiddenKinds.includes('agent')) return nothing;
+    if (this.normalizedHiddenKinds.includes('agent')) return nothing;
     const handoffs = this.handoffSpans(spans);
     if (handoffs.length === 0) return nothing;
     return html`<div part="handoffs">${repeat(handoffs, (span) => span.id, (span) => this.renderHandoff(span, byId))}</div>`;

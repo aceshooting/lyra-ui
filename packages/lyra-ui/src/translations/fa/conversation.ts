@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'منابع',
   promptInputAttachments: 'پیوست‌ها',
   promptQueueItemAttachments: 'پیوست‌های درخواست {index}',
-  handoffLabel: 'واگذاری عامل',
   usageBadgeLabel: 'استفاده',
   usageBadgeTokensIn: '{count} ورودی',
   usageBadgeTokensOut: '{count} خروجی',

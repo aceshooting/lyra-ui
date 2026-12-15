@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Bronnen',
   thinkingPanelLabel: 'Redenering',
   promptQueueAttachmentLimit: 'Toont {shown} van {total} bewaarde bijlagen.',
+  handoffLabel: 'Overdracht aan agent',
   handoffToAgent: 'Overgedragen aan {agent}',
   handoffFromToAgent: 'Overgedragen van {from} aan {to}',
   thinking: 'Nadenken…',

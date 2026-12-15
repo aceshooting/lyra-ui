@@ -1,4 +1,4 @@
-import { expect, fixture, html } from '@open-wc/testing';
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import '../../lr-agent-run.js';
 import type { LyraAgentRun } from '../../lr-agent-run.js';
@@ -116,4 +116,82 @@ it('wraps header actions and keeps status bounded inside a 320px container', asy
   const status = el.shadowRoot!.querySelector<HTMLElement>('[part="status"]')!;
   expect(getComputedStyle(actions).flexWrap).to.equal('wrap');
   expect(status.scrollWidth).to.be.at.most(Math.ceil(status.getBoundingClientRect().width) + 1);
+});
+
+it('resyncs summary and actions slot presence when a custom header slot is removed', async () => {
+  const el = await fixture<LyraAgentRun>(html`
+    <lr-agent-run .run=${{ id: 'r-slot', status: { kind: 'done' }, model: 'gpt-5', steps: [] }}>
+      <span slot="summary">Custom summary</span>
+      <button slot="actions" type="button">Extra</button>
+    </lr-agent-run>
+  `);
+  expect(el.shadowRoot!.querySelector('[part="model"]') === null).to.equal(true);
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!.hidden).to.equal(false);
+
+  const customHeader = document.createElement('div');
+  customHeader.slot = 'header';
+  customHeader.textContent = 'Custom header';
+  el.append(customHeader);
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="summary"]') === null, 'custom header hides built-in summary');
+
+  el.querySelector('[slot="summary"]')!.remove();
+  el.querySelector('[slot="actions"]')!.remove();
+  customHeader.remove();
+  await waitUntil(() => el.shadowRoot!.querySelector('[part="model"]')?.textContent === 'gpt-5', 'built-in summary returns after header removal');
+  expect(el.shadowRoot!.querySelector<HTMLElement>('[part="actions"]')!.hidden).to.equal(true);
+});
+
+it('validates statusVariants overrides and omits non-finite static elapsed spans', async () => {
+  const el = await fixture<LyraAgentRun>(html`
+    <lr-agent-run
+      .run=${{ id: 'r-var', status: { kind: 'running' }, steps: [] }}
+      .statusVariants=${{ running: 'primary' }}
+    ></lr-agent-run>
+  `);
+  const badge = (): Element => el.shadowRoot!.querySelector('[part="status-badge"]')!;
+  expect(badge().getAttribute('variant')).to.equal('primary');
+
+  el.statusVariants = { running: '' as 'neutral' };
+  await el.updateComplete;
+  expect(badge().getAttribute('variant')).to.equal('brand');
+
+  el.statusVariants = { running: 'bogus' as 'neutral' };
+  await el.updateComplete;
+  expect(badge().getAttribute('variant')).to.equal('brand');
+
+  el.run = { id: 'r-overflow', status: { kind: 'done' }, startedAt: -Number.MAX_VALUE, endedAt: Number.MAX_VALUE, steps: [] };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="elapsed-static"]') === null).to.equal(true);
+});
+
+it('normalizes negative zero metric values while preserving bigint formatting', async () => {
+  const el = await fixture<LyraAgentRun>(html`
+    <lr-agent-run
+      locale="en-US"
+      .run=${{ id: 'r-neg-zero', status: { kind: 'done' }, steps: [] }}
+      .metrics=${[
+        { id: 'plain', label: 'Plain', value: -0 },
+        { id: 'fixed', label: 'Fixed', value: -0, format: { minimumFractionDigits: 1 } },
+        { id: 'big', label: 'Big', value: 42n },
+      ]}
+    ></lr-agent-run>
+  `);
+  const values = [...el.shadowRoot!.querySelectorAll('[part="metric-value"]')].map((node) => node.textContent);
+  expect(values).to.deep.equal(['0', '0.0', '42']);
+});
+
+it('applies --lr-font-size-sm to cancel and retry buttons over shared action styles', async () => {
+  const el = await fixture<LyraAgentRun>(html`
+    <lr-agent-run
+      style="font-size: 20px; --lr-font-size-sm: 13px"
+      .run=${{ id: 'r-font', status: { kind: 'running' }, startedAt: 1, steps: [] }}
+    ></lr-agent-run>
+  `);
+  const cancel = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel-button"]')!;
+  expect(getComputedStyle(cancel).fontSize).to.equal('13px');
+
+  el.run = { id: 'r-font', status: { kind: 'error' }, startedAt: 1, endedAt: 2, steps: [] };
+  await el.updateComplete;
+  const retry = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="retry-button"]')!;
+  expect(getComputedStyle(retry).fontSize).to.equal('13px');
 });

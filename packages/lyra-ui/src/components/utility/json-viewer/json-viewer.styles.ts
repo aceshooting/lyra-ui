@@ -269,6 +269,18 @@ export const styles = css`
       opacity: 1;
     }
   }
+  @media (forced-colors: active) {
+    [part="key"][data-match],
+    [part="value"][data-match] {
+      outline: var(--lr-border-width-thin) dashed Highlight;
+    }
+    [part="key"][data-active],
+    [part="value"][data-active] {
+      background-color: Highlight;
+      color: HighlightText;
+      outline: var(--lr-border-width-medium) solid Highlight;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     [part="toggle"],
     [part="copy-button"],

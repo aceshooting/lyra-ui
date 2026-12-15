@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Maddoota',
   thinkingPanelLabel: 'Yaada',
   promptQueueAttachmentLimit: 'Faayiloota itti dabalaman kuufaman {total} keessaa {shown} agarsiifamaa jiru.',
+  handoffLabel: 'Itti dabarsuu ejentii',
   handoffToAgent: 'Gara {agent}tti dabarfame',
   handoffFromToAgent: '{from} irraa gara {to}tti dabarfame',
   thinking: 'Yaadaa jira…',

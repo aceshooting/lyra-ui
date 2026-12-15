@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'மூலங்கள்',
   thinkingPanelLabel: 'சிந்தனை',
   promptQueueAttachmentLimit: 'தக்கவைக்கப்பட்ட {total} இணைப்புகளில் {shown} காட்டப்படுகின்றன.',
+  handoffLabel: 'முகவருக்கு ஒப்படை',
   handoffToAgent: '{agent}-க்கு மாற்றப்பட்டது',
   handoffFromToAgent: '{from}-இலிருந்து {to}-க்கு மாற்றப்பட்டது',
   thinking: 'சிந்திக்கிறது…',

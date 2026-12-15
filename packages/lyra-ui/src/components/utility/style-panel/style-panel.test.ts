@@ -1,5 +1,8 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { setColorScheme, setForcedColors } from '../../../../test/wtr-media.js';
+import { PUBLIC_COLLECTION_ENTRY_LIMIT } from '../../../internal/collection-policy.js';
 import { getLyraLocale, localizedGemstoneName, resolveLyraString, setLyraLocale } from '../../../localization.js';
 import type { LyraStylePanel } from './style-panel.class.js';
 import '../../lr-style-panel.js';
@@ -15,6 +18,7 @@ import {
   selectLyraStyleDefaults,
   startLyraStyle,
   setLyraStyle,
+  type LyraLookEntry,
   type LyraStyleChangeDetail,
 } from '../../../theme/theme.js';
 import type { LyraSegmented } from '../../layout/segmented/segmented.class.js';
@@ -1112,5 +1116,155 @@ describe('<lr-style-panel> focus delegation, naming and loader rejections', () =
     expect(errors, 're-activating the current choice supersedes an in-flight pick').to.deep.equal([]);
     panel.retry('surface');
     expect(pending.length, 'no stale retry was registered after re-activation').to.equal(2);
+  });
+
+  it('snapshots looks defensively, omitting malformed entries, falling back on invalid or revoked inputs, and preserving []', async () => {
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="look"></lr-style-panel>`);
+    await settled(panel);
+
+    const mutable = { id: 'custom', name: 'Custom', optional: true, stylesheet: null };
+    const hostileEntry = {};
+    Object.defineProperty(hostileEntry, 'id', {
+      get(): never {
+        throw new Error('hostile id');
+      },
+    });
+    const inherited = Object.create({ id: 'inherited', name: 'Inherited', optional: false, stylesheet: null });
+    const revokedEntry = Proxy.revocable({ id: 'revoked', name: 'Revoked', optional: false, stylesheet: null }, {});
+    revokedEntry.revoke();
+
+    expect(() => {
+      panel.looks = [
+        mutable,
+        null,
+        {},
+        { id: '', name: 'Blank id' },
+        { id: 'blank-name', name: '   ' },
+        hostileEntry,
+        inherited,
+        revokedEntry.proxy,
+      ] as unknown as readonly LyraLookEntry[];
+    }).to.not.throw();
+    await settled(panel);
+
+    mutable.name = 'Mutated';
+    expect(panel.looks.length).to.equal(1);
+    expect(panel.looks[0]?.id).to.equal('custom');
+    expect(panel.looks[0]?.name).to.equal('Custom');
+    expect(Object.isFrozen(panel.looks)).to.equal(true);
+    expect(Object.isFrozen(panel.looks[0])).to.equal(true);
+    expect([...part<LyraSelect>(panel, 'look').querySelectorAll('lr-option')].map((option) => option.getAttribute('value')))
+      .to.deep.equal(['custom']);
+
+    panel.looks = [];
+    await settled(panel);
+    expect(panel.looks.length).to.equal(0);
+    expect(Object.isFrozen(panel.looks)).to.equal(true);
+    expect(part<LyraSelect>(panel, 'look').querySelectorAll('lr-option').length).to.equal(0);
+
+    const revokedList = Proxy.revocable([...LYRA_LOOKS], {});
+    revokedList.revoke();
+    expect(() => {
+      panel.looks = revokedList.proxy;
+    }).to.not.throw();
+    await settled(panel);
+    expect(panel.looks.length).to.equal(LYRA_LOOKS.length);
+
+    panel.looks = [];
+    await settled(panel);
+    const throwingList = new Proxy([], {
+      getOwnPropertyDescriptor() {
+        throw new Error('hostile list');
+      },
+    });
+    expect(() => {
+      panel.looks = throwingList as unknown as readonly LyraLookEntry[];
+    }).to.not.throw();
+    await settled(panel);
+    expect(panel.looks.length).to.equal(LYRA_LOOKS.length);
+
+    const detached = document.createElement('lr-style-panel') as LyraStylePanel;
+    detached.looks = Array.from({ length: PUBLIC_COLLECTION_ENTRY_LIMIT + 5 }, (_, index) => ({
+      id: `look-${index}`,
+      name: `Look ${index}`,
+      optional: false,
+      stylesheet: null,
+    }));
+    expect(detached.looks.length).to.equal(PUBLIC_COLLECTION_ENTRY_LIMIT);
+  });
+
+  it('preserves chart palette preview colors and draws a border under forced-colors', async () => {
+    try {
+      await setForcedColors('active');
+      if (!matchMedia('(forced-colors: active)').matches) return;
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel axes="chart-palette"></lr-style-panel>`);
+      await settled(panel);
+      const preview = part<HTMLElement>(panel, 'chart-palette-preview');
+      const style = getComputedStyle(preview);
+      expect(style.borderTopStyle).to.equal('solid');
+      expect(parseFloat(style.borderTopWidth)).to.be.greaterThan(0);
+      if (CSS.supports('forced-color-adjust', 'none')) {
+        expect(style.getPropertyValue('forced-color-adjust')).to.equal('none');
+      }
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('offers Light and switches to light on first click when mode is unset and OS prefers dark', async () => {
+    try {
+      await setColorScheme('dark');
+      if (!matchMedia('(prefers-color-scheme: dark)').matches) return;
+      setLyraStyle({ mode: 'unset' });
+      const panel = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" axes="mode" without-language without-reset></lr-style-panel>`);
+      await settled(panel);
+      const modeButton = panel.shadowRoot!.querySelector<HTMLElement>('[part="base"] > lr-icon-button')!;
+      expect(modeButton.getAttribute('label')).to.equal('Light');
+      const changed = oneEvent(panel, 'lr-change');
+      modeButton.click();
+      const { detail } = (await changed) as CustomEvent<LyraStyleChangeDetail>;
+      expect(detail.style.mode).to.equal('light');
+      expect(getLyraStyle().mode).to.equal('light');
+
+      await setColorScheme('light');
+      setLyraStyle({ mode: 'unset' });
+      await settled(panel);
+      expect(modeButton.getAttribute('label')).to.equal('Dark');
+    } finally {
+      await setColorScheme('no-preference');
+    }
+  });
+
+  it('renders no own template whitespace under inherited white-space: pre in panel and launcher layouts', async () => {
+    const allAxes = 'mode look surface surface-opacity density accent contrast motion shape elevation typography chart-palette custom-accent';
+    const panel = await fixture<LyraStylePanel>(html`<lr-style-panel style="white-space: pre" axes=${allAxes}></lr-style-panel>`);
+    await settled(panel);
+    expect(
+      renderedTemplateWhitespace(panel.shadowRoot!, {
+        allow: (text) => text.getRootNode() !== panel.shadowRoot,
+      }),
+    ).to.deep.equal([]);
+
+    const launcher = await fixture<LyraStylePanel>(html`<lr-style-panel layout="launcher" style="white-space: pre" axes=${allAxes}></lr-style-panel>`);
+    await settled(launcher);
+    expect(
+      renderedTemplateWhitespace(launcher.shadowRoot!, {
+        allow: (text) => text.getRootNode() !== launcher.shadowRoot,
+      }),
+    ).to.deep.equal([]);
+
+    const popups = [...launcher.shadowRoot!.querySelectorAll<HTMLElement & { open: boolean }>('lr-popover')];
+    try {
+      popups[1]!.open = true;
+      await waitUntil(() => popups[1]!.open);
+      await settled(launcher);
+      expect(
+        renderedTemplateWhitespace(launcher.shadowRoot!, {
+          allow: (text) => text.getRootNode() !== launcher.shadowRoot,
+        }),
+      ).to.deep.equal([]);
+    } finally {
+      popups[1]!.open = false;
+    }
   });
 });

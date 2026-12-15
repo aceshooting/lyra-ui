@@ -63,7 +63,7 @@ function validateOptions(options: LyraBootstrapIconLibraryOptions): void {
 export function createBootstrapIconResolver(options: LyraBootstrapIconLibraryOptions = {}): LyraIconLibraryResolver {
   validateOptions(options);
   const version = options.version ?? BOOTSTRAP_ICONS_DEFAULT_VERSION;
-  const basePath = options.basePath === undefined ? undefined : withoutTrailingSlashes(options.basePath);
+  const basePath = options.basePath === undefined ? undefined : withoutTrailingSlashes(options.basePath.trim());
   return (name) => {
     const iconName = name.startsWith('bi-') ? name.slice(3) : name;
     if (!ICON_NAME.test(iconName)) throw new RangeError(`Invalid Bootstrap Icons name: ${name}`);

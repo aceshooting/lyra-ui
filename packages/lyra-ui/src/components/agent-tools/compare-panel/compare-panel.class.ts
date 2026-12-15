@@ -11,6 +11,7 @@ import { styles } from './compare-panel.styles.js';
 import { overallSemanticLabel, overallSemanticRole } from '../semantic-owner.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
+import { optionalLiteralSetConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_compareResponseA, LYRA_DEFAULT_compareResponseB, LYRA_DEFAULT_compareVoteBetter, LYRA_DEFAULT_compareVoteBothBad, LYRA_DEFAULT_compareVoteLabel, LYRA_DEFAULT_compareVoteRecorded, LYRA_DEFAULT_compareVoteTie } from '../../../internal/default-strings/agent-tools.generated.js';
@@ -18,6 +19,8 @@ import { LYRA_DEFAULT_comparePanel } from '../../../internal/default-strings/sha
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
 export type CompareVote = 'a' | 'b' | 'tie' | 'both-bad';
+
+const COMPARE_VOTE = optionalLiteralSetConverter<CompareVote>(['a', 'b', 'tie', 'both-bad']);
 
 export interface LyraComparePanelEventMap {
   'lr-vote-request': CustomEvent<{ choice: CompareVote; itemId: string }>;
@@ -105,7 +108,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
   static override properties = {
     labelA: { attribute: 'label-a', noAccessor: true },
     labelB: { attribute: 'label-b', noAccessor: true },
-    vote: { reflect: true, noAccessor: true },
+    vote: { reflect: true, noAccessor: true, converter: COMPARE_VOTE },
     itemId: { attribute: 'item-id', noAccessor: true },
     syncScroll: { type: Boolean, attribute: 'sync-scroll', noAccessor: true },
     disabled: { type: Boolean, reflect: true, noAccessor: true },
@@ -157,7 +160,7 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
     const version = ++this.voteWriteVersion;
     this.voteAssignedInCommit = true;
     const old = this._vote;
-    this._vote = next ?? null;
+    this._vote = COMPARE_VOTE.normalizeReflected(this, 'vote', next) ?? null;
     this.requestUpdate('vote', old);
     queueMicrotask(() => {
       if (this.voteWriteVersion === version && !this.isUpdatePending) this.voteAssignedInCommit = false;
@@ -236,7 +239,12 @@ export class LyraComparePanel extends LyraElement<LyraComparePanelEventMap> {
               ? this.localize('compareVoteTie')
               : this.localize('compareVoteBothBad');
       const event = this.emitVoteRequest({ choice, itemId });
-      if (event.defaultPrevented || this.disabled) return;
+      if (
+        event.defaultPrevented ||
+        this.disabled ||
+        !Array.isArray(this.allowedVotes) ||
+        !this.allowedVotes.includes(choice)
+      ) return;
       if (this.itemId === itemId && this.voteWriteVersion !== voteVersion) return;
       // A listener can advance to a new pair during dispatch. Keep its vote state intact.
       if (this.itemId === itemId) {

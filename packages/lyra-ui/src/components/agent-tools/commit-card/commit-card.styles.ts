@@ -20,6 +20,10 @@ export const styles = css`
     background: var(--lr-commit-card-bg, transparent);
     padding: var(--lr-space-m);
   }
+  /* no-hover-state: programmatic focus-repair target */
+  [part='base']:focus-visible {
+    ${focusRing}
+  }
   /* Density escape -- same convention as lr-agent-run's dense size tier. The tuned value sits behind an
      inline var() fallback, not a :host declaration, which every instance would re-declare and so
      shadow any ancestor value; the fallback is the pre-existing value, so an unset card renders

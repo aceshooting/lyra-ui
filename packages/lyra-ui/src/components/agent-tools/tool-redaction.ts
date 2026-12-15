@@ -1,6 +1,8 @@
 import {
   getOwnDataDescriptor,
+  isPlainDataRecord,
   MISSING_OWN_DATA_DESCRIPTOR,
+  readOwnArrayLength,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../internal/data-descriptors.js';
 
@@ -74,24 +76,32 @@ export function projectedRedactionFields(value: unknown): readonly unknown[] | u
 }
 
 /**
- * Returns a structural clone of `value` with every leaf/branch under `currentPath` that `paths`
- * names replaced by `placeholder`. A path with no corresponding field in `value` is simply never
- * visited -- `for...in` only iterates real keys -- so a dangling path degrades gracefully instead of
- * throwing. Arrays are walked with numeric-index path segments (`args.rows.0.ssn`); every other
- * non-plain-object value below an unmasked branch is treated as an opaque leaf.
+ * Returns a structural clone of `value` with every leaf/branch under `currentPath` that
+ * `exactPaths` names replaced by `placeholder`. Own enumerable keys are read through descriptors
+ * only so untrusted accessors never run, circular back-edges resolve to the active redacted clone,
+ * arrays are walked by numeric-index path segments (`args.rows.0.ssn`), and non-plain objects with
+ * no changed own enumerable fields remain opaque leaves.
  */
 function redactBranch(
   value: unknown,
   currentPath: string,
-  paths: readonly string[],
+  exactPaths: ReadonlySet<string>,
+  ancestorPrefixes: ReadonlySet<string>,
   placeholder: string,
   budget: { nodes: number },
   depth: number,
+  ancestors: Map<object, object>,
 ): unknown {
-  if (paths.includes(currentPath)) return placeholder;
+  if (exactPaths.has(currentPath)) return placeholder;
   if (depth >= MAX_REDACTION_DEPTH || budget.nodes >= MAX_REDACTION_NODES) return placeholder;
   budget.nodes++;
-  if (!paths.some((p) => p.startsWith(`${currentPath}.`))) return value;
+  if (!ancestorPrefixes.has(currentPath)) {
+    if (value !== null && typeof value === 'object') {
+      const active = ancestors.get(value);
+      if (active !== undefined) return active;
+    }
+    return value;
+  }
   let array: unknown[] | null = null;
   try {
     if (Array.isArray(value)) array = value;
@@ -99,35 +109,87 @@ function redactBranch(
     return placeholder;
   }
   if (array) {
+    const length = readOwnArrayLength(array);
+    if (length === undefined) return placeholder;
+    const result: unknown[] = [];
+    const previousAncestor = ancestors.get(array);
+    ancestors.set(array, result);
     try {
-      const result: unknown[] = [];
-      for (let index = 0; index < array.length; index++) {
+      for (let index = 0; index < length; index++) {
         if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
-        result.push(redactBranch(array[index], `${currentPath}.${index}`, paths, placeholder, budget, depth + 1));
+        const childPath = `${currentPath}.${index}`;
+        if (exactPaths.has(childPath)) {
+          result.push(placeholder);
+          continue;
+        }
+        const descriptor = getOwnDataDescriptor(array, String(index));
+        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return placeholder;
+        const item = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+        result.push(
+          redactBranch(item, childPath, exactPaths, ancestorPrefixes, placeholder, budget, depth + 1, ancestors),
+        );
       }
       return result;
     } catch {
       return placeholder;
+    } finally {
+      if (previousAncestor === undefined) ancestors.delete(array);
+      else ancestors.set(array, previousAncestor);
     }
   }
   if (value !== null && typeof value === 'object') {
-    const result = Object.create(null) as Record<string, unknown>;
     try {
-      for (const key in value as Record<string, unknown>) {
-        if (!Object.prototype.propertyIsEnumerable.call(value, key)) continue;
-        if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
-        result[key] = redactBranch(
-          (value as Record<string, unknown>)[key],
-          `${currentPath}.${key}`,
-          paths,
-          placeholder,
-          budget,
-          depth + 1,
-        );
-      }
+      Object.getPrototypeOf(value);
     } catch {
       return placeholder;
     }
+    const plain = isPlainDataRecord(value);
+    let keys: string[];
+    try {
+      keys = Object.getOwnPropertyNames(value);
+    } catch {
+      return placeholder;
+    }
+    const result = Object.create(null) as Record<string, unknown>;
+    const previousAncestor = ancestors.get(value);
+    ancestors.set(value, result);
+    let visited = false;
+    let changed = false;
+    try {
+      for (const key of keys) {
+        const rawDescriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (!rawDescriptor?.enumerable) continue;
+        visited = true;
+        if (budget.nodes >= MAX_REDACTION_NODES) return placeholder;
+        const childPath = `${currentPath}.${key}`;
+        if (exactPaths.has(childPath)) {
+          result[key] = placeholder;
+          changed = true;
+          continue;
+        }
+        const descriptor = getOwnDataDescriptor(value, key);
+        if (descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) return placeholder;
+        const raw = descriptor === MISSING_OWN_DATA_DESCRIPTOR ? undefined : descriptor.value;
+        const redacted = redactBranch(
+          raw,
+          childPath,
+          exactPaths,
+          ancestorPrefixes,
+          placeholder,
+          budget,
+          depth + 1,
+          ancestors,
+        );
+        if (!Object.is(redacted, raw)) changed = true;
+        result[key] = redacted;
+      }
+    } catch {
+      return placeholder;
+    } finally {
+      if (previousAncestor === undefined) ancestors.delete(value);
+      else ancestors.set(value, previousAncestor);
+    }
+    if (!plain && (!visited || !changed)) return value;
     return result;
   }
   return value;
@@ -149,7 +211,16 @@ export function redactField(value: unknown, root: string, paths: readonly unknow
     relevant.push(path);
   }
   if (relevant.length === 0) return value;
-  return redactBranch(value, root, relevant, placeholder, { nodes: 0 }, 0);
+  const exactPaths = new Set<string>(relevant);
+  const ancestorPrefixes = new Set<string>();
+  for (const path of relevant) {
+    let dot = path.indexOf('.');
+    while (dot !== -1) {
+      ancestorPrefixes.add(path.slice(0, dot));
+      dot = path.indexOf('.', dot + 1);
+    }
+  }
+  return redactBranch(value, root, exactPaths, ancestorPrefixes, placeholder, { nodes: 0 }, 0, new Map<object, object>());
 }
 
 /** The three payloads of one tool invocation, as a caller currently holds them.

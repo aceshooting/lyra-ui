@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Vyanzo',
   promptInputAttachments: 'Viambatisho',
   promptQueueItemAttachments: 'Viambatisho vya kidokezo {index}',
-  handoffLabel: 'Makabidhiano ya wakala',
   usageBadgeLabel: 'Matumizi',
   usageBadgeTokensIn: '{count} zinazoingia',
   usageBadgeTokensOut: '{count} zinazotoka',

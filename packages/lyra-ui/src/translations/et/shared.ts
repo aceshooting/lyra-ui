@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Allikad',
   thinkingPanelLabel: 'Arutluskäik',
   promptQueueAttachmentLimit: 'Kuvatakse {shown} säilitatud manust {total}-st.',
+  handoffLabel: 'Agendi üleandmine',
   handoffToAgent: 'Üle antud agendile {agent}',
   handoffFromToAgent: 'Üle antud: {from} → {to}',
   thinking: 'Mõtlen…',

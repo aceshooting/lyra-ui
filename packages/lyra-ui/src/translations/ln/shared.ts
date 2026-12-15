@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Ba source',
   thinkingPanelLabel: 'Kokanisa',
   promptQueueAttachmentLimit: 'Bazali kolakisa {shown} kati na ba fisyé {total} oyo ekangami mpe ebatelami.',
+  handoffLabel: 'Transfert ya agent',
   handoffToAgent: 'Apesami epai ya {agent}',
   handoffFromToAgent: 'Apesami longwa na {from} epai ya {to}',
   thinking: 'Azali kokanisa…',

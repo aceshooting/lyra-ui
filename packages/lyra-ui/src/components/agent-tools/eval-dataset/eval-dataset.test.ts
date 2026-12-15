@@ -1,6 +1,6 @@
 import { fixture, expect, html, oneEvent, waitUntil } from '@open-wc/testing';
 import '../../lr-eval-dataset.js';
-import type { LyraEvalDataset, EvalExample } from '../../lr-eval-dataset.js';
+import type { LyraEvalDataset, EvalExample, EvalDatasetSource } from '../../lr-eval-dataset.js';
 import type { LyraTable } from '../../data/table/table.class.js';
 import type { LyraInput } from '../../forms/input/input.class.js';
 import type { LyraChip } from '../../overlays/chip/chip.class.js';
@@ -899,4 +899,159 @@ it('keeps keyboard focus in the dataset when disabling it disables the focused t
   el.disabled = true;
   await el.updateComplete;
   expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('base');
+});
+
+it('releases the iframe timer host on disconnect and clears stale dataSource rows and tags on adoption', async () => {
+  let fail = false;
+  const provider: EvalDatasetSource = {
+    revision: 1,
+    query: async () => {
+      if (fail) throw new Error('provider offline');
+      return {
+        total: 1,
+        rows: [{ key: 'e1', order: 0, value: { id: 'e1', input: 'Iframe row', tags: ['alpha'] } }],
+        tags: { total: 1, values: [{ key: 'alpha', label: 'Alpha' }], unavailableSelected: [] },
+      };
+    },
+    lookup: async () => [],
+    locate: async () => null,
+  };
+  const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset></lr-eval-dataset>`);
+  const table = el.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  const frameDoc = frame.contentDocument!;
+  const frameWin = frame.contentWindow!;
+  const internal = el as unknown as {
+    resultAnnouncer: { timerHost: unknown };
+    sourceRows: EvalExample[];
+    sourceTags: string[];
+    sourceResult: unknown;
+  };
+  try {
+    frameDoc.body.append(frameDoc.adoptNode(el));
+    el.dataSource = provider;
+    await waitUntil(() => table.rows[0]?.id === 'e1');
+    await el.updateComplete;
+    expect(internal.resultAnnouncer.timerHost === frameWin).to.equal(true);
+    expect(el.shadowRoot!.querySelectorAll('lr-chip').length).to.equal(1);
+
+    el.remove();
+    expect(internal.resultAnnouncer.timerHost === frameWin).to.equal(false);
+
+    frameDoc.body.append(el);
+    await waitUntil(() => table.rows[0]?.id === 'e1');
+    await el.updateComplete;
+    expect(internal.resultAnnouncer.timerHost === frameWin).to.equal(true);
+
+    const viewless = document.implementation.createHTMLDocument('detached');
+    viewless.adoptNode(el);
+    expect(internal.resultAnnouncer.timerHost === frameWin).to.equal(false);
+    expect(internal.sourceRows).to.deep.equal([]);
+    expect(internal.sourceTags).to.deep.equal([]);
+    expect(internal.sourceResult).to.equal(undefined);
+
+    fail = true;
+    document.body.append(document.adoptNode(el));
+    await waitUntil(() => table.error);
+    await el.updateComplete;
+    expect(table.rows.length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('lr-chip').length).to.equal(0);
+
+    fail = false;
+    el.dataSource = provider;
+    await waitUntil(() => table.rows[0]?.id === 'e1' && !table.error);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll('lr-chip').length).to.equal(1);
+
+    // After a disconnected reset, a failing reconnect clears previously accepted rows and tags.
+    el.remove();
+    await new Promise((resolve) => setTimeout(resolve));
+    fail = true;
+    document.body.append(el);
+    await waitUntil(() => table.error);
+    await el.updateComplete;
+    expect(table.rows.length).to.equal(0);
+    expect(el.shadowRoot!.querySelectorAll('lr-chip').length).to.equal(0);
+  } finally {
+    document.adoptNode(el);
+    el.remove();
+    frame.remove();
+  }
+});
+
+it('projects display fields without reading opaque metadata or crashing on hostile getters, Symbols, or revoked Proxies', async () => {
+  const revokedRow = Proxy.revocable({ id: 'revoked', input: 'gone' }, {});
+  revokedRow.revoke();
+  const revokedTags = Proxy.revocable(['a'], {});
+  revokedTags.revoke();
+
+  let idReads = 0;
+  const hostileIdRow: Record<string, unknown> = { input: 'skipped' };
+  Object.defineProperty(hostileIdRow, 'id', {
+    enumerable: true,
+    get() {
+      idReads += 1;
+      throw new Error('id getter');
+    },
+  });
+
+  let metadataReads = 0;
+  const opaqueRow: Record<string, unknown> = {
+    id: 'opaque',
+    input: 'Keep me',
+    expectedOutput: 'Expected answer',
+    tags: ['ok', 42],
+  };
+  Object.defineProperty(opaqueRow, 'metadata', {
+    enumerable: true,
+    get() {
+      metadataReads += 1;
+      throw new Error('opaque metadata');
+    },
+  });
+
+  let fieldReads = 0;
+  const hostileFieldsRow: Record<string, unknown> = { id: 'hostile-fields' };
+  for (const key of ['input', 'expectedOutput', 'tags']) {
+    Object.defineProperty(hostileFieldsRow, key, {
+      enumerable: true,
+      get() {
+        fieldReads += 1;
+        throw new Error(`hostile ${key}`);
+      },
+    });
+  }
+
+  const symbolRow = {
+    id: 'symbol-row',
+    input: Symbol('in'),
+    expectedOutput: Symbol('out'),
+    tags: [Symbol('tag'), 'kept'],
+  };
+  const revokedTagsRow = {
+    id: 'revoked-tags',
+    input: 'Still visible',
+    tags: revokedTags.proxy,
+  };
+
+  const el = await fixture<LyraEvalDataset>(html`<lr-eval-dataset
+    searchable
+    .examples=${[revokedRow.proxy, hostileIdRow, opaqueRow, hostileFieldsRow, symbolRow, revokedTagsRow] as unknown as EvalExample[]}
+  ></lr-eval-dataset>`);
+
+  const table = el.shadowRoot!.querySelector<LyraTable<EvalExample>>('lr-table')!;
+  expect(idReads).to.equal(0);
+  expect(metadataReads).to.equal(0);
+  expect(fieldReads).to.equal(0);
+  expect(table.rows.map((row) => row.id)).to.deep.equal(['opaque', 'hostile-fields', 'symbol-row', 'revoked-tags']);
+
+  await typeSearch(el, 'expected answer');
+  await el.updateComplete;
+  expect(table.rows.map((row) => row.id)).to.deep.equal(['opaque']);
+
+  await typeSearch(el, 'kept');
+  await el.updateComplete;
+  expect(table.rows.map((row) => row.id)).to.deep.equal(['symbol-row']);
+  expect(metadataReads).to.equal(0);
 });

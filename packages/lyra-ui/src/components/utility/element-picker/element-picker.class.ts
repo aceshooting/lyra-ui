@@ -2,6 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { activateNonmodalOverlay, type OverlayHandle } from '../../../internal/nonmodal-overlay-manager.js';
 import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { deepActiveElementIn } from '../../../internal/active-element.js';
@@ -106,7 +107,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
 
   private session?: AbortController;
   private overlay?: OverlayHandle;
-  private readonly announcements = new AnnouncementSinkController(this);
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite'] });
   private pressed = false;
   /** The highlighted element's description, computed once per highlight rather than per frame. */
   private highlightedLabel = '';
@@ -276,7 +277,7 @@ export class LyraElementPicker extends LyraElement<LyraElementPickerEventMap> {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (shouldIgnoreNavigationKey(event) || event.shiftKey) return;
     const key = event.key;
     // A keyboard activation is not the release of an earlier pointer press: its click is the page's.
     if (key === 'Enter' || key === ' ') this.pressed = false;

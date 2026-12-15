@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: '출처',
   promptInputAttachments: '첨부 문서',
   promptQueueItemAttachments: '프롬프트 {index}의 첨부 파일',
-  handoffLabel: '에이전트 인계',
   usageBadgeLabel: '사용량',
   usageBadgeTokensIn: '{count}개 입력',
   usageBadgeTokensOut: '{count}개 출력',

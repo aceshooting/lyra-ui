@@ -135,6 +135,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Fonts',
   thinkingPanelLabel: 'Raonament',
   promptQueueAttachmentLimit: 'Es mostren {shown} de {total} fitxers adjunts conservats.',
+  handoffLabel: 'Traspàs entre agents',
   handoffToAgent: 'Transferit a {agent}',
   handoffFromToAgent: 'Transferit de {from} a {to}',
   thinking: 'Pensant…',

@@ -19,10 +19,15 @@ export type AgentStatusValue = AgentStatusKind | AgentStatusPresentation;
 const BADGE_VARIANTS = new Set<BadgeVariant>([
   'neutral',
   'brand',
+  'primary',
   'success',
   'warning',
   'danger',
 ]);
+
+export function isBadgeVariant(value: unknown): value is BadgeVariant {
+  return typeof value === 'string' && BADGE_VARIANTS.has(value as BadgeVariant);
+}
 
 export function agentStatusKind(status: AgentStatusValue): AgentStatusKind {
   if (typeof status === 'string') return status;
@@ -50,7 +55,7 @@ export function agentStatusVariant(
   fallback: BadgeVariant,
 ): BadgeVariant {
   const variant = status !== null && typeof status === 'object' ? status.variant : undefined;
-  return variant != null && BADGE_VARIANTS.has(variant) ? variant : fallback;
+  return isBadgeVariant(variant) ? variant : fallback;
 }
 
 export function isAgentStatusTerminal(status: AgentStatusValue): boolean {

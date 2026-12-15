@@ -172,7 +172,7 @@ export function createFontAwesomeIconResolver(
 ): LyraIconLibraryResolver {
   validateOptions(options);
   const version = options.version ?? FONT_AWESOME_DEFAULT_VERSION;
-  const basePath = options.basePath === undefined ? undefined : withoutTrailingSlashes(options.basePath);
+  const basePath = options.basePath === undefined ? undefined : withoutTrailingSlashes(options.basePath.trim());
   const kitCode = options.kitCode;
   // Snapshot the validated defaults too, so a later write to the caller's options cannot bypass validation.
   const defaultFamily = options.defaultFamily;

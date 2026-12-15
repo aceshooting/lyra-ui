@@ -123,6 +123,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'အရင်းအမြစ်များ',
   thinkingPanelLabel: 'စဉ်းစားနေသည်',
   promptQueueAttachmentLimit: 'ထိန်းသိမ်းထားသော ပူးတွဲဖိုင် {total} ခုအနက် {shown} ခုကို ပြသနေသည်။',
+  handoffLabel: 'အေးဂျင့်ထံ လွှဲပေးခြင်း',
   handoffToAgent: '{agent} ထံ လွှဲပြောင်းပြီးပါပြီ',
   handoffFromToAgent: '{from} မှ {to} သို့ လွှဲပြောင်းပြီးပါပြီ',
   thinking: 'စဉ်းစားနေသည်…',

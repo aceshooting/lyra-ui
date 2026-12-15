@@ -1,4 +1,4 @@
-import { declaredDefaultConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
@@ -29,7 +29,7 @@ import { rtlAwarePlacement } from '../../../internal/rtl.js';
 import { motionScrollBehavior } from '../../../internal/motion.js';
 import { finiteInteger, finiteNumber, finiteRange } from '../../../internal/numbers.js';
 import { isHtmlElement } from '../../../internal/dom-guards.js';
-import { shouldIgnoreActivationKey } from '../../../internal/list-navigation.js';
+import { shouldIgnoreActivationKey, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { readOwnArrayLength, readOwnDataValue } from '../../../internal/data-descriptors.js';
 import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { hasTopLayerAncestor, needsTopLayerEscape, promoteToTopLayer, releaseTopLayer } from '../../../internal/top-layer-escape.js';
@@ -82,6 +82,7 @@ const TOUR_PLACEMENTS = new Set<Placement>([
   'left-start',
   'left-end',
 ]);
+const TOUR_PLACEMENT_CONVERTER = literalSetConverter<Placement>([...TOUR_PLACEMENTS], 'bottom');
 
 /**
  * Resolves the element a step spotlights/anchors to. A `string` is resolved via
@@ -453,9 +454,21 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
     this.requestUpdate('activeIndex', previous);
   }
 
-  /** Tour-level default Floating UI placement, overridable per step via `LyraTourStep.placement`. */
-  @property({ reflect: true, converter: declaredDefaultConverter('bottom') })
-  placement: Placement = 'bottom';
+  private _placement: Placement = 'bottom';
+
+  /** Tour-level default Floating UI placement, overridable per step via `LyraTourStep.placement`.
+   *  Unsupported or blank values normalize to `'bottom'`. */
+  @property({ reflect: true, converter: TOUR_PLACEMENT_CONVERTER })
+  get placement(): Placement {
+    return this._placement;
+  }
+  set placement(next: Placement) {
+    const normalized = TOUR_PLACEMENT_CONVERTER.normalizeReflected(this, 'placement', next);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
 
   /** Distance (px) between the target and the popover, passed straight to Floating UI's
    *  `offset()` middleware -- a tour-level-only setting, mirroring `lr-popover`'s `distance`
@@ -549,7 +562,10 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       const normalizedIndex = finiteInteger(this.activeIndex, 0, 0, maxIndex);
       if (normalizedIndex !== this.activeIndex) this.activeIndex = normalizedIndex;
     }
-    if (!this.hasUpdated) {
+    if (
+      !this.hasUpdated ||
+      (this.open && (changed.has('open') || changed.has('activeIndex') || changed.has('steps')))
+    ) {
       this.hasSlotContent = hasSlotContent(this);
     }
     if (this.open && (changed.has('open') || changed.has('activeIndex') || changed.has('steps'))) {
@@ -660,6 +676,9 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
         const step = this.steps[this.activeIndex];
         this.activeTargetSnapshot = step ? this.resolveTarget(step) : null;
         this.unanchored = step ? !this.activeTargetSnapshot : false;
+        const wasRequested = this.nativeModal.requested;
+        this.nativeModal.prepare(!step?.interactiveTarget);
+        if (this.nativeModal.requested !== wasRequested) this.requestUpdate();
         await this.updateComplete;
         if (reconnect !== this.reconnectGeneration || !this.isConnected || !this.open) return;
         const placement = this.activateStep({ scroll: true, announceMissing: true });
@@ -834,7 +853,10 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       });
     }
 
-    const placement = rtlAwarePlacement(step.placement ?? this.placement, this);
+    const placement = rtlAwarePlacement(
+      TOUR_PLACEMENT_CONVERTER.normalize(step.placement ?? this.placement),
+      this,
+    );
     this.placeCleanup = place(target, popover, {
       placement,
       offset: finiteNumber(this.distance, DEFAULT_DISTANCE),
@@ -1054,7 +1076,7 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
   }
 
   private onInteractiveScopeKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Tab' || event.defaultPrevented || !this.open) return;
+    if (event.key !== 'Tab' || shouldIgnoreNavigationKey(event) || !this.open) return;
     if (!this.overlay?.isTopmost()) return;
     const popover = this.renderRoot.querySelector<HTMLElement>('[part="popover"]');
     if (!popover) return;
@@ -1147,85 +1169,42 @@ export class LyraTour extends LyraElement<LyraTourEventMap> {
       .filter((id) => id.length > 0)
       .join(' ');
 
-    return this.nativeModal.render(html`
-      <svg part="backdrop" aria-hidden="true" @click=${this.onBackdropClick}>
-        ${!this.unanchored
-          ? svg`
-              <defs>
-                <mask id=${this.maskId}>
-                  <rect x="0" y="0" width="100%" height="100%" fill="white"></rect>
-                  <rect class="cutout" x="0" y="0" width="0" height="0" fill="black"></rect>
-                </mask>
-              </defs>
-            `
-          : nothing}
-        <rect class="scrim" x="0" y="0" width="100%" height="100%" mask=${this.unanchored ? nothing : `url(#${this.maskId})`}></rect>
-      </svg>
-      <div
-        part="spotlight"
-        aria-hidden="true"
-        ?hidden=${this.unanchored || !this.spotlightPositioned}
-      ></div>
-      ${keyed(
-        JSON.stringify([this.activeIndex, step.stepId]),
-        html`
-          <div
-            part="popover"
-            role=${this.nativeModal.requested ? nothing : 'dialog'}
-            aria-modal=${this.nativeModal.requested ? nothing : step.interactiveTarget ? 'false' : 'true'}
-            tabindex="-1"
-            aria-label=${this.nativeModal.requested || useHeading ? nothing : panelName}
-            aria-labelledby=${!this.nativeModal.requested && useHeading ? this.headingId : nothing}
-            aria-describedby=${this.nativeModal.requested ? nothing : describedBy || nothing}
-            ?data-unanchored=${this.unanchored}
-            @keydown=${this.onPopoverKeyDown}
-          >
-            <span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span>
-            <div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}>
-              <slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}
-            </div>
-            ${!this.withoutProgress
-              ? html`
-                  <div part="progress">
-                    <span part="progress-text" id=${this.progressTextId}>
-                      ${fallbackName}
-                    </span>
-                    <span class="dots">
-                      ${this.steps.map(
-                        (_s, index) =>
-                          html`<span
-                            part="progress-dot"
-                            aria-hidden="true"
-                            ?data-current=${index === this.activeIndex}
-                          ></span>`,
-                      )}
-                    </span>
-                  </div>
-                `
-              : nothing}
-            <div part="footer">
-              ${!step.hidePrevious
-                ? html`
-                    <button
-                      part="previous-button"
-                      type="button"
-                      ?disabled=${this.activeIndex === 0}
-                      @click=${this.back}
-                    >
-                      ${this.localize('previous')}
-                    </button>
-                  `
-                : nothing}
-              <button part="skip-button" type="button" @click=${this.skip}>${this.localize('tourSkip')}</button>
-              <button part="next-button" type="button" @click=${this.next}>
-                ${this.localize(isLastStep ? 'tourDone' : 'next')}
-              </button>
-            </div>
-            ${this.nativeModal.renderHelperSlot()}
-          </div>
-        `,
-      )}
-    `, { label: useHeading ? null : panelName, labelledBy: useHeading ? this.headingId : null, describedBy });
+    return this.nativeModal.render(html`<svg part="backdrop" aria-hidden="true" @click=${this.onBackdropClick}>${!this.unanchored
+      ? svg`<defs><mask id=${this.maskId}><rect x="0" y="0" width="100%" height="100%" fill="white"></rect><rect class="cutout" x="0" y="0" width="0" height="0" fill="black"></rect></mask></defs>`
+      : nothing}<rect class="scrim" x="0" y="0" width="100%" height="100%" mask=${this.unanchored ? nothing : `url(#${this.maskId})`}></rect></svg><div
+      part="spotlight"
+      aria-hidden="true"
+      ?hidden=${this.unanchored || !this.spotlightPositioned}
+    ></div>${keyed(
+      JSON.stringify([this.activeIndex, step.stepId]),
+      html`<div
+        part="popover"
+        role=${this.nativeModal.requested ? nothing : 'dialog'}
+        aria-modal=${this.nativeModal.requested ? nothing : step.interactiveTarget ? 'false' : 'true'}
+        tabindex="-1"
+        aria-label=${this.nativeModal.requested || useHeading ? nothing : panelName}
+        aria-labelledby=${!this.nativeModal.requested && useHeading ? this.headingId : nothing}
+        aria-describedby=${this.nativeModal.requested ? nothing : describedBy || nothing}
+        ?data-unanchored=${this.unanchored}
+        @keydown=${this.onPopoverKeyDown}
+      ><span id=${this.headingId} part="heading" ?hidden=${!headingName}>${step.heading}</span><div id=${this.bodyId} part="body" ?hidden=${!hasBodyContent}><slot @slotchange=${this.onDefaultSlotChange}></slot>${this.hasSlotContent ? nothing : step.content ?? ''}</div>${!this.withoutProgress
+        ? html`<div part="progress"><span part="progress-text" id=${this.progressTextId}>${fallbackName}</span><span class="dots">${this.steps.map(
+            (_s, index) =>
+              html`<span
+                part="progress-dot"
+                aria-hidden="true"
+                ?data-current=${index === this.activeIndex}
+              ></span>`,
+          )}</span></div>`
+        : nothing}<div part="footer">${!step.hidePrevious
+        ? html`<button
+            part="previous-button"
+            type="button"
+            ?disabled=${this.activeIndex === 0}
+            @click=${this.back}
+          >${this.localize('previous')}</button>`
+        : nothing}<button part="skip-button" type="button" @click=${this.skip}>${this.localize('tourSkip')}</button><button part="next-button" type="button" @click=${this.next}>${this.localize(isLastStep ? 'tourDone' : 'next')}</button></div>${this.nativeModal.renderHelperSlot()}</div>`,
+    )}`, { label: useHeading ? null : panelName, labelledBy: useHeading ? this.headingId : null, describedBy });
   }
 }
 

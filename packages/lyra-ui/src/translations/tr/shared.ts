@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Kaynaklar',
   thinkingPanelLabel: 'Akıl yürütme',
   promptQueueAttachmentLimit: 'Saklanan {total} ekin {shown} tanesi gösteriliyor.',
+  handoffLabel: 'Aracıyı devret',
   handoffToAgent: '{agent} aracısına aktarıldı',
   handoffFromToAgent: '{from} aracısından {to} aracısına aktarıldı',
   thinking: 'Düşünüyor…',

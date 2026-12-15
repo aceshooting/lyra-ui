@@ -136,6 +136,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   protected static override collectionSupport = collectionSupport;
 
   protected static override readonly ownedCollectionProperties = Object.freeze(['versions']);
+  protected static readonly appendOrderedCollectionProperties = Object.freeze(['versions']);
 
   static override styles = [LyraElement.styles, styles, agentActionButtonStyles];
 
@@ -145,7 +146,7 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   @property() label?: string;
 
   /** A short kind label (e.g. `document`, `code`), shown as a badge next to `label`. */
-  @property() kind = '';
+  @property({ useDefault: true }) kind = '';
 
   /** Tracks listener writes that supersede a preview/code request. */
   private readonly viewGuard = new VetoWriteGuard();
@@ -189,13 +190,13 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
   @property({ type: Boolean, reflect: true }) streaming = false;
 
   /** The text copied to the clipboard by the copy button. Empty hides the button. */
-  @property({ attribute: 'copy-text' }) copyText = '';
+  @property({ attribute: 'copy-text', useDefault: true }) copyText = '';
 
   /** The download URL, sanitized through `safeDownloadHref()` before use. Empty hides the button. */
-  @property({ attribute: 'download-src' }) downloadSrc = '';
+  @property({ attribute: 'download-src', useDefault: true }) downloadSrc = '';
 
   /** The suggested filename reported in the `lr-download` event detail. */
-  @property({ attribute: 'download-name' }) downloadName = '';
+  @property({ attribute: 'download-name', useDefault: true }) downloadName = '';
 
   @state() private hasCodeSlot = false;
 
@@ -341,7 +342,10 @@ export class LyraArtifactPanel extends LyraElement<LyraArtifactPanelEventMap> {
     if (this.disabled) return;
     const safeSrc = safeDownloadHref(this.downloadSrc);
     if (!safeSrc) return;
-    this.emit('lr-download', { filename: this.downloadName, src: safeSrc });
+    this.emit('lr-download', {
+      filename: typeof this.downloadName === 'string' ? this.downloadName : '',
+      src: safeSrc,
+    });
   };
 
   constructor() {

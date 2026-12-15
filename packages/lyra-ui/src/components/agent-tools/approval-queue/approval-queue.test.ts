@@ -833,3 +833,114 @@ it('renders no limit notice when requests stays within the render ceiling', asyn
   const el = (await fixture(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`)) as LyraApprovalQueue;
   expect((el.shadowRoot!.querySelector('[part="limit"]')) == null).to.be.true;
 });
+
+it('forwards strings overrides to the nested approval dialog', async () => {
+  const el = await fixture<LyraApprovalQueue>(html`
+    <lr-approval-queue
+      .requests=${requests}
+      .strings=${{
+        approve: 'Allow',
+        deny: 'Block',
+        toolApprovalHeading: 'Run {tool}?',
+      }}
+    ></lr-approval-queue>
+  `);
+  rowFor(el, 'call-1').click();
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+  await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelector('[part="header"]')!.textContent!.trim()).to.equal('Run web_search?');
+  expect(dialog.shadowRoot!.querySelector('[part="approve-button"]')!.textContent!.trim()).to.equal('Allow');
+  expect(dialog.shadowRoot!.querySelector('[part="deny-button"]')!.textContent!.trim()).to.equal('Block');
+});
+
+it('contains lr-request-close from the nested approval dialog while still translating its close', async () => {
+  const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+  rowFor(el, 'call-1').click();
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+  await dialog.updateComplete;
+
+  let leaked = 0;
+  const onRequestClose = (): void => { leaked += 1; };
+  el.addEventListener('lr-request-close', onRequestClose);
+  document.addEventListener('lr-request-close', onRequestClose);
+  try {
+    const closed = oneEvent(el, 'lr-approval-close');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect((await closed).detail).to.deep.equal({ invocationId: 'call-1', reason: 'escape' });
+    await el.updateComplete;
+    expect(el.open).to.equal(false);
+    expect(leaked).to.equal(0);
+  } finally {
+    el.removeEventListener('lr-request-close', onRequestClose);
+    document.removeEventListener('lr-request-close', onRequestClose);
+  }
+});
+
+it('clears tracked decision announcements after reverting or canceling a pending approval', async () => {
+  const el = await fixture<LyraApprovalQueue>(html`<lr-approval-queue .requests=${requests}></lr-approval-queue>`);
+  rowFor(el, 'call-1').click();
+  await el.updateComplete;
+  let dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+  await dialog.updateComplete;
+
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
+  dialog.shadowRoot!.querySelector<HTMLElement>('[part="approve-button"]')!.click();
+  await dialog.updateComplete;
+  expect(el.pendingApproval).to.equal('approve');
+
+  el.revertPendingApproval();
+  await dialog.updateComplete;
+  const afterRevert = politeAnnouncements().length;
+  el.requests = [{ ...requests[0]!, status: 'approved' }];
+  await el.updateComplete;
+  expect(politeAnnouncements().slice(afterRevert)).to.deep.equal([]);
+
+  const second: ToolApprovalRequest = { id: 'call-2', toolName: 'read_file', args: { path: 'a.md' } };
+  el.requests = [second];
+  await el.updateComplete;
+  rowFor(el, 'call-2').click();
+  await el.updateComplete;
+  dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+  await dialog.updateComplete;
+
+  el.addEventListener('lr-approval-decision-request', (event) => event.preventDefault(), { once: true });
+  dialog.shadowRoot!.querySelector<HTMLElement>('[part="deny-button"]')!.click();
+  await dialog.updateComplete;
+  dialog.close('api');
+  await el.updateComplete;
+
+  const afterCancel = politeAnnouncements().length;
+  el.requests = [{ ...second, status: 'denied' }];
+  await el.updateComplete;
+  expect(politeAnnouncements().slice(afterCancel)).to.deep.equal([]);
+});
+
+it('keeps repaired focus on the next pending row after invalidation unmounts an open dialog', async () => {
+  const twoRequests: ToolApprovalRequest[] = [
+    { id: 'call-1', toolName: 'web_search', args: { query: 'first' } },
+    { id: 'call-2', toolName: 'read_file', args: { path: 'second.md' } },
+  ];
+  const wrapper = await fixture<HTMLElement>(html`
+    <div>
+      <button type="button" id="outside">Outside</button>
+      <lr-approval-queue .requests=${twoRequests}></lr-approval-queue>
+    </div>
+  `);
+  const outside = wrapper.querySelector<HTMLButtonElement>('#outside')!;
+  const el = wrapper.querySelector<LyraApprovalQueue>('lr-approval-queue')!;
+  outside.focus();
+  el.selectedInvocationId = 'call-1';
+  el.open = true;
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector<LyraToolApprovalDialog>('lr-tool-approval-dialog')!;
+  await dialog.updateComplete;
+  expect(el.shadowRoot!.activeElement === dialog).to.equal(true);
+
+  el.requests = [twoRequests[1]!];
+  await el.updateComplete;
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(el.shadowRoot!.activeElement === rowFor(el, 'call-2')).to.equal(true);
+});

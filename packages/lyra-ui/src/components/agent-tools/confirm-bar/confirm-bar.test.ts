@@ -82,12 +82,20 @@ it('shows initial and dynamically-added text-only default-slot content', async (
   expect(initialBody.hasAttribute('hidden')).to.be.false;
 
   const dynamic = (await fixture(html`<lr-confirm-bar></lr-confirm-bar>`)) as LyraConfirmBar;
-  dynamic.append('Runtime diff preview');
   const slot = dynamic.shadowRoot!.querySelector<HTMLSlotElement>('[part="body"] slot')!;
-  slot.dispatchEvent(new Event('slotchange'));
+  const added = oneEvent(slot, 'slotchange');
+  const text = document.createTextNode('Runtime diff preview');
+  dynamic.append(text);
+  await added;
   await dynamic.updateComplete;
   const dynamicBody = dynamic.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
   expect(dynamicBody.hasAttribute('hidden')).to.be.false;
+
+  const removed = oneEvent(slot, 'slotchange');
+  text.remove();
+  await removed;
+  await dynamic.updateComplete;
+  expect(dynamicBody.hasAttribute('hidden')).to.be.true;
 
   const whitespace = (await fixture(html`<lr-confirm-bar>  \n  </lr-confirm-bar>`)) as LyraConfirmBar;
   const whitespaceBody = whitespace.shadowRoot!.querySelector('[part="body"]') as HTMLElement;
@@ -1949,5 +1957,118 @@ it('cancels deferred autofocus when autofocus is cleared before the initial focu
     expect(document.activeElement === outside).to.equal(true);
   } finally {
     bar.remove();
+  }
+});
+
+it('keeps focus on the activated button when a vetoing listener resolves pendingAction back to null', async () => {
+  const el = await fixture<LyraConfirmBar>(html`<lr-confirm-bar tool-name="run_shell"></lr-confirm-bar>`);
+  const approve = el.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!;
+  await approve.updateComplete;
+  el.addEventListener('lr-approve-request', (event) => {
+    event.preventDefault();
+    el.pendingAction = null;
+  });
+  approve.focus();
+  approve.click();
+  await el.updateComplete;
+  expect(el.pendingAction).to.equal(null);
+  expect(el.shadowRoot!.activeElement === approve).to.equal(true);
+});
+
+it('parks focus on [part="status"] when pendingAction is written directly while a button is focused', async () => {
+  const el = await fixture<LyraConfirmBar>(html`<lr-confirm-bar tool-name="run_shell"></lr-confirm-bar>`);
+  const approve = el.shadowRoot!.querySelector<LyraButton>('[part="approve-button"]')!;
+  await approve.updateComplete;
+  approve.focus();
+  expect(el.shadowRoot!.activeElement === approve).to.equal(true);
+  el.pendingAction = 'approve';
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('status');
+});
+
+it('autofocus falls back to [part="status"] when Deny is loading (pending-action="deny")', async () => {
+  const el = await fixture<LyraConfirmBar>(
+    html`<lr-confirm-bar autofocus pending-action="deny" tool-name="run_shell"></lr-confirm-bar>`,
+  );
+  const deny = el.shadowRoot!.querySelector<LyraButton>('[part="deny-button"]')!;
+  await deny.updateComplete;
+  await el.updateComplete;
+  await Promise.resolve();
+  expect(deny.loading).to.equal(true);
+  expect(el.shadowRoot!.activeElement?.getAttribute('part')).to.equal('status');
+});
+
+it('does not steal focus with autofocus if another external control takes focus before initial focus settles', async () => {
+  const other = await fixture<HTMLButtonElement>(html`<button type="button">Other</button>`);
+  const bar = document.createElement('lr-confirm-bar') as LyraConfirmBar;
+  bar.autofocus = true;
+  bar.toolName = 'run_shell';
+  document.body.append(bar);
+  try {
+    await bar.updateComplete;
+    other.focus();
+    const deny = bar.shadowRoot!.querySelector<LyraButton>('[part="deny-button"]');
+    await deny?.updateComplete;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.activeElement === other).to.equal(true);
+  } finally {
+    bar.remove();
+  }
+});
+
+it('escape-denies ignores modified Escape and keyCode 229, yet still denies inside expanded args or native details', async () => {
+  const el = await fixture<LyraConfirmBar>(html`
+    <lr-confirm-bar escape-denies tool-name="run_shell" .args=${{ cmd: 'ls' }}>
+      <details open><summary id="native-summary">More info</summary></details>
+    </lr-confirm-bar>
+  `);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  let denied = 0;
+  el.addEventListener('lr-deny-request', () => { denied += 1; });
+
+  for (const init of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { keyCode: 229 }]) {
+    base.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true, ...init }));
+  }
+  expect(denied).to.equal(0);
+  expect(el.decision).to.equal(null);
+
+  const argsDetails = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; updateComplete: Promise<unknown> }>('[part="args"]')!;
+  argsDetails.open = true;
+  await argsDetails.updateComplete;
+  expect(argsDetails.hasAttribute('open')).to.equal(true);
+  argsDetails.querySelector('lr-json-viewer')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+  );
+  await el.updateComplete;
+  expect(denied).to.equal(1);
+  expect(el.decision).to.equal('denied');
+
+  el.decision = null;
+  await el.updateComplete;
+  el.querySelector('#native-summary')!.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true }),
+  );
+  await el.updateComplete;
+  expect(denied).to.equal(2);
+  expect(el.decision).to.equal('denied');
+});
+
+it('escape-denies honors an open popup even when the host is absent from composedPath()', async () => {
+  const el = await fixture<LyraConfirmBar>(html`<lr-confirm-bar escape-denies tool-name="run_shell"></lr-confirm-bar>`);
+  const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+  const popup = document.createElement('div');
+  popup.setAttribute('open', '');
+  base.append(popup);
+  try {
+    let denied = 0;
+    el.addEventListener('lr-deny-request', () => { denied += 1; });
+    const event = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    Object.defineProperty(event, 'composedPath', { value: () => [popup] });
+    base.dispatchEvent(event);
+    expect(denied).to.equal(0);
+    expect(el.decision).to.equal(null);
+  } finally {
+    popup.remove();
   }
 });

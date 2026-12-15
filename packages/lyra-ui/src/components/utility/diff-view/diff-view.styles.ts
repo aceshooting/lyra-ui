@@ -202,4 +202,27 @@ export const styles = css`
     border-color: var(--lr-color-brand);
     color: var(--lr-diff-view-copy-active-color, var(--lr-color-text));
   }
+  @media (forced-colors: active) {
+    [part='line'][data-highlight] {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='line'][data-active-highlight] {
+      outline-color: CanvasText;
+    }
+    [part='line-highlight-action']:where(:not(:disabled)):hover,
+    [part='line-highlight-action']:where(:not(:disabled)):active {
+      background-color: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+    [part='line-highlight-action']:where(:not(:disabled)):hover:not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+    [part='line-highlight-action']:where(:not(:disabled)):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 `;

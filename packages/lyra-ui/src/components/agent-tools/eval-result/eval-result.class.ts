@@ -491,22 +491,22 @@ export class LyraEvalResult extends LyraElement<LyraEvalResultEventMap> {
       @lr-change=${this.stopOwnedEvent}
       @lr-input=${(e: CustomEvent<{ value: RubricValue }>) => {
         e.stopPropagation();
-        if (!current() || (source && this.disabled)) return;
+        if (!current() || this.disabled) return;
         this.emit('lr-review-input', { runId: selected.id, value: e.detail.value });
       }}
       @lr-validity-change=${(e: CustomEvent<{ valid: boolean; errors: Record<string, string> }>) => {
         e.stopPropagation();
-        if (!current() || (source && this.disabled)) return;
+        if (!current() || this.disabled) return;
         this.emit('lr-review-validity-change', { runId: selected.id, valid: e.detail.valid, errors: e.detail.errors });
       }}
       @lr-submit=${(e: CustomEvent<{ value: RubricValue; itemId: string }>) => {
         e.stopPropagation();
-        if (!current() || (source && this.disabled)) return;
+        if (!current() || this.disabled) return;
         this.emit('lr-review-submit', { runId: source ? selected.id : e.detail.itemId, value: e.detail.value });
       }}
       @lr-skip=${(e: CustomEvent<{ itemId: string }>) => {
         e.stopPropagation();
-        if (!current() || (source && this.disabled)) return;
+        if (!current() || this.disabled) return;
         this.emit('lr-review-skip', { runId: source ? selected.id : e.detail.itemId });
       }}
     ></lr-rubric-form>`;

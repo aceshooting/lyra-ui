@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Nguồn',
   promptInputAttachments: 'Tệp đính kèm',
   promptQueueItemAttachments: 'Tệp đính kèm của lời nhắc {index}',
-  handoffLabel: 'Chuyển giao cho tác tử',
   usageBadgeLabel: 'Mức sử dụng',
   usageBadgeTokensIn: 'Đầu vào {count}',
   usageBadgeTokensOut: 'Đầu ra {count}',

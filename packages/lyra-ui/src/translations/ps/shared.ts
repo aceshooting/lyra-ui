@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'سرچینې',
   thinkingPanelLabel: 'فکر کول',
   promptQueueAttachmentLimit: 'له ساتل شویو {total} ضمیمو څخه {shown} ښودل کېږي.',
+  handoffLabel: 'ایجنټ ته سپارل',
   handoffToAgent: '{agent} ته وسپارل شو',
   handoffFromToAgent: 'له {from} څخه {to} ته وسپارل شو',
   thinking: 'فکر کوي…',

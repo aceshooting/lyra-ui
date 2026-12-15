@@ -61,7 +61,6 @@ export const LYRA_DEFAULT_feedbackSubmitted: LyraMessage = 'Feedback submitted';
 export const LYRA_DEFAULT_generationStatusElapsedSeconds: LyraMessage = '{seconds}s';
 export const LYRA_DEFAULT_generationStatusThroughput: LyraMessage = '{rate} tok/s';
 export const LYRA_DEFAULT_generationStatusTokens: LyraMessage = { one: '{count} token', other: '{count} tokens' };
-export const LYRA_DEFAULT_handoffLabel: LyraMessage = 'Agent handoff';
 export const LYRA_DEFAULT_markdownTableRegion: LyraMessage = 'Table';
 export const LYRA_DEFAULT_markdownTableRegionIndexed: LyraMessage = 'Table {index}';
 export const LYRA_DEFAULT_messageActionsLabel: LyraMessage = 'Message actions';

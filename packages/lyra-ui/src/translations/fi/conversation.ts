@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Lähteet',
   promptInputAttachments: 'Liitteet',
   promptQueueItemAttachments: 'Kehotteen {index} liitteet',
-  handoffLabel: 'Agentin vaihto',
   usageBadgeLabel: 'Käyttö',
   usageBadgeTokensIn: '{count} sisään',
   usageBadgeTokensOut: '{count} ulos',

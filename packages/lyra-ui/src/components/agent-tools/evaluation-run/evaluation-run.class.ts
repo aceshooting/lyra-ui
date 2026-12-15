@@ -1,5 +1,7 @@
 import { tag } from '../../../internal/prefix.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
+import { AnnouncementSinkController, type AnnouncementPoliteness } from '../../../internal/announcer.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import type { LyraEventDetailSnapshot } from '../../../internal/lyra-element.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { property, state, query } from 'lit/decorators.js';
@@ -148,17 +150,99 @@ const expandedContentLoaders = {
 };
 type ExpandedContentBranch = keyof typeof expandedContentLoaders;
 
-function exampleBranches(example: EvalExampleResult): readonly ExpandedContentBranch[] {
+function readSafeProperty(target: unknown, key: PropertyKey): unknown {
+  if (target === null || (typeof target !== 'object' && typeof target !== 'function')) return undefined;
+  try {
+    return (target as Record<PropertyKey, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
+function readSafeExampleId(example: EvalExampleResult): string | undefined {
+  const id = readSafeProperty(example, 'id');
+  return typeof id === 'string' && id.trim().length > 0 ? id : undefined;
+}
+
+function readSafeExampleStatus(example: EvalExampleResult): AgentStatusPresentation {
+  const raw = readSafeProperty(example, 'status');
+  if (typeof raw === 'string') return { kind: raw as AgentStatusKind };
+  if (raw === null || typeof raw !== 'object') return { kind: 'idle' };
+  const kind = readSafeProperty(raw, 'kind');
+  const label = readSafeProperty(raw, 'label');
+  const message = readSafeProperty(raw, 'message');
+  const variant = readSafeProperty(raw, 'variant');
+  const terminal = readSafeProperty(raw, 'terminal');
+  const active = readSafeProperty(raw, 'active');
+  return {
+    kind: typeof kind === 'string' ? (kind as AgentStatusKind) : 'idle',
+    ...(typeof label === 'string' ? { label } : {}),
+    ...(typeof message === 'string' ? { message } : {}),
+    ...(typeof variant === 'string' ? { variant: variant as BadgeVariant } : {}),
+    ...(typeof terminal === 'boolean' ? { terminal } : {}),
+    ...(typeof active === 'boolean' ? { active } : {}),
+  };
+}
+
+function readSafeContent(example: EvalExampleResult, key: 'input' | 'output'): EvalContent {
+  const raw = readSafeProperty(example, key);
+  const text = readSafeProperty(raw, 'text');
+  const format = readSafeProperty(raw, 'format');
+  const language = readSafeProperty(raw, 'language');
+  return {
+    text: typeof text === 'string' ? text : '',
+    ...(format === 'code' || format === 'markdown' ? { format } : {}),
+    ...(typeof language === 'string' ? { language } : {}),
+  };
+}
+
+function readSafeGrounding(example: EvalExampleResult): GroundingAssessment | undefined {
+  const grounding = readSafeProperty(example, 'grounding');
+  return isSafeNonArrayObject(grounding) ? (grounding as unknown as GroundingAssessment) : undefined;
+}
+
+function readSafeCitations(example: EvalExampleResult): readonly Citation[] {
+  const citations = readSafeProperty(example, 'citations');
+  return isRuntimeArray(citations) ? (citations as readonly Citation[]) : EMPTY_CITATIONS;
+}
+
+function readSafeToolTrace(example: EvalExampleResult): readonly ToolTimelineEntry[] | undefined {
+  const trace = readSafeProperty(example, 'toolTrace');
+  if (!isRuntimeArray(trace)) return undefined;
+  let length: number;
+  try {
+    length = trace.length;
+  } catch {
+    return undefined;
+  }
+  return length > 0 ? (trace as readonly ToolTimelineEntry[]) : undefined;
+}
+
+function exampleBranchesFrom(
+  input: EvalContent,
+  output: EvalContent,
+  grounding: GroundingAssessment | undefined,
+  toolTrace: readonly ToolTimelineEntry[] | undefined,
+): readonly ExpandedContentBranch[] {
   const branches = new Set<ExpandedContentBranch>([
-    example.input?.format === 'code' ? 'code' : 'markdown',
-    example.output?.format === 'code' ? 'code' : 'markdown',
+    input.format === 'code' ? 'code' : 'markdown',
+    output.format === 'code' ? 'code' : 'markdown',
   ]);
-  if (example.grounding) branches.add('grounding');
-  if (Array.isArray(example.toolTrace) && example.toolTrace.length > 0) branches.add('toolTrace');
+  if (grounding) branches.add('grounding');
+  if (toolTrace && toolTrace.length > 0) branches.add('toolTrace');
   return [...branches];
 }
 
-const exampleId = (example: EvalExampleResult): unknown => example.id;
+function exampleBranches(example: EvalExampleResult): readonly ExpandedContentBranch[] {
+  return exampleBranchesFrom(
+    readSafeContent(example, 'input'),
+    readSafeContent(example, 'output'),
+    readSafeGrounding(example),
+    readSafeToolTrace(example),
+  );
+}
+
+const exampleId = (example: EvalExampleResult): unknown => readSafeExampleId(example);
 
 /**
  * `<lr-eval-run>` — an evaluation batch's live progress: an overall `<lr-progress-bar>`
@@ -340,10 +424,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         this.observedBranches.delete(branch);
         this.failedBranches = new Set([...this.failedBranches, branch]);
         if (this.isConnected && this.expandedExamples().some((example) => exampleBranches(example).includes(branch))) {
-          if (this.liveRegion) {
-            this.liveRegion.mode = 'assertive';
-            this.liveRegion.announce(this.localize('evaluationRunDetailsLoadError'), { force: true });
-          }
+          this.announce(this.localize('evaluationRunDetailsLoadError'), 'assertive');
         }
       },
     );
@@ -353,10 +434,27 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     if (this.expandedIds.size === 0) return [];
     return this.normalizedExamples
       .slice(0, MAX_RENDERED_EXAMPLES)
-      .filter((example) => this.expandedIds.has(example.id));
+      .filter((example) => {
+        const id = readSafeExampleId(example);
+        return id !== undefined && this.expandedIds.has(id);
+      });
   }
 
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
+  private readonly announcements = new AnnouncementSinkController(this, { eager: ['polite', 'assertive'] });
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    this.announcements.adopted();
+  }
+
+  private announce(message: string, politeness: AnnouncementPoliteness): void {
+    if (!this.isConnected || !message) return;
+    if (politeness === 'assertive') this.announcements.announceAssertive(message);
+    else this.announcements.announcePolite(message);
+    const mirror = this.liveRegion?.shadowRoot?.querySelector('[part="region"]');
+    if (mirror) mirror.textContent = message;
+  }
 
   /** `true` until the first completed update -- gates the status-change announcements below so a
    *  freshly-mounted run never announces whatever statuses its very first `examples` happens to
@@ -368,13 +466,17 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   private previousStatusById = new Map<string, AgentStatusKind>();
 
   private get normalizedExamples(): readonly EvalExampleResult[] {
-    return firstByIdentityMemo(Array.isArray(this.examples) ? this.examples : [], exampleId);
+    return firstByIdentityMemo(isRuntimeArray(this.examples) ? this.examples : [], exampleId);
   }
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('examples')) {
-      const ids = new Set(this.normalizedExamples.map((example) => example.id));
+      const ids = new Set<string>();
+      for (const example of this.normalizedExamples) {
+        const id = readSafeExampleId(example);
+        if (id !== undefined) ids.add(id);
+      }
       const retained = new Set([...this.expandedIds].filter((id) => ids.has(id)));
       if (retained.size !== this.expandedIds.size) this.expandedIds = retained;
     }
@@ -389,14 +491,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     const wasMounting = this.isMounting;
     this.isMounting = false;
     if (changed.has('examples')) this.diffAndAnnounce(wasMounting);
-    const truncated = this.normalizedExamples.length > MAX_RENDERED_EXAMPLES;
-    if (!wasMounting && truncated && !this.previouslyTruncated && this.liveRegion) {
-      this.liveRegion.mode = 'polite';
-      this.liveRegion.announce(this.limitText(), { force: true });
+    if (!wasMounting && this.currentlyTruncated && !this.previouslyTruncated) {
+      this.announce(this.limitText(), 'polite');
     }
-    this.previouslyTruncated = truncated;
+    this.previouslyTruncated = this.currentlyTruncated;
   }
 
+  private currentlyTruncated = false;
   private previouslyTruncated = false;
 
   private limitText(number: Intl.NumberFormat = getNumberFormat(this.effectiveLocale)): string {
@@ -410,9 +511,12 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     index: number,
     number: Intl.NumberFormat = getNumberFormat(this.effectiveLocale),
   ): string {
-    return example.label || this.localize('evaluationRunExampleLabel', undefined, {
-      index: number.format(index + 1),
-    });
+    const label = readSafeProperty(example, 'label');
+    return typeof label === 'string' && label.length > 0
+      ? label
+      : this.localize('evaluationRunExampleLabel', undefined, {
+          index: number.format(index + 1),
+        });
   }
 
   private readonly localizeBound = this.localize.bind(this);
@@ -424,54 +528,51 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   }
 
   private diffAndAnnounce(firstSight: boolean): void {
-    const region = this.liveRegion;
     const number = getNumberFormat(this.effectiveLocale);
     const nextStatusById = new Map<string, AgentStatusKind>();
-    this.normalizedExamples.forEach((example, index) => {
-      const kind = agentStatusKind(example.status);
-      nextStatusById.set(example.id, kind);
-      if (firstSight || !region) return;
-      const previous = this.previousStatusById.get(example.id);
-      if (previous === undefined || previous === kind) return;
+    let validIndex = 0;
+    for (const example of this.normalizedExamples) {
+      const id = readSafeExampleId(example);
+      if (id === undefined) continue;
+      const index = validIndex++;
+      const status = readSafeExampleStatus(example);
+      const kind = agentStatusKind(status);
+      nextStatusById.set(id, kind);
+      if (firstSight) continue;
+      const previous = this.previousStatusById.get(id);
+      if (previous === undefined || previous === kind) continue;
       const label = this.exampleLabel(example, index, number);
       // Flush discrete lifecycle transitions immediately.
       switch (kind) {
         case 'running':
-          region.mode = 'polite';
-          region.announce(this.localize('evaluationRunExampleStartedAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleStartedAnnounce', undefined, { label }), 'polite');
           break;
         case 'done':
-          region.mode = 'polite';
-          region.announce(this.localize('evaluationRunExampleCompletedAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleCompletedAnnounce', undefined, { label }), 'polite');
           break;
         case 'error':
-          region.mode = 'assertive';
-          region.announce(this.localize('evaluationRunExampleFailedAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleFailedAnnounce', undefined, { label }), 'assertive');
           break;
         case 'cancelled':
-          region.mode = 'polite';
-          region.announce(this.localize('evaluationRunExampleCancelledAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleCancelledAnnounce', undefined, { label }), 'polite');
           break;
         case 'waiting-input':
-          region.mode = 'polite';
-          region.announce(this.localize('evaluationRunExampleWaitingInputAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleWaitingInputAnnounce', undefined, { label }), 'polite');
           break;
         case 'waiting-approval':
-          region.mode = 'polite';
-          region.announce(this.localize('evaluationRunExampleWaitingApprovalAnnounce', undefined, { label }), { force: true });
+          this.announce(this.localize('evaluationRunExampleWaitingApprovalAnnounce', undefined, { label }), 'polite');
           break;
         case 'idle':
           break; // Not a meaningful transition to announce -- mirrors task-list's own silence here.
         case 'queued':
         case 'collecting':
         default:
-          region.mode = 'polite';
-          region.announce(
-            this.localize('taskListStepIncompleteAnnounce', undefined, { label, status: this.statusText(example.status) }),
-            { force: true },
+          this.announce(
+            this.localize('taskListStepIncompleteAnnounce', undefined, { label, status: this.statusText(status) }),
+            'polite',
           );
       }
-    });
+    }
     this.previousStatusById = nextStatusById;
   }
 
@@ -509,7 +610,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     if (event.target !== event.currentTarget) return;
     const { expanded } = event.detail;
     if (expanded && !this.expandedIds.has(id) && this.failedBranches.size > 0) {
-      const example = this.normalizedExamples.find((candidate) => candidate.id === id);
+      const example = this.normalizedExamples.find((candidate) => readSafeExampleId(candidate) === id);
       if (example) {
         const requested = new Set(exampleBranches(example));
         this.failedBranches = new Set([...this.failedBranches].filter((branch) => !requested.has(branch)));
@@ -572,9 +673,9 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     return html`<div part="section-heading" role=${level ? 'heading' : nothing} aria-level=${level ?? nothing}>${text}</div>`;
   }
 
-  private renderContent(content: EvalContent | null | undefined, part: 'input' | 'output'): TemplateResult {
-    const text = typeof content?.text === 'string' ? content.text : '';
-    if (content?.format === 'code') {
+  private renderContent(content: EvalContent, part: 'input' | 'output'): TemplateResult {
+    const text = typeof content.text === 'string' ? content.text : '';
+    if (content.format === 'code') {
       return html`<lr-code-block
         part=${part}
         code=${text}
@@ -582,6 +683,7 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         @lr-copy=${this.stopOwnedEvent}
         @lr-error=${this.stopOwnedEvent}
         @lr-copy-error=${this.stopOwnedEvent}
+        @lr-load=${this.stopOwnedEvent}
         @lr-toggle-request=${this.stopOwnedEvent}
         @lr-toggle=${this.stopOwnedEvent}
         @lr-line-activate=${this.stopOwnedEvent}
@@ -603,27 +705,27 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     ></lr-markdown>`;
   }
 
-  private renderGrounding(example: EvalExampleResult, grounding: GroundingAssessment): TemplateResult {
+  private renderGrounding(id: string, example: EvalExampleResult, grounding: GroundingAssessment): TemplateResult {
     return html`
       <section part="grounding-section">
         ${this.sectionHeading(this.localize('evaluationRunGroundingHeading'))}
         <lr-grounding-summary
           part="grounding-summary"
           .assessment=${grounding}
-          .citations=${example.citations ?? EMPTY_CITATIONS}
+          .citations=${readSafeCitations(example)}
           @lr-citation-open=${(e: CustomEvent<LyraGroundingSummaryEventMap['lr-citation-open']['detail']>) =>
-            this.onCitationOpen(example.id, e)}
+            this.onCitationOpen(id, e)}
           @lr-citation-select=${(e: CustomEvent<LyraGroundingSummaryEventMap['lr-citation-select']['detail']>) =>
-            this.onCitationSelect(example.id, e)}
+            this.onCitationSelect(id, e)}
           @lr-claim-select=${(e: CustomEvent<LyraGroundingSummaryEventMap['lr-claim-select']['detail']>) =>
-            this.onClaimSelect(example.id, e)}
+            this.onClaimSelect(id, e)}
         ></lr-grounding-summary>
       </section>
     `;
   }
 
   private renderToolTrace(
-    example: EvalExampleResult,
+    id: string,
     toolTrace: readonly ToolTimelineEntry[],
   ): TemplateResult {
     return html`
@@ -631,13 +733,13 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
         ${this.sectionHeading(this.localize('evaluationRunToolTraceHeading'))}
         <lr-tool-timeline
           part="tool-trace"
-          data-example-id=${example.id}
+          data-example-id=${id}
           .entries=${toolTrace}
           @lr-tool-approval-decide-request=${(e: CustomEvent<LyraToolTimelineEventMap['lr-tool-approval-decide-request']['detail']>) =>
-            this.onToolApprovalDecide(example.id, e)}
-          @lr-tool-activate=${(e: CustomEvent<ToolTimelineActivateDetail>) => this.onToolActivate(example.id, e)}
+            this.onToolApprovalDecide(id, e)}
+          @lr-tool-activate=${(e: CustomEvent<ToolTimelineActivateDetail>) => this.onToolActivate(id, e)}
           @lr-tool-render-error=${(e: CustomEvent<ToolTimelineRenderErrorDetail>) =>
-            this.onToolRenderError(example.id, e)}
+            this.onToolRenderError(id, e)}
           @lr-tool-approval-open=${this.stopOwnedEvent}
           @lr-tool-approval-close=${this.stopOwnedEvent}
         ></lr-tool-timeline>
@@ -645,41 +747,54 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
     `;
   }
 
-  private renderExample(example: EvalExampleResult, index: number, number: Intl.NumberFormat): TemplateResult {
-    const kind = agentStatusKind(example.status);
-    const message = agentStatusMessage(example.status);
-    const expanded = this.expandedIds.has(example.id);
+  private renderExample(
+    example: EvalExampleResult,
+    id: string,
+    status: AgentStatusPresentation,
+    index: number,
+    number: Intl.NumberFormat,
+  ): TemplateResult {
+    const kind = agentStatusKind(status);
+    const message = agentStatusMessage(status);
+    const expanded = this.expandedIds.has(id);
+    const input = expanded ? readSafeContent(example, 'input') : undefined;
+    const output = expanded ? readSafeContent(example, 'output') : undefined;
+    const grounding = expanded ? readSafeGrounding(example) : undefined;
+    const toolTrace = expanded ? readSafeToolTrace(example) : undefined;
+    const failed = expanded
+      && this.failedBranches.size > 0
+      && exampleBranchesFrom(input!, output!, grounding, toolTrace).some((branch) => this.failedBranches.has(branch));
     return html`
       <lr-details
         part="example"
         data-status=${kind}
         .open=${expanded}
-        @lr-show=${(e: LyraDetailsEventMap['lr-show']) => this.onExampleToggleRequest(example.id, true, e)}
+        @lr-show=${(e: LyraDetailsEventMap['lr-show']) => this.onExampleToggleRequest(id, true, e)}
         @lr-after-show=${this.stopOwnedEvent}
-        @lr-hide=${(e: LyraDetailsEventMap['lr-hide']) => this.onExampleToggleRequest(example.id, false, e)}
+        @lr-hide=${(e: LyraDetailsEventMap['lr-hide']) => this.onExampleToggleRequest(id, false, e)}
         @lr-after-hide=${this.stopOwnedEvent}
-        @lr-toggle=${(e: LyraDetailsEventMap['lr-toggle']) => this.onExampleToggle(example.id, e)}
+        @lr-toggle=${(e: LyraDetailsEventMap['lr-toggle']) => this.onExampleToggle(id, e)}
       >
         <span slot="summary" part="example-summary">
           <span part="example-label">${this.exampleLabel(example, index, number)}</span>
-          <lr-badge part="example-status" variant=${agentStatusVariant(example.status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusText(example.status)}</lr-badge>
+          <lr-badge part="example-status" variant=${agentStatusVariant(status, ((Object.prototype.hasOwnProperty.call(AGENT_STATUS_VARIANTS, kind) ? AGENT_STATUS_VARIANTS[kind] : undefined) ?? 'neutral'))}>${this.statusText(status)}</lr-badge>
           ${message !== undefined ? html`<span part="example-status-message">${message}</span>` : nothing}
         </span>
-        ${expanded && exampleBranches(example).some((branch) => this.failedBranches.has(branch))
+        ${failed
           ? html`<p part="load-error">${this.localize('evaluationRunDetailsLoadError')}</p>`
           : nothing}
         ${expanded
           ? html`
               <section part="input-section">
                 ${this.sectionHeading(this.localize('evaluationRunInputHeading'))}
-                ${this.renderContent(example.input, 'input')}
+                ${this.renderContent(input!, 'input')}
               </section>
               <section part="output-section">
                 ${this.sectionHeading(this.localize('evaluationRunOutputHeading'))}
-                ${this.renderContent(example.output, 'output')}
+                ${this.renderContent(output!, 'output')}
               </section>
-              ${example.grounding ? this.renderGrounding(example, example.grounding) : nothing}
-              ${Array.isArray(example.toolTrace) && example.toolTrace.length > 0 ? this.renderToolTrace(example, example.toolTrace) : nothing}
+              ${grounding ? this.renderGrounding(id, example, grounding) : nothing}
+              ${toolTrace ? this.renderToolTrace(id, toolTrace) : nothing}
             `
           : nothing}
       </lr-details>
@@ -687,22 +802,28 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
   }
 
   override render(): TemplateResult {
-    const examples = this.normalizedExamples;
+    const validExamples: { example: EvalExampleResult; id: string; status: AgentStatusPresentation }[] = [];
+    for (const example of this.normalizedExamples) {
+      const id = readSafeExampleId(example);
+      if (id === undefined) continue;
+      validExamples.push({ example, id, status: readSafeExampleStatus(example) });
+    }
     const configuredTotal = this.total != null
-      ? finiteCount(this.total, examples.length)
-      : examples.length;
-    const resolvedTotal = Math.max(configuredTotal, examples.length);
+      ? finiteCount(this.total, validExamples.length)
+      : validExamples.length;
+    const resolvedTotal = Math.max(configuredTotal, validExamples.length);
     const counts: Partial<Record<AgentStatusKind, number>> = {};
     let completed = 0;
-    for (const example of examples) {
-      const kind = agentStatusKind(example.status);
+    for (const entry of validExamples) {
+      const kind = agentStatusKind(entry.status);
       counts[kind] = (counts[kind] ?? 0) + 1;
-      if (isAgentStatusTerminal(example.status)) completed += 1;
+      if (isAgentStatusTerminal(entry.status)) completed += 1;
     }
     const visibleLabel = this.label ?? this.localize('evaluationRunLabel');
     const headerLabel = overallSemanticLabel(this, visibleLabel);
     const number = getNumberFormat(this.effectiveLocale);
-    const truncated = examples.length > MAX_RENDERED_EXAMPLES;
+    const truncated = validExamples.length > MAX_RENDERED_EXAMPLES;
+    this.currentlyTruncated = truncated;
 
     return html`
       <div
@@ -739,12 +860,12 @@ export class LyraEvalRun extends LyraElement<LyraEvalRunEventMap> {
             })}
           </span>
         </div>
-        ${examples.length === 0
+        ${validExamples.length === 0
           ? html`<lr-empty part="empty" heading=${this.localize('noData')}></lr-empty>`
           : html`<div part="examples">${repeat(
-              examples.slice(0, MAX_RENDERED_EXAMPLES),
-              (example) => example.id,
-              (example, index) => this.renderExample(example, index, number),
+              validExamples.slice(0, MAX_RENDERED_EXAMPLES),
+              (entry) => entry.id,
+              (entry, index) => this.renderExample(entry.example, entry.id, entry.status, index, number),
             )}</div>`}
         ${truncated
           ? html`<p part="limit" role="note">${this.limitText(number)}</p>`

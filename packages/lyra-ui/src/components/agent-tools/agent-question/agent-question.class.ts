@@ -11,6 +11,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
 import { containShadowChildEvent } from '../../../internal/child-event-containment.js';
 import { literalSetConverter } from '../../../internal/converters.js';
+import { requestContextUpdate } from '../../../internal/context-update.js';
 import type { FlatToolParamSchema, LyraToolParamForm, LyraToolParamFormEventMap, ToolParamFormValue } from '../tool-param-form/tool-param-form.class.js';
 import { snapshotFormValue } from '../tool-param-form/tool-param-snapshot.js';
 import { loadLazyChildren } from '../../../internal/lazy-children.js';
@@ -37,8 +38,98 @@ export interface LyraAgentQuestionEventMap {
 }
 const QUESTION_STATUS = literalSetConverter<AgentQuestionStatus>(['pending', 'submitted'], 'pending');
 const EMPTY_SCHEMA: FlatToolParamSchema = Object.freeze({ type: 'object', properties: Object.freeze({}) });
+const MAX_SCHEMA_FIELDS = 100;
+const MAX_ENUM_OPTIONS = 500;
 const SCHEMA_KEYS = new Set(['type', 'properties', 'required', '$schema']);
 const PROPERTY_KEYS = new Set(['type', 'enum', 'description', 'title', 'default', 'const', 'autocomplete', 'spellcheck', 'autocapitalize', 'autoCorrect', 'inputMode', 'enterKeyHint', 'minLength', 'maxLength', 'format', 'minimum', 'maximum', 'minItems', 'maxItems', 'oneOf', 'enumNames', 'items']);
+const PROPERTY_TYPES = new Set(['string', 'number', 'integer', 'boolean', 'array']);
+const ITEMS_KEYS = new Set(['type', 'enum', 'anyOf']);
+const OPTION_KEYS = new Set(['const', 'title']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown, maxLength: number): value is readonly string[] {
+  if (!Array.isArray(value) || value.length > maxLength) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    if (typeof value[index] !== 'string') return false;
+  }
+  return true;
+}
+
+function isValidTitledChoices(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ENUM_OPTIONS) return false;
+  for (let index = 0; index < value.length; index += 1) {
+    const option: unknown = value[index];
+    if (
+      !isRecord(option)
+      || typeof option['const'] !== 'string'
+      || typeof option['title'] !== 'string'
+      || Object.keys(option).some((key) => !OPTION_KEYS.has(key))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isSupportedProperty(field: unknown): boolean {
+  if (!isRecord(field)) return false;
+  if (Object.keys(field).some((key) => !PROPERTY_KEYS.has(key))) return false;
+  const type = field['type'];
+  if (typeof type !== 'string' || !PROPERTY_TYPES.has(type)) return false;
+  const hasOwn = (key: string): boolean => Object.prototype.hasOwnProperty.call(field, key);
+  if (
+    type !== 'string'
+    && (hasOwn('enum') || hasOwn('enumNames') || hasOwn('oneOf') || hasOwn('minLength') || hasOwn('maxLength') || hasOwn('format'))
+  ) {
+    return false;
+  }
+  if (type !== 'number' && type !== 'integer' && (hasOwn('minimum') || hasOwn('maximum'))) {
+    return false;
+  }
+  if (type !== 'array' && (hasOwn('items') || hasOwn('minItems') || hasOwn('maxItems'))) {
+    return false;
+  }
+  const choices = field['enum'];
+  if (choices !== undefined && !isStringArray(choices, MAX_ENUM_OPTIONS)) return false;
+  if (field['oneOf'] !== undefined) {
+    if (choices !== undefined || !isValidTitledChoices(field['oneOf'])) return false;
+  }
+  const enumNames = field['enumNames'];
+  if (enumNames !== undefined) {
+    if (
+      !isStringArray(enumNames, MAX_ENUM_OPTIONS)
+      || !Array.isArray(choices)
+      || enumNames.length !== choices.length
+    ) {
+      return false;
+    }
+  }
+  if (type === 'array') {
+    const items = field['items'];
+    if (!isRecord(items)) return false;
+    if (Object.keys(items).some((key) => !ITEMS_KEYS.has(key))) return false;
+    const itemEnum = items['enum'];
+    if (items['anyOf'] !== undefined) {
+      if (
+        itemEnum !== undefined
+        || (items['type'] !== undefined && items['type'] !== 'string')
+        || !isValidTitledChoices(items['anyOf'])
+      ) {
+        return false;
+      }
+    } else if (
+      items['type'] !== 'string'
+      || !isStringArray(itemEnum, MAX_ENUM_OPTIONS)
+      || itemEnum.length === 0
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 /**
  * A structured agent question with accept, decline and cancel responses compatible with MCP form
@@ -111,9 +202,14 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     if (value === this.assignedSchema) return;
     this.assignedSchema = value;
     const previous = this._schema;
-    const snapshot = snapshotFormValue(value);
-    this.schemaInvalid = snapshot.invalid || snapshot.truncated;
-    this._schema = snapshot.value as unknown as FlatToolParamSchema;
+    if (value == null) {
+      this.schemaInvalid = false;
+      this._schema = EMPTY_SCHEMA;
+    } else {
+      const snapshot = snapshotFormValue(value);
+      this.schemaInvalid = snapshot.invalid || snapshot.truncated;
+      this._schema = snapshot.value as unknown as FlatToolParamSchema;
+    }
     this.requestUpdate('schema', previous);
   }
   private _schema = EMPTY_SCHEMA;
@@ -201,6 +297,9 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
   override connectedCallback(): void {
     super.connectedCallback();
     this.isMounting = !this.hasUpdated;
+    if (this.hasUpdated && (this.formLoadFailed || this.renderRoot.querySelector(':not(:defined)') !== null)) {
+      requestContextUpdate(this);
+    }
   }
   override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -252,12 +351,21 @@ export class LyraAgentQuestion extends LyraElement<LyraAgentQuestionEventMap> {
     if (mounted) this.announcements.announcePolite(this.localize('agentQuestionSubmitted'));
   }
   private get supportedSchema(): boolean {
-    if (this.schemaInvalid || !this.schema || typeof this.schema !== 'object' || Array.isArray(this.schema)) return false;
-    if (Object.keys(this.schema).some((key) => !SCHEMA_KEYS.has(key))) return false;
-    const properties = this.schema.properties;
-    if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return false;
-    return Object.values(properties).every((field) => field && typeof field === 'object' && !Array.isArray(field)
-      && Object.keys(field).every((key) => PROPERTY_KEYS.has(key)));
+    const schema: unknown = this.schema;
+    if (this.schemaInvalid || !isRecord(schema)) return false;
+    if (Object.keys(schema).some((key) => !SCHEMA_KEYS.has(key))) return false;
+    if (schema['type'] !== 'object') return false;
+    if (
+      Object.prototype.hasOwnProperty.call(schema, 'required')
+      && !isStringArray(schema['required'], MAX_SCHEMA_FIELDS)
+    ) {
+      return false;
+    }
+    const properties = schema['properties'];
+    if (!isRecord(properties)) return false;
+    const entries = Object.values(properties);
+    if (entries.length > MAX_SCHEMA_FIELDS) return false;
+    return entries.every(isSupportedProperty);
   }
   private get inactive(): boolean {
     return this.disabled || this.status !== 'pending' || typeof this.requestId !== 'string' || this.requestId.trim() === '';

@@ -5,7 +5,7 @@ import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-agent-trace.js';
 import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
 import { setForcedColors } from '../../../../test/wtr-media.js';
-import type { LyraAgentTrace } from '../../lr-agent-trace.js';
+import type { LyraAgentTrace, TraceTreeSource } from '../../lr-agent-trace.js';
 import type { LyraSpan } from '../trace-tree/span.js';
 import type { LyraTraceTree } from '../trace-tree/trace-tree.class.js';
 import type { LyraGraphLegend } from '../../retrieval/graph-legend/graph-legend.class.js';
@@ -816,5 +816,148 @@ it('paints the active handoff entry with a forced-colors outline and hides hando
   el.hiddenKinds = ['agent'];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector('[part="handoffs"]') === null).to.equal(true);
+});
+
+it('keeps handoff and filter controls responsive after redundant undefined or same-identity treeSource writes', async () => {
+  const el = await fixture<LyraAgentTrace>(html`<lr-agent-trace .spans=${SPANS}></lr-agent-trace>`);
+  await el.updateComplete;
+  el.treeSource = undefined;
+  await el.updateComplete;
+
+  const selected = oneEvent(el, 'lr-span-select');
+  el.shadowRoot!.querySelector<HTMLButtonElement>('[part="handoff"]')!.click();
+  expect((await selected).detail).to.deep.equal({ spanId: 'root' });
+
+  const legend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  const toolButton = [...legend.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="item"]')].find((item) =>
+    item.textContent!.includes('Tool'),
+  )!;
+  const hidden = oneEvent(el, 'lr-span-visibility-change');
+  toolButton.click();
+  expect((await hidden).detail.hiddenKinds).to.deep.equal(['tool']);
+
+  const queries: string[][] = [];
+  const source: TraceTreeSource = {
+    revision: 1,
+    async project(request) {
+      queries.push([...request.query.hiddenKinds]);
+      return {
+        state: String(queries.length),
+        total: 1,
+        summary: { startMs: 0, endMs: 100 },
+        rows: {
+          count: 1,
+          keyAt: () => 'root',
+          indexOfKey: (key: string | number) => (key === 'root' ? 0 : -1),
+          itemAt: () => ({
+            key: 'root',
+            value: SPANS[0]!,
+            parentKey: null,
+            level: 1,
+            position: 1,
+            setSize: 1,
+            childCount: 0,
+            expanded: false,
+            selected: false,
+          }),
+        },
+      };
+    },
+  };
+  el.hiddenKinds = [];
+  el.treeSource = source;
+  const tree = el.shadowRoot!.querySelector<LyraTraceTree>('lr-trace-tree')!;
+  await waitUntil(() => Boolean(tree.shadowRoot?.querySelector('[data-source-key="root"]')), 'source row mounted');
+  expect(queries.length).to.equal(1);
+
+  el.treeSource = source;
+  await el.updateComplete;
+  await waitUntil(() => queries.length === 2, 'same-identity treeSource re-projected');
+
+  const sourceLegend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  await sourceLegend.updateComplete;
+  const sourceToolButton = [...sourceLegend.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="item"]')].find(
+    (item) => item.textContent!.includes('Tool'),
+  )!;
+  const sourceVisibility = oneEvent(el, 'lr-span-visibility-change');
+  sourceToolButton.click();
+  expect((await sourceVisibility).detail.hiddenKinds).to.deep.equal(['tool']);
+  await waitUntil(() => queries.length === 3, 'filter update re-projected source');
+  expect(queries[2]).to.deep.equal(['tool']);
+});
+
+it('normalizes non-array hiddenKinds safely without crashing the composed trace tree', async () => {
+  const el = await fixture<LyraAgentTrace>(html`<lr-agent-trace .spans=${SPANS}></lr-agent-trace>`);
+  const tree = el.shadowRoot!.querySelector<LyraTraceTree>('lr-trace-tree')!;
+
+  (el as unknown as { hiddenKinds: unknown }).hiddenKinds = null;
+  await el.updateComplete;
+  await tree.updateComplete;
+  expect(tree.hiddenKinds).to.deep.equal([]);
+  expect(tree.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length);
+  expect(el.shadowRoot!.querySelectorAll('[part="handoff"]').length).to.equal(2);
+
+  (el as unknown as { hiddenKinds: unknown }).hiddenKinds = 'tool';
+  await el.updateComplete;
+  await tree.updateComplete;
+  expect(tree.hiddenKinds).to.deep.equal([]);
+  expect(tree.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length);
+
+  const legend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  const toolButton = [...legend.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="item"]')].find((item) =>
+    item.textContent!.includes('Tool'),
+  )!;
+  toolButton.click();
+  await el.updateComplete;
+  await tree.updateComplete;
+  expect(el.hiddenKinds).to.deep.equal(['tool']);
+  expect(tree.shadowRoot!.querySelectorAll('[part="row"]').length).to.equal(SPANS.length - 1);
+});
+
+it('normalizes blank handoff names and forwards strings overrides to shadow children', async () => {
+  const spans: LyraSpan[] = [
+    { id: 'blank-parent', name: '   ', kind: 'agent', startMs: 0, endMs: 100, status: 'success' },
+    { id: 'named-child', parentId: 'blank-parent', name: '  Researcher  ', kind: 'agent', startMs: 10, endMs: 80, status: 'success' },
+    { id: 'named-parent', name: 'Planner', kind: 'agent', startMs: 100, endMs: 200, status: 'success' },
+    { id: 'blank-child', parentId: 'named-parent', name: '', kind: 'agent', startMs: 110, endMs: 180, status: 'success' },
+    { id: 'tool-1', parentId: 'named-parent', name: 'search', kind: 'tool', startMs: 120, endMs: 150, status: 'success' },
+  ];
+  const el = await fixture<LyraAgentTrace>(html`<lr-agent-trace .spans=${spans}></lr-agent-trace>`);
+  await el.updateComplete;
+
+  const buttons = () => [...el.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part="handoff"]')];
+  const dividerLabel = async (button: HTMLButtonElement): Promise<string> => {
+    const divider = button.querySelector<LyraHandoffDivider>('lr-handoff-divider')!;
+    await divider.updateComplete;
+    return divider.shadowRoot!.querySelector('[part="label"]')!.textContent!.trim();
+  };
+
+  expect(buttons()[0]!.getAttribute('aria-label')).to.equal('Agent handoff');
+  expect(await dividerLabel(buttons()[0]!)).to.equal('Agent handoff');
+  expect(buttons()[1]!.getAttribute('aria-label')).to.equal('Transferred to Researcher');
+  expect(await dividerLabel(buttons()[1]!)).to.equal('Transferred to Researcher');
+  expect(buttons()[3]!.getAttribute('aria-label')).to.equal('Agent handoff');
+  expect(await dividerLabel(buttons()[3]!)).to.equal('Agent handoff');
+
+  el.strings = {
+    handoffLabel: 'Passation',
+    handoffToAgent: 'Vers {agent}',
+    legendTypeHidden: '{label} masqué',
+  };
+  await el.updateComplete;
+
+  expect(buttons()[0]!.getAttribute('aria-label')).to.equal('Passation');
+  expect(await dividerLabel(buttons()[0]!)).to.equal('Passation');
+  expect(buttons()[1]!.getAttribute('aria-label')).to.equal('Vers Researcher');
+  expect(await dividerLabel(buttons()[1]!)).to.equal('Vers Researcher');
+
+  const legend = el.shadowRoot!.querySelector<LyraGraphLegend>('lr-graph-legend')!;
+  await legend.updateComplete;
+  const toolButton = [...legend.shadowRoot!.querySelectorAll<HTMLButtonElement>('[part~="item"]')].find((item) =>
+    item.textContent!.includes('Tool'),
+  )!;
+  toolButton.click();
+  await legend.updateComplete;
+  expect(legend.shadowRoot!.querySelector('[part="live-region"]')!.textContent).to.equal('Tool masqué');
 });
 

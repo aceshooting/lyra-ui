@@ -1,4 +1,4 @@
-import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import { GlassScrollLayer } from '../../../internal/glass-scroll-layer.js';
 import { waitForTransitionSettle } from '../../../internal/css-motion-time.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
@@ -99,6 +99,65 @@ function queueDocumentMicrotask(ownerDocument: Document, callback: VoidFunction)
     return;
   }
   void Promise.resolve().then(callback);
+}
+
+function snapshotExportArray<T>(
+  value: unknown,
+  project: (entry: unknown) => T | undefined,
+): readonly T[] {
+  if (!isRuntimeArray(value)) return Object.freeze([]);
+  const length = readOwnArrayLength(value);
+  if (length === undefined) return Object.freeze([]);
+  const items: T[] = [];
+  for (let index = 0; index < length; index += 1) {
+    const descriptor = getOwnDataDescriptor(value, String(index));
+    if (descriptor === MISSING_OWN_DATA_DESCRIPTOR || descriptor === UNSAFE_OWN_DATA_DESCRIPTOR) continue;
+    const item = project(descriptor.value);
+    if (item !== undefined) items.push(item);
+  }
+  return Object.freeze(items);
+}
+
+function projectExportRow(value: unknown): Readonly<Record<string, unknown>> | undefined {
+  if (!isSafeNonArrayObject(value)) return undefined;
+  try {
+    const keys = Object.getOwnPropertyNames(value);
+    const projected: Record<string, unknown> = {};
+    for (const key of keys) {
+      const descriptor = getOwnDataDescriptor(value, key);
+      if (
+        descriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+        descriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+        !descriptor.enumerable
+      )
+        continue;
+      Object.defineProperty(projected, key, {
+        value: descriptor.value,
+        enumerable: true,
+        configurable: false,
+        writable: false,
+      });
+    }
+    return Object.freeze(projected);
+  } catch {
+    return undefined;
+  }
+}
+
+function projectExportColumn(value: unknown): Readonly<LyraCsvColumn> | undefined {
+  if (!isSafeNonArrayObject(value)) return undefined;
+  const key = getOwnDataDescriptor(value, 'key');
+  const label = getOwnDataDescriptor(value, 'label');
+  if (
+    key === MISSING_OWN_DATA_DESCRIPTOR ||
+    key === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    label === MISSING_OWN_DATA_DESCRIPTOR ||
+    label === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof key.value !== 'string' ||
+    typeof label.value !== 'string'
+  )
+    return undefined;
+  return Object.freeze({ key: key.value, label: label.value });
 }
 
 function formatArrayLength(value: unknown): { source: object; length: number } | undefined {
@@ -278,9 +337,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   set rows(next: readonly Readonly<Record<string, unknown>>[]) {
     if (next === this.rowsSource || next === this._rows) return;
+    const snapshot = snapshotExportArray(next, projectExportRow);
+    this._rows = snapshot;
     this.rowsSource = next;
-    const source = isRuntimeArray(next) ? next : [];
-    this._rows = Object.freeze(source.map((row) => Object.freeze({ ...row })));
   }
 
   private _columns: readonly Readonly<LyraCsvColumn>[] = Object.freeze([]);
@@ -296,9 +355,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
 
   set columns(next: readonly LyraCsvColumn[]) {
     if (next === this.columnsSource || next === this._columns) return;
+    const snapshot = snapshotExportArray(next, projectExportColumn);
+    this._columns = snapshot;
     this.columnsSource = next;
-    const source = isRuntimeArray(next) ? next : [];
-    this._columns = Object.freeze(source.map((column) => Object.freeze({ ...column })));
   }
 
   /** Lazy row source, consulted only when a built-in CSV/JSON download is actually about to be
@@ -455,6 +514,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  `LyraSelect`'s `listboxHidden`. */
   @state() private menuHidden = true;
   private menuHideToken = 0;
+  private menuHideSettle?: { cancel(): void };
   /** Handle on the shared light-DOM live region export outcomes announce through -- a region
    *  rendered inside this shadow root is not reliably announced. Acquired on connect, not on the
    *  first failure, so assistive tech is already observing before any text arrives. */
@@ -528,6 +588,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     // A pending settle must not outlive the detached element; cut straight to hidden rather than
     // waiting on a transition a disconnected element may never finish painting.
     this.menuHideToken++;
+    this.cancelMenuHideSettle();
     this.menuHidden = true;
     queueDocumentMicrotask(disconnectDocument, () => {
       if (
@@ -558,6 +619,9 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     this.cleanup = undefined;
     this.unbindDocumentPointer();
     this.overlay?.suspend();
+    this.menuHideToken++;
+    this.cancelMenuHideSettle();
+    if (!this.open) this.menuHidden = true;
   }
 
   private bindDocumentPointer(): void {
@@ -619,6 +683,8 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       void this.settleMenuHidden();
       return;
     }
+    this.menuHideToken++;
+    this.cancelMenuHideSettle();
     this.activateMenuOverlay();
     this.bindDocumentPointer();
     this.placeMenu(true);
@@ -655,6 +721,12 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     });
   }
 
+  private cancelMenuHideSettle(): void {
+    const settle = this.menuHideSettle;
+    this.menuHideSettle = undefined;
+    settle?.cancel();
+  }
+
   /** Removes the menu from layout only once its CSS opacity/transform exit transition has
    *  actually finished playing -- or immediately when there is none to wait for (reduced motion,
    *  a collapsed `formats` list with no menu element at all, or a `--lr-transition-fast` override
@@ -663,12 +735,16 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
    *  Superseded by a fresh close (a new token) or a reopen (`this.open` true again) at either
    *  await point. */
   private async settleMenuHidden(): Promise<void> {
+    this.cancelMenuHideSettle();
     const token = ++this.menuHideToken;
     await this.updateComplete;
     if (token !== this.menuHideToken || this.open) return;
-    await waitForTransitionSettle(this.menuEl ?? null, this, {
+    const settle = waitForTransitionSettle(this.menuEl ?? null, this, {
       reducedMotion: prefersReducedMotion(this),
-    }).finished;
+    });
+    this.menuHideSettle = settle;
+    await settle.finished;
+    if (this.menuHideSettle === settle) this.menuHideSettle = undefined;
     if (token !== this.menuHideToken || this.open) return;
     this.menuHidden = true;
   }
@@ -900,7 +976,10 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private effectiveColumns(rows: readonly Readonly<Record<string, unknown>>[], columns: readonly LyraCsvColumn[]): readonly LyraCsvColumn[] {
     if (columns.length > 0) return columns;
     const keys = new Set<string>();
-    for (const row of rows) {
+    for (let index = 0; index < rows.length; index += 1) {
+      if (!Object.hasOwn(rows, index)) continue;
+      const row = rows[index];
+      if (!isSafeNonArrayObject(row)) continue;
       for (const key of Object.keys(row)) keys.add(key);
     }
     return Array.from(keys, (key) => ({ key, label: key }));
@@ -913,7 +992,7 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
   private rowsToExport(): readonly Readonly<Record<string, unknown>>[] {
     if (this.getRows === undefined) return this.rows;
     const supplied = this.getRows();
-    return Array.isArray(supplied) ? supplied : [];
+    return isRuntimeArray(supplied) ? supplied : [];
   }
 
   /** Applies the same `columns` allow-list CSV exports use, so JSON can't leak fields CSV hides.
@@ -924,13 +1003,18 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
     columns: readonly Readonly<LyraCsvColumn>[],
   ): Record<string, unknown>[] {
     const keys = columns.map((c) => c.key);
-    return rows.map((row) => {
+    const pickedRows: Record<string, unknown>[] = [];
+    for (let index = 0; index < rows.length; index += 1) {
+      if (!Object.hasOwn(rows, index)) continue;
+      const row = rows[index];
+      if (!isSafeNonArrayObject(row)) continue;
       const picked = Object.create(null) as Record<string, unknown>;
       for (const key of keys) {
         picked[key] = Object.hasOwn(row, key) || !(key in Object.prototype) ? row[key] : undefined;
       }
-      return picked;
-    });
+      pickedRows.push(picked);
+    }
+    return pickedRows;
   }
 
   private formatId(format: LyraExportFormatOption): string {
@@ -1037,54 +1121,42 @@ export class LyraExportButton extends LyraElement<LyraExportButtonEventMap> {
       this.iconOnly || this.accessibleLabel !== null || !labelNamesTrigger ? accessibleLabel : nothing;
     // An explicit empty host name stays authoritative on the trigger but cannot name the menu.
     const menuFallbackLabel = labelNamesTrigger ? label : this.localize('exportButtonLabel');
-    return html`
-      <button
-        part=${this.exportFailed ? 'trigger trigger-error' : 'trigger'}
-        type="button"
-        ?disabled=${this.triggerUnavailable()}
-        aria-label=${triggerAriaLabel}
-        aria-busy=${this.loading ? 'true' : 'false'}
-        aria-haspopup=${this.formats.length > 1 ? 'menu' : nothing}
-        aria-expanded=${this.formats.length > 1 ? (this.open ? 'true' : 'false') : nothing}
-        aria-controls=${this.formats.length > 1 ? this.menuId : nothing}
-        @click=${() => this.onTriggerClick()}
-      >
-        <span class="trigger-icon" aria-hidden="true"><slot name="icon">${this.iconOnly ? downloadIcon() : nothing}</slot></span>
-        ${this.iconOnly ? nothing : label}
-      </button>
-      ${this.formats.length > 1
-        ? html`<div
-            id=${this.menuId}
-            part="menu"
-            ?hidden=${this.menuHidden}
-            ?data-positioned=${this.menuPositioned}
-            role="menu"
-            aria-label=${this.localize('exportFormatMenuLabel', undefined, {
-              label: accessibleLabel.trim() ? accessibleLabel : menuFallbackLabel,
-            })}
-          >
-            <span class="glass-scroll-layer" aria-hidden="true"></span>
-            ${repeat(
-              this.formats,
-              (format) => this.formatId(format),
-              (f) =>
-                html`<button
-                  part="menu-item"
-                  role="menuitem"
-                  type="button"
-                  tabindex="-1"
-                  ?disabled=${this.disabled || this.loading}
-                  @click=${() => this.doExport(f)}
-                >
-                  <span part="format-label">${this.formatLabel(f)}</span>
-                  ${typeof f !== 'string' && f.description
-                    ? html`<span part="format-description">${f.description}</span>`
-                    : nothing}
-                </button>`,
-            )}
-          </div>`
-        : nothing}
-    `;
+    return html`<button
+      part=${this.exportFailed ? 'trigger trigger-error' : 'trigger'}
+      type="button"
+      ?disabled=${this.triggerUnavailable()}
+      aria-label=${triggerAriaLabel}
+      aria-busy=${this.loading ? 'true' : 'false'}
+      aria-haspopup=${this.formats.length > 1 ? 'menu' : nothing}
+      aria-expanded=${this.formats.length > 1 ? (this.open ? 'true' : 'false') : nothing}
+      aria-controls=${this.formats.length > 1 ? this.menuId : nothing}
+      @click=${() => this.onTriggerClick()}
+    ><span class="trigger-icon" aria-hidden="true"><slot name="icon">${this.iconOnly ? downloadIcon() : nothing}</slot></span>${this.iconOnly ? nothing : label}</button>${this.formats.length > 1
+      ? html`<div
+          id=${this.menuId}
+          part="menu"
+          ?hidden=${this.menuHidden}
+          ?data-positioned=${this.menuPositioned}
+          role="menu"
+          aria-label=${this.localize('exportFormatMenuLabel', undefined, {
+            label: accessibleLabel.trim() ? accessibleLabel : menuFallbackLabel,
+          })}
+        ><span class="glass-scroll-layer" aria-hidden="true"></span>${repeat(
+          this.formats,
+          (format) => this.formatId(format),
+          (f) =>
+            html`<button
+              part="menu-item"
+              role="menuitem"
+              type="button"
+              tabindex="-1"
+              ?disabled=${this.disabled || this.loading}
+              @click=${() => this.doExport(f)}
+            ><span part="format-label">${this.formatLabel(f)}</span>${typeof f !== 'string' && f.description
+              ? html`<span part="format-description">${f.description}</span>`
+              : nothing}</button>`,
+        )}</div>`
+      : nothing}`;
   }
 }
 

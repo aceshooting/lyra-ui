@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Πηγές',
   promptInputAttachments: 'Συνημμένα',
   promptQueueItemAttachments: 'Συνημμένα της προτροπής {index}',
-  handoffLabel: 'Παράδοση σε πράκτορα',
   usageBadgeLabel: 'Χρήση',
   usageBadgeTokensIn: '{count} εισερχόμενα',
   usageBadgeTokensOut: '{count} εξερχόμενα',

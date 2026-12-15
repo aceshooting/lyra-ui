@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Where di information come from',
   thinkingPanelLabel: 'E dey think',
   promptQueueAttachmentLimit: 'Na {shown} out of {total} attachment wey dem keep dey show.',
+  handoffLabel: 'Hand am over to agent',
   handoffToAgent: 'Dem hand am over give {agent}',
   handoffFromToAgent: 'Dem hand am over from {from} give {to}',
   thinking: 'E dey think…',

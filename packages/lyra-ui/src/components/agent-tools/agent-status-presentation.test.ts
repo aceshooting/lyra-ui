@@ -6,6 +6,7 @@ import {
   agentStatusVariant,
   isAgentStatusActive,
   isAgentStatusTerminal,
+  isBadgeVariant,
 } from './agent-status-presentation.js';
 
 it('derives lifecycle presentation while honoring explicit caller overrides', () => {
@@ -16,7 +17,14 @@ it('derives lifecycle presentation while honoring explicit caller overrides', ()
   expect(agentStatusMessage({ kind: 'error', message: 'failed' })).to.equal('failed');
   expect(agentStatusMessage({ kind: 'error' })).to.equal(undefined);
   expect(agentStatusVariant({ kind: 'running', variant: 'brand' }, 'neutral')).to.equal('brand');
+  expect(agentStatusVariant({ kind: 'running', variant: 'primary' }, 'neutral')).to.equal('primary');
   expect(agentStatusVariant({ kind: 'running', variant: 'invalid' as 'brand' }, 'warning')).to.equal('warning');
+  for (const valid of ['neutral', 'brand', 'primary', 'success', 'warning', 'danger']) {
+    expect(isBadgeVariant(valid), valid).to.equal(true);
+  }
+  for (const invalid of ['', 'invalid', null, undefined, 42]) {
+    expect(isBadgeVariant(invalid), String(invalid)).to.equal(false);
+  }
 
   expect(isAgentStatusActive('running')).to.equal(true);
   expect(isAgentStatusActive('collecting')).to.equal(true);

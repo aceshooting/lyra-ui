@@ -159,7 +159,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Zdroje',
   promptInputAttachments: 'Přílohy',
   promptQueueItemAttachments: 'Přílohy dotazu {index}',
-  handoffLabel: 'Předání agentovi',
   usageBadgeLabel: 'Využití',
   usageBadgeTokensIn: '{count} vstup',
   usageBadgeTokensOut: '{count} výstup',

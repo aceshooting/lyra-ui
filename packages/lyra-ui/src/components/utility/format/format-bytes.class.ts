@@ -4,7 +4,7 @@ import { property } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { finiteNumber } from '../../../internal/numbers.js';
 import { styles } from './format.styles.js';
-import { byteFormat, formatByteAmount, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames, type LyraFormatDisplay } from './format-options.js';
+import { byteFormat, formatByteAmount, formatWithFallbacks, type LyraFormatBytesPer, type LyraFormatBytesUnit, type LyraFormatBytesUnitNames, type LyraFormatDisplay } from './format-options.js';
 import { blankNumberConverter } from '../../../internal/converters.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -69,20 +69,10 @@ export class LyraFormatBytes extends LyraElement {
         this.per,
         this.unitNames,
       );
-      const format = (locale: string | undefined): string =>
-        formatByteAmount(locale, result.amount, result, values => this.localize('formatIecUnit', undefined, values));
-      try {
-        text = format(this.effectiveLocale || undefined);
-      } catch {
-        // An engine without data for the requested locale keeps the value useful in the runtime
-        // locale; one that cannot format the unit at all renders the fallback slot instead of
-        // throwing out of render().
-        try {
-          text = format(undefined);
-        } catch {
-          text = '';
-        }
-      }
+      text =
+        formatWithFallbacks(this.effectiveLocale, [result], (locale, attempt) =>
+          formatByteAmount(locale, attempt.amount, attempt, values => this.localize('formatIecUnit', undefined, values)),
+        ) ?? '';
     }
     return text ? bdi(text) : html`<slot></slot>`;
   }

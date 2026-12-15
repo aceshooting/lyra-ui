@@ -213,7 +213,7 @@ export class LyraCounter extends LyraElement<LyraCounterEventMap> {
       const from = down ? target - shown : target;
       values = splitDuration(new Date(from), new Date(from + shown), units[0]!, smallest, down);
     }
-    if (COUNTER_UNITS.some(unit => values[unit] !== this.values[unit])) this.values = values;
+    if (COUNTER_UNITS.some(unit => !Object.is(values[unit], this.values[unit]))) this.values = values;
     if (finished !== this.finished) {
       this.finished = finished;
       setCustomState(this.internals, 'finished', finished);

@@ -23,6 +23,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import {
   writeClipboardText,
   type LyraClipboardWriteFailure,
@@ -82,6 +83,43 @@ const MAX_DIFF_LANGUAGE_INSPECTIONS = MAX_DIFF_LANGUAGES * 2;
  *  query. */
 interface DiffSearchMatch {
   opIndex: number;
+}
+
+/** Reads a `line-range` anchor through own data descriptors so a hostile or revoked anchor
+ *  cannot invoke getters or throw during rendering or navigation. */
+function readLineRangeAnchor(
+  anchor: unknown,
+  length: number,
+): { start: number; end: number } | undefined {
+  if (length <= 0 || !isSafeNonArrayObject(anchor)) return undefined;
+  const kind = getOwnDataDescriptor(anchor, 'kind');
+  if (
+    kind === MISSING_OWN_DATA_DESCRIPTOR ||
+    kind === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    kind.value !== 'line-range'
+  )
+    return undefined;
+  const startDescriptor = getOwnDataDescriptor(anchor, 'start');
+  if (
+    startDescriptor === MISSING_OWN_DATA_DESCRIPTOR ||
+    startDescriptor === UNSAFE_OWN_DATA_DESCRIPTOR ||
+    typeof startDescriptor.value !== 'number' ||
+    !Number.isInteger(startDescriptor.value) ||
+    startDescriptor.value < 0 ||
+    startDescriptor.value >= length
+  )
+    return undefined;
+  const start = startDescriptor.value;
+  const endDescriptor = getOwnDataDescriptor(anchor, 'end');
+  const rawEnd =
+    endDescriptor !== MISSING_OWN_DATA_DESCRIPTOR &&
+    endDescriptor !== UNSAFE_OWN_DATA_DESCRIPTOR &&
+    typeof endDescriptor.value === 'number' &&
+    Number.isInteger(endDescriptor.value)
+      ? endDescriptor.value
+      : start;
+  const end = Math.max(start, Math.min(rawEnd, length - 1));
+  return { start, end };
 }
 
 /** Copies grammar-map entries through data descriptors so optional loading never invokes a
@@ -613,12 +651,14 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
   /** Computes which `equal` ops a fold marker should hide, keyed by object identity (not array
    *  index) so the same result works for both `renderUnified()`'s flat op sequence and
    *  `renderSplit()`'s `pairOpsForSplit()` rows -- an equal op's `LyraDiffOp` object is the exact same
-   *  reference in both places. `foldBefore` maps the first visible op *after* a hidden run to how
-   *  many lines that run hid (the marker renders immediately before that op); a run hidden all the
-   *  way to the end of the diff has no "next op" to key off, so its count surfaces separately as
-   *  `trailingFold`. Only maximal `equal` runs are ever folded -- `add`/`remove` ops are always
-   *  visible. A run that is both the very first and very last thing in the diff (i.e. `oldText` and
-   *  `newText` are identical) is never folded: there is no adjacent change to give context around. */
+   *  reference in both places. `foldBefore` maps the first hidden `equal` op of a leading or
+   *  interior hidden run to how many lines that run hid (the marker renders in place of that run;
+   *  keying on an `equal` op ensures `renderSplit()` always encounters it even when
+   *  `contextLines === 0` leaves an `add`/`remove` immediately after a leading run); a trailing
+   *  hidden run's count surfaces separately as `trailingFold`. Only maximal `equal` runs are ever
+   *  folded -- `add`/`remove` ops are always visible. A run that is both the very first and very
+   *  last thing in the diff (i.e. `oldText` and `newText` are identical) is never folded: there is
+   *  no adjacent change to give context around. */
   private computeFolds(): {
     visible: Set<LyraDiffOp>;
     foldBefore: Map<LyraDiffOp, number>;
@@ -663,7 +703,7 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
         const hidden = Math.max(0, runLength - ctx);
         if (hidden > 0) {
           for (let k = i; k < i + hidden; k++) visible.delete(ops[k]!);
-          foldBefore.set(ops[i + hidden]!, hidden);
+          foldBefore.set(ops[i]!, hidden);
         }
       } else if (isTrailing) {
         const shown = Math.min(ctx, runLength);
@@ -755,12 +795,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
    *  here -- it only widens what a covering `highlights` entry paints; the scroll target is
    *  always `start`. */
   protected override async applyAnchor(anchor: LyraAnchor): Promise<boolean> {
-    if (anchor.kind !== 'line-range') return false;
-    const index = anchor.start;
-    if (!Number.isInteger(index) || index < 0 || index >= this.diffOps.length) return false;
+    const range = readLineRangeAnchor(anchor, this.diffOps.length);
+    if (!range) return false;
     // A highlight's multi-line range paints through every fold it spans, not only the first.
-    const end = Number.isInteger(anchor.end) ? Math.min(anchor.end!, this.diffOps.length - 1) : index;
-    return this.scrollOpIndexIntoView(index, this.scrollAuthority(), end);
+    return this.scrollOpIndexIntoView(range.start, this.scrollAuthority(), range.end);
   }
 
   /** Host-supplied `highlights` resolved against `this.diffOps`, keyed by the covered op. A
@@ -783,13 +821,10 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
     // The `highlights` snapshot already holds unique ids.
     for (const highlight of prioritizedHighlightCandidates(this.highlights, this.activeHighlightId)) {
       if (order.size >= VIEWER_PAINTED_HIGHLIGHT_LIMIT) break;
-      if (highlight.anchor.kind !== 'line-range') continue;
-      // Same validity rule as `applyAnchor`: a start outside the diff resolves to nothing.
-      const start = highlight.anchor.start;
-      if (!Number.isInteger(start) || start < 0 || start >= ops.length) continue;
-      const end = Math.max(start, Math.min(highlight.anchor.end ?? start, ops.length - 1));
+      const range = readLineRangeAnchor(highlight.anchor, ops.length);
+      if (!range) continue;
       let resolvedAny = false;
-      for (let index = start; index <= end; index++) {
+      for (let index = range.start; index <= range.end; index++) {
         const op = ops[index]!;
         resolvedAny = true;
         if (perOp.has(op)) continue;
@@ -1078,16 +1113,17 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       leftCells.push(this.foldMarker(trailingFold));
       rightCells.push(this.foldMarker(trailingFold));
     }
-    return html`
-      <div class="split-grid">
-        <div part="side" data-side="old" role="region" aria-label=${this.localize('diffViewOldLabel')}>
-          ${leftCells}
-        </div>
-        <div part="side" data-side="new" role="region" aria-label=${this.localize('diffViewNewLabel')}>
-          ${rightCells}
-        </div>
-      </div>
-    `;
+    return html`<div class="split-grid"><div
+      part="side"
+      data-side="old"
+      role="region"
+      aria-label=${this.localize('diffViewOldLabel')}
+    >${leftCells}</div><div
+      part="side"
+      data-side="new"
+      role="region"
+      aria-label=${this.localize('diffViewNewLabel')}
+    >${rightCells}</div></div>`;
   }
 
   private renderSplitCell(
@@ -1109,42 +1145,32 @@ export class LyraDiffView extends DocumentAnchorTarget(LyraDiffViewBase) {
       return html`<div
         part="base"
         style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
-      >
-        <div part="limit">${this.localize('diffViewTooLarge')}</div>
-      </div>
-      ${this.renderAnchorLiveRegion()}`;
+      ><div part="limit">${this.localize('diffViewTooLarge')}</div></div>${this.renderAnchorLiveRegion()}`;
     }
-    return html`
-      <div
-        part="base"
-        data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
-        style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
-      >
-        ${this.copyable
-          ? html`<button
-              part="copy-button"
-              type="button"
-              aria-label=${this.copyStatus === 'success'
-                ? this.localize('copied')
-                : this.copyStatus === 'error'
-                ? this.localize('copyFailed')
-                : this.localize('copyDiff')}
-              @click=${this.onCopyClick}
-            >
-              ${this.copyStatus === 'success'
-                ? this.localize('copied')
-                : this.copyStatus === 'error'
-                ? this.localize('copyFailed')
-                : this.localize('copy')}
-            </button>`
-          : nothing}
-        ${this.highlightLimited && this.languageSnapshot ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>` : nothing}
-        ${guard([this.layout, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
-          this.searchActiveIndex, this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
-          this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit() : this.renderUnified())}
-      </div>
-      ${this.renderAnchorLiveRegion()}
-    `;
+    return html`<div
+      part="base"
+      data-dark-theme=${this.isDarkTheme ? 'true' : nothing}
+      style=${styleMap(sanitizedMaxHeight ? { '--lr-diff-view-max-height': sanitizedMaxHeight } : {})}
+    >${this.copyable
+      ? html`<button
+          part="copy-button"
+          type="button"
+          aria-label=${this.copyStatus === 'success'
+            ? this.localize('copied')
+            : this.copyStatus === 'error'
+            ? this.localize('copyFailed')
+            : this.localize('copyDiff')}
+          @click=${this.onCopyClick}
+        >${this.copyStatus === 'success'
+          ? this.localize('copied')
+          : this.copyStatus === 'error'
+          ? this.localize('copyFailed')
+          : this.localize('copy')}</button>`
+      : nothing}${this.highlightLimited && this.languageSnapshot
+      ? html`<div part="limit" role="note">${this.localize('diffViewHighlightLimit')}</div>`
+      : nothing}${guard([this.layout, this.diffOps, this.contextLines, this.forcedVisibleOps, this.searchMatches,
+      this.searchActiveIndex, this.highlights, this.activeHighlightId, this.highlightedOldLines, this.highlightedNewLines,
+      this.effectiveLocale, lyraLocaleCatalogVersion(this.effectiveMessageLocale), this.strings], () => this.layout === 'split' ? this.renderSplit() : this.renderUnified())}</div>${this.renderAnchorLiveRegion()}`;
   }
 }
 

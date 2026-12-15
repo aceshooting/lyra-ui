@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Maddoota',
   promptInputAttachments: 'Faayilota maxxanfaman',
   promptQueueItemAttachments: 'Faayiloota itti dabalaman ajaja {index}',
-  handoffLabel: 'Itti dabarsuu ejentii',
   usageBadgeLabel: 'Fayyadama',
   usageBadgeTokensIn: 'Galtee tokenii {count}',
   usageBadgeTokensOut: 'Ba\'aa tokenii {count}',

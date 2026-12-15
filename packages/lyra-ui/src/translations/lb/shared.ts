@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Quellen',
   thinkingPanelLabel: 'Denkprozess',
   promptQueueAttachmentLimit: '{shown} vun {total} behalenen Unhäng ginn ugewisen.',
+  handoffLabel: 'Iwwergab un en Agent',
   handoffToAgent: 'Un {agent} iwwerginn',
   handoffFromToAgent: 'Vun {from} un {to} iwwerginn',
   thinking: 'Denkt no…',

@@ -193,6 +193,15 @@ export const styles = css`
       animation: none;
     }
   }
+  @media (forced-colors: active) {
+    [part="progress-dot"] {
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+    [part="progress-dot"][data-current] {
+      background: Highlight;
+      border-color: Highlight;
+    }
+  }
   @keyframes lr-tour-popover-in {
     from {
       opacity: 0;

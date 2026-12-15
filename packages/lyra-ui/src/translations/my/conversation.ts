@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'အရင်းအမြစ်များ',
   promptInputAttachments: 'တွဲဖက်ဖိုင်များ',
   promptQueueItemAttachments: 'prompt {index} ၏ ပူးတွဲဖိုင်များ',
-  handoffLabel: 'အေးဂျင့်ထံ လွှဲပေးခြင်း',
   usageBadgeLabel: 'အသုံးပြုမှု',
   usageBadgeTokensIn: 'အဝင် {count}',
   usageBadgeTokensOut: 'အထွက် {count}',

@@ -154,7 +154,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Isi mmalite',
   promptInputAttachments: 'Ihe agbakwunyere',
   promptQueueItemAttachments: 'Ihe agbakwunyere maka ọkwa {index}',
-  handoffLabel: 'Nyefee onye nnọchiteanya',
   usageBadgeLabel: 'Ojiji',
   usageBadgeTokensIn: '{count} ntinye',
   usageBadgeTokensOut: '{count} mmepụta',

@@ -2313,7 +2313,10 @@ and `--lr-known-date-year-field-width` (default `--lr-size-5em`) — the per-fie
 size-scaled. `--lr-known-date-invalid-border-color` (default `var(--lr-color-danger)`) — border
 color of each `field-input` while `:host([data-invalid])` is set. Component-scoped indirection over
 the shared `--lr-color-danger` token, so a consumer can retheme just this invalid-field border
-without repainting every other component that reads the same shared danger token.
+without repainting every other component that reads the same shared danger token. Under a coarse or
+hover-less pointer, each `field-input`'s font size is floored at
+`--lr-form-control-touch-font-size-min` (default `16px`; `0px` opts out) so mobile Safari does not
+zoom on focus.
 
 The two height knobs work as a pair on `[part='field-input']`, the same way
 `lr-input`/`lr-select`/`lr-combobox`/`lr-date-input` expose theirs:

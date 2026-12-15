@@ -141,6 +141,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Šaltiniai',
   thinkingPanelLabel: 'Mąstymas',
   promptQueueAttachmentLimit: 'Rodoma išsaugotų priedų: {shown} iš {total}.',
+  handoffLabel: 'Perdavimas agentui',
   handoffToAgent: 'Perduota agentui {agent}',
   handoffFromToAgent: 'Perduota iš {from} agentui {to}',
   thinking: 'Mąstoma…',

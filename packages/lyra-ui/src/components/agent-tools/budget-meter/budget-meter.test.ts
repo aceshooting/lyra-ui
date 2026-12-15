@@ -1,6 +1,8 @@
 import { fixture, expect, html } from '@open-wc/testing';
 import '../../lr-budget-meter.js';
 import type { LyraBudgetMeter } from './budget-meter.class.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { resolvedInShadow } from '../../../../test/shadow-style.js';
 
 describe('lr-budget-meter', () => {
   it('shows actual formatted values while clamping the visual meter and marking excess', async () => {
@@ -130,4 +132,39 @@ it('does not read as 100% used when the usage ratio overflows', async () => {
   expect(percent).to.not.equal('100% used');
   expect(percent).to.contain('∞');
   expect(el.shadowRoot!.querySelector('[part="exceeded"]') !== null).to.equal(true);
+});
+
+it('keeps a borderless Highlight fill and inset CanvasText track outline in forced-colors mode', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const empty = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="0" limit="100"></lr-budget-meter>`);
+    const emptyFill = empty.shadowRoot!.querySelector<HTMLElement>('[part="fill"]')!;
+    const emptyFillStyle = getComputedStyle(emptyFill);
+    expect(emptyFillStyle.boxSizing).to.equal('border-box');
+    expect(emptyFillStyle.borderTopWidth).to.equal('0px');
+    expect(emptyFill.getBoundingClientRect().width).to.equal(0);
+
+    const filled = await fixture<LyraBudgetMeter>(html`<lr-budget-meter used="50" limit="100"></lr-budget-meter>`);
+    const track = filled.shadowRoot!.querySelector<HTMLElement>('[part="track"]')!;
+    const fill = filled.shadowRoot!.querySelector<HTMLElement>('[part="fill"]')!;
+    const trackStyle = getComputedStyle(track);
+    const fillStyle = getComputedStyle(fill);
+    expect(trackStyle.outlineStyle).to.equal('solid');
+    expect(trackStyle.outlineColor).to.equal(resolvedInShadow(filled, 'outline-color: CanvasText', 'outline-color'));
+    expect(parseFloat(trackStyle.outlineOffset)).to.be.lessThan(0);
+    expect(fillStyle.borderTopWidth).to.equal('0px');
+    expect(fillStyle.backgroundColor).to.equal(
+      resolvedInShadow(filled, 'forced-color-adjust: none; background-color: Highlight', 'background-color'),
+    );
+    if (CSS.supports('forced-color-adjust', 'none')) {
+      expect(fillStyle.getPropertyValue('forced-color-adjust')).to.equal('none');
+    }
+  } finally {
+    await setForcedColors('none');
+  }
 });

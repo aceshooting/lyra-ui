@@ -1912,3 +1912,35 @@ it('renders no template whitespace between its actions under white-space: pre', 
   expect(Math.round(pause.top), 'both actions share one line').to.equal(Math.round(next.top));
   expect(pause.left - next.right, 'the actions keep a tokenized gap').to.be.above(0);
 });
+
+it('returns a frozen empty list without mutating candidates or emitting when randomize() is called while detached', async () => {
+  const el = await fixture<LyraRandomContent>(html`
+    <lr-random-content mode="sequence">
+      <div id="a">A</div>
+      <div id="b">B</div>
+      <div id="c">C</div>
+    </lr-random-content>
+  `);
+  await el.updateComplete;
+  let changes = 0;
+  el.addEventListener('lr-content-change', () => { changes += 1; });
+
+  el.remove();
+  const result = el.randomize();
+  expect(result).to.deep.equal([]);
+  expect(Object.isFrozen(result)).to.equal(true);
+  expect(changes).to.equal(0);
+  expect([...el.children].some((child) => child.hasAttribute('hidden') || child.hasAttribute('aria-hidden'))).to.equal(false);
+
+  const fresh = document.createElement('lr-random-content') as LyraRandomContent;
+  const child = document.createElement('div');
+  child.textContent = 'Detached';
+  fresh.append(child);
+  let freshChanges = 0;
+  fresh.addEventListener('lr-content-change', () => { freshChanges += 1; });
+  const freshResult = fresh.randomize();
+  expect(freshResult).to.deep.equal([]);
+  expect(Object.isFrozen(freshResult)).to.equal(true);
+  expect(freshChanges).to.equal(0);
+  expect(child.hasAttribute('hidden') || child.hasAttribute('aria-hidden')).to.equal(false);
+});

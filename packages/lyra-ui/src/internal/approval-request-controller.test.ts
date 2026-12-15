@@ -211,4 +211,22 @@ describe('ApprovalRequestController', () => {
     expect(host.fire('approve')).to.equal(true);
     expect(host.decided).to.deep.equal(['approve:sync']);
   });
+
+  it('skips onVeto when a vetoing listener resolves the state itself', async () => {
+    const host = await make();
+    host.fire('approve', (e) => {
+      e.preventDefault();
+      host.pendingAction = null;
+    });
+    expect(host.vetoes).to.deep.equal([]);
+    expect(host.pendingAction).to.equal(null);
+    expect(host.decided).to.deep.equal([]);
+
+    host.fire('deny', (e) => {
+      e.preventDefault();
+      host.writeDecision('denied');
+    });
+    expect(host.vetoes).to.deep.equal([]);
+    expect(host.decision).to.equal('denied');
+  });
 });

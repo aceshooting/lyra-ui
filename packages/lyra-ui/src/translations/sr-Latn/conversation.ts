@@ -157,7 +157,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Izvori',
   promptInputAttachments: 'Prilozi',
   promptQueueItemAttachments: 'Prilozi za prompt {index}',
-  handoffLabel: 'Predaja agentu',
   usageBadgeLabel: 'Potrošnja',
   usageBadgeTokensIn: 'Ulaz: {count}',
   usageBadgeTokensOut: 'Izlaz: {count}',

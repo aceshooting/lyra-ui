@@ -153,7 +153,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Sumber',
   promptInputAttachments: 'Lampiran',
   promptQueueItemAttachments: 'Lampiran kanggo prompt {index}',
-  handoffLabel: 'Pasrahake marang agen',
   usageBadgeLabel: 'Panggunaan',
   usageBadgeTokensIn: '{count} mlebu',
   usageBadgeTokensOut: '{count} metu',

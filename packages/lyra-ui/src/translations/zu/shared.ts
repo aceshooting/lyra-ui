@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Imithombo',
   thinkingPanelLabel: 'Ukucabanga',
   promptQueueAttachmentLimit: 'Kuboniswa {shown} kokunamathiselwe okungu-{total} okugcinwe.',
+  handoffLabel: 'Ukudlulisela ku-ejenti',
   handoffToAgent: 'Kudluliselwe ku-{agent}',
   handoffFromToAgent: 'Kudluliselwe kusuka ku-{from} kuya ku-{to}',
   thinking: 'Kuyacatshangelwa…',

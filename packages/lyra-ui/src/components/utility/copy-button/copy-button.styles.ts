@@ -103,6 +103,12 @@ export const styles = css`
     );
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    [part='copy-icon'][data-pending] > svg {
+      animation: none;
+    }
+  }
+
   @keyframes lr-copy-button-spin {
     to { transform: rotate(1turn); }
   }

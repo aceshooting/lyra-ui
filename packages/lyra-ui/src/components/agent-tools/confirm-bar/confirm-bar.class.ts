@@ -4,9 +4,8 @@ import { tag } from '../../../internal/prefix.js';
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { statusErrorIcon, statusSuccessIcon } from '../../../internal/icons.js';
-import { property, query, state } from 'lit/decorators.js';
+import { property, query } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
-import { hasSlotContent } from '../../../internal/slot-content.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { renderApproveAction, renderDenyAction } from '../approval-action-buttons.js';
 import type { LyraFrame, LyraVariant, LyraSize } from '../../../internal/variants.js';
@@ -15,7 +14,6 @@ import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/he
 import {
   deferComposedFocusRepair,
   focusFirstAvailable,
-  isComposedFocusAvailable,
   repairComposedFocus,
 } from '../../../internal/focus-navigation.js';
 import { ApprovalRequestController } from '../../../internal/approval-request-controller.js';
@@ -30,8 +28,10 @@ import {
   type ApprovalDecision,
 } from '../approval-state.js';
 import type { ApprovalWaitUntil } from '../../../internal/approval-wait-until.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { isElementNode } from '../../../internal/dom-guards.js';
+import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { awaitLazyChildren, ensureLazyChildren } from '../../../internal/lazy-children.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: START
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
@@ -378,10 +378,6 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
   @query('[part="status"]') private statusEl?: HTMLElement;
   @query(tag('live-region')) private liveRegion?: LyraLiveRegion;
 
-  // `[part='body']:empty` never matches because the part always contains a literal `<slot>`
-  // child (CSS `:empty` only ignores text/comment nodes) -- same fix `lr-details`/`lr-empty`/
-  // `lr-avatar`/`lr-stat` already established. Track real slot assignment in JS instead.
-  @state() private hasBodySlot = false;
   private readonly slotPresence = new SlotPresenceController(this);
 
   private readonly headingId = nextId('confirm-bar-heading');
@@ -406,9 +402,6 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (!this.hasUpdated) {
-      this.hasBodySlot = hasSlotContent(this);
-    }
     if (changed.has('decision')) {
       const handedOff = this.focusHandedOff;
       this.focusHandedOff = false;
@@ -428,16 +421,18 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
     ) {
       this.pendingAction = null;
     }
+    if (changed.has('pendingAction') && this.pendingAction != null && this.decision == null) {
+      const focused = shadowFocusTarget(this);
+      if (focused !== null && focused !== this.statusEl) {
+        this.statusEl?.focus();
+      }
+    }
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (this.autofocus) this.focusInitial();
   }
-
-  private onBodySlotChange = (): void => {
-    this.hasBodySlot = hasSlotContent(this);
-  };
 
   /**
    * `autofocus`'s implementation: the Deny control when it's present and actually focusable, else
@@ -449,8 +444,10 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    * and has not necessarily rendered its own focusable internals yet.
    */
   private focusInitial(): void {
+    const initialDoc = this.ownerDocument;
+    const initialActive = deepActiveElementIn(initialDoc);
     void this.updateComplete.then(async () => {
-      if (!this.isConnected || !this.autofocus) return;
+      if (!this.isConnected || !this.autofocus || this.ownerDocument !== initialDoc) return;
       const deny = this.renderRoot.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(
         '[part="deny-button"]',
       );
@@ -459,9 +456,18 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
       } catch {
         // Fall through to focusability check and status fallback.
       }
-      if (!this.isConnected || !this.autofocus) return;
-      const target = deny && isComposedFocusAvailable(deny) ? deny : this.statusEl;
-      target?.focus();
+      if (!this.isConnected || !this.autofocus || this.ownerDocument !== initialDoc) return;
+      const currentActive = deepActiveElementIn(initialDoc);
+      if (
+        currentActive !== initialActive &&
+        currentActive !== null &&
+        currentActive !== initialDoc.body &&
+        currentActive !== initialDoc.documentElement &&
+        !composedContains(this, currentActive)
+      ) {
+        return;
+      }
+      focusFirstAvailable([deny, this.statusEl]);
     }, () => undefined);
   }
 
@@ -471,11 +477,19 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
    *  while `disabled`, already decided, or `pendingAction`, and swallowing Escape in that case would
    *  refuse to close an unrelated enclosing dialog for no reason. */
   private onBaseKeyDown = (event: KeyboardEvent): void => {
-    if (!this.escapeDenies || event.key !== 'Escape') return;
-    // An open popup inside the bar (or IME composition) owns this Escape.
+    if (!this.escapeDenies || event.key !== 'Escape' || shouldIgnoreNavigationKey(event)) return;
+    // An open popup inside the bar owns this Escape; expanded details disclosures do not.
     const path = event.composedPath();
-    const inOpenPopup = path.slice(0, path.indexOf(this)).some((node) => isElementNode(node) && node.hasAttribute('open'));
-    if (event.defaultPrevented || event.isComposing || inOpenPopup) return;
+    const hostIndex = path.indexOf(this);
+    const detailsTag = tag('details');
+    const inOpenPopup = (hostIndex >= 0 ? path.slice(0, hostIndex) : path).some(
+      (node) =>
+        isElementNode(node) &&
+        node.hasAttribute('open') &&
+        node.localName !== 'details' &&
+        node.localName !== detailsTag,
+    );
+    if (inOpenPopup) return;
     const decisionBefore = this.decision;
     const pendingBefore = this.pendingAction;
     this.decide('denied');
@@ -586,7 +600,7 @@ export class LyraConfirmBar extends LyraElement<LyraConfirmBarEventMap> {
           role=${headingLevel ? 'heading' : nothing}
           aria-level=${headingLevel ?? nothing}
         >${this.renderHeading()}</div>
-        <div part="body" ?hidden=${!this.hasBodySlot}><slot @slotchange=${this.onBodySlotChange}></slot></div>
+        <div part="body" ?hidden=${!this.slotPresence.has('')}><slot></slot></div>
         ${this.args !== undefined
           ? html`<lr-details part="args" summary=${this.localize('toolApprovalArgsLabel')}
               @lr-toggle=${this.stopNestedLifecycle}

@@ -213,6 +213,7 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
 
   /** Releases the held decision after a failed save, keeping the dialog and its edits for a retry. */
   revertPendingApproval(): void {
+    if (this.selectedInvocationId !== null) this.decidedInvocationIds.delete(this.selectedInvocationId);
     if (this.dialogEl) this.dialogEl.pendingAction = null;
   }
 
@@ -394,6 +395,9 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
   private onClose(request: ToolApprovalRequest, event: CustomEvent<{ reason: ToolApprovalDialogCloseReason }>): void {
     if (event.composedPath()[0] !== event.currentTarget) return;
     event.stopPropagation();
+    if (event.detail.reason !== 'approve' && event.detail.reason !== 'deny') {
+      this.decidedInvocationIds.delete(request.id);
+    }
     this.nestedCloseInvocationId = request.id;
     if (request.id === this.selectedInvocationId) {
       const wasOpen = this.open;
@@ -462,8 +466,10 @@ export class LyraApprovalQueue extends LyraElement<LyraApprovalQueueEventMap> {
               .args=${this.stableDialogArgs(request)}
               .readonly=${this.readonly}
               .disabled=${this.disabled}
+              .strings=${this.strings}
               @lr-approve-request=${(event: CustomEvent<{ args: unknown; waitUntil: ApprovalWaitUntil }>) => this.onDecision(request, event)}
               @lr-deny-request=${(event: CustomEvent<{ waitUntil: ApprovalWaitUntil }>) => this.onDecision(request, event)}
+              @lr-request-close=${this.stopOwnedEvent}
               @lr-close=${(event: CustomEvent<{ reason: ToolApprovalDialogCloseReason }>) => this.onClose(request, event)}
               @lr-decision-settled=${this.stopOwnedEvent}
             ></lr-tool-approval-dialog>`,

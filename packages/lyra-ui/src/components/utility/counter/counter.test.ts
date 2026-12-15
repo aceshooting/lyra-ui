@@ -429,4 +429,58 @@ describe('<lr-counter> hardening', () => {
     expect(texts(invalidUnitsAndFormat, 'value').every(value => value === '')).to.equal(true);
     expect(invalidUnitsAndFormat.shadowRoot!.querySelector('.sr-only')!.textContent).to.match(/2 days/);
   });
+
+  it('handles calendar arithmetic and tick scheduling at +/-MAX_DATE_MS boundary months without NaN or 1Hz looping', async () => {
+    const maxDateMs = 8.64e15;
+    const day = 86_400_000;
+
+    expect(addCalendarMonths(new Date(maxDateMs), 0).getTime()).to.equal(maxDateMs);
+    expect(addCalendarMonths(new Date(-maxDateMs), 0).getTime()).to.equal(-maxDateMs);
+    expect(addCalendarMonths(new Date(2024, 0, 31), 1).getDate()).to.equal(29);
+    expect(addCalendarMonths(new Date(2100, 0, 31), 1).getDate()).to.equal(28);
+    expect(addCalendarMonths(new Date(2000, 0, 31), 1).getDate()).to.equal(29);
+
+    expect(
+      splitDuration(new Date(maxDateMs - 3 * day), new Date(maxDateMs), 'years', 'days', true),
+    ).to.deep.equal({ years: 0, months: 0, days: 3 });
+    expect(
+      splitDuration(new Date(-maxDateMs), new Date(-maxDateMs + 3 * day), 'years', 'days', false),
+    ).to.deep.equal({ years: 0, months: 0, days: 3 });
+    expect(
+      splitDuration(new Date(maxDateMs - 16 * day), new Date(maxDateMs - 2 * day), 'months', 'days', false),
+    ).to.deep.equal({ months: 0, days: 14 });
+    expect(
+      counterTickDelay(maxDateMs - 5 * day, maxDateMs - 3 * day, 'days', { years: 0, months: 0, days: 2 }, false),
+    ).to.equal(day);
+
+    const priorClock = Date.now;
+    const priorSchedule = window.setTimeout;
+    const calls = new Map<number, number | undefined>();
+    Date.now = () => maxDateMs - 3 * day;
+    window.setTimeout = new Proxy(priorSchedule, {
+      apply(target, receiver, args) {
+        const id = Reflect.apply(target, receiver, args) as number;
+        calls.set(id, args[1] as number | undefined);
+        return id;
+      },
+    });
+    try {
+      const countUp = await fixture<LyraCounter>(html`
+        <lr-counter
+          direction="up"
+          largest-unit="years"
+          smallest-unit="days"
+          .date=${new Date(maxDateMs - 5 * day)}
+        ></lr-counter>
+      `);
+      expect(texts(countUp, 'value')).to.deep.equal(['02']);
+      const timerId = (countUp as unknown as { timer: { handle?: number } }).timer.handle;
+      expect(timerId).to.be.a('number');
+      expect(calls.get(timerId!)).to.equal(day);
+      countUp.remove();
+    } finally {
+      Date.now = priorClock;
+      window.setTimeout = priorSchedule;
+    }
+  });
 });

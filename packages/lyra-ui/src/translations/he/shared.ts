@@ -135,6 +135,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'מקורות',
   thinkingPanelLabel: 'חשיבה',
   promptQueueAttachmentLimit: 'מוצגים {shown} מתוך {total} קבצים מצורפים שנשמרו.',
+  handoffLabel: 'העברה לסוכן',
   handoffToAgent: 'הועבר אל {agent}',
   handoffFromToAgent: 'הועבר מ-{from} ל-{to}',
   thinking: 'חשיבה…',

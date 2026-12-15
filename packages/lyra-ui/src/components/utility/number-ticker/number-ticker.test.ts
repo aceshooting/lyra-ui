@@ -408,3 +408,208 @@ it('settles the displayed count when an application cancels its native animation
   expect(shownText(el)).to.equal('640');
   expect(el.matches(':state(counting)')).to.equal(false);
 });
+
+it('drops stale startSoon microtasks when eager clears or restart runs off screen while keeping active mid-count updates', async () => {
+  const prior = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+  class ManualObserver {
+    observe(): void {}
+    disconnect(): void {}
+  }
+  Object.defineProperty(window, 'IntersectionObserver', { configurable: true, value: ManualObserver });
+  const root = document.createElement('div');
+  document.body.append(root);
+  try {
+    const el = document.createElement('lr-number-ticker') as LyraNumberTicker;
+    el.value = 50;
+    el.duration = 0;
+    el.eager = true;
+    root.append(el);
+    (el as unknown as { performUpdate(): void }).performUpdate();
+    // Turning off eager before the queued startSoon microtask runs cancels the start.
+    el.eager = false;
+    await Promise.resolve();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('0');
+
+    // A restart() off screen invalidates a queued value-change startSoon(true).
+    el.duration = 5000;
+    el.easing = 'linear';
+    el.eager = true;
+    await el.updateComplete;
+    await waitUntil(() => el.matches(':state(counting)'), 'started counting');
+    el.eager = false;
+    await el.updateComplete;
+    el.value = 100;
+    (el as unknown as { performUpdate(): void }).performUpdate();
+    el.restart();
+    await Promise.resolve();
+    await el.updateComplete;
+    expect(el.matches(':state(counting)')).to.equal(false);
+    expect(shownText(el)).to.equal('0');
+
+    // A running count still picks up a mid-count value change while off screen.
+    el.duration = 2000;
+    el.easing = 'linear';
+    el.eager = true;
+    el.restart();
+    await el.updateComplete;
+    await waitUntil(() => el.matches(':state(counting)'), 'counting before moving off screen');
+    el.eager = false;
+    await el.updateComplete;
+    el.duration = 100;
+    const finished = oneEvent(el, 'lr-finish');
+    el.value = 200;
+    await finished;
+    expect(shownText(el)).to.equal('200');
+  } finally {
+    root.remove();
+    if (prior) Object.defineProperty(window, 'IntersectionObserver', prior);
+    else Reflect.deleteProperty(window, 'IntersectionObserver');
+  }
+});
+
+it('clamps overflowing overshooting interpolation and sanitizes a non-finite starting display value', async () => {
+  let initialFinishes = 0;
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker
+      eager
+      lang="en-US"
+      start-value="0"
+      value="0"
+      duration="0"
+      @lr-finish=${() => {
+        initialFinishes += 1;
+      }}
+    ></lr-number-ticker>
+  `);
+  await waitUntil(() => initialFinishes === 1, 'initial mount finish');
+  let progress = 2;
+  const fakeAnimate = (): Animation => ({
+    currentTime: 500,
+    playState: 'running',
+    finished: new Promise<Animation>(() => undefined),
+    cancel: () => undefined,
+    effect: { getComputedTiming: () => ({ progress }) },
+  } as unknown as Animation);
+  Object.defineProperty(el, 'animate', { configurable: true, value: fakeAnimate });
+  try {
+    const settledPositive = oneEvent(el, 'lr-finish');
+    el.value = 1.5e308;
+    await settledPositive;
+    el.duration = 2000;
+    el.restart();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal(new Intl.NumberFormat('en-US').format(Number.MAX_VALUE));
+
+    progress = -2;
+    el.duration = 0;
+    el.startValue = -1e308;
+    const settledNegative = oneEvent(el, 'lr-finish');
+    el.value = 1e308;
+    await settledNegative;
+    el.duration = 2000;
+    el.restart();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal(new Intl.NumberFormat('en-US').format(-Number.MAX_VALUE));
+
+    progress = 0.5;
+    el.duration = 0;
+    const settledSanitize = oneEvent(el, 'lr-finish');
+    el.value = 100;
+    await settledSanitize;
+    el.duration = 2000;
+    (el as unknown as { displayValue: number | null }).displayValue = Number.NaN;
+    (el as unknown as { start(): void }).start();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('50');
+  } finally {
+    el.remove();
+  }
+});
+
+it('memoizes the resolved Intl.NumberFormat and reuses tick formatted strings in render until formatting inputs change', async () => {
+  let initialFinishes = 0;
+  const el = await fixture<LyraNumberTicker>(html`
+    <lr-number-ticker
+      eager
+      lang="en-US"
+      start-value="0"
+      value="1000"
+      duration="0"
+      @lr-finish=${() => {
+        initialFinishes += 1;
+      }}
+    ></lr-number-ticker>
+  `);
+  await waitUntil(() => initialFinishes === 1, 'initial settle');
+  let progress = 0.25;
+  const fakeAnimate = (): Animation => ({
+    currentTime: 500,
+    playState: 'running',
+    finished: new Promise<Animation>(() => undefined),
+    cancel: () => undefined,
+    effect: { getComputedTiming: () => ({ progress }) },
+  } as unknown as Animation);
+  Object.defineProperty(el, 'animate', { configurable: true, value: fakeAnimate });
+  try {
+    // Custom valueFormatter: tick() formats final + shown once; render() reuses both without re-invoking.
+    const calls: number[] = [];
+    el.duration = 2000;
+    el.valueFormatter = (n: number) => {
+      calls.push(n);
+      return `#${Math.round(n)}`;
+    };
+    el.restart();
+    await el.updateComplete;
+    const callsAfterRender = [...calls];
+    expect(shownText(el)).to.equal('#250');
+    expect(srText(el)).to.equal('#1000');
+    expect(callsAfterRender).to.deep.equal([1000, 250]);
+
+    // Explicit requestUpdate() clears the cached strings so stateful formatters recompute.
+    const beforeExplicitUpdate = calls.length;
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(calls.length).to.be.greaterThan(beforeExplicitUpdate);
+
+    // Intl.NumberFormat instance stays memoized across frames and invalidates on formatting changes.
+    el.valueFormatter = undefined;
+    el.duration = 0;
+    const settled = oneEvent(el, 'lr-finish');
+    el.value = 10000;
+    await settled;
+    el.duration = 2000;
+    el.restart();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('2,500');
+    expect(srText(el)).to.equal('10,000');
+    const firstFormatter = (el as unknown as { numberFormatCache?: { formatter: Intl.NumberFormat | null } }).numberFormatCache?.formatter;
+    expect(firstFormatter !== null && firstFormatter !== undefined).to.equal(true);
+
+    progress = 0.5;
+    (el as unknown as { start(): void }).start();
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('6,250');
+    const secondFormatter = (el as unknown as { numberFormatCache?: { formatter: Intl.NumberFormat | null } }).numberFormatCache?.formatter;
+    expect(secondFormatter === firstFormatter).to.equal(true);
+
+    el.withoutGrouping = true;
+    await el.updateComplete;
+    expect(shownText(el)).to.equal('6250');
+    expect(srText(el)).to.equal('10000');
+    const thirdFormatter = (el as unknown as { numberFormatCache?: { formatter: Intl.NumberFormat | null } }).numberFormatCache?.formatter;
+    expect(thirdFormatter !== firstFormatter).to.equal(true);
+
+    // Cached negative-zero replacement keeps rounded negative zero formatted as plain zero.
+    el.withoutGrouping = false;
+    el.maximumFractionDigits = 0;
+    el.startValue = -0.1;
+    el.duration = 0;
+    const zeroSettled = oneEvent(el, 'lr-finish');
+    el.value = -0.001;
+    await zeroSettled;
+    expect(shownText(el)).to.equal('0');
+  } finally {
+    el.remove();
+  }
+});

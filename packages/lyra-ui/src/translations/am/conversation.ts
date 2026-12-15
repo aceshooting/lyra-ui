@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'ምንጮች',
   promptInputAttachments: 'አባሪዎች',
   promptQueueItemAttachments: 'የጥያቄ {index} አባሪዎች',
-  handoffLabel: 'ወደ ወኪል ማስተላለፍ',
   usageBadgeLabel: 'አጠቃቀም',
   usageBadgeTokensIn: 'ግቤት {count}',
   usageBadgeTokensOut: 'ውጤት {count}',

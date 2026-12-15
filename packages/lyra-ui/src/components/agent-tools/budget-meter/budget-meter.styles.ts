@@ -1,4 +1,3 @@
-import { forcedColorsDataFill } from '../../../internal/forced-colors.styles.js';
 import { css } from 'lit';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
 
@@ -44,6 +43,7 @@ export const styles = css`
   }
 
   [part='fill'] {
+    box-sizing: border-box;
     display: block;
     max-inline-size: 100%;
     block-size: 100%;
@@ -75,10 +75,15 @@ export const styles = css`
     color: var(--lr-color-danger);
   }
 
-  ${forcedColorsDataFill}
   @media (forced-colors: active) {
     [part='track'] {
       outline: var(--lr-border-width-thin) solid CanvasText;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+
+    [part='fill'] {
+      forced-color-adjust: none;
+      background-color: Highlight;
     }
   }
 `;

@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Források',
   promptInputAttachments: 'Mellékletek',
   promptQueueItemAttachments: '{index}. prompt mellékletei',
-  handoffLabel: 'Ügynökök közötti átadás',
   usageBadgeLabel: 'Használat',
   usageBadgeTokensIn: '{count} be',
   usageBadgeTokensOut: '{count} ki',

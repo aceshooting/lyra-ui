@@ -2,6 +2,7 @@ import { disabledControl, focusRing } from '../../../internal/interactive-contro
 import {
   formControlLabelTypography,
   formControlSupportingText,
+  formControlTouchFontFloor,
 } from '../../../internal/form-control.styles.js';
 import { css } from 'lit';
 
@@ -196,4 +197,8 @@ export const styles = css`
     overflow-wrap: anywhere;
   }
 
+  ${formControlTouchFontFloor(
+    css`[part="field-input"]`,
+    css`var(--lr-known-date-field-font-size, var(--_lr-known-date-field-font-size))`,
+  )}
 `;

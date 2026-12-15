@@ -137,4 +137,11 @@ export const styles = css`
   [part='reset'] {
     justify-self: start;
   }
+
+  @media (forced-colors: active) {
+    [part='chart-palette-preview'] {
+      forced-color-adjust: none;
+      border: var(--lr-border-width-thin) solid CanvasText;
+    }
+  }
 `;

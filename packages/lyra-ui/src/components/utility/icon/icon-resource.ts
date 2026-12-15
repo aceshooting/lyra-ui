@@ -22,6 +22,19 @@ const resources = new BoundedResourceCache<SVGSVGElement | null>(ICON_CACHE_ENTR
 const inlineResources = new BoundedResourceCache<SVGSVGElement | null>(ICON_CACHE_ENTRIES);
 const ownerDocumentIds = new WeakMap<Document, number>();
 let nextOwnerId = 1;
+let canonicalDocument: Document | undefined;
+
+/** Parses canonical cached SVGs inside one inert document so cached entries never pin a detached
+ *  caller iframe Document or Window realm. */
+function canonicalIconDocument(fallback: Document): Document {
+  if (canonicalDocument) return canonicalDocument;
+  const created = typeof document !== 'undefined' ? document.implementation?.createHTMLDocument?.('') : undefined;
+  if (created) {
+    canonicalDocument = created;
+    return created;
+  }
+  return fallback;
+}
 
 /** Removes every secondary request/navigation sink that SVG DOMPurify intentionally leaves for
  * ordinary documents. Icons are a single-resource surface: only same-document fragment
@@ -119,7 +132,7 @@ async function sanitizeIconMarkup(raw: string, ownerDocument: Document): Promise
   if (!sanitizer) throw new IconResourceError('sanitizer');
   let fragment: DocumentFragment;
   try {
-    fragment = sanitizePassiveMarkupFragment(sanitizer, raw, ownerDocument, 'passive-svg');
+    fragment = sanitizePassiveMarkupFragment(sanitizer, raw, canonicalIconDocument(ownerDocument), 'passive-svg');
   } catch (error) {
     // Excessive <use> fan-out is a size limit, reported like an oversized response.
     if (isResourceLimitError(error)) throw new IconResourceError('too-large', error);
@@ -138,4 +151,5 @@ async function sanitizeIconMarkup(raw: string, ownerDocument: Document): Promise
 export function __clearIconResourceCacheForTesting(): void {
   resources.clear();
   inlineResources.clear();
+  canonicalDocument = undefined;
 }

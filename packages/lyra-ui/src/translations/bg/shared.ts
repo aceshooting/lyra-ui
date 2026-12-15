@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Източници',
   thinkingPanelLabel: 'Разсъждение',
   promptQueueAttachmentLimit: 'Показани са {shown} от {total} запазени прикачени файла.',
+  handoffLabel: 'Предаване към агент',
   handoffToAgent: 'Прехвърлено към {agent}',
   handoffFromToAgent: 'Прехвърлено от {from} към {to}',
   thinking: 'Разсъждава…',

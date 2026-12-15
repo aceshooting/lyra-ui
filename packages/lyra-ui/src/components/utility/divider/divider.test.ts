@@ -166,6 +166,19 @@ describe('label', () => {
     expect(el.getAttribute('label-placement')).to.equal('center');
   });
 
+  it('repairs a post-mount invalid label-placement attribute even when already centered', async () => {
+    const el = await fixture<LyraDivider>(html`<lr-divider>Or</lr-divider>`);
+    expect(el.labelPlacement).to.equal('center');
+    el.setAttribute('label-placement', 'bogus');
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('center');
+    expect(el.getAttribute('label-placement')).to.equal('center');
+    el.setAttribute('label-placement', 'invalid');
+    await el.updateComplete;
+    expect(el.labelPlacement).to.equal('center');
+    expect(el.getAttribute('label-placement')).to.equal('center');
+  });
+
   it('names the separator from visible default-slot text and follows later text edits', async () => {
     const el = await fixture<LyraDivider>(html`<lr-divider>  Or
       else<span hidden>hidden</span><span aria-hidden="true">decor</span><span slot="other">foreign</span></lr-divider>`);

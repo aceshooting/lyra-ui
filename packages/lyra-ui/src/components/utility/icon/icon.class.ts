@@ -340,14 +340,23 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
     // upgrade; skip it rather than silently changing its semantics.
     if (element.localName.includes('-')) return null;
     if (isUnsafeSvgCloneElement(element.localName)) return null;
-    const copy = this.ownerDocument.createElementNS('http://www.w3.org/2000/svg', element.localName);
+    let copy: SVGElement;
+    try {
+      copy = this.ownerDocument.createElementNS('http://www.w3.org/2000/svg', element.localName);
+    } catch {
+      return null;
+    }
     for (const attribute of element.attributes) {
       const name = attribute.name.toLowerCase();
       if (isUnsafeSvgCloneAttribute(attribute.name, attribute.value, element.localName)) continue;
       // The copy lives inside an aria-hidden SVG, where a focusable or editable node would be
       // unreachable by name yet still take keyboard focus or editing state.
       if (name === 'tabindex' || name === 'autofocus' || name === 'contenteditable') continue;
-      copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
+      try {
+        copy.setAttribute(name === 'xlink:href' ? 'href' : attribute.name, attribute.value);
+      } catch {
+        // HTML5 parsers admit attribute names that fail XML Name validation; skip them so valid siblings still clone.
+      }
     }
     for (const child of element.childNodes) {
       const childCopy = this.cloneSvgNode(child);
@@ -448,7 +457,8 @@ export class LyraIcon extends LyraElement<LyraIconEventMap> {
       return;
     }
 
-    const safeSource = safeFetchUrl(source);
+    const view = this.ownerDocument.defaultView;
+    const safeSource = safeFetchUrl(source, view?.URL, view?.location ?? null);
     if (!safeSource) {
       await this.fail('load', generation, source, new Error('icon URL is not allowed'));
       return;

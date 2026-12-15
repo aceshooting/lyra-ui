@@ -283,4 +283,33 @@ describe('activity feed runtime guards and formatting', () => {
       frame.remove();
     }
   });
+
+  it('refreshes virtualized rows on inherited locale context updates', async () => {
+    const ts = new Date(2026, 4, 1, 14, 30, 0);
+    const enTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(ts);
+    const frTime = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' }).format(ts);
+    const wrapper = await fixture<HTMLDivElement>(html`
+      <div lang="en-US">
+        <lr-activity-feed
+          expanded
+          with-timestamps
+          virtualize-at="1"
+          style="--lr-activity-feed-max-height:160px"
+          .entries=${[
+            { id: 'e0', text: 'First', timestamp: ts },
+            { id: 'e1', text: 'Second', timestamp: ts },
+          ]}
+        ></lr-activity-feed>
+      </div>
+    `);
+    const feed = wrapper.querySelector<LyraActivityFeed>('lr-activity-feed')!;
+    await twoFrames();
+    const list = feed.shadowRoot!.querySelector<LyraVirtualList>('lr-virtual-list')!;
+    const stampText = (): string =>
+      list.shadowRoot!.querySelector('[part="entry-timestamp"]')?.textContent?.trim() ?? '';
+    await waitUntil(() => stampText() === enTime, 'initial virtualized timestamp uses inherited en-US locale');
+
+    wrapper.lang = 'fr-FR';
+    await waitUntil(() => stampText() === frTime, 'virtualized timestamp refreshes on inherited lang context update');
+  });
 });

@@ -4,6 +4,7 @@ import { glassSurface } from '../../../internal/glass-surface.styles.js';
 import { glassScrollLayerStyles } from '../../../internal/glass-scroll-layer.styles.js';
 import { glassIndependentRootStyles } from '../../../internal/glass-independent-root.styles.js';
 import { anchoredPopupOpen, anchoredPopupReveal, overlaySurface } from '../../../internal/overlay-surface.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 
 export const styles = css`
   :host {
@@ -255,4 +256,12 @@ export const styles = css`
   ${glassScrollLayerStyles}
   ${glassIndependentRootStyles}
   ${glassSurface('[part="menu"]', css`var(--lr-overlay-surface, var(--_lr-overlay-surface, var(--lr-color-surface-container-high)))`, undefined, true)}
+  ${forcedColorsPart('[part~="trigger"]:not(:disabled):is(:hover, :active), [part="menu-item"]:not(:disabled):is(:hover, :active)')}
+  @media (forced-colors: active) {
+    [part~='trigger']:not(:disabled):active:not(:focus-visible),
+    [part='menu-item']:not(:disabled):active:not(:focus-visible) {
+      outline: var(--lr-border-width-medium) double Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
+  }
 `;

@@ -159,7 +159,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Джерела',
   promptInputAttachments: 'Вкладення',
   promptQueueItemAttachments: 'Вкладення до запиту {index}',
-  handoffLabel: 'Передавання агенту',
   usageBadgeLabel: 'Використання',
   usageBadgeTokensIn: 'Вхід: {count}',
   usageBadgeTokensOut: 'Вихід: {count}',

@@ -1,6 +1,8 @@
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
 import { collectionSupport } from '../../../internal/collection-snapshot.js';
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { srOnly } from '../../../internal/a11y.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
@@ -148,6 +150,16 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
         count: this.formatLocaleNumber(MAX_RENDERED_FILES), pluralCount: MAX_RENDERED_FILES,
       })),
     });
+    repairControlFocusOnUpdate(
+      this,
+      () => [
+        this.fileFocus.active,
+        this.renderRoot.querySelector<HTMLElement>('[part="files-toggle"]'),
+        this.renderRoot.querySelector<HTMLElement>('[part="copy-button"]'),
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+      ],
+      { siblings: false },
+    );
   }
 
   /** Commit hash. The first seven characters display and the copy button copies the full value. */
@@ -193,7 +205,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
    *  both are set (nothing left to tighten). */
   @property({ reflect: true }) frame: LyraFrame = 'card';
 
-  private readonly copyFeedback = new RecordCopyFeedback(this, () => this.hash, outcome => {
+  private readonly copyFeedback = new RecordCopyFeedback(this, () => this.safeHash, outcome => {
     reportCopyOutcome(
       {
         emit: (name, detail) => {
@@ -205,7 +217,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
           this.limitAnnouncements.announce(this.localize(ok ? 'copied' : 'copyFailed'), ok ? 'polite' : 'assertive'),
       },
       outcome,
-      () => this.isConnected && this.hash === outcome.text,
+      () => this.isConnected && this.safeHash === outcome.text,
     );
   });
 
@@ -242,12 +254,20 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
     this.copyFeedback.reset();
   }
 
+  private get safeHash(): string {
+    return typeof this.hash === 'string' ? this.hash : '';
+  }
+
+  private get safeMessage(): string {
+    return typeof this.message === 'string' ? this.message : '';
+  }
+
   private get subject(): string {
-    return (this.message ?? '').split('\n')[0]!;
+    return this.safeMessage.split('\n')[0]!;
   }
 
   private get body(): string {
-    return (this.message ?? '').split('\n').slice(1).join('\n').trim();
+    return this.safeMessage.split('\n').slice(1).join('\n').trim();
   }
 
   /** `timestamp` normalized to a finite, non-negative epoch-ms value -- `undefined` while unset or
@@ -267,28 +287,38 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
   }
 
   private onCopy = (): void => {
-    void this.copyFeedback.write(this.hash);
+    void this.copyFeedback.write(this.safeHash);
   };
 
+  private toggleDispatching = false;
+
   private toggleFiles = (): void => {
-    const expanded = !this.filesExpanded;
-    requestThenCommit({
-      requestDetail: { expanded },
-      emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-toggle-request', detail, init),
-      guard: this.filesWriteGuard,
-      commit: () => {
-        this.filesExpanded = expanded;
-        this.emit('lr-toggle', { expanded, collapsed: !expanded });
-      },
-    });
+    if (this.toggleDispatching) return;
+    this.toggleDispatching = true;
+    try {
+      const expanded = !this.filesExpanded;
+      requestThenCommit({
+        requestDetail: { expanded },
+        emitRequest: (detail, init: { cancelable: true }) => this.emit('lr-toggle-request', detail, init),
+        guard: this.filesWriteGuard,
+        commit: () => {
+          this.filesExpanded = expanded;
+          this.emit('lr-toggle', { expanded, collapsed: !expanded });
+        },
+      });
+    } finally {
+      this.toggleDispatching = false;
+    }
   };
 
   override render(): TemplateResult {
     const { files, additions, deletions } = this.normalizedData;
+    const hash = this.safeHash;
     const timestamp = this.validTimestamp;
     return html`
       <div
         part="base"
+        tabindex="-1"
         role=${overallSemanticRole(this, 'group') ?? nothing}
         aria-label=${overallSemanticLabel(this, this.localize('commitCardLabel')) ?? nothing}
         @keydown=${this.fileFocus.onKeyDown}
@@ -296,7 +326,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
         <div part="subject">${this.subject}</div>
         ${this.body ? html`<div part="body">${this.body}</div>` : nothing}
         <div part="meta">
-          ${this.hash ? html`<span part="hash" dir="ltr">${this.hash.slice(0, 7)}</span>` : nothing}
+          ${hash ? html`<span part="hash" dir="ltr">${hash.slice(0, 7)}</span>` : nothing}
           ${this.author ? html`<span part="author">${this.author}</span>` : nothing}
           ${timestamp !== undefined
             ? html`<span part="time"
@@ -320,7 +350,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
                 >
               </span>`
             : nothing}
-          ${!this.withoutCopyButton && this.hash
+          ${!this.withoutCopyButton && hash
             ? html`<button
                 part="copy-button"
                 data-agent-action="neutral"
@@ -353,7 +383,7 @@ export class LyraCommitCard extends LyraElement<LyraCommitCardEventMap> {
                 ${this.localize('commitCardChangedFiles', undefined, { count: this.formatLocaleNumber(files.length), pluralCount: files.length })}
               </button>
               ${this.filesExpanded
-                ? files.slice(0, MAX_RENDERED_FILES).map((f) => {
+                ? repeat(files.slice(0, MAX_RENDERED_FILES), (f) => f.path, (f) => {
                     const additions = finiteCount(f.additions);
                     const deletions = finiteCount(f.deletions);
                     return html`

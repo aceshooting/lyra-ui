@@ -129,6 +129,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'ذرائع',
   thinkingPanelLabel: 'سوچنے کا عمل',
   promptQueueAttachmentLimit: 'محفوظ کیے گئے {total} منسلکات میں سے {shown} دکھائے جا رہے ہیں۔',
+  handoffLabel: 'ایجنٹ کو منتقل کریں',
   handoffToAgent: '{agent} کو منتقل کیا گیا',
   handoffFromToAgent: '{from} سے {to} کو منتقل کیا گیا',
   thinking: 'سوچا جا رہا ہے…',

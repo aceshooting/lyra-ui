@@ -155,7 +155,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Madogara',
   promptInputAttachments: 'Haɗe-haɗe',
   promptQueueItemAttachments: 'Haɗe-haɗen buƙata {index}',
-  handoffLabel: 'Miƙa wa wakili',
   usageBadgeLabel: 'Amfani',
   usageBadgeTokensIn: '{count} an shigar',
   usageBadgeTokensOut: '{count} an fitar',

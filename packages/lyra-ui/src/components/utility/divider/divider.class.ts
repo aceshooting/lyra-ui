@@ -50,11 +50,17 @@ export class LyraDivider extends LyraElement {
   }
   /** Shoelace-compatible vertical-orientation shorthand. */
   @property({ type: Boolean, reflect: true }) vertical = false;
+  private _labelPlacement: LyraDividerLabelPlacement = 'center';
   /** Where the label sits along the line: `start`, `center` or `end`. Unsupported values fall back
    * to `center`.
    * @default 'center' */
   @property({ attribute: 'label-placement', reflect: true, converter: labelPlacementValues })
-  labelPlacement: LyraDividerLabelPlacement = 'center';
+  get labelPlacement(): LyraDividerLabelPlacement { return this._labelPlacement; }
+  set labelPlacement(value: LyraDividerLabelPlacement) {
+    const previous = this._labelPlacement;
+    this._labelPlacement = labelPlacementValues.normalizeReflected(this, 'label-placement', value);
+    this.requestUpdate('labelPlacement', previous);
+  }
   /** Reflects whether a label is slotted. In the browser it always follows the real slot content;
    * set it on server-rendered markup so the labeled layout is present before hydration. */
   @property({ attribute: 'with-label', type: Boolean, reflect: true }) withLabel = false;
@@ -73,10 +79,6 @@ export class LyraDivider extends LyraElement {
   protected override willUpdate(_changedProperties: PropertyValues): void {
     super.willUpdate(_changedProperties);
     if (isServer) return;
-    // Lit applies the converter to attributes only, and skips an attribute that converts to the
-    // current value: normalize untyped writes and repair a foreign raw attribute here instead.
-    const placement = labelPlacementValues.normalizeReflected(this, 'label-placement', this.labelPlacement);
-    if (placement !== this.labelPlacement) this.labelPlacement = placement;
     this.withLabel = this.slotPresence.hasResolved();
     this.labelText.setEnabled(this.withLabel);
   }

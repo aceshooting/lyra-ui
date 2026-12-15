@@ -147,6 +147,7 @@ const strings: LyraLocaleStrings = {
   sourceListDefaultLabel: 'Foinsí',
   thinkingPanelLabel: 'Smaointeoireacht',
   promptQueueAttachmentLimit: 'Ceangaltáin choinnithe á dtaispeáint: {shown} as {total}.',
+  handoffLabel: 'Aistriú gníomhaire',
   handoffToAgent: 'Aistrithe chuig {agent}',
   handoffFromToAgent: 'Aistrithe ó {from} chuig {to}',
   thinking: 'Ag smaoineamh…',

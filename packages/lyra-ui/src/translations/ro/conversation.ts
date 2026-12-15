@@ -157,7 +157,6 @@ const strings: LyraLocaleStrings = {
   promptInputSources: 'Surse',
   promptInputAttachments: 'Fișiere atașate',
   promptQueueItemAttachments: 'Atașamentele promptului {index}',
-  handoffLabel: 'Transfer de agent',
   usageBadgeLabel: 'Utilizare',
   usageBadgeTokensIn: '{count} intrare',
   usageBadgeTokensOut: '{count} ieșire',

@@ -14,6 +14,8 @@ import "../../lr-diff-view.js";
 import type { LyraDiffView } from "../../lr-diff-view.js";
 import type { LyraDiffOp } from "./diff-line-diff.js";
 import { hoverUntilMatched, resetMouse, sendMouse } from "../../../../test/wtr-mouse.js";
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { resolveLyraLocale } from "../../../internal/localization-runtime.js";
 
 function stubClipboard(target: Navigator, value: unknown): () => void {
@@ -2407,4 +2409,153 @@ it('renders max-height without inline style attribute writes (style-src CSP)', a
   expect(writes).to.deep.equal([]);
   const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
   expect(base.style.getPropertyValue('--lr-diff-view-max-height')).to.equal('10rem');
+});
+
+it('handles hostile or revoked anchors without throwing and aligns non-integer end values across highlights and anchors', async () => {
+  const revocable = Proxy.revocable({ kind: 'line-range', start: 0 }, {});
+  let startGetterCalls = 0;
+  let endGetterCalls = 0;
+  const hostileStart: Record<string, unknown> = { kind: 'line-range' };
+  Object.defineProperty(hostileStart, 'start', {
+    enumerable: true,
+    get() {
+      startGetterCalls += 1;
+      throw new Error('anchor start getter must not run');
+    },
+  });
+  const hostileEnd: Record<string, unknown> = { kind: 'line-range', start: 0 };
+  Object.defineProperty(hostileEnd, 'end', {
+    enumerable: true,
+    get() {
+      endGetterCalls += 1;
+      throw new Error('anchor end getter must not run');
+    },
+  });
+
+  const el = await fixture<LyraDiffView>(html`<lr-diff-view .oldText=${'a\nb\nc'} .newText=${'a\nb\nd'}></lr-diff-view>`);
+  (el as unknown as { anchorTimeoutMs: number }).anchorTimeoutMs = 20;
+  (el as unknown as { anchorRetryIntervalMs: number }).anchorRetryIntervalMs = 5;
+
+  el.highlights = [
+    { id: 'revoked', anchor: revocable.proxy as never },
+    { id: 'hostile-start', anchor: hostileStart as never },
+    { id: 'hostile-end', anchor: hostileEnd as never },
+    { id: 'nan-end', anchor: { kind: 'line-range', start: 1, end: Number.NaN } },
+    { id: 'float-end', anchor: { kind: 'line-range', start: 2, end: 3.5 } },
+  ];
+  revocable.revoke();
+  await el.updateComplete;
+
+  expect(startGetterCalls).to.equal(0);
+  expect(endGetterCalls).to.equal(0);
+  expect(el.shadowRoot!.querySelector('[data-op-index="0"]')?.hasAttribute('data-highlight')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-op-index="1"]')?.hasAttribute('data-highlight')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-op-index="2"]')?.hasAttribute('data-highlight')).to.equal(true);
+  expect(el.shadowRoot!.querySelector('[data-op-index="3"]')?.hasAttribute('data-highlight')).to.equal(false);
+
+  expect(await el.scrollToAnchor(revocable.proxy as never)).to.equal(false);
+  expect(await el.scrollToAnchor(hostileStart as never)).to.equal(false);
+  expect(await el.scrollToAnchor({ kind: 'line-range', start: 1, end: Number.NaN })).to.equal(true);
+  expect(startGetterCalls).to.equal(0);
+  expect(endGetterCalls).to.equal(0);
+});
+
+it('renders a leading fold marker in both split columns when contextLines is 0', async () => {
+  const oldText = ['x1', 'x2', 'x3', 'a'].join('\n');
+  const newText = ['x1', 'x2', 'x3', 'A'].join('\n');
+  const el = await fixture<LyraDiffView>(html`
+    <lr-diff-view layout="split" .oldText=${oldText} .newText=${newText} .contextLines=${0}></lr-diff-view>
+  `);
+  for (const [side, expectedChange] of [['old', 'remove'], ['new', 'add']] as const) {
+    const lines = [...el.shadowRoot!.querySelectorAll(`[part="side"][data-side="${side}"] [part="line"]`)];
+    expect(lines.map((line) => line.getAttribute('data-type'))).to.deep.equal(['fold', expectedChange]);
+    expect(lines[0]!.textContent!.trim()).to.equal('3 unchanged lines');
+  }
+});
+
+it('draws forced-colors highlight outlines and action hover/active indicators', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div>
+      <lr-diff-view
+        .oldText=${'a\nb'}
+        .newText=${'a\nc'}
+        .highlights=${[
+          { id: 'h1', anchor: { kind: 'line-range', start: 0 } },
+          { id: 'h2', anchor: { kind: 'line-range', start: 1 } },
+        ]}
+        active-highlight-id="h2"
+        style="--lr-transition-interactive: none"
+      ></lr-diff-view>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraDiffView>('lr-diff-view')!;
+  const probe = document.createElement('div');
+  probe.style.backgroundColor = 'Highlight';
+  probe.style.color = 'HighlightText';
+  probe.style.outlineColor = 'CanvasText';
+  wrapper.append(probe);
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const highlightColor = getComputedStyle(probe).backgroundColor;
+    const highlightText = getComputedStyle(probe).color;
+    const canvasText = getComputedStyle(probe).outlineColor;
+
+    const inactiveLine = el.shadowRoot!.querySelector<HTMLElement>('[data-op-index="0"]')!;
+    const activeLine = el.shadowRoot!.querySelector<HTMLElement>('[data-op-index="1"]')!;
+    const inactiveStyle = getComputedStyle(inactiveLine);
+    const activeStyle = getComputedStyle(activeLine);
+    expect(inactiveStyle.outlineStyle).to.equal('solid');
+    expect(inactiveStyle.outlineColor).to.equal(highlightColor);
+    expect(parseFloat(inactiveStyle.outlineOffset) < 0).to.equal(true);
+    expect(activeStyle.outlineStyle).to.equal('solid');
+    expect(activeStyle.outlineColor).to.equal(canvasText);
+
+    const action = el.shadowRoot!.querySelector<HTMLButtonElement>('[part="line-highlight-action"]')!;
+    await hoverUntilMatched(action, 'highlight action forced-colors hover');
+    await waitUntil(
+      () =>
+        getComputedStyle(action).backgroundColor === highlightColor &&
+        getComputedStyle(action).color === highlightText &&
+        getComputedStyle(action).outlineStyle === 'solid',
+      'highlight action forced-colors hover',
+    );
+    await sendMouse({ type: 'down' });
+    await waitUntil(
+      () => getComputedStyle(action).outlineStyle === 'double',
+      'highlight action forced-colors active',
+    );
+  } finally {
+    await resetMouse();
+    probe.remove();
+    await setForcedColors('none');
+  }
+});
+
+it('renders no template whitespace under inherited white-space: pre', async () => {
+  const wrapper = await fixture<HTMLDivElement>(html`
+    <div style="white-space: pre">
+      <lr-diff-view
+        copyable
+        .oldText=${'x1\nx2\na'}
+        .newText=${'x1\nx2\nb'}
+        .contextLines=${0}
+        .highlights=${[{ id: 'h1', anchor: { kind: 'line-range', start: 2 } }]}
+      ></lr-diff-view>
+    </div>
+  `);
+  const el = wrapper.querySelector<LyraDiffView>('lr-diff-view')!;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+
+  el.layout = 'split';
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+
+  el.maxLines = 1;
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });
