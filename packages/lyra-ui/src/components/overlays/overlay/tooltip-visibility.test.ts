@@ -103,7 +103,7 @@ it('retains authored focus stops whose text is omitted from accessible descripti
   expect(inspect(tooltip)).to.include({ text: 'Explanation', actionable: false });
 });
 
-it('preserves image-map actionability when the text walk exhausts its shared lookup budget', async () => {
+it('resolves an image map and its area with one scan of the shared text lookup budget', async () => {
   const container = await fixture<HTMLDivElement>(html`
     <div><lr-tooltip manual><button slot="trigger">Help</button><map name="bounded-tooltip-map"><area href="#target" alt="Mapped link" shape="rect" coords="0,0,32,32"></map></lr-tooltip></div>
   `);
@@ -120,7 +120,7 @@ it('preserves image-map actionability when the text walk exhausts its shared loo
   container.append(padding, image);
   await image.decode();
   await tooltip.updateComplete;
-  expect(inspect(tooltip)).to.include({ text: '', actionable: true });
+  expect(inspect(tooltip)).to.include({ text: 'Mapped link', actionable: true });
   padding.remove();
   expect(inspect(tooltip)).to.include({ text: 'Mapped link', actionable: true });
   const area = tooltip.querySelector('area')!;

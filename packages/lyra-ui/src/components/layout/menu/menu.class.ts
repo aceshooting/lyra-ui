@@ -23,7 +23,7 @@ import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { collectInitialSlotAssignment } from '../../../internal/initial-slot-collection.js';
 import { prefersReducedMotion } from '../../../internal/motion.js';
 import { resolveEffectivePositioningStrategy } from '../../../internal/positioning-strategy.js';
-import { rtlAwarePlacement } from '../../../internal/rtl.js';
+import { isRtl, rtlAwarePlacement } from '../../../internal/rtl.js';
 import { nextId } from '../../../internal/a11y.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import type { LyraSize } from '../../../internal/variants.js';
@@ -75,6 +75,11 @@ const SUBMENU_OPEN_DELAY = 150;
  *  submenu -- deliberately longer than the open delay, so crossing a *sibling* submenu parent
  *  in transit neither dismisses the open one nor opens the sibling. */
 const SUBMENU_CLOSE_DELAY = 300;
+
+/** Nested `lr-select` events a stay-open dropdown menu has claimed. Marking the event here, instead
+ *  of cancelling it, keeps the submenus and ancestor menus on its path open without reporting a
+ *  `defaultPrevented` that no consumer asked for. */
+const stayOpenSelections = new WeakSet<Event>();
 
 function isLyraMenuItemElement(value: unknown): value is LyraMenuItem {
   if (!isHtmlElement(value)) return false;
@@ -332,6 +337,8 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private pendingFocus: MenuFocusTarget = 'first';
   private readonly submenuOpenTimer = new OwnedTimeout(this);
   private readonly submenuCloseTimer = new OwnedTimeout(this);
+  /** The row the pending hover-intent close belongs to. */
+  private submenuCloseTarget: LyraMenuItem | null = null;
   /** The item that last took focus through this list and has not since handed it to anything else.
    *  A row that becomes disabled, hidden, inert or detached drops focus to the document before the
    *  repair below runs; only this record tells that loss apart from a page where no row of this
@@ -945,7 +952,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private onOwnedItemSelect(item: HTMLElement): void {
     if (!isLyraMenuItemElement(item) || !this.items.includes(item)) return;
     const selectEvent = this.emit('lr-select', { item }, { cancelable: true });
-    if (!selectEvent.defaultPrevented && !this.dropdownStayOpenOnSelect) {
+    if (!selectEvent.defaultPrevented && !this.dropdownStayOpenOnSelect && !stayOpenSelections.has(selectEvent)) {
       this.dismissAfterSelection(true);
     }
   }
@@ -992,6 +999,12 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
 
   /** Closes every open submenu at this level except `keep`. */
   private closeSubmenus(keep?: LyraMenuItem): void {
+    // A pending hover-intent close for a row closed here is stale; leaving it armed would make the
+    // next row's close request look already scheduled.
+    if (this.submenuCloseTarget && this.submenuCloseTarget !== keep) {
+      this.submenuCloseTimer.cancel();
+      this.submenuCloseTarget = null;
+    }
     for (const item of this.items) {
       if (item !== keep && item.submenuOpen) void item.closeSubmenu();
     }
@@ -1004,6 +1017,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   private clearSubmenuTimers(): void {
     this.submenuOpenTimer.cancel();
     this.submenuCloseTimer.cancel();
+    this.submenuCloseTarget = null;
   }
 
   /**
@@ -1111,13 +1125,13 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     // "Into the submenu" and "back out of it" are inline-direction moves, so both swap under RTL
     // -- the physical key that opens a submenu on the right opens nothing when submenus grow to
     // the left. Everything else on this switch is block-direction or direction-free.
-    const intoSubmenuKey =
-      this.effectiveDirection === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-
     switch (e.key) {
       case 'ArrowRight':
       case 'ArrowLeft':
-        if (e.key === intoSubmenuKey) {
+        // The rendered direction decides, as it does for the submenu's own placement: a `dir`
+        // attribute that CSS `direction` overrides must not invert the arrows. Read only here, so
+        // type-ahead and vertical keys never pay for a style read.
+        if (e.key === (isRtl(this) ? 'ArrowLeft' : 'ArrowRight')) {
           if (focusedCurrent && current.hasSubmenu && this.isNavigable(current)) {
             e.preventDefault();
             this.closeSubmenus(current);
@@ -1191,6 +1205,7 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
     const opened = this.openSubmenuItem();
     if (opened && opened === hovered) {
       this.submenuCloseTimer.cancel();
+      this.submenuCloseTarget = null;
     } else if (opened) {
       this.scheduleSubmenuClose(opened);
     }
@@ -1220,8 +1235,12 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   };
 
   private scheduleSubmenuClose(item: LyraMenuItem): void {
-    if (this.submenuCloseTimer.pending) return;
+    // A pending close for this same row keeps its original deadline; one armed for a row that has
+    // since closed is replaced, so the submenu open now always gets a close of its own.
+    if (this.submenuCloseTimer.pending && this.submenuCloseTarget === item) return;
+    this.submenuCloseTarget = item;
     this.submenuCloseTimer.schedule(SUBMENU_CLOSE_DELAY, () => {
+      this.submenuCloseTarget = null;
       if (!item.submenuOpen) return;
       // A submenu the keyboard is inside was opened deliberately; dismissing it because the
       // pointer wandered off would strand focus on an element about to become invisible.
@@ -1231,13 +1250,15 @@ export class LyraMenu extends LyraElement<LyraMenuEventMap> {
   }
 
   /** A submenu's single `lr-select` keeps bubbling through every ancestor. Closure waits one
-   * microtask so a consumer later on that same dispatch path can veto it. */
+   * microtask so a consumer later on that same dispatch path can veto it. A stay-open dropdown
+   * menu claims the event without cancelling it, so listeners still read an honest
+   * `defaultPrevented`. */
   private onNestedSelect = (e: Event): void => {
     if (e.target === this) return;
     const event = e as CustomEvent<MenuItemSelectDetail>;
-    if (this.dropdownStayOpenOnSelect) event.preventDefault();
+    if (this.dropdownStayOpenOnSelect) stayOpenSelections.add(event);
     queueMicrotask(() => {
-      if (event.defaultPrevented || !this.isConnected) return;
+      if (event.defaultPrevented || stayOpenSelections.has(event) || !this.isConnected) return;
       this.dismissAfterSelection(true);
     });
   };

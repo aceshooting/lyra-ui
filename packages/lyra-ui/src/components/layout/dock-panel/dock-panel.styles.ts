@@ -298,6 +298,24 @@ export const styles = css`
     transform: none;
   }
 
+  /* Collapsed, the panel is only its rail: the content is hidden and the handle unrendered, so the
+     base stops clipping, and without rail items the toggle centers in the rail instead of sitting at
+     the expanded inner-edge offset, where the rail's border box would cut through it and its
+     focus ring. */
+  :host([collapsed]) [part="base"] {
+    overflow: visible;
+  }
+  :host([collapsed]) [part="base"]:not([data-rail]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :host([collapsed]) [part="base"]:not([data-rail]) [part="collapse-toggle"] {
+    position: static;
+    flex: none;
+    transform: none;
+  }
+
   /* Forced colors replace the hover and pressed fills with the page background, so the toggle
      takes a system highlight instead. Reduced motion needs no rule here: the shared transition
      tokens already collapse under both the system preference and a reduced-motion scope. */

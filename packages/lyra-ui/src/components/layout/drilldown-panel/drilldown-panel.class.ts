@@ -9,7 +9,9 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
-import { isCrossRealmPlainRecord } from '../../../internal/object-guards.js';
+import { isCrossRealmPlainRecord, isRuntimeArray } from '../../../internal/object-guards.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { collectFocusableElements } from '../../../internal/focus-navigation.js';
 import { shadowFocusTarget } from '../../../internal/active-element.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
@@ -142,6 +144,14 @@ interface DrilldownCategoryDefinition {
   readonly label: string;
 }
 
+type DrilldownFocusRegion = 'breadcrumb' | 'tabs' | 'content';
+
+interface DrilldownFocusRepair {
+  readonly region: DrilldownFocusRegion;
+  /** The pager button that takes focus when the pressed one disables itself. */
+  readonly pager?: 'previous' | 'next';
+}
+
 interface NormalizedCollection<T> {
   readonly items: readonly T[];
   readonly sourceCount: number;
@@ -187,7 +197,8 @@ const ENTITY_CARD_VALUES = new WeakMap<LyraDrilldownEntity, LyraEntity>();
 const EMPTY_TYPES: readonly LyraNodeTypeStyle[] = Object.freeze([]);
 
 function safeArrayLength(value: unknown): number {
-  return Array.isArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
+  // A revoked proxy throws from `Array.isArray`; it reads as an empty collection instead.
+  return isRuntimeArray(value) ? readOwnArrayLength(value) ?? 0 : 0;
 }
 
 function boundedString(value: unknown, maxLength: number): string | undefined {
@@ -216,7 +227,7 @@ function normalizeUniqueCollection<T>(
   startIndex = 0
 ): NormalizedCollection<T> {
   const sourceCount = safeArrayLength(value);
-  if (!Array.isArray(value) || sourceCount === 0) {
+  if (!isRuntimeArray(value) || sourceCount === 0) {
     return { items: Object.freeze([]), sourceCount };
   }
 
@@ -397,7 +408,7 @@ function normalizeNode(candidate: unknown): NormalizedNode | undefined {
 
 function normalizePath(value: unknown): NormalizedPath {
   const sourceCount = safeArrayLength(value);
-  if (!Array.isArray(value) || sourceCount === 0) {
+  if (!isRuntimeArray(value) || sourceCount === 0) {
     return {
       path: EMPTY_PATH,
       sourceCount,
@@ -457,13 +468,13 @@ function normalizeTypes(value: unknown): readonly LyraNodeTypeStyle[] {
     .items;
 }
 
+const ACTIVE_CATEGORY = literalSetConverter<LyraDrilldownCategory | ''>(
+  ['', 'evidence', 'documents', 'entities', 'runs'],
+  '',
+);
+
 function normalizeCategory(value: unknown): LyraDrilldownCategory | '' {
-  return value === 'evidence' ||
-    value === 'documents' ||
-    value === 'entities' ||
-    value === 'runs'
-    ? value
-    : '';
+  return ACTIVE_CATEGORY.normalize(value);
 }
 
 /**
@@ -488,6 +499,10 @@ function normalizeCategory(value: unknown): LyraDrilldownCategory | '' {
  * Each supported child event is either contained or translated to a drilldown event carrying the
  * current `nodeId` plus its domain item identity. Events from consumer-owned `runs` slot content
  * remain consumer-owned and continue bubbling normally.
+ *
+ * The host's `strings` overrides are forwarded to every composed breadcrumb, tab group, source card,
+ * document preview and entity card. When an update removes or disables the focused control, focus
+ * moves to the current crumb, the active tab, the first focusable content control, or the panel.
  *
  * @customElement lr-drilldown-panel
  * @slot runs - Host-rendered agent-run content for the current node's Agent runs category.
@@ -584,14 +599,15 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   private activeCategoryValue: LyraDrilldownCategory | '' = '';
 
   /** Host-owned active category. Empty or unavailable values resolve to the first populated
-   * category without changing the authored value. User interaction emits a request only. */
-  @property({ attribute: 'active-category', reflect: true })
+   * category without changing the authored value. An unknown value is stored, and a present
+   * attribute rewritten, as the empty value. User interaction emits a request only. */
+  @property({ attribute: 'active-category', reflect: true, converter: ACTIVE_CATEGORY })
   get activeCategory(): LyraDrilldownCategory | '' {
     return this.activeCategoryValue;
   }
   set activeCategory(value: LyraDrilldownCategory | '') {
     const previous = this.activeCategoryValue;
-    this.activeCategoryValue = normalizeCategory(value);
+    this.activeCategoryValue = ACTIVE_CATEGORY.normalizeReflected(this, 'active-category', value);
     this.requestUpdate('activeCategory', previous);
   }
 
@@ -623,6 +639,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   override disconnectedCallback(): void {
     this.announcementsArmed = false;
     this.announcedLimits.clear();
+    this.pendingFocusRepair = undefined;
     this.focusGeneration += 1;
     super.disconnectedCallback();
   }
@@ -671,14 +688,24 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     );
   }
 
-  private breadcrumbHadFocus = false;
+  /** The region that held focus before an update, repaired once the update has rendered. */
+  private pendingFocusRepair?: DrilldownFocusRepair;
   /** Bumped by every focus hand-off and by disconnect, so only the latest one may move focus. */
   private focusGeneration = 0;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    this.breadcrumbHadFocus = changed.has('path') && this.hasUpdated &&
-      this.renderRoot.querySelector('[part="breadcrumb"]')?.matches(':focus-within') === true;
+    // Any update may unmount the focused control: a pushed or shortened path, a category switch,
+    // a category or run slot going away, or a page or pager that no longer exists.
+    if (this.hasUpdated && !this.pendingFocusRepair && this.matches(':focus-within')) {
+      const focused = shadowFocusTarget(this);
+      const region: DrilldownFocusRegion = focused?.closest('[part="breadcrumb"]')
+        ? 'breadcrumb'
+        : focused?.closest('[part="tabs"]') && !focused.closest('[part~="category"]')
+          ? 'tabs'
+          : 'content';
+      this.pendingFocusRepair = { region };
+    }
     const node = this.currentNode;
     const categories = node ? this.categoriesFor(node) : [];
     const active = this.resolvedCategory(categories) ?? '';
@@ -706,23 +733,37 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     }
     this.announcedLimits = nextLimits;
     this.announcementsArmed = true;
-    if (this.breadcrumbHadFocus) {
-      this.breadcrumbHadFocus = false;
-      void this.restoreBreadcrumbFocus();
-    }
+    const repair = this.pendingFocusRepair;
+    this.pendingFocusRepair = undefined;
+    if (repair) void this.repairFocus(repair);
   }
 
-  /** The item that was activated changes template (link to current label), which strands focus. */
-  private async restoreBreadcrumbFocus(): Promise<void> {
+  /** Composed children re-render after this update (an activated crumb turns into the current
+   *  label, a pager disables itself), so focus is checked once they have settled. A no-op while the
+   *  focused control survives, or once focus has moved outside the panel on purpose. */
+  private async repairFocus(repair: DrilldownFocusRepair): Promise<void> {
     const generation = ++this.focusGeneration;
-    const items = this.renderRoot.querySelectorAll<HTMLElementTagNameMap['lr-breadcrumb-item']>('[part="breadcrumb-item"]');
-    await Promise.all(Array.from(items, (item) => item.updateComplete));
+    const children = this.renderRoot.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+      '[part="breadcrumb-item"], [part="tabs"], [part="previous-button"], [part="next-button"]'
+    );
+    await Promise.all(Array.from(children, (child) => child.updateComplete ?? Promise.resolve()));
     if (!this.isConnected || generation !== this.focusGeneration) return;
-    // Re-read the trail: a later path may have replaced it while the items settled.
-    const current =
-      this.renderRoot.querySelector<HTMLElement>('[part="breadcrumb-item"][current]') ??
-      this.renderRoot.querySelector<HTMLElement>('[part="base"]');
-    restoreComposedFocus(this, true, current);
+    // Re-read the tree: a later update may have replaced it while the children settled.
+    restoreComposedFocus(this, true, this.focusRepairTarget(repair));
+  }
+
+  private focusRepairTarget(repair: DrilldownFocusRepair): HTMLElement | null {
+    const query = (selector: string) => this.renderRoot.querySelector<HTMLElement>(selector);
+    const base = query('[part="base"]');
+    if (repair.pager) {
+      const partner = query(`[part="${repair.pager}-button"]`) as HTMLElementTagNameMap['lr-button'] | null;
+      if (partner && !partner.disabled) return partner;
+    }
+    if (repair.region === 'breadcrumb') return query('[part="breadcrumb-item"][current]') ?? base;
+    const tabs = query('[part="tabs"]');
+    if (repair.region === 'tabs' && tabs) return collectFocusableElements(tabs)[0] ?? base;
+    const content = query('[part="content"]');
+    return (content && collectFocusableElements(content)[0]) ?? base;
   }
 
   private navigateTo(node: LyraDrilldownNode, index: number): void {
@@ -860,23 +901,19 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     return html`${repeat(
       items,
       (item) => item.evidenceId,
-      (item) => html`
-        <lr-source-card
+      (item) => html`<lr-source-card
           part="evidence-item"
           source-id=${item.evidenceId}
           heading=${item.title}
           .page=${item.page}
           href=${item.href ?? nothing}
+          .strings=${this.strings}
           @lr-toggle=${(event: CustomEvent<{ expanded: boolean }>) =>
             this.onEvidenceExpand(nodeId, item.evidenceId, event)}
           @lr-open=${(event: Event) => this.onEvidenceOpen(nodeId, item, event)}
-        >
-          ${item.excerpt
+        >${item.excerpt
             ? html`<span slot="excerpt">${item.excerpt}</span>`
-            : nothing}
-          ${item.full ? html`<span slot="full">${item.full}</span>` : nothing}
-        </lr-source-card>
-      `
+            : nothing}${item.full ? html`<span slot="full">${item.full}</span>` : nothing}</lr-source-card>`
     )}`;
   }
 
@@ -887,12 +924,12 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     return html`${repeat(
       documents,
       (document) => document.documentId,
-      (document) => html`
-        <lr-document-preview
+      (document) => html`<lr-document-preview
           part="document-item"
           src=${document.uri ?? ''}
           mime-type=${document.mimeType ?? ''}
           filename=${document.name}
+          .strings=${this.strings}
           @lr-download=${(
             event: CustomEvent<{ src: string; filename: string }>
           ) => this.onDocumentDownload(nodeId, document, event)}
@@ -904,8 +941,7 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
               document.documentId,
               event
             )}
-        ></lr-document-preview>
-      `
+        ></lr-document-preview>`
     )}`;
   }
 
@@ -938,17 +974,16 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     return html`${repeat(
       entities,
       (entity) => entity.entityId,
-      (entity) => html`
-        <lr-entity-card
+      (entity) => html`<lr-entity-card
           part="entity-item"
           .entity=${this.entityCardValue(entity)}
+          .strings=${this.strings}
           .types=${this.effectiveTypes}
           .communityLabel=${this.communityLabel}
           .withoutFocusButton=${this.withoutFocusButton}
           @lr-entity-select=${(event: CustomEvent<{ entityId: string }>) =>
             this.onEntityActivate(nodeId, entity.entityId, event)}
-        ></lr-entity-card>
-      `
+        ></lr-entity-card>`
     )}`;
   }
 
@@ -977,24 +1012,19 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
     const button = (side: string) =>
       this.renderRoot.querySelector<HTMLElementTagNameMap['lr-button']>(`[part="${side}-button"]`);
     const handOff = page === (delta > 0 ? lastPage : 0) && shadowFocusTarget(this) === button(leaving);
+    if (handOff) this.pendingFocusRepair = { region: 'content', pager: staying };
     this.categoryPage = page;
     this.announcements.announcePolite(
       this.rangeSummary(page * ACTIVE_PAGE_SIZE + 1, Math.min(total, (page + 1) * ACTIVE_PAGE_SIZE), total, label)
     );
-    if (!handOff) return;
-    const generation = ++this.focusGeneration;
-    void this.updateComplete.then(() => {
-      if (!this.isConnected || generation !== this.focusGeneration) return;
-      const partner = button(staying);
-      if (partner && !partner.disabled) restoreComposedFocus(this, true, partner);
-    });
   }
 
   private currentLimitAnnouncements(): ReadonlyArray<
     readonly [string, string]
   > {
     const announcements: Array<readonly [string, string]> = [];
-    if (this.pathSourceCount > MAX_PATH_NODES) {
+    // Only with a rendered trail: a bounded tail holding no valid node renders the empty state.
+    if (this.effectivePath.length > 0 && this.pathSourceCount > MAX_PATH_NODES) {
       announcements.push(['path', this.pathLimitSummary()]);
     }
 
@@ -1045,43 +1075,34 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
       this.categorySourceCounts.get(node.nodeId)?.[category] ?? items.length;
     const hasPages = items.length > ACTIVE_PAGE_SIZE;
     const wasLimited = sourceCount > MAX_CATEGORY_ITEMS;
-    return html`
-      ${renderItems(visible)}
-      ${hasPages
+    // Bound flush: an inherited preserving white-space would render indentation as line boxes.
+    return html`${renderItems(visible)}${hasPages
         ? html`<nav
             part="pagination"
             aria-label=${this.localize('paginationLabel')}
-          >
-            <span part="pagination-summary"
+          ><span part="pagination-summary"
               >${this.rangeSummary(
                 startIndex + 1,
                 startIndex + visible.length,
                 items.length,
                 label
               )}</span
-            >
-            <lr-button
+            ><lr-button
               part="previous-button"
               size="s"
               ?disabled=${page === 0}
               @click=${() => this.changePage(-1, items.length, label)}
               >${this.localize('previous')}</lr-button
-            >
-            <lr-button
+            ><lr-button
               part="next-button"
               size="s"
               ?disabled=${page === lastPage}
               @click=${() => this.changePage(1, items.length, label)}
               >${this.localize('next')}</lr-button
-            >
-          </nav>`
-        : nothing}
-      ${wasLimited
-        ? html`<p part="limit">
-            ${this.rangeSummary(1, items.length, sourceCount, label)}
-          </p>`
-        : nothing}
-    `;
+            ></nav>`
+        : nothing}${wasLimited
+        ? html`<p part="limit">${this.rangeSummary(1, items.length, sourceCount, label)}</p>`
+        : nothing}`;
   }
 
   private renderCategory(
@@ -1121,9 +1142,8 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
   private renderBreadcrumb(): TemplateResult | typeof nothing {
     if (this.effectivePath.length === 0) return nothing;
     const lastIndex = this.effectivePath.length - 1;
-    return html`
-      <lr-breadcrumb part="breadcrumb">
-        ${repeat(
+    return html`<lr-breadcrumb part="breadcrumb" .strings=${this.strings}
+        >${repeat(
           this.effectivePath,
           (node) => node.nodeId,
           (node, index) => {
@@ -1132,22 +1152,21 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
               ? this.localize('drilldownUntitledNode')
               : node.label;
             return isCurrent
-              ? html`<lr-breadcrumb-item part="breadcrumb-item" current tabindex="-1"
+              ? html`<lr-breadcrumb-item part="breadcrumb-item" current tabindex="-1" .strings=${this.strings}
                   >${label}</lr-breadcrumb-item
                 >`
               : html`<lr-breadcrumb-item
                   part="breadcrumb-item"
                   exportparts="base: breadcrumb-button"
+                  .strings=${this.strings}
                   @click=${() => this.navigateTo(node, index)}
                   >${label}</lr-breadcrumb-item
                 >`;
           }
-        )}
-      </lr-breadcrumb>
-      ${this.pathSourceCount > MAX_PATH_NODES
+        )}</lr-breadcrumb
+      >${this.pathSourceCount > MAX_PATH_NODES
         ? html`<p part="limit">${this.pathLimitSummary()}</p>`
-        : nothing}
-    `;
+        : nothing}`;
   }
 
   private renderContent(): TemplateResult {
@@ -1167,7 +1186,10 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
       ></lr-empty>`;
     }
     // An explicitly empty host `aria-label` opts out; blank or whitespace values never name it.
-    const optedOut = (hostAriaLabel(this) === '' || this.accessibleLabel === '');
+    // A non-empty host attribute wins over an empty `accessibleLabel` property.
+    const authoredLabel = hostAriaLabel(this);
+    const optedOut = authoredLabel === '' ||
+      (authoredLabel === null && !this.hasAttribute('aria-label') && this.accessibleLabel === '');
     const accessibleLabel = resolveAccessibleName(this);
     if (categories.length === 1) {
       const only = categories[0]!;
@@ -1175,51 +1197,42 @@ export class LyraDrilldownPanel extends LyraElement<LyraDrilldownPanelEventMap> 
         part="category"
         role="region"
         aria-label=${optedOut ? '' : resolveAccessibleName(this, only.label) ?? nothing}
-      >
-        ${this.renderCategory(node, only)}
-      </div>`;
+      >${this.renderCategory(node, only)}</div>`;
     }
-    return html`
-      <lr-tab-group
+    return html`<lr-tab-group
         part="tabs"
         activation="manual"
         aria-label=${optedOut ? '' : accessibleLabel ?? nothing}
         .active=${active}
+        .strings=${this.strings}
         @lr-activate=${this.stopOwnedEvent}
+        @lr-tab-group-select-request=${this.stopOwnedEvent}
         @lr-tab-hide=${this.stopOwnedEvent}
         @lr-tab-show=${this.onCategoryShow}
-      >
-        ${repeat(
+      >${repeat(
           categories,
           (category) => category.key,
           (category) => html`<lr-tab panel=${category.key}
             >${category.label}</lr-tab
           >`
-        )}
-        ${repeat(
+        )}${repeat(
           categories,
           (category) => category.key,
           (category) => html`<lr-tab-panel
             name=${category.key}
             part="category"
             ?active=${category.key === active}
-          >
-            ${category.key === active
+          >${category.key === active
               ? this.renderCategory(node, category)
-              : nothing}
-          </lr-tab-panel>`
-        )}
-      </lr-tab-group>
-    `;
+              : nothing}</lr-tab-panel>`
+        )}</lr-tab-group
+      >`;
   }
 
   override render(): TemplateResult {
-    return html`
-      <div part="base" tabindex="-1">
-        ${this.renderBreadcrumb()}
-        <div part="content">${this.renderContent()}</div>
-      </div>
-    `;
+    return html`<div part="base" tabindex="-1"
+      >${this.renderBreadcrumb()}<div part="content">${this.renderContent()}</div></div
+    >`;
   }
 }
 

@@ -1,4 +1,5 @@
-import { css } from 'lit';
+import { css, unsafeCSS } from 'lit';
+import { tag } from '../../../internal/prefix.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { raiseWhileOverlayOpen } from '../../../internal/open-overlay-raise.styles.js';
 import { focusRingInwardOffset } from '../../../internal/interactive-control.styles.js';
@@ -129,7 +130,7 @@ export const styles = css`
      normal stylesheet declaration. The row stays a stacking context (position + z-index), so it is
      raised to the popover layer: the menu now extends past the list, where later page content at a
      positive z-index would otherwise paint over it and take its clicks. */
-  [part="base"][data-lr-no-top-layer] [part="row"]:has(lr-dropdown[open]) {
+  [part="base"][data-lr-no-top-layer] [part="row"]:has(${unsafeCSS(tag('dropdown'))}[open]) {
     transform: none !important;
     will-change: auto;
     inset-block-start: var(--_lr-virtual-list-row-offset);

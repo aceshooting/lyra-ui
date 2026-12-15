@@ -478,6 +478,9 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     this.items = [];
     // A focus repair or notification queued before the detach belongs to the old placement.
     this.pendingFocus = undefined;
+    // Measurements describe the old allocation; a reconnect measures its new one afresh.
+    this.lastInlineSize = undefined;
+    this.autoRow = undefined;
     this.expansionNotificationSequence++;
     super.disconnectedCallback();
   }
@@ -795,7 +798,10 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
     }
     if (this.showItem === item) return;
     const skip = finiteDuration(this.skipDelay, DEFAULT_SKIP_DELAY);
-    if (skip > 0 && this.now() - this.lastCloseAt <= skip) {
+    // A negative elapsed time is a close recorded on another clock (a different window's
+    // performance timeline); it never counts as recent.
+    const sinceClose = this.now() - this.lastCloseAt;
+    if (skip > 0 && sinceClose >= 0 && sinceClose <= skip) {
       this.cancelShow();
       this.controllerFor(item)?.open('hover', 'user');
       return;
@@ -995,8 +1001,13 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
       this.handleBaseKey(event, topLevel);
       return;
     }
-    const panel = this.controllerFor(this.openItem)?.panel();
-    if (panel && composedContains(panel, origin)) this.handlePanelKey(event, panel, origin);
+    const controller = this.controllerFor(this.openItem);
+    const panel = controller?.panel();
+    // An overlay open inside the panel (popover, dropdown, dialog) owns its own arrow keys.
+    if (
+      panel && controller && composedContains(panel, origin) &&
+      controller.isTopmost() && !nestedOverlayOwnsEscape(panel)
+    ) this.handlePanelKey(event, panel, origin);
   };
 
   private handleBaseKey(event: KeyboardEvent, item: HTMLElement): void {
@@ -1047,9 +1058,12 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   private handlePanelKey(event: KeyboardEvent, panel: HTMLElement, origin: Element): void {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
     if (!origin.matches(PANEL_KEY_ORIGIN)) return;
-    event.preventDefault();
     const focusable = collectFocusableElements(panel);
     const index = focusable.findIndex((candidate) => candidate === origin);
+    // A control outside the sequential order (tabindex="-1", or one the walk did not collect) has
+    // no place to step from; leave the key to it.
+    if (index === -1) return;
+    event.preventDefault();
     let target: HTMLElement | undefined;
     if (event.key === 'Home') target = focusable[0];
     else if (event.key === 'End') target = focusable.at(-1);
@@ -1373,6 +1387,11 @@ export class LyraNavigationMenu extends LyraElement<LyraNavigationMenuEventMap> 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.hostDescription.adopted();
+    // The close time was read from the previous window's clock, and measurements describe the
+    // previous document's layout.
+    this.lastCloseAt = Number.NEGATIVE_INFINITY;
+    this.lastInlineSize = undefined;
+    this.autoRow = undefined;
   }
 
   override render(): TemplateResult {

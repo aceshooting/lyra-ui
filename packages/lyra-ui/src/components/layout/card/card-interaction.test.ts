@@ -1,4 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { sendKeys } from '@web/test-runner-commands';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
 import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
 import { setReducedMotion } from '../../../../test/wtr-media.js';
@@ -249,4 +251,78 @@ describe('lr-card naming and description ownership', () => {
       document.adoptNode(card);
     }
   });
+});
+
+describe('lr-card motion preferences', () => {
+  afterEach(async () => {
+    await resetMouse();
+    await setReducedMotion('no-preference');
+  });
+
+  it('drops the hover lift under data-lr-motion="reduce"', async () => {
+    const response = await fetch(new URL('../../../preferences.css', import.meta.url));
+    expect(response.ok).to.equal(true);
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(await response.text());
+    const previous = document.adoptedStyleSheets;
+    document.adoptedStyleSheets = [...previous, sheet];
+    try {
+      const scope = await fixture<HTMLElement>(html`<div data-lr-motion="reduce">
+        <lr-card actionable style="--lr-card-transition: none; --lr-card-interactive-hover-transform: translateY(-3px)">Lift</lr-card>
+      </div>`);
+      const base = scope.querySelector<LyraCard>('lr-card')!.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      await hoverUntilMatched(base, 'the card never registered :hover');
+      expect(getComputedStyle(base).transform).to.equal('none');
+    } finally {
+      document.adoptedStyleSheets = previous;
+    }
+  });
+
+  it('keeps a custom --lr-card-transition from animating under reduced motion', async () => {
+    const el = await fixture<LyraCard>(html`<lr-card actionable style="--lr-card-transition: transform 2s, border-color 2s">Slow</lr-card>`);
+    const base = el.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+    expect(getComputedStyle(base).transitionDuration).to.equal('2s, 2s');
+    await setReducedMotion('reduce');
+    await waitUntil(() => matchMedia('(prefers-reduced-motion: reduce)').matches, 'reduce never matched');
+    const durations = getComputedStyle(base).transitionDuration.split(',').map(value => Number.parseFloat(value));
+    expect(durations.every(value => value <= 0.001), durations.join(',')).to.equal(true);
+  });
+});
+
+it('activates from the keyboard and click() while text inside the card is selected', async () => {
+  const el = await fixture<LyraCard>(html`<lr-card actionable><p id="selectable">Quarterly report</p></lr-card>`);
+  let activations = 0;
+  el.addEventListener('lr-card-activate', () => activations++);
+  const selection = document.getSelection()!;
+  try {
+    selection.selectAllChildren(el.querySelector('#selectable')!);
+    expect(selection.isCollapsed).to.equal(false);
+    const owner = el.shadowRoot!.querySelector<HTMLElement>('[part="activation-button"]')!;
+    await focusByKeyboard(owner);
+    if (selection.isCollapsed) selection.selectAllChildren(el.querySelector('#selectable')!);
+    await sendKeys({ press: 'Enter' });
+    expect(activations, 'Enter on the activation button').to.equal(1);
+    selection.selectAllChildren(el.querySelector('#selectable')!);
+    el.click();
+    expect(activations, 'host click()').to.equal(2);
+  } finally {
+    selection.removeAllRanges();
+  }
+});
+
+describe('lr-card template whitespace', () => {
+  for (const [name, markup] of [
+    ['actionable', html`<lr-card actionable with-media with-header with-footer with-header-actions with-footer-actions>
+      <span slot="header">Title</span><span slot="label-end">New</span><b slot="actions">A</b>
+      <span slot="media">M</span>Body<span slot="footer">F</span><i slot="footer-actions">X</i></lr-card>`],
+    ['linked', html`<lr-card href="#ws" with-media with-header with-footer with-footer-actions>
+      <span slot="header">Title</span><span slot="media">M</span>Body<span slot="footer">F</span><i slot="footer-actions">X</i></lr-card>`],
+  ] as const) {
+    it(`renders no template whitespace in a populated ${name} card under pre-wrap`, async () => {
+      const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap">${markup}</div>`);
+      const card = wrapper.querySelector<LyraCard>('lr-card')!;
+      await card.updateComplete;
+      expect(renderedTemplateWhitespace(card.shadowRoot!)).to.deep.equal([]);
+    });
+  }
 });

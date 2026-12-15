@@ -18,6 +18,7 @@ import {
 } from '../../../internal/intl-cache.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { DebounceController } from '../../../internal/debounce-controller.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { srOnly } from '../../../internal/a11y.js';
 import { parseIsoDate, utcDate } from '../../../internal/calendar-date.js';
 import { bdi } from '../../../internal/bidi.js';
@@ -501,6 +502,10 @@ export type LyraFilterBarResetEvent<
   Defs extends readonly LyraFilterBarFilterDefinition[] = readonly LyraFilterBarFilterDefinition[],
 > = LyraFilterBarEventMap<Defs>['lr-reset'];
 
+const ACTIVE_FILTERS_DISPLAY = literalSetConverter<LyraFilterBarActiveFiltersDisplay>(
+  ['all', 'changed', 'hidden'],
+  'all',
+);
 const MAX_FILTER_COLLECTION_ENTRIES = 10_000;
 const MAX_FILTER_COLLECTION_NODES = 50_000;
 const MAX_FILTER_COLLECTION_DEPTH = 16;
@@ -557,20 +562,28 @@ interface FilterSnapshotBudget {
   readonly seen: WeakMap<object, unknown>;
 }
 
-function isPlainFilterRecord(value: object): boolean {
+/** `'plain'` for an ordinary or null-prototype record, `'other'` for any other object, and
+ *  `'hostile'` when reading its prototype chain throws (a revoked or trapping Proxy). */
+function filterRecordKind(value: object): 'plain' | 'other' | 'hostile' {
   try {
     const prototype = Object.getPrototypeOf(value);
-    return prototype === null || Object.getPrototypeOf(prototype) === null;
+    return prototype === null || Object.getPrototypeOf(prototype) === null ? 'plain' : 'other';
   } catch {
-    return false;
+    return 'hostile';
   }
 }
 
-/** The detached value, or the `OMIT_FILTER_VALUE` sentinel when the entry must be dropped. */
+/** The detached value, or the `OMIT_FILTER_VALUE` sentinel when the entry must be dropped.
+ *  `detachRecord` snapshots this value's own enumerable data properties even when it is not a
+ *  plain record (a filter definition or choice option, which are data by contract);
+ *  `detachEntries` passes that to each entry when this value is an array. Any other non-plain
+ *  object (a custom adapter instance, rendered content) is kept by identity. */
 function snapshotFilterEntry(
   value: unknown,
   budget: FilterSnapshotBudget,
   depth: number,
+  detachRecord = false,
+  detachEntries = false,
 ): unknown {
   if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
   if (typeof value === 'function') return value;
@@ -611,13 +624,15 @@ function snapshotFilterEntry(
       }
       if (!descriptor || !('value' in descriptor)) continue;
       budget.remaining -= 1;
-      const entry = snapshotFilterEntry(descriptor.value, budget, depth + 1);
+      const entry = snapshotFilterEntry(descriptor.value, budget, depth + 1, detachEntries);
       if (entry !== OMIT_FILTER_VALUE) output.push(entry);
     }
     return Object.freeze(output);
   }
 
-  if (!isPlainFilterRecord(value)) return value;
+  const kind = filterRecordKind(value);
+  if (kind === 'hostile') return OMIT_FILTER_VALUE;
+  if (kind === 'other' && !detachRecord) return value;
   const output: Record<PropertyKey, unknown> = {};
   budget.seen.set(value, output);
   let descriptors: PropertyDescriptorMap;
@@ -637,7 +652,7 @@ function snapshotFilterEntry(
     // `strings` array carries a non-enumerable `raw` contract that a record clone cannot preserve.
     const entry = key === 'icon'
       ? descriptor.value
-      : snapshotFilterEntry(descriptor.value, budget, depth + 1);
+      : snapshotFilterEntry(descriptor.value, budget, depth + 1, false, key === 'options');
     if (entry !== OMIT_FILTER_VALUE) {
       Object.defineProperty(output, key, {
         value: entry,
@@ -664,6 +679,8 @@ function snapshotFilterDefinitions(
     value,
     { remaining: MAX_FILTER_COLLECTION_NODES, seen: new WeakMap() },
     0,
+    false,
+    true,
   );
   // `value` was synchronously proven to be an array above. Snapshotting an array always returns
   // its frozen array clone; the non-array fallback was unreachable through this private path.
@@ -887,6 +904,20 @@ function filterValueEqualsDefault(
     );
   }
   return Object.is(value, defaultValue);
+}
+
+/** One filter's committed value, never an inherited `Object.prototype` member. */
+function ownFieldValue(record: LyraFilterBarValue, id: string): LyraFilterBarFieldValue {
+  return Object.prototype.hasOwnProperty.call(record, id) ? record[id] : undefined;
+}
+
+/** Whether two committed field values are equal, comparing string arrays entry by entry. Both
+ *  sides come from frozen, normalized records, so an own-property read is safe. */
+function sameFieldValue(a: LyraFilterBarFieldValue, b: LyraFilterBarFieldValue): boolean {
+  if (Array.isArray(a) && Array.isArray(b)) {
+    return a.length === b.length && a.every((entry, index) => entry === b[index]);
+  }
+  return Object.is(a, b);
 }
 
 /** Defines an arbitrary public filter id as an own data property. Assignment cannot be used here:
@@ -1173,16 +1204,26 @@ export class LyraFilterBar<
    *  `defaultValue` (see `filterValueEqualsDefault`) -- so a bar whose defaults narrow the view on
    *  load does not claim the user narrowed it, while a filter with no declared `defaultValue`
    *  counts as changed the moment it has any value at all, since there is nothing for it to still
-   *  equal. `'hidden'` never renders the row, regardless of any filter's state. Every value other
-   *  than `'changed'`/`'hidden'` (including a foreign attribute value) behaves like `'all'`,
-   *  matching `labelVisibility`'s own foreign-value handling. Removing a chip always clears that
+   *  equal. `'hidden'` never renders the row, regardless of any filter's state. Any other value
+   *  (a foreign attribute or property value) normalizes to `'all'`, rewriting the reflected
+   *  attribute, and removing the attribute restores `'all'`. Removing a chip always clears that
    *  filter, exactly as it always has -- this property only changes which already-active filters
    *  get a chip in the row, never what removing one does.
    *
    *  In every display mode, reset is available when a filter differs from its default.
    *  In 'all' and 'hidden', an active filter also enables reset at its default. */
-  @property({ reflect: true, attribute: 'active-filters-display' })
-  activeFiltersDisplay: LyraFilterBarActiveFiltersDisplay = 'all';
+  @property({ reflect: true, attribute: 'active-filters-display', converter: ACTIVE_FILTERS_DISPLAY })
+  get activeFiltersDisplay(): LyraFilterBarActiveFiltersDisplay {
+    return this._activeFiltersDisplay;
+  }
+  set activeFiltersDisplay(next: LyraFilterBarActiveFiltersDisplay) {
+    const normalized = ACTIVE_FILTERS_DISPLAY.normalizeReflected(this, 'active-filters-display', next);
+    const old = this._activeFiltersDisplay;
+    if (old === normalized) return;
+    this._activeFiltersDisplay = normalized;
+    this.requestUpdate('activeFiltersDisplay', old);
+  }
+  private _activeFiltersDisplay: LyraFilterBarActiveFiltersDisplay = 'all';
 
   /** Filters that have been visited (focusout'd) at least once -- gates only the *visual*
    *  inline-error presentation on each composed control, matching every other form control in
@@ -1225,7 +1266,11 @@ export class LyraFilterBar<
   /** Host-declared filter definitions, rendered in array order. The first 10,000 definitions and
    * nested collection entries are deeply snapshotted and frozen; assign a new array after changing them (the same array is ignored).
    * `null`/`undefined` is treated as an empty array rather than throwing. Choice options require
-   * string value/label data fields; malformed entries are omitted independently. Custom definitions
+   * string value/label data fields; malformed entries are omitted independently. Definitions and
+   * options are copied from their own enumerable data properties even when they are class instances,
+   * and one whose prototype cannot be read (a revoked or trapping Proxy) is omitted. A declared
+   * `defaultValue` is normalized like `value` (a foreign default such as `{}` reads as unset, and
+   * non-string array entries are dropped). Custom definitions
    * require a callable renderer and an adapter with a callable `valueFromEvent`. Exceptions thrown by
    * admitted renderers propagate.
    *
@@ -1272,7 +1317,15 @@ export class LyraFilterBar<
       } catch {
         return false;
       }
-    }).map((definition) => {
+    }).map((admitted) => {
+      // A declared default goes through the same field-value normalization as `value`, so a
+      // foreign default (`{}`, `[123]`) can never read as set while `reset()` restores nothing.
+      const definition = Object.prototype.hasOwnProperty.call(admitted, 'defaultValue')
+        ? Object.freeze({
+            ...admitted,
+            defaultValue: snapshotFilterFieldValue(admitted.defaultValue),
+          }) as LyraFilterBarFilterDefinition
+        : admitted;
       const choices = (definition as { options?: unknown }).options;
       if (choices === undefined) return definition;
       const options = (Array.isArray(choices) ? choices : []).filter((option) => {
@@ -1298,7 +1351,11 @@ export class LyraFilterBar<
    *  writes clone and freeze the record and each string-array field, bounded to 10,000 keys and
    *  10,000 array entries, so mutations never affect this component's state or a subsequent
    *  `lr-input` detail. Assign a new record after changes (the same record is ignored). `null`/`undefined` writes clear to the canonical
-   *  empty record while reads stay non-null.
+   *  empty record while reads stay non-null. A write that changes a filter's committed value
+   *  discards that filter's pending debounced draft, so the draft can no longer land later and
+   *  overwrite it; a draft whose filter the write leaves unchanged keeps going. After any value
+   *  change, each composed select, combobox and date input is re-synced to the committed value, so
+   *  an edit the host rejects by writing the previous value back does not stay on screen.
    *
    *  `LyraFilterBarValueFor<Defs>` narrows each key to the value type the matching entry in
    *  `filters` implies (see `LyraFilterBarDefinitionValue`) when this element is typed with a
@@ -1323,6 +1380,13 @@ export class LyraFilterBar<
       this.rawValue = EMPTY_VALUE;
     }
     this._value = this.normalizeValue(widened);
+    // A pending draft belongs to the committed value it was typed over. A write that changes that
+    // filter's committed value is authoritative, so the draft is discarded rather than left to land
+    // later and overwrite it; a draft whose filter the write left unchanged (an echo of another
+    // filter's commit) keeps going.
+    for (const id of [...this.debounceControllers.keys()]) {
+      if (!sameFieldValue(ownFieldValue(old, id), ownFieldValue(this._value, id))) this.cancelDebounce(id);
+    }
     this.requestUpdate('value', old);
   }
 
@@ -1533,6 +1597,9 @@ export class LyraFilterBar<
 
   private markTouched(id: string): void {
     if (this.disabled || this.touchedFilters.has(id)) return;
+    // A control the current schema no longer declares (unmounted, so blurred, by this very
+    // update) has nothing left to mark.
+    if (!this._filters.some((def) => def.filterId === id)) return;
     this.touchedFilters = new Set(this.touchedFilters).add(id);
   }
 
@@ -1678,7 +1745,11 @@ export class LyraFilterBar<
   ): void {
     const generation = ++this.chipFocusGeneration;
     if (!shouldRepairFocus) return;
+    // This removal owns its own, more specific landing (the cleared filter's control).
+    this.updateFocusGeneration += 1;
+    this.chipRemovalRepairPending = true;
     void this.updateComplete.then(() => {
+      this.chipRemovalRepairPending = false;
       if (!this.isConnected || this.disabled || generation !== this.chipFocusGeneration) return;
       const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
       const chip = chips[Math.min(index, chips.length - 1)];
@@ -1839,6 +1910,8 @@ export class LyraFilterBar<
     this.cancelDebounce();
     this.resetLostFocus = false;
     this.chipFocusGeneration += 1;
+    this.updateFocusGeneration += 1;
+    this.chipRemovalRepairPending = false;
     this.closeCheckboxMenus();
     this.schemaAbortController?.abort();
     this.schemaAbortController = undefined;
@@ -1869,7 +1942,9 @@ export class LyraFilterBar<
     }
     if (this.hasUpdated) {
       queueMicrotask(() => {
-        if (this.isConnected) this.syncTextControls();
+        if (!this.isConnected) return;
+        this.syncTextControls();
+        this.syncControlledPickers();
       });
     }
   }
@@ -1897,18 +1972,89 @@ export class LyraFilterBar<
     }
   }
 
+  /** The `.value=` a composed select, combobox or date input is bound to for one filter. */
+  private pickerBindingValue(def: LyraFilterBarControlDefinition): unknown {
+    if (def.type === 'combobox') {
+      const effective = this.renderedValue(def.filterId, this.valueFor(def));
+      if (def.multiple) return Array.isArray(effective) ? effective : [];
+      return typeof effective === 'string' ? effective : undefined;
+    }
+    const value = this.valueFor(def);
+    if (def.type === 'date' || def.type === 'date-range') return typeof value === 'string' ? value : '';
+    return typeof value === 'string' ? value : undefined;
+  }
+
+  /** Re-asserts each composed select, combobox and date input's bound value. Those bindings are
+   *  controlled, but Lit's dirty check compares against the last value it wrote, not the control's
+   *  live value: a host that rejects an edit by writing the previous `value` back, or a discarded
+   *  debounced pick, leaves the binding unchanged while the control still shows the rejected
+   *  selection. Only a control whose live value differs is written. */
+  private syncControlledPickers(): void {
+    const selector = [tag('select'), tag('combobox'), tag('date-input')]
+      .map((name) => `${name}[data-filter-id]`)
+      .join(', ');
+    const controls = this.renderRoot.querySelectorAll<HTMLElement & { value: unknown }>(selector);
+    if (controls.length === 0) return;
+    const definitions = new Map(this._filters.map((def) => [def.filterId, def]));
+    for (const control of controls) {
+      const def = definitions.get(control.dataset['filterId'] ?? '');
+      if (!def || def.type === 'chip' || def.type === 'custom' || def.type === 'text' ||
+        def.type === 'checkbox-menu') continue;
+      const intended = this.pickerBindingValue(def);
+      const live = control.value;
+      const same = Array.isArray(intended)
+        ? Array.isArray(live) && sameFieldValue(intended as readonly string[], live as readonly string[])
+        : (intended ?? '') === (live ?? '');
+      if (!same) control.value = intended;
+    }
+  }
+
   private get resetDisabled(): boolean {
     return this.disabled || this.loading ||
       !(this.hasChangedFilters || (this.activeFiltersDisplay !== 'changed' && this.hasActiveFilters));
   }
 
   private resetLostFocus = false;
+  /** Set in `willUpdate()` while focus is inside this shadow root: the index of the focused chip
+   *  (`-1` for any other focused part). `updated()` consumes it. */
+  private focusBeforeUpdate: number | undefined;
+  private updateFocusGeneration = 0;
+  private chipRemovalRepairPending = false;
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('disabled') && this.disabled) this.cancelDebounce();
-    this.resetLostFocus = shadowFocusTarget(this)?.matches('[part="reset-button"]') === true &&
+    const focused = shadowFocusTarget(this);
+    this.resetLostFocus = focused?.matches('[part="reset-button"]') === true &&
       this.resetDisabled;
+    this.focusBeforeUpdate = focused
+      ? Array.from(this.renderRoot.querySelectorAll('[part="chip"]')).indexOf(focused)
+      : undefined;
+  }
+
+  /** An update can unmount or disable the focused part -- a chip hidden by `activeFiltersDisplay`
+   *  or cleared by a `value` write, a control whose filter left the schema, every control under
+   *  `disabled`. Once the composed children have applied it, focus that was stranded moves to the
+   *  chip now at the same position, else the first focus target, else the group surface. Focus
+   *  that survived, or that the user moved elsewhere, is left alone. */
+  private repairFocusAfterUpdate(chipIndex: number): void {
+    const generation = ++this.updateFocusGeneration;
+    const children = Array.from(
+      this.renderRoot.querySelectorAll('[data-filter-id], [part="chip"], [part="reset-button"]'),
+    ).map((child) => (child as Partial<{ updateComplete: Promise<unknown> }>).updateComplete ?? Promise.resolve());
+    void Promise.all(children).then(() => {
+      // A newer update (re-enabling, a further value write) re-captures focus and owns the repair.
+      if (generation !== this.updateFocusGeneration || !this.isConnected || this.isUpdatePending) return;
+      const chips = this.renderRoot.querySelectorAll<HTMLElement>('[part="chip"]');
+      const chip = chipIndex >= 0 && chips.length > 0
+        ? chips[Math.min(chipIndex, chips.length - 1)]
+        : undefined;
+      const target =
+        (chip ? collectFocusableElements(chip)[0] : undefined) ??
+        collectFocusableElements(this)[0] ??
+        this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+      restoreComposedFocus(this, true, target);
+    }, () => undefined);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -1916,7 +2062,15 @@ export class LyraFilterBar<
     ensureLazyChildren(this, 'filter-bar');
     // Only a value or schema change, or a disable that discarded a draft, can leave a text field
     // showing something other than the authoritative value.
-    if (changed.has('value') || changed.has('filters') || changed.has('disabled')) this.syncTextControls();
+    if (changed.has('value') || changed.has('filters') || changed.has('disabled')) {
+      this.syncTextControls();
+      this.syncControlledPickers();
+    }
+    const focusBeforeUpdate = this.focusBeforeUpdate;
+    this.focusBeforeUpdate = undefined;
+    if (focusBeforeUpdate !== undefined && !this.resetLostFocus && !this.chipRemovalRepairPending) {
+      this.repairFocusAfterUpdate(focusBeforeUpdate);
+    }
     if (this.resetLostFocus) {
       this.resetLostFocus = false;
       const gen = ++this.chipFocusGeneration;
@@ -2114,8 +2268,7 @@ export class LyraFilterBar<
       part="filter-control"
       class="checkbox-menu"
       ?data-label-auto=${this.labelAutoAttribute(def)}
-    >
-      <lr-dropdown without-arrow
+    ><lr-dropdown without-arrow
         exportparts=${CHECKBOX_MENU_EXPORT_PARTS}
         data-filter-id=${def.filterId}
         aria-label=${def.label}
@@ -2123,8 +2276,7 @@ export class LyraFilterBar<
         .size=${size}
         ?disabled=${this.disabled}
         @focusout=${(e: Event) => this.onFieldFocusout(def.filterId, e)}
-      >
-        <lr-button
+      ><lr-button
           slot="trigger"
           exportparts=${CHECKBOX_MENU_TRIGGER_EXPORT_PARTS}
           appearance="outlined"
@@ -2142,8 +2294,7 @@ export class LyraFilterBar<
             : nothing}${errorText
             ? html`<span class="sr-only">${errorText}</span>`
             : nothing}</lr-button
-        >
-        ${def.options.map(
+        >${def.options.map(
           (option) => html`<lr-dropdown-item
             part="filter-control-option"
             type="checkbox"
@@ -2153,12 +2304,10 @@ export class LyraFilterBar<
             @lr-menu-item-change-request=${(event: Event) => this.onCheckboxMenuToggle(def, event)}
             >${this.renderStartAdornment(option.icon, 'icon')}${option.label}</lr-dropdown-item
           >`
-        )}
-      </lr-dropdown>
-      ${errorText
+        )}</lr-dropdown
+      >${errorText
         ? html`<span part="filter-control-error" aria-hidden="true">${errorText}</span>`
-        : nothing}
-    </div>`;
+        : nothing}</div>`;
   }
 
   private renderControl(
@@ -2238,6 +2387,7 @@ export class LyraFilterBar<
         : typeof effectiveValue === 'string'
         ? effectiveValue
         : undefined;
+      // `syncControlledPickers()` re-asserts this binding after a rejected or discarded edit.
       return html`<lr-combobox
         .strings=${this.strings}
         part="filter-control"
@@ -2375,10 +2525,11 @@ export class LyraFilterBar<
       : resolveAccessibleName(this, this.label) ?? nothing;
     const active = this.activeEntries;
     const activeDisplay = new Map(active.map((entry) => [entry.def.filterId, entry.display]));
-    return html`
-      <div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}>
-        <div part="controls">
-          ${this._filters
+    // Bound flush throughout: under an inherited preserving `white-space`, indentation between
+    // these block wrappers would render as blank lines.
+    return html`<div part="base" role="group" tabindex="-1" aria-label=${accessibleLabel}
+      ><div part="controls"
+        >${this._filters
             // A `'chip'` filter renders no control and claims no toolbar cell: its value is owned
             // by a widget elsewhere on the page and it participates only through the value record,
             // the active-filter chip row and `reset()`. Filtering here (rather than returning
@@ -2388,48 +2539,43 @@ export class LyraFilterBar<
             // `renderControl`'s own `'select'` fallback. Keyed on `'chip'` exactly, never on
             // "not a known type": an unrecognized `type` must still fall back to `<lr-select>`.
             .filter((def): def is LyraFilterBarControlDefinition => def.type !== 'chip')
-            .map((def) => html`<div part=${fieldPartNames(def.filterId)}>
-            ${this.renderControl(def, activeDisplay.get(def.filterId))}
-            <span
-              class="validation-spacer"
-              aria-hidden="true"
-              ?hidden=${this.rendersValidationError(def)}
-            ></span>
-          </div>`)}
-          <div class="actions">
-            <div class="reset-field">
-              <lr-button
+            .map((def) => html`<div part=${fieldPartNames(def.filterId)}
+              >${this.renderControl(def, activeDisplay.get(def.filterId))}<span
+                class="validation-spacer"
+                aria-hidden="true"
+                ?hidden=${this.rendersValidationError(def)}
+              ></span
+            ></div>`)}<div class="actions"
+          ><div class="reset-field"
+            ><lr-button
                 part="reset-button"
                 appearance="quiet"
                 ?disabled=${this.resetDisabled}
                 @click=${() => this.reset()}
-              >
-                ${this.localize('filterBarReset')}
-              </lr-button>
-              <span class="validation-spacer" aria-hidden="true"></span>
-            </div>
-            <span part="end" ?hidden=${!this.slotPresence.has('end')}>
-              <span class="end-actions"><slot name="end"></slot></span>
-              <span class="validation-spacer" aria-hidden="true"></span>
-            </span>
-          </div>
-          ${this.loading
-            ? html`<div class="reset-field">
-                <lr-spinner part="status"></lr-spinner>
-                <span class="validation-spacer" aria-hidden="true"></span>
-              </div>`
-            : nothing}
-        </div>
-        ${active.length > 0
+              >${this.localize('filterBarReset')}</lr-button
+              ><span class="validation-spacer" aria-hidden="true"></span
+            ></div
+            ><span part="end" ?hidden=${!this.slotPresence.has('end')}
+              ><span class="end-actions"><slot name="end"></slot></span
+              ><span class="validation-spacer" aria-hidden="true"></span
+            ></span
+          ></div
+          >${this.loading
+            ? html`<div class="reset-field"
+                ><lr-spinner part="status" .strings=${this.strings}></lr-spinner
+                ><span class="validation-spacer" aria-hidden="true"></span
+              ></div>`
+            : nothing}</div
+        >${active.length > 0
           ? html`<div
               part="active-filters"
               role="group"
               aria-label=${this.localize('filterBarActiveFilters')}
-            >
-              <lr-chip-group part="chips">
-                ${active.map(
+            ><lr-chip-group part="chips" .strings=${this.strings}
+                >${active.map(
                   ({ def, display }) => html`<lr-chip
                     part="chip"
+                    .strings=${this.strings}
                     ?removable=${!this.disabled}
                     value=${def.filterId}
                     @lr-remove=${(e: Event) => {
@@ -2445,12 +2591,9 @@ export class LyraFilterBar<
                     }}
                     >${bdi(def.label)}: ${bdi(display)}</lr-chip
                   >`
-                )}
-              </lr-chip-group>
-            </div>`
-          : nothing}
-      </div>
-    `;
+                )}</lr-chip-group
+              ></div>`
+          : nothing}</div>`;
   }
 }
 

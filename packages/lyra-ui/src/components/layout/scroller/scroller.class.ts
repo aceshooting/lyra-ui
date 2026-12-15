@@ -6,11 +6,12 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { property, query, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { declaredDefaultConverter, blankNumberConverter } from '../../../internal/converters.js';
+import { literalSetConverter, blankNumberConverter } from '../../../internal/converters.js';
 import { finiteRange } from '../../../internal/numbers.js';
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './scroller.styles.js';
-import { shadowFocusTarget } from '../../../internal/active-element.js';
+import { repairControlFocusOnUpdate } from '../../../internal/control-focus-repair.js';
+import { motionScrollBehavior } from '../../../internal/motion.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { scrollEdgePosition } from '../../../internal/scroll-overflow.js';
@@ -21,6 +22,7 @@ import { LYRA_DEFAULT_scrollNext, LYRA_DEFAULT_scrollPrevious } from '../../../i
 import { LYRA_DEFAULT_scrollerLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+const ORIENTATION = literalSetConverter<LyraOrientation>(['horizontal', 'vertical'], 'horizontal');
 
 const CONTAINED_KEYS = new Set([
   'Enter',
@@ -106,9 +108,21 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     () => this.renderRoot?.querySelector<HTMLElement>('[part="viewport"]') ?? null,
   );
 
-  /** Scroll axis: `horizontal` scrolls inline, `vertical` scrolls block. */
-  @property({ reflect: true, converter: declaredDefaultConverter<LyraOrientation>('horizontal') })
-  orientation: LyraOrientation = 'horizontal';
+  private _orientation: LyraOrientation = 'horizontal';
+  /** Scroll axis: `horizontal` scrolls inline, `vertical` scrolls block. An unsupported attribute
+   *  value or property write falls back to `horizontal`, and the reflected attribute is repaired to
+   *  match, so the rendered axis and the scrolling axis never disagree. */
+  @property({ reflect: true, converter: ORIENTATION })
+  get orientation(): LyraOrientation {
+    return this._orientation;
+  }
+  set orientation(next: LyraOrientation) {
+    const normalized = ORIENTATION.normalizeReflected(this, 'orientation', next);
+    const old = this._orientation;
+    if (old === normalized) return;
+    this._orientation = normalized;
+    this.requestUpdate('orientation', old);
+  }
   /** Renders previous/next buttons that scroll the viewport along its `orientation`. A horizontal
    *  scroller with controls hides its native scrollbar (touch, wheel, trackpad and keyboard
    *  scrolling remain); a vertical one keeps it. Defaults to `false`. */
@@ -135,6 +149,13 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   private readonly scrollFrame = new OwnedFrame(this);
   private ownerRealmGeneration = 0;
   private edgeUpdatePending = false;
+
+  constructor() {
+    super();
+    // A focused previous/next control that an update disables (an edge reached, the measurement
+    // reset) or removes (`controls` turned off) hands focus to the viewport instead of dropping it.
+    repairControlFocusOnUpdate(this, () => [this.viewport], { siblings: false });
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -196,13 +217,6 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
     });
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
-    super.willUpdate(changed);
-    const active = this.hasUpdated ? shadowFocusTarget(this) : null;
-    if (active?.matches('[part~="previous"]') ? this.atStart : active?.matches('[part~="next"]') && this.atEnd)
-      this.viewport?.focus();
-  }
-
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     if (changed.has('orientation') || changed.has('controls'))
@@ -218,7 +232,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
         scrollLeft: 0,
         scrollTop: 0,
       };
-    const horizontal = this.orientation === 'horizontal';
+    const horizontal = this.orientation !== 'vertical';
     const scrollLeft = viewport.scrollLeft;
     const rtl =
       horizontal &&
@@ -282,7 +296,7 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
   private scrollByDirection(direction: -1 | 1): void {
     const viewport = this.viewport;
     if (!viewport) return;
-    const horizontal = this.orientation === 'horizontal';
+    const horizontal = this.orientation !== 'vertical';
     const step = this.safeScrollStep;
     const amount =
       step > 0
@@ -292,33 +306,42 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
         : Math.max(1, viewport.clientHeight * 0.8);
     const physicalDirection =
       horizontal && this.effectiveDirection === 'rtl' ? -direction : direction;
+    // `auto` defers to the viewport's computed `scroll-behavior` (smooth by default, an author
+    // `::part(viewport)` override otherwise); reduced motion, including an inherited
+    // `data-lr-motion="reduce"`, scrolls instantly.
+    const behavior = motionScrollBehavior(this, 'auto');
     viewport.scrollBy(
       horizontal
-        ? { left: amount * physicalDirection }
-        : { top: amount * direction }
+        ? { left: amount * physicalDirection, behavior }
+        : { top: amount * direction, behavior }
     );
   }
 
   private scrollToEdge(edge: 'start' | 'end'): void {
     const viewport = this.viewport;
     if (!viewport) return;
-    const horizontal = this.orientation === 'horizontal';
+    const horizontal = this.orientation !== 'vertical';
+    const behavior = motionScrollBehavior(this, 'auto');
     if (horizontal) {
       const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
       const rtl = this.effectiveDirection === 'rtl';
-      viewport.scrollTo({ left: edge === 'start' ? 0 : rtl ? -max : max });
+      viewport.scrollTo({ left: edge === 'start' ? 0 : rtl ? -max : max, behavior });
     } else {
-      viewport.scrollTo({ top: edge === 'start' ? 0 : viewport.scrollHeight });
+      viewport.scrollTo({ top: edge === 'start' ? 0 : viewport.scrollHeight, behavior });
     }
   }
 
   override render(): TemplateResult {
+    // A present host `aria-label` attribute wins; an explicit empty one, or an empty
+    // `accessibleLabel` with no attribute at all, deliberately blanks the viewport name.
+    const authored = this.getAttribute('aria-label');
     const label =
-      (hostAriaLabel(this) === '' || this.accessibleLabel === '')
+      (hostAriaLabel(this) === '' || (authored === null && this.accessibleLabel === ''))
         ? ''
         : resolveAccessibleName(this, this.label, this.localize('scrollerLabel'));
-    return html`<div part="base" @keydown=${this.onBaseKeyDown}>
-      ${this.controls
+    // Children are bound flush: the template must not add text that a `white-space: pre*` host
+    // context would render as blank lines inside these block containers.
+    return html`<div part="base" @keydown=${this.onBaseKeyDown}>${this.controls
         ? html`<button
             part="control previous"
             type="button"
@@ -326,32 +349,22 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
             ?disabled=${!this.measured || this.atStart}
             @click=${() => this.scrollByDirection(-1)}
             @dblclick=${() => this.scrollToEdge('start')}
-          >
-            <span part="previous-glyph" aria-hidden="true">${chevronIcon()}</span>
-          </button>`
-        : nothing}
-      <div class="viewport-wrap">
-        <span
+          ><span part="previous-glyph" aria-hidden="true">${chevronIcon()}</span></button>`
+        : nothing}<div class="viewport-wrap"><span
           part="start-shadow"
           aria-hidden="true"
           ?hidden=${!this.measured || this.withoutShadow || this.atStart}
-        ></span>
-        <div
+        ></span><div
           part="viewport"
           role="region"
           aria-label=${label}
           tabindex="0"
           @scroll=${this.onScroll}
-        >
-          <div part="content"><slot @slotchange=${this.onSlotChange}></slot></div>
-        </div>
-        <span
+        ><div part="content"><slot @slotchange=${this.onSlotChange}></slot></div></div><span
           part="end-shadow"
           aria-hidden="true"
           ?hidden=${!this.measured || this.withoutShadow || this.atEnd}
-        ></span>
-      </div>
-      ${this.controls
+        ></span></div>${this.controls
         ? html`<button
             part="control next"
             type="button"
@@ -359,11 +372,8 @@ export class LyraScroller extends LyraElement<LyraScrollerEventMap> {
             ?disabled=${!this.measured || this.atEnd}
             @click=${() => this.scrollByDirection(1)}
             @dblclick=${() => this.scrollToEdge('end')}
-          >
-            <span part="next-glyph" aria-hidden="true">${chevronIcon()}</span>
-          </button>`
-        : nothing}
-    </div>`;
+          ><span part="next-glyph" aria-hidden="true">${chevronIcon()}</span></button>`
+        : nothing}</div>`;
   }
 }
 

@@ -2,7 +2,7 @@ import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { resolveHeadingLevel, type LyraResolvedHeadingLevel } from '../../../internal/heading-level.js';
@@ -37,6 +37,8 @@ export type {
   LyraAccordionHeadingLevel,
   LyraAccordionIconPlacement,
 } from './accordion-types.js';
+
+const ACCORDION_ITEM_ICON_PLACEMENT = literalSetConverter<LyraAccordionIconPlacement>(['start', 'end'], 'end');
 
 const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
   ['filled', 'outlined', 'filled-outlined', 'plain'],
@@ -78,7 +80,8 @@ const ACCORDION_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
  *   Filled-outlined item background.
  * @cssprop [--lr-accordion-item-button-hover-bg=var(--lr-color-brand-quiet)] - Trigger hover
  *   background.
- * @cssprop [--lr-accordion-item-button-active-bg=color-mix(...)] - Trigger pressed background.
+ * @cssprop [--lr-accordion-item-button-active-bg=color-mix(...)] - Trigger pressed background;
+ *   unset, it mixes from `--lr-accordion-item-button-hover-bg`.
  * @cssprop [--lr-accordion-item-spacing=var(--lr-form-control-padding-inline)] - Header/content
  *   spacing.
  * @cssprop [--lr-accordion-item-summary-padding-block=var(--lr-accordion-item-spacing)] - Trigger
@@ -153,8 +156,9 @@ export class LyraAccordionItem extends LyraElement {
     );
   }
 
-  /** Text shown in the trigger. Rich content belongs in the `label` slot. */
-  @property() label = '';
+  /** Text shown in the trigger. Rich content belongs in the `label` slot. Removing the attribute
+   *  restores the empty default. */
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /**
    * Whether the panel is expanded. Assigning it uses the owning accordion's cancelable lifecycle.
@@ -179,13 +183,26 @@ export class LyraAccordionItem extends LyraElement {
   /** Disables the item so it cannot be toggled. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Heading level from 1–6, or `none`; every other value uses h3. */
-  @property({ attribute: 'heading-level', reflect: true })
+  /** Heading level from 1–6, or `none`; every other value uses h3, and removing the attribute
+   *  restores `'3'`. */
+  @property({ attribute: 'heading-level', reflect: true, converter: declaredDefaultConverter('3') })
   headingLevel: LyraAccordionHeadingLevel = '3';
 
-  /** Whether the icon appears before or after the label. */
-  @property({ attribute: 'icon-placement', reflect: true })
-  iconPlacement: LyraAccordionIconPlacement = 'end';
+  /** Whether the icon appears before or after the label. An unsupported value, or removing the
+   *  attribute, normalizes to `'end'`.
+   *  @default 'end' */
+  @property({ attribute: 'icon-placement', reflect: true, converter: ACCORDION_ITEM_ICON_PLACEMENT })
+  get iconPlacement(): LyraAccordionIconPlacement {
+    return this._iconPlacement;
+  }
+  set iconPlacement(next: LyraAccordionIconPlacement) {
+    const value = ACCORDION_ITEM_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
+    const old = this._iconPlacement;
+    if (value === old) return;
+    this._iconPlacement = value;
+    this.requestUpdate('iconPlacement', old);
+  }
+  private _iconPlacement: LyraAccordionIconPlacement = 'end';
 
   /** Visual treatment inherited non-destructively from the owning accordion. */
   @property({ reflect: true, converter: ACCORDION_APPEARANCE })
@@ -253,14 +270,11 @@ export class LyraAccordionItem extends LyraElement {
     super.requestUpdate(...args);
   }
 
-  protected override willUpdate(changed: PropertyValues<this>): void {
-    super.willUpdate(changed);
-    // `hostDescribedBy` is private, so it is not a key of the public `PropertyValues<this>`.
-    if ((changed as PropertyValues).has('hostDescribedBy')) this.syncHostDescription();
-  }
-
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
+    // write while the first update is already rendering, and Lit drops that change record.
+    this.syncHostDescription();
     if (changed.has('disabled')) notifyAccordionItemStateChanged(this);
   }
 
@@ -383,7 +397,9 @@ export class LyraAccordionItem extends LyraElement {
   }
 
   private get effectiveIconPlacement(): LyraAccordionIconPlacement {
-    return accordionItemOwnerContext(this)?.iconPlacement ?? this.iconPlacement;
+    return ACCORDION_ITEM_ICON_PLACEMENT.normalize(
+      accordionItemOwnerContext(this)?.iconPlacement ?? this.iconPlacement
+    );
   }
 
   override render(): TemplateResult {
@@ -403,40 +419,36 @@ export class LyraAccordionItem extends LyraElement {
       tabindex=${this.disabled || (!this.isTabbable && accordionItemOwnerContext(this)) ? '-1' : '0'}
       ?disabled=${this.disabled}
       @click=${this.onTrigger}
-    >
-      <span part="label">
-        <span id="label" aria-hidden="true" inert ?hidden=${!hasLabel}>
-          <slot name="label"></slot>
-        </span>
-        ${hasLabel ? '' : fallbackLabel}
-      </span>
-      ${renderInertPresentation(
+    ><span part="label"
+        ><span id="label" aria-hidden="true" inert ?hidden=${!hasLabel}
+          ><slot name="label"></slot
+        ></span
+        >${hasLabel ? '' : fallbackLabel}</span
+      >${renderInertPresentation(
         html`<slot name="icon"><span class="default-icon"></span></slot>`,
         { part: 'icon' }
-      )}
-    </button>`;
+      )}</button>`;
 
+    // Bound flush: an inherited preserving `white-space` would otherwise render the template's own
+    // line breaks inside the wrapper and the trigger label.
     return html`<div
       part="accordion-item"
       data-appearance=${this.effectiveAppearance}
       data-icon-placement=${this.effectiveIconPlacement}
-    >
-      ${level ? this.heading(level, button) : button}
-      <div
+    >${level ? this.heading(level, button) : button}<div
         id="panel"
         part="panel"
         role="region"
         aria-labelledby="trigger"
         aria-hidden=${this.expanded ? 'false' : 'true'}
         ?inert=${!this.expanded && !this.settledClosed}
-      >
-        <div
+      ><div
           class="panel-clip"
           hidden=${this.settledClosed ? 'until-found' : nothing}
           @beforematch=${this.onBeforeMatch}
-        ><slot part="content"></slot></div>
-      </div>
-    </div>`;
+        ><slot part="content"></slot></div
+      ></div
+    ></div>`;
   }
 }
 declare global {

@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { captureFocusContinuity } from '../../../internal/active-element.js';
+import { declaredDefaultConverter } from '../../../internal/converters.js';
 import { closeIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { tag } from '../../../internal/prefix.js';
@@ -71,11 +72,13 @@ export class LyraTab extends LyraElement<LyraTabEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
-  /** The `name` of the `<lr-tab-panel>` this tab reveals. */
-  @property({ reflect: true }) panel = '';
+  /** The `name` of the `<lr-tab-panel>` this tab reveals. Removing the attribute restores the
+   *  empty default. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) panel = '';
 
-  /** Optional navigation URL for the owning group's native tab link. */
-  @property({ reflect: true }) href = '';
+  /** Optional navigation URL for the owning group's native tab link. Removing the attribute
+   *  restores the empty default. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) href = '';
 
   /** Removes the tab from keyboard navigation and prevents activation. */
   @property({ type: Boolean, reflect: true }) disabled = false;

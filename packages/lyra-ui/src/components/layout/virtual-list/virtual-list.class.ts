@@ -39,6 +39,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { styles } from './virtual-list.styles.js';
 
 /** Fallback per-row height (px) used for any row that hasn't been measured
@@ -94,21 +95,34 @@ function virtualListGroupsChanged(
   oldValue: unknown
 ): boolean {
   if (value === oldValue) return false;
-  const next = value as readonly LyraVirtualListGroup[] | undefined;
-  const previous = oldValue as readonly LyraVirtualListGroup[] | undefined;
-  if (next == null || previous == null) return next !== previous;
-  if (next.length !== previous.length) return true;
-  for (let index = 0; index < next.length; index += 1) {
-    const a = next[index]!;
-    const b = previous[index]!;
-    if (a.key !== b.key || a.label !== b.label || a.startIndex !== b.startIndex) return true;
+  if (value == null || oldValue == null) return true;
+  // A non-array, a hole or a non-object entry has no fields to compare; treat it as a change and
+  // let the normalizer ignore it, rather than throwing out of a property setter.
+  if (!isRuntimeArray(value) || !isRuntimeArray(oldValue)) return true;
+  try {
+    if (value.length !== oldValue.length) return true;
+    for (let index = 0; index < value.length; index += 1) {
+      const a: unknown = value[index];
+      const b: unknown = oldValue[index];
+      if (a === b && (Object.hasOwn(value, index) === Object.hasOwn(oldValue, index))) continue;
+      if (!isGroupRecord(a) || !isGroupRecord(b)) return true;
+      if (a.key !== b.key || a.label !== b.label || a.startIndex !== b.startIndex) return true;
+    }
+  } catch {
+    return true;
   }
   return false;
+}
+
+function isGroupRecord(value: unknown): value is LyraVirtualListGroup {
+  return typeof value === 'object' && value !== null;
 }
 
 /** The ARIA role pairing each rendered row participates in -- see `itemRole`'s own doc for what
  *  each value maps to. */
 export type LyraVirtualListItemRole = 'listitem' | 'row';
+
+const ITEM_ROLE = literalSetConverter<LyraVirtualListItemRole>(['listitem', 'row'], 'listitem');
 
 /**
  * Where `renderItem`'s output is instantiated.
@@ -142,7 +156,7 @@ export type LyraVirtualListRowHeight = number | 'auto';
 
 function normalizeRowHeight(value: unknown): LyraVirtualListRowHeight {
   if (value === 'auto') return 'auto';
-  const numeric = typeof value === 'number' ? value : Number(value);
+  const numeric = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : Number.NaN;
   return Number.isFinite(numeric) && numeric > 0 ? numeric : 'auto';
 }
 
@@ -186,11 +200,92 @@ export type LyraVirtualListSource<T = unknown> =
 function isIndexedSource<T>(
   source: LyraVirtualListSource<T>,
 ): source is LyraVirtualListIndexedSource<T> {
+  // Only ever handed a `resolveVirtualListSource()` result (a real array or a guarded view), on
+  // which `Array.isArray` cannot throw, so the hot paths skip the defensive wrapper.
   return !Array.isArray(source);
 }
 
+const EMPTY_ITEMS: readonly never[] = Object.freeze([]);
+
+/** Reads `name` off a caller-supplied indexed source and calls it when it is callable. A missing,
+ *  non-callable or throwing member (or a revoked proxy) yields `undefined`, never an exception. */
+function callSourceMember(source: object, name: 'itemAt' | 'keyAt' | 'indexOfKey', argument: unknown): unknown {
+  try {
+    const member: unknown = Reflect.get(source, name);
+    return typeof member === 'function' ? Reflect.apply(member, source, [argument]) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function hasCallableSourceMember(source: object, name: 'itemAt' | 'keyAt' | 'indexOfKey'): boolean {
+  try {
+    return typeof Reflect.get(source, name) === 'function';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The fail-safe view of one caller indexed source. Every read happens at call time (a source may
+ * swap its count or closures and call `requestUpdate()`), but a throwing or non-numeric `count`
+ * reads as `0`, a source without a callable `itemAt` reads as empty, and a non-callable or
+ * throwing `keyAt`/`indexOfKey` behaves as absent. One view per source keeps its identity stable.
+ */
+const guardedIndexedSources = new WeakMap<object, LyraVirtualListIndexedSource<unknown>>();
+function guardedIndexedSource(source: object): LyraVirtualListIndexedSource<unknown> {
+  let guarded = guardedIndexedSources.get(source);
+  if (guarded) return guarded;
+  const keyAt = (index: number): string | number => {
+    const key = callSourceMember(source, 'keyAt', index);
+    return typeof key === 'string' || typeof key === 'number' ? key : index;
+  };
+  const indexOfKey = (key: string | number): number => {
+    const index = callSourceMember(source, 'indexOfKey', key);
+    return typeof index === 'number' ? index : -1;
+  };
+  guarded = Object.freeze({
+    get count(): number {
+      if (!hasCallableSourceMember(source, 'itemAt')) return 0;
+      try {
+        return finiteCount((source as { count?: unknown }).count as number);
+      } catch {
+        return 0;
+      }
+    },
+    itemAt: (index: number): unknown => callSourceMember(source, 'itemAt', index),
+    get keyAt() {
+      return hasCallableSourceMember(source, 'keyAt') ? keyAt : undefined;
+    },
+    get indexOfKey() {
+      return hasCallableSourceMember(source, 'indexOfKey') ? indexOfKey : undefined;
+    },
+  });
+  guardedIndexedSources.set(source, guarded);
+  return guarded;
+}
+
+/** Resolves the raw `source ?? items` value to a renderable collection: arrays pass through, any
+ *  other object becomes its guarded indexed view, and `null`/primitives become an empty list. */
+function resolveVirtualListSource(value: unknown): LyraVirtualListSource<unknown> {
+  if (isRuntimeArray(value)) return value;
+  if ((typeof value === 'object' && value !== null) || typeof value === 'function') {
+    return guardedIndexedSource(value);
+  }
+  return EMPTY_ITEMS;
+}
+
+/** Element-wise identity over `length` positions, holes included: `every()` skips holes, which
+ *  would call a hole filled by a later assignment unchanged. */
+function samePrefix(a: readonly unknown[], b: readonly unknown[], length: number): boolean {
+  for (let index = 0; index < length; index += 1) {
+    if (Object.hasOwn(a, index) !== Object.hasOwn(b, index) || !Object.is(a[index], b[index])) return false;
+  }
+  return true;
+}
+
 function sameSequence(a: unknown, b: unknown): boolean {
-  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item, index) => item === b[index]);
+  return isRuntimeArray(a) && isRuntimeArray(b) && a.length === b.length && samePrefix(a, b, a.length);
 }
 
 /** `Node.ELEMENT_NODE`, spelled out so the check below needs no live `Node` binding (the value is
@@ -410,7 +505,8 @@ export interface LyraVirtualListEventMap {
  * Public collection properties take bounded (10,000 entries, 50,000 nested values), clone-owned
  * readonly snapshots; use an indexed `source` beyond that. Create a new collection and reassign it
  * after changes; mutating the assigned array does not update the view. The row holding focus stays
- * mounted outside the window until focus leaves it.
+ * mounted outside the window until focus leaves it; with an array source it is followed by
+ * identity, so an insert, delete or reorder that shifts its index keeps it mounted and focused.
  *
  * @customElement lr-virtual-list
  * @event lr-load-more - Fired once per approach to the bottom of the list
@@ -513,7 +609,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /**
    * The full (non-windowed) item collection. Preserved as the array-compatible source when
    * `source` is unset.
-   * Assign a new array to update: mutating an array and assigning it again does not.
+   * Assign a new array to update: mutating an array and assigning it again does not. `null`,
+   * `undefined` or any other non-array value renders an empty list.
    */
   @property({ attribute: false }) items: readonly T[] = [];
 
@@ -525,6 +622,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
    * allocating an `Array(0…count)` merely to feed the virtualizer. After mutating an indexed
    * source's count or callback closures, call `requestUpdate()` to refresh identities, active-key
    * lookup and measured geometry; this remains effective when a property update is pending.
+   * A malformed source renders empty instead of throwing: an object without a callable `itemAt`,
+   * a throwing or non-numeric `count`, or a revoked proxy. A non-callable or throwing
+   * `keyAt`/`indexOfKey` is treated as absent.
    */
   @property({ attribute: false }) source?: LyraVirtualListSource<T>;
 
@@ -548,7 +648,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   ) => string | number) | undefined;
 
   /** Measured group markers inserted immediately before their first row's `startIndex`. Non-object
-   * entries, invalid indexes, and duplicate indexes are ignored during rendering. An entry whose `label` is
+   * entries (including `null` and holes), invalid indexes, and duplicate indexes are ignored during
+   * rendering, and never make the assignment throw. An entry whose `label` is
    * the empty string renders no `[part="group"]` marker at all — it is a pure
    * position anchor, for a host that renders its own group header as an
    * ordinary row (and would otherwise get two stacked headers) but still needs
@@ -572,10 +673,22 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   ) => unknown;
 
   /** `'auto'` (default) measures each row's real height via `ResizeObserver`;
-   *  a positive number fixes every row to that many pixels. Numeric markup attributes are parsed
-   *  into numbers; invalid markup safely canonicalizes to `'auto'`. */
+   *  a positive number fixes every row to that many pixels. Numeric markup attributes and numeric
+   *  strings written to the property are parsed into numbers; any other value (negative, zero,
+   *  non-finite, unparseable) canonicalizes to `'auto'` on readback.
+   *  @default 'auto' */
   @property({ attribute: 'row-height', converter: rowHeightConverter })
-  rowHeight: LyraVirtualListRowHeight = 'auto';
+  get rowHeight(): LyraVirtualListRowHeight {
+    return this._rowHeight;
+  }
+  set rowHeight(next: LyraVirtualListRowHeight) {
+    const normalized = normalizeRowHeight(next);
+    const previous = this._rowHeight;
+    if (previous === normalized) return;
+    this._rowHeight = normalized;
+    this.requestUpdate('rowHeight', previous);
+  }
+  private _rowHeight: LyraVirtualListRowHeight = 'auto';
 
   /** Number of equal-width cells per visual row (1–64), or auto to fit min-cell-width.
    * Group markers and table-row semantics use a single column. */
@@ -599,9 +712,21 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   /** `'listitem'` (default) maps to `role="list"`/`role="listitem"` with
    *  `aria-setsize`/`aria-posinset`. `'row'` maps to `role="rowgroup"`/`role="row"` with
    *  `aria-rowindex` instead -- for a consumer composing a virtualized `role="table"` (see
-   *  `<lr-dataset-viewer>`). */
-  @property({ attribute: 'item-role' }) itemRole: LyraVirtualListItemRole =
-    'listitem';
+   *  `<lr-dataset-viewer>`). Removing the attribute, or an unsupported attribute value or property
+   *  write, reads back `'listitem'`. Not reflected.
+   *  @default 'listitem' */
+  @property({ attribute: 'item-role', converter: ITEM_ROLE })
+  get itemRole(): LyraVirtualListItemRole {
+    return this._itemRole;
+  }
+  set itemRole(next: LyraVirtualListItemRole) {
+    const normalized = ITEM_ROLE.normalize(next);
+    const previous = this._itemRole;
+    if (previous === normalized) return;
+    this._itemRole = normalized;
+    this.requestUpdate('itemRole', previous);
+  }
+  private _itemRole: LyraVirtualListItemRole = 'listitem';
 
   private _rowProjection: LyraVirtualListRowProjection = 'shadow';
 
@@ -843,6 +968,22 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (Math.abs(physical - metrics.rawScrollTop) <= 1.1) {
       this.scrollRoundingAnchor = { physical: metrics.rawScrollTop, logical };
     }
+  }
+
+  /** Sum of an element's two padding widths on one axis of its (horizontal) writing mode. */
+  private paddingSum(element: HTMLElement, axis: 'block' | 'inline'): number {
+    const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+    if (!style) return 0;
+    const [first, second] = axis === 'block'
+      ? [style.paddingTop, style.paddingBottom]
+      : [style.paddingLeft, style.paddingRight];
+    return finiteNumber(parseFloat(first), 0) + finiteNumber(parseFloat(second), 0);
+  }
+
+  /** The scrollport's content-box inline size (client width less inline padding), the same box a
+   *  ResizeObserver delivery's contentRect reports. */
+  private contentInlineSize(element: HTMLElement): number {
+    return Math.max(0, element.clientWidth - this.paddingSum(element, 'inline'));
   }
 
   private readScrollMetrics(): ReturnType<LyraVirtualList['readPhysicalScrollMetrics']> {
@@ -1110,6 +1251,8 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
   private offsetDirtyStart = 0;
   private appendIdentityStart = -1;
   private identityIndices = new Map<string, number>();
+  /** The internal identity each mounted `[part="row"]` wrapper was rendered for. */
+  private readonly rowIdentityByElement = new WeakMap<Element, string>();
   private keyIndices = new Map<string, number>();
   private keyOccurrences = new Map<string, number>();
   private groupPrefixDirty = true;
@@ -1501,10 +1644,10 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     this.appendIdentityStart = -1;
     const previous = changed.has('source') ? changed.get('source') : changed.get('items');
     const current = this.effectiveSource;
-    if (sequence && Array.isArray(previous) && Array.isArray(current) &&
+    if (sequence && isRuntimeArray(previous) && isRuntimeArray(current) &&
         previous.length < current.length && previous.length === this.rowIdentities.length &&
         !changed.has('keyFunction') && !changed.has('groups') && !changed.has('rowHeight') &&
-        previous.every((item, index) => Object.is(item, current[index]))) {
+        samePrefix(previous, current, previous.length)) {
       this.appendIdentityStart = previous.length;
     }
     if (sequence || changed.has('keyFunction')) this.identitiesDirty = true;
@@ -1646,8 +1789,18 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return normalized === 'auto' ? null : normalized;
   }
 
+  private resolvedSourceInput: unknown = EMPTY_ITEMS;
+  private resolvedSource: LyraVirtualListSource<T> = EMPTY_ITEMS;
+
+  /** `source ?? items`, resolved once per input identity into a collection every path can read
+   *  without throwing -- see `resolveVirtualListSource()`. */
   private get effectiveSource(): LyraVirtualListSource<T> {
-    return this.source ?? this.items;
+    const input: unknown = this.source ?? this.items;
+    if (input !== this.resolvedSourceInput) {
+      this.resolvedSourceInput = input;
+      this.resolvedSource = resolveVirtualListSource(input) as LyraVirtualListSource<T>;
+    }
+    return this.resolvedSource;
   }
 
   private get itemCount(): number {
@@ -2148,10 +2301,13 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           this.syncExternalScrollMetrics();
           return;
         }
-        const entry = entries[0];
-        if (!entry) return;
-        this.viewportHeight =
-          entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+        // The same metric every other path reads (`readPhysicalScrollMetrics()`): the scrollport's
+        // client height -- the delivered content box plus padding, excluding borders and a
+        // horizontal scrollbar. Its border box would alternate with that value and over-report
+        // the visible band.
+        if (!baseEntry) return;
+        const height = finiteAdd(baseEntry.contentRect.height, this.paddingSum(base, 'block'));
+        if (this.viewportHeight !== height) this.viewportHeight = height;
       });
       this.containerResizeObserver = observer;
       observer.observe(base);
@@ -2180,7 +2336,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         this.scrollContainer !== base ||
         !this.isCurrentOwnerWork(ownerDocument, generation)
       ) return;
-      this.viewportWidth = base.clientWidth;
+      // The content box, matching the ResizeObserver's contentRect width: gallery cells lay out
+      // inside the scrollport's padding, which clientWidth would include.
+      this.viewportWidth = this.contentInlineSize(base);
       const metrics = this.readScrollMetrics();
       if (!metrics) return;
       if (this.viewportHeight !== metrics.viewportHeight)
@@ -2246,18 +2404,20 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // driving scroll-linked layout gets exactly one notification per frame,
     // already in sync with the range recompute.
     this.scrollFrame.schedule(() => {
+      // One geometry read per frame: the external branch's read is also the current position.
+      let current: ReturnType<LyraVirtualList['readScrollMetrics']> | undefined;
       if (this.externalMetricsPending) {
         this.externalMetricsPending = false;
-        const metrics = this.readScrollMetrics();
-        if (metrics) {
-          this.pendingScrollTop = metrics.scrollTop;
-          if (this.viewportHeight !== metrics.viewportHeight)
-            this.viewportHeight = metrics.viewportHeight;
+        current = this.readScrollMetrics();
+        if (current) {
+          this.pendingScrollTop = current.scrollTop;
+          if (this.viewportHeight !== current.viewportHeight)
+            this.viewportHeight = current.viewportHeight;
         }
       }
       if (this.pendingScrollTop !== null) {
         // A programmatic jump can supersede the scroll event before its coalescing frame runs.
-        const current = this.readScrollMetrics();
+        if (current === undefined) current = this.readScrollMetrics();
         const scrollTop = current?.scrollTop ?? this.pendingScrollTop;
         this.noteRawScrollTop(current?.rawScrollTop ?? scrollTop);
         this.pendingScrollTop = null;
@@ -2806,16 +2966,28 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     return null;
   }
 
-  /** The focused row's index when it sits outside the window: it stays mounted until focus leaves. */
+  /** The focused row's CURRENT index when it sits outside the window: it stays mounted until focus
+   *  leaves. An array row is followed by its occurrence-safe identity through the identity index
+   *  (O(1)), so a prepend, insert, delete or reorder that moves it keeps it mounted under its new
+   *  index; a row whose identity left the collection is released. An indexed-source row's identity
+   *  includes its index, so only its rendered index can still name it. */
   private focusedRowOutsideWindow(includeInside = false): number {
     const node = this.rowContaining(deepActiveElementIn(this.ownerDocument));
     if (!node) return -1;
-    const index = Number(node.getAttribute('data-row-index'));
-    return Number.isInteger(index) && index >= 0 && index < this.itemCount &&
-      (includeInside || index < this.renderStart || index > this.renderEnd) &&
-      node.getAttribute('data-row-key') === domKeyToken(this.keyOf(this.itemAt(index), index))
-      ? index
-      : -1;
+    const n = this.itemCount;
+    let index: number;
+    if (isIndexedSource(this.effectiveSource)) {
+      index = Number(node.getAttribute('data-row-index'));
+      if (
+        !Number.isInteger(index) || index < 0 || index >= n ||
+        node.getAttribute('data-row-key') !== domKeyToken(this.keyOf(this.itemAt(index), index))
+      ) return -1;
+    } else {
+      const identity = this.rowIdentityByElement.get(node);
+      index = identity === undefined ? -1 : this.identityIndices.get(identity) ?? -1;
+      if (index < 0 || index >= n) return -1;
+    }
+    return includeInside || index < this.renderStart || index > this.renderEnd ? index : -1;
   }
 
   /** True while a window commit runs: the blur of a row it moves is not focus leaving that row. */
@@ -2892,10 +3064,16 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     const transparent = this.composition.profile !== undefined;
     const group = transparent ? undefined : this.normalizedGroups[this.groupCountThrough(index) - 1];
     const description = group && this.groupLabel(group);
-    return html`
-      <div
+    return html`<div
         part="row"
-        ${ref(element => { if (element) this.rowElements.set(identity, element as HTMLElement); else this.rowElements.delete(identity); })}
+        ${ref(element => {
+          if (!element) {
+            this.rowElements.delete(identity);
+            return;
+          }
+          this.rowElements.set(identity, element as HTMLElement);
+          this.rowIdentityByElement.set(element, identity);
+        })}
         role=${transparent ? 'presentation' : isRowMode ? 'row' : 'listitem'}
         aria-description=${description || nothing}
         data-row-key=${domKeyToken(key)}
@@ -2911,12 +3089,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
           blockSize: this.gridColumns ? `${this.fixedRowHeight}px` : undefined,
           '--_lr-virtual-list-row-offset': `${top}px`,
         })}
-      >
-        ${this.projectionActive
+      >${this.projectionActive
           ? html`<slot ?data-gallery-cell=${this.gridColumns > 0} name=${this.rowSlotName(identity)}></slot>`
-          : this.renderItem(item, index)}
-      </div>
-    `;
+          : this.renderItem(item, index)}</div>`;
   }
 
   /** Normalizes group definitions only when their inputs change. */
@@ -2998,8 +3173,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         // group (typically as a real row), so a marker here would duplicate it.
         .filter((group) => group.label !== '')
         .map(
-          (group) => html`
-            <div
+          (group) => html`<div
               part="group"
               role="presentation"
               aria-hidden=${this.composition.profile ? nothing : 'true'}
@@ -3008,10 +3182,7 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
               style=${styleMap({
                 transform: `translateY(${this.physicalRowOffset(this.groupTopAt(group.startIndex), anchor)}px)`,
               })}
-            >
-              ${this.groupLabel(group)}
-            </div>
-          `
+            >${this.groupLabel(group)}</div>`
         )
     );
   }
@@ -3065,18 +3236,14 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     if (!render) return nothing;
     const state = this.currentStickyGroup();
     if (!state) return nothing;
-    return html`
-      <div
+    return html`<div
         part="sticky-group"
         ${ref(element => { this.stickyElement = element as HTMLElement | undefined; })}
         aria-hidden="true"
         inert
         ?data-inactive=${!state.active}
         style=${styleMap(state.shift !== 0 ? { transform: `translateY(${state.shift}px)` } : {})}
-      >
-        ${render(state.group)}
-      </div>
-    `;
+      >${render(state.group)}</div>`;
   }
 
   /** Keeps the overlay's measured height current. Focus/activation ownership is declarative through
@@ -3138,8 +3305,9 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
     // it must not keep a tab stop (or the hover outline advertising one) for scrolling it cannot do.
     const isExternallyScrolled = this.externalScroller !== undefined;
 
-    return html`
-      <div
+    // Flush bindings throughout: an inherited preserving white-space would render template
+    // indentation as blank lines inside these block boxes.
+    return html`<div
         part="base"
         role=${transparent ? 'presentation' : isRowMode ? 'rowgroup' : 'list'}
         ?data-external-scroll=${isExternallyScrolled}
@@ -3149,23 +3317,17 @@ export class LyraVirtualList<T = unknown> extends LyraElement<LyraVirtualListEve
         aria-label=${transparent ? nothing : this.getAttribute('aria-label') === '' ? '' : resolveAccessibleName(this) ?? nothing}
         aria-busy=${transparent ? nothing : this.loading ? 'true' : 'false'}
         @focusout=${this.onFocusOut}
-      >
-        <div
+      ><div
           part="spacer"
           data-item-count=${n}
           role=${transparent || isRowMode ? 'presentation' : nothing}
           style=${styleMap({ height: `${totalHeight}px` })}
-        >
-          ${this.renderGroups(anchor)}
-          ${repeat(
+        >${this.renderGroups(anchor)}${repeat(
             windowed,
             (w) => w.identity,
             (w) => this.renderRow(w.item, w.index, n, activeIndex, w.identity, w.key, anchor)
-          )}
-          ${this.renderStickyLayer()}
-        </div>
-      </div>
-    `;
+          )}${this.renderStickyLayer()}</div
+      ></div>`;
   }
 }
 

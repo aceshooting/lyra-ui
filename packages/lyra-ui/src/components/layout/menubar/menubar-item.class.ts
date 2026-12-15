@@ -273,10 +273,16 @@ export class LyraMenubarItem extends LyraElement<LyraMenubarItemEventMap> {
     this.owner?.itemStateChanged(this);
   };
 
+  /** The panel repeats the title's name: the text its `aria-labelledby` references, then a
+   *  non-blank `aria-label`, then the visible label. Only referenced text counts as the first
+   *  source; a dangling reference never reads this item's own rendered content, which includes the
+   *  open menu. */
   private syncPanelName(): void {
-    const name = this.hasAttribute('aria-labelledby')
-      ? composedAccessibilityText(this).replace(/\s+/g, ' ').trim()
-      : this.getAttribute('aria-label') ?? this.label;
+    const referenced = this.hasAttribute('aria-labelledby')
+      ? composedAccessibilityText(this, { shouldPrune: element => element.getRootNode() === this.renderRoot })
+        .replace(/\s+/g, ' ').trim()
+      : '';
+    const name = referenced || this.getAttribute('aria-label')?.trim() || this.label;
     if (this.panel) syncOwnedAriaLabel(this.panel, name, this.panelName,
       this.panel.hasAttribute('label') || this.panel.hasAttribute('aria-labelledby'));
   }

@@ -833,9 +833,11 @@ export class LyraPopover<Events extends LyraPopoverEventMap = LyraPopoverEventMa
     const lostForAnchor =
       (changed.has('for') && Boolean(changed.get('for'))) ||
       (changed.has('forElement') && changed.get('forElement') != null);
+    // `?? null`: an `undefined` argument would fall back to the stale `triggerElement` default,
+    // which still points at the owner just cleared, so the close would slip to `updated()`.
     if (
       (this.anchorIdentity.lostAnchorProperty(changed, this.anchor) || lostVirtualElement || lostForAnchor) &&
-      this.open && !this.resolveAnchor(this.resolveInteractionTrigger())
+      this.open && !this.resolveAnchor(this.resolveInteractionTrigger() ?? null)
     ) {
       void this.forceClose({ focusTrigger: false });
     }

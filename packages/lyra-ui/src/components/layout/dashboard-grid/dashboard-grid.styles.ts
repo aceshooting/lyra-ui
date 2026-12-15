@@ -181,6 +181,12 @@ export const styles = css`
     }
   }
   ${forcedColorsDivider('', '[part="resize-handle"]:hover, [part="resize-handle"]:active')}
+  /* The engaged handle fills with Highlight, so its grip switches to the paired HighlightText. */
+  @media (forced-colors: active) {
+    [part="resize-handle"]:is(:hover, :active)::before {
+      border-color: HighlightText;
+    }
+  }
   @media (hover: none), (pointer: coarse) {
     [part="cell"][data-resizable] {
       --_lr-dashboard-grid-resize-hit-area: max(

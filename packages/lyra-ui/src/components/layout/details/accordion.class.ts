@@ -1,5 +1,6 @@
 import { isElementNode } from '../../../internal/dom-guards.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { isAriaTrue } from '../../../internal/aria-values.js';
 import { resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
 import { OwnedMutationObserver } from '../../../internal/owned-observer.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
@@ -32,6 +33,11 @@ import type { AccordionItemTransitionSource } from './accordion-types.js';
 import { styles } from './accordion.styles.js';
 
 const VISIBILITY_STYLE = /display|visibility|content-visibility/i;
+const ACCORDION_ICON_PLACEMENT = literalSetConverter<LyraAccordionIconPlacement>(['start', 'end'], 'end');
+const ACCORDION_GROUP_APPEARANCE = literalSetConverter<LyraAccordionAppearance>(
+  ['filled', 'outlined', 'filled-outlined', 'plain'],
+  'outlined'
+);
 const NAVIGATION_KEYS = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
 const HOST_AVAILABILITY_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'aria-hidden', 'inert', 'class', 'style'];
 const ANCESTOR_AVAILABILITY_ATTRIBUTES = ['hidden', 'aria-hidden', 'inert', 'class', 'style'];
@@ -197,17 +203,42 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.requestUpdate('mode', old);
   }
 
-  /** Icon position applied to direct accordion items. */
-  @property({ attribute: 'icon-placement', reflect: true })
-  iconPlacement: LyraAccordionIconPlacement = 'end';
+  /** Icon position applied to direct accordion items. An unsupported value, or removing the
+   *  attribute, normalizes to `'end'`.
+   *  @default 'end' */
+  @property({ attribute: 'icon-placement', reflect: true, converter: ACCORDION_ICON_PLACEMENT })
+  get iconPlacement(): LyraAccordionIconPlacement {
+    return this.#iconPlacement;
+  }
+  set iconPlacement(next: LyraAccordionIconPlacement) {
+    const value = ACCORDION_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
+    const old = this.#iconPlacement;
+    if (value === old) return;
+    this.#iconPlacement = value;
+    this.requestUpdate('iconPlacement', old);
+  }
+  #iconPlacement: LyraAccordionIconPlacement = 'end';
 
-  /** Heading level applied to direct items. Values other than 1–6 and `none` use h3. */
-  @property({ attribute: 'heading-level', reflect: true })
+  /** Heading level applied to direct items. Values other than 1–6 and `none` use h3; removing the
+   *  attribute restores `'3'`. */
+  @property({ attribute: 'heading-level', reflect: true, converter: declaredDefaultConverter('3') })
   headingLevel: LyraAccordionHeadingLevel = '3';
 
-  /** Visual treatment applied to the group and its direct items. */
-  @property({ reflect: true })
-  appearance: LyraAccordionAppearance = 'outlined';
+  /** Visual treatment applied to the group and its direct items. An unsupported value, or
+   *  removing the attribute, normalizes to `'outlined'`.
+   *  @default 'outlined' */
+  @property({ reflect: true, converter: ACCORDION_GROUP_APPEARANCE })
+  get appearance(): LyraAccordionAppearance {
+    return this.#appearance;
+  }
+  set appearance(next: LyraAccordionAppearance) {
+    const value = ACCORDION_GROUP_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this.#appearance;
+    if (value === old) return;
+    this.#appearance = value;
+    this.requestUpdate('appearance', old);
+  }
+  #appearance: LyraAccordionAppearance = 'outlined';
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -267,8 +298,9 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   /** Expand every direct enabled item. No-op outside `multiple` mode. */
   expandAll(): void {
     for (const panel of this.panels) {
-      // An lr-expand listener may leave multiple mode part-way through.
+      // An lr-expand listener may leave multiple mode part-way through, or remove a later item.
       if (this.mode !== 'multiple') return;
+      if (!this.#isLiveMember(panel) || typeof panel.expand !== 'function') continue;
       if (panel.disabled || panel.expanded) continue;
       void panel.expand();
     }
@@ -277,9 +309,15 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   /** Collapse every direct expanded item. */
   collapseAll(): void {
     for (const panel of this.panels) {
-      if (!panel.expanded) continue;
+      if (!panel.expanded || !this.#isLiveMember(panel)) continue;
       this.#requestCollapse(panel);
     }
+  }
+
+  /** Whether `item` is still bound here and still composed into this group. A listener can move
+   *  or remove an item synchronously, before the slot reports the change. */
+  #isLiveMember(item: LyraAccordionItem): boolean {
+    return this.panels.has(item) && composedContains(this, item);
   }
 
   #bindPanels(assigned: Element[]): void {
@@ -287,9 +325,18 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     const next = assigned.filter(
       (element): element is LyraAccordionItem => element.localName === itemTag
     );
-    const previous = new Set(this.panels);
+    const previousOrder = [...this.panels];
+    const previous = new Set(previousOrder);
     this.panels.clear();
     for (const panel of next) this.panels.add(panel);
+    // The focused item left the group and took focus with it: hand focus to its nearest surviving
+    // neighbour instead of leaving it on the document body.
+    const lastFocused = this.#lastFocusedItem;
+    const stranded =
+      lastFocused !== undefined &&
+      !this.panels.has(lastFocused) &&
+      !this.#focusLeftGroup &&
+      this.#focusLost();
     for (const panel of previous) {
       if (this.panels.has(panel)) continue;
       releaseAccordionItemOwner(panel, this);
@@ -301,8 +348,24 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     this.#syncPresentation();
     this.#reconcileExpandedPanels(!this.#panelsInitialized);
     this.#panelsInitialized = true;
-    this.#syncRovingTabIndex();
+    const successor = stranded ? this.#survivingNeighbour(previousOrder, lastFocused) : undefined;
+    const active = this.#syncRovingTabIndex(successor);
     this.#armAvailabilityObserver();
+    if (stranded && active && this.#focusLost()) active.focus();
+  }
+
+  #focusLost(): boolean {
+    const focused = deepActiveElementIn(this.ownerDocument);
+    return focused === null || focused === this.ownerDocument.body || focused === this.ownerDocument.documentElement;
+  }
+
+  /** The nearest still-bound navigable item after `removed` in `order`, else before it. */
+  #survivingNeighbour(order: LyraAccordionItem[], removed: LyraAccordionItem): LyraAccordionItem | undefined {
+    const index = order.indexOf(removed);
+    const excluded = new Map<Element, boolean>();
+    const available = (item: LyraAccordionItem): boolean =>
+      this.panels.has(item) && this.#isNavigableItem(item, excluded);
+    return order.slice(index + 1).find(available) ?? order.slice(0, Math.max(0, index)).reverse().find(available);
   }
 
   #syncPresentation(): void {
@@ -339,7 +402,12 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   /** `excluded` memoises composed ancestors for one pass, so items share their common ancestors' style reads.
    *  The ancestor walk covers `hidden`, `inert` and `aria-hidden` as well as rendered exclusion. */
   #isNavigableItem(item: LyraAccordionItem, excluded = new Map<Element, boolean>()): boolean {
-    if (item.disabled || item.getAttribute('aria-disabled') === 'true') return false;
+    // Attributes as well as properties, so an item that has not upgraded yet is read from markup.
+    if (
+      item.disabled ||
+      item.hasAttribute('disabled') ||
+      isAriaTrue(item.getAttribute('aria-disabled'))
+    ) return false;
     for (
       let current: Element | null = item;
       current;
@@ -489,13 +557,13 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   #requestCollapse(panel: LyraAccordionItem): boolean {
     if (!panel.expanded) return true;
     return this.#performPanelState(panel, false, true, () =>
-      this.#emitToggleVeto(panel, true) && this.panels.has(panel)
+      this.#emitToggleVeto(panel, true) && this.#isLiveMember(panel)
     );
   }
 
   #collapseSiblings(source: LyraAccordionItem): boolean {
     for (const panel of this.panels) {
-      if (panel === source || !panel.expanded) continue;
+      if (panel === source || !panel.expanded || !this.#isLiveMember(panel)) continue;
       if (!this.#requestCollapse(panel)) return false;
     }
     return true;
@@ -517,13 +585,22 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
   // this file's own `#armAvailabilityObserver()` MutationObserver sibling, which already delivers
   // one native batch per mutation-record set and reconciles with the same no-argument call below.
   #itemStateChangeReconciliationPending = false;
+  /** Set when an item bound before it upgraded has upgraded since the last pass. */
+  #itemUpgradeReconciliationPending = false;
 
-  #handleOwnedItemStateChange = (item: LyraAccordionItem): void => {
+  #handleOwnedItemStateChange = (item: LyraAccordionItem, upgraded = false): void => {
     if (!this.panels.has(item)) return;
+    if (upgraded) this.#itemUpgradeReconciliationPending = true;
     if (this.#itemStateChangeReconciliationPending) return;
     this.#itemStateChangeReconciliationPending = true;
     queueMicrotask(() => {
       this.#itemStateChangeReconciliationPending = false;
+      if (this.#itemUpgradeReconciliationPending) {
+        this.#itemUpgradeReconciliationPending = false;
+        // Markup state that was unreadable before the upgrade is initial state: settle the
+        // single-open invariant silently, exactly as the first bind does.
+        if (this.isConnected) this.#reconcileExpandedPanels(true);
+      }
       this.#reconcileRovingFocus();
     });
   };
@@ -547,7 +624,19 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     if (event.composedPath()[0] !== item && !this.#itemTriggerOwnsEvent(item, event)) return;
     const next = event.relatedTarget;
     if (isElementNode(next) && composedContains(this, next)) return;
-    if (this.#isNavigableItem(item)) this.#focusLeftGroup = true;
+    // Availability is judged now: an item that has just become disabled or hidden loses focus
+    // without counting as the user leaving.
+    if (!this.#isNavigableItem(item)) return;
+    if (next !== null) {
+      this.#focusLeftGroup = true;
+      return;
+    }
+    // Focus went nowhere. Removing the focused item does that too (engines that blur on removal
+    // dispatch this while the item is still attached), so wait for the removal to settle: a removed
+    // item hands focus to its neighbour instead of counting as the user leaving.
+    queueMicrotask(() => {
+      if (item === this.#lastFocusedItem && item.isConnected) this.#focusLeftGroup = true;
+    });
   };
 
   private handleKeyDown = (event: KeyboardEvent): void => {
@@ -602,14 +691,14 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
     expanded: boolean,
     source: AccordionItemTransitionSource
   ): boolean => {
-    if (!this.panels.has(item) || item.disabled) return false;
+    if (!this.#isLiveMember(item) || item.disabled) return false;
     if (!expanded && source === 'user' && this.mode === 'single') return false;
 
     if (expanded) {
-      if (!this.#emitToggleVeto(item, false) || !this.panels.has(item) || item.disabled) return false;
+      if (!this.#emitToggleVeto(item, false) || !this.#isLiveMember(item) || item.disabled) return false;
       return this.mode === 'multiple' || this.#collapseSiblings(item);
     }
-    return this.#emitToggleVeto(item, true) && this.panels.has(item) &&
+    return this.#emitToggleVeto(item, true) && this.#isLiveMember(item) &&
       !(source === 'user' && this.mode === 'single');
   };
 
@@ -627,9 +716,7 @@ export class LyraAccordion extends LyraElement<LyraAccordionEventMap> {
       @focusin=${this.handleFocusIn}
       @focusout=${this.handleFocusOut}
       @keydown=${this.handleKeyDown}
-    >
-      <slot @slotchange=${this.#handleSlotChange}></slot>
-    </div>`;
+    ><slot @slotchange=${this.#handleSlotChange}></slot></div>`;
   }
 }
 declare global {

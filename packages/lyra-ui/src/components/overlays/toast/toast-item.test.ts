@@ -2357,19 +2357,19 @@ it('detaches visibilitychange from the source document after cross-document adop
   document.addEventListener = function (
     this: Document,
     type: string,
-    listener: EventListenerOrEventListenerObject | null,
+    listener: EventListenerOrEventListenerObject,
     options?: boolean | AddEventListenerOptions,
   ) {
-    if (type === 'visibilitychange' && listener) activeSourceListeners.add(listener);
+    if (type === 'visibilitychange') activeSourceListeners.add(listener);
     return originalAdd.call(this, type, listener, options);
   } as typeof document.addEventListener;
   document.removeEventListener = function (
     this: Document,
     type: string,
-    listener: EventListenerOrEventListenerObject | null,
+    listener: EventListenerOrEventListenerObject,
     options?: boolean | EventListenerOptions,
   ) {
-    if (type === 'visibilitychange' && listener) activeSourceListeners.delete(listener);
+    if (type === 'visibilitychange') activeSourceListeners.delete(listener);
     return originalRemove.call(this, type, listener, options);
   } as typeof document.removeEventListener;
 

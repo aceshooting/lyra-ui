@@ -19,4 +19,9 @@ export const styles = css`
   [part='link']:active { color: var(--lr-color-brand); }
   [part='link']:focus-visible { ${focusRingInset} }
   ${forcedColorsPart('[part="link"]:where([aria-current="location"])')}
+  /* The current link fills with Highlight under forced colors, the same system colour as the
+     focus ring, so its inset ring switches to the fill's own text colour. */
+  @media (forced-colors: active) {
+    [part='link']:where([aria-current='location']):focus-visible { outline-color: HighlightText; }
+  }
 `;

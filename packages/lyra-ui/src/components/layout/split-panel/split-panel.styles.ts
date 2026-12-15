@@ -154,11 +154,13 @@ export const styles = css`
      --lr-color-brand/--lr-color-border-strong tokens: the divider's drag-affordance accent is its
      own purpose that merely defaults to those colors. Mirrors lr-dock-panel's [part='handle']
      hover/active tokens. */
-  [part~='divider']:where(:hover, :focus-visible) {
+  /* A disabled divider can still hold programmatic focus; it keeps the focus ring below but never
+     the engaged fill, which would advertise a resize it refuses. */
+  [part~='divider']:where(:hover, :focus-visible):where(:not([aria-disabled='true'])) {
     background: var(--lr-split-panel-divider-hover-color, var(--lr-color-brand));
   }
 
-  [part~='divider']:where(:active, [data-dragging]) {
+  [part~='divider']:where(:active, [data-dragging]):where(:not([aria-disabled='true'])) {
     background: var(
       --lr-split-panel-divider-active-color,
       ${activeFill('var(--lr-split-panel-divider-hover-color, var(--lr-color-brand))')}
@@ -211,5 +213,13 @@ export const styles = css`
   [part~='base'][data-orientation='vertical'] .constraint-max {
     block-size: var(--_lr-split-panel-effective-max);
   }
-  ${forcedColorsDivider("[part~='divider']", "[part~='divider']:is(:hover, :focus-visible, :active, [data-dragging])")}
+  ${forcedColorsDivider("[part~='divider']", "[part~='divider']:is(:hover, :focus-visible, :active, [data-dragging]):not([aria-disabled='true'])")}
+
+  /* Forced colors drop the faded opacity's meaning: a disabled divider reads GrayText instead. */
+  @media (forced-colors: active) {
+    [part~='divider'][aria-disabled='true'] {
+      background-color: GrayText;
+      opacity: 1;
+    }
+  }
 `;

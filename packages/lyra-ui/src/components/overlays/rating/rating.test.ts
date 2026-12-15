@@ -2211,7 +2211,7 @@ it('paints CanvasText instead of author hover/active colors under forced-colors'
     const canvasText = systemColor('CanvasText');
 
     const el = await fixture<LyraRating>(html`
-      <lr-rating
+      <lr-rating data-lr-theme-scope
         value="2"
         style="--lr-rating-empty-color: rgb(1, 2, 3); --lr-rating-active-color: rgb(4, 5, 6); --lr-transition-fast: 0s"
       ></lr-rating>

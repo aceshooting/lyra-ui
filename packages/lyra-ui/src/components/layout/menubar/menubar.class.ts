@@ -17,6 +17,9 @@ import { keyEventOwnedByInnerControl } from '../../../internal/hotkey.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import { tag } from '../../../internal/prefix.js';
 import type { LyraFrame, LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
+import { literalSetConverter } from '../../../internal/converters.js';
+import { isRtl } from '../../../internal/rtl.js';
 import type { MenuItemSelectDetail } from '../menu/menu.class.js';
 import type { MenuFocusTarget } from '../menu/menu-shared.js';
 import type { LyraMenubarItem } from './menubar-item.class.js';
@@ -26,6 +29,9 @@ import { styles } from './menubar.styles.js';
 import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_menuLabel } from '../../../internal/default-strings/shared.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
+
+const MENUBAR_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const MENUBAR_FRAME = literalSetConverter<LyraFrame>(['card', 'plain'], 'card');
 
 export interface LyraMenubarEventMap {
   'lr-select': CustomEvent<MenuItemSelectDetail>;
@@ -82,10 +88,32 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
    * @default false
    */
   @property({ type: Boolean, attribute: 'top-layer', reflect: true }) topLayer = false;
-  /** Shared control size inherited by every title. */
-  @property({ reflect: true }) size: LyraSize = 'm';
-  /** Card chrome or a transparent frame with identical geometry. */
-  @property({ reflect: true }) frame: LyraFrame = 'card';
+  /** Shared control size inherited by every title. Unsupported values, and removing the
+   *  attribute, normalize to `'m'`.
+   * @default 'm' */
+  @property({ reflect: true, converter: MENUBAR_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = MENUBAR_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
+  /** Card chrome or a transparent frame with identical geometry. Unsupported values, and removing
+   *  the attribute, normalize to `'card'`.
+   * @default 'card' */
+  @property({ reflect: true, converter: MENUBAR_FRAME })
+  get frame(): LyraFrame { return this._frame; }
+  set frame(next: LyraFrame) {
+    const normalized = MENUBAR_FRAME.normalizeReflected(this, 'frame', next);
+    const old = this._frame;
+    if (old === normalized) return;
+    this._frame = normalized;
+    this.requestUpdate('frame', old);
+  }
+  private _frame: LyraFrame = 'card';
 
   private items: LyraMenubarItem[] = [];
   private activeIndex = -1;
@@ -103,6 +131,9 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
 
   constructor() {
     super();
+    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('frame', undefined);
     this.addEventListener('keydown', this.onKeyDown);
     this.addEventListener('click', this.onClick);
     this.addEventListener('pointerover', this.onPointerOver);
@@ -345,7 +376,11 @@ export class LyraMenubar extends LyraElement<LyraMenubarEventMap> {
       count: navigable.length,
       current: index,
       orientation: 'horizontal',
-      direction: this.effectiveDirection,
+      // The titles lay out in the rendered direction, which a `dir` attribute alone may not set.
+      // Only the inline arrows need it, so other keys never pay for the style read.
+      direction: event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+        ? (isRtl(this) ? 'rtl' : 'ltr')
+        : this.effectiveDirection,
     });
     if (nextIndex !== null) next = navigable[nextIndex];
     else if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {

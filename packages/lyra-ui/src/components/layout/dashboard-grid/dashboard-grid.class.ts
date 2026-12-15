@@ -196,6 +196,7 @@ export interface LyraDashboardGridEventMap {
  * Ctrl/Cmd+Arrow moves it by one grid unit and Ctrl/Cmd+Shift+Arrow resizes it by one grid unit
  * (Right/Down grow, Left/Up shrink; under RTL the visual direction applies, so ArrowLeft widens) -- the full keyboard-operable equivalent of the pointer
  * drag/resize gestures below, per this library's accessibility bar (no pointer-only interaction).
+ * A chord that adds Alt/Option is left alone: screen readers and OS window tiling own it.
  *
  * Collision: every move/resize request -- pointer or keyboard -- is resolved through `collision`
  * (`'reject'` the default, `'push'`, or `'overlap'`; see `resolveLyraDashboardPlacement()` for
@@ -453,6 +454,8 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     if (!this.isConnected) return;
     this.childObserver.observe(this, { childList: true });
     for (const child of this.children) {
+      // Library default cells are keyed by identity, never by a `cell-id` an author could change.
+      if (this.ownedDefaultCells.has(child)) continue;
       this.childObserver.observe(child, { attributes: true, attributeFilter: ['cell-id'] });
     }
   }
@@ -617,10 +620,17 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
       }
     }
 
+    // New default cells are appended in one batch, in layout order, after every removal.
+    const created = this.ownerDocument.createDocumentFragment();
+    let childListChanged = false;
+    const remove = (defaultCell: Element): void => {
+      defaultCell.remove();
+      childListChanged = true;
+    };
     for (const cell of this.effectiveLayout) {
       const owned = ownedById.get(cell.cellId) ?? [];
       if (authoredById.has(cell.cellId)) {
-        for (const defaultCell of owned) defaultCell.remove();
+        for (const defaultCell of owned) remove(defaultCell);
         continue;
       }
       const existing = owned.shift();
@@ -628,15 +638,22 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
         existing.setAttribute('slot', `cell-${cell.cellId}`);
         this.updateDefaultCell(existing as DefaultCellEl, cell);
       } else {
-        this.appendChild(this.createDefaultCell(cell));
+        created.append(this.createDefaultCell(cell));
       }
-      for (const duplicate of owned) duplicate.remove();
+      for (const duplicate of owned) remove(duplicate);
       ownedById.delete(cell.cellId);
     }
 
     for (const stale of ownedById.values()) {
-      for (const defaultCell of stale) defaultCell.remove();
+      for (const defaultCell of stale) remove(defaultCell);
     }
+    if (created.childNodes.length > 0) {
+      this.appendChild(created);
+      childListChanged = true;
+    }
+    // This pass already reflects the current children, so the child-list records its own writes
+    // queued are dropped by re-arming the observer instead of triggering a second pass.
+    if (childListChanged) this.observeChildren();
     // Default cells live in light DOM, so their deferred registrations are found on the host.
     this.childRegistration = loadLazyChildren('dashboard-grid', this) ?? this.childRegistration;
   }
@@ -752,7 +769,9 @@ export class LyraDashboardGrid extends LyraElement<LyraDashboardGridEventMap> {
     const owner = e.currentTarget as HTMLElement;
     if (e.composedPath()[0] !== owner || isHandledOrComposingKey(e)) return;
     const isMod = e.ctrlKey || e.metaKey;
-    if (isMod && isArrowKey(e.key)) {
+    // Ctrl+Alt+Arrow and Cmd+Option+Arrow belong to screen readers (VoiceOver, NVDA, JAWS) and to
+    // OS window tiling, so an Alt-modified chord never moves or resizes a cell.
+    if (isMod && !e.altKey && isArrowKey(e.key)) {
       const handled = e.shiftKey
         ? this.keyboardResize(cell, e.key)
         : this.keyboardMove(cell, e.key);

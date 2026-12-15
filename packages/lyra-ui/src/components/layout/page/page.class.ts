@@ -12,6 +12,9 @@ import {
 } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { nextId } from '../../../internal/a11y.js';
+import { normalizeLabel, resolveAccessibleName } from '../../../internal/accessible-name.js';
+import { motionScrollBehavior } from '../../../internal/motion.js';
+import { composedParentElement } from '../../../internal/active-element.js';
 import { resolveAccessibleTrigger } from '../../../internal/accessible-trigger.js';
 import { isAriaTrue } from '../../../internal/accessibility-visibility.js';
 import {
@@ -236,10 +239,29 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   static override styles = [LyraElement.styles, nativeModalCarrierStyles, styles];
 
+  constructor() {
+    super();
+    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    this.requestUpdate('view', undefined);
+    this.requestUpdate('navigationPlacement', undefined);
+  }
+
   /** Presentation derived from the Page's allocated inline size. It begins at `desktop` so server
    * output is deterministic, then reflects the first live allocation measurement. Unsupported
-   * values normalize to `desktop`. */
-  @property({ reflect: true, converter: PAGE_VIEW }) view: PageView = 'desktop';
+   * values normalize to `desktop`, and an unsupported attribute is rewritten to the normalized
+   * value. */
+  @property({ reflect: true, converter: PAGE_VIEW })
+  get view(): PageView {
+    return this._view;
+  }
+  set view(next: PageView) {
+    const normalized = PAGE_VIEW.normalizeReflected(this, 'view', next);
+    const old = this._view;
+    if (old === normalized) return;
+    this._view = normalized;
+    this.requestUpdate('view', old);
+  }
+  private _view: PageView = 'desktop';
 
   /** Whether mobile navigation is open. Desktop navigation remains visible independently.
    * @default false */
@@ -278,9 +300,20 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   @property({ reflect: true }) override nonce!: string;
 
   /** Logical edge occupied by desktop navigation and the mobile drawer. Unsupported values
-   * normalize to `start`, which is also the edge used while the attribute is absent. */
+   * normalize to `start`, which is also the edge used while the attribute is absent; an unsupported
+   * attribute is rewritten to the normalized value. */
   @property({ attribute: 'navigation-placement', reflect: true, converter: PAGE_NAVIGATION_PLACEMENT })
-  navigationPlacement: PageNavigationPlacement = 'start';
+  get navigationPlacement(): PageNavigationPlacement {
+    return this._navigationPlacement;
+  }
+  set navigationPlacement(next: PageNavigationPlacement) {
+    const normalized = PAGE_NAVIGATION_PLACEMENT.normalizeReflected(this, 'navigation-placement', next);
+    const old = this._navigationPlacement;
+    if (old === normalized) return;
+    this._navigationPlacement = normalized;
+    this.requestUpdate('navigationPlacement', old);
+  }
+  private _navigationPlacement: PageNavigationPlacement = 'start';
 
   /** Hides the default mobile toggle. Slotted `data-toggle-nav` controls remain available. */
   @property({
@@ -365,26 +398,31 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   @query('[part~="drawer"]') private drawerElement!: HTMLElement | null;
   @query('[part~="page"]') private pageElement!: HTMLElement;
 
+  /** Counts connections, so a teardown can tell that a reconnect ran inside it. */
+  private connectionSerial = 0;
+
   override connectedCallback(): void {
+    this.connectionSerial++;
     super.connectedCallback();
     this.allocationMeasured = false;
     this.measureAllocation();
     this.observeAllocation();
     if (this.hasUpdated && this.autoStickyOffsets) this.observeStickyOffsets();
-    if (this.hasUpdated && this.view === 'mobile' && this.navOpen) {
-      if (this.overlayHandle?.isActive()) this.overlayHandle.resume();
-      else this.syncOverlay();
-      queueMicrotask(() => {
-        if (!this.isConnected || this.view !== 'mobile' || !this.navOpen) return;
-        this.modalSurface.show();
-        this.overlayHandle?.focusInitial();
-      });
-    }
+    // A same-instance reconnect runs no update between the two callbacks. The shared modal
+    // reconnect re-resolves the native carrier for the new position, re-renders, restores the
+    // overlay registration, and presents the drawer once that update lands; a superseded
+    // reconnect never presents.
+    this.modalSurface.reconnect({
+      isOpen: () => this.view === 'mobile' && this.navOpen,
+      overlay: () => this.overlayHandle,
+      activate: () => this.syncOverlay(),
+    });
     if (this.hasUpdated)
       queueMicrotask(() => this.isConnected && this.syncCustomToggle());
   }
 
   override disconnectedCallback(): void {
+    const serial = this.connectionSerial;
     this.modalSurface.disconnect();
     this.clearStickyOffsets();
     this.allocationMetric?.remove();
@@ -399,12 +437,30 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     cancelDeferredFocusReturn(this);
     this.releaseCustomToggleA11y();
     super.disconnectedCallback();
+    // A same-document move queues both reactions; DOM writes made by this teardown can run the
+    // pending connect inside it (engine-dependent), which the rest of this teardown then undoes,
+    // leaving a connected Page with disconnected render parts and a drawer that never presents.
+    // Connect again once the teardown is complete.
+    if (this.isConnected && this.connectionSerial !== serial) this.connectedCallback();
   }
 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.clearStickyOffsets();
     this.hostDescription.adopted();
+    // Openers belong to the previous document; returning focus there would reach across documents.
+    this.forgetForeignOpeners();
+  }
+
+  /** Drops recorded drawer openers that no longer share this Page's document. */
+  private forgetForeignOpeners(): void {
+    if (this.navigationOpener && this.navigationOpener.ownerDocument !== this.ownerDocument) {
+      this.navigationOpener = null;
+    }
+    if (this.navigationTriggerOwner && this.navigationTriggerOwner.ownerDocument !== this.ownerDocument) {
+      this.navigationTriggerOwner = undefined;
+      this.navigationTriggerIsCustomToggle = false;
+    }
   }
 
   protected override firstUpdated(changed: PropertyValues): void {
@@ -416,12 +472,6 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    // An untyped script write can carry any value; the converters' attribute side reflects the
-    // normalized value, and an unsupported attribute already reads as the fallback.
-    if (changed.has('view')) this.view = PAGE_VIEW.normalize(this.view);
-    if (changed.has('navigationPlacement')) {
-      this.navigationPlacement = PAGE_NAVIGATION_PLACEMENT.normalize(this.navigationPlacement);
-    }
     if (this.hasUpdated && changed.has('mobileBreakpoint')) {
       this.allocationBreakpoint = undefined;
       this.measureAllocation();
@@ -618,6 +668,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   /** The drawer's deferred focus return: retries it once the host has reacted to the close -- see the class
    *  doc. Candidates are resolved when the pass runs, in the synchronous return's own order. */
   private readonly navigationDeferredReturn = (): DeferredFocusReturnPass | undefined => {
+    this.forgetForeignOpeners();
     const owner = this.navigationTriggerOwner;
     const opener = owner ? null : this.navigationOpener;
     this.navigationOpener = null;
@@ -644,7 +695,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
    * opened programmatically. */
   private readonly resolveNavigationRestoreTarget = (): HTMLElement | null => {
     const owner = this.navigationTriggerOwner;
-    if (owner?.isConnected) {
+    if (owner?.isConnected && owner.ownerDocument === this.ownerDocument) {
       const accessible = resolveAccessibleTrigger(owner);
       if (isComposedFocusAvailable(accessible)) return accessible;
     }
@@ -712,7 +763,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
         attributes: {
           'aria-haspopup': 'dialog',
           'aria-expanded': this.navOpen ? 'true' : 'false',
-          'aria-label': ownership.hostAuthoredLabel ?? localizedLabel,
+          'aria-label': normalizeLabel(ownership.hostAuthoredLabel) ?? localizedLabel,
         },
         controls: [drawer],
       });
@@ -723,8 +774,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
           'aria-haspopup': 'dialog',
           'aria-expanded': this.navOpen ? 'true' : 'false',
           'aria-label':
-            ownership.accessibleAuthoredLabel ??
-            ownership.hostAuthoredLabel ??
+            normalizeLabel(ownership.accessibleAuthoredLabel) ??
+            normalizeLabel(ownership.hostAuthoredLabel) ??
             localizedLabel,
         },
         controls: [drawer],
@@ -775,16 +826,28 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     this.customToggles = [];
   }
 
+  /** Whether a navigation control cannot act: it, the element that takes its focus, or any of its
+   *  composed ancestors up to this Page's own shadow tree is hidden, inert, disabled (including a
+   *  custom element's `disabled` attribute or property, which `:disabled` does not match) or
+   *  marked unavailable for assistive technology. */
   private isUnavailableCustomToggle(trigger: HTMLElement): boolean {
-    const accessible = resolveAccessibleTrigger(trigger);
-    return [trigger, accessible].some(
-      (candidate) =>
-        candidate.hasAttribute('hidden') ||
-        candidate.hasAttribute('inert') ||
-        candidate.matches(':disabled') ||
-        isAriaTrue(candidate.getAttribute('aria-hidden')) ||
-        isAriaTrue(candidate.getAttribute('aria-disabled'))
-    );
+    const unavailable = (candidate: Element): boolean =>
+      candidate.hasAttribute('hidden') ||
+      candidate.hasAttribute('inert') ||
+      candidate.hasAttribute('disabled') ||
+      (candidate as Element & { disabled?: unknown }).disabled === true ||
+      candidate.matches(':disabled') ||
+      isAriaTrue(candidate.getAttribute('aria-hidden')) ||
+      isAriaTrue(candidate.getAttribute('aria-disabled'));
+    if (unavailable(resolveAccessibleTrigger(trigger))) return true;
+    for (
+      let node: Element | null = trigger;
+      node && node !== this && node.getRootNode() !== this.shadowRoot;
+      node = composedParentElement(node)
+    ) {
+      if (unavailable(node)) return true;
+    }
+    return false;
   }
 
   private rememberTriggerAndToggle(trigger: HTMLElement): void {
@@ -801,18 +864,12 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   };
 
   private readonly onToggleSlotClick = (event: MouseEvent): void => {
+    // The assigned toggle itself, found by identity: a toggle forwarded through another
+    // component's slot carries that slot's name, not `navigation-toggle`.
     const trigger = event
       .composedPath()
-      .find(
-        (candidate): candidate is HTMLElement =>
-          (candidate as Partial<Node> | null)?.nodeType === 1 &&
-          (candidate as Element).getAttribute('slot') === 'navigation-toggle'
-      );
-    if (
-      trigger &&
-      this.customToggles.includes(trigger) &&
-      !this.isUnavailableCustomToggle(trigger)
-    ) {
+      .find((candidate): candidate is HTMLElement => this.customToggles.includes(candidate as HTMLElement));
+    if (trigger && !this.isUnavailableCustomToggle(trigger)) {
       this.rememberTriggerAndToggle(trigger);
     }
   };
@@ -827,7 +884,7 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
       const element = candidate as HTMLElement;
       // A custom navigation-toggle may also carry data-toggle-nav. Its dedicated slot listener has
       // already toggled once, so the delegated compatibility path must not toggle it back.
-      if (element.getAttribute('slot') === 'navigation-toggle') return;
+      if (element.getAttribute('slot') === 'navigation-toggle' || this.customToggles.includes(element)) return;
       if (!trigger) {
         if (element.hasAttribute('data-toggle-nav')) trigger = element;
       } else if (element.localName === this.localName) {
@@ -845,7 +902,8 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
   private readonly onSkipClick = (event: MouseEvent): void => {
     event.preventDefault();
     this.mainElement?.focus();
-    this.mainElement?.scrollIntoView({ block: 'start' });
+    // `auto` would defer to a page-level `scroll-behavior: smooth`, animating under reduced motion.
+    this.mainElement?.scrollIntoView({ block: 'start', behavior: motionScrollBehavior(this, 'auto') });
   };
 
   /** Emits the cancelable lr-nav-toggle-request proposal
@@ -916,7 +974,10 @@ export class LyraPage extends LyraElement<LyraPageEventMap> {
     const overlayOpen = mobile && this.navOpen;
     const showToggle = mobile && (!this.disableNavigationToggle || this.slotPresence.has('navigation-toggle'));
     const hasHeader = this.slotPresence.has('header') || showToggle;
-    const navigationLabel = this.accessibleLabel ?? this.localize('navigation');
+    // A landmark and a modal dialog need a name: a blank, whitespace-only or empty host label
+    // falls back to the localized one.
+    const navigationFallback = this.localize('navigation');
+    const navigationLabel = resolveAccessibleName(this, navigationFallback) ?? navigationFallback;
     // An empty navigation subtree keeps its slots (so later content still assigns and signals
     // slotchange) but exposes no landmark, like the empty aside and footer.
     const hasNavigation = this.slotPresence.has('navigation') ||

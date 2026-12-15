@@ -1,7 +1,9 @@
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { AllocationObserverController, OwnedMutationObserver } from '../../../internal/owned-observer.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { OwnedFrame } from '../../../internal/owned-timer.js';
+import { isAccessibilitySubtreeExcluded } from '../../../internal/accessibility-visibility.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier.styles.js';
@@ -12,7 +14,7 @@ import { LyraElement } from '../../../internal/lyra-element.js';
 import { hostAriaLabel } from '../../../internal/a11y.js';
 import { composedAccessibilityTextResult } from '../../../internal/accessibility-visibility.js';
 import { resolveAccessibleName } from '../../../internal/accessible-name.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
 import {
@@ -42,6 +44,11 @@ const RESPONSIVE_PANEL_MODE = literalSetConverter<LyraResponsivePanelMode>(
 );
 
 export type LyraResponsivePanelShape = 'fullscreen' | 'bottom-sheet' | 'start' | 'end';
+
+const RESPONSIVE_PANEL_SHAPE = literalSetConverter<LyraResponsivePanelShape>(
+  ['fullscreen', 'bottom-sheet', 'start', 'end'],
+  'fullscreen'
+);
 
 /** Reason the panel was closed, forwarded as `lr-close` detail.reason --
  *  mirrors lr-dialog's own `DialogCloseReason` shape. `'escape'` and
@@ -194,7 +201,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   }
   set open(value: boolean) {
     markVetoGuardWrite(this.openGuard);
-    this._open = value;
+    this._open = Boolean(value);
   }
 
   private _mode: LyraResponsivePanelMode = 'auto';
@@ -225,17 +232,34 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    *  `inset-inline-*`/border-radius properties, no `:dir()` selector involved). No entrance motion
    *  is implied by any shape value. This is a presentation-shape axis, not the library's shared
    *  semantic-tone `variant` vocabulary (`lr-button`/`lr-badge`/etc.) -- it deliberately uses a
-   *  different property name to avoid colliding with that meaning. */
-  @property({ reflect: true }) shape: LyraResponsivePanelShape = 'fullscreen';
+   *  different property name to avoid colliding with that meaning. An unsupported value, or
+   *  removing the attribute, normalizes to `'fullscreen'`.
+   *  @default 'fullscreen' */
+  @property({ reflect: true, converter: RESPONSIVE_PANEL_SHAPE })
+  get shape(): LyraResponsivePanelShape {
+    return this._shape;
+  }
+  set shape(next: LyraResponsivePanelShape) {
+    const value = RESPONSIVE_PANEL_SHAPE.normalizeReflected(this, 'shape', next);
+    const old = this._shape;
+    if (value === old) return;
+    this._shape = value;
+    this.requestUpdate('shape', old);
+  }
+  private _shape: LyraResponsivePanelShape = 'fullscreen';
 
   /** Accessible name for the overlay presentation's `role="dialog"`. Unused in the inline
    *  presentation, which has no dialog semantics to name. When empty, falls back to the `header`
-   *  slot's content -- see the class doc for the full fallback order. */
-  @property() label = '';
+   *  slot's content -- see the class doc for the full fallback order. Removing the attribute
+   *  restores the empty default. */
+  @property({ converter: declaredDefaultConverter('') }) label = '';
 
   /** CSS length compared with this element's allocated inline size in `mode="auto"`.
-   * At or below the breakpoint, the effective presentation is `'overlay'`. */
-  @property({ attribute: 'overlay-breakpoint' }) overlayBreakpoint = DEFAULT_OVERLAY_BREAKPOINT;
+   * At or below the breakpoint, the effective presentation is `'overlay'`. Removing the attribute
+   * restores `'768px'`. A zero-size allocation (an undisplayed host) is not a measurement and
+   * keeps the current presentation. */
+  @property({ attribute: 'overlay-breakpoint', converter: declaredDefaultConverter(DEFAULT_OVERLAY_BREAKPOINT) })
+  overlayBreakpoint = DEFAULT_OVERLAY_BREAKPOINT;
 
   /** Host-level `aria-label` override for the overlay presentation's accessible name -- wins over
    *  every other source (`label`, the header-slot fallback), matching `<lr-dialog>`'s
@@ -253,9 +277,12 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       // Only `mode="auto"` follows the allocation; switching back to it re-measures on its own.
       if (this.mode !== 'auto') return;
       if (!this.ownerDocument.defaultView?.ResizeObserver) this.measureAllocation();
-      else this.queueOwnerMicrotask(() => this.applyMeasuredInlineSize(size), true);
+      // One frame per burst: a newer delivery replaces the pending one, and a reconnect, adoption
+      // or disconnect cancels it.
+      else this.allocationFrame.schedule(() => this.applyMeasuredInlineSize(size));
     },
   });
+  private readonly allocationFrame = new OwnedFrame(this);
   private lastTrigger?: HTMLElement;
   private overlayHandle?: OverlayHandle;
   private readonly nativeModal = new NativeModalCarrier(this, {
@@ -275,6 +302,28 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   });
   /** Space-separated ids that describe the panel; forwarded to the modal panel only while it is open as an overlay. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
+  /** Keeps the host description on the one element that owns the open overlay's dialog role (the
+   *  native carrier when one is presented, else the panel), following late and changed ids.
+   *  Installed only while the host names targets. */
+  private hostDescription?: HostDescriptionController;
+
+  private readonly descriptionTarget = (): HTMLElement | null => {
+    if (!this.open || this.effectiveMode !== 'overlay') return null;
+    return this.renderRoot?.querySelector<HTMLElement>(
+      this.nativeModal.requested ? '[data-native-modal-carrier]' : '[part="panel"]'
+    ) ?? null;
+  };
+
+  private syncHostDescription(): void {
+    if (this.hostDescribedBy === null) {
+      if (!this.hostDescription) return;
+      this.hostDescription.hostDisconnected();
+      this.removeController(this.hostDescription);
+      this.hostDescription = undefined;
+      return;
+    }
+    this.hostDescription ??= new HostDescriptionController(this, this.descriptionTarget);
+  }
   private ownerRealmGeneration = 0;
   /** Whether the overlay-only mechanics (scroll-lock and shared overlay registration) are currently
    *  engaged -- derived from `effectiveMode === 'overlay' && open`, tracked separately from those
@@ -359,10 +408,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.showOverlaySurface();
-    const overlayOpen = this.open && this.effectiveMode === 'overlay';
-    for (const owner of this.renderRoot.querySelectorAll<HTMLElement>('[part="panel"], [data-native-modal-carrier]')) {
-      syncAriaDescribedByElements(this, owner, overlayOpen ? this.hostDescribedBy : null);
-    }
+    // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
+    // write while the first update is already rendering, and Lit drops that change record.
+    this.syncHostDescription();
+    // Presenting the surface can settle which element owns the dialog role.
+    this.hostDescription?.refresh();
     if (!this.isFirstUpdate && changed.has('resolvedMode')) {
       // After the update completes, so a listener that assigns a property schedules a fresh
       // update instead of one inside this cycle.
@@ -417,6 +467,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription?.adopted();
     this.allocation.refresh();
     this.resetOwnerRealmWork();
     // The opener belongs to the previous document; never return focus across documents.
@@ -426,10 +477,11 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
 
   private resetOwnerRealmWork(): void {
     this.ownerRealmGeneration += 1;
+    this.allocationFrame.cancel();
     this.resetHeaderObserver();
   }
 
-  private queueOwnerMicrotask(callback: VoidFunction, nextFrame = false): void {
+  private queueOwnerMicrotask(callback: VoidFunction): void {
     const ownerDocument = this.ownerDocument;
     const ownerWindow = ownerDocument.defaultView;
     if (!ownerWindow || !this.isConnected) return;
@@ -444,8 +496,7 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
       }
       callback();
     };
-    if (nextFrame) ownerWindow.requestAnimationFrame(run);
-    else ownerWindow.queueMicrotask(run);
+    ownerWindow.queueMicrotask(run);
   }
 
   private activateOverlayChrome(): void {
@@ -490,7 +541,9 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   /** Applies an authoritative allocation measurement. Kept separate from observer delivery for
    * deterministic tests and reconnect/adoption reconciliation. */
   private applyMeasuredInlineSize(inlineSize: number): void {
-    if (this.mode !== 'auto' || !Number.isFinite(inlineSize) || inlineSize < 0) return;
+    // Zero is no allocation at all (an undisplayed host or ancestor), not a narrow one: treating
+    // it as below the breakpoint would flip a hidden sidebar into a fixed overlay it cannot leave.
+    if (this.mode !== 'auto' || !Number.isFinite(inlineSize) || inlineSize <= 0) return;
     const resolved = resolveCssLength(this.overlayBreakpoint, { host: this });
     const breakpoint = Math.max(
       0,
@@ -533,14 +586,24 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
    *  slotted wrapper beside other header content (a close button, say); otherwise the header's
    *  whole text does. */
   private headerText(children: Element[]) {
-    const heading =
-      children.find(el => el.matches(HEADING_SELECTOR)) ??
-      children.map(el => el.querySelector(HEADING_SELECTOR)).find(found => found !== null) ??
-      undefined;
+    // The first heading in document order that is not hidden from assistive technology (by
+    // `hidden`, `aria-hidden`, `inert` or its own `display: none`, on itself or an ancestor inside
+    // the header) names the panel; a visible heading still wins even when blank.
+    const heading = children
+      .flatMap(el => [...(el.matches(HEADING_SELECTOR) ? [el] : []), ...el.querySelectorAll(HEADING_SELECTOR)])
+      .find(found => !this.excludedWithinHeader(found, children));
     return composedAccessibilityTextResult(heading ?? children, {
       skipRootAncestorValidation: true,
       requireRendered: false,
     });
+  }
+
+  private excludedWithinHeader(element: Element, roots: Element[]): boolean {
+    for (let current: Element | null = element; current; current = current.parentElement) {
+      if (isAccessibilitySubtreeExcluded(current)) return true;
+      if (roots.includes(current)) return false;
+    }
+    return false;
   }
 
   /**
@@ -611,31 +674,26 @@ export class LyraResponsivePanel extends LyraElement<LyraResponsivePanelEventMap
   override render(): TemplateResult {
     const overlay = this.effectiveMode === 'overlay';
     const accessibleName = this.accessibleName;
-    return this.nativeModal.render(html`
-      <div part="base" class=${overlay ? 'overlay' : 'inline'}>
-        ${overlay
+    // Bound flush: an inherited preserving `white-space` would otherwise render the template's own
+    // line breaks as blank lines around the header, body and footer content.
+    return this.nativeModal.render(html`<div part="base" class=${overlay ? 'overlay' : 'inline'}
+      >${overlay
           ? html`<div part="backdrop" @click=${this.onBackdropClick}></div>`
-          : nothing}
-        <div
+          : nothing}<div
           part="panel"
           role=${overlay && !this.nativeModal.requested ? 'dialog' : nothing}
           aria-modal=${overlay && !this.nativeModal.requested ? 'true' : nothing}
           aria-label=${overlay && !this.nativeModal.requested ? accessibleName : nothing}
           tabindex=${overlay ? '-1' : nothing}
-        >
-          <div part="header" ?hidden=${!this.slotPresence.has('header')}>
-            <slot name="header" @slotchange=${this.onHeaderSlotChange}></slot>
-          </div>
-          <div part="body">
-            <slot></slot>
-          </div>
-          <div part="footer" ?hidden=${!this.slotPresence.has('footer')}>
-            <slot name="footer"></slot>
-          </div>
-          ${this.nativeModal.renderHelperSlot()}
-        </div>
-      </div>
-    `, { label: accessibleName });
+        ><div part="header" ?hidden=${!this.slotPresence.has('header')}
+            ><slot name="header" @slotchange=${this.onHeaderSlotChange}></slot
+          ></div
+          ><div part="body"><slot></slot></div
+          ><div part="footer" ?hidden=${!this.slotPresence.has('footer')}
+            ><slot name="footer"></slot
+          ></div
+          >${this.nativeModal.renderHelperSlot()}</div
+      ></div>`, { label: accessibleName });
   }
 }
 

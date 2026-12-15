@@ -1,7 +1,9 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { hostAriaLabel, nextId } from '../../../internal/a11y.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variants.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -29,6 +31,13 @@ export type LyraDetailsAppearance = Exclude<LyraAppearance, 'accent'>;
 export type LyraDetailsIconPlacement = 'start' | 'end';
 /** How an accepted disclosure transition began. */
 export type LyraDetailsToggleSource = 'user' | 'programmatic' | 'peer';
+
+const DETAILS_APPEARANCE = literalSetConverter<LyraDetailsAppearance>(
+  ['filled', 'outlined', 'filled-outlined', 'plain'],
+  'outlined'
+);
+const DETAILS_ICON_PLACEMENT = literalSetConverter<LyraDetailsIconPlacement>(['start', 'end'], 'end');
+const DETAILS_SIZE = literalSetConverter<LyraDetailsSize>(LYRA_SIZE_VALUES, 'm');
 type ContentGateMode = 'open' | 'until-found' | 'ordinary-hidden';
 /** Payload emitted with `lr-toggle` after an accepted disclosure transition renders. */
 export interface LyraDetailsToggleDetail {
@@ -238,28 +247,83 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Groups disclosures in the same document or shadow root. Opening one closes its open peers; a
-   *  peer that vetoes its `lr-hide` keeps the group single-open by keeping the newcomer closed. */
-  @property({ reflect: true }) name = '';
+   *  peer that vetoes its `lr-hide` keeps the group single-open by keeping the newcomer closed.
+   *  Removing the attribute leaves the disclosure ungrouped. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) name = '';
 
-  /** Visual surface treatment. */
-  @property({ reflect: true }) appearance: LyraDetailsAppearance = 'outlined';
+  /** Visual surface treatment. An unsupported value, or removing the attribute, normalizes to
+   *  `'outlined'`.
+   *  @default 'outlined' */
+  @property({ reflect: true, converter: DETAILS_APPEARANCE })
+  get appearance(): LyraDetailsAppearance {
+    return this._appearance;
+  }
+  set appearance(next: LyraDetailsAppearance) {
+    const value = DETAILS_APPEARANCE.normalizeReflected(this, 'appearance', next);
+    const old = this._appearance;
+    if (value === old) return;
+    this._appearance = value;
+    this.requestUpdate('appearance', old);
+  }
+  private _appearance: LyraDetailsAppearance = 'outlined';
 
-  /** Logical side of the expand/collapse icon. */
-  @property({ attribute: 'icon-placement', reflect: true })
-  iconPlacement: LyraDetailsIconPlacement = 'end';
+  /** Logical side of the expand/collapse icon. An unsupported value, or removing the attribute,
+   *  normalizes to `'end'`.
+   *  @default 'end' */
+  @property({ attribute: 'icon-placement', reflect: true, converter: DETAILS_ICON_PLACEMENT })
+  get iconPlacement(): LyraDetailsIconPlacement {
+    return this._iconPlacement;
+  }
+  set iconPlacement(next: LyraDetailsIconPlacement) {
+    const value = DETAILS_ICON_PLACEMENT.normalizeReflected(this, 'icon-placement', next);
+    const old = this._iconPlacement;
+    if (value === old) return;
+    this._iconPlacement = value;
+    this.requestUpdate('iconPlacement', old);
+  }
+  private _iconPlacement: LyraDetailsIconPlacement = 'end';
 
   /** Visual density, on the library's shared ladder. Both spellings of every tier are accepted
    *  (`s`/`small`, `m`/`medium`, `l`/`large`), so markup migrated from Web Awesome or Shoelace
-   *  needs no attribute rewrite. `m` is the default tier. */
-  @property({ reflect: true }) size: LyraDetailsSize = 'm';
+   *  needs no attribute rewrite. `m` is the default tier; an unsupported value, or removing the
+   *  attribute, normalizes to it.
+   *  @default 'm' */
+  @property({ reflect: true, converter: DETAILS_SIZE })
+  get size(): LyraDetailsSize {
+    return this._size;
+  }
+  set size(next: LyraDetailsSize) {
+    const value = DETAILS_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (value === old) return;
+    this._size = value;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraDetailsSize = 'm';
 
   /** Accessible name of the summary. A present host aria-label takes precedence. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
   /** Space-separated ids that describe the details; forwarded to the native summary element instead of the host. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
+  /** Projects the host `aria-describedby` onto the native summary, following ids that appear,
+   *  change or leave later and the host's adoption. Installed only while the host names targets,
+   *  as `lr-accordion-item` does. */
+  private hostDescription?: HostDescriptionController;
 
-  /** Summary text shown in the header; the `summary` slot overrides it, and an empty value falls back to the localized default. */
-  @property() summary = '';
+  private syncHostDescription(): void {
+    if (this.hostDescribedBy === null) {
+      if (!this.hostDescription) return;
+      this.hostDescription.hostDisconnected();
+      this.removeController(this.hostDescription);
+      this.hostDescription = undefined;
+      return;
+    }
+    this.hostDescription ??= new HostDescriptionController(this, () => this.summaryElement);
+  }
+
+  /** Summary text shown in the header; the `summary` slot overrides it, and an empty value falls back to the localized default.
+   *  Removing the attribute restores the empty default. */
+  @property({ converter: declaredDefaultConverter('') }) summary = '';
 
   /** Defers rendering the panel body (the default slot) until the panel first opens; it then stays
    *  rendered. Off by default. */
@@ -311,6 +375,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
+    this.hostDescription?.adopted();
     this.disarmFragmentNavigation();
     this.contentGateGeneration += 1;
     this.setContentGateMode(this._open ? 'open' : 'until-found');
@@ -319,8 +384,9 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    // The summary renders unconditionally.
-    syncAriaDescribedByElements(this, this.summaryElement!, this.hostDescribedBy);
+    // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
+    // write while the first update is already rendering, and Lit drops that change record.
+    this.syncHostDescription();
   }
 
   override firstUpdated(changed: PropertyValues): void {
@@ -383,11 +449,14 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     // `hide()`, so a listener cannot resolve this transition by assigning the property, and
     // treating such a write as a veto would change the shipped lifecycle.
     let opened = false;
+    const detached = this.detachWatch();
     requestThenCommit({
       requestDetail: null,
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-show', detail, init),
       commit: () => {
+        // A listener that detached or adopted the host abandoned this disclosure.
+        if (detached()) return;
         // A named group's peers get their own veto before this panel opens; a peer that refuses
         // to close rejects this request too, so the root never holds two open group members.
         if (this.disabled) return;
@@ -422,17 +491,27 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
     // as well as for `preventDefault()`, and in that first case `defaultPrevented` is still
     // `false`, so branching on it would announce `lr-after-hide` for a transition that never ran.
     let closed = false;
+    const detached = this.detachWatch();
     requestThenCommit({
       requestDetail: null,
       emitRequest: (detail, init: { cancelable: true }) =>
         this.emit('lr-hide', detail, init),
       commit: () => {
+        if (detached()) return;
         this.applyOpenState(false);
         closed = true;
       },
     });
     if (!closed) this.syncOpenAttribute();
     return closed;
+  }
+
+  /** Reports whether a request listener has since disconnected the host or moved it to another
+   *  document; a transition it abandoned must not commit or announce on a detached element. */
+  private detachWatch(): () => boolean {
+    const connected = this.isConnected;
+    const document = this.ownerDocument;
+    return () => this.isConnected !== connected || this.ownerDocument !== document;
   }
 
   /** Close open peers that share this non-empty name. A custom element's internal native
@@ -666,7 +745,7 @@ export class LyraDetails extends LyraElement<LyraDetailsEventMap> {
       .join('')
       .replace(/\s+/g, ' ')
       .trim();
-    return slotted || this.summary.trim();
+    return slotted || (typeof this.summary === 'string' ? this.summary.trim() : '');
   }
 
   /** A closed panel has nothing to scroll, so only the open content is observed. */

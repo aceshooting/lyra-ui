@@ -197,7 +197,7 @@ export const styles = css`
     display: inline-flex;
     flex: 0 0 auto;
     color: var(--lr-color-text-quiet);
-    animation: var(--_lr-motion-animation, lr-menu-item-spin var(--lr-transition-ambient) linear infinite);
+    animation: var(--_lr-motion-animation, lr-menu-item-spin var(--lr-duration-ambient) var(--lr-easing-linear) infinite);
   }
   @keyframes lr-menu-item-spin {
     to {

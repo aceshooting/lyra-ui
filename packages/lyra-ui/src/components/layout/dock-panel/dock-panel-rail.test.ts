@@ -62,7 +62,10 @@ describe('lr-dock-panel collapsed rail', () => {
     const iconButton = parseFloat(getComputedStyle(panel).getPropertyValue('--lr-icon-button-size')) ||
       part(panel, 'collapse-toggle').getBoundingClientRect().width;
     expect(Math.round(panel.getBoundingClientRect().width)).to.equal(Math.round(part(panel, 'collapse-toggle').getBoundingClientRect().width) || Math.round(iconButton));
-    expect(getComputedStyle(part(panel, 'collapse-toggle')).position).to.equal('absolute');
+    const toggle = part(panel, 'collapse-toggle').getBoundingClientRect();
+    const host = panel.getBoundingClientRect();
+    expect(Math.abs((toggle.left + toggle.right) / 2 - (host.left + host.right) / 2)).to.be.below(1, 'centered in the rail');
+    expect(Math.abs((toggle.top + toggle.bottom) / 2 - (host.top + host.bottom) / 2)).to.be.below(1, 'centered in the rail');
     expect(part(panel, 'base').hasAttribute('data-rail')).to.equal(false);
   });
 

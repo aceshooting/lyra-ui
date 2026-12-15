@@ -1,7 +1,7 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { visuallyHidden } from '../../../internal/a11y.js';
 import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
-import { activeFill, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
+import { activeFill, disabledControl, focusRing, focusRingInsetOffset, focusRingInwardOffset, focusRingShorthandInsetPastFrame, focusRingOffsetFrom, iconHitTarget } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
 import { blockHost } from '../../../internal/layout-fragments.styles.js';
@@ -154,7 +154,9 @@ export const styles = css`
     padding: var(--lr-space-xs) var(--lr-space-s);
   }
   [part="overflow-item"]:where(:is([aria-checked="true"], [aria-current="page"])) { font-weight: var(--lr-font-weight-bold); }
-  [part="overflow-item"]:where(:disabled) { opacity: var(--lr-opacity-disabled); }
+  [part="overflow-item"]:where(:disabled) {
+    ${disabledControl}
+  }
   [part="overflow-trigger"]:where(:hover),
   [part="overflow-item"]:where(:hover:not(:disabled)) {
     background: var(--lr-color-surface-raised);
@@ -210,12 +212,17 @@ export const styles = css`
   :where([part~="scroll-button"][hidden]) {
     display: none;
   }
+  /* fixed-scroll-controls keeps an exhausted control in place as a no-op; it reads as unavailable
+     and takes none of the pointer states below. */
+  :where([part~="scroll-button"][data-inactive]) {
+    ${disabledControl}
+  }
   /* Same treatment as [part="tab"], so the controls read as part of the strip, not as two foreign
      buttons bolted to its ends. */
-  :where([part~="scroll-button"]):where(:hover) {
+  :where([part~="scroll-button"]):where(:hover:not([data-inactive])) {
     color: var(--lr-tab-group-scroll-button-hover-color, var(--lr-color-text));
   }
-  :where([part~="scroll-button"]):where(:active) {
+  :where([part~="scroll-button"]):where(:active:not([data-inactive])) {
     background: var(
       --lr-tab-group-scroll-button-active-bg,
       ${activeFill('transparent')}
@@ -225,7 +232,7 @@ export const styles = css`
   /* Firefox suppresses native :active when the control's mousedown keeps focus on the tab; this
      short-lived attribute mirrors that state there. Every scroll-button rule is :where()-wrapped
      to (0,1,0), so source order alone decides which state paints. */
-  :where([part~="scroll-button"]):where([data-pressed]) {
+  :where([part~="scroll-button"]):where([data-pressed]:not([data-inactive])) {
     background: var(
       --lr-tab-group-scroll-button-active-bg,
       ${activeFill('transparent')}

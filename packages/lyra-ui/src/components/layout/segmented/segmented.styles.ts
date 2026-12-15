@@ -86,6 +86,8 @@ export const styles = css`
       var(--_lr-segmented-segment-padding)
     );
     cursor: pointer;
+    /* layout="scroll" keeps every label on one line; the multi-row layouts restore normal below. */
+    white-space: nowrap;
     /* Shared transition tokens flatten under prefers-reduced-motion. */
     ${interactiveTransition}
   }
@@ -95,6 +97,9 @@ export const styles = css`
     margin-inline-end: var(--lr-space-xs);
     block-size: var(--lr-size-1em);
     max-inline-size: var(--lr-size-2-5rem);
+    /* The single-line rule is for the label; icon content keeps its own wrapping inside its
+       bounded box instead of overflowing onto the label. */
+    white-space: normal;
   }
   :host([icon-placement='end']) [part="segment-icon"] {
     margin-inline: var(--lr-space-xs) 0;

@@ -1,7 +1,8 @@
 import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import { focusByKeyboard } from '../../../../test/wtr-focus.js';
-import { settlePointer } from '../../../../test/wtr-mouse.js';
+import { hoverUntilMatched, resetMouse, sendMouse, settlePointer } from '../../../../test/wtr-mouse.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 import '../../lr-carousel.js';
 import '../../lr-carousel-item.js';
 import '../../lr-input.js';
@@ -292,4 +293,108 @@ describe('carousel slide reconciliation and scrolling', () => {
       frame.remove();
     }
   });
+});
+
+describe('current pagination dot pointer feedback', () => {
+  afterEach(async () => { await resetMouse(); });
+  const mount = (style = '') => fixture<LyraCarousel>(html`<lr-carousel pagination
+    style=${`inline-size: 300px; --lr-transition-interactive: none; ${style}`}>
+    <div>A</div><div>B</div><div>C</div></lr-carousel>`);
+  const dotOf = (item: Element): HTMLElement => item.querySelector<HTMLElement>('[part="indicator-dot"]')!;
+
+  it('deepens the current dot from its own fill while pressed and keeps its paint under hover', async () => {
+    const el = await mount('--lr-carousel-indicator-current-bg: rgb(200, 0, 0)');
+    const item = el.shadowRoot!.querySelector<HTMLElement>('[part~="pagination-item-active"]')!;
+    const dot = dotOf(item);
+    expect(getComputedStyle(dot).backgroundColor).to.equal('rgb(200, 0, 0)');
+    await hoverUntilMatched(item, 'the current pagination item never registered :hover');
+    expect(getComputedStyle(dot).backgroundColor, 'hover keeps the current paint').to.equal('rgb(200, 0, 0)');
+    await sendMouse({ type: 'down' });
+    try {
+      await waitUntil(() => item.matches(':active'), 'press never activated the current item');
+      await waitUntil(() => getComputedStyle(dot).backgroundColor !== 'rgb(200, 0, 0)', 'press changes the current dot');
+      const [r, g, b] = getComputedStyle(dot).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      expect(r! > g! && r! > b!, 'the pressed fill keeps the current hue').to.equal(true);
+    } finally {
+      await sendMouse({ type: 'up' });
+    }
+  });
+
+  it('still paints resting dots from the pagination pointer tokens', async () => {
+    const el = await mount('--lr-carousel-pagination-hover-bg: rgb(1, 2, 3)');
+    const item = el.shadowRoot!.querySelectorAll<HTMLElement>('[part~="pagination-item"]')[1]!;
+    await hoverUntilMatched(item, 'the resting pagination item never registered :hover');
+    await waitUntil(() => getComputedStyle(dotOf(item)).backgroundColor === 'rgb(1, 2, 3)', 'hover token reaches a resting dot');
+  });
+});
+
+describe('loop clone freshness and safety', () => {
+  it('refreshes loop clones when a managed attribute changes on slide content', async () => {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel loop style="inline-size: 300px"><div>One <span hidden>secret</span></div><div>Two</div><div>Three</div></lr-carousel>`);
+    const cloneSpan = () => el.shadowRoot!.querySelector('[data-carousel-clone="after"][data-carousel-index="0"] span');
+    await waitUntil(() => cloneSpan() !== null, 'the first slide is cloned after the last');
+    el.children[0]!.querySelector('span')!.removeAttribute('hidden');
+    await waitUntil(() => cloneSpan()?.hasAttribute('hidden') === false, 'the clone follows the unhidden descendant');
+  });
+
+  it('declines loop snapshots of dialogs, popovers, customized built-ins and shadow hosts', () => {
+    const slide = (markup: string): HTMLElement => Object.assign(document.createElement('div'), { innerHTML: markup });
+    const host = slide('Host <div class="host"></div>');
+    host.querySelector('.host')!.attachShadow({ mode: 'open' }).textContent = 'shadow';
+    for (const candidate of [
+      slide('Dialog <dialog open>Open</dialog>'),
+      slide('Popover <div popover>Tip</div>'),
+      slide('Built-in <button is="w10-fancy-button">Go</button>'),
+      host,
+    ]) {
+      const before = document.createElement('span');
+      const after = document.createElement('span');
+      appendLoopClones(before, after, [candidate], 1);
+      expect([before.childElementCount, after.childElementCount], candidate.textContent ?? '').to.deep.equal([0, 0]);
+    }
+  });
+});
+
+it('resumes non-loop autoplay after leaving the final page', async () => {
+  const originalSetInterval = window.setInterval;
+  const originalClearInterval = window.clearInterval;
+  let tick: (() => void) | undefined;
+  window.setInterval = ((handler: TimerHandler) => {
+    if (typeof handler === 'function') tick = () => handler();
+    return 72;
+  }) as typeof window.setInterval;
+  window.clearInterval = (() => { tick = undefined; }) as typeof window.clearInterval;
+  try {
+    const el = await fixture<LyraCarousel>(html`<lr-carousel autoplay autoplay-interval="1000" style="inline-size: 300px">
+      <div>One</div><div>Two</div>
+    </lr-carousel>`);
+    const timer = () => (el as unknown as { timer?: number }).timer;
+    tick!();
+    await el.updateComplete;
+    expect(el.currentSlide).to.equal(1);
+    tick!();
+    await el.updateComplete;
+    expect(timer(), 'the final page stops the timer').to.equal(undefined);
+    el.previous();
+    await el.updateComplete;
+    expect(el.currentSlide).to.equal(0);
+    expect(timer(), 'returning from the final page re-arms autoplay').to.equal(72);
+    el.currentSlide = 1;
+    await el.updateComplete;
+    tick?.();
+    el.currentSlide = 0;
+    await el.updateComplete;
+    expect(timer(), 'a property return re-arms autoplay too').to.equal(72);
+  } finally {
+    window.setInterval = originalSetInterval;
+    window.clearInterval = originalClearInterval;
+  }
+});
+
+it('renders no template whitespace with every control under pre-wrap', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap"><lr-carousel autoplay navigation pagination style="inline-size: 300px"><div>A</div><div>B</div><div>C</div></lr-carousel></div>`);
+  const el = wrapper.querySelector<LyraCarousel>('lr-carousel')!;
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part~="pagination"]') !== null).to.equal(true);
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });

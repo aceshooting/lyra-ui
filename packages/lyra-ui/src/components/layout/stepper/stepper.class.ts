@@ -1,6 +1,6 @@
 import { finiteCount } from '../../../internal/numbers.js';
 import { eventCollectionSupport } from '../../../internal/collection-snapshot.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { checkIcon } from '../../../internal/icons.js';
 import { HostChildrenObserver, OwnedResizeObserver, readInlineSize } from '../../../internal/owned-observer.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
@@ -307,6 +307,7 @@ function snapshotSteps(value: unknown, reportOmitted: (count: number) => void): 
  * @csspart base - The root wrapper, and the horizontally scrolling track. Takes `tabindex="0"`
  *   only while `readonly` and genuinely overflowing, so an otherwise keyboard-unreachable
  *   read-only strip can still be scrolled; style that state with `::part(base):focus-visible`.
+ *   In child mode it is the never-clipped step list, with no edge fade and no scroll stop.
  * @csspart step-item - The `role="listitem"` wrapper for one step.
  * @csspart step - A single step button, or a non-interactive `<div>` carrying the same part while
  *   `readonly`.
@@ -441,7 +442,8 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  6em (plus the gaps), so a narrow container or a phone stacks with no breakpoint to author.
    *  `'auto'` measures the stepper, so a server-rendered one starts as a row. The *authored* axis
    *  used at/above `orientationBreakpoint` (or always, when that's unset) -- see
-   *  `effectiveOrientation` for the live axis actually in effect. */
+   *  `effectiveOrientation` for the live axis actually in effect. An unsupported value, from
+   *  markup or script, resolves to `'horizontal'`. */
   @property({ reflect: true, converter: STEPPER_ORIENTATION }) orientation: LyraStepperOrientation = 'horizontal';
 
   /** Opt-in inline-size breakpoint, measured on `[part="base"]`. Below it, `narrowOrientation`
@@ -474,11 +476,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *
    *  A stepper given a fixed width in a row layout cannot react to that row stacking by measuring
    *  itself -- its own width never changes. That case requires `'viewport'`, which also lets the
-   *  browser resolve a `rem` breakpoint with real `@media` semantics. */
+   *  browser resolve a `rem` breakpoint with real `@media` semantics. An unsupported value, from
+   *  markup or script, resolves to `'container'`. */
   @property({ reflect: true, converter: BREAKPOINT_BASIS, attribute: 'orientation-breakpoint-basis' })
   orientationBreakpointBasis: BreakpointBasis = 'container';
 
-  /** Layout/navigation axis used below `orientationBreakpoint`. */
+  /** Layout/navigation axis used below `orientationBreakpoint`. An unsupported value, from markup or
+   *  script, resolves to `'vertical'`. */
   @property({ reflect: true, converter: NARROW_ORIENTATION, attribute: 'narrow-orientation' })
   narrowOrientation: LyraOrientation = 'vertical';
 
@@ -522,8 +526,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   /** Child mode: the `name` of the current `<lr-step>`. Falls back to the first visible step when
    *  unset or when it matches no visible step. Changing it from script moves the step without the veto event;
    *  `goTo()`, `next()` and `previous()` ask first. Hiding the current step moves `active` to the next
-   *  reachable visible step (else the previous one) and emits `lr-step-change` without a veto. */
-  @property({ reflect: true }) active = '';
+   *  reachable visible step (else the previous one) and emits `lr-step-change` without a veto.
+   *  Removing the attribute restores the empty default. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) active = '';
 
   /** Child mode: steps must be completed in order. `next()`, `goTo()`, an invoker and a click
    *  cannot reach a step until every visible step before it is `completed`; later steps render locked. */
@@ -622,9 +627,17 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  without a host update for `updated()` to ride on -- see `syncScrollTabStop()`. */
   private scrollOverflow = observeScrollOverflow(
     this,
-    () => this.baseEl,
+    () => this.scrollTrack,
     () => this.syncScrollTabStop()
   );
+
+  /** The array-mode `[part="base"]` scroll track. Child mode's list is never clipped (its steps
+   *  share the row and draw their own connectors), so it has no overflow to fade or scroll stop to
+   *  offer, and is not observed at all. */
+  private get scrollTrack(): HTMLElement | undefined {
+    const base = this.baseEl;
+    return base && !base.classList.contains('child-steps') ? base : undefined;
+  }
 
   /** Whether a container-measuring observer is needed: an armed breakpoint or `orientation="auto"`. */
   private get observesContainer(): boolean {
@@ -709,6 +722,12 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
 
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // The converters only see attribute writes; a script write of an unsupported axis settles on the
+    // declared default here, before the breakpoint controller or the reflected attribute sees it.
+    if (changed.has('orientation')) this.orientation = STEPPER_ORIENTATION.normalize(this.orientation);
+    if (changed.has('narrowOrientation')) this.narrowOrientation = NARROW_ORIENTATION.normalize(this.narrowOrientation);
+    if (changed.has('orientationBreakpointBasis'))
+      this.orientationBreakpointBasis = BREAKPOINT_BASIS.normalize(this.orientationBreakpointBasis);
     if (changed.has('readonly') && this.hasUpdated) {
       // Switching to a read-only strip swaps the focused <button part=step> for a plain <div>, so
       // the focused node is removed; remember that focus was inside so it can be repaired.
@@ -721,7 +740,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       changed.has('steps') ||
       !this.hasUpdated
     ) {
-      this.applyChildState();
+      const visible = this.visibleChildSteps;
+      const stop = this.applyChildState(visible);
+      // Enabling `linear` (or moving `active`) can lock the focused step, whose button then
+      // disables underneath focus.
+      if (this.hasUpdated) this.repairChildFocus(visible, stop);
     }
     if (changed.has('steps')) {
       const focusedStep = shadowFocusTarget(this) as HTMLElement | null;
@@ -853,7 +876,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  rendered: the controller flips it from a `ResizeObserver`/content change with no state Lit
    *  could re-render from, and `[part="base"]` is a stable node across every re-render. */
   private syncScrollTabStop(): void {
-    const base = this.baseEl;
+    const base = this.scrollTrack;
     if (!base) return;
     const scrollable =
       this.effectiveOrientation === 'horizontal' &&
@@ -953,23 +976,34 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
           this.emit('lr-step-change', displaced);
       });
     }
-    // A focused step that was removed, hidden, disabled, made inert or locked has lost (or is about
-    // to lose) focus; move it to the tab stop once that step has rendered.
-    const focused = this.focusedChildStep;
-    if (focused && !this.isFocusableChild(focused, visible)) {
-      this.focusedChildStep = undefined;
-      const owner = this.ownerDocument;
-      // Resolved through Promise.resolve: a step that has not upgraded yet has no updateComplete.
-      if (stop) void Promise.resolve(stop.updateComplete).then(() => {
-        if (!this.isConnected || this.ownerDocument !== owner || !this.childMode || !this.clickable) return;
-        const preferred = collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0];
-        restoreComposedFocus(this, true, preferred);
-      });
-    }
+    this.repairChildFocus(visible, stop);
     this.syncCustomStates();
     // The step count feeds `orientation="auto"`, so a changed count re-derives the axis too.
     if (countChanged && this.orientation === 'auto')
       this.updateEffectiveOrientation(this.orientationInlineSize(), emitOrientationChange);
+  }
+
+  /** A focused step that was removed, hidden, disabled, made inert or locked has lost (or is about
+   *  to lose) focus; move it to the tab stop once both that step and the tab stop have rendered,
+   *  since the focused step's button only disables during its own update. */
+  private repairChildFocus(visible: readonly LyraStep[], stop: LyraStep | undefined): void {
+    const focused = this.focusedChildStep;
+    if (!focused || this.isFocusableChild(focused, visible)) return;
+    this.focusedChildStep = undefined;
+    if (!stop) return;
+    const owner = this.ownerDocument;
+    // Resolved through Promise.resolve: a step that has not upgraded yet has no updateComplete.
+    void Promise.all([Promise.resolve(stop.updateComplete), Promise.resolve(focused.updateComplete)]).then(() => {
+      if (!this.isConnected || this.ownerDocument !== owner || !this.childMode || !this.clickable) return;
+      const preferred = collectComposedFocusTargets(stop, { includeRoot: false, mode: 'programmatic' }).elements[0];
+      restoreComposedFocus(this, true, preferred);
+    });
+  }
+
+  /** The visible direct `<lr-step>` children as they are now, not as the child observer last saw
+   *  them, so a method called right after a synchronous DOM change acts on that change. */
+  private liveVisibleChildSteps(): LyraStep[] {
+    return this.readChildSteps().filter((step) => !step.hasAttribute('hidden'));
   }
 
   private readChildSteps(): LyraStep[] {
@@ -1065,7 +1099,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
    *  nothing when the step does not exist, is hidden or disabled, or (while `linear`) cannot be reached yet. */
   goTo(name: string): void {
     if (this.steps.length > 0) return;
-    const steps = this.readChildSteps().filter((step) => !step.hidden);
+    const steps = this.liveVisibleChildSteps();
     const target = steps.find((step) => stepName(step) === name);
     if (!target || !this.isReachable(target, steps)) return;
     // The visible steps include the target, so some step always resolves as the current one.
@@ -1085,11 +1119,11 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
       this.steps.length === 0 && children.find((step) => stepName(step) === name) === target &&
       this.isReachable(target, children);
     if (this.active !== active || this.stepChangeVersion !== version ||
-        !canCommit(this.readChildSteps().filter((step) => !step.hidden))) return;
+        !canCommit(this.liveVisibleChildSteps())) return;
     this.active = name;
     const committedVersion = ++this.stepChangeVersion;
     void this.updateComplete.then(() => {
-      const visible = this.readChildSteps().filter((step) => !step.hidden);
+      const visible = this.liveVisibleChildSteps();
       if (!this.isConnected || this.stepChangeVersion !== committedVersion ||
           this.active !== name || this.currentChildStep !== target ||
           target === renderedPreviousStep || !canCommit(visible)) return;
@@ -1108,17 +1142,19 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
     });
   }
 
-  /** Child mode: goes to the visible step after the current one, if any. */
+  /** Child mode: goes to the visible step after the current one, if any. Reads the children as
+   *  they are at the call, so a step appended or shown in the same turn counts. */
   next(): void {
-    const steps = this.visibleChildSteps;
+    const steps = this.liveVisibleChildSteps();
     const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
     const target = steps[index + 1];
     if (index >= 0 && target) this.goTo(stepName(target));
   }
 
-  /** Child mode: goes back to the visible step before the current one, if any. */
+  /** Child mode: goes back to the visible step before the current one, if any. Reads the children
+   *  as they are at the call. */
   previous(): void {
-    const steps = this.visibleChildSteps;
+    const steps = this.liveVisibleChildSteps();
     const index = steps.findIndex((step) => step === this.resolveActiveStep(steps));
     const target = index > 0 ? steps[index - 1] : undefined;
     if (target) this.goTo(stepName(target));
@@ -1188,15 +1224,13 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
   private renderChildren(): TemplateResult {
     const format = getNumberFormat(this.effectiveLocale);
     const name = resolveAccessibleName(this, this.label, this.localize('stepperSteps'))!;
-    const body = html`
-      ${this.childCount > 0 ? html`<span part="summary" class="visually-hidden"
+    // Bound flush: under an inherited white-space: pre* the template's own line breaks would render.
+    const body = html`${this.childCount > 0 ? html`<span part="summary" class="visually-hidden"
         >${this.localize('stepperStepPosition', undefined, {
           current: format.format(this.activeIndex + 1),
           total: format.format(this.childCount),
         })}</span
-      >` : nothing}
-      <div part="base steps" class="child-steps" role="list"><slot></slot></div>
-    `;
+      >` : nothing}<div part="base steps" class="child-steps" role="list"><slot></slot></div>`;
     // A landmark earns its keep only when its steps are buttons to navigate between.
     return this.clickable
       ? html`<nav part="stepper" aria-label=${name}>${body}</nav>`
@@ -1312,8 +1346,9 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
         : html`<span part="step-index"
             >${numberFormat.format(index + 1)}</span
           >`}`;
-    return html`
-      <div
+    // Bound flush at the shadow root: under an inherited white-space: pre* a leading line break
+    // would render above the strip.
+    return html`<div
         part="base"
         role="list"
         aria-label=${(hostAriaLabel(this) === '' || this.accessibleLabel === '') ? '' : resolveAccessibleName(this, this.label) ?? nothing}
@@ -1358,8 +1393,7 @@ export class LyraStepper extends LyraElement<LyraStepperEventMap> {
                 </button>`}
           </div>`
         )}
-      </div>
-    `;
+      </div>`;
   }
 }
 

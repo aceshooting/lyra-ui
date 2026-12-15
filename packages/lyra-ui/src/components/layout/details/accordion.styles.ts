@@ -34,6 +34,13 @@ export const styles = css`
     border-radius: 0;
     background: transparent;
   }
+  /* Forced colors repaint the filled surface with the page background, so its transparent frame
+     would leave the group with no boundary at all. */
+  @media (forced-colors: active) {
+    :host([appearance='filled']) [part='base'] {
+      border-color: CanvasText;
+    }
+  }
   ::slotted(:not(:first-child)) {
     border-block-start: var(--lr-border-width-thin) solid var(--lr-color-border-subtle);
   }

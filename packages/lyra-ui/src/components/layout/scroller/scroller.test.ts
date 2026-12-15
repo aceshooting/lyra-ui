@@ -628,7 +628,7 @@ describe("<lr-scroller>", () => {
     (el.shadowRoot!.querySelector('[part~="next"]') as HTMLButtonElement).click();
     (el.shadowRoot!.querySelector('[part~="previous"]') as HTMLButtonElement).click();
 
-    expect(calls).to.deep.equal([{ left: -42 }, { left: 42 }]);
+    expect(calls).to.deep.equal([{ left: -42, behavior: 'auto' }, { left: 42, behavior: 'auto' }]);
   });
 
   it("moves and jumps controls along the block axis for a vertical scroller", async () => {
@@ -681,8 +681,8 @@ describe("<lr-scroller>", () => {
     next.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
     previous.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
 
-    expect(moveCalls).to.deep.equal([{ top: 42 }, { top: -42 }]);
-    expect(edgeCalls).to.deep.equal([{ top: viewport.scrollHeight }, { top: 0 }]);
+    expect(moveCalls).to.deep.equal([{ top: 42, behavior: 'auto' }, { top: -42, behavior: 'auto' }]);
+    expect(edgeCalls).to.deep.equal([{ top: viewport.scrollHeight, behavior: 'auto' }, { top: 0, behavior: 'auto' }]);
   });
 
   it('uses eighty percent of block allocation as the default vertical step', async () => {
@@ -704,7 +704,7 @@ describe("<lr-scroller>", () => {
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="next"]')!.click();
     el.shadowRoot!.querySelector<HTMLButtonElement>('[part~="previous"]')!.click();
 
-    expect(calls).to.deep.equal([{ top: 80 }, { top: -80 }]);
+    expect(calls).to.deep.equal([{ top: 80, behavior: 'auto' }, { top: -80, behavior: 'auto' }]);
   });
 
   // Asserted against rendered paint, not against styles.cssText: a stylesheet-text match proves

@@ -29,7 +29,8 @@ const headings = 'h1,h2,h3,h4,h5,h6,[role="heading"]';
  * @customElement lr-section-nav
  * @csspart base - The navigation landmark and wrapping list of links.
  * @csspart link - A section's native fragment link.
- * @cssprop [--lr-section-nav-inset=0] - Sticky block-start offset.
+ * @cssprop [--lr-section-nav-inset=0] - Sticky block-start offset. The current section is read below
+ *   the stuck bar; a bar beside the container (in a sidebar) never shifts that reading line.
  * @status experimental
  * @since 35.0.0
  */
@@ -45,13 +46,14 @@ export class LyraSectionNav extends LyraElement {
   static override styles = [LyraElement.styles, styles];
 
   /** ID of the element containing the sections, in the navigation element's document or shadow root. */
-  @property() for = '';
-  /** CSS selector for descendant sections. Labels come from aria-label, a heading, or a details summary. */
-  @property() selector = 'section, details';
+  @property({ useDefault: true }) for = '';
+  /** CSS selector for descendant sections. Labels come from aria-label, a heading, or a details summary.
+   *  Removing the attribute restores the default selector. */
+  @property({ useDefault: true }) selector = 'section, details';
   /** Open the target details element and any enclosing details before moving focus. */
   @property({ attribute: 'open-details', converter: trueDefaultBooleanConverter }) openDetails = true;
   /** Accessible name of the navigation landmark. An explicit host aria-label takes precedence. */
-  @property() label = '';
+  @property({ useDefault: true }) label = '';
   /** Explicit accessible name for the navigation landmark; overrides the label and localized default. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
 
@@ -140,6 +142,11 @@ export class LyraSectionNav extends LyraElement {
     return true;
   }
 
+  /** The selector as a string: an untyped non-string write matches nothing instead of throwing. */
+  private effectiveSelector(): string {
+    return typeof this.selector === 'string' ? this.selector : '';
+  }
+
   /** Watches the container for the structure, labels and attributes the current selector reads. */
   private observeContainerContent(): void {
     const container = this.container;
@@ -147,7 +154,7 @@ export class LyraSectionNav extends LyraElement {
     if (!container) return;
     const attrs = new Set(['id', 'hidden', 'inert', 'aria-label', 'open', 'class', 'role']);
     // HTML attribute names are lowercase, and so is every name a mutation record reports.
-    for (const match of this.selector.matchAll(/\[([a-zA-Z0-9_-]+)/g)) {
+    for (const match of this.effectiveSelector().matchAll(/\[\s*([a-zA-Z0-9_-]+)/g)) {
       if (match[1]) attrs.add(match[1].toLowerCase());
     }
     this.contentObserver.observe(container, {
@@ -178,7 +185,7 @@ export class LyraSectionNav extends LyraElement {
     const scope = this.container;
     if (scope) {
       let matches: NodeListOf<HTMLElement> | undefined;
-      try { matches = scope.querySelectorAll<HTMLElement>(this.selector); } catch { /* Invalid selectors match nothing. */ }
+      try { matches = scope.querySelectorAll<HTMLElement>(this.effectiveSelector()); } catch { /* Invalid selectors match nothing. */ }
       const root = scope.getRootNode() as Document | ShadowRoot;
       for (const target of matches ?? []) {
         if (!isHtmlElement(target) || target === this || target.closest('[hidden],[inert]')) continue;
@@ -218,8 +225,12 @@ export class LyraSectionNav extends LyraElement {
       const bounds = scope.getBoundingClientRect();
       let top = Math.max(0, bounds.top);
       const bottom = Math.min(this.ownerDocument.documentElement.clientHeight, bounds.bottom);
+      // Only a bar over the container occludes its sections: a sticky navigation beside it (in a
+      // sidebar) never does. A stuck bar sits at its block-start inset, which may lie below the
+      // container's own top when a fixed header occupies that inset.
       const bar = this.getBoundingClientRect();
-      if (bar.top <= top && bar.bottom > top) top = bar.bottom;
+      const overlapsInline = bar.right > bounds.left && bar.left < bounds.right;
+      if (overlapsInline && bar.top <= top + this.stickyInset() + 1 && bar.bottom > top) top = bar.bottom;
       const readingLine = top + (bottom - top) / 4;
       for (const { target } of this.links) {
         const rect = target.getBoundingClientRect();
@@ -228,6 +239,13 @@ export class LyraSectionNav extends LyraElement {
       }
     }
     this.current = active;
+  }
+
+  /** The resolved sticky block-start inset in pixels; 0 when it is not a pixel length. */
+  private stickyInset(): number {
+    const value = getComputedStyle(this).insetBlockStart;
+    const pixels = value.endsWith('px') ? Number.parseFloat(value) : 0;
+    return Number.isFinite(pixels) && pixels > 0 ? pixels : 0;
   }
 
   private jump(event: MouseEvent, target: HTMLElement): void {

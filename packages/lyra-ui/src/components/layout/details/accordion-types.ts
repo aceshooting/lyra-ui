@@ -29,5 +29,6 @@ export interface AccordionItemOwnerContext<
     source: AccordionItemTransitionSource
   ) => boolean;
   readonly transitionSettled: (item: TItem, expanded: boolean) => void;
-  readonly stateChanged: (item: TItem) => void;
+  /** `upgraded` is true when the item element has just upgraded after the owner bound it. */
+  readonly stateChanged: (item: TItem, upgraded?: boolean) => void;
 }

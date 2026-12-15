@@ -1,0 +1,166 @@
+import { aTimeout, expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { hoverUntilMatched, resetMouse } from '../../../../test/wtr-mouse.js';
+import '../../lr-page.js';
+import '../../lr-icon-button.js';
+import type { LyraPage } from '../../lr-page.js';
+
+const part = (el: LyraPage, name: string): HTMLElement =>
+  el.shadowRoot!.querySelector<HTMLElement>(`[part~="${name}"]`)!;
+
+async function mobilePage(template = html`<lr-page mobile-breakpoint="99999px"><a slot="navigation" href="#a">A</a>Main</lr-page>`): Promise<LyraPage> {
+  const page = await fixture<LyraPage>(template);
+  await waitUntil(() => page.view === 'mobile');
+  return page;
+}
+
+describe('lr-page reconnect while the mobile drawer is open', () => {
+  it('re-resolves the native modal carrier when moved out of an open modal dialog', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div>
+      <dialog><lr-page mobile-breakpoint="99999px"><a slot="navigation" href="#a">A</a>Main</lr-page></dialog>
+    </div>`);
+    const dialog = wrapper.querySelector('dialog')!;
+    const page = wrapper.querySelector<LyraPage>('lr-page')!;
+    dialog.showModal();
+    try {
+      await waitUntil(() => page.view === 'mobile');
+      page.navOpen = true;
+      await page.updateComplete;
+      const carrier = (): HTMLDialogElement | null =>
+        page.shadowRoot!.querySelector<HTMLDialogElement>('dialog[data-native-modal-carrier]');
+      expect(carrier() !== null).to.equal(false);
+      wrapper.append(page);
+      await waitUntil(() => carrier()?.matches(':modal') === true, 'the moved page presents through a native carrier');
+      expect(page.navOpen).to.equal(true);
+    } finally {
+      page.navOpen = false;
+      await page.updateComplete;
+      dialog.close();
+    }
+  });
+
+  it('forgets openers from the previous document on adoption', async () => {
+    const page = await mobilePage();
+    const opener = document.createElement('button');
+    opener.textContent = 'Open';
+    document.body.append(opener);
+    try {
+      opener.focus();
+      page.showNavigation();
+      await page.updateComplete;
+      const state = page as unknown as { navigationOpener: HTMLElement | null; navigationTriggerOwner?: HTMLElement };
+      expect(state.navigationOpener?.textContent).to.equal('Open');
+      const other = document.implementation.createHTMLDocument('other');
+      other.body.append(page);
+      expect([state.navigationOpener === null, state.navigationTriggerOwner === undefined]).to.deep.equal([true, true]);
+    } finally {
+      opener.remove();
+    }
+  });
+});
+
+describe('lr-page reflected attribute repair', () => {
+  it('repairs invalid view and navigation-placement attributes even when they normalize to the current value', async () => {
+    const page = await fixture<LyraPage>(html`<lr-page mobile-breakpoint="0px">Main</lr-page>`);
+    await waitUntil(() => page.view === 'desktop');
+    page.setAttribute('navigation-placement', 'sideways');
+    await page.updateComplete;
+    expect(page.navigationPlacement).to.equal('start');
+    expect(page.getAttribute('navigation-placement')).to.equal('start');
+    page.setAttribute('view', 'tablet');
+    await page.updateComplete;
+    expect(page.getAttribute('view')).to.equal('desktop');
+    (page as unknown as { navigationPlacement: unknown }).navigationPlacement = 'diagonal';
+    expect(page.navigationPlacement).to.equal('start');
+  });
+});
+
+describe('lr-page navigation names', () => {
+  it('names the navigation landmark and drawer with the localized fallback for a blank aria-label', async () => {
+    const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px" aria-label="   "><a slot="navigation" href="#a">A</a>Main</lr-page>`);
+    expect(part(page, 'navigation').getAttribute('aria-label')).to.equal('Navigation');
+    page.navOpen = true;
+    await page.updateComplete;
+    const owner = page.shadowRoot!.querySelector('[data-native-modal-carrier]') ?? part(page, 'drawer');
+    expect(owner.getAttribute('aria-label')).to.equal('Navigation');
+    page.navOpen = false;
+    await page.updateComplete;
+  });
+
+  it('gives a custom toggle with a whitespace-only aria-label the localized toggle name', async () => {
+    const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px"
+      ><button slot="navigation-toggle" aria-label="   ">≡</button><a slot="navigation" href="#a">A</a>Main</lr-page
+    >`);
+    const toggle = page.querySelector('button')!;
+    await waitUntil(() => toggle.getAttribute('aria-expanded') === 'false');
+    expect(toggle.getAttribute('aria-label')).to.equal('Toggle navigation');
+  });
+});
+
+describe('lr-page custom toggle availability', () => {
+  afterEach(async () => { await resetMouse(); });
+
+  it('ignores a disabled non-form-associated toggle and a toggle inside an inert ancestor', async () => {
+    const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px"
+      ><lr-icon-button slot="navigation-toggle" label="Menu" disabled></lr-icon-button
+      ><div slot="main-header" inert><button data-toggle-nav>Nav</button></div
+      ><a slot="navigation" href="#a">A</a>Main</lr-page
+    >`);
+    page.querySelector('lr-icon-button')!.click();
+    page.querySelector<HTMLButtonElement>('[data-toggle-nav]')!.click();
+    await page.updateComplete;
+    expect(page.navOpen).to.equal(false);
+  });
+
+  it('toggles through a custom toggle forwarded from another shadow slot', async () => {
+    const host = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).innerHTML =
+      '<lr-page mobile-breakpoint="99999px"><slot name="toggle" slot="navigation-toggle"></slot><a slot="navigation" href="#a">A</a>Main</lr-page>';
+    const button = document.createElement('button');
+    button.slot = 'toggle';
+    button.textContent = 'Menu';
+    host.append(button);
+    document.body.append(host);
+    try {
+      const page = host.shadowRoot!.querySelector<LyraPage>('lr-page')!;
+      await waitUntil(() => page.view === 'mobile' && button.getAttribute('aria-expanded') === 'false');
+      button.click();
+      await page.updateComplete;
+      expect(page.navOpen).to.equal(true);
+      page.navOpen = false;
+      await page.updateComplete;
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('paints no hover feedback on a disabled custom toggle', async () => {
+    const page = await mobilePage(html`<lr-page mobile-breakpoint="99999px"
+      style="--lr-page-navigation-toggle-hover-bg: rgb(1, 2, 3)"
+      ><lr-icon-button slot="navigation-toggle" label="Menu" disabled></lr-icon-button
+      ><a slot="navigation" href="#a">A</a>Main</lr-page
+    >`);
+    const toggle = page.querySelector<HTMLElement>('lr-icon-button')!;
+    await hoverUntilMatched(toggle, 'the pointer rests on the disabled toggle');
+    // wait-reason: lets any background transition finish before the painted fill is read
+    await aTimeout(400);
+    expect(getComputedStyle(toggle).backgroundColor).not.to.equal('rgb(1, 2, 3)');
+  });
+});
+
+describe('lr-page skip link motion', () => {
+  it('scrolls the main landmark instantly under reduced motion', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div data-lr-motion="reduce"><lr-page>Main</lr-page></div>`);
+    const page = wrapper.querySelector<LyraPage>('lr-page')!;
+    await page.updateComplete;
+    const main = part(page, 'main');
+    const calls: Array<ScrollIntoViewOptions | boolean | undefined> = [];
+    const original = main.scrollIntoView;
+    main.scrollIntoView = (options?: ScrollIntoViewOptions | boolean) => { calls.push(options); };
+    try {
+      part(page, 'skip-to-content').click();
+      expect(calls).to.deep.equal([{ block: 'start', behavior: 'instant' }]);
+    } finally {
+      main.scrollIntoView = original;
+    }
+  });
+});

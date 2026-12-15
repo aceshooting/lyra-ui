@@ -132,6 +132,9 @@ type MovePlan = {
   item: LyraReorderItem;
   /** The in-window swap partner, or `null` for a cross-window move. */
   target: LyraReorderItem | null;
+  /** Whether `target` was already disabled when the move was proposed. A disabled row only loses
+   *  its own move controls and can still be displaced, so only a later disable invalidates it. */
+  targetWasDisabled: boolean;
   direction: 'up' | 'down';
   crossWindow: LyraReorderCrossWindow | null;
   localFrom: number;
@@ -365,12 +368,14 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
   private get window(): ReorderWindow {
     if (!this.controlled) return { previous: false, next: false, start: 0, total: null };
     const total = this.totalCount;
+    const safeTotal = typeof total === 'number' ? finiteCount(total, 0) : 0;
     return {
       previous: this.hasPrevious,
       next: this.hasNext,
       start: finiteCount(this.windowStart, 0),
-      // A zero or negative total describes no sequence, so it reads as unknown.
-      total: typeof total === 'number' && Number.isFinite(total) && total > 0 ? finiteCount(total, 0) : null,
+      // A total that is not a positive whole count after truncation (zero, negative, or a
+      // fraction below one) describes no sequence, so it reads as unknown.
+      total: safeTotal > 0 ? safeTotal : null,
     };
   }
 
@@ -488,7 +493,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
     const current = this.itemElements;
     const window = this.window;
     const targetIsCurrent = move.target
-      ? !move.target.disabled && !move.target.locked && current[move.localTo] === move.target
+      ? (move.targetWasDisabled || !move.target.disabled) && !move.target.locked && current[move.localTo] === move.target
       : move.crossWindow === 'previous' ? window.previous : window.next;
     return (
       !this.disabled &&
@@ -532,6 +537,11 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
         }
         // A cross-window move can settle on the window offset alone (the same rows re-numbered).
         if (this.pendingReconciliation) this.tryCompleteControlledReconciliation();
+      }
+      // A held move cannot survive the list being disabled; settle it now rather than leaving
+      // the list busy until the host happens to resolve it.
+      if (changed.has('disabled') && this.disabled && this.pendingMove?.phase === 'held' && !this.pendingMembershipIsCurrent()) {
+        this.revertPendingMove();
       }
       // One boundary sync covers every property this update changed.
       if (!this.syncedInWillUpdate && (windowChanged || changed.has('disabled'))) {
@@ -726,6 +736,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       plan = {
         item,
         target: items[localTo]!,
+        targetWasDisabled: items[localTo]!.disabled,
         direction,
         crossWindow: null,
         localFrom,
@@ -741,6 +752,7 @@ export class LyraReorderList extends LyraElement<LyraReorderListEventMap> {
       plan = {
         item,
         target: null,
+        targetWasDisabled: false,
         direction,
         crossWindow: moveTarget.kind,
         localFrom,

@@ -5,7 +5,7 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
-import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { isRuntimeArray, isSafeNonArrayObject } from '../../../internal/object-guards.js';
 import {
   createWidgetDocument,
   type LyraWidgetNode,
@@ -179,6 +179,25 @@ export function snapshotDashboardLayout(
     output.push(Object.freeze(cell));
   }
   return Object.freeze(output);
+}
+
+/**
+ * A plain numeric copy of a caller's requested geometry, read once through own data properties.
+ * `undefined` when the request is not a readable object or a field is an accessor or unreadable
+ * (a throwing getter, a revoked proxy), so a hostile request fails closed instead of throwing. A
+ * missing or non-numeric field stays `NaN`, which clamping replaces with its usual fallback.
+ */
+export function snapshotDashboardRequest(
+  requested: unknown
+): Readonly<{ x: number; y: number; w: number; h: number }> | undefined {
+  if (!isSafeNonArrayObject(requested)) return undefined;
+  const snapshot = { x: Number.NaN, y: Number.NaN, w: Number.NaN, h: Number.NaN };
+  for (const key of ['x', 'y', 'w', 'h'] as const) {
+    const value = safeRead(requested, key);
+    if (value === INVALID) return undefined;
+    if (typeof value === 'number') snapshot[key] = value;
+  }
+  return Object.freeze(snapshot);
 }
 
 export function clampDashboardCandidate(
@@ -365,12 +384,14 @@ function addOccupiedInterval(
   });
 }
 
+/** The pushed layout, or `undefined` when a displaced cell cannot settle overlap-free inside the
+ *  safe integer range (the end of the range would otherwise clamp it back onto an occupied row). */
 function pushResolve(
   layout: readonly LyraDashboardCell[],
   candidate: LyraDashboardCell,
   columns: number,
   metrics?: DashboardPlacementMetrics
-): readonly LyraDashboardCell[] {
+): readonly LyraDashboardCell[] | undefined {
   const others = layout.filter((cell) => cell.cellId !== candidate.cellId);
   // Displaced cells settle top-down, so a cascade keeps their vertical order even when an earlier
   // move left the array out of spatial order.
@@ -388,6 +409,7 @@ function pushResolve(
   for (const cell of ordered) {
     let y = cell.y;
     if (cell.cellId === candidate.cellId || !cell.locked) {
+      let settled = false;
       for (let pass = 0; pass <= placedById.size; pass += 1) {
         let nextY = y;
         const endColumn = Math.min(columns, cell.x + cell.w);
@@ -400,9 +422,15 @@ function pushResolve(
           );
           if (interval) nextY = Math.max(nextY, interval.end);
         }
-        if (nextY === y) break;
-        y = Math.min(nextY, Math.max(0, Number.MAX_SAFE_INTEGER - cell.h));
+        if (nextY === y) {
+          settled = true;
+          break;
+        }
+        const limit = Math.max(0, Number.MAX_SAFE_INTEGER - cell.h);
+        if (nextY > limit) return undefined;
+        y = nextY;
       }
+      if (!settled) return undefined;
     }
     const placed = Object.freeze({ ...cell, y });
     placedById.set(placed.cellId, placed);
@@ -438,7 +466,15 @@ export function resolveDashboardPlacement(
     });
   }
 
-  const clamped = clampDashboardCandidate(current, requested, columns);
+  const request = snapshotDashboardRequest(requested);
+  if (!request) {
+    return Object.freeze({
+      accepted: false,
+      layout,
+      collidedCellIds: Object.freeze([]),
+    });
+  }
+  const clamped = clampDashboardCandidate(current, request, columns);
   const candidate = Object.freeze({ ...current, ...clamped });
   const collidedCellIds = findDashboardCollisions(
     spatialIndex,
@@ -461,5 +497,6 @@ export function resolveDashboardPlacement(
       : Object.freeze(
           layout.map((cell) => (cell.cellId === candidate.cellId ? candidate : cell))
         );
+  if (!nextLayout) return Object.freeze({ accepted: false, layout, collidedCellIds });
   return Object.freeze({ accepted: true, layout: nextLayout, collidedCellIds });
 }

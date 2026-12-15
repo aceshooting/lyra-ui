@@ -1,0 +1,161 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing';
+import { focusByKeyboard } from '../../../../test/wtr-focus.js';
+import { hoverUntilMatched, resetMouse, sendMouse } from '../../../../test/wtr-mouse.js';
+import { setForcedColors } from '../../../../test/wtr-media.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
+import { deepActiveElementIn } from '../../../internal/active-element.js';
+import '../../lr-accordion.js';
+import '../../lr-accordion-item.js';
+import type { LyraAccordion } from '../../lr-accordion.js';
+import type { LyraAccordionItem } from '../../lr-accordion-item.js';
+
+const buttonFor = (item: LyraAccordionItem): HTMLButtonElement =>
+  item.shadowRoot!.querySelector<HTMLButtonElement>('[part~="button"]')!;
+
+async function enterForcedColors(): Promise<boolean> {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return false;
+  }
+  if (matchMedia('(forced-colors: active)').matches) return true;
+  await setForcedColors('none');
+  return false;
+}
+
+async function threeItems(): Promise<{ accordion: LyraAccordion; items: LyraAccordionItem[] }> {
+  const accordion = await fixture<LyraAccordion>(html`<lr-accordion>
+    <lr-accordion-item id="one" label="One">One</lr-accordion-item>
+    <lr-accordion-item id="two" label="Two">Two</lr-accordion-item>
+    <lr-accordion-item id="three" label="Three">Three</lr-accordion-item>
+  </lr-accordion>`);
+  const items = [...accordion.querySelectorAll<LyraAccordionItem>('lr-accordion-item')];
+  await Promise.all(items.map((item) => item.updateComplete));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return { accordion, items };
+}
+
+describe('lr-accordion focus and membership', () => {
+  it('moves focus to the next item when the focused item is removed', async () => {
+    const { items } = await threeItems();
+    await focusByKeyboard(buttonFor(items[1]!));
+    items[1]!.remove();
+    await waitUntil(() => deepActiveElementIn(document) === buttonFor(items[2]!), 'focus lands on the next item');
+    expect(buttonFor(items[2]!).tabIndex).to.equal(0);
+  });
+
+  it('skips an item whose aria-disabled is true in any letter case', async () => {
+    const { items } = await threeItems();
+    items[1]!.setAttribute('aria-disabled', 'TRUE');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    buttonFor(items[0]!).focus();
+    buttonFor(items[0]!).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, composed: true }));
+    expect(deepActiveElementIn(document) === buttonFor(items[2]!)).to.equal(true);
+  });
+
+  it('does not expand an item an lr-expand listener removed during expandAll()', async () => {
+    const { accordion, items } = await threeItems();
+    accordion.addEventListener('lr-expand', (event) => {
+      if ((event as CustomEvent<{ item: LyraAccordionItem }>).detail.item === items[0]) items[1]!.remove();
+    }, { once: true });
+    accordion.expandAll();
+    await Promise.all(items.map((item) => item.updateComplete));
+    expect(items[1]!.expanded).to.equal(false);
+    expect(items[2]!.expanded).to.equal(true);
+  });
+});
+
+describe('lr-accordion reflected attributes', () => {
+  it('restores defaults when attributes are removed and normalizes closed sets', async () => {
+    const accordion = await fixture<LyraAccordion>(html`<lr-accordion icon-placement="start" heading-level="2" appearance="filled">
+      <lr-accordion-item label="One">One</lr-accordion-item>
+    </lr-accordion>`);
+    accordion.removeAttribute('icon-placement');
+    accordion.removeAttribute('heading-level');
+    accordion.removeAttribute('appearance');
+    await accordion.updateComplete;
+    expect(accordion.iconPlacement).to.equal('end');
+    expect(accordion.headingLevel).to.equal('3');
+    expect(accordion.appearance).to.equal('outlined');
+    accordion.iconPlacement = 'middle' as never;
+    accordion.appearance = 'glossy' as never;
+    await accordion.updateComplete;
+    expect(accordion.iconPlacement).to.equal('end');
+    expect(accordion.appearance).to.equal('outlined');
+  });
+
+  it('never renders a null icon placement on a standalone item', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item icon-placement="start" heading-level="2" label="L">B</lr-accordion-item>`);
+    item.removeAttribute('icon-placement');
+    item.removeAttribute('heading-level');
+    item.removeAttribute('label');
+    await item.updateComplete;
+    expect(item.iconPlacement).to.equal('end');
+    expect(item.headingLevel).to.equal('3');
+    expect(item.label).to.equal('');
+    expect(item.shadowRoot!.querySelector('[part~="accordion-item"]')!.getAttribute('data-icon-placement')).to.equal('end');
+    item.iconPlacement = 'start';
+    await item.updateComplete;
+    item.iconPlacement = 'middle' as never;
+    await item.updateComplete;
+    expect(item.iconPlacement).to.equal('end');
+    expect(item.getAttribute('icon-placement')).to.equal('end');
+  });
+});
+
+describe('lr-accordion forced colors and fills', () => {
+  it('keeps a filled accordion frame visible in forced colors', async () => {
+    const accordion = await fixture<LyraAccordion>(html`<lr-accordion appearance="filled"><lr-accordion-item label="A">A</lr-accordion-item></lr-accordion>`);
+    if (!(await enterForcedColors())) return;
+    try {
+      const base = accordion.shadowRoot!.querySelector<HTMLElement>('[part="base"]')!;
+      expect(getComputedStyle(base).borderTopColor).not.to.equal('rgba(0, 0, 0, 0)');
+    } finally {
+      await setForcedColors('none');
+    }
+  });
+
+  it('outlines a hovered trigger in forced colors', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item label="A">A</lr-accordion-item>`);
+    if (!(await enterForcedColors())) return;
+    const button = buttonFor(item);
+    try {
+      await hoverUntilMatched(button, 'the trigger never matched :hover');
+      await waitUntil(() => getComputedStyle(button).outlineStyle === 'solid', 'hovered trigger is outlined');
+    } finally {
+      await resetMouse();
+      await setForcedColors('none');
+    }
+  });
+
+  it('mixes the pressed trigger fill from the hover fill token', async () => {
+    const item = await fixture<LyraAccordionItem>(html`<lr-accordion-item
+      label="A" style="--lr-accordion-item-button-hover-bg: rgb(200, 0, 0); --lr-transition-interactive: none"
+    >A</lr-accordion-item>`);
+    const button = buttonFor(item);
+    try {
+      await hoverUntilMatched(button, 'the trigger never matched :hover');
+      await sendMouse({ type: 'down' });
+      await waitUntil(() => button.matches(':active'), 'the trigger never matched :active');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const red = getComputedStyle(button).backgroundColor;
+      item.style.setProperty('--lr-accordion-item-button-hover-bg', 'rgb(0, 0, 200)');
+      await waitUntil(() => getComputedStyle(button).backgroundColor !== red, 'the pressed fill follows the hover token');
+    } finally {
+      await resetMouse();
+    }
+  });
+});
+
+describe('lr-accordion-item template whitespace', () => {
+  it('renders no template whitespace under a preserving white-space', async () => {
+    const wrapper = await fixture<HTMLDivElement>(html`<div style="white-space: pre-wrap"><lr-accordion
+      ><lr-accordion-item label="A" expanded>Body</lr-accordion-item></lr-accordion
+    ></div>`);
+    const item = wrapper.querySelector<LyraAccordionItem>('lr-accordion-item')!;
+    const accordion = wrapper.querySelector<LyraAccordion>('lr-accordion')!;
+    await item.updateComplete;
+    expect(renderedTemplateWhitespace(item.shadowRoot!)).to.deep.equal([]);
+    expect(renderedTemplateWhitespace(accordion.shadowRoot!)).to.deep.equal([]);
+  });
+});

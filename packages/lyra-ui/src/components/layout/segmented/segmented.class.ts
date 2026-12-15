@@ -1,5 +1,5 @@
 import { finiteCount } from '../../../internal/numbers.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { layoutScale } from '../../../internal/layout-scale.js';
 import { formControlSupportingState } from '../../../internal/form-control-template.js';
 import { SnapshotProperty } from '../../../internal/collection-source-tracker.js';
@@ -61,6 +61,7 @@ const SEGMENTED_LABEL_BREAK = literalSetConverter<LyraSegmentedLabelBreak>(['any
 export type LyraSegmentedIconPlacement = 'start' | 'end';
 const SEGMENTED_ICON_PLACEMENT = literalSetConverter<LyraSegmentedIconPlacement>(['start', 'end'], 'start');
 const SEGMENTED_LABEL_DISPLAY = literalSetConverter<LyraLabelDisplay>(['hidden', 'visible'], 'hidden');
+const SEGMENTED_LABEL_PLACEMENT = literalSetConverter<LyraLabelPlacement>(['top', 'start'], 'top');
 
 /** Detail of `lr-change-request`. */
 export interface LyraSegmentedChangeRequestDetail {
@@ -166,7 +167,9 @@ function snapshotSegmentedItems(
  *   carries the proposed value while `value` still holds the current one. Cancelable: calling
  *   `preventDefault()` keeps the current selection, and neither `lr-change` nor `lr-activate`
  *   fires. A listener may instead resolve the request by assigning `value` itself, which also
- *   suppresses the built-in commit. Re-picking the current value never asks.
+ *   suppresses the built-in commit (no `lr-change`); when it assigns the proposed value, the
+ *   activation still completes: focus moves to that segment and `lr-activate` fires. Re-picking
+ *   the current value never asks.
  * @event lr-change - Fired when the selected value changes via click or keyboard.
  *   `detail: { value }`.
  * @event lr-activate - Fired on every activation of a non-disabled segment -- a click, or
@@ -299,13 +302,15 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   private readonly selectGuard = new VetoWriteGuard();
   private _value = '';
 
-  /** The currently selected item's `value`.
+  /** The currently selected item's `value`. Removing the attribute, or assigning `null` or
+   *  `undefined`, clears it to `''`.
    * @default '' */
-  @property()
+  @property({ converter: declaredDefaultConverter('') })
   get value(): string { return this._value; }
   set value(next: string) {
     markVetoGuardWrite(this.selectGuard);
-    this._value = next;
+    const raw: unknown = next;
+    this._value = typeof raw === 'string' ? raw : raw == null ? '' : String(raw);
   }
 
   /** Field caption and accessible-name fallback. Hidden visually unless `labelDisplay` is
@@ -330,8 +335,21 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   }
   private _labelDisplay: LyraLabelDisplay = 'hidden';
 
-  /** Positions a visible caption above the track or at its inline start when space permits. */
-  @property({ attribute: 'label-placement', reflect: true }) labelPlacement: LyraLabelPlacement = 'top';
+  /** Positions a visible caption above the track or at its inline start when space permits.
+   *  Unsupported values, and removing the attribute, normalize to `'top'`.
+   * @default 'top' */
+  @property({ attribute: 'label-placement', reflect: true, converter: SEGMENTED_LABEL_PLACEMENT })
+  get labelPlacement(): LyraLabelPlacement {
+    return this._labelPlacement;
+  }
+  set labelPlacement(next: LyraLabelPlacement) {
+    const normalized = SEGMENTED_LABEL_PLACEMENT.normalizeReflected(this, 'label-placement', next);
+    const old = this._labelPlacement;
+    if (old === normalized) return;
+    this._labelPlacement = normalized;
+    this.requestUpdate('labelPlacement', old);
+  }
+  private _labelPlacement: LyraLabelPlacement = 'top';
 
   /** Supporting text below the track, referenced by the radiogroup. The `hint` slot replaces it. */
   @property() hint = '';
@@ -435,6 +453,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     this.requestUpdate('layout', undefined);
     this.requestUpdate('labelBreak', undefined);
     this.requestUpdate('labelDisplay', undefined);
+    this.requestUpdate('labelPlacement', undefined);
   }
 
   @state() private selectedItem?: Readonly<LyraSegmentedItem>;
@@ -479,7 +498,15 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
             this.emit('lr-change', { value: current.value });
           },
         });
-        if (request.defaultPrevented || !committed || this.value !== item.value) return false;
+        if (request.defaultPrevented || this.value !== item.value) return false;
+        if (!committed) {
+          // The listener resolved the request itself by writing the proposed value: the same
+          // selection, provided the segment is still selectable. Any other outcome stays refused.
+          const current = this.items.find((candidate) => candidate.value === item.value);
+          if (!current || current.disabled || this.disabled || this.isConnected !== connected) return false;
+          committedItem = current;
+          this.selectedItem = current;
+        }
       }
     }
     if (this.isConnected && !this.disabled && this.value === item.value && this.items.includes(committedItem)) {
@@ -548,9 +575,11 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
     }
     if (this.rehomeSegmentFocus) {
       this.rehomeSegmentFocus = false;
-      this.renderRoot
-        .querySelector<HTMLElement>('[part="segment"][tabindex="0"]')
-        ?.focus();
+      // With no enabled segment left (the control or every item disabled), focus leaves the group
+      // rather than resting on an aria-disabled segment that no key can act on.
+      const survivor = this.tabbableSegment();
+      if (survivor) survivor.focus();
+      else this.blur();
     }
     // Reveal a programmatically-changed selection. Guard the first render so an initial mount
     // never scrolls an ancestor page to the selected segment. Keyboard-driven changes already
@@ -567,7 +596,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (
-      changed.has('items') &&
+      (changed.has('items') || (changed.has('disabled') && this.disabled)) &&
       shadowFocusTarget(this)?.getAttribute('part') ===
         'segment'
     ) {
@@ -714,9 +743,7 @@ export class LyraSegmented extends LyraElement<LyraSegmentedEventMap> {
               lang=${item.lang ?? nothing}
               title=${item.title ?? nothing}
               @click=${() => this.select(item)}
-            >
-              ${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label">${item.label}</span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}
-            </button>`
+            >${this.iconPlacement === 'end' ? nothing : this.renderSegmentIcon(item)}<span part="segment-label">${item.label}</span>${this.iconPlacement === 'end' ? this.renderSegmentIcon(item) : nothing}</button>`
           )}
         </div>
         <div id=${hintId} part="hint" ?hidden=${!hasHint}

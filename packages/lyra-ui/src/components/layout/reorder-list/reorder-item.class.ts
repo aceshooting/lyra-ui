@@ -275,8 +275,18 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     super.requestUpdate(...args);
   }
 
+  /** The host `aria-label` as an authored name: an explicitly empty value is the opt-out from row
+   *  context, while a blank or whitespace-only one names nothing and counts as absent. */
+  private get authoredItemLabel(): string | null {
+    const authored = this.hostAccessibleLabel;
+    if (authored === null) return null;
+    return authored === '' || authored.trim() !== '' ? authored : null;
+  }
+
   private get resolvedItemLabel(): string {
-    if (this.hostAccessibleLabel !== null) return this.hostAccessibleLabel;
+    // A blank or whitespace-only aria-label is no name; an explicitly empty one is the opt-out.
+    const authored = this.authoredItemLabel;
+    if (authored !== null) return authored;
     return this.contentLabel ??= composedAccessibilityTextResult(this.childNodes, {
       ancestorBoundary: this,
       maxCharacters: 256,
@@ -291,7 +301,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     this.contentLabel = undefined;
     this.contentObserver.clear();
     // A locked row renders no move controls, so nothing reads the content label until it unlocks.
-    if (this.hostAccessibleLabel !== null || this.locked || !this.isConnected) return;
+    if (this.authoredItemLabel !== null || this.locked || !this.isConnected) return;
     this.contentObserver.observe(this, {
       attributes: true,
       childList: true,
@@ -338,7 +348,8 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has('hostAccessibleLabel') || changed.has('locked')) this.refreshContentObserver();
-    if (changed.has('value') || changed.has('locked')) {
+    // `disabled` can invalidate a move the owning list is holding on this row.
+    if (changed.has('value') || changed.has('locked') || changed.has('disabled')) {
       (this.owner as Partial<ReorderIdentityOwner> | null)?.[reorderIdentityChange]?.(this);
     }
     if (this.getAttribute('role') !== 'listitem') this.setAttribute('role', 'listitem');
@@ -359,7 +370,7 @@ export class LyraReorderItem extends LyraElement<LyraReorderItemEventMap> {
     }
     // `nothing` rather than '' when empty: a hydrated empty text binding has no text node to update,
     // so the label read after hydration would otherwise never reach the DOM.
-    const itemLabel = this.renderSlotPresence(false) ? this.hostAccessibleLabel ?? '' : this.resolvedItemLabel;
+    const itemLabel = this.renderSlotPresence(false) ? this.authoredItemLabel ?? '' : this.resolvedItemLabel;
     return html`
       <div part="base">
         <span id=${this.moveUpLabelId} hidden>${this.localize('moveUp')}</span>

@@ -86,11 +86,20 @@ export const styles = css`
       var(--lr-color-brand-quiet)
     );
   }
+  /* Pressed travels further along hover's own fill, so a retinted hover presses from that colour. */
   [part~="button"]:where(:active):where(:not(:disabled)) {
     background: var(
       --lr-accordion-item-button-active-bg,
-      ${activeFill('var(--lr-color-brand-quiet)')}
+      ${activeFill('var(--lr-accordion-item-button-hover-bg, var(--lr-color-brand-quiet))')}
     );
+  }
+  /* Forced colors replace the hover and press fills with the page background; an outline keeps
+     the pointer feedback, leaving the focus ring its own. */
+  @media (forced-colors: active) {
+    [part~="button"]:where(:hover, :active):where(:not(:disabled)):not(:focus-visible) {
+      outline: var(--lr-border-width-thin) solid Highlight;
+      outline-offset: calc(-1 * var(--lr-border-width-thin));
+    }
   }
   [part~="button"]:where(:focus-visible) {
     ${focusRingInset}

@@ -23,7 +23,8 @@ it('discards a pending route drawer opening after a desktop crossing and reuses 
   const root = group.shadowRoot!;
   const trigger = () => root.querySelector<HTMLButtonElement>('[data-drawer-trigger]');
   let openings = 0;
-  group.addEventListener('lr-show', () => { openings++; });
+  // The internal drawer's lifecycle events stop at the group's shadow root.
+  root.addEventListener('lr-show', () => { openings++; });
   try {
     await waitUntil(() => loading && !!trigger());
     trigger()!.click();

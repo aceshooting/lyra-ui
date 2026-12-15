@@ -341,3 +341,98 @@ function oneEventOrFrame(target: EventTarget): Promise<void> {
     requestAnimationFrame(() => requestAnimationFrame(done));
   });
 }
+
+it('restores the declared defaults when for, selector and label attributes are removed', async () => {
+  const page = await fixture<HTMLElement>(html`<main id="removal">
+    <lr-section-nav for="removal" selector="section" label="Contents"></lr-section-nav>
+    <section aria-label="Alpha"></section><details><summary>Beta</summary></details>
+  </main>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const links = () => [...nav.shadowRoot!.querySelectorAll('a')].map(a => a.textContent);
+  await waitUntil(() => links().length === 1);
+  nav.removeAttribute('selector');
+  await nav.updateComplete;
+  expect(nav.selector).to.equal('section, details');
+  await waitUntil(() => links().length === 2, 'the default selector matches sections and details again');
+  nav.removeAttribute('label');
+  await nav.updateComplete;
+  expect(nav.label).to.equal('');
+  expect(nav.shadowRoot!.querySelector('nav')!.getAttribute('aria-label')).to.equal('Navigation');
+  nav.removeAttribute('for');
+  await nav.updateComplete;
+  expect(nav.for).to.equal('');
+  expect(links()).to.have.lengthOf(0);
+});
+
+it('observes attributes named in a selector with whitespace inside the brackets', async () => {
+  const page = await fixture<HTMLElement>(html`<main id="spaced">
+    <lr-section-nav for="spaced" selector="[ data-chapter ]"></lr-section-nav>
+    <section aria-label="One"></section><section aria-label="Two"></section>
+  </main>`);
+  const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+  const links = () => nav.shadowRoot!.querySelectorAll('a').length;
+  await nav.updateComplete;
+  expect(links()).to.equal(0);
+  page.querySelectorAll('section')[1]!.setAttribute('data-chapter', '');
+  await waitUntil(() => links() === 1, 'a matched attribute write re-collects the sections');
+});
+
+it('gives the focused current link a ring that contrasts with its forced-colors fill', async () => {
+  try {
+    await setForcedColors('active');
+  } catch {
+    return;
+  }
+  try {
+    if (!matchMedia('(forced-colors: active)').matches) return;
+    const page = await fixture<HTMLElement>(html`<article id="fc-focus" style="height:200px;overflow:auto">
+      <lr-section-nav for="fc-focus"></lr-section-nav>
+      <section style="height:180px" aria-label="First"></section>
+      <section style="height:180px" aria-label="Second"></section>
+    </article>`);
+    const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+    await waitUntil(() => nav.shadowRoot!.querySelector('a[aria-current="location"]') !== null);
+    const current = nav.shadowRoot!.querySelector<HTMLElement>('a[aria-current="location"]')!;
+    await focusByKeyboard(current);
+    await waitUntil(() => current.matches(':focus-visible'));
+    const style = getComputedStyle(current);
+    expect(style.outlineStyle).to.equal('solid');
+    // The ring must not take the Highlight system colour its own forced-colors fill uses.
+    const probe = document.createElement('span');
+    probe.style.outline = '1px solid Highlight';
+    page.append(probe);
+    expect(style.outlineColor).to.not.equal(getComputedStyle(probe).outlineColor);
+  } finally {
+    await setForcedColors('none');
+  }
+});
+
+describe('reading line under sticky bars', () => {
+  it('starts below a sticky navigation offset by --lr-section-nav-inset', async () => {
+    const viewport = await fixture<HTMLElement>(html`<div id="inset-scope" style="overflow:auto;height:400px">
+      <lr-section-nav for="inset-scope" style="--lr-section-nav-inset:100px;height:40px;overflow:hidden"></lr-section-nav>
+      ${[1, 2, 3, 4, 5, 6, 7, 8].map(n => html`<section id=${`inset-${n}`} style="height:100px;margin:0"><h2 style="margin:0">S${n}</h2></section>`)}
+    </div>`);
+    const nav = viewport.querySelector<LyraSectionNav>('lr-section-nav')!;
+    const active = () => nav.shadowRoot!.querySelector('a[aria-current="location"]')?.getAttribute('href');
+    await waitUntil(() => active() !== undefined);
+    viewport.scrollTop = 230;
+    await waitUntil(() => active() === '#inset-4', 'sections hidden behind the stuck bar never become current');
+  });
+
+  it('ignores a sticky navigation beside the container', async () => {
+    const page = await fixture<HTMLElement>(html`<div style="display:flex;align-items:flex-start">
+      <aside style="inline-size:150px;flex:none;position:sticky;top:0">
+        <lr-section-nav for="side-scope" style="height:300px"></lr-section-nav>
+      </aside>
+      <main id="side-scope" style="flex:1">
+        ${[1, 2, 3, 4, 5].map(n => html`<section id=${`side-${n}`} style="height:100px;margin:0"><h2 style="margin:0">S${n}</h2></section>`)}
+      </main>
+    </div>`);
+    const nav = page.querySelector<LyraSectionNav>('lr-section-nav')!;
+    const active = () => nav.shadowRoot!.querySelector('a[aria-current="location"]')?.getAttribute('href');
+    await waitUntil(() => active() !== undefined);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    expect(active()).to.equal('#side-2');
+  });
+});

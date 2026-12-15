@@ -745,7 +745,11 @@ export class LyraDialog extends LyraElement<LyraDialogEventMap> {
     this.flushPendingScrollLockRelease();
     this.cancelTransitionAnimations();
     this.removeAttribute('data-closing');
-    if (this.open) {
+    // A same-turn move can run the queued connectedCallback *inside* this teardown: the overlay
+    // suspend above restores the host's inline stack style, and that [CEReactions] write flushes
+    // the host's pending reactions. The reconnect has then already restored the open surface and
+    // armed its own generation-guarded presentation, which a removal check here would cancel.
+    if (this.open && !this.isConnected) {
       // A reparent (drag-and-drop moving this same element instance to a new
       // parent) fires disconnectedCallback immediately followed by a
       // synchronous connectedCallback, with no turn of the event loop in

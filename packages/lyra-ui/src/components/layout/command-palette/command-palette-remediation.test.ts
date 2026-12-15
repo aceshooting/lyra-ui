@@ -2,6 +2,8 @@ import { expect, fixture, html, oneEvent, waitUntil } from '@open-wc/testing';
 import { sendKeys } from '@web/test-runner-commands';
 import '../../lr-command-palette.js';
 import type { LyraCommand, LyraCommandPalette } from '../../lr-command-palette.js';
+import { ANNOUNCEMENT_SINK_ATTRIBUTE } from '../../../internal/announcer.js';
+import { renderedTemplateWhitespace } from '../../../../test/rendered-whitespace.js';
 
 describe('optional command keywords', () => {
   for (const keywords of [42, null, 'alias', { 0: 'alias', length: 1 }, ['alias', 42, null, 'alternate']]) {
@@ -260,4 +262,99 @@ describe('keyboard, lifecycle and layout hardening', () => {
     expect(getComputedStyle(retry).outlineStyle).to.equal('solid');
     el.close();
   });
+});
+
+describe('query ownership', () => {
+  it('re-syncs the search field when an lr-query-change listener reverts the query', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${[{ commandId: 'a', label: 'Alpha' }]}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    el.addEventListener('lr-query-change', (event) => {
+      if (event.detail.query === 'ab') el.query = 'a';
+    });
+    const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+    input.value = 'a';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    input.value = 'ab';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await el.updateComplete;
+    expect(el.query).to.equal('a');
+    expect(input.value).to.equal('a');
+  });
+
+  for (const value of [null, undefined, 42, { toString: () => 'x' }]) {
+    it(`treats a ${value === null ? 'null' : typeof value} query write as empty`, async () => {
+      const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${[{ commandId: 'a', label: 'Alpha' }]}></lr-command-palette>`);
+      el.openPalette();
+      await el.updateComplete;
+      (el as unknown as { query: unknown }).query = value;
+      await el.updateComplete;
+      expect(el.query).to.equal('');
+      expect(el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!.value).to.equal('');
+      expect(el.shadowRoot!.querySelectorAll('[part="command"]').length).to.equal(1);
+    });
+  }
+
+  it('restores the empty default when the query attribute is removed', async () => {
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette query="al"></lr-command-palette>`);
+    expect(el.query).to.equal('al');
+    el.removeAttribute('query');
+    await el.updateComplete;
+    expect(el.query).to.equal('');
+  });
+});
+
+describe('command icon boundary', () => {
+  it('renders valid icons and drops hostile ones without breaking the list', async () => {
+    const revoked = Proxy.revocable({}, {});
+    revoked.revoke();
+    const trappedTemplate = { get _$litType$(): number { throw new Error('must not read'); }, strings: [], values: [] };
+    const throwingText = { [Symbol.toPrimitive]() { throw new Error('must not coerce'); } };
+    const commands = [
+      { commandId: 'template', label: 'Template', icon: html`<b class="glyph">T</b>` },
+      { commandId: 'text', label: 'Text', icon: '★' },
+      { commandId: 'symbol', label: 'Symbol', icon: Symbol('icon') },
+      { commandId: 'revoked', label: 'Revoked', icon: revoked.proxy },
+      { commandId: 'trap', label: 'Trap', icon: trappedTemplate },
+      { commandId: 'coerce', label: 'Coerce', icon: throwingText },
+      { commandId: 'nested', label: 'Nested', icon: html`<i>${Symbol('inner')}</i>` },
+    ] as unknown as LyraCommand[];
+    const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${commands}></lr-command-palette>`);
+    el.openPalette();
+    await el.updateComplete;
+    const rows = [...el.shadowRoot!.querySelectorAll('[part="command"]')];
+    expect(rows.map(row => row.querySelector('[part="label"]')!.textContent)).to.deep.equal(
+      ['Template', 'Text', 'Symbol', 'Revoked', 'Trap', 'Coerce', 'Nested']);
+    expect(rows.map(row => row.querySelector('[part="icon"]') !== null)).to.deep.equal(
+      [true, true, false, false, false, false, false]);
+    expect(rows[0]!.querySelector('.glyph')?.textContent).to.equal('T');
+  });
+});
+
+it('mounts the polite announcement region when it opens, before the first result announcement', async () => {
+  const regions = () => document.querySelectorAll(`[${ANNOUNCEMENT_SINK_ATTRIBUTE}="polite"]`).length;
+  const el = await fixture<LyraCommandPalette>(html`<lr-command-palette .commands=${[{ commandId: 'a', label: 'Alpha' }]}></lr-command-palette>`);
+  expect(regions(), 'no region while closed').to.equal(0);
+  el.openPalette();
+  await el.updateComplete;
+  expect(regions(), 'region mounted on open').to.equal(1);
+  el.close();
+  await el.updateComplete;
+  expect(regions(), 'region released on close').to.equal(0);
+});
+
+it('renders no template whitespace in an open populated palette under pre-wrap', async () => {
+  const wrapper = await fixture<HTMLElement>(html`<div style="white-space: pre-wrap"><lr-command-palette
+    .commands=${[{ commandId: 'a', label: 'Alpha', group: 'G', shortcut: 'A', icon: '★' }, { commandId: 'b', label: 'Beta', group: 'G' }]}></lr-command-palette></div>`);
+  const el = wrapper.querySelector<LyraCommandPalette>('lr-command-palette')!;
+  el.openPalette();
+  await el.updateComplete;
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
+  const input = el.shadowRoot!.querySelector<HTMLInputElement>('[part="input"]')!;
+  input.value = 'zzz';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[part="empty"]') !== null).to.equal(true);
+  expect(renderedTemplateWhitespace(el.shadowRoot!)).to.deep.equal([]);
 });

@@ -33,9 +33,19 @@ export class LyraButtonGroup extends LyraElement {
   static override styles = [LyraElement.styles, styles];
   private readonly hostDescription = labeledGroupDescription(this);
 
-  /** Logical control axis, using the shared `LyraOrientation` vocabulary. An unsupported attribute
-   *  value resolves to `'horizontal'`. */
-  @property({ reflect: true, converter: ORIENTATION }) orientation: LyraOrientation = 'horizontal';
+  /** Logical control axis, using the shared `LyraOrientation` vocabulary. An unsupported value,
+   *  or removing the attribute, resolves to `'horizontal'`.
+   *  @default 'horizontal' */
+  @property({ reflect: true, converter: ORIENTATION })
+  get orientation(): LyraOrientation { return this._orientation; }
+  set orientation(next: LyraOrientation) {
+    const value = ORIENTATION.normalizeReflected(this, 'orientation', next);
+    const old = this._orientation;
+    if (value === old) return;
+    this._orientation = value;
+    this.requestUpdate('orientation', old);
+  }
+  private _orientation: LyraOrientation = 'horizontal';
   /** Accessible group-name fallback when the host `aria-label` is absent. */
   @property() label = '';
 

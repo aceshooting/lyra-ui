@@ -259,6 +259,9 @@ export const styles = css`
     background: transparent;
   }
 
+  /* Each state resolves its own pointer paints (public tokens folded in) and the pointer rules
+     read them bare. The current dot keeps its paint under hover (so it never reads as
+     deselected) and deepens from its own fill when pressed. */
   [part="indicator-dot"] {
     display: block;
     inline-size: var(--lr-size-0-5rem);
@@ -266,32 +269,38 @@ export const styles = css`
     border: var(--lr-border-width-thin) solid var(--lr-color-border);
     border-radius: var(--lr-radius-pill);
     background: var(--lr-color-surface);
-    ${interactiveTransition}
-  }
-
-  [part~="pagination-item"]:hover [part="indicator-dot"] {
-    background: var(--lr-carousel-pagination-hover-bg, var(--lr-color-brand-quiet));
-    border-color: var(--lr-carousel-pagination-hover-border-color, var(--lr-color-brand));
-  }
-
-  [part~="pagination-item"]:active [part="indicator-dot"] {
-    background: var(
+    --_lr-carousel-dot-hover-bg: var(--lr-carousel-pagination-hover-bg, var(--lr-color-brand-quiet));
+    --_lr-carousel-dot-hover-border: var(--lr-carousel-pagination-hover-border-color, var(--lr-color-brand));
+    --_lr-carousel-dot-active-bg: var(
       --lr-carousel-pagination-active-bg,
       ${activeFill('var(--lr-color-brand-quiet)')}
     );
-    border-color: var(--lr-carousel-pagination-active-border-color, var(--lr-color-brand));
+    --_lr-carousel-dot-active-border: var(--lr-carousel-pagination-active-border-color, var(--lr-color-brand));
+    ${interactiveTransition}
   }
 
   [part~="pagination-item"][part~="pagination-item-active"] [part="indicator-dot"] {
+    --_lr-carousel-dot-current-bg: var(--lr-carousel-indicator-current-bg, var(--lr-color-brand-quiet));
+    --_lr-carousel-dot-current-border: var(--lr-carousel-indicator-current-border-color, var(--lr-color-brand));
     border-width: var(--lr-carousel-indicator-current-border-width, var(--lr-border-width-thick));
-    background: var(
-      --lr-carousel-indicator-current-bg,
-      var(--lr-color-brand-quiet)
-    );
-    border-color: var(
-      --lr-carousel-indicator-current-border-color,
-      var(--lr-color-brand)
-    );
+    background: var(--_lr-carousel-dot-current-bg);
+    border-color: var(--_lr-carousel-dot-current-border);
+    --_lr-carousel-dot-hover-bg: var(--_lr-carousel-dot-current-bg);
+    --_lr-carousel-dot-hover-border: var(--_lr-carousel-dot-current-border);
+    --_lr-carousel-dot-active-bg: ${activeFill('var(--_lr-carousel-dot-current-bg)')};
+    --_lr-carousel-dot-active-border: var(--_lr-carousel-dot-current-border);
+  }
+
+  /* MUST stay after the current-dot rule: both are (0,3,0), so source order lets a pointer state
+     paint over the current one. */
+  [part~="pagination-item"]:hover [part="indicator-dot"] {
+    background: var(--_lr-carousel-dot-hover-bg);
+    border-color: var(--_lr-carousel-dot-hover-border);
+  }
+
+  [part~="pagination-item"]:active [part="indicator-dot"] {
+    background: var(--_lr-carousel-dot-active-bg);
+    border-color: var(--_lr-carousel-dot-active-border);
   }
 
   [part="previous-glyph"],

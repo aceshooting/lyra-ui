@@ -12,7 +12,8 @@ import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write
 import type { LyraOrientation } from '../../../internal/shared-unions.js';
 import { styles } from './split-panel.styles.js';
 import type { LyraSplitPanelSnapFunction } from './split-panel-snap.js';
-import { blankNumberConverter, literalSetConverter } from '../../../internal/converters.js';
+import { blankNumberConverter, literalSetConverter, optionalLiteralSetConverter } from '../../../internal/converters.js';
+import { layoutAxisExtent } from '../../../internal/layout-scale.js';
 import { OrientationBreakpointController, type BreakpointBasis } from '../../../internal/orientation-breakpoint.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
@@ -62,6 +63,8 @@ function isStoredSplitPosition(record: unknown): record is StoredSplitPosition {
 }
 
 const STACK_BREAKPOINT_BASIS = literalSetConverter<BreakpointBasis>(['container', 'viewport'], 'container');
+const ORIENTATION = literalSetConverter<LyraSplitPanelOrientation>(['horizontal', 'vertical'], 'horizontal');
+const PRIMARY = optionalLiteralSetConverter<LyraSplitPanelPrimary>(['start', 'end']);
 
 /** `lr-split-panel-stack-change` detail: whether the panes are now stacked. */
 export interface LyraSplitPanelStackChangeDetail {
@@ -102,6 +105,8 @@ interface DragState {
   orientation: LyraSplitPanelOrientation;
   primary: LyraSplitPanelPrimary | undefined;
   size: number;
+  /** Visual pixels per layout pixel along the drag axis when the gesture started. */
+  scale: number;
   acceptedResize: boolean;
 }
 
@@ -316,6 +321,17 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   private _primary?: LyraSplitPanelPrimary;
   private _snapThreshold = DEFAULT_SNAP_THRESHOLD;
   private availableSize = 0;
+  /** Visual pixels per layout pixel along the split axis, from the latest base measurement: an
+   *  ancestor `transform: scale()` or `zoom` makes visual rects and pointer coordinates disagree
+   *  with the layout pixels `positionInPixels`, snap points and the constraints are expressed in. */
+  private axisScale = 1;
+  /** Bumped on every disconnect and adoption, so a reconnect task queued earlier never runs. */
+  private lifecycleGeneration = 0;
+  /** The attribute whose change is being applied to `orientation`, if any. */
+  private orientationAttributeSource: 'orientation' | 'vertical' | null = null;
+  /** Whether script wrote `orientation`/`vertical` directly, which the first connection's
+   *  markup tie-break must never undo. */
+  private orientationWrittenByProperty = false;
   private initialUpdate = true;
   private explicitlyPositioned = false;
   private measuredConstraintBounds = { min: 0, max: 0 };
@@ -421,14 +437,21 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.requestSynchronizedUpdate(oldPosition, oldPixels);
   }
 
-  /** Layout axis. Horizontal places panes at logical start and end.
+  /** Layout axis. Horizontal places panes at logical start and end. An unsupported attribute
+   * value or property write falls back to `horizontal` and the reflected attribute is repaired.
    * @default 'horizontal' */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: ORIENTATION })
   get orientation(): LyraSplitPanelOrientation {
     return this._orientation;
   }
   set orientation(value: LyraSplitPanelOrientation) {
-    const next = value === 'vertical' ? 'vertical' : 'horizontal';
+    const source = this.orientationAttributeSource;
+    if (source === null) this.orientationWrittenByProperty = true;
+    // The `vertical` attribute must not overwrite an authored `orientation` attribute: that one
+    // wins the markup tie-break on connection, and Lit reflects the settled value after render.
+    const next = source === 'vertical'
+      ? ORIENTATION.normalize(value)
+      : ORIENTATION.normalizeReflected(this, 'orientation', value);
     if (next === this._orientation) return;
     const old = this._orientation;
     const oldVertical = this.vertical;
@@ -458,13 +481,14 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   /** Prevents pointer and keyboard repositioning. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
-  /** Pane whose pixel size remains fixed while the host resizes. */
-  @property({ reflect: true })
+  /** Pane whose pixel size remains fixed while the host resizes. Reflected; an unsupported value
+   *  behaves as unset and removes the attribute. */
+  @property({ reflect: true, converter: PRIMARY })
   get primary(): LyraSplitPanelPrimary | undefined {
     return this._primary;
   }
   set primary(value: LyraSplitPanelPrimary | undefined | null) {
-    const next = value === 'start' || value === 'end' ? value : undefined;
+    const next = PRIMARY.normalizeReflected(this, 'primary', value);
     if (next === this._primary) return;
     this.stopDragging();
     const oldPrimary = this._primary;
@@ -524,11 +548,20 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
    *  garbage) behaves as unset. */
   @property({ attribute: 'stack-breakpoint' }) stackBreakpoint?: number | string;
 
+  private _stackBreakpointBasis: BreakpointBasis = 'container';
   /** Which box `stackBreakpoint` measures: `'container'` (the default) observes this component's
    *  own inline size; `'viewport'` evaluates `matchMedia('(max-width: <breakpoint>)')`, which is
-   *  inclusive, so it flips together with a sibling `@media` rule using the same length. */
+   *  inclusive, so it flips together with a sibling `@media` rule using the same length. Any other
+   *  attribute value or property write behaves as `'container'`. */
   @property({ attribute: 'stack-breakpoint-basis', converter: STACK_BREAKPOINT_BASIS })
-  stackBreakpointBasis: BreakpointBasis = 'container';
+  get stackBreakpointBasis(): BreakpointBasis {
+    return this._stackBreakpointBasis;
+  }
+  set stackBreakpointBasis(value: BreakpointBasis) {
+    const old = this._stackBreakpointBasis;
+    this._stackBreakpointBasis = STACK_BREAKPOINT_BASIS.normalize(value);
+    this.requestUpdate('stackBreakpointBasis', old);
+  }
 
   /** Whether the panes are currently stacked below `stackBreakpoint`. Read-only, reflected as the
    *  `stacked` host attribute and `:state(stacked)`; always `false` while `stackBreakpoint` is unset. */
@@ -542,7 +575,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   private measuredLayoutSize(): number {
     // A stacked base no longer has a split axis; assignments stay pending until it splits again.
-    return this.isConnected && !this._stacked ? this.axisSize(this.baseElement) : 0;
+    return this.isConnected && !this._stacked ? this.baseAxisSize() : 0;
   }
 
   /** The inline size the stack breakpoint compares, or 0 while unmeasurable (detached, hidden). */
@@ -572,7 +605,12 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     setCustomState(this.stackInternals, 'stacked', next);
     if (next) this.stopDragging();
     this.requestUpdate('stacked', old);
-    if (dividerHadFocus) void this.updateComplete.then(() => restoreComposedFocus(this, true));
+    if (dividerHadFocus) {
+      void this.updateComplete.then(() => {
+        // Only while the stacked layout that removed the divider still holds.
+        if (this.isConnected && this._stacked) restoreComposedFocus(this, true);
+      });
+    }
     if (announce) this.emit('lr-split-panel-stack-change', { stacked: next });
   }
 
@@ -589,13 +627,23 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const authoredOrientation = this.getAttribute('orientation');
     super.connectedCallback();
     // The canonical string form wins when both APIs appear in initial markup, independent of the
-    // browser's custom-element attribute-upgrade order.
-    if (authoredOrientation !== null) {
-      this.orientation = authoredOrientation === 'vertical' ? 'vertical' : 'horizontal';
+    // browser's custom-element attribute-upgrade order. Only markup is tie-broken: a property
+    // write, and any reconnect after the first render, keep the current value.
+    if (!this.hasUpdated && !this.orientationWrittenByProperty && authoredOrientation !== null) {
+      this.orientationAttributeSource = 'orientation';
+      try {
+        this.orientation = ORIENTATION.normalize(authoredOrientation);
+      } finally {
+        this.orientationAttributeSource = null;
+      }
     }
     if (this.hasUpdated) {
-      queueMicrotask(() => {
-        if (!this.isConnected) return;
+      const generation = this.lifecycleGeneration;
+      const ownerDocument = this.ownerDocument;
+      const view = ownerDocument.defaultView;
+      if (!view) return;
+      view.queueMicrotask(() => {
+        if (generation !== this.lifecycleGeneration || !this.isConnected || this.ownerDocument !== ownerDocument) return;
         this.syncDividerSources();
         this.observeSize();
         // The new allocation may cross the stack breakpoint, and a platform without
@@ -607,6 +655,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
   }
 
   override disconnectedCallback(): void {
+    this.lifecycleGeneration += 1;
     this.stopDragging();
     this.resetDividerSourceObserver();
     this.restoreDividerSources();
@@ -615,6 +664,29 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     this.resizeView?.removeEventListener('resize', this.onWindowResize);
     this.resizeView = undefined;
     super.disconnectedCallback();
+  }
+
+  override adoptedCallback(): void {
+    super.adoptedCallback();
+    // A reconnect task or a stacking frame queued in the previous document never runs here; the
+    // next connection re-arms observation in the new owner realm.
+    this.lifecycleGeneration += 1;
+    this.stopDragging();
+    this.stackFrame.cancel();
+    this.sizeObserver.clear();
+    this.resizeView?.removeEventListener('resize', this.onWindowResize);
+    this.resizeView = undefined;
+  }
+
+  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
+    if (name === 'position' && this.reflectingPosition) return;
+    const previous = this.orientationAttributeSource;
+    if (name === 'orientation' || name === 'vertical') this.orientationAttributeSource = name;
+    try {
+      super.attributeChangedCallback(name, oldValue, value);
+    } finally {
+      this.orientationAttributeSource = previous;
+    }
   }
 
   private get storageFullKey(): string | undefined {
@@ -682,10 +754,20 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     }
   }
 
+  /** The base's layout size along the split axis. One rect read also refreshes `axisScale`. */
+  private baseAxisSize(): number {
+    const base = this.baseElement;
+    if (!base) return 0;
+    const { size, scale } = layoutAxisExtent(base, this.effectiveOrientation === 'vertical' ? 'height' : 'width');
+    this.axisScale = scale;
+    return finiteRange(size, 0, 0, Number.MAX_VALUE);
+  }
+
+  /** A constraint probe's size, converted to layout pixels by the base's last measured scale. */
   private axisSize(element: Element | undefined): number {
     if (!element) return 0;
     const rect = element.getBoundingClientRect();
-    const measured = this.effectiveOrientation === 'vertical' ? rect.height : rect.width;
+    const measured = (this.effectiveOrientation === 'vertical' ? rect.height : rect.width) / this.axisScale;
     return finiteRange(measured, 0, 0, Number.MAX_VALUE);
   }
 
@@ -822,7 +904,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
 
   private measureAndSynchronize(initial: boolean): void {
     if (this._stacked) return;
-    const nextSize = this.axisSize(this.baseElement);
+    const nextSize = this.baseAxisSize();
     if (nextSize <= 0) return;
     const oldPosition = this.position;
     const oldPixels = this.positionInPixels;
@@ -879,11 +961,6 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
         this.reflectingPosition = false;
       }
     }
-  }
-
-  override attributeChangedCallback(name: string, oldValue: string | null, value: string | null): void {
-    if (name === 'position' && this.reflectingPosition) return;
-    super.attributeChangedCallback(name, oldValue, value);
   }
 
   private observeSize(): void {
@@ -1053,6 +1130,7 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       orientation: this.effectiveOrientation,
       primary: this.primary,
       size: this.availableSize,
+      scale: this.axisScale,
       acceptedResize: false,
     };
     this.dividerElement?.setAttribute('data-dragging', '');
@@ -1071,12 +1149,13 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
       this.stopDragging();
       return;
     }
+    // Pointer coordinates are visual pixels; the position is kept in layout pixels.
     let delta = separatorDelta(
       drag.startCoordinate,
       event,
       this.effectiveOrientation === 'vertical' ? 'block' : 'inline',
       drag.rtl,
-    );
+    ) / drag.scale;
     if (this.primary === 'end') delta *= -1;
     if (this.requestReposition(drag.startPrimaryPixels + delta, true, drag.bounds)) drag.acceptedResize = true;
   };
@@ -1177,15 +1256,13 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
     const ariaBounds = this.ariaBounds;
     const position = Math.round(this.position);
     const stacked = this._stacked;
-    return html`
-      <div
+    // Children are bound flush so a `white-space: pre*` host context renders no template text.
+    return html`<div
         part="base"
         data-orientation=${orientation}
         ?data-stacked=${stacked}
         style=${styleMap({ '--_lr-split-panel-start-position': `${startPosition}%` })}
-      >
-        <div part="start panel"><slot name="start"></slot></div>
-        <div
+      ><div part="start panel"><slot name="start"></slot></div><div
           part="divider"
           role="separator"
           aria-label=${this.separatorLabel}
@@ -1200,16 +1277,9 @@ export class LyraSplitPanel extends LyraElement<LyraSplitPanelEventMap> {
           @dblclick=${this.resetDivider}
           @pointerdown=${this.onPointerDown}
           @keydown=${this.onKeyDown}
-        >
-          <slot name="divider" @slotchange=${this.onDividerSlotChange}></slot>
-        </div>
-        <div part="end panel"><slot name="end"></slot></div>
-        <div class="constraint-box" aria-hidden="true">
-          <div class="constraint-min"></div>
-          <div class="constraint-max"></div>
-        </div>
-      </div>
-    `;
+        ><slot name="divider" @slotchange=${this.onDividerSlotChange}></slot></div><div
+          part="end panel"><slot name="end"></slot></div><div class="constraint-box" aria-hidden="true"><div
+          class="constraint-min"></div><div class="constraint-max"></div></div></div>`;
   }
 }
 

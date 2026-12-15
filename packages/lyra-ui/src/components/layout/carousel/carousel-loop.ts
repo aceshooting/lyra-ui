@@ -6,6 +6,7 @@ type CarouselLoopSide = 'before' | 'after';
 const LOOP_SNAPSHOT_UNSAFE_TAGS = new Set([
   'audio',
   'canvas',
+  'dialog',
   'embed',
   'form',
   'iframe',
@@ -37,8 +38,8 @@ const LOOP_CLONE_STRIPPED_ATTRIBUTES = [
 
 /**
  * Returns an inert, hidden presentation copy of `original` for a loop edge, or `undefined` when
- * the slide holds content that cannot be copied safely (custom elements, foreign namespaces,
- * media, embedded documents or form controls).
+ * the slide holds content that cannot be copied safely (custom elements and customized built-ins,
+ * foreign namespaces, media, embedded documents, form controls, dialogs, popovers or shadow hosts).
  */
 function prepareLoopClone(
   original: HTMLElement,
@@ -54,7 +55,12 @@ function prepareLoopClone(
       (element) =>
         element.namespaceURI !== 'http://www.w3.org/1999/xhtml' ||
         element.localName.includes('-') ||
-        LOOP_SNAPSHOT_UNSAFE_TAGS.has(element.localName)
+        LOOP_SNAPSHOT_UNSAFE_TAGS.has(element.localName) ||
+        // A customized built-in would construct author code for the copy, a popover would join
+        // the top layer, and an attached shadow tree is not copied at all.
+        element.hasAttribute('is') ||
+        element.hasAttribute('popover') ||
+        element.shadowRoot !== null
     )
   ) {
     return undefined;

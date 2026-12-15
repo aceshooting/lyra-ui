@@ -12,6 +12,9 @@ import type { LyraLocaleStrings } from '../../../internal/localization.js';
 import { LYRA_DEFAULT_breadcrumb } from '../../../internal/default-strings/layout.generated.js';
 // GENERATED DEFAULT-STRING SLICE IMPORT: END
 
+/** The trail that last claimed each item as its first item. */
+const firstItemOwners = new WeakMap<Element, LyraBreadcrumb>();
+
 const DECORATIVE_SEPARATOR_CLONE_ATTRIBUTE =
   /^(?:aria-|form(?:action|enctype|method|novalidate|target)?$|(?:for|headers|id|list|name|required)$)/;
 
@@ -151,11 +154,19 @@ export class LyraBreadcrumb extends LyraElement {
     this.generatedSeparators.clear();
   }
 
+  /** Marks `item` as this trail's first item. The marker is removed only from an item this trail
+   *  still owns: an item that moved to another trail may already carry that trail's marker before
+   *  this one re-syncs or disconnects. */
   private setFirstItem(item: Element | undefined): void {
-    if (this.firstItem === item) return;
-    this.firstItem?.removeAttribute('data-lr-breadcrumb-first');
+    const previous = this.firstItem;
+    if (previous && previous !== item && firstItemOwners.get(previous) === this) {
+      firstItemOwners.delete(previous);
+      previous.removeAttribute('data-lr-breadcrumb-first');
+    }
     this.firstItem = item;
-    item?.setAttribute('data-lr-breadcrumb-first', '');
+    if (!item) return;
+    firstItemOwners.set(item, this);
+    if (!item.hasAttribute('data-lr-breadcrumb-first')) item.setAttribute('data-lr-breadcrumb-first', '');
   }
 
   private observeSeparatorSources(sources: Element[]): void {
@@ -244,10 +255,10 @@ export class LyraBreadcrumb extends LyraElement {
       authored === '' || (authored === null && this.accessibleLabel === '')
         ? ''
         : resolveAccessibleName(this, this.label, this.localize('breadcrumb')) ?? '';
-    return html`<nav part="base breadcrumb" aria-label=${label}>
-      <div part="list" role="list"><slot @slotchange=${this.syncSeparators}></slot></div>
-      <slot class="separator-source" name="separator" @slotchange=${this.syncSeparators}></slot>
-    </nav>`;
+    return html`<nav part="base breadcrumb" aria-label=${label}
+      ><div part="list" role="list"><slot @slotchange=${this.syncSeparators}></slot></div
+      ><slot class="separator-source" name="separator" @slotchange=${this.syncSeparators}></slot
+    ></nav>`;
   }
 }
 declare global { interface HTMLElementTagNameMap { 'lr-breadcrumb': LyraBreadcrumb; } }

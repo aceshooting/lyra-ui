@@ -92,7 +92,8 @@ const CARD_NAME_SLOTS = [
  * `activation-button`). No detail. Only fired while `actionable` is set **without** `href`
  * -- with `href` the stretched native `<a>` is the activation. Never fired for an interaction that
  * originated in a slotted control (a button, link, input, or anything else focusable), so a card
- * can keep its own action buttons.
+ * can keep its own action buttons. A text selection inside the card suppresses only the pointer
+ * click that ends a drag-selection; Enter/Space and `click()` still activate.
  * @cssprop [--spacing=var(--padding,var(--lr-space-m))] - Space around and between card sections.
  * @cssprop [--padding=var(--lr-space-m)] - Shoelace-compatible section padding and gap, used where
  *   `--spacing` is unset.
@@ -133,9 +134,10 @@ const CARD_NAME_SLOTS = [
  *   lift an actionable card a further step on hover.
  * @cssprop [--lr-card-interactive-hover-transform=none] - Transform of an `actionable`/linked
  *   card while hovered, such as `translateY(-2px)` for a lift. Suppressed under
- *   `prefers-reduced-motion: reduce`.
+ *   `prefers-reduced-motion: reduce` and `data-lr-motion="reduce"`.
  * @cssprop [--lr-card-transition=border-color var(--lr-transition-fast), box-shadow var(--lr-transition-fast), transform var(--lr-transition-fast)] -
- *   Transition of an `actionable`/linked card's hover paint.
+ *   Transition of an `actionable`/linked card's hover paint. Suppressed under
+ *   `prefers-reduced-motion: reduce` and `data-lr-motion="reduce"`, including a custom value.
  * @cssprop [--lr-card-body-gap=0] - Gap between the body's slotted children while `fill-body` is set.
  * @cssprop [--lr-card-body-justify=normal] - `justify-content` of the body column while `fill-body`
  *   is set, for example `center` to centre short content in an equal-height grid.
@@ -292,12 +294,14 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
           ? previous
           : undefined;
     }
-    if (changed.has('hostDescribedBy')) this.syncHostDescription();
     this.syncAccessibleContentText();
   }
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
+    // write while the first update is already rendering, and Lit drops that change record.
+    this.syncHostDescription();
     const focusOrigin = this.semanticFocusOrigin;
     this.semanticFocusOrigin = undefined;
     if (!focusOrigin) return;
@@ -333,8 +337,10 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // The activation button is `pointer-events: none`, so a pointer press lands on the card
     // content and reaches this listener instead -- native `disabled` alone therefore closes only
     // the keyboard path, and this guard is what closes the pointer one.
-    if (this.disabled || e.defaultPrevented || this.hasSelectionInside()) return;
+    if (this.disabled || e.defaultPrevented) return;
     const origin = e.composedPath()[0];
+    // A click on the activation button itself comes from the keyboard or click(), never from a
+    // pointer drag (the button takes no pointer events), so a text selection does not veto it.
     if (
       isElementNode(origin) &&
       origin.getAttribute('part') === 'activation-button'
@@ -342,7 +348,7 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
       this.emit('lr-card-activate', null);
       return;
     }
-    if (containsNestedInteractive(e, e.currentTarget)) return;
+    if (this.hasSelectionInside() || containsNestedInteractive(e, e.currentTarget)) return;
     this.emit('lr-card-activate', null);
   };
 
@@ -504,8 +510,9 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     // `link-name`), so a generic localized fallback closes the gap the same way the composed-text
     // computation cannot.
     const fallbackAccessibleLabel = this.accessibleContentText || this.localize('open');
-    const body = html`
-      ${activatable
+    // Bound flush: under an inherited preserving white-space, indentation between these block
+    // parts would render as blank lines.
+    const body = html`${activatable
         ? html`<button
             part="activation-button"
             type="button"
@@ -515,29 +522,19 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
             aria-current=${current}
             ?disabled=${disabled}
           ></button>`
-        : nothing}
-      <div part="media image" ?hidden=${!hasMedia}>
-        <slot name="media"></slot>
-        <slot name="image"></slot>
-      </div>
-      <div part="header" ?hidden=${!hasHeader} ?data-label-end=${hasLabelEnd}>
-        <span class="heading" ?hidden=${!hasHeading}>
-          <slot name="header"></slot>
-          <span part="label-end" ?hidden=${!hasLabelEnd}><slot name="label-end"></slot></span>
-        </span>
-        <div part="actions" ?hidden=${!hasHeaderActions}>
-          <slot name="actions"></slot>
-          <slot name="header-actions"></slot>
-        </div>
-      </div>
-      <div part="body"><slot></slot></div>
-      <div part="footer" ?hidden=${!hasFooter}>
-        <slot name="footer"></slot>
-        <span class="footer-actions" ?hidden=${!hasFooterActions}>
-          <slot name="footer-actions"></slot>
-        </span>
-      </div>
-    `;
+        : nothing}<div part="media image" ?hidden=${!hasMedia}
+        ><slot name="media"></slot><slot name="image"></slot></div
+      ><div part="header" ?hidden=${!hasHeader} ?data-label-end=${hasLabelEnd}
+        ><span class="heading" ?hidden=${!hasHeading}
+          ><slot name="header"></slot><span part="label-end" ?hidden=${!hasLabelEnd}><slot name="label-end"></slot></span></span
+        ><div part="actions" ?hidden=${!hasHeaderActions}
+          ><slot name="actions"></slot><slot name="header-actions"></slot></div
+      ></div
+      ><div part="body"><slot></slot></div
+      ><div part="footer" ?hidden=${!hasFooter}
+        ><slot name="footer"></slot><span class="footer-actions" ?hidden=${!hasFooterActions}
+          ><slot name="footer-actions"></slot></span
+      ></div>`;
     // With `href`, the `<a>` is already focusable and Enter-activated natively -- layering the
     // synthetic activation on top would double-fire. Everything below binds to `nothing` when the
     // card has not opted in, so the passive default renders byte-identically to before (mirrors
@@ -552,8 +549,8 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
     //      genuinely stops navigating, but it also drops the implicit role, and `aria-label`/
     //      `aria-current` are prohibited on the resulting generic element.
     return href
-      ? html`<div class="linked-shell">
-          <a
+      ? html`<div class="linked-shell"
+          ><a
             part="base"
             href=${disabled ? nothing : href}
             @pointermove=${this.onLinkedPointerMove}
@@ -569,27 +566,23 @@ export class LyraCard extends LyraElement<LyraCardEventMap> {
             aria-current=${current}
             aria-disabled=${disabled ? 'true' : 'false'}
             tabindex=${disabled ? '-1' : nothing}
-          ></a>
-          <div
+          ></a
+          ><div
             id="linked-content"
             class="linked-content"
             ?data-disabled=${disabled}
             @pointerdown=${this.onLinkedContentPress}
             @click=${this.onLinkedContentClick}
             @auxclick=${this.onLinkedContentClick}
-          >
-            ${body}
-          </div>
-        </div>`
+          >${body}</div
+        ></div>`
       : html`<div
           part="base"
           data-actionable=${activatable ? 'true' : nothing}
           ?data-disabled=${disabled}
           tabindex=${!activatable && this.semanticFocusOrigin ? '-1' : nothing}
           @click=${activatable ? this.onBaseClick : nothing}
-        >
-          ${body}
-        </div>`;
+        >${body}</div>`;
   }
 }
 

@@ -1,7 +1,7 @@
 import { html, nothing, type PropertyValues, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { checkIcon, spinnerIcon } from '../../../internal/icons.js';
-import { literalSetConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { setCustomState } from '../../../internal/custom-states.js';
 import { attachInternalsSafely } from '../../../internal/element-internals.js';
 import { getNumberFormat } from '../../../internal/intl-cache.js';
@@ -157,8 +157,8 @@ export class LyraStep extends LyraElement {
   private readonly stepInternals = attachInternalsSafely(this);
 
   /** Identifies the step. Matched against the stepper's `active` property and reported in its
-   *  events. */
-  @property({ reflect: true }) name = '';
+   *  events. Removing the attribute restores the empty default. */
+  @property({ reflect: true, converter: declaredDefaultConverter('') }) name = '';
 
   /** Marks the step done: a check mark replaces the number. */
   @property({ type: Boolean, reflect: true }) completed = false;
@@ -172,12 +172,13 @@ export class LyraStep extends LyraElement {
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Semantic color of the marker. An upcoming `brand` step keeps a neutral outline so a default
-   *  stepper reads quietly. */
+   *  stepper reads quietly. An unsupported value, from markup or script, resolves to `brand`. */
   @property({ reflect: true, converter: STEP_VARIANT })
   variant: LyraVariant = 'brand';
 
   /** Animates the marker (`pulse` or `bounce`) to draw attention to it, for example the step the
-   *  user should do next. Both respect the scoped and system reduced-motion preferences. */
+   *  user should do next. Both respect the scoped and system reduced-motion preferences. An
+   *  unsupported value, from markup or script, resolves to `none`. */
   @property({ reflect: true, converter: STEP_ATTENTION })
   attention: LyraStepAttention = 'none';
 
@@ -186,8 +187,8 @@ export class LyraStep extends LyraElement {
    *  Names must be CSS identifiers; names the step publishes itself (`active`, `completed`,
    *  `loading`, `disabled`, `locked`, `clickable`) are ignored, as are duplicates, names over 64
    *  characters and any after the 32nd. A styling hook only: the status text and the stepper's
-   *  behavior do not change. */
-  @property({ attribute: 'custom-states' }) customStates = '';
+   *  behavior do not change. Removing the attribute restores the empty default. */
+  @property({ attribute: 'custom-states', converter: declaredDefaultConverter('') }) customStates = '';
 
   /** Server rendering only: set it when a `description` is slotted so the server markup includes
    *  it before hydration. */
@@ -242,6 +243,14 @@ export class LyraStep extends LyraElement {
     this.stopMotionWatch?.();
     this.stopMotionWatch = undefined;
     super.disconnectedCallback();
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    // The converters only see attribute writes; a script write of an unsupported value settles on
+    // the declared default here, before it can reach the marker or the reflected attribute.
+    if (changed.has('variant')) this.variant = STEP_VARIANT.normalize(this.variant);
+    if (changed.has('attention')) this.attention = STEP_ATTENTION.normalize(this.attention);
   }
 
   protected override updated(changed: PropertyValues): void {
@@ -310,20 +319,17 @@ export class LyraStep extends LyraElement {
   override render(): TemplateResult {
     const owner = this.ownerView();
     const hasDescription = this.withDescription || this.slots.has('description');
-    const body = html`
-      <span part="marker" class="marker" data-attention=${this.attention}>
-        <slot name="icon">${this.markerContent(owner)}</slot>
-      </span>
-      <span part="content" class="content">
-        <span part="label" class="label"><slot></slot></span>
-        <span part="status" class="visually-hidden">${this.statusText(owner)}</span>
-        <span part="description" class="description" ?hidden=${!hasDescription}>
-          <slot name="description"></slot>
-        </span>
-      </span>
-    `;
-    return html`
-      <div
+    // Bound flush throughout: under an inherited white-space: pre* the template's own line breaks
+    // would render and push the marker off the connectors.
+    const body = html`<span part="marker" class="marker" data-attention=${this.attention}
+      ><slot name="icon">${this.markerContent(owner)}</slot></span
+      ><span part="content" class="content"
+        ><span part="label" class="label"><slot></slot></span
+        ><span part="status" class="visually-hidden">${this.statusText(owner)}</span
+        ><span part="description" class="description" ?hidden=${!hasDescription}
+          ><slot name="description"></slot></span
+      ></span>`;
+    return html`<div
         part="step"
         class="step"
         ?data-active=${this.active}
@@ -333,14 +339,13 @@ export class LyraStep extends LyraElement {
         ?data-vertical=${owner.vertical}
         ?data-first=${owner.first}
         ?data-last=${owner.last}
-      >
-        <span
+      ><span
           part="connector"
           class="connector connector-start"
           data-variant=${owner.connectorStartVariant ?? nothing}
-        ></span>
-        <span part="connector" class="connector connector-end"></span>
-        ${owner.clickable
+        ></span
+        ><span part="connector" class="connector connector-end"></span
+        >${owner.clickable
           ? html`<button
               part="button"
               class="body"
@@ -349,9 +354,7 @@ export class LyraStep extends LyraElement {
               ?disabled=${this.disabled || owner.locked}
               aria-current=${this.active ? 'step' : nothing}
             >${body}</button>`
-          : html`<div class="body">${body}</div>`}
-      </div>
-    `;
+          : html`<div class="body">${body}</div>`}</div>`;
   }
 }
 

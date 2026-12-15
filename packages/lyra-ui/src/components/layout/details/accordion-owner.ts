@@ -13,6 +13,12 @@ const owners = new WeakMap<object, unknown>();
 type AccordionStateController = (expanded: boolean, announce: boolean, preflight?: () => boolean) => Promise<void>;
 const stateControllers = new WeakMap<object, AccordionStateController>();
 
+/** An item element that has not upgraded yet carries no `requestUpdate()`; it renders the bound
+ *  context once it upgrades. */
+function requestItemUpdate(item: AccordionItemOwnerHost): void {
+  if (typeof (item as Partial<AccordionItemOwnerHost>).requestUpdate === 'function') item.requestUpdate();
+}
+
 function ownerContext<TItem extends AccordionItemOwnerHost, TOwner extends object>(
   item: TItem
 ): AccordionItemOwnerContext<TItem, TOwner> | undefined {
@@ -28,6 +34,9 @@ export function registerAccordionItemStateController<
   controller: AccordionStateController
 ): void {
   stateControllers.set(item, controller);
+  // An owner that bound this element before it upgraded reconciled it from markup alone; let it
+  // reconcile again now that the item's own state exists.
+  ownerContext<TItem, object>(item)?.stateChanged(item, true);
 }
 
 export function applyAccordionItemOwnerState<
@@ -49,7 +58,7 @@ export function bindAccordionItemOwner<
   context: AccordionItemOwnerContext<TItem, TOwner>
 ): void {
   owners.set(item, context);
-  item.requestUpdate();
+  requestItemUpdate(item);
 }
 
 export function releaseAccordionItemOwner<
@@ -61,7 +70,7 @@ export function releaseAccordionItemOwner<
 ): void {
   if (ownerContext<TItem, TOwner>(item)?.owner !== owner) return;
   owners.delete(item);
-  item.requestUpdate();
+  requestItemUpdate(item);
 }
 
 export function accordionItemOwnerContext<TItem extends AccordionItemOwnerHost>(

@@ -214,7 +214,10 @@ export const styles = css`
         ) / 2
     );
   }
-  [part="divider"]:hover::before {
+  /* The engaged fills skip a disabled divider (beside a collapsed pane), which can still hold
+     programmatic focus as the collapse-focus fallback: it keeps its focus ring but never tints like
+     a resize it refuses. :where() keeps the specificity of the rules unchanged. */
+  [part="divider"]:where(:not([aria-disabled="true"])):hover::before {
     background: var(
       --lr-multi-split-divider-hover-color,
       var(--_lr-multi-split-divider-hover-color)
@@ -223,7 +226,7 @@ export const styles = css`
   /* Keyboard focus tints the hairline like hover, matching lr-split-panel and lr-dock-panel, so
      the hover token restyles the focused divider too. Before :active, so a focused drag still
      shows the pressed mix. */
-  [part="divider"]:focus-visible::before {
+  [part="divider"]:where(:not([aria-disabled="true"])):focus-visible::before {
     background: var(
       --lr-multi-split-divider-hover-color,
       var(--_lr-multi-split-divider-hover-color)
@@ -232,7 +235,7 @@ export const styles = css`
   /* Pointer capture holds :active for the whole gesture, so the deeper mix persists from mousedown
      to release; a divider beside a collapsed pane never reaches it -- [aria-disabled='true'] below
      removes its pointer events. */
-  [part="divider"]:active::before {
+  [part="divider"]:where(:not([aria-disabled="true"])):active::before {
     background: var(
       --lr-multi-split-divider-active-color,
       var(--_lr-multi-split-divider-active-color)
@@ -327,5 +330,11 @@ export const styles = css`
   ::slotted([data-panel-collapsed]) {
     overflow: hidden;
   }
-  ${forcedColorsDivider("[part='divider']::before", "[part='divider']:is(:hover, :focus-visible, :active)::before")}
+  ${forcedColorsDivider("[part='divider']::before", "[part='divider']:is(:hover, :focus-visible, :active):not([aria-disabled='true'])::before")}
+  /* A disabled divider reads GrayText under forced colors instead of the enabled CanvasText. */
+  @media (forced-colors: active) {
+    [part='divider'][aria-disabled='true']::before {
+      background-color: GrayText;
+    }
+  }
 `;

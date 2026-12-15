@@ -96,6 +96,14 @@ export const styles = css`
     color: var(--lr-app-rail-item-active-color, var(--_lr-glass-brand-text, var(--lr-color-brand)));
     ${tintedQuietText}
   }
+  /* A pressed current item travels from the current fill, so a retinted current row presses from
+     its own colour instead of jumping back to the brand tint. */
+  [part="base"][aria-current="page"]:not([aria-disabled="true"]):active {
+    background: var(
+      --lr-app-rail-item-active-bg,
+      ${activeFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
+    );
+  }
   [part="base"]:focus-visible {
     ${focusRing}
   }
@@ -365,7 +373,7 @@ export const styles = css`
     ${interactiveTransition}
   }
   :host([highlight="row"]) [part="row"] > [part="base"]:is(:hover, :active, [aria-current="page"]),
-  :host([highlight="row"]) [part="row"] > [part="toggle"]:is(:hover, :active) {
+  :host([highlight="row"]:not([disabled])) [part="row"] > [part="toggle"]:is(:hover, :active) {
     background: transparent;
   }
   :host([highlight="row"]:not([disabled])) [part="row"]:hover {
@@ -393,10 +401,31 @@ export const styles = css`
     );
     ${tintedQuietText}
   }
+  :host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active) {
+    background: var(
+      --lr-app-rail-item-active-bg,
+      ${activeFill('var(--lr-app-rail-item-current-bg, var(--lr-color-brand-quiet))')}
+    );
+  }
   @media (prefers-reduced-motion: reduce) {
     :host([highlight="row"]) [part="row"] {
       transition: none;
     }
   }
   ${forcedColorsPart('[part="base"][aria-current="page"]')}
+  /* Forced colors replace every author fill with the page background, so the current item keeps
+     Highlight and HighlightText through hover and press. Each selector repeats the specificity of
+     the hover, press or highlight="row" rule it must outrank. */
+  ${forcedColorsPart(':host(:not([highlight="row"])) [part="row"] > [part="base"][aria-current="page"]')}
+  ${forcedColorsPart(
+    ':host([highlight="row"][current]) [part="row"], ' +
+    ':host([highlight="row"][current]:not([disabled])) [part="row"]:hover, ' +
+    ':host([highlight="row"][current]:not([disabled])) [part="row"]:has(> [part="base"]:active, > [part="toggle"]:active)',
+  )}
+  @media (forced-colors: active) {
+    :host([highlight="row"][current]) [part="row"] > :is([part="base"], [part="toggle"]),
+    :host([highlight="row"][current]:not([disabled])) [part="row"]:hover > [part="base"]:not(:active) {
+      color: HighlightText;
+    }
+  }
 `;

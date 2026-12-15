@@ -1,4 +1,4 @@
-import { declaredDefaultConverter } from '../../../internal/converters.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property } from 'lit/decorators.js';
@@ -15,7 +15,9 @@ import { shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js'
 import { SeparatorDragController, separatorArrowDirection, separatorCoordinate } from '../../../internal/separator-drag.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
-import { deepActiveElementIn, shadowFocusTarget } from '../../../internal/active-element.js';
+import { activeFocusFromHost, shadowFocusTarget } from '../../../internal/active-element.js';
+import { collectFocusableElements, focusFirstAvailable } from '../../../internal/focus-navigation.js';
+import { composedContains } from '../../../internal/composed-tree.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
 import { leaseTabIndex } from '../../../internal/tab-index-lease.js';
 import { trackScrollRegions } from '../../../internal/scroll-region.js';
@@ -29,6 +31,8 @@ import { LYRA_DEFAULT_resizeValuePixels } from '../../../internal/default-string
  *  are logical-inline (mirror left/right depending on writing direction);
  *  `'top'`/`'bottom'` are block-direction and unaffected by RTL. */
 export type LyraDockPanelEdge = 'start' | 'end' | 'top' | 'bottom';
+
+const DOCK_PANEL_PLACEMENT = literalSetConverter<LyraDockPanelEdge>(['start', 'end', 'top', 'bottom'], 'end');
 
 export interface LyraDockPanelResizeDetail {
   /** The panel's new extent along its resize axis, always as a `px` CSS length string. */
@@ -117,7 +121,10 @@ interface DragState {
  * consumer-owned control through the same cancelable `lr-toggle-request`/`lr-toggle` pair as the
  * built-in toggle, so a panel without `collapsible` can place its own control in its content.
  * Collapsing while focus is inside moves it to the built-in toggle, else to the first focusable rail
- * item, else to the host; expanding while focus is on a rail item moves it to the toggle or the host.
+ * item (or the first focusable control inside a rail wrapper), else to the host; expanding while
+ * focus is on a rail item, or turning `collapsible` off while the toggle has focus, moves it the same
+ * way. Focus lands after the update renders, so properties changed together resolve against the parts
+ * that actually render. Without rail items the collapsed toggle centers in the rail, unclipped.
  *
  * The collapse toggle keeps one name in both states (`Toggle {label}` with the host's accessible
  * name, else `Toggle panel`) while `aria-expanded` reports the state.
@@ -189,10 +196,19 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   static override styles = [LyraElement.styles, styles];
 
+  private _placement: LyraDockPanelEdge = 'end';
   /** Which edge of its own container the panel is docked to. `'start'`/`'end'` are logical-inline
-   *  (they mirror under RTL); `'top'`/`'bottom'` are block-direction. */
-  @property({ reflect: true, converter: declaredDefaultConverter('end') })
-  placement: LyraDockPanelEdge = 'end';
+   *  (they mirror under RTL); `'top'`/`'bottom'` are block-direction. An unknown, empty or removed
+   *  value resolves to `'end'`, and a present attribute is rewritten to that resolved edge. */
+  @property({ reflect: true, converter: DOCK_PANEL_PLACEMENT })
+  get placement(): LyraDockPanelEdge { return this._placement; }
+  set placement(value: LyraDockPanelEdge) {
+    const normalized = DOCK_PANEL_PLACEMENT.normalizeReflected(this, 'placement', value);
+    const old = this._placement;
+    if (old === normalized) return;
+    this._placement = normalized;
+    this.requestUpdate('placement', old);
+  }
 
   private _extent = '280px';
   /** The current docked extent along the resize axis, as a CSS length (e.g. `"320px"`).
@@ -253,8 +269,9 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
   private readonly slots = new SlotPresenceController(this);
   /** The rail presence the host size was last applied with. */
   private appliedRail = false;
-  /** Set when a collapse moved focus out of the content and the rail may receive it once rendered. */
-  private pendingRailFocus = false;
+  /** Set by `willUpdate()` when the update is about to hide, remove or disable the focused part;
+   *  `updated()` then lands focus against the freshly rendered tree. */
+  private pendingFocusRelocation = false;
   /** The temporary `tabindex="-1"` that lets the host itself hold relocated focus. */
   private readonly hostTabIndex = leaseTabIndex();
   // Keeps aria-valuemax/aria-valuenow (and the %/max-extent fallback they're
@@ -276,6 +293,8 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   constructor() {
     super();
+    // Reflect the default edge on first render, as the field-initialized property always did.
+    this.requestUpdate('placement', undefined);
     // Prose in the content scrollport has no tab stop of its own; it takes one while it overflows.
     trackScrollRegions(this, () => {
       if (this.collapsed) return [];
@@ -286,7 +305,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.pendingRailFocus = false;
+    this.pendingFocusRelocation = false;
     this.endDrag();
     this.releaseHostTabIndex();
     this.containerResizeObserver?.disconnect();
@@ -295,7 +314,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   override adoptedCallback(): void {
     super.adoptedCallback();
-    this.pendingRailFocus = false;
+    this.pendingFocusRelocation = false;
     this.renderBounds = undefined;
     this.renderSizePx = undefined;
     this.endDrag();
@@ -338,29 +357,29 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     return this.slots.has('rail');
   }
 
-  /** Focuses the first rail item that accepts focus; returns whether one did. */
+  /** Focuses the first rail item, or the first focusable control inside a rail wrapper, that
+   *  accepts focus; returns whether one did. */
   private focusRail(): boolean {
     for (const item of this.railElements()) {
-      // Focusable rail items are HTML or SVG elements; both expose focus() (HTMLOrSVGElement).
-      if (!('focus' in item) || typeof item.focus !== 'function') continue;
-      (item as HTMLElement).focus();
-      if (item.matches(':focus-within')) return true;
+      // The item itself first: a delegating custom element forwards focus to its own control.
+      if (focusFirstAvailable([item as HTMLElement, ...collectFocusableElements(item)])) return true;
     }
     return false;
   }
 
-  /** Focus lands on the collapse toggle, else (once a collapse renders) on the first focusable rail
-   *  item, else on the host itself. */
-  private relocateFocus(collapsing = false): void {
+  /** Focus lands on the rendered collapse toggle, else (while collapsed) on the first focusable
+   *  rail item, else on the host itself. Runs after render, so it never targets a part the same
+   *  update removed or misses one it added. Focus a listener already moved elsewhere is left alone. */
+  private relocateFocus(): void {
+    const doc = this.ownerDocument;
+    const active = activeFocusFromHost(this);
+    if (active && active !== doc.body && active !== doc.documentElement && !composedContains(this, active)) return;
     const toggle = this.renderRoot.querySelector<HTMLElement>('[part="collapse-toggle"]');
     if (toggle) {
       toggle.focus();
       return;
     }
-    if (collapsing && this.hasRail) {
-      this.pendingRailFocus = true;
-      return;
-    }
+    if (this.collapsed && this.focusRail()) return;
     this.focusHost();
   }
 
@@ -378,8 +397,9 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     if (leased) this.hostTabIndex.set(this, -1);
     this.focus();
     if (!leased) return;
-    // An ignored focus (an inert or hidden host) never blurs, so the lease ends right away.
-    if (deepActiveElementIn(this.ownerDocument) === this) this.addEventListener('blur', this.onHostBlur);
+    // An ignored focus (an inert or hidden host) never blurs, so the lease ends right away. Read
+    // from the host's own tree: a closed ancestor shadow root hides it from the document.
+    if (activeFocusFromHost(this) === this) this.addEventListener('blur', this.onHostBlur);
     else this.hostTabIndex.release();
   }
 
@@ -392,15 +412,15 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
     super.willUpdate(changed);
     const railChanged = this.hasRail !== this.appliedRail;
     this.appliedRail = this.hasRail;
-    if (
-      this.hasUpdated &&
-      ((changed.has('collapsed') && this.collapsed && this.matches(':focus-within')) ||
-        ((changed.has('withoutResize') || changed.has('disabled')) && this.resizeDisabled && shadowFocusTarget(this)?.matches('[part="handle"]')))
-    ) this.relocateFocus(changed.has('collapsed') && this.collapsed);
-    else if (
-      this.hasUpdated && changed.has('collapsed') && !this.collapsed &&
-      this.railElements().some(item => item.matches(':focus-within'))
-    ) this.relocateFocus();
+    if (this.hasUpdated) {
+      const focused = shadowFocusTarget(this);
+      if (
+        (changed.has('collapsed') && this.collapsed && this.matches(':focus-within')) ||
+        ((changed.has('withoutResize') || changed.has('disabled')) && this.resizeDisabled && focused?.matches('[part="handle"]')) ||
+        (changed.has('collapsible') && !this.collapsible && focused?.matches('[part="collapse-toggle"]')) ||
+        (changed.has('collapsed') && !this.collapsed && this.railElements().some(item => item.matches(':focus-within')))
+      ) this.pendingFocusRelocation = true;
+    }
     if (
       changed.has('extent') ||
       changed.has('minExtent') ||
@@ -418,9 +438,9 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
 
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    if (!this.pendingRailFocus) return;
-    this.pendingRailFocus = false;
-    if (this.collapsed && !this.focusRail()) this.focusHost();
+    if (!this.pendingFocusRelocation) return;
+    this.pendingFocusRelocation = false;
+    this.relocateFocus();
   }
 
   /** `'inline'` for the `start`/`end` edges (resizing changes `inline-size`), `'block'` for
@@ -853,8 +873,7 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
       aria-controls=${this.contentId}
       aria-label=${this.collapseToggleName()}
       @click=${this.toggleCollapsed}
-    >
-      <slot name=${this.collapsed ? 'expand-icon' : 'collapse-icon'}
+    ><slot name=${this.collapsed ? 'expand-icon' : 'collapse-icon'}
         ><span
           style=${styleMap(this.topBottomChevronDeg === undefined ? { display: 'inline-flex' } : {
                 display: 'inline-flex',
@@ -862,20 +881,16 @@ export class LyraDockPanel extends LyraElement<LyraDockPanelEventMap> {
               })}
           >${chevronIcon()}</span
         ></slot
-      >
-    </button>`;
+      ></button>`;
   }
 
   override render(): TemplateResult {
-    return html`
-      <div part="base" ?data-rail=${this.collapsed && this.hasRail}>
-        <div part="content" id=${this.contentId} ?hidden=${this.collapsed}>
-          <slot></slot>
-        </div>
-        ${this.handleTemplate()} ${this.collapseToggleTemplate()}
-        <div part="rail" ?hidden=${!this.collapsed}><slot name="rail"></slot></div>
-      </div>
-    `;
+    // Bound flush: an inherited preserving white-space would render indentation as line boxes.
+    return html`<div part="base" ?data-rail=${this.collapsed && this.hasRail}
+      ><div part="content" id=${this.contentId} ?hidden=${this.collapsed}><slot></slot></div
+      >${this.handleTemplate()}${this.collapseToggleTemplate()}<div part="rail" ?hidden=${!this.collapsed}
+        ><slot name="rail"></slot></div
+    ></div>`;
   }
 }
 

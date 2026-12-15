@@ -8,6 +8,8 @@ import { chevronIcon } from '../../../internal/icons.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { slotHoldsHeading } from '../../../internal/heading-semantics.js';
+import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { SlotPresenceController } from '../../../internal/slot-presence-controller.js';
@@ -28,6 +30,9 @@ export type LyraAppRailGroupHighlight = 'toggle' | 'header';
 
 /** When `[part="header-actions"]` is shown. */
 export type LyraAppRailGroupHeaderActionsReveal = 'always' | 'hover';
+
+const GROUP_HIGHLIGHT = literalSetConverter<LyraAppRailGroupHighlight>(['toggle', 'header'], 'toggle');
+const GROUP_HEADER_ACTIONS_REVEAL = literalSetConverter<LyraAppRailGroupHeaderActionsReveal>(['always', 'hover'], 'always');
 
 export interface LyraAppRailGroupEventMap {
   'lr-toggle-request': CustomEvent<LyraAppRailGroupToggleDetail>;
@@ -175,15 +180,35 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
    *  default) paints only the collapse control. `header` paints `[part="header"]` instead, so one
    *  fill covers the collapse control and `header-actions` alike while the header is hovered or
    *  holds focus; the actions stay outside the collapse button. No effect without `collapsible`.
-   *  An unrecognized value behaves as `toggle`. */
-  @property({ reflect: true }) highlight: LyraAppRailGroupHighlight = 'toggle';
+   *  An unrecognized value, or removing the attribute, normalizes to `toggle`.
+   *  @default 'toggle' */
+  @property({ reflect: true, converter: GROUP_HIGHLIGHT })
+  get highlight(): LyraAppRailGroupHighlight { return this._highlight; }
+  set highlight(next: LyraAppRailGroupHighlight) {
+    const value = GROUP_HIGHLIGHT.normalizeReflected(this, 'highlight', next);
+    const old = this._highlight;
+    if (value === old) return;
+    this._highlight = value;
+    this.requestUpdate('highlight', old);
+  }
+  private _highlight: LyraAppRailGroupHighlight = 'toggle';
 
   /** When `[part="header-actions"]` is shown. `always` (the default) keeps it visible. `hover`
    *  fades it in only while the header is hovered or holds focus; it keeps its space and stays in
    *  the focus order, so a keyboard user tabbing to an action reveals it. Devices without a
-   *  hovering pointer always show it. An unrecognized value behaves as `always`. */
-  @property({ attribute: 'header-actions-reveal', reflect: true })
-  headerActionsReveal: LyraAppRailGroupHeaderActionsReveal = 'always';
+   *  hovering pointer always show it. An unrecognized value, or removing the attribute,
+   *  normalizes to `always`.
+   *  @default 'always' */
+  @property({ attribute: 'header-actions-reveal', reflect: true, converter: GROUP_HEADER_ACTIONS_REVEAL })
+  get headerActionsReveal(): LyraAppRailGroupHeaderActionsReveal { return this._headerActionsReveal; }
+  set headerActionsReveal(next: LyraAppRailGroupHeaderActionsReveal) {
+    const value = GROUP_HEADER_ACTIONS_REVEAL.normalizeReflected(this, 'header-actions-reveal', next);
+    const old = this._headerActionsReveal;
+    if (value === old) return;
+    this._headerActionsReveal = value;
+    this.requestUpdate('headerActionsReveal', old);
+  }
+  private _headerActionsReveal: LyraAppRailGroupHeaderActionsReveal = 'always';
 
   /** Whether the group's content is hidden. `false` by default — a nav section that hid itself on
    *  first paint would be the surprising default.
@@ -294,14 +319,27 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
     if (!this.isConnected) return;
     const iconOnly = this.hasAttribute('icon-only');
     const groupTag = tag('app-rail-group');
-    for (const node of this.querySelectorAll(`${tag('app-rail-item')}, ${groupTag}`)) {
+    const itemTag = tag('app-rail-item');
+    const owners = `${groupTag}, ${itemTag}`;
+    const next = new Set<Element>();
+    for (const node of this.querySelectorAll(owners)) {
       // Resolved from the PARENT, never the node: `closest()` matches the node itself first, so a
-      // nested group asked directly would always answer "I own myself" and never be marked.
+      // nested group asked directly would always answer "I own myself" and never be marked. An
+      // item nested in another item's `children` belongs to that item, not to this group.
       // A descendant always has a parent element.
-      if (node.parentElement!.closest(groupTag) !== this) continue;
-      node.toggleAttribute('icon-only', iconOnly);
+      if (node.parentElement!.closest(owners) !== this) continue;
+      next.add(node);
+      claimIconOnly(node, this, iconOnly);
     }
+    // A node that left this group keeps its new owner's value and otherwise loses the attribute.
+    for (const node of this.managedItems) {
+      if (!next.has(node)) releaseIconOnly(node, this);
+    }
+    this.managedItems = next;
   }
+
+  /** The nodes the last `syncOwnedItems()` marked. */
+  private managedItems = new Set<Element>();
 
   /** Presence is read from the light DOM (see `slots`), never from the slot's flattened
    *  assignment, which returns the slot's own fallback -- `this.heading` -- when nothing is
@@ -349,21 +387,20 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
         >${hasHeadingSlot ? nothing : this.heading}</slot
       ></span
     >`;
-    return html`
-      <div
+    // Bound flush: an inherited preserving `white-space` would otherwise render the template's
+    // own line breaks as blank lines inside the block-level base, header and heading.
+    return html`<div
         part="base"
         role="group"
         aria-label=${authoredName ?? nothing}
         aria-labelledby=${!authoredName && named ? this.headingId : nothing}
-      >
-        <div part="header">
-          <div
+      ><div part="header"
+          ><div
             part="heading"
             id=${this.headingId}
             role=${headingLevel ? 'heading' : nothing}
             aria-level=${headingLevel ?? nothing}
-          >
-            ${this.collapsible
+          >${this.collapsible
               ? html`<button
                   part="toggle"
                   type="button"
@@ -373,20 +410,16 @@ export class LyraAppRailGroup extends LyraElement<LyraAppRailGroupEventMap> {
                     ? nothing
                     : authoredName ?? this.localize('appRailGroupToggle')}
                   @click=${this.onToggleClick}
-                >
-                  <span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span>${headingContent}
-                </button>`
-              : headingContent}
-          </div>
-          <span part="header-actions" ?hidden=${!this.slots.has('header-actions')}
+                ><span part="toggle-icon" aria-hidden="true">${chevronIcon()}</span>${headingContent}</button>`
+              : headingContent}</div
+          ><span part="header-actions" ?hidden=${!this.slots.has('header-actions')}
             ><slot name="header-actions"></slot
-          ></span>
-        </div>
-        <div part="content" id=${this.contentId} ?hidden=${this._collapsed}>
-          <slot @slotchange=${this.onContentSlotChange}></slot>
-        </div>
-      </div>
-    `;
+          ></span
+        ></div
+        ><div part="content" id=${this.contentId} ?hidden=${this._collapsed}
+          ><slot @slotchange=${this.onContentSlotChange}></slot
+        ></div
+      ></div>`;
   }
 }
 

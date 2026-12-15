@@ -8,6 +8,7 @@ import { OwnedTimeout } from '../../../internal/owned-timer.js';
 import { resolveIdReferencesIn } from '../../../internal/aria-reflection.js';
 import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
+import { containShadowChildEvents } from '../../../internal/child-event-containment.js';
 import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { html as staticHtml, literal, unsafeStatic } from 'lit/static-html.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -110,6 +111,15 @@ export type LyraTabGroupOverflow = 'scroll' | 'menu' | 'drawer';
 
 const drawerTag = unsafeStatic(tag('drawer'));
 
+/** Lifecycle events of the internal overflow drawer. They describe the group's own chrome, so they
+ *  stop at its shadow root rather than reaching listeners on the group as if it had emitted them
+ *  (a `lr-close` listener meant for closable tabs would otherwise see the group as its target). A
+ *  light-DOM `<lr-tab>`'s own `lr-close` keeps bubbling: its target is not in the shadow root. */
+const OVERFLOW_DRAWER_EVENTS = Object.freeze([
+  'lr-show', 'lr-after-show', 'lr-hide', 'lr-after-hide', 'lr-request-close', 'lr-close-request',
+  'lr-close', 'lr-initial-focus',
+]);
+
 /**
  * `auto` moves selection with focus (the APG's automatic activation). `manual` moves focus only,
  * and the user commits with Enter or Space — required by the APG whenever revealing a panel is
@@ -186,12 +196,16 @@ export interface LyraTabGroupEventMap {
  * Tab order, Enter follows a link, and arrow keys move focus without changing the route.
  *
  * With `overflow="drawer"`, a horizontal group at or below its mobile breakpoint moves the
- * same tablist into a logical-start drawer. The selected panel stays in the page.
+ * same tablist into a logical-start drawer. The selected panel stays in the page. The drawer's own
+ * lifecycle events (`lr-show`, `lr-hide`, `lr-close` and the rest) stay inside the group, so a
+ * group-level `lr-close` listener only sees closable `<lr-tab>` descriptors. Until the drawer module
+ * loads, the strip stays in the page and keeps keyboard focus.
  *
  * With `overflow="menu"`, a horizontal strip places the trailing tabs that cannot fit in a
  * localized More menu. More participates in the strip's roving focus and carries the selected
  * indicator when the active tab is in the menu. Selecting a menu item uses the same cancelable
- * request as selecting its tab. Vertical placements retain their normal navigation.
+ * request as selecting its tab. Vertical placements retain their normal navigation. Choosing an
+ * item returns focus to More unless a selection listener already moved it elsewhere.
  *
  * **Overflow.** A horizontal tab row that does not fit stays natively scrollable and gains two
  * scroll controls flanking the tablist inside `[part="nav"]`, mirroring both upstreams. They are
@@ -350,8 +364,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** The active tab's panel name. Falls back to the first enabled tab whenever the current value doesn't resolve to one.
    * A name assigned while the group has no tabs yet is kept and selected once its tab arrives.
+   * Removing the attribute restores the empty default.
    * @default '' */
-  @property({ reflect: true })
+  @property({ reflect: true, converter: declaredDefaultConverter('') })
   get active(): string { return this._active; }
   set active(value: string) {
     markVetoGuardWrite(this.selectGuard);
@@ -538,6 +553,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    // Idempotent: re-adding the same listener on a reconnect is a no-op.
+    containShadowChildEvents(this.renderRoot, OVERFLOW_DRAWER_EVENTS);
     // Lit's server custom-element model cannot expose light-DOM children. During hydration keep
     // the deterministic native-slot fallback for the first pass, then enhance it into tabs once
     // real assignment is observable; an ordinary browser-only mount still syncs immediately.
@@ -760,11 +777,16 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         return [];
       })
     );
+    // No authored name may start with the staging name, so every slot derived from it (the staging
+    // slot, renamed nav-start/nav-end and disambiguated panels) is collision-free.
     let stagingName = 'tab-group-sources';
-    while (authoredNames.has(stagingName) || authoredNames.has(`${stagingName}-nav-start`) ||
-      authoredNames.has(`${stagingName}-nav-end`))
-      stagingName += '-sources';
+    const prefixed = (stem: string): boolean => {
+      for (const name of authoredNames) if (name.startsWith(stem)) return true;
+      return false;
+    };
+    while (prefixed(stagingName)) stagingName += '-sources';
     this.stagingSlotName = stagingName;
+    this.authoredNames = authoredNames;
     let index = 0;
     for (const child of children) {
       if (child.localName !== tag('tab')) continue;
@@ -945,7 +967,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.stopLabelObservation = undefined;
     } else if (!this.stopLabelObservation) {
       this.stopLabelObservation = subscribeInheritedAttributes(this.getRootNode(), this.ownerDocument.defaultView?.MutationObserver, {
-        attributes: ['id', 'aria-label', 'aria-hidden', 'hidden', 'class', 'style'],
+        // Everything that can change the text a referenced label contributes, including an image's
+        // alt, an inert or closed branch and a nested label reference.
+        attributes: ['id', 'alt', 'aria-label', 'aria-labelledby', 'aria-hidden', 'hidden', 'inert', 'open', 'class', 'style'],
         characterData: true,
         childList: true,
         changed: records => {
@@ -1081,6 +1105,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** Keeps `active` resolved to a real, navigable tab -- covers the initial default, a tab disappearing/becoming disabled or inert underneath the current selection, and a consumer assigning `.active` directly. Only a rendered selection displaced by its tab leaving reports `lr-tab-hide`/`lr-tab-show`, moving to the following tab (else the preceding one); the initial default and a direct `.active` write stay silent. Reading the focused element *before* the render that marks the outgoing button `inert` is what lets `updated()` rehome real focus rather than leaving it stranded on `<body>`. */
   protected override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    // The converters only see attribute writes; a script write of an unsupported value settles on
+    // the declared default here, before anything renders from it or reflects it.
+    if (changed.has('placement')) this.placement = PLACEMENT.normalize(this.placement);
+    if (changed.has('activation')) this.activation = ACTIVATION.normalize(this.activation);
+    if (changed.has('overflow')) this.overflow = OVERFLOW.normalize(this.overflow);
     // Assignment must settle before the initial active value or source SSR hints are repaired.
     // A server render and its hydrating first update cannot see the tabs yet, so neither repairs.
     if (this.projectionPending || this.renderSlotPresence(false)) return;
@@ -1105,8 +1134,10 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       const name = focused.getAttribute('data-slot');
       if (!this.tabs.some(tab => tab.slotName === name && this.isNavigable(tab))) {
         this.scheduleAfterUpdate(() => {
-          const panel = this.menuPanel();
-          (panel?.querySelector<HTMLElement>('[part="overflow-item"][aria-disabled="false"]') ?? panel)?.focus();
+          // The removed item may have been the last collapsed tab, which closes the menu itself.
+          const panel = this.menuOpen ? this.menuPanel() : null;
+          if (panel) (panel.querySelector<HTMLElement>('[part="overflow-item"][aria-disabled="false"]') ?? panel).focus();
+          else this.focusTabButton(this.rovingTab);
         }, 'tab-overflow-item-focus');
       }
     }
@@ -1121,6 +1152,11 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       this.rehomeTabFocus = true;
       this.focusedTab = this.active;
     }
+    // A focused close action whose tab left or stopped being closable is removed by this render.
+    if (focused?.hasAttribute('data-close-tab')) {
+      const closing = this.tabs.find(tab => tab.slotName === focused.getAttribute('data-close-tab'));
+      if (!closing || !closing.closable || !this.isNavigable(closing)) this.rehomeTabFocus = true;
+    }
     const current = this.tabs.find((t) => t.slotName === this.active);
     // A hidden descriptor remains a valid programmatic selection. When an existing strip tab
     // becomes hidden, repair the selection just as if its button had been removed.
@@ -1131,7 +1167,6 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     // With no tabs at all there is nothing to repair to: a name assigned while the tabs are still
     // loading is kept for them. Only the last tab leaving an existing selection still clears it.
     if (this.tabs.length === 0 && (before.length === 0 || changed.has('active'))) return;
-    this.rehomeTabFocus = this.rehomeTabFocus || focusedSlot !== null;
     const outgoing = this.active;
     const at = this.hasUpdated && changed.has('tabs') && !changed.has('active')
       ? before.findIndex((t) => t.slotName === outgoing)
@@ -1146,8 +1181,13 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       candidates = [...before.slice(at + 1), ...before.slice(0, at).reverse()]
         .map((tab) => liveByName.get(tab.slotName));
     }
-    this.active = (renamed ?? candidates.find((t) => t && this.isNavigable(t)))?.slotName ?? '';
-    this.focusedTab = this.active;
+    // When no neighbour of the outgoing tab survives (every tab replaced at once), any navigable
+    // tab still beats blanking every panel.
+    this.active = (renamed ?? candidates.find((t) => t && this.isNavigable(t)) ??
+      this.tabs.find((t) => this.isNavigable(t)))?.slotName ?? '';
+    // Manual and no-panels focus may rest on another surviving tab; only a lost one follows.
+    const remembered = this.tabs.find(tab => tab.slotName === this.focusedTab);
+    if (this.rehomeTabFocus || !remembered || !this.isNavigable(remembered)) this.focusedTab = this.active;
     if (at >= 0 && !renamed) {
       const incoming = this.tabs.find(tab => tab.slotName === this.active);
       this.scheduleAfterUpdate(() => {
@@ -1174,7 +1214,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     if (changed.has('drawerMode') && this.drawerFocusRepair) {
       const repair = this.drawerFocusRepair;
       this.drawerFocusRepair = null;
-      applyComposedFocusRepair(repair, () => [this.drawerMode ? this.moreButton() : this.tabButton(this.rovingTab)]);
+      // The drawer trigger stays hidden until the drawer module defines it; the strip it leaves in
+      // the page then still holds the roving tab.
+      applyComposedFocusRepair(repair, () => [this.drawerMode ? this.moreButton() : null, this.tabButton(this.rovingTab)]);
     }
     this.measureTabScrollEdges();
     if (this.menuOpen && (!this.menuMode || !this.collapsedTabs.size)) this.closeOverflow(false);
@@ -1187,7 +1229,9 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
         this.renderRoot.querySelector<HTMLElement>('[part="panel"]:not([hidden])'),
       ]);
     }
-    if (!this.rehomeTabFocus) return;
+    // A presentation change this pass requested (drawer mode, say) replaces the controls once more,
+    // so the repair waits for the update that renders the final ones.
+    if (!this.rehomeTabFocus || this.isUpdatePending) return;
     this.rehomeTabFocus = false;
     this.focusTabButton(this.rovingTab);
   }
@@ -1309,11 +1353,17 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
 
   /** Moves real DOM focus to tab `slotName`'s button. Safe to call immediately (no `updateComplete` wait): every tab button already exists in the DOM regardless of its current `tabindex`, and `tabindex="-1"` elements are still focusable via script. */
   private focusTabButton(slotName: string, options?: FocusOptions): boolean {
-    const button = (this.drawerMode && !this.drawerExpanded) || this.isCollapsed(slotName)
-      ? this.moreButton() : this.tabButton(slotName);
-    if (!button) return false;
-    button.focus(options);
-    return shadowFocusTarget(this) === button;
+    const tabButton = this.tabButton(slotName);
+    const primary = (this.drawerMode && !this.drawerExpanded) || this.isCollapsed(slotName)
+      ? this.moreButton() : tabButton;
+    // The drawer trigger cannot take focus before the drawer module defines it; the strip, still in
+    // the page meanwhile, can.
+    for (const button of primary === tabButton ? [tabButton] : [primary, tabButton]) {
+      if (!button) continue;
+      button.focus(options);
+      if (shadowFocusTarget(this) === button) return true;
+    }
+    return false;
   }
 
   private tabButton(slotName: string): HTMLElement | undefined {
@@ -1344,8 +1394,14 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
   /** @internal `<lr-tab>.blur()` seam: blurs the real button projecting `element` if it has focus. */
   blurTabElement(element: Element): void {
     const tab = this.tabs.find((candidate) => candidate.element === element);
-    const button = tab ? this.tabButton(tab.slotName) : undefined;
-    if (button && shadowFocusTarget(this) === button) button.blur();
+    const focused = shadowFocusTarget(this) as HTMLElement | null;
+    if (!tab || !focused) return;
+    // A collapsed tab is focused through More or its menu item; the drawer trigger stands for every
+    // tab while the drawer is closed.
+    const owns = focused === this.tabButton(tab.slotName) ||
+      (focused.getAttribute('part') === 'overflow-item' && focused.getAttribute('data-slot') === tab.slotName) ||
+      (focused === this.moreButton() && (this.isCollapsed(tab.slotName) || (this.drawerMode && !this.drawerExpanded)));
+    if (owns) focused.blur();
   }
 
   private focusTabDefinition(tab: TabDef, options?: FocusOptions): boolean {
@@ -1452,10 +1508,17 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     return `${slotName}-tab`;
   }
 
-  /** Keeps a panel's public name separate from author-accessible navigation slots. */
+  /** Every authored tab `panel` and panel `name`, read with the last child model. */
+  private authoredNames: ReadonlySet<string> = new Set();
+
+  /** Keeps a panel's public name separate from author-accessible navigation slots and from every
+   *  tab's own projection slot: a panel named `x-tab` beside a tab for `x` would otherwise land in
+   *  that tab's button. */
   private panelSlotName(slotName: string): string {
-    return slotName === 'nav-start' || slotName === 'nav-end'
-      ? `${this.stagingSlotName}-${slotName}`
+    if (slotName === 'nav-start' || slotName === 'nav-end') return `${this.stagingSlotName}-${slotName}`;
+    const stem = slotName.endsWith('-tab') ? slotName.slice(0, -'-tab'.length) : undefined;
+    return stem !== undefined && (this.authoredNames.has(stem) || stem.startsWith(SYNTHETIC_PANEL_PREFIX))
+      ? `${this.stagingSlotName}-panel-${slotName}`
       : slotName;
   }
 
@@ -1530,7 +1593,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     this.collapsedTabs = next;
     if ((inMenu && focusedName && !next.has(focusedName)) || !next.size) this.closeOverflow(false);
     if (!next.size) this.moreFocused = false;
-    if ((focusedName && before.has(focusedName) !== next.has(focusedName)) || (onMore && !next.size)) {
+    if ((focusedName && before.has(focusedName) !== next.has(focusedName)) || ((onMore || inMenu) && !next.size)) {
       const name = focusedName ?? this.rovingTab;
       this.scheduleAfterUpdate(() => this.focusTabButton(name), 'tab-overflow-focus');
     }
@@ -1560,14 +1623,17 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
     }
     if (tab.href && isModifiedLinkClick(event)) return;
     if (!this.activateTab(tab)) event.preventDefault();
-    else if (inMenu) this.closeOverflow(true);
+    // Focus returns to More only from the menu itself: a selection listener may have moved it on.
+    else if (inMenu) this.closeOverflow(!!this.menuPanel()?.contains(shadowFocusTarget(this)));
     else this.dismissDrawer();
   }
 
   private renderOverflowMenu(): TemplateResult {
+    // Bound flush here and in the other block wrappers below: under an inherited white-space: pre*
+    // the template's own line breaks would render as blank lines.
     return html`<div part="overflow-menu" role="menu" id=${this.baseId + '-overflow'}
-      aria-label=${this.localize('tabGroupMore')} tabindex="-1" @keydown=${this.onMenuKeyDown}>
-      ${repeat(this.tabs.filter(tab => !tab.hidden && this.isCollapsed(tab.slotName)), tab => tab.slotName,
+      aria-label=${this.localize('tabGroupMore')} tabindex="-1" @keydown=${this.onMenuKeyDown}
+      >${repeat(this.tabs.filter(tab => !tab.hidden && this.isCollapsed(tab.slotName)), tab => tab.slotName,
         tab => {
           const href = this.isNavigable(tab) && tab.href;
           const control = href ? literal`a` : literal`button`;
@@ -1578,8 +1644,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
           aria-disabled=${String(!this.isNavigable(tab))} ?disabled=${!this.isNavigable(tab)}
           @click=${(event: MouseEvent) => this.onControlClick(event, tab, true)}
         >${tab.label}</${control}>`;
-        })}
-    </div>`;
+        })}</div>`;
   }
 
   private async openOverflow(last = false): Promise<void> {
@@ -1853,6 +1918,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
    * its pressed affordance remains visible in every supported engine. */
   private onScrollControlPointerDown = (event: PointerEvent): void => {
     const control = event.currentTarget as HTMLButtonElement;
+    // An exhausted fixed control is a no-op, so there is no press to show or pointer to hold.
+    if (control.hasAttribute('data-inactive')) return;
     control.setAttribute('data-pressed', '');
     capturePointer(control, event.pointerId);
   };
@@ -1913,9 +1980,7 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
       aria-label=${this.drawerMode || tab.hidden || this.isCollapsed(tab.slotName) ? tab.label : nothing}
       tabindex="0"
       ?hidden=${!selected}
-    >
-      <slot name=${this.panelSlotName(tab.slotName)}></slot>
-    </div>`;
+    ><slot name=${this.panelSlotName(tab.slotName)}></slot></div>`;
   }
 
   private openDrawer = async (): Promise<void> => {
@@ -1972,9 +2037,8 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
             )}
             ${this.menuMode ? this.renderMore(rovingTab) : nothing}
           </div>`;
-    return html`
-      <slot ?hidden=${this.tabs.length > 0}></slot>
-      <div part="base tab-group">
+    return html`<slot ?hidden=${this.tabs.length > 0}></slot
+      ><div part="base tab-group">
         <div part="nav">
           <div data-descriptor-staging inert aria-hidden="true"><slot name=${this.stagingSlotName} @slotchange=${this.queueProjectionReconciliation}></slot></div>
           <div part="nav-start"><slot name="nav-start"></slot></div>
@@ -1984,20 +2048,19 @@ export class LyraTabGroup extends LyraElement<LyraTabGroupEventMap> {
           <div part="nav-end"><slot name="nav-end"></slot></div>
           ${this.menuOpen ? this.renderOverflowMenu() : nothing}
         </div>
-        ${this.tabs.filter(tab => tab.closable && this.isNavigable(tab)).map(tab => html`
-          <button data-close-tab type="button" tabindex="-1"
+        ${repeat(
+          // Keyed, so a focused close action is never reused for another tab's.
+          this.tabs.filter(tab => tab.closable && this.isNavigable(tab)),
+          (tab) => tab.slotName,
+          (tab) => html`<button data-close-tab=${tab.slotName} type="button" tabindex="-1"
             aria-label=${this.localize('tabCloseAction', undefined, { label: tab.label })}
             @click=${() => tab.element.requestCloseFromOwner()}
           >${closeIcon()}</button>`)}
-        ${this.noPanels ? nothing : html`<div part="body">
-          ${repeat(
+        ${this.noPanels ? nothing : html`<div part="body">${repeat(
             this.tabs,
             (tab) => tab.slotName,
             (tab) => this.renderPanel(tab)
-          )}
-        </div>`}
-      </div>
-    `;
+          )}</div>`}</div>`;
   }
 }
 

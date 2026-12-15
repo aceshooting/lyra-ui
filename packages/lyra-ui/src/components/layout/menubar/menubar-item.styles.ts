@@ -55,7 +55,8 @@ export const styles = css`
   .menu { display: contents; }
   .menu[hidden] { display: none; }
   @media (forced-colors: active) {
-    :host([aria-expanded='true']) [part='base'] {
+    /* An open title keeps its outline only while unfocused: a focused one keeps the focus ring. */
+    :host([aria-expanded='true']:not(:focus-visible)) [part='base'] {
       outline: var(--lr-border-width-medium) solid currentColor;
       outline-offset: calc(-1 * var(--lr-border-width-medium));
     }

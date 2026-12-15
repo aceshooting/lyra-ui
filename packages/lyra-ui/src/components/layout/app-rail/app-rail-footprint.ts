@@ -1,4 +1,5 @@
 import { isHtmlElement } from '../../../internal/dom-guards.js';
+import { toLayoutRect } from '../../../internal/layout-scale.js';
 import { OwnedResizeObserver } from '../../../internal/owned-observer.js';
 import { leaseInlineStyleProperty, type InlineStylePropertyLease } from '../../../internal/style-property-lease.js';
 
@@ -89,7 +90,9 @@ export class AppRailFootprint {
 
   private measure(): number {
     if (this.mobile) return 0;
-    const rect = this.host.getBoundingClientRect();
+    // Layout pixels, like the observer's border-box size: an ancestor transform or zoom scales the
+    // visual rect but not the footprint the layout parent allocates.
+    const rect = toLayoutRect(this.host, this.host.getBoundingClientRect());
     const writingMode = this.host.ownerDocument.defaultView?.getComputedStyle(this.host).writingMode;
     return writingMode && !writingMode.startsWith('horizontal') ? rect.height : rect.width;
   }

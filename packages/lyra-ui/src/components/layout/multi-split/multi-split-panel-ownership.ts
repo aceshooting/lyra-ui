@@ -17,6 +17,8 @@ type OwnedPanelStyleProperty = (typeof OWNED_PANEL_STYLE_PROPERTIES)[number];
 export interface PanelOwnershipSnapshot {
   readonly styles: Map<OwnedPanelStyleProperty, InlineStyleValue>;
   readonly appliedStyles: Map<OwnedPanelStyleProperty, InlineStyleValue>;
+  /** The value last requested for each property, before CSSOM serialization. */
+  readonly requestedStyles: Map<OwnedPanelStyleProperty, InlineStyleValue>;
   hidden: HTMLElement['hidden'];
   appliedHidden?: HTMLElement['hidden'];
   readonly attributes: Map<OwnedPanelAttribute, string | null>;
@@ -33,6 +35,7 @@ export function snapshotPanelOwnership(panel: HTMLElement): PanelOwnershipSnapsh
   return {
     styles,
     appliedStyles: new Map(),
+    requestedStyles: new Map(),
     hidden: panel.hidden,
     attributes,
     appliedAttributes: new Map(),
@@ -70,14 +73,36 @@ export function panelProjectionChanged(panel: HTMLElement, snapshot: PanelOwners
   return changed;
 }
 
+/** Writes one inline declaration exactly. WebKit keeps an existing `!important` custom-property
+ *  declaration when `setProperty()` replaces it with an empty priority, so a priority change
+ *  removes the old declaration first. */
+function writeInlineStyle(panel: HTMLElement, property: string, value: InlineStyleValue): void {
+  if (value.value === '') {
+    panel.style.removeProperty(property);
+    return;
+  }
+  if (panel.style.getPropertyPriority(property) !== value.priority) panel.style.removeProperty(property);
+  panel.style.setProperty(property, value.value, value.priority);
+}
+
+/** Projects one owned style. A request identical to the previous one whose result is still in
+ *  place writes nothing, so an unchanged panel wakes no `MutationObserver` on each drag frame. */
 export function applyOwnedPanelStyle(
   panel: HTMLElement,
   snapshot: PanelOwnershipSnapshot,
   property: OwnedPanelStyleProperty,
   value: InlineStyleValue
 ): void {
-  if (value.value === '') panel.style.removeProperty(property);
-  else panel.style.setProperty(property, value.value, value.priority);
+  const requested = snapshot.requestedStyles.get(property);
+  const applied = snapshot.appliedStyles.get(property);
+  if (
+    requested && applied && sameInlineStyleValue(requested, value) &&
+    sameInlineStyleValue(readInlineStyleValue(panel, property), applied)
+  ) {
+    return;
+  }
+  writeInlineStyle(panel, property, value);
+  snapshot.requestedStyles.set(property, value);
   snapshot.appliedStyles.set(property, readInlineStyleValue(panel, property));
 }
 
@@ -98,7 +123,7 @@ export function applyOwnedPanelHidden(
   snapshot: PanelOwnershipSnapshot,
   hidden: HTMLElement['hidden']
 ): void {
-  panel.hidden = hidden;
+  if (panel.hidden !== hidden) panel.hidden = hidden;
   snapshot.appliedHidden = panel.hidden;
 }
 
@@ -108,8 +133,10 @@ export function applyOwnedPanelAttribute(
   name: OwnedPanelAttribute,
   value: string | null
 ): void {
-  if (value === null) panel.removeAttribute(name);
-  else panel.setAttribute(name, value);
+  if (panel.getAttribute(name) !== value) {
+    if (value === null) panel.removeAttribute(name);
+    else panel.setAttribute(name, value);
+  }
   snapshot.appliedAttributes.set(name, panel.getAttribute(name));
 }
 
@@ -120,13 +147,14 @@ export function restorePanelOwnership(
   panelProjectionChanged(panel, snapshot, true);
   for (const property of OWNED_PANEL_STYLE_PROPERTIES) {
     const value = snapshot.styles.get(property)!;
-    if (value.value === '') panel.style.removeProperty(property);
-    else panel.style.setProperty(property, value.value, value.priority);
+    if (!sameInlineStyleValue(readInlineStyleValue(panel, property), value)) writeInlineStyle(panel, property, value);
   }
-  panel.hidden = snapshot.hidden;
+  if (panel.hidden !== snapshot.hidden) panel.hidden = snapshot.hidden;
   for (const name of OWNED_PANEL_ATTRIBUTES) {
     const value = snapshot.attributes.get(name) ?? null;
+    if (panel.getAttribute(name) === value) continue;
     if (value === null) panel.removeAttribute(name);
     else panel.setAttribute(name, value);
   }
 }
+

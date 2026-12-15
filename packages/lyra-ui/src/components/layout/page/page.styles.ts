@@ -178,7 +178,7 @@ export const styles = css`
     display: none;
   }
   [part~="navigation-toggle"]:where(:hover),
-  ::slotted([slot="navigation-toggle"]:hover:not(:disabled):not([aria-disabled="true"])) {
+  ::slotted([slot="navigation-toggle"]:hover:not(:disabled):not([disabled]):not([aria-disabled="true"])) {
     background: var(
       --lr-page-navigation-toggle-hover-bg,
       var(--lr-color-brand-quiet)
@@ -186,7 +186,7 @@ export const styles = css`
     color: var(--lr-page-navigation-toggle-hover-color, var(--lr-color-brand));
   }
   [part~="navigation-toggle"]:where(:active),
-  ::slotted([slot="navigation-toggle"]:active:not(:disabled):not([aria-disabled="true"])) {
+  ::slotted([slot="navigation-toggle"]:active:not(:disabled):not([disabled]):not([aria-disabled="true"])) {
     background: var(
       --lr-page-navigation-toggle-active-bg,
       ${activeFill('var(--lr-color-brand-quiet)')}

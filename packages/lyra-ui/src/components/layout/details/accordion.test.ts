@@ -993,7 +993,8 @@ describe('<lr-accordion>', () => {
 
     let remaining = [...accordion.querySelectorAll('lr-accordion-item')] as LyraAccordionItem[];
     await Promise.all(remaining.map((item) => item.updateComplete));
-    expect(remaining.map((item) => buttonFor(item).tabIndex)).to.deep.equal([0, -1]);
+    // The removed item held focus, so focus and the one roving stop pass to its next neighbour.
+    expect(remaining.map((item) => buttonFor(item).tabIndex)).to.deep.equal([-1, 0]);
 
     accordion.remove();
     accordion.appearance = 'filled';
@@ -1007,7 +1008,8 @@ describe('<lr-accordion>', () => {
     expect(remaining.map((item) =>
       item.shadowRoot!.querySelector('[part~="accordion-item"]')?.getAttribute('data-appearance'),
     )).to.deep.equal(['filled', 'filled']);
-    expect(remaining.map((item) => buttonFor(item).tabIndex)).to.deep.equal([0, -1]);
+    // Reconnecting keeps the one roving stop where focus last left it.
+    expect(remaining.map((item) => buttonFor(item).tabIndex)).to.deep.equal([-1, 0]);
 
     buttonFor(remaining[0]!).focus();
     remaining[0]!.inert = true;

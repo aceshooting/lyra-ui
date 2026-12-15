@@ -1,6 +1,6 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
 import { activeFill, focusRing, focusRingInset, focusRingRoom, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
-import { forcedColorsSelected } from '../../../internal/forced-colors.styles.js';
+import { forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { fillAvailableProvider } from '../../../internal/fill-available.styles.js';
 import { css } from 'lit';
 
@@ -347,5 +347,7 @@ export const styles = css`
     }
   }
 
-  ${forcedColorsSelected}
+  /* The pressed toggle's own rules above out-rank the generic selected-state selectors, so the
+     system Highlight pair is declared at the same specificity, resting and held. */
+  ${forcedColorsPart('[part="view-toggle"][aria-pressed="true"], [part="view-toggle"][aria-pressed="true"]:active')}
 `;

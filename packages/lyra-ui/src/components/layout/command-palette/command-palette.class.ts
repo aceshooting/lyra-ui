@@ -9,7 +9,7 @@ import { nativeModalCarrierStyles } from '../../../internal/native-modal-carrier
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { AnnouncementSinkController } from '../../../internal/announcer.js';
 import { collectionSupport, publicCollectionTruncation } from '../../../internal/collection-snapshot.js';
-import { html, nothing, type TemplateResult, type PropertyValues } from 'lit';
+import { html, noChange, nothing, type TemplateResult, type PropertyValues } from 'lit';
 import { styleMap } from '../../../internal/style-map.js';
 import { property, state } from 'lit/decorators.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
@@ -26,6 +26,8 @@ import {
   MISSING_OWN_DATA_DESCRIPTOR,
   UNSAFE_OWN_DATA_DESCRIPTOR,
 } from '../../../internal/data-descriptors.js';
+import { isElementNode } from '../../../internal/dom-guards.js';
+import { isRuntimeArray } from '../../../internal/object-guards.js';
 import { styles } from './command-palette.styles.js';
 import { resolveCssTokenLength } from '../../../internal/css-token-length.js';
 import { isModifiedLinkClick, isRepeatedActivationKey, resolveListMove, shouldIgnoreNavigationKey } from '../../../internal/list-navigation.js';
@@ -90,7 +92,10 @@ export interface LyraCommand {
   keywords?: readonly string[];
   disabled?: boolean;
   /** Optional leading TemplateResult glyph, rendered before `label` (`LyraPaletteItem.icon`/
-   *  `LyraSegmentedItem.icon` precedent -- not restricted to a square icon-only shape). */
+   *  `LyraSegmentedItem.icon` precedent -- not restricted to a square icon-only shape). Text, a
+   *  finite number, an element, or a Lit template/directive result; any other value (a symbol, a
+   *  proxy or accessor-backed template, a plain object) is ignored and the command renders without
+   *  an icon. */
   icon?: unknown;
   onSelect?: () => void;
 }
@@ -120,6 +125,95 @@ const EMPTY_COMMAND_KEYWORDS: readonly string[] = Object.freeze([]);
 function projectCommandKeywords(value: unknown): readonly string[] {
   return projectFrozenRows(value, entry => typeof entry === 'string' ? entry : undefined,
     MAX_COMMAND_PALETTE_KEYWORDS, EMPTY_COMMAND_KEYWORDS);
+}
+
+/** Marks an icon value that cannot be rendered without running caller code or throwing. */
+const REJECTED_COMMAND_ICON = Symbol('rejected-command-icon');
+/** Upper bound on the values an icon (nested templates and arrays included) may carry. */
+const MAX_COMMAND_ICON_VALUES = 256;
+const MAX_COMMAND_ICON_DEPTH = 8;
+
+function projectIconArray(value: unknown, budget: { remaining: number }, depth: number): unknown[] | typeof REJECTED_COMMAND_ICON {
+  const length = getOwnDataDescriptor(value as object, 'length');
+  if (length === MISSING_OWN_DATA_DESCRIPTOR || length === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_COMMAND_ICON;
+  const count = length.value;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > budget.remaining) {
+    return REJECTED_COMMAND_ICON;
+  }
+  const out: unknown[] = [];
+  for (let index = 0; index < count; index++) {
+    const entry = getOwnDataDescriptor(value as object, index);
+    if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_COMMAND_ICON;
+    const projected = projectIconValue(entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value, budget, depth + 1);
+    if (projected === REJECTED_COMMAND_ICON) return REJECTED_COMMAND_ICON;
+    out.push(projected);
+  }
+  return out;
+}
+
+/**
+ * Returns a renderable copy of a caller icon: text, a finite number, an element, or a Lit template
+ * or directive result read through own data properties only (and its nested values, bounded).
+ * Anything whose rendering would invoke caller accessors or coerce a hostile object to text --
+ * symbols, revoked or trapping proxies, accessor-backed template fields, plain objects -- is
+ * rejected, so one bad icon cannot throw out of render().
+ */
+function projectIconValue(value: unknown, budget: { remaining: number }, depth: number): unknown {
+  budget.remaining -= 1;
+  if (budget.remaining < 0 || depth > MAX_COMMAND_ICON_DEPTH) return REJECTED_COMMAND_ICON;
+  if (value === undefined || value === null || typeof value === 'boolean' || typeof value === 'string') return value;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : REJECTED_COMMAND_ICON;
+  if (value === nothing || value === noChange) return value;
+  // Event listener bindings inside an icon template.
+  if (typeof value === 'function') return depth > 0 ? value : REJECTED_COMMAND_ICON;
+  if (typeof value !== 'object') return REJECTED_COMMAND_ICON;
+  if (isElementNode(value)) return value;
+  if (isRuntimeArray(value)) return projectIconArray(value, budget, depth);
+  const type = getOwnDataDescriptor(value, '_$litType$');
+  if (type !== MISSING_OWN_DATA_DESCRIPTOR) {
+    if (type === UNSAFE_OWN_DATA_DESCRIPTOR || (type.value !== 1 && type.value !== 2 && type.value !== 3)) {
+      return REJECTED_COMMAND_ICON;
+    }
+    const strings = getOwnDataDescriptor(value, 'strings');
+    const values = getOwnDataDescriptor(value, 'values');
+    if (
+      strings === MISSING_OWN_DATA_DESCRIPTOR || strings === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      values === MISSING_OWN_DATA_DESCRIPTOR || values === UNSAFE_OWN_DATA_DESCRIPTOR ||
+      !isRuntimeArray(strings.value) || !Object.isFrozen(strings.value) ||
+      // A genuine template strings array carries its own `raw`; Lit refuses any other.
+      typeof getOwnDataDescriptor(strings.value, 'raw') === 'symbol' ||
+      !isRuntimeArray(values.value)
+    ) {
+      return REJECTED_COMMAND_ICON;
+    }
+    const projected = projectIconArray(values.value, budget, depth);
+    if (projected === REJECTED_COMMAND_ICON) return REJECTED_COMMAND_ICON;
+    return { ['_$litType$']: type.value, strings: strings.value, values: projected };
+  }
+  const directive = getOwnDataDescriptor(value, '_$litDirective$');
+  if (directive === MISSING_OWN_DATA_DESCRIPTOR || directive === UNSAFE_OWN_DATA_DESCRIPTOR || typeof directive.value !== 'function') {
+    return REJECTED_COMMAND_ICON;
+  }
+  const args = getOwnDataDescriptor(value, 'values');
+  if (args === MISSING_OWN_DATA_DESCRIPTOR || args === UNSAFE_OWN_DATA_DESCRIPTOR || !isRuntimeArray(args.value)) {
+    return REJECTED_COMMAND_ICON;
+  }
+  // Directive arguments are the directive's own contract (a class map, an SVG string): they are
+  // copied by own data descriptor, never interpreted here.
+  const length = getOwnDataDescriptor(args.value, 'length');
+  if (length === MISSING_OWN_DATA_DESCRIPTOR || length === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_COMMAND_ICON;
+  const count = length.value;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0 || count > budget.remaining) {
+    return REJECTED_COMMAND_ICON;
+  }
+  budget.remaining -= count;
+  const copied: unknown[] = [];
+  for (let index = 0; index < count; index++) {
+    const entry = getOwnDataDescriptor(args.value, index);
+    if (entry === UNSAFE_OWN_DATA_DESCRIPTOR) return REJECTED_COMMAND_ICON;
+    copied.push(entry === MISSING_OWN_DATA_DESCRIPTOR ? undefined : entry.value);
+  }
+  return { ['_$litDirective$']: directive.value, values: copied };
 }
 
 function projectCommand(candidate: unknown): CanonicalCommand | undefined {
@@ -166,7 +260,11 @@ function projectCommand(candidate: unknown): CanonicalCommand | undefined {
     const shortcutValue = shortcut === MISSING_OWN_DATA_DESCRIPTOR ? undefined : shortcut.value;
     const keywordsValue = keywords === MISSING_OWN_DATA_DESCRIPTOR ? undefined : keywords.value;
     const disabledValue = disabled === MISSING_OWN_DATA_DESCRIPTOR ? undefined : disabled.value;
-    const iconValue = icon === MISSING_OWN_DATA_DESCRIPTOR ? undefined : icon.value;
+    const rawIcon = icon === MISSING_OWN_DATA_DESCRIPTOR
+      ? undefined
+      : projectIconValue(icon.value, { remaining: MAX_COMMAND_ICON_VALUES }, 0);
+    // An icon is decorative (aria-hidden): an unrenderable one is dropped, the command is kept.
+    const iconValue = rawIcon === REJECTED_COMMAND_ICON ? undefined : rawIcon;
     const onSelectValue = onSelect === MISSING_OWN_DATA_DESCRIPTOR ? undefined : onSelect.value;
     if (
       (descriptionValue !== undefined && typeof descriptionValue !== 'string') ||
@@ -369,8 +467,16 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   /** Accessible name for the dialog. Omitted falls back to the localized `commandPaletteLabel`
    *  default. An explicitly empty `aria-label` is used as-is. */
   @property({ attribute: 'aria-label' }) accessibleLabel: string | null = null;
-  /** Current search text. Property writes are silent. Closing the palette clears the query. */
-  @property({ useDefault: true }) query = '';
+  private _query = '';
+  /** Current search text. Property writes are silent. Closing the palette clears the query. A
+   *  non-string write is treated as an empty query. */
+  @property({ useDefault: true })
+  get query(): string {
+    return this._query;
+  }
+  set query(value: string) {
+    this._query = typeof value === 'string' ? value : '';
+  }
   /** Display supplied commands in order without applying the built-in text search. */
   @property({ type: Boolean, attribute: 'manual-filter' }) manualFilter = false;
   @state() private activeIndex = 0;
@@ -430,14 +536,15 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   private resultModelCache?: CommandResultModel;
   private openRequestTarget?: boolean;
   private panelPressed = false;
+  /** One controller for result and input-limit announcements: both use the polite channel, which
+   *  is mounted when the palette opens so it is observed before its first message arrives. */
   private readonly announcements = new AnnouncementSinkController(this);
-  private readonly inputLimitAnnouncements = new AnnouncementSinkController(this);
   private get inputLimitMessage(): string {
     return publicCollectionTruncation(this, 'commands') ? this.localize('commandPaletteInputLimit') : '';
   }
   private syncInputLimitAnnouncement(): void {
     const loss = publicCollectionTruncation(this, 'commands');
-    this.inputLimitAnnouncements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, this.open ? 'polite' : undefined);
+    this.announcements.transition('input-limit', loss ? `${loss.source}:${loss.retained}:${loss.kept}` : '', this.inputLimitMessage, this.open ? 'polite' : undefined);
   }
   private announcedResultText?: string;
   private completedInitialUpdate = false;
@@ -511,11 +618,19 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   // lr-dialog's/lr-tool-select-dialog's identical ordering rationale.
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
-    this.syncInputLimitAnnouncement();
     if (changed.has('open') && this.open) {
       this.enterTopLayer();
       this.overlay?.focusInitial();
     }
+    // Mount the polite region ahead of any message (after the native modal, if any, is shown, so
+    // it lands in that modal's context). A region created and filled in one task is often missed.
+    if (this.open) this.announcements.current('polite');
+    this.syncInputLimitAnnouncement();
+    // Lit skips an unchanged binding, so a query an lr-query-change listener reverted to the last
+    // rendered value would leave the typed text on screen. Rewrite only a real difference (a
+    // binding write also re-resolves dir="auto"; this repairs just what the binding skipped).
+    const field = this.open ? this.renderRoot.querySelector<HTMLInputElement>('[part="input"]') : null;
+    if (field && field.value !== this.query) field.value = this.query;
     if (changed.has('open') && (this.open || this.hasShown)) {
       this.hasShown = this.open;
       this.emit(this.open ? 'lr-after-show' : 'lr-after-hide');
@@ -652,7 +767,6 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
   override adoptedCallback(): void {
     super.adoptedCallback();
     this.announcements.adopted();
-    this.inputLimitAnnouncements.adopted();
   }
 
   private enterTopLayer(): void {
@@ -1063,8 +1177,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         if (event.defaultPrevented || (command.href && isModifiedLinkClick(event))) return;
         if (!this.select(command)) event.preventDefault();
       }}
-    >
-      ${command.icon
+    >${command.icon
         ? html`<span part="icon" aria-hidden="true" inert
             >${command.icon as TemplateResult}</span
           >`
@@ -1072,8 +1185,7 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
       ><span part="description">${command.description ?? ''}</span
       >${command.shortcut
         ? html`<span part="shortcut">${command.shortcut}</span>`
-        : nothing}
-    </${element}>`;
+        : nothing}</${element}>`;
   }
 
   override render(): TemplateResult {
@@ -1094,17 +1206,15 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
         if (event.target === event.currentTarget && !panelPressed)
           this.overlay?.dismissBackdrop();
       }}
-    >
-      <section
+    ><section
         part="dialog"
         role=${this.nativeModal.requested ? nothing : 'dialog'}
         aria-modal=${this.nativeModal.requested ? nothing : 'true'}
         aria-label=${this.nativeModal.requested ? nothing : this.dialogName}
         tabindex="-1"
         @keydown=${this.onKeyDown}
-      >
-        <div part="search">
-          ${searchIcon()}<input
+      ><div part="search"
+          >${searchIcon()}<input
             part="input"
             type="search"
             dir=${this.query ? 'auto' : nothing}
@@ -1120,70 +1230,50 @@ export class LyraCommandPalette extends LyraElement<LyraCommandPaletteEventMap> 
             @input=${this.onInput}
             @focus=${this.onSearchFocus}
             @blur=${this.onSearchBlur}
-          />
-          ${this.query !== ''
+          />${this.query !== ''
             ? html`<button
                 type="button"
                 part="clear-button"
                 aria-label=${this.localize('clear')}
                 @click=${this.onClearSearch}
-              >
-                <span aria-hidden="true" inert>${closeIcon()}</span>
-              </button>`
-            : nothing}
-        </div>
-        ${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}
-        <div
+              ><span aria-hidden="true" inert>${closeIcon()}</span></button>`
+            : nothing}</div
+        >${this.inputLimitMessage ? html`<p part="limit">${this.inputLimitMessage}</p>` : nothing}<div
           part="list"
           id=${this.listId}
           role="listbox"
           aria-busy=${this.manualFilter && this.loading ? 'true' : 'false'}
           aria-label=${this.localize('commandPaletteResults')}
           @scroll=${this.onListScroll}
-        >
-          ${rows.length
+        >${rows.length
             ? html`<div
                 part="list-spacer"
                 role="presentation"
                 style=${styleMap({ 'block-size': `${model.totalHeight}px` })}
-              >
-                ${visibleGroups.map((group) => {
+              >${visibleGroups.map((group) => {
                   const headingId = `${this.listId}-group-${group.index}`;
                   return html`<div
                     part="command-group"
                     role=${group.label ? 'group' : 'presentation'}
                     aria-labelledby=${group.label ? headingId : nothing}
-                  >
-                    ${group.label
+                  >${group.label
                       ? html`<div
                           id=${headingId}
                           part="group"
                           style=${styleMap({
                             transform: `translateY(${group.headingTop ?? 0}px)`,
                           })}
-                        >
-                          ${group.label}
-                        </div>`
-                      : nothing}
-                    ${group.rows.map((row) =>
+                        >${group.label}</div>`
+                      : nothing}${group.rows.map((row) =>
                       this.renderCommand(row, rows.length)
-                    )}
-                  </div>`;
-                })}
-              </div>`
-            : this.remotePending ? nothing : html`<div part="empty">
-                ${this.localize('commandPaletteEmpty')}
-              </div>`}
-        </div>
-        ${this.remotePending ? html`<div part="status">
-          ${this.remoteStatus}
-          ${!this.loading ? html`<button part="retry-button" type="button" @click=${() => {
+                    )}</div>`;
+                })}</div>`
+            : this.remotePending ? nothing : html`<div part="empty">${this.localize('commandPaletteEmpty')}</div>`}</div
+        >${this.remotePending ? html`<div part="status"
+          >${this.remoteStatus}${!this.loading ? html`<button part="retry-button" type="button" @click=${() => {
             if (this.open && this.manualFilter && this.error && !this.loading) this.emit('lr-retry-request', null);
-          }}>${this.localize('retry')}</button>` : nothing}
-        </div>` : nothing}
-        ${this.nativeModal.renderHelperSlot()}
-      </section>
-    </div>`, { label: this.dialogName });
+          }}>${this.localize('retry')}</button>` : nothing}</div>` : nothing}${this.nativeModal.renderHelperSlot()}</section
+    ></div>`, { label: this.dialogName });
   }
 }
 declare global {

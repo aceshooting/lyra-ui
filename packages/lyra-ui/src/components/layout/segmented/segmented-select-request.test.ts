@@ -106,14 +106,14 @@ describe('segmented select request', () => {
     expect([el.value, log.join(), segment(el, 1).getAttribute('aria-checked')]).to.deep.equal(['b', 'lr-change,lr-activate', 'true']);
   });
 
-  it('does not emit lr-activate when a request listener resolves the request to the same value directly', async () => {
+  it('emits lr-activate but not lr-change when a request listener accepts by assigning the same value directly', async () => {
     const el = await fixture<LyraSegmented>(html`<lr-segmented label="Plan" value="a" .items=${items}></lr-segmented>`);
     const log: string[] = [];
     for (const name of ['lr-change', 'lr-activate']) el.addEventListener(name, () => log.push(name));
     el.addEventListener('lr-change-request', () => { el.value = 'b'; }, { once: true });
     segment(el, 1).click();
     await el.updateComplete;
-    expect([el.value, log.join()]).to.deep.equal(['b', '']);
+    expect([el.value, log.join()]).to.deep.equal(['b', 'lr-activate']);
   });
 
   it('commits nothing when a request listener disconnects the control', async () => {

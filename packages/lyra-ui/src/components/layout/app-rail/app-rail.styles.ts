@@ -1,4 +1,5 @@
 import { iconCentring } from '../../../internal/icon-centring.styles.js';
+import { forcedColorsDivider, forcedColorsPart } from '../../../internal/forced-colors.styles.js';
 import { activeFill, focusRing, hoverFill, iconHitTarget, interactiveTransition } from '../../../internal/interactive-control.styles.js';
 import { css, unsafeCSS } from 'lit';
 import { tag } from '../../../internal/prefix.js';
@@ -618,6 +619,19 @@ export const styles = css`
   :host([frame="plain"][placement="end"]) [part="base"] {
     border-inline-start: var(--lr-app-rail-edge-border, none);
     border-inline-end: 0;
+  }
+  /* Forced colors repaint every author fill with the page background and drop shadows, so the
+     pinned state, the engaged resize handle and the open drawer's free edge get system colours. */
+  ${forcedColorsPart('[part="pin-button"][aria-pressed="true"]')}
+  ${forcedColorsDivider('', '[part="resizer"]:is(:hover, :active, :focus-visible) [part="resizer-track"]')}
+  @media (forced-colors: active) {
+    :host([mode="mobile"][open]) [part="panel"] {
+      border-inline-end: var(--lr-border-width-thin) solid CanvasText;
+    }
+    :host([mode="mobile"][open][placement="end"]) [part="panel"] {
+      border-inline-start: var(--lr-border-width-thin) solid CanvasText;
+      border-inline-end: 0;
+    }
   }
   @media (forced-colors: active) {
     :host([frame="plain"]) [part="base"] {

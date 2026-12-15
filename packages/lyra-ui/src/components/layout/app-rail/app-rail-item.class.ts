@@ -26,6 +26,8 @@ import { SlotPresenceController } from '../../../internal/slot-presence-controll
 import { composedAccessibilityText } from '../../../internal/accessibility-visibility.js';
 import { AccessibleTextController } from '../../../internal/accessible-text-controller.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
+import { claimIconOnly, releaseIconOnly } from '../../../internal/icon-only-ownership.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { tag } from '../../../internal/prefix.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { safeLinkHref } from '../../../internal/safe-url.js';
@@ -53,6 +55,9 @@ export type LyraAppRailItemTogglePlacement = 'start' | 'end';
 
 /** Which element paints the hover, press and current fills. */
 export type LyraAppRailItemHighlight = 'base' | 'row';
+
+const ITEM_TOGGLE_PLACEMENT = literalSetConverter<LyraAppRailItemTogglePlacement>(['start', 'end'], 'end');
+const ITEM_HIGHLIGHT = literalSetConverter<LyraAppRailItemHighlight>(['base', 'row'], 'base');
 
 export interface LyraAppRailItemEventMap {
   'lr-activate': CustomEvent<{ item: LyraAppRailItem }>;
@@ -265,16 +270,36 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** Where the `children` disclosure sits in the row: `end` (the default) after `[part="end"]`,
    *  or `start` before `[part="base"]` -- the leading chevron of a folder tree. Logical, so `start`
    *  is the right edge under RTL. Either way the disclosure stays a sibling of the link or button,
-   *  and it comes first in the focus order when placed at the start. An unrecognized value
-   *  behaves as `end`. */
-  @property({ attribute: 'toggle-placement', reflect: true })
-  togglePlacement: LyraAppRailItemTogglePlacement = 'end';
+   *  and it comes first in the focus order when placed at the start. An unrecognized value, or
+   *  removing the attribute, normalizes to `end`.
+   *  @default 'end' */
+  @property({ attribute: 'toggle-placement', reflect: true, converter: ITEM_TOGGLE_PLACEMENT })
+  get togglePlacement(): LyraAppRailItemTogglePlacement { return this._togglePlacement; }
+  set togglePlacement(next: LyraAppRailItemTogglePlacement) {
+    const value = ITEM_TOGGLE_PLACEMENT.normalizeReflected(this, 'toggle-placement', next);
+    const old = this._togglePlacement;
+    if (value === old) return;
+    this._togglePlacement = value;
+    this.requestUpdate('togglePlacement', old);
+  }
+  private _togglePlacement: LyraAppRailItemTogglePlacement = 'end';
 
   /** Which element paints the hover, press and current fills. `base` (the default) paints only
    *  `[part="base"]`. `row` paints `[part="row"]` instead, so one continuous fill also covers
    *  `meta`, `end` and the disclosure; those keep their own activation and focus order, and the
-   *  focus ring stays on the control that has focus. An unrecognized value behaves as `base`. */
-  @property({ reflect: true }) highlight: LyraAppRailItemHighlight = 'base';
+   *  focus ring stays on the control that has focus. An unrecognized value, or removing the
+   *  attribute, normalizes to `base`.
+   *  @default 'base' */
+  @property({ reflect: true, converter: ITEM_HIGHLIGHT })
+  get highlight(): LyraAppRailItemHighlight { return this._highlight; }
+  set highlight(next: LyraAppRailItemHighlight) {
+    const value = ITEM_HIGHLIGHT.normalizeReflected(this, 'highlight', next);
+    const old = this._highlight;
+    if (value === old) return;
+    this._highlight = value;
+    this.requestUpdate('highlight', old);
+  }
+  private _highlight: LyraAppRailItemHighlight = 'base';
 
   /** Places the `meta` slot at the icon tile's top inline-end corner in icon-only mode.
    * In either mode, populated meta describes the native link or button. */
@@ -390,6 +415,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   /** Focus to repair once icon-only hides the disclosure or the nested list that held it. */
   private iconOnlyFocusRepair?: ComposedFocusRepairSnapshot;
   private semanticFocusRepair?: ComposedFocusRepairSnapshot;
+  private childrenFocusRepair?: ComposedFocusRepairSnapshot;
   private focusReturnTarget?: HTMLElement;
   private readonly childrenId = nextId('app-rail-item-children');
 
@@ -421,12 +447,23 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
     if (!this.isConnected) return;
     const iconOnly = this.hasAttribute('icon-only');
     const itemTag = tag('app-rail-item');
+    const owners = `${itemTag}, ${tag('app-rail-group')}`;
+    const next = new Set<Element>();
     for (const node of this.querySelectorAll(itemTag)) {
-      // A descendant always has a parent element.
-      if (node.parentElement!.closest(itemTag) !== this) continue;
-      node.toggleAttribute('icon-only', iconOnly);
+      // A descendant always has a parent element. A nearer item or group owns its own contents.
+      if (node.parentElement!.closest(owners) !== this) continue;
+      next.add(node);
+      claimIconOnly(node, this, iconOnly);
     }
+    // A node that left this item keeps its new owner's value and otherwise loses the attribute.
+    for (const node of this.managedChildren) {
+      if (!next.has(node)) releaseIconOnly(node, this);
+    }
+    this.managedChildren = next;
   }
+
+  /** The nested items the last `syncOwnedChildren()` marked. */
+  private managedChildren = new Set<Element>();
 
   private onBaseClick = (event: MouseEvent): void => {
     if (this.disabled) return;
@@ -519,13 +556,29 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
       const previous = this.renderRoot?.querySelector<HTMLElement>('[part="base"]') ?? null;
       const nextIsLink = Boolean(safeLinkHref(this.href)) && !this.disabled;
       const ownerReplaced = previous !== null && (previous.localName === 'a') !== nextIsLink;
-      this.semanticFocusRepair = ownerReplaced && shadowFocusTarget(this) === previous
+      // A focused button that only gains `disabled` keeps its element but can no longer hold
+      // focus, so it needs the same repair as a replaced control.
+      const disabledInPlace = changed.has('disabled') && this.disabled;
+      this.semanticFocusRepair = (ownerReplaced || disabledInPlace) && shadowFocusTarget(this) === previous
         ? captureComposedFocusRepair(this, this.focusFallback() ?? previous) ?? undefined
         : undefined;
       // The flyout's hover and focus tracking belonged to the control being replaced, whose
       // pointer leave and blur never arrive once it is gone, and a disabled button receives no
       // pointer leave either. The replacement's own hover or keyboard focus shows it again.
       if (ownerReplaced || (changed.has('disabled') && this.disabled)) this.dismissTooltip();
+    }
+    // Removing every `children` item unmounts the disclosure and the nested list; focus held by
+    // either moves to the item's own control instead of falling to the document body.
+    const disclosure = this.renderRoot?.querySelector<HTMLElement>('[part="toggle"]') ?? null;
+    if (disclosure && !this.hasChildrenSlotted) {
+      const active = deepActiveElement(this.ownerDocument);
+      const nested = this.renderRoot.querySelector('[part="children"]');
+      if (active === disclosure || (nested !== null && composedContains(nested, active))) {
+        this.childrenFocusRepair = captureComposedFocusRepair(
+          this,
+          () => this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+        ) ?? undefined;
+      }
     }
     // The tooltip and the disclosure's accessible name both interpolate the label text.
     this.labelTextObserver.setEnabled(this.showTooltip || this.hasChildrenSlotted);
@@ -542,6 +595,15 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
         // A focus move made elsewhere after icon-only applied wins over this repair.
         applyComposedFocusRepair(iconOnlyRepair, base);
       }, 'app-rail-item-icon-only-focus');
+    }
+    const childrenRepair = this.childrenFocusRepair;
+    this.childrenFocusRepair = undefined;
+    if (childrenRepair) {
+      this.scheduleAfterUpdate(() => {
+        const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+        const target = base && isComposedFocusAvailable(base) ? base : this.focusFallback();
+        applyComposedFocusRepair(childrenRepair, target);
+      }, 'app-rail-item-children-focus');
     }
     const focusRepair = this.semanticFocusRepair;
     this.semanticFocusRepair = undefined;
@@ -623,6 +685,7 @@ export class LyraAppRailItem extends LyraElement<LyraAppRailItemEventMap> {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.semanticFocusRepair = undefined;
+    this.childrenFocusRepair = undefined;
     this.iconOnlyFocusRepair = undefined;
     this.focusReturnTarget = undefined;
     this.stopTooltipPlacement();

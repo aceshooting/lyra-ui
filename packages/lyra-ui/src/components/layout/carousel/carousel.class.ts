@@ -111,8 +111,8 @@ export interface LyraCarouselEventMap {
  * updates. Off-page slides are temporarily inert and aria-hidden, then regain their retained
  * author state when visible, unassigned, or disconnected.
  * Loop endcaps snapshot only side-effect-free plain HTML and stay synchronized with light-DOM
- * mutations. Slides containing custom elements, media/resources, form state, scripts, styles, or
- * non-HTML descendants use their original element for wrap alignment instead, so loop mode never
+ * mutations. Slides containing custom elements or customized built-ins, media/resources, form
+ * state, scripts, styles, dialogs, popovers, shadow hosts, or non-HTML descendants use their original element for wrap alignment instead, so loop mode never
  * duplicates component lifecycles, network/playback owners, or stateful controls.
  *
  * @customElement lr-carousel
@@ -168,6 +168,8 @@ export interface LyraCarouselEventMap {
  * @cssprop --lr-carousel-pagination-active-bg - Pagination-dot pressed background; defaults to the
  *   former brand-quiet active mix.
  * @cssprop [--lr-carousel-pagination-active-border-color=var(--lr-color-brand)] - Pagination-dot pressed border.
+ *   The four pagination pointer hooks paint resting dots; the current dot keeps its
+ *   `--lr-carousel-indicator-current-*` paint under hover and deepens from that fill while pressed.
  * @cssprop --lr-carousel-slide-basis - Compatibility override for the computed per-page basis.
  * @cssprop [--lr-carousel-scroll-container-hover-outline-width=var(--lr-theme-scroll-region-hover-outline-width, var(--lr-border-width-thin))] -
  *   Outline width of the mouse-hover preview on `[part="scroll-container"]`.
@@ -255,6 +257,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
    * @default false */
   @property({ type: Boolean, reflect: true }) loop = false;
   /** Advances automatically; pauses on hover, focus, dragging, hidden documents and reduced motion.
+   * Without `loop` it stops at the final page and resumes once the carousel leaves that page.
    * @default false */
   @property({ type: Boolean, reflect: true }) autoplay = false;
   /** Milliseconds between automatic advances, at least 1000; an empty attribute restores the default.
@@ -464,7 +467,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       }
       const slide = record.target as HTMLElement;
       const snapshot = this.snapshots.get(slide);
-      return snapshot ? this.adoptChanges(slide, snapshot) : false;
+      if (snapshot) return this.adoptChanges(slide, snapshot);
+      // A managed attribute on slide CONTENT (not a slide) still changes what a loop clone copies.
+      return this.loop && slide.parentNode !== this;
     });
     if (!snapshotChanged) return;
     if (this.loop) this.loopClonesDirty = true;
@@ -557,7 +562,9 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       changed.has('autoplay') ||
       changed.has('autoplayInterval') ||
       changed.has('loop') ||
-      changed.has('slidesPerPage')
+      changed.has('slidesPerPage') ||
+      // Non-loop autoplay stops at the final page; leaving it by any route resumes rotation.
+      (changed.has('currentSlide') && this.timer === undefined)
     ) {
       this.restartAutoplay();
     }
@@ -1538,8 +1545,7 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
       @pointerleave=${this.onViewportPointerLeave}
       @focusin=${this.onViewportFocusIn}
       @focusout=${this.onViewportFocusOut}
-    >
-      <div
+    ><div
         part="scroll-container"
         role="group"
         aria-label=${this.localize('carouselViewport')}
@@ -1555,64 +1561,55 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
         @pointercancel=${this.onViewportPointerCancel}
         @lostpointercapture=${this.onViewportLostPointerCapture}
         @click=${this.onViewportClick}
-      >
-        <span class="scroll-hint-probe" aria-hidden="true"></span>
-        <div
+      ><span class="scroll-hint-probe" aria-hidden="true"></span
+        ><div
           part="track"
           style=${styleMap({
             '--_lr-carousel-computed-slide-basis': this.computedSlideBasis(perPage),
           })}
-        >
-          <span class="loop-clones" data-clone-set="before"></span>
-          <slot @slotchange=${this.onSlotChange}></slot>
-          <span class="loop-clones" data-clone-set="after"></span>
-        </div>
-      </div>
-      ${hasRotationControl || hasNavigation || hasPagination
-        ? html`<div part="controls">
-            ${hasRotationControl
+        ><span class="loop-clones" data-clone-set="before"></span
+          ><slot @slotchange=${this.onSlotChange}></slot
+          ><span class="loop-clones" data-clone-set="after"></span
+        ></div
+      ></div
+      >${hasRotationControl || hasNavigation || hasPagination
+        ? html`<div part="controls"
+            >${hasRotationControl
               ? html`<button
                   part="autoplay-button"
                   type="button"
                   @click=${() => { this.rotationPaused = !this.rotationPaused; }}
                 >${this.rotationPaused ? this.localize('carouselResumeRotation') : this.localize('carouselPauseRotation')}</button>`
-              : nothing}
-            ${hasNavigation
-              ? html`<div part="navigation">
-                  <button
+              : nothing}${hasNavigation
+              ? html`<div part="navigation"
+                  ><button
                     part="navigation-button navigation-button-previous navigation-button--previous"
                     type="button"
                     aria-label=${this.localize('previous')}
                     ?disabled=${!this.loop && current === 0}
                     @click=${() => this.previous()}
-                  >
-                    ${renderInertPresentation(
+                  >${renderInertPresentation(
                       html`<slot name="previous-icon"><span class="start-chevron">${chevronIcon()}</span></slot>`,
                       { part: 'previous-glyph' },
-                    )}
-                  </button>
-                  <button
+                    )}</button
+                  ><button
                     part="navigation-button navigation-button-next navigation-button--next"
                     type="button"
                     aria-label=${this.localize('next')}
                     ?disabled=${!this.loop &&
                     current === this.maxStartIndex(count)}
                     @click=${() => this.next()}
-                  >
-                    ${renderInertPresentation(
+                  >${renderInertPresentation(
                       html`<slot name="next-icon">${chevronIcon()}</slot>`,
                       { part: 'next-glyph' },
-                    )}
-                  </button>
-                </div>`
-              : nothing}
-            ${hasPagination
+                    )}</button
+                ></div>`
+              : nothing}${hasPagination
               ? html`<div
                   part="pagination"
                   role="group"
                   aria-label=${this.localize('carouselIndicators')}
-                >
-                  ${pageTargets.map(
+                >${pageTargets.map(
                     (target, pageIndex) => html`<button
                       part=${pageIndex === currentPage
                         ? 'pagination-item pagination-item-active pagination-item--active'
@@ -1625,15 +1622,10 @@ export class LyraCarousel extends LyraElement<LyraCarouselEventMap> {
                         ? 'true'
                         : 'false'}
                       @click=${() => this.goToSlide(target)}
-                    >
-                      <span part="indicator-dot" aria-hidden="true"></span>
-                    </button>`
-                  )}
-                </div>`
-              : nothing}
-          </div>`
-        : nothing}
-    </section>`;
+                    ><span part="indicator-dot" aria-hidden="true"></span></button>`
+                  )}</div>`
+              : nothing}</div>`
+        : nothing}</section>`;
   }
 }
 

@@ -1,4 +1,5 @@
 import { isRuntimeArray } from '../../../internal/object-guards.js';
+import { readOwnArrayLength } from '../../../internal/data-descriptors.js';
 import { NativeModalCarrier } from '../../../internal/native-modal-carrier.js';
 import { ModalSurfaceController } from '../../../internal/modal-surface-controller.js';
 import { modalHostStyles } from '../../../internal/modal-host.styles.js';
@@ -12,7 +13,8 @@ import { styleMap } from '../../../internal/style-map.js';
 import { LyraElement } from '../../../internal/lyra-element.js';
 import { requestThenCommit } from '../../../internal/request-commit.js';
 import { markVetoGuardWrite, VetoWriteGuard } from '../../../internal/veto-write-guard.js';
-import type { LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES, type LyraSize } from '../../../internal/variants.js';
+import { literalSetConverter } from '../../../internal/converters.js';
 import { renderInertPresentation } from '../../../internal/inert-presentation.js';
 import { cancelDeferredFocusReturn, captureFocusReturnOpener } from '../../../internal/deferred-focus-return.js';
 import {
@@ -32,7 +34,7 @@ import { nextId } from '../../../internal/a11y.js';
 import { normalizeLabel } from '../../../internal/accessible-name.js';
 import { resolveHeadingLevel, type LyraHeadingLevel } from '../../../internal/heading-level.js';
 import { hasHeadingSemantics } from '../../../internal/heading-semantics.js';
-import { syncAriaDescribedByElements } from '../../../internal/aria-reflection.js';
+import { HostDescriptionController } from '../../../internal/aria-controls.js';
 import { composedParentElement, deepActiveElementIn } from '../../../internal/active-element.js';
 import { OwnedFrame } from '../../../internal/owned-timer.js';
 import { composedContains } from '../../../internal/composed-tree.js';
@@ -73,6 +75,13 @@ export interface LyraWidgetView {
 }
 
 const MAX_WIDGET_VIEWS = 256;
+const WIDGET_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+
+/** Input positions beyond `MAX_WIDGET_VIEWS`, keyed by the frozen snapshot they describe, so a
+ *  re-entrant `views` write during normalization can never pair one assignment's views with
+ *  another assignment's count. A snapshot absent from the map omitted nothing. */
+const omittedWidgetViews = new WeakMap<readonly Readonly<LyraWidgetView>[], number>();
+const EMPTY_WIDGET_VIEWS: readonly Readonly<LyraWidgetView>[] = Object.freeze([]);
 
 /** Duplicate view IDs cannot identify distinct slots or public active states. Keep the first
  * occurrence so the rendered controls and body expose one deterministic target per view ID.
@@ -85,14 +94,19 @@ const MAX_WIDGET_VIEWS = 256;
  * lit-html's `trustFromTemplateString` then rejects the clone as a faked template-strings array.
  * Shallow-copying each view record here, the same way `LyraSegmentedItem`/`LyraStepItem` handle
  * their own `icon` field, keeps `viewId`/`label`/`ariaLabel` bounded and frozen while passing
- * `icon` through untouched. */
-function snapshotWidgetViews(value: unknown, reportOmitted: (count: number) => void): readonly Readonly<LyraWidgetView>[] {
-  if (!isRuntimeArray(value)) return Object.freeze([]);
-  reportOmitted(Math.max(0, value.length - MAX_WIDGET_VIEWS));
+ * `icon` through untouched.
+ *
+ * The length is read from the own data descriptor and each position inside its own guard, so a
+ * throwing `length`, index getter, `slice` or reflection trap costs only that position (or yields
+ * an empty snapshot), never the assignment; at most `MAX_WIDGET_VIEWS` positions are visited. */
+function snapshotWidgetViews(value: unknown): readonly Readonly<LyraWidgetView>[] {
+  if (!isRuntimeArray(value)) return EMPTY_WIDGET_VIEWS;
+  const length = readOwnArrayLength(value) ?? 0;
   const seen = new Set<string>();
   const normalized: Readonly<LyraWidgetView>[] = [];
-  for (const candidate of value.slice(0, MAX_WIDGET_VIEWS)) {
+  for (let index = 0; index < Math.min(length, MAX_WIDGET_VIEWS); index += 1) {
     try {
+      const candidate: unknown = value[index];
       if (!candidate || typeof candidate !== 'object') continue;
       const record = candidate as Record<string, unknown>;
       const viewId = record['viewId'];
@@ -122,7 +136,9 @@ function snapshotWidgetViews(value: unknown, reportOmitted: (count: number) => v
       // Hostile accessors are malformed input, not an update failure.
     }
   }
-  return Object.freeze(normalized);
+  const snapshot = Object.freeze(normalized);
+  if (length > MAX_WIDGET_VIEWS) omittedWidgetViews.set(snapshot, length - MAX_WIDGET_VIEWS);
+  return snapshot;
 }
 
 /**
@@ -389,7 +405,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
 
   /** Header title. Removing the attribute omits the copy without changing null readback. */
   @property() label = '';
-  /** Semantic level of the header label. Null and `none` leave the label as plain text.
+  /** Semantic level of the header label. Null and `none` leave the label as plain text, as does a
+   *  label with no accessible text (blank `label`, or label-slot content that is blank or hidden).
    *  A heading assigned to the label slot retains its own semantics. */
   @property({ attribute: 'heading-level', reflect: true })
   headingLevel: LyraHeadingLevel | null = null;
@@ -435,17 +452,27 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   /**
    * Density on the shared size scale. `s` (and the smaller `xs`/`2xs`) tightens header/body
    * padding for constrained spaces; `m` (the default) and larger keep the regular padding.
+   * Removing the attribute reads back `m`; an unsupported attribute value or property write reads
+   * back, and reflects, `m`.
+   * @default 'm'
    */
-  @property({ reflect: true }) size: LyraSize = 'm';
+  @property({ reflect: true, converter: WIDGET_SIZE })
+  get size(): LyraSize {
+    return this._size;
+  }
+  set size(next: LyraSize) {
+    const normalized = WIDGET_SIZE.normalizeReflected(this, 'size', next);
+    const previous = this._size;
+    if (previous === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', previous);
+  }
+  private _size: LyraSize = 'm';
 
-  private omitted = 0;
-  private readonly viewSnapshot = new SnapshotProperty<readonly Readonly<LyraWidgetView>[]>(Object.freeze([]), value => {
-    this.omitted = 0;
-    return snapshotWidgetViews(value, count => { this.omitted = count; });
-  });
+  private readonly viewSnapshot = new SnapshotProperty<readonly Readonly<LyraWidgetView>[]>(EMPTY_WIDGET_VIEWS, snapshotWidgetViews);
 
   /** Input positions beyond the 256-position `views` limit on the latest assignment. */
-  get omittedViews(): number { return this.omitted; }
+  get omittedViews(): number { return omittedWidgetViews.get(this.viewSnapshot.read()) ?? 0; }
 
   /** Named alternate views for the panel body. Assignment takes a bounded, recursively frozen
    *  snapshot (except `icon`, preserved by reference -- see `snapshotWidgetViews`'s doc); mutate a
@@ -499,6 +526,26 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private readonly scrollRestoreFrame = new OwnedFrame(this);
   /** Space-separated ids that describe the widget; forwarded to the fullscreen dialog only while it is fullscreen. */
   @property({ attribute: 'aria-describedby' }) private hostDescribedBy: string | null = null;
+  /** Installed only while the host names description targets, so a widget without one stays
+   *  observer-free. It follows late and changed targets onto the one element that owns the
+   *  fullscreen dialog role: the native carrier when one presents the widget, else the panel. */
+  private hostDescription?: HostDescriptionController;
+
+  private syncHostDescription(): void {
+    if (this.hostDescribedBy === null) {
+      if (!this.hostDescription) return;
+      this.hostDescription.hostDisconnected();
+      this.removeController(this.hostDescription);
+      this.hostDescription = undefined;
+      return;
+    }
+    this.hostDescription ??= new HostDescriptionController(this, () => {
+      if (!this.fullscreen) return null;
+      return this.renderRoot?.querySelector<HTMLElement>(
+        this.nativeModal.requested ? '[data-native-modal-carrier]' : '[part="base"]'
+      ) ?? null;
+    });
+  }
 
   private get storageFullKey(): string | undefined {
     return this.storageKey ? `lr-widget:${this.storageKey}` : undefined;
@@ -611,6 +658,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       this.overlayHandle?.resume();
       this.modalSurface.show();
     }
+    // Not gated on `changed`: an engine may deliver the attribute callback for an element-reference
+    // write while the first update is already rendering, and Lit drops that change record.
+    this.syncHostDescription();
     // Each row's own content can alter scroll reachability without that row's own border box
     // changing at all -- the primary observers above only watch each row container itself, so
     // every current slotted action / rendered view-toggle rides along on its own controller's
@@ -618,10 +668,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // slotted (author) content, read via the live assigned-elements list rather than a
     // `[part="action"]` selector, which doesn't exist -- author markup owns its own parts. The
     // slot renders unconditionally.
-    const actionsSlot = this.renderRoot.querySelector<HTMLSlotElement>(
-      'slot[name="actions"]'
-    )!;
-    this.actionsScrollOverflow.observeExtra(actionsSlot.assignedElements({ flatten: true }));
+    this.syncActionExtras();
     this.viewTogglesScrollOverflow.observeExtra(
       this.renderRoot.querySelectorAll('[part="view-toggle"]')
     );
@@ -632,19 +679,22 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
       writePersistedState(this.storageFullKey, { collapsed: this.collapsed });
     }
     this.persistReady = true;
-    const dialogOwners = this.renderRoot.querySelectorAll<HTMLElement>('[part="base"], [data-native-modal-carrier]');
-    for (const owner of dialogOwners) {
-      syncAriaDescribedByElements(this, owner, this.fullscreen ? this.hostDescribedBy : null);
-    }
-    if (this.collapseHadFocus) {
-      this.collapseHadFocus = false;
-      if (!this.fullscreen) {
-        restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="collapse-button"]'));
-      }
+    const collapseHadFocus = this.collapseHadFocus;
+    this.collapseHadFocus = false;
+    if (collapseHadFocus && !this.fullscreen) {
+      restoreComposedFocus(this, true, this.renderRoot.querySelector<HTMLElement>('[part="collapse-button"]'));
     }
     if (changed.has('fullscreen') && this.fullscreen) {
       this.overlayHandle?.focusInitial();
-    } else if (changed.has('collapsed') && this.fullscreen) {
+    } else if (
+      changed.has('collapsed') &&
+      this.collapsed &&
+      this.fullscreen &&
+      collapseHadFocus &&
+      this.overlayHandle?.isTopmost()
+    ) {
+      // Only a collapse can hide what held focus, and only focus this widget held is its to
+      // repair: focus in a stacked overlay above it, or anywhere while it is not topmost, stays put.
       const panel =
         this.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
       const active = deepActiveElementIn(this.ownerDocument);
@@ -652,7 +702,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
         panel &&
         !collectFocusableElements(panel).includes(active as HTMLElement)
       ) {
-        if (active && typeof (active as HTMLElement).blur === 'function')
+        if (active && composedContains(this, active) && typeof (active as HTMLElement).blur === 'function')
           (active as HTMLElement).blur();
         this.overlayHandle?.focusInitial();
       }
@@ -693,19 +743,13 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     // element instance) fires disconnectedCallback then connectedCallback
     // synchronously with no update in between, so willUpdate never reruns
     // to notice `fullscreen` is still true. Restore the shared overlay
-    // registration and scroll lock it dropped.
-    if (this.hasUpdated && this.fullscreen) {
-      if (this.overlayHandle?.isActive()) {
-        this.overlayHandle.resume();
-      } else {
-        this.activateFullscreenOverlay();
-      }
-      this.queueOwnerMicrotask(() => {
-        if (!this.fullscreen) return;
-        this.modalSurface.show();
-        this.overlayHandle?.focusInitial();
-      });
-    }
+    // registration and scroll lock it dropped. The shared modal-surface reconnect also re-decides
+    // the native carrier for the new position and renders that choice before presenting again.
+    this.modalSurface.reconnect({
+      isOpen: () => this.fullscreen,
+      overlay: () => this.overlayHandle,
+      activate: () => this.activateFullscreenOverlay(),
+    });
     if (this.hasUpdated) {
       this.queueOwnerMicrotask(() => {
         const slot =
@@ -730,6 +774,7 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     const slot = this.shadowRoot?.querySelector<HTMLSlotElement>('slot[name="label"]');
     if (this.isConnected && slot) this.syncLabelSlot(slot.assignedElements({ flatten: true }));
     this.labelTextObserver.adopted();
+    this.hostDescription?.adopted();
   }
 
   private resetOwnerRealmWork(): void {
@@ -810,6 +855,20 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     this.fullscreenOpener = undefined;
   }
 
+  /** Exactly the currently assigned actions ride on the actions row's observer: an action
+   *  re-slotted elsewhere stops being observed even though it stays connected. */
+  private syncActionExtras(): void {
+    const actionsSlot = this.renderRoot.querySelector<HTMLSlotElement>('slot[name="actions"]');
+    this.actionsScrollOverflow.replaceExtras(actionsSlot?.assignedElements({ flatten: true }) ?? []);
+  }
+
+  /** Adding or removing an action while the row stays populated schedules no update (slot
+   *  presence is unchanged), yet can change whether the row overflows. */
+  private onActionsSlotChange = (): void => {
+    this.syncActionExtras();
+    this.actionsScrollOverflow.measure();
+  };
+
   private onLabelSlotChange = (e: Event): void => {
     const assigned = (e.target as HTMLSlotElement).assignedElements({
       flatten: true,
@@ -853,6 +912,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   private requestCollapse(next: boolean): void {
     if (this.dispatchingCollapse) return;
     const previous = this.collapsed;
+    const parent = this.parentNode;
+    const document = this.ownerDocument;
+    const connected = this.isConnected;
     this.dispatchingCollapse = true;
     try {
       requestThenCommit({
@@ -861,7 +923,14 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
           this.emit('lr-toggle-request', proposal, init),
         guard: collapseWriteGuardFor(this),
         commit: () => {
-          if (this.collapsed !== previous) return;
+          // A request listener that detached, reparented or adopted the widget ended this
+          // interaction: commit nothing, emit no lr-toggle and persist nothing.
+          if (
+            this.collapsed !== previous ||
+            this.isConnected !== connected ||
+            this.parentNode !== parent ||
+            this.ownerDocument !== document
+          ) return;
           this.collapsed = next;
           this.emit('lr-toggle', { expanded: !next });
         },
@@ -968,7 +1037,11 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
   override render(): TemplateResult {
     const hasLabel = (this.label ?? '').length > 0;
     const showLabel = hasLabel || this.slotPresence.has('label');
-    const headingLevel = showLabel && !this.labelSlotHasHeading
+    // A heading needs a name: blank `label` text, or slotted label content exposing no accessible
+    // text (whitespace, aria-hidden), stays plain rather than rendering an empty heading.
+    // `hasResolved`: server markup cannot see slotted content, so it names the heading from `label`.
+    const headingText = this.slotPresence.hasResolved('label') ? this.labelSlotText : normalizeLabel(this.label);
+    const headingLevel = headingText !== undefined && !this.labelSlotHasHeading
       ? resolveHeadingLevel(this.headingLevel, 'none')
       : undefined;
     const hasSublabel = (this.sublabel ?? '').length > 0;
@@ -979,15 +1052,13 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
     const hasActions = this.slotPresence.has('actions') || views.length > 0;
     const fullscreenInset = sanitizeCssInset(this.fullscreenInset);
     const backdropInset = sanitizeCssInset(this.backdropInset);
-    return this.nativeModal.render(html`
-      ${this.fullscreen
+    return this.nativeModal.render(html`${this.fullscreen
         ? html`<div
             part="backdrop"
             style=${styleMap(backdropInset ? { '--lr-widget-backdrop-inset': backdropInset } : {})}
             @click=${this.onBackdropClick}
           ></div>`
-        : nothing}
-      <div
+        : nothing}<div
         part="base"
         role=${this.fullscreen && !this.nativeModal.requested ? 'dialog' : nothing}
         aria-modal=${this.fullscreen && !this.nativeModal.requested ? 'true' : nothing}
@@ -1032,9 +1103,9 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
               >
             </div>
           </div>
-          <div part="actions" ?hidden=${!this.slotPresence.has('actions')}>
-            <slot name="actions"></slot>
-          </div>
+          <div part="actions" ?hidden=${!this.slotPresence.has('actions')}
+            ><slot name="actions" @slotchange=${this.onActionsSlotChange}></slot
+          ></div>
           ${views.length > 0
             ? html`<div
                 part="view-toggles"
@@ -1093,8 +1164,8 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
               </button>`
             : nothing}
         </div>
-        <div part="body" id=${this.bodyId} ?hidden=${this.collapsed}>
-          ${views.length === 0
+        <div part="body" id=${this.bodyId} ?hidden=${this.collapsed}
+          >${views.length === 0
             ? html`<slot></slot>`
             : repeat(
                 views,
@@ -1103,14 +1174,12 @@ export class LyraWidget extends LyraElement<LyraWidgetEventMap> {
                   html`<div
                     data-view-id=${view.viewId}
                     ?hidden=${view.viewId !== this.activeViewId}
-                  >
-                    <slot name="view-${view.viewId}"></slot>
-                  </div>`
-              )}
-        </div>
+                  ><slot name="view-${view.viewId}"></slot></div>`
+              )}</div
+        >
         ${this.nativeModal.renderHelperSlot()}
-      </div>
-    `, { label: this.fullscreenDialogLabel() });
+      </div
+    >`, { label: this.fullscreenDialogLabel() });
   }
 }
 

@@ -26,6 +26,8 @@ import { tag } from '../../../internal/prefix.js';
 import { safeDownloadHref, safeLinkHref } from '../../../internal/safe-url.js';
 import { sizes } from '../../../internal/sizes.styles.js';
 import type { LyraSize } from '../../../internal/variants.js';
+import { LYRA_SIZE_VALUES } from '../../../internal/variant-values.js';
+import { declaredDefaultConverter, literalSetConverter } from '../../../internal/converters.js';
 import {
   menuItemOwner,
   submenuPanelController,
@@ -40,6 +42,10 @@ import { activeFocusFromHost } from '../../../internal/active-element.js';
 
 export type MenuItemType = 'normal' | 'checkbox' | 'radio';
 export type MenuItemVariant = 'default' | 'danger';
+
+const MENU_ITEM_SIZE = literalSetConverter<LyraSize>(LYRA_SIZE_VALUES, 'm');
+const MENU_ITEM_VARIANT = literalSetConverter<MenuItemVariant>(['default', 'danger'], 'default');
+const MENU_ITEM_TYPE = literalSetConverter<MenuItemType>(['normal', 'checkbox', 'radio'], 'normal');
 
 const menuTag = unsafeStatic(tag('menu'));
 export interface MenuItemChangeDetail {
@@ -260,28 +266,62 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
   // knobs are already declared by the time `[part='base']` reads them.
   static override styles = [LyraElement.styles, sizes, styles];
 
-  /** An id/value available on the item carried by the parent `<lr-menu>`'s `lr-select` detail. */
-  @property() value = '';
+  /** An id/value available on the item carried by the parent `<lr-menu>`'s `lr-select` detail.
+   *  Removing the attribute restores `''`. */
+  @property({ converter: declaredDefaultConverter('') }) value = '';
 
   /** Row density, on the library's shared six-step ladder — `'m'` by default. Scales the row's
    *  height, inline/block padding, font size and corner radius together; `'small'`/`'medium'`/
    *  `'large'` are accepted as synonyms of `'s'`/`'m'`/`'l'`. Every tier still resolves to at
    *  least the 24px pointer-target floor, so even `'2xs'` stays tappable. Each item carries its
    *  own size rather than inheriting one from `<lr-menu>`, so a single compact row inside an
-   *  otherwise default menu needs no wrapper. */
-  @property({ reflect: true }) size: LyraSize = 'm';
+   *  otherwise default menu needs no wrapper. Unsupported values, and removing the attribute,
+   *  normalize to `'m'`.
+   * @default 'm' */
+  @property({ reflect: true, converter: MENU_ITEM_SIZE })
+  get size(): LyraSize { return this._size; }
+  set size(next: LyraSize) {
+    const normalized = MENU_ITEM_SIZE.normalizeReflected(this, 'size', next);
+    const old = this._size;
+    if (old === normalized) return;
+    this._size = normalized;
+    this.requestUpdate('size', old);
+  }
+  private _size: LyraSize = 'm';
 
   /** Disables selection and excludes this item from `<lr-menu>`'s roving-tabindex nav entirely. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
   /** Semantic treatment. `default` is the WA spelling of a normal action and `danger` is its
-   * mapped dangerous-action treatment. */
-  @property({ reflect: true }) variant: MenuItemVariant = 'default';
+   * mapped dangerous-action treatment. Unsupported values, and removing the attribute, normalize
+   * to `'default'`.
+   * @default 'default' */
+  @property({ reflect: true, converter: MENU_ITEM_VARIANT })
+  get variant(): MenuItemVariant { return this._variant; }
+  set variant(next: MenuItemVariant) {
+    const normalized = MENU_ITEM_VARIANT.normalizeReflected(this, 'variant', next);
+    const old = this._variant;
+    if (old === normalized) return;
+    this._variant = normalized;
+    this.requestUpdate('variant', old);
+  }
+  private _variant: MenuItemVariant = 'default';
 
   /** `'checkbox'` renders `role="menuitemcheckbox"` with a toggleable `checked` state and a
    *  checkmark glyph, mirroring `wa-dropdown-item`'s identical `type` option. `'radio'` renders
-   *  `role="menuitemradio"` with exclusive-choice group semantics — see the class doc for both. */
-  @property({ reflect: true }) type: MenuItemType = 'normal';
+   *  `role="menuitemradio"` with exclusive-choice group semantics — see the class doc for both.
+   *  Unsupported values, and removing the attribute, normalize to `'normal'`.
+   * @default 'normal' */
+  @property({ reflect: true, converter: MENU_ITEM_TYPE })
+  get type(): MenuItemType { return this._type; }
+  set type(next: MenuItemType) {
+    const normalized = MENU_ITEM_TYPE.normalizeReflected(this, 'type', next);
+    const old = this._type;
+    if (old === normalized) return;
+    this._type = normalized;
+    this.requestUpdate('type', old);
+  }
+  private _type: MenuItemType = 'normal';
 
   /** Whether a `type="checkbox"`/`type="radio"` item is checked. Meaningless (ignored) for
    *  `type="normal"`.
@@ -437,6 +477,10 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
 
   constructor() {
     super();
+    // The accessor-backed defaults still reflect, as they did as plain reflected fields.
+    this.requestUpdate('size', undefined);
+    this.requestUpdate('variant', undefined);
+    this.requestUpdate('type', undefined);
     // A press on a disabled row must not focus it and make it the roving stop.
     this.addEventListener('mousedown', (event) => {
       if (this.interactionDisabled) event.preventDefault();
@@ -819,7 +863,11 @@ export class LyraMenuItem extends LyraElement<LyraMenuItemEventMap> {
    *  the visible label. An explicitly empty `aria-label` falls through to the visible label. */
   private get rowName(): string {
     if (this.hasAttribute('aria-labelledby')) {
-      const referenced = composedAccessibilityText(this).replace(/\s+/g, ' ').trim();
+      // Only referenced text: a dangling reference must not fall through into this row's own
+      // rendered content, which includes an open submenu.
+      const referenced = composedAccessibilityText(this, {
+        shouldPrune: element => element.getRootNode() === this.renderRoot,
+      }).replace(/\s+/g, ' ').trim();
       if (referenced) return referenced;
     }
     return this.getAttribute('aria-label')?.trim() || this.slottedLabel;

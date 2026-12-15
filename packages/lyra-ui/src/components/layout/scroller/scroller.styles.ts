@@ -276,4 +276,23 @@ export const styles = css`
       scroll-behavior: var(--_lr-motion-scroll, auto);
     }
   }
+
+  /* Forced colors replace the hover and pressed fills with the page background, and the faded
+     opacity alone would leave a disabled control looking enabled: hover and press take the system
+     highlight pair, and a disabled control reads GrayText at full opacity. The focus ring is an
+     outline, which forced colors keep. */
+  @media (forced-colors: active) {
+    [part~="control"]:hover:not(:disabled),
+    [part~="control"]:active:not(:disabled) {
+      background-color: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+
+    [part~="control"]:disabled {
+      border-color: GrayText;
+      color: GrayText;
+      opacity: 1;
+    }
+  }
 `;
